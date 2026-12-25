@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-board-test-walk: MENU > Help > Tests and Fixes in the real launcher,
-a signed test run by the real helper (DESIGN.md 11.88).
+a signed test run by the real helper (DESIGN.md 11.93).
 
 The launcher (build-native/zyperos) in desk mode's dummy window as the R36S,
 on the README's demonstration card, with build-native/zyperos-tests beside it

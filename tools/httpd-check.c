@@ -295,6 +295,16 @@ static void wait_conns(int n)
 	while (httpd_conn_count() < n && now_ms() < until) usleep(500);
 }
 
+static int g_closed;
+static char g_closed_peer[48];
+
+static void on_close(int fd, const char *peer, unsigned open_ms)
+{
+	CHECK(fcntl(fd, F_GETFD) >= 0 && open_ms < 60000, "a connection's end told with its socket closed, open %u ms", open_ms);
+	snprintf(g_closed_peer, sizeof g_closed_peer, "%s", peer);
+	g_closed++;
+}
+
 static void settle(void)
 {
 	const long until = now_ms() + WAIT_MS;
@@ -344,8 +354,11 @@ int main(void)
 		      body_of(resp));
 		CHECK(strstr(resp, "Content-Length: 5") != NULL,
 		      "no or wrong Content-Length");
+		httpd_on_close(on_close);
 		close(fd);
 		settle();
+		CHECK(g_closed == 1 && !strcmp(g_closed_peer, "127.0.0.1"), "the end told %d times, of \"%s\"", g_closed, g_closed_peer);
+		httpd_on_close(NULL);
 	}
 
 	printf("  a request split across two packets:\n");

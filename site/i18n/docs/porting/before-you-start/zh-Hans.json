@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "如果你已经动手，写明哪些功能已经在真机上可用，",
  "which of the four decisions above it needs.": "它涉及上面四项决定中的哪几项。",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "把 <code class=\"nb\">.dtb</code> 文件添加到条目中：Board 支持把它作为文件上传。拥有同款掌机的其他人会找到这个条目、给它投票，还能发来你缺少的资料。",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "然后来 <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>。处于测试阶段的掌机会有自己的频道。",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "然后来 <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>。处于测试阶段的掌机在那里使用所属系列的频道。",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">移植的步骤顺序</a>：每一步，以及如何验证它。",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">逐个文件看一款掌机</a>：完成的移植在仓库中是什么样子。"
 }

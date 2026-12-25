@@ -2,10 +2,16 @@
 # every handheld's card shares, with a panel's overlay laid on the device
 # tree after it is loaded. Its own copy, so the Pixel 2's boot script stays
 # as it is; a change to the shared one is made here too.
-load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image
+# zy_files: as board/zyperos/boot-slots.cmd says
+setenv zy_files
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_files 1; fi
 if test -n "${zy_dtb}"; then
-	load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}
 	setenv zy_fdt ${fdt_addr_r}
+	if load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then
+		echo "boot: slot ${slot}, ${zy_dtb}"
+	else
+		setenv zy_files
+	fi
 else
 	setenv zy_fdt ${fdtcontroladdr}
 fi
@@ -98,4 +104,6 @@ if test -n "${zy_panel}"; then setenv zy_board_arg zyperos.board=panel:${zy_pane
 if test -n "${zy_clone}"; then setenv zy_board_arg zyperos.board=clone:${zy_clone}; fi
 if test -n "${zy_board_id}"; then setenv zy_board_arg zyperos.board=${zy_board_id}; fi
 setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_audio_arg} ${zy_test} ${zy_reset_arg} ${zy_handheld_arg} ${zy_board_arg}"
-booti ${kernel_addr_r} - ${zy_fdt}
+if test -n "${zy_files}"; then
+	booti ${kernel_addr_r} - ${zy_fdt}
+fi

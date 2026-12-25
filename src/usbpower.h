@@ -136,6 +136,25 @@ int usbpower_follow(usbpower_follow_state *f, const usb_power *p, unsigned now_m
 #define USBPOWER_RESUME_MS 8000u
 bool usbpower_resume(const usb_power *p, bool kept, unsigned since_start_ms);
 
+/* The same on a port that is a host only when asked (host_demand: the
+ * BatleXP G350, MENU > USB Accessories On), which has no plugs to count and
+ * was Off again at every start, with the Wi-Fi adapter still in (Board #357).
+ * One pass, `seen` whether any device is on the bus: USBPOWER_KEPT_ON to ask
+ * for the port once, within USBPOWER_RESUME_MS of the start and with no
+ * power coming in, and USBPOWER_KEPT_OFF when nothing showed up on it in
+ * USBPOWER_KEPT_LOOK_MS, the accessory taken out while the handheld was off.
+ * `kept` ends with the answer. A player who turned it On meanwhile keeps it:
+ * nothing is asked then, nor turned off. usbrole's own rules (a computer, a
+ * charger) hold as for the menu's On. */
+#define USBPOWER_KEPT_LOOK_MS 10000u
+enum { USBPOWER_KEPT_NOTHING, USBPOWER_KEPT_ON, USBPOWER_KEPT_OFF };
+typedef struct {
+	bool     kept;        /* an accessory was powered at the last power-off */
+	bool     asked;       /* ...and the port asked for, at: */
+	unsigned at;
+} usbpower_kept;
+int usbpower_kept_step(usbpower_kept *k, const usb_power *p, bool seen, unsigned since_start_ms);
+
 /* The same Wi-Fi adapter plugged in day after day was asked about every
  * time (until 2026-11-13, when Zyper learned to remember). So the player's USB
  * Accessory answers are counted, and at the USBPOWER_OFFER_AT-th, while the

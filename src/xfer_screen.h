@@ -56,7 +56,7 @@ bool xfer_logs_build(xfer_logs_kit *k, const char *out);
 void xfer_logs_free(xfer_logs_kit *k);
 void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
                const char *pin);
-void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *pin);
+void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *away, const char *pin);
 /* The way in's rows; `cable_note`, a line under the Cable row while it
  * waits (the port's cable_hint, usbport.h), NULL for none */
 int xs_way_rows(menu_row *out, const link_steps *s, bool cable, const char *cable_note,

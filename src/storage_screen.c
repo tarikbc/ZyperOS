@@ -14,6 +14,7 @@
 #include "i18n.h"
 #include "menumotion.h"
 #include "panel.h"
+#include "scraper_screen.h"
 #include "shelfbuild.h"
 #include "shots.h"
 #include "snaps.h"
@@ -319,14 +320,21 @@ static void store_request(store_view *v)
 			long secs = 0, last = 0;
 
 			stats_lookup(s->tag, g->file, &secs, &last);
-			v->games[v->ngames++] = (st_game_in){ s->folder, s->tag, s->core, s->exts,
+			v->games[v->ngames++] = (st_game_in){ game_system_folder(s, g), s->tag, s->core, s->exts,
 			                                      g->file, g->name, hooked, last, g->dir };
 		}
 	}
 	v->sys.n = 0;
-	for (i = 0; v->cfg_ok && i < v->cfg.count && v->sys.n < ST_MAX_SYS; i++)
-		if (v->cfg.systems[i].folder[0] && !is_mp4(&v->cfg.systems[i]))
-			v->sys.folders[v->sys.n++] = v->cfg.systems[i].folder;
+	for (i = 0; v->cfg_ok && i < v->cfg.count; i++) {
+		const system_cfg *s = &v->cfg.systems[i];
+		const char *f;
+
+		if (!s->folder[0] || is_mp4(s)) continue;
+		for (k = 0; v->sys.n < ST_MAX_FOLDERS && (f = lib_shelf_folder(s->home, s->folder, k, NULL)); k++) {
+			v->sys.system[v->sys.n] = k ? s->folder : NULL;
+			v->sys.folders[v->sys.n++] = f;
+		}
+	}
 	v->sys.ports = NULL;
 	for (i = 0; v->cfg_ok && i < v->cfg.count; i++)
 		if (!strcmp(v->cfg.systems[i].core, "port") && v->cfg.systems[i].folder[0])
@@ -533,12 +541,17 @@ static const char *store_sort_label(st_sort mode)
 /* A system's games' last time played: its newest */
 static long store_sys_last(const store_view *v, const char *folder)
 {
+	char home[LIB_NAME];
+	const char *f;
 	long last = 0;
 	int i;
 
-	for (i = 0; i < v->ngames; i++)
-		if (!strcmp(v->games[i].folder, folder) && v->games[i].last_played > last)
-			last = v->games[i].last_played;
+	/* its games in every folder its shelf shows (src/library.h) */
+	lib_folder_home(folder, home, sizeof home);
+	for (int k = 0; (f = lib_shelf_folder(home, folder, k, NULL)); k++)
+		for (i = 0; i < v->ngames; i++)
+			if (!strcmp(v->games[i].folder, f) && v->games[i].last_played > last)
+				last = v->games[i].last_played;
 	return last;
 }
 
@@ -804,7 +817,7 @@ static void store_caption(store_view *v, sp_row *r)
 		} else {
 			snprintf(r->caption, sizeof r->caption, "%s", T(S_STORAGE_NEVER_PLAYED));
 		}
-		if (store_game_size(v, c->sys[v->page].folder, g, &sz) && sz.saves + sz.states) {
+		if (store_game_size(v, game_system_folder(&v->a->sys.systems[sh], g), g, &sz) && sz.saves + sz.states) {
 			store_bytes(sz.saves + sz.states, a, sizeof a);
 			snprintf(part, sizeof part, T(S_STORAGE_SAVES_PART), a);
 			snprintf(r->caption + strlen(r->caption), sizeof r->caption - strlen(r->caption), " \xc2\xb7 %s", part);
@@ -1045,7 +1058,7 @@ static void store_rows(store_view *v)
 			for (i = 0; i < cnt; i++) {
 				const game_entry *g = &sys_games(&v->a->view[sh])->items[i];
 				st_game_size sz;
-				bool ok = store_game_size(v, s->folder, g, &sz);
+				bool ok = store_game_size(v, game_system_folder(&v->a->sys.systems[sh], g), g, &sz);
 				long secs = 0, last = 0;
 
 				/* Read only for the order that needs it: a lookup walks the
@@ -1636,7 +1649,7 @@ static void store_act(store_view *v)
 		st_stop();
 		snap_off();
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
-		b = snaps_delete(P_ROMS, folder);
+		b = snaps_shelf_bytes(folder, true);
 		wdog_release();
 		store_said(a, T(S_STORAGE_DELETE_SNAPS), b, S_SNAPS_GIVEN_BACK);
 		store_after(v);
@@ -1808,6 +1821,14 @@ static void store_card_moved(store_view *v)
 			return;
 		}
 	}
+	/* Repaired and mounted again, and gone before the page had read it:
+	 * pulled out, unreadable, or put in again (no repair's statuses then,
+	 * or another card's serial). Its walk is stopped and never ends
+	 * (st2_walks), so nothing else would answer: the wait is over, and its
+	 * tab says what is so */
+	if (v->repairing && v->repair_back &&
+	    (v->cs.state != CARD2_MOUNTED || v->cs.repaired < 0 || strcmp(was_serial, v->cs.serial)))
+		v->repairing = false;
 	if (v->repairing && !v->repair_back) {
 		bool answered = v->cs.seq != v->repair_seq;
 

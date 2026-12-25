@@ -131,6 +131,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# Private Network's Meshnet program (MENU > Connections > Private Network,
+# meshnet/), which the launcher runs only once a player signed in
+BR2_PACKAGE_ZYPER_MESHNET=y
 # And the wireless regulatory database, so the 8821CS follows the country's
 # rules rather than the kernel's conservative world ones (this package
 # installs it in /lib/firmware, and linux-rg35xxsp.config embeds the same

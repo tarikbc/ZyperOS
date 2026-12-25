@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_BOARDTEST_SCREEN_H
 #define ZYPEROS_BOARDTEST_SCREEN_H
 
-/* MENU > Help > Tests and Fixes (DESIGN.md 11.88): on a test build Test This
+/* MENU > Help > Tests and Fixes (DESIGN.md 11.93): on a test build Test This
  * Build (src/testbuild_screen.h), then the signed tests in the card's Tests
  * folder. A test's page says what it does and shows its script and what it
  * sends; Start Test runs it. zyperos-tests (boardtest/) checks the test and

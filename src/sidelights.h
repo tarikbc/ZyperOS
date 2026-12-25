@@ -147,7 +147,7 @@ const char *side_rest_effect_note(side_rest_effect e);
 const char *side_glow_name(side_glow g);
 const char *side_glow_note(void);
 
-/* ---- one light, two colours ----------------------------------------------------
+/* ---- one light ----------------------------------------------------------------
  *
  * Where the lights are one LED that shows one colour while its line is high
  * and another while it is low, never dark (the R36S's red and green, gpio2
@@ -159,9 +159,18 @@ const char *side_glow_note(void);
  * 11.27). Each part then shows in the other colour (plastron's gauge,
  * lights_one).
  *
- * Kept as one bit above the rest settings, written as "one=red" (the light
- * lit: the gauge's LED is red:status, lit red) only when it is the high
- * colour, so a card that never had it keeps the line it had.
+ * Some boards of the family have a light that can go dark, on lines of its
+ * own: their trees say so on the same node (led-goes-dark), and Color has
+ * Off too. The R36 Ultra's names red and blue: Blue as it ships, Red, Off.
+ * The clones' names red alone: Off as it ships, Red. The Y3506's names blue
+ * alone, as its red line is not known to light anything: Blue as it ships,
+ * Off. With Off every part shows as it always does, and the light is dark
+ * when none has anything to say.
+ *
+ * Kept in two bits above the rest settings, written as "one=red" (the light
+ * lit: the gauge's LED is red:status, lit red) or "one=off" only when it is
+ * one of them, so a card that never had it keeps the line it had. A gauge
+ * from before Off reads "one=off" as the low colour.
  *
  * The low colour differs by board (the R36S's is green on some, blue on
  * others) and nothing on the board tells which, so the tree may name two:
@@ -170,26 +179,41 @@ const char *side_glow_note(void);
  * whose colour is known). Two are named as one or the other ("Green or
  * Blue"), never as one of them. */
 typedef struct {
-	int high, low;   /* each a Color choice: 1 + an accent's place in DS_ACCENT */
+	int high, low;   /* each a Color choice: 1 + an accent's place in DS_ACCENT; one is 0 where the
+	                  * tree names the other alone (dark) */
 	int low_or;      /* the other colour it may have low where the board's is not known, else 0 */
+	bool dark;       /* it can go dark: Off */
 } side_one;
 
-bool side_one_lit(side_lights on);
-side_lights side_one_put(side_lights on, bool lit);
+/* The light at rest, in the order Right goes through them */
+typedef enum { SL_ONE_LOW, SL_ONE_HIGH, SL_ONE_DARK, SL_ONE_RESTS } side_one_rest;
+side_one_rest side_one_of(side_lights on);
+side_lights side_one_put(side_lights on, side_one_rest r);
+
+/* The rests `c`'s light can have, into `out`: how many */
+int side_one_choices(side_one c, side_one_rest out[SL_ONE_RESTS]);
+/* The one it has: the setting's, or as it ships where the light cannot have
+ * that (a card from another board), as the gauge shows it: its low colour,
+ * or dark where it has none */
+side_one_rest side_one_now(side_one c, side_lights on);
+/* The setting with the light's next rest (d 1) or the one before (d -1),
+ * round what it can show; as it was where it can show none */
+side_lights side_one_step(side_one c, side_lights on, int d);
 
 /* The light's colours, as the tree names them: the first LED in
  * <root>/sys/class/leds whose device's node (its of_node, gpio-leds' node)
  * has a child naming one colour high and one low, or two low that are green
  * and blue (the R36S's pair), each an accent's id (DESIGN.md 3.5: "red",
- * "green", "blue"), none of them the high one.
+ * "green", "blue"), none of them the high one; or one of the two alone on a
+ * light that goes dark.
  * False where no LED's node names such colours: no Color row. `root` NULL
  * or "" is the handheld's own; a computer's checks and shots give a tree
  * of stand-ins. */
 bool side_one_read(const char *root, side_one *out);
 
-/* The colour at rest's name for Color's value: the high one's when lit,
- * else the low one's, or "Green or Blue" where two are named */
-const char *side_one_name(side_one c, bool lit);
+/* A rest's name for Color's value: the high colour's, the low one's, or
+ * "Green or Blue" where two are named, or Off */
+const char *side_one_name(side_one c, side_one_rest r);
 
 /* ---- what the launcher tells the gauge --------------------------------------
  *

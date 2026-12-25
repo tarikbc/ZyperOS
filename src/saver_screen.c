@@ -151,18 +151,23 @@ static void saver_pool_build(app *a, bool video)
 		const game_list *gl = sys_games(&a->view[i]);
 
 		if (is_mp4(s) || a->view[i].owner || pm_only_offer(a, i) || !s->folder[0]) continue;
-		/* Each card's games of the system from that card's folder: the
-		 * system card's, then a second card's (src/card2_shelf.h), whose
-		 * games are not shown while it is out */
-		for (int card = 0; card < 2; card++) {
-			const game_entry *first = NULL;
+		/* Each card's games of the system from the folders they are in
+		 * there (game_folder): the system card's, then a second card's
+		 * (src/card2_shelf.h), whose games are not shown while it is out */
+		const game_entry *firsts[2][LIB_SIBS + 1] = { { NULL } };
+
+		for (j = 0; j < gl->count; j++) {
+			const game_entry *g = &gl->items[j];
+			const game_entry **at = &firsts[g->card ? 1 : 0][g->sib <= LIB_SIBS ? g->sib : 0];
+
+			if (!g->folder && !*at && !card2_shelf_grey(g)) *at = g;
+		}
+		for (int c = 0; c < 2 * (LIB_SIBS + 1); c++) {
+			const game_entry *first = firsts[c / (LIB_SIBS + 1)][c % (LIB_SIBS + 1)];
 			const char *roms, *folder;
 			char **stems = NULL;
 			int n = 0;
 
-			for (j = 0; j < gl->count && !first; j++)
-				if (!gl->items[j].folder && gl->items[j].card == card && !card2_shelf_grey(&gl->items[j]))
-					first = &gl->items[j];
 			if (!first) continue;
 			roms = game_roms_root(s, first);
 			folder = game_folder(s, first);
@@ -181,7 +186,8 @@ static void saver_pool_build(app *a, bool video)
 			for (j = 0; j < gl->count; j++) {
 				const game_entry *g = &gl->items[j];
 
-				if (g->folder || g->card != card || card2_shelf_grey(g)) continue;
+				if (g->folder || g->card != first->card || g->sib != first->sib || card2_shelf_grey(g))
+					continue;
 				if (game_media_listed(roms, folder, g->file, g->name, video ? ES_VIDEO : ES_COVER,
 				                      stems, n) &&
 				    !saver_pool_add(i, j))
@@ -251,7 +257,7 @@ static bool saver_next(app *a, unsigned now)
 			snap_ask(path, false);
 			g_snap_force_vol = -1;
 		}
-		fprintf(stderr, "saver: %s/%s (%s)\n", s->folder, g->file, g_sv.video ? "video" : "cover");
+		fprintf(stderr, "saver: %s/%s (%s)\n", game_system_folder(s, g), g->file, g_sv.video ? "video" : "cover");
 		return true;
 	}
 	return false;
@@ -415,7 +421,7 @@ void saver_shot(app *a)
 		for (i = 0; i < a->sys.count; i++)
 			if (!is_mp4(&a->sys.systems[i]) && !a->view[i].owner && a->view[i].list.count > 0) break;
 	if (i < a->sys.count) {
-		const game_entry *g = &a->view[i].list.items[j < a->view[i].list.count ? j : 0];
+		const game_entry *g = sv_game(&a->view[i], j < a->view[i].list.count ? j : 0);
 
 		snprintf(g_sv.title, sizeof g_sv.title, "%s", g->title[0] ? g->title : g->name);
 		snprintf(g_sv.sysname, sizeof g_sv.sysname, "%s", a->sys.systems[i].name);

@@ -302,6 +302,24 @@ static void bt_mark(canvas *cv, const ds_theme *th)
 	paint(cv, &rune, th->text_soft);
 }
 
+/* Private Network in its 30: three devices, discs of radius 4.75, and a
+ * 3-unit line from each to both others. */
+static void mesh_mark(canvas *cv, int state, const ds_theme *th)
+{
+	const ds_rgb ink = state == STATUS_MESH_UP ? th->text_soft
+	                 : state == STATUS_MESH_LOST ? th->warning : th->track;
+	shape net = { .kind = SH_LINES, .n = 4, .p = { 15, 6, 5, 24, 25, 24, 15, 6 }, .w = 1.5f };
+	int i;
+
+	paint(cv, &net, ink);
+	for (i = 0; i < 3; i++) {
+		const float x = net.p[i * 2], y = net.p[i * 2 + 1], r = 4.75f;
+		shape device = box(x - r, y - r, x + r, y + r, r);
+
+		paint(cv, &device, ink);
+	}
+}
+
 /* The bolt and the plug at the battery's own size, in the 55's units: the
  * bolt a polygon, the plug two prongs, its body and its cord */
 static const shape BOLT = { .kind = SH_POLY, .n = 6,
@@ -640,6 +658,7 @@ static void usb_mark(canvas *cv, const ds_theme *th)
 #define W_BT     20
 #define W_PHONES 30
 #define W_MUTED  33
+#define W_MESH 30
 #define W_WIFI 45
 #define W_TETHER 38
 #define W_CARD2 25
@@ -660,6 +679,7 @@ int status_marks_width(const status_marks *m)
 	if (m->sync) { w += W_SYNC; n++; }
 	if (m->bt) { w += W_BT; n++; }
 	if (m->phones) { w += W_PHONES; n++; }
+	if (m->mesh) { w += W_MESH; n++; }
 	if (wifi_of(m) != STATUS_WIFI_NONE) { w += W_WIFI; n++; }
 	if (m->tether) { w += W_TETHER; n++; }
 	if (m->muted) { w += W_MUTED; n++; }
@@ -689,7 +709,7 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
 	th = theme_at(theme);
 
 	/* Left to right: a plug waiting, File Transfer, the rune, headphones,
-	 * the fan, the phone's link, the mute switch down, the second card being
+	 * Private Network, the fan, the phone's link, the mute switch down, the second card being
 	 * read, the battery, at the row's right end */
 	if (m->usb) {
 		cv.mw = W_USB;
@@ -720,6 +740,11 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
 		cv.mw = W_PHONES;
 		phones_mark(&cv, th);
 		cv.ox += W_PHONES + STATUS_GAP;
+	}
+	if (m->mesh) {
+		cv.mw = W_MESH;
+		mesh_mark(&cv, m->mesh, th);
+		cv.ox += W_MESH + STATUS_GAP;
 	}
 	if (wifi != STATUS_WIFI_NONE) {
 		cv.mw = W_WIFI;

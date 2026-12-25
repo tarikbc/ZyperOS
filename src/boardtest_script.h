@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_BOARDTEST_SCRIPT_H
 #define ZYPEROS_BOARDTEST_SCRIPT_H
 
-/* The Script (DESIGN.md 11.88): a Board Test's whole script in **meta**, a
+/* The Script (DESIGN.md 11.93): a Board Test's whole script in **meta**, a
  * line at a time with Up and Down, so who runs it can read it first. A page
  * of src/boardtest_screen.c's. */
 #include "app.h"

@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "作業を始めている場合は、実機ですでに動いているもの、",
  "which of the four decisions above it needs.": "上の 4 つの判断事項のうち、当てはまるもの。",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "<code class=\"nb\">.dtb</code> ファイルを項目に追加してください。Board はファイルとして受け付けます。同じ携帯ゲーム機を持つ人がその項目を見つけて投票し、足りないものを送ってくれることもあります。",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "そのあと、<a href=\"/docs/contributing/ask/\">ZyperOS の Discord</a>に参加してください。テスト中の携帯ゲーム機には専用のチャンネルができます。",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "そのあと、<a href=\"/docs/contributing/ask/\">ZyperOS の Discord</a>に参加してください。テスト中の携帯ゲーム機には、そこにその系列のチャンネルがあります。",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">移植の順序</a>：各ステップと、その確認方法です。",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">1 機種をファイル単位で</a>：完成した移植がリポジトリ内でどうなるかを示します。"
 }

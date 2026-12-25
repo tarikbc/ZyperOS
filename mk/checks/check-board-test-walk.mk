@@ -1,5 +1,5 @@
 CHECKS += check-board-test-walk
-#| MENU > Help > Tests and Fixes in the real launcher, with the real helper (DESIGN.md 11.88): desk
+#| MENU > Help > Tests and Fixes in the real launcher, with the real helper (DESIGN.md 11.93): desk
 #| mode's dummy window as the R36S, tests signed with a throwaway key in the card's Tests folder.
 #| The page's rows, one for another handheld passed over; a test's page, its script, What It Sends;
 #| a run with each question answered, X's step again, MENU's Go On, the answers kept in

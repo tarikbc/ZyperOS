@@ -105,6 +105,25 @@ static void mask_ssids(char *line, size_t cap)
 	}
 }
 
+/* A private network's address at `p`, 100.64.0.0 to 100.127.255.255: its
+ * length, 0 for none. The range is no home's, so it is the player's own
+ * network whoever wrote the line, and however long ago. */
+static size_t shared_at(const char *line, const char *p)
+{
+	const char *q = p;
+	int k, v[4];
+
+	if (p > line && (isalnum((unsigned char)p[-1]) || p[-1] == '.')) return 0;
+	for (k = 0; k < 4; k++) {
+		int d = 0;
+
+		for (v[k] = 0; d < 3 && isdigit((unsigned char)*q); d++) v[k] = v[k] * 10 + (*q++ - '0');
+		if (!d || v[k] > 255 || (k < 3 && *q++ != '.')) return 0;
+	}
+	if (isalnum((unsigned char)*q) || (*q == '.' && isdigit((unsigned char)q[1]))) return 0;
+	return v[0] == 100 && v[1] >= 64 && v[1] < 128 ? (size_t)(q - p) : 0;
+}
+
 void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n)
 {
 	char masked[128], *p;
@@ -130,6 +149,12 @@ void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n
 		logpack_mask_word(s, masked, sizeof masked);
 		for (p = strstr(line, s); p; p = strstr(p + strlen(masked), s))
 			line_splice(line, cap, p, sl, masked);
+	}
+
+	for (p = strstr(line, "100."); p; p = strstr(p + 4, "100.")) {
+		const size_t len = shared_at(line, p);
+
+		if (len) line_splice(line, cap, p, len, "100.x.x.x");
 	}
 
 	for (p = line; strlen(p) >= 17; p++) {
@@ -605,9 +630,11 @@ static void (*more_for(const char *name))(char *, size_t)
  * checks after a power-off that left the card dirty (card-check.txt,
  * plastron's /etc/init.d/datapart: what fsck.exfat found and did), and the
  * second card's (second-card-check.txt, plastron's cardslot: its check at
- * each mount and a Repair's, where a check that left errors is told). The
- * system log is not one of them: logpack_build takes it as text, never from
- * the card */
+ * each mount and a Repair's, where a check that left errors is told), and the
+ * battery's level and voltage at each start, jump and power-off (battery.log,
+ * plastron's battlog on the Brick, the Brick Pro and the Smart Pro: whether a
+ * battery runs down while the handheld is off is only there). The system log
+ * is not one of them: logpack_build takes it as text, never from the card */
 static bool packed(const char *name)
 {
 	return !strncmp(name, "zyperos.log", 10) || !strcmp(name, "usb.log") ||
@@ -617,6 +644,7 @@ static bool packed(const char *name)
 	       /* Board Tests' results (src/boardtest.h) */
 	       !strcmp(name, BTEST_LOG_NAME) ||
 	       !strcmp(name, "card-check.txt") || !strcmp(name, "second-card-check.txt") ||
+	       !strcmp(name, "battery.log") ||
 	       /* and the reports of a panic or a reset before a start
 	        * (crash-*.txt, plastron's /usr/sbin/crashlog) */
 	       (!strncmp(name, "crash-", 6) && strlen(name) > 10 &&

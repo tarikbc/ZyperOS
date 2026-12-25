@@ -201,7 +201,8 @@ device_log
 # the same way (zyperos.elf --kernel-follow, src/kfollow.h): its lines but
 # the debug ones, with the kernel's time, and a word when a burst went
 # round the kernel's ring before they were read. One of this script's
-# jobs: USB Drive's kill and the power-off's end it before the card goes.
+# jobs: USB Drive's kill and the power-off's end it before the card goes,
+# and nothing else does: no zyperos.elf is ended by its name in this script.
 "$ZYPEROS_DIR/zyperos.elf" --kernel-follow >> "$LOG" 2>&1 &
 
 # What ZyperOS Installer left in the image's boot partition for a fresh
@@ -286,6 +287,25 @@ wifi_on() {
 		echo "wifi: $WIFI_DOWN" >> "$LOG"
 		[ -n "$said" ] && echo "$said" >> "$LOG"
 	}
+}
+
+# A USB adapter's Wi-Fi (wifi_follow, device.sh's): on when it was left on.
+# But not at the start after one that was reset as it came up (crashlog's
+# summary, wifi=usb): an adapter that pulls the handheld's supply down as it
+# starts to send resets it again at every start, and nobody can get in between
+# (an R36S, 2026-12-23). Left off for this start alone, the setting as it is:
+# the menu's switch turns it on, and so does pulling the adapter and putting
+# it back. Zyper's bubble says it (src/lastboot.h).
+WIFI_HELD=${WIFI_HELD:-/run/zyperos-wifi-held}
+wifi_adapter_on() {
+	boot_env
+	[ "$WIFI" = 1 ] || return 0
+	if [ ! -e "$WIFI_HELD" ] && grep -qx 'wifi=usb' "${LASTBOOT:-/run/zyperos-lastboot.txt}" 2> /dev/null; then
+		: > "$WIFI_HELD"
+		echo "wifi: left off this start: the last one was reset as the adapter came up" >> "$LOG"
+		return 0
+	fi
+	wifi_on
 }
 
 # Running already? By the pid file and /proc, rather than pidof's walk of
@@ -787,7 +807,7 @@ run_port() {
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
 	# The follower ends, its queue written for the launcher that comes next
 	# (a stopped one goes on to take the TERM), and is waited for, 2 s at
-	# most: before the menu's killall below, which would end it too
+	# most
 	if [ -n "$follow" ]; then
 		kill -TERM "$follow" 2> /dev/null
 		kill -CONT "$follow" 2> /dev/null
@@ -799,9 +819,14 @@ run_port() {
 		kill -KILL "$follow" 2> /dev/null
 		wait "$follow" 2> /dev/null
 	fi
-	# An in-game menu still up (a port that ended under it, the kernel's
-	# doing) would hold the display the launcher is about to take
-	[ -n "$3" ] && killall -TERM zyperos.elf 2> /dev/null
+	# No in-game menu is left up here: it is portkeys's child, and portkeys,
+	# waited for above, waits for it to end, TERM or not (menu_spawn's
+	# callers in tools/portkeys.c); one whose portkeys went first, killed,
+	# gets the kernel's TERM as it goes (PR_SET_PDEATHSIG, menu_spawn).
+	# Nothing is ended here by the name zyperos.elf: the kernel's follower
+	# above has that name too, and a killall by it after each port with the
+	# menu ended the follower, so the log had no kernel lines from the
+	# session's first such port on.
 	trap - USR1 USR2
 	[ -n "$still" ] && kill "$still" 2> /dev/null
 	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
