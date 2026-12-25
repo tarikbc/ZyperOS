@@ -515,7 +515,7 @@ def check_wiring():
           'boot-slots.cmd: zyperos.board= names the board for Report a Bug (its id, else the clone or the panel)')
     txt = read('plastron/buildroot/board/r36s/r36s-boot.txt')
     check(not re.search(r'^\s*zy_board=', txt, re.M) and all('\n#zy_board=%s\n' % i in txt for i in BOARDS if i not in own)
-          and all('zy_board_id=%s' % i in txt for i in own),
+          and all('(its id is %s)' % i in txt for i in own),
           'r36s-boot.txt: each board\'s line there, commented out (a card as built picks none)')
     # The light's colours: every overlay on the card, laid after the
     # board's, never on a clone's tree, each line commented out
