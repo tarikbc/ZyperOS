@@ -19,7 +19,7 @@
  "The TrimUI Smart Pro S": "TrimUI Smart Pro S",
  "Another chip that mainline Linux runs, with DRM/KMS and Panfrost": "mainline Linux가 DRM/KMS와 Panfrost로 구동하는 다른 칩",
  "A new board, laid out as the RG35XX SP's": "새 보드. RG35XX SP의 보드처럼 구성해요",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "전체 표는 <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">본뜰 기기 고르기</a>에 있어요.",
+ "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "전체 표는 <a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">본뜰 기기 고르기</a>에 있어요.",
  "<strong>A sibling is the short path.</strong> A handheld that is the board of one ZyperOS already runs on, with another panel or in another case, gets no image of its own. It is one line in <code class=\"nb\">config/handhelds</code> that names the image which carries it, and a profile.": "<strong>형제 기종이 있으면 지름길이에요.</strong> ZyperOS가 이미 지원하는 기종과 보드가 같고 패널이나 케이스만 다른 게임기는 따로 이미지를 만들지 않아요. <code class=\"nb\">config/handhelds</code>에 그 기종을 담을 이미지를 적는 한 줄과 프로필이면 돼요.",
  "<strong>One name can hide two boards.</strong> The label on the back or the name printed on the board says which one you have, and sometimes even that does not settle it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">The R36S's page</a> shows how far that goes.": "<strong>이름은 하나인데 보드는 둘일 수 있어요.</strong> 뒷면의 라벨이나 보드에 인쇄된 이름으로 어느 쪽인지 알 수 있지만, 그것만으로는 판단이 안 될 때도 있어요. 어디까지 복잡해질 수 있는지는 <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">R36S 페이지</a>에서 볼 수 있어요.",
  "Four things need a decision before any code, so put them in your Board item:": "네 가지는 코드를 쓰기 전에 결정이 필요하니, 해당하면 Board 항목에 적으세요.",
@@ -27,7 +27,7 @@
  "a lid,": "덮개,",
  "a body with a shape that no handheld here has,": "지원 중인 게임기에 없는 형태의 본체,",
  "a closed library that the image would need.": "이미지에 넣어야 하는 비공개 라이브러리.",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Known gaps</a> says why for each.": "각각의 이유는 <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">알려진 빈틈</a>에 있어요.",
+ "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Known gaps</a> says why for each.": "각각의 이유는 <a href=\"/docs/porting/adding-a-handheld/#known-gaps\">알려진 빈틈</a>에 있어요.",
  "Collect these from the handheld as it is, on its stock firmware. Nothing here writes to it.": "아래 항목은 순정 펌웨어 상태 그대로의 게임기에서 모으세요. 여기의 어떤 작업도 게임기에 쓰기를 하지 않아요.",
  "What": "항목",
  "Why": "이유",
@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "이미 시작했다면 실제 기기에서 동작하는 것,",
  "which of the four decisions above it needs.": "위의 네 가지 결정 중 필요한 것.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "<code class=\"nb\">.dtb</code> 파일을 항목에 첨부하세요. Board는 파일로 받아요. 같은 게임기를 가진 다른 사람들이 항목을 찾아 투표하고, 나에게 없는 것을 보내 줄 수 있어요.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "그다음 <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>로 오세요. 테스트 중인 게임기에는 전용 채널이 생겨요.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "그다음 <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>로 오세요. 테스트 중인 게임기는 거기서 같은 계열의 채널을 써요.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">이식 순서</a>: 각 단계와 그것을 무엇으로 검증하는지.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">파일별로 본 한 기종</a>: 완성된 이식이 저장소에서 어떤 모습인지."
 }

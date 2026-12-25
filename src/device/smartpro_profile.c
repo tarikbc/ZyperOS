@@ -60,6 +60,8 @@ static const dev_button smartpro_buttons[] = {
 /* The A133's zones as the Brick's device tree names them, until the Smart
  * Pro's own is read (the plan's Task 1) */
 static const char *const smartpro_zones[] = { "cpu_thermal_zone", "gpu_thermal_zone", NULL };
+/* The zone with the slow-down trip (src/device/profile.h, DEV_THROTTLE_A133P) */
+static const char *const smartpro_throttle_zones[] = { "cpu_thermal_zone", NULL };
 
 /* LED Lights' zones (src/device/profile.h, light_zones) */
 static const dev_light_zone smartpro_zones_lit[] = {
@@ -157,6 +159,7 @@ const device_profile device_profile_smartpro = {
 	.wifi = DEV_WIFI_BUILTIN,
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = smartpro_zones,
+	.throttle = DEV_THROTTLE_A133P(80, smartpro_throttle_zones, 3),
 	/* 3.40 V, the Brick's: the same AXP717 and a 4.2 V cell. The chip's own
 	 * power-off voltage is its reset value, 2.6 V (REG 24 bits 6:4 at 0, the
 	 * AXP717's datasheet), which plastron's kernel never writes, and

@@ -33,6 +33,19 @@
 # ("No module named '_bz2'", 1.1.1). ZyperOS's make check-portlibs runs this
 # over roots of its own making.
 #
+# The libraries ports ask of the system that no line of the list names, as the
+# system has them for itself (ports-asked.txt's "system"), must be there too,
+# so a package that leaves takes no port with it unseen.
+#
+# And bash must not load libreadline from the system: ports carry older ones.
+# Nor FluidSynth libsndfile: Doom Engines carries one that needs a libFLAC no
+# image has.
+# Nor SDL2_mixer FluidSynth, which brings GLib: it is for the ports that load
+# it themselves.
+# A root with fontconfig must have its settings (/etc/fonts/fonts.conf) and a
+# font in /usr/share/fonts, or a program that draws with a system font, as
+# Java does, finds none.
+#
 # A root with the 32-bit ARM loader (/lib/ld-linux-armhf.so.3, plastron's
 # lib32) must have every armhf library its 32-bit ports load
 # (board/zyperos/ports-libs-armhf.txt) in its /usr/lib32, the same way.
@@ -42,11 +55,13 @@ BOARD_LIST=${2:-}
 LIST=${PORTS_LIBS:-$(dirname "$0")/../buildroot/board/zyperos/ports-libs.txt}
 CMDS=${PORTS_CMDS:-$(dirname "$0")/../buildroot/board/zyperos/ports-cmds.txt}
 PY=${PORTS_PYTHON:-$(dirname "$0")/../buildroot/board/zyperos/ports-python.txt}
+ASKED=${PORTS_ASKED:-$(dirname "$0")/../buildroot/board/zyperos/ports-asked.txt}
 LIST32=${PORTS_LIBS_ARMHF:-$(dirname "$0")/../buildroot/board/zyperos/ports-libs-armhf.txt}
 [ -d "$TARGET" ] || { echo "ports-libs: no folder $TARGET" >&2; exit 2; }
 [ -f "$LIST" ] || { echo "ports-libs: no list $LIST" >&2; exit 2; }
 [ -f "$CMDS" ] || { echo "ports-libs: no list $CMDS" >&2; exit 2; }
 [ -f "$PY" ] || { echo "ports-libs: no list $PY" >&2; exit 2; }
+[ -f "$ASKED" ] || { echo "ports-libs: no list $ASKED" >&2; exit 2; }
 [ -z "$BOARD_LIST" ] || [ -f "$BOARD_LIST" ] || { echo "ports-libs: no list $BOARD_LIST" >&2; exit 2; }
 
 # Whether the link at $1 (in TARGET) leads, by links inside TARGET, to a
@@ -70,13 +85,17 @@ closed() {
 	done
 	return 1
 }
+# Whether the image has the library $1
+has_lib() {
+	[ -e "$TARGET/usr/lib/$1" ] || [ -e "$TARGET/lib/$1" ] ||
+		closed "$TARGET/usr/lib/$1" || closed "$TARGET/lib/$1"
+}
 missing=0 n=0
 for list in "$LIST" ${BOARD_LIST:+"$BOARD_LIST"}; do
 	while read -r so pkg opt who; do
 		case $so in '' | '#'*) continue ;; esac
 		n=$((n + 1))
-		if [ ! -e "$TARGET/usr/lib/$so" ] && [ ! -e "$TARGET/lib/$so" ] &&
-			! closed "$TARGET/usr/lib/$so" && ! closed "$TARGET/lib/$so"; then
+		if ! has_lib "$so"; then
 			echo "ports-libs: $so is not in the image ($pkg, $opt): $who" >&2
 			missing=$((missing + 1))
 		fi
@@ -84,6 +103,20 @@ for list in "$LIST" ${BOARD_LIST:+"$BOARD_LIST"}; do
 done
 if [ "$n" -eq 0 ]; then
 	echo "ports-libs: $LIST lists no library" >&2
+	exit 2
+fi
+y=0
+while read -r so state count who; do
+	case $so in '' | '#'*) continue ;; esac
+	[ "$state" = system ] || continue
+	y=$((y + 1))
+	if ! has_lib "$so"; then
+		echo "ports-libs: $so is not in the image, and $count ports ask the system for it (ports-asked.txt): $who" >&2
+		missing=$((missing + 1))
+	fi
+done < "$ASKED"
+if [ "$y" -eq 0 ]; then
+	echo "ports-libs: $ASKED names no library of the system's" >&2
 	exit 2
 fi
 
@@ -117,6 +150,33 @@ done < "$CMDS"
 if [ "$c" -eq 0 ]; then
 	echo "ports-libs: $CMDS lists no command" >&2
 	exit 2
+fi
+# bash takes no readline from outside: a port's older one, first in its
+# LD_LIBRARY_PATH, stopped every bash script the port ran
+# (buildroot/package/bash/bash.mk)
+for f in "$TARGET/bin/bash" "$TARGET/usr/bin/bash"; do
+	if [ -f "$f" ] && LC_ALL=C grep -q 'libreadline\.so' "$f"; then
+		echo "ports-libs: ${f#"$TARGET"} loads libreadline.so, and a port's own older one would stop it (buildroot/package/bash)" >&2
+		missing=$((missing + 1))
+		break
+	fi
+done
+
+# FluidSynth takes no libsndfile: Doom Engines' folder, first in its
+# LD_LIBRARY_PATH, has a libsndfile.so.1 that asks for libFLAC.so.8, which no
+# image has (board/zyperos/ports.config)
+f=$TARGET/usr/lib/libfluidsynth.so.3
+if [ -f "$f" ] && LC_ALL=C grep -q 'libsndfile\.so' "$f"; then
+	echo "ports-libs: /usr/lib/libfluidsynth.so.3 loads libsndfile.so, and Doom Engines' own would stop its Crispy Doom (board/zyperos/ports.config)" >&2
+	missing=$((missing + 1))
+fi
+# And SDL2_mixer takes no FluidSynth: every port that plays a sound with
+# SDL2_mixer would load it and its GLib too, past the older GLib some ports
+# carry (buildroot/external.mk)
+f=$TARGET/usr/lib/libSDL2_mixer-2.0.so.0
+if [ -f "$f" ] && LC_ALL=C grep -q 'libfluidsynth\.so' "$f"; then
+	echo "ports-libs: /usr/lib/libSDL2_mixer-2.0.so.0 loads libfluidsynth.so, and with it a GLib some ports have an older one of (buildroot/external.mk)" >&2
+	missing=$((missing + 1))
 fi
 
 m=0
@@ -155,7 +215,23 @@ if [ -e "$TARGET/lib/ld-linux-armhf.so.3" ]; then
 		exit 2
 	fi
 fi
+# fontconfig finds a font: its own settings, and a font in the folder they
+# name (/usr/share/fonts, board/zyperos/ports-post-build.sh)
+if [ -e "$TARGET/usr/lib/libfontconfig.so.1" ]; then
+	if [ ! -f "$TARGET/etc/fonts/fonts.conf" ]; then
+		echo "ports-libs: no /etc/fonts/fonts.conf for fontconfig: UniCiv's Java finds no font" >&2
+		missing=$((missing + 1))
+	fi
+	font=
+	for f in "$TARGET"/usr/share/fonts/*/*.[ot]tf; do
+		[ -f "$f" ] && font=1
+	done
+	if [ -z "$font" ]; then
+		echo "ports-libs: no font in /usr/share/fonts: UniCiv's Java stops at its start (\"No fonts found\")" >&2
+		missing=$((missing + 1))
+	fi
+fi
 [ "$missing" -eq 0 ] || exit 1
 more=
 [ "$a" -eq 0 ] || more=", and all $a 32-bit libraries its 32-bit ports load"
-echo "ports-libs: all $n libraries the ports load, all $c commands they run and all $m Python modules they import are in the image$more"
+echo "ports-libs: all $n libraries the ports load and the $y more the system has for itself, all $c commands they run and all $m Python modules they import are in the image$more"

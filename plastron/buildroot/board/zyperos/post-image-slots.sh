@@ -27,7 +27,15 @@ COMMON=$(dirname "$0")
 # a build without slots, or the other way round) boots nothing (2026-11-06:
 # a Pixel hung at boot on exactly that)
 rm -f "$BINARIES_DIR/boot.cmd" "$BINARIES_DIR/boot.scr"
-cat "$BOARD_DIR/boot-prelude.cmd" "$COMMON/bootstate.cmd" "$TAIL" > "$BINARIES_DIR/boot.cmd"
+# A board whose prelude says how it turns off (zy_off) tries a slot that does
+# not start again, then the other slot, then turns off: its part goes into
+# the loop of start-tries.cmd and start-refused.cmd
+if grep -q '^setenv zy_off ' "$BOARD_DIR/boot-prelude.cmd"; then
+	cat "$BOARD_DIR/boot-prelude.cmd" "$COMMON/bootstate.cmd" "$COMMON/start-tries.cmd" "$TAIL" \
+		"$COMMON/start-refused.cmd" > "$BINARIES_DIR/boot.cmd"
+else
+	cat "$BOARD_DIR/boot-prelude.cmd" "$COMMON/bootstate.cmd" "$TAIL" > "$BINARIES_DIR/boot.cmd"
+fi
 "$HOST_DIR/bin/mkimage" -A arm64 -O linux -T script -C none -n "ZyperOS A/B" \
 	-d "$BINARIES_DIR/boot.cmd" "$BINARIES_DIR/boot.scr" > /dev/null
 

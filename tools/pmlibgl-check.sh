@@ -31,9 +31,14 @@ export LD_LIBRARY_PATH="$PWD/gl4es:$LD_LIBRARY_PATH"
 export LD_LIBRARY_PATH="$PWD/libs:$LD_LIBRARY_PATH"
 EOF
 
-# run IMAGE PORT FILE: gl4es, driver, or what is mixed up
+# The system's desktop OpenGL library, there and not there
+: > "$T/libOpenGL.so.0"
+HAS=$T/libOpenGL.so.0
+
+# run IMAGE PORT FILE [LIBRARY]: gl4es, driver, or what is mixed up
 run() {
-	( cd "$T/$2" && env -u LIBGL_ES -u LIBGL_GL -u LIBGL_FB DEVICE_ARCH=aarch64 LD_LIBRARY_PATH=/usr/lib bash -c '
+	( cd "$T/$2" && env -u LIBGL_ES -u LIBGL_GL -u LIBGL_FB DEVICE_ARCH=aarch64 LD_LIBRARY_PATH=/usr/lib \
+		PM_DESKTOP_GL_LIB="${4:-$HAS}" bash -c '
 		source "$1" > /dev/null 2>&1
 		source "$2"
 		set="${LIBGL_ES-}/${LIBGL_GL-}/${LIBGL_FB-}"
@@ -53,6 +58,12 @@ for f in sd/*/portmaster.txt; do
 	[ "$got" = "$want" ] && ok "$id: Stardew Valley gets $want" || fail "$id: Stardew Valley gets $got, not $want"
 	got=$(run "$id" another "$GL")
 	[ "$got" = gl4es ] && ok "$id: a port not on the list gets gl4es" || fail "$id: a port not on the list gets $got"
+done
+# a new folder over a system from before the library: gl4es, as before
+for id in pixel2 r36s g350; do
+	got=$(run "$id" stardewvalley "$GL" "$T/no-such-library")
+	[ "$got" = gl4es ] && ok "$id on a system without libOpenGL.so.0: Stardew Valley gets gl4es" ||
+		fail "$id on a system without libOpenGL.so.0: Stardew Valley gets $got, not gl4es"
 done
 [ "$(run pixel2 stardewvalley "$T/libgl-112.txt")" = driver ] &&
 	fail "1.1.2's file: passed, and it must not" || ok "1.1.2's file: gl4es on the Pixel 2, fails"
