@@ -8,6 +8,8 @@ the Pixel 2, with a summary of crashlog's in $ZYPEROS_LASTBOOT_RUN:
 
   - a freeze is said, and X opens Report a Bug, also after a pass of the
     home that came half a second late; B comes back to the home;
+  - RESET pressed, or a dip of the power, is said as that and not as a freeze;
+    and a computer's window that comes over him and is closed leaves him there;
   - the same report is not said by the launcher that starts next;
   - a crash of ZyperOS itself is said in its own words; another press than
     X puts him away and still does its job: Right moves the home; the menu
@@ -86,7 +88,7 @@ class Run:
     """One launcher as the Pixel 2 with `summary` as this start's (None for
     none)"""
 
-    def __init__(self, binary, env, tmp, name, summary, record=None):
+    def __init__(self, binary, env, tmp, name, summary, record=None, port=None):
         self.sock = Path(tempfile.gettempdir()) / f'zyrk-{os.getpid()}-{name}.sock'
         self.sock.unlink(missing_ok=True)
         log = tmp / f'{name}.log'
@@ -98,6 +100,8 @@ class Run:
                  ZYPEROS_DESK_FORCE='1', ZYPEROS_LASTBOOT_RUN=str(run))
         if record is not None:
             e['ZYPEROS_CRASHREC'] = str(record)
+        if port is not None:
+            e['ZYPEROS_DESK_CABLE'] = str(port)
         e.pop('ZYPEROS_HEADLESS', None)
         self.proc = subprocess.Popen([str(binary), '--device', 'pixel2'], env=e,
                                      stdout=open(log, 'w'), stderr=subprocess.STDOUT)
@@ -136,6 +140,7 @@ def main():
     env = desk.card_env(card, None)
     subprocess.run([str(binary), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     froze = 'reason=panic\nstage=home\nkernel_time=1834.2\ntime=2026-12-22 10:00:05\n'
+    reset = 'reason=E\nstage=H\nkernel_time=49.5\ntime=2026-12-22 09:50:14\n'
     crash = 'reason=crash\nstage=home\ntime=2026-12-22 10:07:41\n'
 
     print('a freeze while playing:')
@@ -159,6 +164,42 @@ def main():
     print('the launcher that starts next, the same summary:')
     with Run(binary, env, tmp, 'again', froze) as r:
         check(r.w.up('systems') and r.said('lastboot: HP said before'), 'the same report is not said again')
+
+    print('RESET, or a dip of the power:')
+    with Run(binary, env, tmp, 'reset', reset) as r:
+        w = r.w
+        check(w.up('systems') and r.said('lastboot: said HE') and r.drew('I was restarted!') and
+              r.drew('Report a Bug') and not any('froze' in d for d in w.drawn()),
+              'said as what it is, not as a freeze')
+        w.press('x')
+        check(r.said('lastboot: X opened Report a Bug'), 'X opens Report a Bug')
+
+    print('the same as a USB adapter\'s Wi-Fi came up, which this start leaves off:')
+    with Run(binary, env, tmp, 'wifi', reset.replace('09:50:14', '09:50:50').replace('H\n', 'H\nwifi=usb\n', 1)) as r:
+        w = r.w
+        check(w.up('systems') and r.said('lastboot: said HE') and r.drew('I had to restart!') and
+              any('I left Wi-Fi off' in d for d in w.drawn()) and not any('RESET' in d for d in w.drawn()),
+              'the adapter is what he says, and that Wi-Fi is off')
+
+    # A handheld that restarts on a computer's cable: Computer Connected comes
+    # over the home seconds after Zyper said it, and stays until it is
+    # answered. On an R36S he was gone under it (2026-12-24, a launcher from
+    # before he waited for a press through a late pass).
+    print('Computer Connected over him:')
+    port = tmp / 'cable'
+    usbmode = module('usbmode_check', ROOT / 'tools/usbmode-check.py')
+    usbmode.cable(port, 'nothing')
+    with Run(binary, env, tmp, 'cable', reset.replace('09:50:14', '09:51:20'), port=port) as r:
+        w = r.w
+        check(w.up('systems') and r.said('lastboot: said HE'), 'Zyper says it first')
+        usbmode.put(port / 'peer', 'computer\n')
+        check(dw.until(lambda: w.at('Computer Connected')), 'then a computer: its window over him')
+        time.sleep(0.5)
+        w.press('b')
+        check(dw.until(lambda: w.at('systems')) and 'lastboot: put away' not in w.text(),
+              "B: the window's press, not his: back on the home")
+        w.press('x')
+        check(r.said('lastboot: X opened Report a Bug'), 'and he is still there: X opens Report a Bug')
 
     print('a crash of ZyperOS itself:')
     with Run(binary, env, tmp, 'crash', crash) as r:

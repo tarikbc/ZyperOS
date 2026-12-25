@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "Image hệ thống cũ nhất mà thư mục ZyperOS mới vẫn chạy được trên đó.",
  "which of the four decisions above it needs.": "máy cần quyết định nào trong bốn điều ở trên.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Thêm tệp <code class=\"nb\">.dtb</code> vào mục: Board nhận nó dưới dạng tệp. Người khác có cùng máy sẽ tìm thấy mục, bình chọn cho nó, và có thể gửi những gì bạn còn thiếu.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "Sau đó hãy đến <a href=\"/docs/contributing/ask/\">Discord của ZyperOS</a>. Máy cầm tay đang được thử sẽ có kênh riêng.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "Sau đó hãy đến <a href=\"/docs/contributing/ask/\">Discord của ZyperOS</a>. Máy cầm tay đang được thử dùng kênh của dòng máy đó tại đây.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">Thứ tự khi port</a>: từng bước, và điều gì chứng minh bước đó.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Một máy cầm tay, từng tệp một</a>: một bản port hoàn chỉnh trông như thế nào trong kho mã."
 }

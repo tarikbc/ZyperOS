@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "이미 시작했다면 실제 기기에서 동작하는 것,",
  "which of the four decisions above it needs.": "위의 네 가지 결정 중 필요한 것.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "<code class=\"nb\">.dtb</code> 파일을 항목에 첨부하세요. Board는 파일로 받아요. 같은 게임기를 가진 다른 사람들이 항목을 찾아 투표하고, 나에게 없는 것을 보내 줄 수 있어요.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "그다음 <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>로 오세요. 테스트 중인 게임기에는 전용 채널이 생겨요.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "그다음 <a href=\"/docs/contributing/ask/\">ZyperOS Discord</a>로 오세요. 테스트 중인 게임기는 거기서 같은 계열의 채널을 써요.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">이식 순서</a>: 각 단계와 그것을 무엇으로 검증하는지.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">파일별로 본 한 기종</a>: 완성된 이식이 저장소에서 어떤 모습인지."
 }

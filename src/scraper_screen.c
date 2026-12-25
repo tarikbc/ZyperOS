@@ -243,6 +243,18 @@ static int art_lane_step(unsigned now_ms)
 	return art_step();
 }
 
+unsigned long long snaps_shelf_bytes(const char *folder, bool del)
+{
+	char home[LIB_NAME];
+	const char *f;
+	unsigned long long n = 0;
+
+	lib_folder_home(folder, home, sizeof home);
+	for (int k = 0; (f = lib_shelf_folder(home, folder, k, NULL)); k++)
+		n += del ? snaps_delete(P_ROMS, f) : snaps_bytes(P_ROMS, f);
+	return n;
+}
+
 /* MENU > Scraper's value: what is still missing, counted on the systems with
  * covers on (g_scraper_val). As the page closes, and as a run ends. */
 static void scp_menu_value(const systems_cfg *sys, const char *only)
@@ -251,11 +263,18 @@ static void scp_menu_value(const systems_cfg *sys, const char *only)
 
 	if (only && only[0]) return;
 	for (i = 0; i < sys->count; i++) {
-		char dir[LIB_PATH * 2];
+		const system_cfg *sc = &sys->systems[i];
+		const char *f;
 
-		if (!snaps_covers(sys->systems[i].folder)) continue;
-		snprintf(dir, sizeof dir, "%s/%s", P_ROMS, sys->systems[i].folder);
-		miss += art_missing(dir, sys->systems[i].exts, NULL, NULL);
+		if (!snaps_covers(sc->folder)) continue;
+		for (int k = 0; (f = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
+			char dir[LIB_PATH * 2];
+			dl_apart apart;
+
+			if (!dl_apart_of(&apart, sc, NULL, k)) continue;
+			snprintf(dir, sizeof dir, "%s/%s", P_ROMS, f);
+			miss += art_missing_apart(dir, sc->exts, &apart, NULL, NULL);
+		}
 	}
 	if (miss) snprintf(g_scraper_val, sizeof g_scraper_val, TN(S_SCRAPER_MISSING_N, miss), miss);
 	else snprintf(g_scraper_val, sizeof g_scraper_val, "%s", T(S_SCRAPER_COMPLETE));
@@ -369,10 +388,10 @@ static bool run_takes(const app *a, int sys, const game_entry *g, int card)
 	return g->card == card && !splore_is_entry(a, sys, g) && !pm_is_offer(a, sys, g);
 }
 
-/* One card's part of system i's count: its games on the shelf of that card
- * (`card`), in `folder` under `root`; on the second card, a copy the system
- * card has too (in `twin`) is not its */
-static void count_part(app *a, int i, int card, const char *root, const char *folder, const char *twin,
+/* One folder's part of system i's count: its games on the shelf of that card
+ * (`card`) in `folder` under `root`; one that is another folder's on the
+ * shelf (`apart`) is not its */
+static void count_part(app *a, int i, int card, const char *root, const char *folder, const dl_apart *apart,
                        bool ss_in, long long now, scraper_sys_count *s)
 {
 	const system_cfg *sc = &a->sys.systems[i];
@@ -383,7 +402,7 @@ static void count_part(app *a, int i, int card, const char *root, const char *fo
 	bool named, known;
 
 	snprintf(dir, sizeof dir, "%s/%s", root, folder);
-	miss = art_missing_apart(dir, sc->exts, twin, NULL, NULL);
+	miss = art_missing_apart(dir, sc->exts, apart, NULL, NULL);
 	s->miss += miss;
 	/* The ones a run looks for: none on a shelf it passes over, with no
 	 * collection of libretro's and no SteamGridDB key (Ports) */
@@ -414,7 +433,7 @@ static void count_part(app *a, int i, int card, const char *root, const char *fo
 		bool name = false, missed;
 		int w;
 
-		if (!run_takes(a, i, g, card)) continue;
+		if (!run_takes(a, i, g, card) || strcmp(game_folder(sc, g), folder)) continue;
 		s->games++;
 		missed = known && db_titles_find(&misses, g->file);
 		if (named && ((npng && bsearch(&stem, png, (size_t)npng, sizeof *png, scp_bsearch_cmp)) ||
@@ -451,9 +470,9 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 {
 	const system_cfg *sc = &a->sys.systems[i];
 	const game_list *gl;
-	const char *f2;
+	const char *f;
 	static dl_card2 c2;
-	char twin[LIB_PATH];
+	dl_apart apart;
 	int k, here = 0, there = 0;
 
 	memset(s, 0, sizeof *s);
@@ -463,17 +482,18 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 	/* The second card's games while its card is in and its games used:
 	 * cardslot's state as it is now, as a run that started now would have it */
 	card2_shelf_dl(&c2);
-	f2 = dl_card2_folder(&c2, sc->tag);
+	f = dl_card2_folder(&c2, sc->tag, 0);
 	for (k = 0; k < gl->count; k++) {
 		here += run_takes(a, i, &gl->items[k], 0);
-		there += f2 && run_takes(a, i, &gl->items[k], 1);
+		there += f && run_takes(a, i, &gl->items[k], 1);
 	}
 	if (!here && !there) return false;
 	s->cov = box_art ? true : snaps_covers(sc->folder);
 	s->vid = snaps_get(sc->folder);
-	if (here) count_part(a, i, 0, P_ROMS, sc->folder, NULL, ss_in, now, s);
-	if (there && dl_card2_twin_dir(&c2, sc->folder, twin, sizeof twin))
-		count_part(a, i, 1, c2.root, f2, twin, ss_in, now, s);
+	for (k = 0; here && (f = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++)
+		if (dl_apart_of(&apart, sc, NULL, k)) count_part(a, i, 0, P_ROMS, f, &apart, ss_in, now, s);
+	for (k = 0; there && (f = dl_card2_folder(&c2, sc->tag, k)); k++)
+		if (dl_apart_of(&apart, sc, &c2, k)) count_part(a, i, 1, c2.root, f, &apart, ss_in, now, s);
 	return s->games > 0;
 }
 
@@ -1431,7 +1451,7 @@ static void scp_finish(scp_view *v)
 		int i;
 
 		/* The room said plainly at the end is the card's own, now */
-		for (i = 0; i < v->n; i++) v->s[i].vroom = snaps_bytes(P_ROMS, v->s[i].folder);
+		for (i = 0; i < v->n; i++) v->s[i].vroom = snaps_shelf_bytes(v->s[i].folder, false);
 	}
 	v->where = SCP_DONE;
 }
@@ -2068,7 +2088,7 @@ static void snaps_read(snaps_ctx *s)
 		snprintf(s->folder[s->nc], sizeof s->folder[0], "%s", sc->folder);
 		s->c[s->nc].name = sc->name;
 		s->c[s->nc].on = snaps_console_on(sc->folder);
-		s->c[s->nc].bytes = snaps_bytes(P_ROMS, sc->folder);
+		s->c[s->nc].bytes = snaps_shelf_bytes(sc->folder, false);
 		s->total += s->c[s->nc].bytes;
 		s->nc++;
 	}
@@ -2151,7 +2171,7 @@ static menu_result snaps_key(app *a, void *ctx, in_button key, int sel)
 		sys_menu_bytes(s->total, sz, sizeof sz);
 		cq_text(CQ_SNAPS_DELETE_ALL, msg, sizeof msg, sz);
 		if (!confirm_ask(a, CQ_SNAPS_DELETE_ALL, msg)) return MENU_STAY;
-		for (i = 0; i < s->nc; i++) gone += snaps_delete(P_ROMS, s->folder[i]);
+		for (i = 0; i < s->nc; i++) gone += snaps_shelf_bytes(s->folder[i], true);
 		snaps_read(s);
 		sys_menu_bytes(gone, sz, sizeof sz);
 		snprintf(msg, sizeof msg, T(S_SNAPS_GIVEN_BACK), sz);

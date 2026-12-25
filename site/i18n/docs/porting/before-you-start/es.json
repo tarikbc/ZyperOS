@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "qué funciona ya en una unidad real, si ya empezaste,",
  "which of the four decisions above it needs.": "cuáles de las cuatro decisiones de arriba necesita.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Agrega el archivo <code class=\"nb\">.dtb</code> al elemento: el Board lo acepta como archivo. Otras personas con la misma consola encuentran el elemento, votan por él y pueden enviar lo que te falta.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "Luego ven al <a href=\"/docs/contributing/ask/\">Discord de ZyperOS</a>. Una consola en pruebas tiene su propio canal.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "Luego ven al <a href=\"/docs/contributing/ask/\">Discord de ZyperOS</a>. Una consola en pruebas tiene allí el canal de su familia.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">El orden de un port</a>: cada paso y qué lo demuestra.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Una consola, archivo por archivo</a>: cómo se ve un port terminado en el repositorio."
 }
