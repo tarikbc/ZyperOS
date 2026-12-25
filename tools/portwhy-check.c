@@ -343,6 +343,12 @@ int main(int argc, char **argv)
 	   "[    2.5] FAT-fs (mmcblk0p5): error, fat_get_cluster: invalid cluster chain (i_pos 0)\n", PORTWHY_NONE, "");
 	is("port: Display pixel-perfect in the in-game menu, starting it again\n"
 	   "port: " P "X.sh again, Display pixel-perfect\n" LACKS, PORTWHY_LIBRARY, "libFLAC.so.8");
+	/* told on a box of its own as it ended: not a second time, whatever comes
+	 * before the line or after it; that line alone, and of its run alone */
+	is(LACKS "port: said why\n", PORTWHY_NONE, "");
+	is("port: the patch script failed, its end code 1\nport: said why\n" LACKS "port: ended, 1\n", PORTWHY_NONE, "");
+	is(LACKS "port: said why it is slow\necho port: said why\n", PORTWHY_LIBRARY, "libFLAC.so.8");
+	is("port: said why\nport: ended, 1\nport: " P "Y.sh\n" LACKS, PORTWHY_LIBRARY, "libFLAC.so.8");
 	/* and the next port starts with nothing of the last one's */
 	is(LACKS "port: " P "Y.sh (the in-game menu, PRT)\n", PORTWHY_NONE, "");
 	/* launch.sh's other lines are of the same run */

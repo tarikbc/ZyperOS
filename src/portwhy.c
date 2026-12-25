@@ -279,8 +279,10 @@ static void portkeys_line(portwhy *w, const char *l)
 }
 
 /* launch.sh's own: the run starts ("port: /…/X.sh", again after a new
- * Display), and it ends the port itself. What comes after that is of the
- * ending, and the kernel's last lines it adds may be older than the run.
+ * Display), and it ends the port itself; or a script of ours beside the port
+ * told the player why, on a box of its own, as it ended it ("port: said
+ * why"). What comes after that is of the ending, and the kernel's last lines
+ * it adds may be older than the run.
  * After "port: ended, N" only a late word of the kernel's about memory is
  * still the port's */
 static void launch_line(portwhy *w, const char *l)
@@ -292,7 +294,8 @@ static void launch_line(portwhy *w, const char *l)
 		w->ended_137 = !strcmp(l, "port: ended, 137");
 		if (!w->ended) memory(w, 0, 0);
 	} else if (starts(l, "port: Quit in the in-game menu") || starts(l, "port: powering off") ||
-	         starts(l, "port: Display ") || starts(l, "port: still there 4 s after TERM")) {
+	         starts(l, "port: Display ") || starts(l, "port: still there 4 s after TERM") ||
+	         !strcmp(l, "port: said why")) {
 		w->ended = true;
 	}
 }

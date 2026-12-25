@@ -45,7 +45,8 @@ typedef struct {
 	char name[64];            /* as its comment above says, else "": letters,
 	                           * digits and "._+-" alone, fit for the screen */
 	bool ended;               /* launch.sh ended the port itself: the player's
-	                           * Quit, the power key, another Display */
+	                           * Quit, the power key, another Display; or the
+	                           * player was told why as it ended */
 	/* The reader's own: what the kernel ended for memory, and what the shell
 	 * saw killed */
 	long oom[PORTWHY_KILLED], killed[PORTWHY_KILLED];
