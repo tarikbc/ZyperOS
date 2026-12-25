@@ -1,0 +1,12 @@
+...LLLLLLLLLLLLLLLLLLLLLLLLLLLL...
+..LllllllllllllllllllllllllllllL..
+.LllllllllllllllllllllllllllllllL.
+LllllllllllllllllllllllllllllllllL
+LllllllXXXlXXXlXXXlXXllXXXlllllllL
+LllllllXllllXllXlXlXlXllXllllllllL
+LllllllXXXllXllXXXlXXlllXllllllllL
+LllllllllXllXllXlXlXlXllXllllllllL
+LllllllXXXllXllXlXlXlXllXllllllllL
+.LllllllllllllllllllllllllllllllL.
+..LllllllllllllllllllllllllllllL..
+...LLLLLLLLLLLLLLLLLLLLLLLLLLLL...

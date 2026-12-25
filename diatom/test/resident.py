@@ -40,16 +40,18 @@ check-proto does. SDL's dummy drivers: no window, no sound.
 
     python3 test/resident.py
 """
-import os, shutil, socket, subprocess, sys, tempfile, time, zipfile
+import os, shutil, socket, subprocess, sys, time, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-resident-")
+TMP = scratch.folder("diatom-resident-")
 NCORES = 10                     # more than the eight tables there were
 
 cores = []
@@ -238,7 +240,6 @@ ran, log = session("othercore", [(cores[0], BINZIP + keep), (cores[0], BINZIP + 
 check("a core with one console keeps its states", told(log) == ["bin", "stub"] and
       len(state_lines(log)) == 1 and "restored" in state_lines(log)[0], (told(log), state_lines(log)))
 
-shutil.rmtree(TMP, ignore_errors=True)
 try: os.remove(STAGED)
 except OSError: pass
 if fails:

@@ -329,10 +329,18 @@ int main(void)
 		int b = blob_of(100), ok = b >= 0;
 
 		for (int i = 0; ok && i < 256; i++)
-			ok = blobs[b].lut[i].red == (uint16_t)(panelgamma_out(13, i) << 8) &&
+			ok = blobs[b].lut[i].red == (uint16_t)(panelgamma_out(13, i) * 257) &&
 			     blobs[b].lut[i].green == blobs[b].lut[i].red &&
 			     blobs[b].lut[i].blue == blobs[b].lut[i].red && !blobs[b].lut[i].reserved;
-		CHECK(ok, "  ...its entries the table's values in the top byte, all three channels alike");
+		CHECK(ok, "  ...its entries the table's values over the 16 bits (255 is 65535), all three channels alike");
+		/* What each kernel's driver makes of an entry: the value itself */
+		for (int i = 0; ok && i < 256; i++) {
+			unsigned v = blobs[b].lut[i].red, want = (unsigned)panelgamma_out(13, i);
+
+			ok = (v * 255 + 32767) / 65535 == want &&   /* drm_color_lut_extract(v, 8): the Pixel 2's */
+			     v >> 8 == want;                        /* the top byte: the RG35XX SP's */
+		}
+		CHECK(ok, "  ...and each the table's value again as a kernel rounds it to 8 bits, or takes the top 8");
 	}
 	CHECK(destroys == 1 && !blobs[blob_of(100)].held, "  ...and this program's hold on the blob let go");
 	CHECK(unknown == 0, "  ...every request a number Linux knows");
@@ -340,7 +348,7 @@ int main(void)
 	CHECK(n == 0 && sets == 1 && creates == 1, "13 again: the table already there, nothing loaded");
 	n = panelgamma_apply(3, 9);
 	CHECK(n == 1 && sets == 2 && crtcs[0].values[5] == 101 &&
-	      blobs[blob_of(101)].lut[255].red == 191 << 8, "9: the other step's table");
+	      blobs[blob_of(101)].lut[255].red == 191 * 257, "9: the other step's table");
 	n = panelgamma_apply(3, 17);
 	CHECK(n == 1 && crtcs[0].values[5] == 0, "back at the floor: emptied");
 
@@ -356,7 +364,7 @@ int main(void)
 		/* Entries 0, 341, 682 and 1023 fall on the code values 0, 85, 170
 		 * and 255 exactly; the rest climb between their neighbours */
 		for (k = 0; ok && k < 4; k++)
-			ok = blobs[b].lut[k * 341].red == (uint16_t)(panelgamma_out(13, k * 85) << 8) &&
+			ok = blobs[b].lut[k * 341].red == (uint16_t)(panelgamma_out(13, k * 85) * 257) &&
 			     blobs[b].lut[k * 341].blue == blobs[b].lut[k * 341].red;
 		for (k = 1; ok && k < 1024; k++)
 			ok = blobs[b].lut[k].red >= blobs[b].lut[k - 1].red;
@@ -480,13 +488,13 @@ int main(void)
 		{
 			int b = blob_of(100);
 
-			CHECK(b >= 0 && blobs[b].lut[255].red == 255 << 8 && blobs[b].lut[255].green == 241 << 8 &&
-			      blobs[b].lut[255].blue == 213 << 8, "  ...its channels apart: red, green, blue each its own");
+			CHECK(b >= 0 && blobs[b].lut[255].red == 255 * 257 && blobs[b].lut[255].green == 241 * 257 &&
+			      blobs[b].lut[255].blue == 213 * 257, "  ...its channels apart: red, green, blue each its own");
 		}
 		n = panelgamma_apply_color(3, 122, &warm6);
 		CHECK(n == 0 && creates == 1, "  ...asked again: nothing loaded, no blink");
 		n = panelgamma_apply_color(3, 13, &warm6);
-		CHECK(n == 1 && blobs[blob_of(101)].lut[255].red == 226 << 8, "  ...a step under the floor: both in one table");
+		CHECK(n == 1 && blobs[blob_of(101)].lut[255].red == 226 * 257, "  ...a step under the floor: both in one table");
 		n = panelgamma_apply_color(3, 122, &std);
 		CHECK(n == 1 && crtcs[0].values[5] == 0, "back to Standard above the floor: no table, as before");
 	}

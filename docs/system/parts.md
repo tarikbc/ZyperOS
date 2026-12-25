@@ -45,7 +45,7 @@ It never asks which handheld it runs on. Each handheld has a profile, a file of 
 
 ## Diatom
 
-Diatom is the program that loads an emulator core and runs a game with it. It is started one time, when the handheld starts, and then waits. When you press **A** on a game, the launcher gives it the screen and one line of text: which core, which game, which save state. So a game starts with no program to load first.
+Diatom is the program that loads an emulator core and runs a game with it. It is started one time, when the handheld starts, and then waits. When you press **A** on a game, the launcher gives it the screen and tells it over a socket which core, which game and which save state. So a game starts with no program to load first. [How a game starts](game-start.md) follows it step by step.
 
 The cores themselves are not in this repository. The build fetches each one at a set version. Diatom has its own license, the Mozilla Public License 2.0, and its own Makefile.
 
@@ -68,6 +68,7 @@ plastron is the name of the Linux system. It is built with Buildroot. For each s
 | [`res/`](../../res) | What the launcher loads as it is: the strings, the menu music, the pages of File Transfer, the update keys. |
 | [`mk/`](../../mk) | The build's own scripts. They are not on a handheld. |
 | [`tools/`](../../tools) | The checks, the release tools, and helpers for work with a handheld. |
+| [`meshnet/`](../../meshnet) | The program behind Private Network, in Rust. It has its own license, the GPL 3.0 alone, and the system image builds it. |
 | [`installer/`](../../installer) | ZyperOS Installer for a computer, which writes a card. Rust and Tauri. |
 | [`android/`](../../android) | ZyperOS Installer for an Android phone or handheld. |
 | [`simulator/`](../../simulator) | The Simulator: a handheld on a Mac's screen, with ZyperOS in a virtual machine. |
