@@ -30,6 +30,7 @@ typedef struct { int slot; unsigned serial; SDL_Surface *s; } th_done;
 static th_slot    g_slot[MP4THUMB_KEEP];
 static unsigned   g_serial, g_clock;
 static bool       g_landed;
+static app       *g_app;            /* the one that asked last, for its renderer */
 
 static SDL_Thread *g_thread;
 static SDL_mutex  *g_mu;
@@ -136,26 +137,52 @@ void mp4thumb_forget(void)
 
 bool mp4thumb_landed(void)
 {
-	bool was = g_landed;
+	bool was;
 
+	if (g_app) collect(g_app);
+	was = g_landed;
 	g_landed = false;
 	return was;
 }
 
-/* A slot for a new cover: a free one, else the least lately drawn that is in */
-static int slot_for(void)
+/* A slot for a new cover `side` across: a free one, else the least lately
+ * drawn that is in. A large one takes a large one's place once as many as
+ * are kept are there; -1 while all of those are on their way, and it is
+ * asked for again when one lands */
+static int slot_for(int side)
 {
-	int i, best = -1;
+	const bool large = side >= MP4THUMB_LARGE;
+	int i, best = -1, n = 0;
 
 	for (i = 0; i < MP4THUMB_KEEP; i++)
-		if (g_slot[i].st == TH_FREE) return i;
-	for (i = 0; i < MP4THUMB_KEEP; i++)
-		if (g_slot[i].st == TH_READY && (best < 0 || g_slot[i].used < g_slot[best].used)) best = i;
+		n += g_slot[i].st != TH_FREE && g_slot[i].side >= MP4THUMB_LARGE;
+	if (!large || n < MP4THUMB_KEEP_LARGE)
+		for (i = 0; i < MP4THUMB_KEEP; i++)
+			if (g_slot[i].st == TH_FREE) return i;
+	for (i = 0; i < MP4THUMB_KEEP; i++) {
+		if (g_slot[i].st != TH_READY) continue;
+		if (large && n >= MP4THUMB_KEEP_LARGE && g_slot[i].side < MP4THUMB_LARGE) continue;
+		if (best < 0 || g_slot[i].used < g_slot[best].used) best = i;
+	}
 	if (best >= 0) {
 		if (g_slot[best].tex) SDL_DestroyTexture(g_slot[best].tex);
 		g_slot[best] = (th_slot){ 0 };
 	}
 	return best;
+}
+
+SDL_Texture *mp4thumb_in(int al, int side)
+{
+	int i;
+
+	for (i = 0; i < MP4THUMB_KEEP; i++) {
+		th_slot *t = &g_slot[i];
+
+		if (t->st != TH_READY || t->al != al || t->side != side || t->gen != g_mp4_gen) continue;
+		t->used = ++g_clock;
+		return t->tex;
+	}
+	return NULL;
 }
 
 SDL_Texture *mp4thumb(app *a, int al, int side)
@@ -165,6 +192,7 @@ SDL_Texture *mp4thumb(app *a, int al, int side)
 	int i, k;
 
 	if (al < 0 || al >= g_mp4.nalbums) return NULL;
+	g_app = a;
 	collect(a);
 	g_clock++;
 	for (i = 0; i < MP4THUMB_KEEP; i++) {
@@ -180,7 +208,7 @@ SDL_Texture *mp4thumb(app *a, int al, int side)
 		return t->st == TH_READY ? t->tex : NULL;
 	}
 	if (cover_file(al, path, sizeof path)) {
-		if ((k = slot_for()) < 0) return NULL;
+		if ((k = slot_for(side)) < 0) return NULL;
 		t = &g_slot[k];
 		*t = (th_slot){ TH_WAIT, al, side, g_mp4_gen, ++g_serial, g_clock, NULL };
 		if (shot_path) {
@@ -213,7 +241,7 @@ SDL_Texture *mp4thumb(app *a, int al, int side)
 	if (cover_none(al) || shot_path) {
 		int w, h;
 
-		if ((k = slot_for()) < 0) return NULL;
+		if ((k = slot_for(side)) < 0) return NULL;
 		t = &g_slot[k];
 		*t = (th_slot){ TH_READY, al, side, g_mp4_gen, ++g_serial, g_clock, NULL };
 		t->tex = ui_make_cover(a->r, g_mp4.albums[al].name, ZYPEROS_ACCENT, &w, &h);

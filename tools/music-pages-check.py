@@ -5,7 +5,8 @@
 README's media card against check-pico8-mp4's stand-in daemon.
 
 SELECT opens MP4 on its Library; Artists opens the artists, an artist its
-page (All Songs, then its albums), an album its songs. A on a song plays the
+page (All Songs, then its albums), an album its songs. All Songs has the
+cover of the song under the cursor. A on a song plays the
 album from it and opens Now Playing; Up there opens Lyrics, the song's words
 from the .lrc file beside it, and Down goes back; B goes back to the album. X on another
 song opens its More, and Play Next puts it after the song playing: SELECT
@@ -60,6 +61,9 @@ CEILING = walk.CEILING
 FOOT = quit_check.FOOT
 NAME_ASKED = 'Playlist Name'                          # mp4.pl_name, the keyboard's title
 NAME_BAD = 'That name cannot be used. Try another.'   # res/strings/mp4.txt, mp4.pl_name_bad
+# The middle of the cover at an album page's left, in a shot's pixels (DESIGN.md's music-cover, 320 units
+# under the shelf's line): columns and rows inside it, whatever its corners
+COVER = (60, 190, 150, 280)
 
 
 def run(desk, tmp, card):
@@ -103,6 +107,27 @@ def run(desk, tmp, card):
     def foot_of(tag):
         want = quit_check.rows(shots[tag], *FOOT)
         return lambda: all(abs(a - b) <= quit_check.NEAR for a, b in zip(quit_check.rows(shot('now'), *FOOT), want))
+
+    def cover():
+        """The cover on the page now, None for the empty tile: one color"""
+        x0, x1, y0, y1 = COVER
+        bpp, img = quit_check.png.load(str(shot('cover')), y1)
+        out = [bytes(img[y][x0 * bpp:x1 * bpp]) for y in range(y0, y1)]
+        return out if len({row[i:i + bpp] for row in out for i in range(0, len(row), bpp)}) > 1 else None
+
+    def same(a, b):
+        return bool(a and b) and all(abs(x - y) <= quit_check.NEAR for r, q in zip(a, b) for x, y in zip(r, q))
+
+    def cover_at(row, was=()):
+        """The cover once the cursor is on `row` and the cover stands: in, the same in two shots, and none of
+        `was`. None, a failure said, when it never does"""
+        seen = [None]
+
+        def ok():
+            seen.append(cover())
+            return (desk_walk.state().get('cursor') == row and same(seen[-1], seen[-2]) and
+                    not any(same(seen[-1], w) for w in was))
+        return seen[-1] if waited(ok, f'the cover of the song on row {row + 1}') else None
 
     def waited(ok, what):
         if walk.until(ok):
@@ -159,9 +184,35 @@ def run(desk, tmp, card):
                 ok = waited(lambda: drawn('All Songs'), 'A on an artist: its page, All Songs first')
             check(ok, 'Artists, then an artist: All Songs and its albums')
             if ok:
+                # All Songs is three albums' songs, three each: the cover is the album of the song under the
+                # cursor. The page had the first song's for the whole list
+                key('a')
+                ok = waited(lambda: desk_walk.at('Demo Library / All Songs', 'First Light'), 'A on All Songs: its page')
+            if ok:
+                first = cover_at(0)
+                ok = bool(first)
+            if ok:
+                key('down')
+                check(same(cover_at(1), first), 'All Songs: the next song of the album has the same cover')
+                key('down')
+                key('down')
+                second = cover_at(3, was=[first])
+                check(second, 'the first song of the next album has that album\'s cover')
+                key('up')
+                check(same(cover_at(2, was=[second] if second else ()), first), 'and Up again, the first album\'s')
+                # Held to the end of the list: the last album's, once the cursor rests there
+                walk.ask(dsock, 'press down')
+                last = waited(lambda: desk_walk.state().get('cursor') == 8, 'Down held: the last song')
+                walk.ask(dsock, 'release down')
+                check(last and cover_at(8, was=[c for c in (first, second) if c]),
+                      'Down held to the last song: the last album\'s cover once it rests')
+                key('b')
+                ok = waited(lambda: desk_walk.at('Artists / Demo Library', 'All Songs'), 'B: the artist\'s page again')
+            if ok:
                 key('down')
                 key('a')
-                ok = waited(lambda: drawn('Open Road'), 'A on its first album: the album\'s songs')
+                ok = waited(lambda: desk_walk.at('Demo Library / First Light', 'First Light'),
+                            'A on its first album: the album\'s songs')
             check(ok and not plays(), 'an album opens on its songs, and plays nothing yet')
             if ok:
                 key('a')

@@ -8,6 +8,8 @@ CHECKS += check-music-pages
 #| in Music/Playlists/Favorites.m3u8 that Playlists lists, and B leaves to the home
 #| The Sleep Timer in More turns from Off to End of Song, Playlists' Menu Music plays that folder's songs,
 #| MENU on a page of the Library is MP4's menu, and Search finds songs by the words typed
+#| All Songs, three albums' songs, has the cover of the album of the song under the cursor, held Down
+#| to the end too
 
 check-music-pages: native
 	@python3 tools/music-pages-check.py
