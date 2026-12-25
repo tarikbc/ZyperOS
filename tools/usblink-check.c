@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "../src/usblink.h"
@@ -96,8 +97,14 @@ void plat_usb_developer(bool on) { g_dev_told = on; }
 static int  g_fresh;
 static bool g_peer_follows_link;
 
+/* usb0's address and its udhcpd, which the device file's plat_usb_link(1)
+ * brings up on a link it finds on, only what is missing: gone after a
+ * launcher that was killed between its bind and them */
+static bool g_net;
+
 bool plat_usb_link(int op)
 {
+	if (op == 1 && g_bound) g_net = true;
 	if (op == 2) {
 		g_bound = false;                     /* a fresh link: off, then on */
 		g_fresh++;
@@ -157,6 +164,42 @@ static int flag(void)
 	return c == '1' ? 1 : c == '0' ? 0 : -2;
 }
 
+/* A launcher killed right after its bind, on a port kept for SSH over USB
+ * (the R36S's): the link stays on, with no address on usb0 and no udhcpd.
+ * The next launcher takes the port and finds the link on, and its first look
+ * must still ask for it, or the computer gets no address and SSH none to
+ * listen on until a power-off. A process of its own: the first look is one
+ * a launcher. `kept`: the last one's hold is this one's too (launch.sh's id,
+ * the launcher started again), or another's, dropped and made new. */
+static int after_kill(const char *dir, bool kept)
+{
+	char path[320], sw[340], role[360];
+	FILE *f;
+
+	snprintf(g_request, sizeof g_request, "%s/device", dir);
+	snprintf(path, sizeof path, "%s/usb_role", dir); mkdir(path, 0700);
+	snprintf(sw, sizeof sw, "%s/sw", path); mkdir(sw, 0700);
+	snprintf(role, sizeof role, "%s/role", sw);
+	if ((f = fopen(role, "w"))) { fputs("device\n", f); fclose(f); }
+	usbport_set_dirs(dir, dir, path, NULL);
+	g_policy = &k_host;
+	g_port = USB_PEER_COMPUTER;
+	g_configured = 1;
+	g_bound = true;
+	g_net = false;
+	if ((f = fopen(g_request, "w"))) { fprintf(f, "%ld\n", kept ? (long)getppid() : 1L); fclose(f); }
+	/* the launcher's start, in main.c's order, then its first look */
+	usblink_release_dev(true);
+	usblink_port_start(true);
+	t = 1000;
+	usblink_first_look(NULL, t);
+	CHECK(g_bound && g_binds == 0, "the link it found on was let go or bound again (%d binds)", g_binds);
+	CHECK(g_net, "the link found on (%s hold) was left with no address and no udhcpd",
+	      kept ? "its own" : "another's");
+	unlink(g_request); unlink(role); rmdir(sw); rmdir(path);
+	return failures ? 1 : 0;
+}
+
 int main(void)
 {
 	char dir[] = "/tmp/usblink-checkXXXXXX", dev[300], lib[300], script[300];
@@ -169,6 +212,21 @@ int main(void)
 	/* The development image's marker, where the build pointed DEV_SCRIPT */
 	snprintf(script, sizeof script, "%s", USBLINK_CHECK_SCRIPT);
 	unlink(script);
+
+	printf("  a launcher killed after its bind, and the next one's first look:\n");
+	for (int k = 0; k < 2; k++) {
+		pid_t pid;
+		int st = 1;
+
+		fflush(stdout);
+		if ((pid = fork()) == 0) {
+			st = after_kill(dir, k);
+			fflush(stdout);
+			_exit(st);
+		}
+		if (pid < 0 || waitpid(pid, &st, 0) != pid || st != 0) failures++;
+	}
+
 	if (!db_init(dev, lib, NULL)) { printf("no database\n"); return 1; }
 
 	printf("  a release image (no dropbear at boot):\n");
@@ -821,7 +879,8 @@ int main(void)
 	printf("usblink: a computer is asked about once per plug, once it has configured the gadget where usbrole says, "
 	       "and a charger and a ZyperOS handheld that feeds this one never; every choice ends "
 	       "with its screen or its cable; Developer Mode keeps the link, by default only on a "
-	       "development image, and its file says so for the next boot; a port that is a host by "
+	       "development image, and its file says so for the next boot; a launcher's first look asks for a link it finds on, "
+	       "so one a killed launcher left with no address gets it; a port that is a host by "
 	       "default is never asked about, held before File Transfer binds, its link off and then let go at its close, "
 	       "or handed on to the launcher's parent for Flash Drive, once, and dropped at the next launcher's start; "
 	       "File Transfer's watch makes the link of a computer that comes after the open fresh once if it did not take it in 3 s, "
