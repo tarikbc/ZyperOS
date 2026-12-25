@@ -80,5 +80,6 @@ pm_runtime_fetch() {
     pm_message "$why"
     sleep 6
   fi
+  echo "port: said why" >&2
   exit 1
 }

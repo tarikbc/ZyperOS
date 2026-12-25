@@ -107,6 +107,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+said_why = []    # by run: did the player read why the port ends, and the log
+
+
+def one_why(what):
+    """The log's line for it (src/portwhy.c looks for no other reason then): the last one, once, and only then"""
+    wrong = [r for r in said_why if (r[1].splitlines().count("port: said why"), r[1].endswith("port: said why\n")) != (r[0], r[0])]
+    check("the log says \"port: said why\" at the end of the %d %s, not of the other %d" %
+          (sum(r[0] for r in said_why), what, sum(not r[0] for r in said_why)), not wrong and any(r[0] for r in said_why), wrong)
+    said_why.clear()
+
+
 class Card:
     """A card with PortMaster on it, one port, and the server's list"""
 
@@ -197,6 +208,8 @@ class Card:
                 break
         self.err = err.decode("utf-8", "replace")
         self.rc = p.returncode
+        if kw.get("hook", True):
+            said_why.append((end == "failed", self.err))
         return end, text, lines
 
 
@@ -329,6 +342,7 @@ def patches(bash):
     check("and what a power cut leaves goes at the next start", end == "complete" and c.whole(D, G),
           list(c.libs.iterdir()))
     c.end()
+    one_why("windows that name a runtime")
 
 
 def words(bash):
@@ -371,7 +385,11 @@ def words(bash):
     took = time.monotonic() - t
     p.communicate(timeout=20)
     check("a line is in the window as it is said, not at the end", first == b"first\n" and took < 2, (first, took))
+    end, msg, lines = c.window(c.script('printf "a\\\\\\\\b  \\t c \\377%%s\\n   -n\\n*\\n\\n"\nexec > >(sleep 0.3; printf "late, no newline"; cat)\n'))
+    check("each line byte for byte, and one that comes after the script's end",
+          lines[:-1] == ["a\\b  \t c \ufffd%s", "   -n", "*", "", "late, no newline", ""], (lines, c.err))
     c.end()
+    one_why("windows of a script that failed")
 
 
 STATE = '''st=$? last=$_
@@ -444,6 +462,7 @@ def starts(bash):
         s = c.script(START % (c.pm, c.game, c.zy / "port-runtimes.sh", text), "Odd Keys.sh")
         r = subprocess.run([bash, str(s)], env=c.env, capture_output=True, text=True, cwd=c.game, timeout=60)
         c.err = r.stderr
+        said_why.append(("\nBOX " in "\n" + r.stdout, c.err))
         return r.stdout.replace(str(c.t), "").splitlines(), r.returncode
 
     mono = '$ESUDO mount "$controlfolder/libs/%s" "$GAMEDIR/mono"' % M
@@ -524,6 +543,7 @@ check_patch"""
         check("one PortMaster has no download for, %s: mount says what it always said" % ("Wi-Fi on" if net else "no Wi-Fi"),
               out[-2:] == ["MOUNT /roms/ports/PortMaster/libs/godot_4.3.0.squashfs x", "END"] and rc == 0, (out, rc, c.err))
         c.end()
+    one_why("ports that end with a box")
 
 
 def main():

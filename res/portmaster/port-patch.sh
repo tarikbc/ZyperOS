@@ -25,7 +25,10 @@
 unset BASH_ENV
 if grep -q '\.squashfs' "$0"; then
   python3 -I /mnt/SDCARD/ZyperOS/portmaster/port-runtimes.py patch /roms/ports/PortMaster "$0"
-  [ $? -ne 10 ] || exit 1
+  if [ $? -eq 10 ]; then
+    echo "port: said why" >&2
+    exit 1
+  fi
 fi
 
 own=0
@@ -35,26 +38,32 @@ end=$'\001zyperos-end '
 {
   if [ -x "$0" ]; then "$0" "$@"; else "$BASH" "$0" "$@"; fi
   printf '%s%s\n' "$end" "$?"
-} | awk -v end="$end" -v own="$own" '
-  function fail() {
-    if (failed++) return
-    if (!said) print "PATCH_FAIL_MSG:The setup did not finish. Check that all of the game'\''s files are there, then start the port again."
-    print "Patching process failed!"
+} | {
+  # Read here, not by awk: some (mawk) wait for a whole block, and the window
+  # would show nothing until the script ends
+  LC_ALL=C rc=0 said= failed=
+  fail() {
+    [ -z "$failed" ] || return 0
+    failed=1
+    [ -n "$said" ] ||
+      echo "PATCH_FAIL_MSG:The setup did not finish. Check that all of the game's files are there, then start the port again."
+    echo "Patching process failed!"
   }
-  function line(l) {
-    if (l ~ /^PATCH_FAIL_MSG:/) said = 1
-    if (l ~ /Patching process failed/) fail(); else print l
-    fflush()
-  }
-  {
-    at = index($0, end)
-    if (!at) { line($0); next }
-    rc = substr($0, at + length(end)) + 0
-    if (at > 1) line(substr($0, 1, at - 1))
-  }
-  END {
-    if (rc >= 126 || (rc && own)) fail()
-    if (failed) print "port: the patch script failed, its end code " rc | "cat 1>&2"
-    exit rc
-  }'
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line == *"$end"* ]]; then
+      rc=${line#*"$end"}
+      line=${line%%"$end"*}
+      [ -n "$line" ] || continue
+    fi
+    case $line in PATCH_FAIL_MSG:*) said=1 ;; esac
+    case $line in
+    *"Patching process failed"*) fail ;;
+    *) printf '%s\n' "$line" ;;
+    esac
+  done
+  if [ "$rc" -ge 126 ] || { [ "$rc" -ne 0 ] && [ "$own" = 1 ]; }; then fail; fi
+  # The player has read why in the window: the log says so, last
+  [ -z "$failed" ] || printf 'port: the patch script failed, its end code %s\nport: said why\n' "$rc" >&2
+  exit "$rc"
+}
 exit
