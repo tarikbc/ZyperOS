@@ -15,6 +15,7 @@
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
 #include "jumppop.h"
 #include "lastboot.h"
+#include "latework.h"
 #include "atomic.h"
 #include "autozone.h"
 #include "coreopts.h"   /* coreopts_migrate: 1.0.6's defaults at run time */
@@ -288,6 +289,99 @@ unsigned t_boot0;
 static void t_mark(const char *what)
 {
 	fprintf(stderr, "boot: %-14s %5u ms\n", what, plat_now_ms() - t_boot0);
+}
+
+/* Work that can wait (src/latework.h): the one beat for it. The main thread
+ * moves it, at the first frame, at a game's start and end, and in each pass
+ * of a game's loop; any thread asks. `since` is put before `game` and `drawn`
+ * and read after them, so nobody sees the first frame or a game's end with
+ * the time before it. */
+#define LATE_HOOK "/run/zyperos-late"
+static latework g_late;
+/* The wait, ten seconds; a check on the host names a shorter one in
+ * ZYPEROS_LATE_WORK_MS, so that it need not stand ten real seconds. Read at
+ * the first frame, before `drawn` is put, so every asker sees it */
+static unsigned g_late_after = LATEWORK_AFTER_MS;
+static latework late_get(void)
+{
+	latework l;
+
+	l.drawn = __atomic_load_n(&g_late.drawn, __ATOMIC_SEQ_CST);
+	l.game = __atomic_load_n(&g_late.game, __ATOMIC_SEQ_CST);
+	l.since = __atomic_load_n(&g_late.since, __ATOMIC_SEQ_CST);
+	return l;
+}
+static void late_put(const latework *l)
+{
+	__atomic_store_n(&g_late.since, l->since, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.game, l->game, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.drawn, l->drawn, __ATOMIC_SEQ_CST);
+}
+static void late_work_first_frame(void)
+{
+	latework l = late_get();
+
+	/* For launch.sh: this launcher drew its home (latework_home_mark) */
+	if (!l.drawn) {
+		latework_home_mark(LATE_HOOK ".home");
+		g_late_after = latework_after_env(getenv("ZYPEROS_LATE_WORK_MS"));
+	}
+	latework_first_frame(&l, plat_now_ms());
+	late_put(&l);
+}
+/* A game from its start to its end (launch_on, both ways into Diatom): the
+ * span, as the passes stop under the in-game menu and a game run the slow way
+ * has a loop of its own. The launcher's thread. */
+void late_work_game_open(void)
+{
+	latework l = late_get();
+
+	latework_game_open(&l);
+	late_put(&l);
+}
+void late_work_game_close(void)
+{
+	latework l = late_get();
+
+	latework_game_close(&l, plat_now_ms());
+	late_put(&l);
+}
+static void late_work_game(void)
+{
+	latework l = late_get();
+
+	latework_game(&l, plat_now_ms());
+	late_put(&l);
+}
+bool late_work_may(void)
+{
+	latework l = late_get();
+
+	return latework_may_after(&l, plat_now_ms(), g_late_after);
+}
+bool late_work_start_over(void)
+{
+	latework l = late_get();
+
+	l.over = g_late.over;
+	g_late.over = latework_start_over_after(&l, plat_now_ms(), g_late_after);
+	return g_late.over;
+}
+/* A device's own work that can wait (the card's launch.sh, device_late): a
+ * job of the script waits on LATE_HOOK, and this starts it, once, the first
+ * time such work may run (src/latework.h, latework_hook_start). So it begins
+ * by the launcher's word, which knows the first frame and a game, and not by
+ * a clock. From every screen's loop; the launcher's thread. */
+void late_work_tick(void)
+{
+	static bool told;
+	int r;
+
+	if (told || !late_work_may()) return;
+	told = true;
+	r = latework_hook_start(LATE_HOOK);
+	if (r > 0) fprintf(stderr, "start: the device's work that can wait begins\n");
+	else if (r < 0) fprintf(stderr, "start: the device's work that can wait was not started: %s\n", strerror(errno));
 }
 
 /* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its
@@ -3584,13 +3678,18 @@ static int throttle_load(void)
 {
 	const device_profile *p = plat_profile();
 
-	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, db_get_int(db_dev(), THROTTLE_KEY, 0));
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c,
+	                      db_get_int(db_dev(), THROTTLE_KEY, 0));
 }
 
 void throttle_apply(void)
 {
+	int warn = plat_profile()->throttle.warn_c;
+
 	if (!g_throttle_c) return;
-	heat_set_trip(&g_heat, (unsigned)g_throttle_c * 1000u);
+	/* "Getting hot" at the trip, or at the profile's own degrees where
+	 * they do not follow it (the TrimUI handhelds' 85 C) */
+	heat_set_trip(&g_heat, (unsigned)(warn > 0 ? warn : g_throttle_c) * 1000u);
 	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
 }
 
@@ -3602,6 +3701,8 @@ static void on_game_tick(void)
 {
 	char msg[96];
 
+	/* Nothing that can wait runs behind a game (src/latework.h) */
+	late_work_game();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
@@ -7901,6 +8002,8 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_libpop_ms = atoi(argv[++i]);
 		}
+		/* MENU as SSH over USB keeps the port and no adapter is seen */
+		else if (!strcmp(argv[i], "--port-kept")) g_dev_port_kept_shot = true;
 		else if (!strcmp(argv[i], "--ways") && i + 1 < argc) {
 			const char *w = argv[++i];
 
@@ -7909,6 +8012,7 @@ int main(int argc, char *argv[])
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
+			if (strstr(w, ",kept")) g_eh_shot |= 32;
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
@@ -9295,30 +9399,6 @@ int main(int argc, char *argv[])
 	}
 	t_mark("mp4+accounts");
 
-	/* Scan every system now, not when one is opened: it is three directory
-	 * reads, it happens behind the boot animation, and it means walking into
-	 * a system is a frame rather than a wait.
-	 *
-	 * On a thread of its own, while this one starts the display, the input,
-	 * the sounds and the faces, which need nothing from it: the shelves are
-	 * first wanted after the join below ("scan joined"). On my card
-	 * (8,844 games, exFAT) the scan was 514 ms of a 900 ms start and the
-	 * display's start 190 ms, one after the other (2026-11-07). The
-	 * databases are shared with this thread, and db_open makes every
-	 * connection serialized for that; nothing here reads a.sys, a.view or
-	 * the MP4 library until the join.
-	 *
-	 * The folders' listings come from the saved library when there is one
-	 * (src/savedlib.h), and the card is read again once the shelf is up
-	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
-	 * My card became 506-521 ms (2026-11-07). */
-	/* The second card's mount, before any thread that opens a game's
-	 * files: every open there goes through src/pathat.h (src/card2io.h) */
-	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
-	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
-
-	if (!scanner) scan_thread(&a);
-
 	/* The theme, from the saved Appearance - or from --theme, for a shot,
 	 * which is asked to be one theme or the other whatever the device has
 	 * saved. theme_init also writes THEME_FILE (src/themefile.h) for the two
@@ -9381,6 +9461,40 @@ int main(int argc, char *argv[])
 			                                        : appearance_parse(ap));
 		}
 	}
+
+	/* Scan every system now, not when one is opened: it is three directory
+	 * reads, it happens behind the boot animation, and it means walking into
+	 * a system is a frame rather than a wait.
+	 *
+	 * After the language, the look and the theme, because the shelves copy
+	 * from them as they are built: the names of Favorites, Recents,
+	 * Collections and Screenshots, and ZyperOS's accent (shelfbuild.c,
+	 * group_fill). Started before them, the scan of a card with few games
+	 * could be there first, and the shelf was then "Recents" in every
+	 * language until it was built again. All they read is in the settings
+	 * database, open by here: 1 to 2 ms, measured on one handheld, a Pixel
+	 * 2, on a test version of 1.1.3 (check-scan-order).
+	 *
+	 * On a thread of its own, while this one starts the display, the input,
+	 * the sounds and the faces, which need nothing from it: the shelves are
+	 * first wanted after the join below ("scan joined"). On my card
+	 * (8,844 games, exFAT) the scan was 514 ms of a 900 ms start and the
+	 * display's start 190 ms, one after the other (2026-11-07). The
+	 * databases are shared with this thread, and db_open makes every
+	 * connection serialized for that; nothing here reads a.sys, a.view or
+	 * the MP4 library until the join.
+	 *
+	 * The folders' listings come from the saved library when there is one
+	 * (src/savedlib.h), and the card is read again once the shelf is up
+	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
+	 * My card became 506-521 ms (2026-11-07). */
+	/* The second card's mount, before any thread that opens a game's
+	 * files: every open there goes through src/pathat.h (src/card2io.h) */
+	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
+
+	if (!scanner) scan_thread(&a);
+
 	{
 		char value[24];
 		db_get_str(db_dev(), "home", value, sizeof value, "spotlight");
@@ -10156,6 +10270,7 @@ int main(int argc, char *argv[])
 				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
+					late_work_first_frame();
 					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();

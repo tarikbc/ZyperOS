@@ -30,6 +30,7 @@
 #include "look.h"
 #include "mp4c.h"
 #include "p2.h"
+#include "linebreak.h"  /* lb_breaks_at: where Chinese and Japanese may break */
 #include "link_screen.h"
 #include "panel.h"
 #include "portmenu.h"
@@ -800,52 +801,9 @@ const char *gm_tab_name_i(int i) { return gm_tab_name(i); }
  * menu_draw makes for a placeholder, and it reads correctly here: what you
  * have is bright, what is still ahead of you is not. */
 
-/* The code point that starts at p, and its bytes in *len */
-static unsigned wrap_cp(const char *p, int *len)
-{
-	const unsigned char *u = (const unsigned char *)p;
-
-	*len = 1;
-	if (u[0] < 0xC0) return u[0];
-	if (u[0] < 0xE0 && (u[1] & 0xC0) == 0x80) { *len = 2; return (u[0] & 0x1Fu) << 6 | (u[1] & 0x3F); }
-	if (u[0] < 0xF0 && (u[1] & 0xC0) == 0x80 && (u[2] & 0xC0) == 0x80) {
-		*len = 3;
-		return (u[0] & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
-	}
-	return u[0];
-}
-
-/* Whether a line may end at byte `i` of `s` inside a run with no spaces:
- * src/linebreak.c's rule for Chinese, which has none - between two
- * characters when either is Chinese, but not before a mark that closes
- * (，。！…) nor after one that opens (（「“). `i` is where a character
- * starts. */
-static bool wrap_cjk_break(const char *s, int i)
-{
-	static const unsigned closes[] = { 0x3001, 0x3002, 0xFF0C, 0xFF0E, 0xFF01, 0xFF1F, 0xFF1A,
-	                                   0xFF1B, 0xFF09, 0x300D, 0x300F, 0x300B, 0x3009, 0x3011,
-	                                   0x201D, 0x2019, 0x2026, 0x30FC, 0x00B7 };
-	static const unsigned opens[] = { 0xFF08, 0x300C, 0x300E, 0x300A, 0x3008, 0x3010,
-	                                  0x201C, 0x2018 };
-	unsigned prev, next;
-	int j = i - 1, len;
-	size_t k;
-
-	if (i <= 0 || !s[i]) return false;
-	while (j > 0 && ((unsigned char)s[j] & 0xC0) == 0x80) j--;
-	prev = wrap_cp(s + j, &len);
-	next = wrap_cp(s + i, &len);
-#define WRAP_CJK(c) (((c) >= 0x2E80 && (c) <= 0x9FFF) || ((c) >= 0xF900 && (c) <= 0xFAFF) || \
-                     ((c) >= 0xFF00 && (c) <= 0xFFEF))
-	if (!WRAP_CJK(prev) && !WRAP_CJK(next)) return false;
-#undef WRAP_CJK
-	for (k = 0; k < sizeof closes / sizeof closes[0]; k++) if (next == closes[k]) return false;
-	for (k = 0; k < sizeof opens / sizeof opens[0]; k++) if (prev == opens[k]) return false;
-	return true;
-}
-
-/* Break `src` into lines no wider than `w`, at whitespace, and in Chinese,
- * which has none, between its characters (wrap_cjk_break). Returns how many.
+/* Break `src` into lines no wider than `w`, at whitespace, and in Chinese and
+ * Japanese, which have none, between their characters where src/linebreak.c's
+ * rule has it (lb_breaks_at). Returns how many.
  *
  * menu_draw marquees a note that does not fit, which is right for a footer
  * carrying four facts and wrong for a sentence: the reader has to wait for the
@@ -874,7 +832,7 @@ int wrap_text(TTF_Font *f, const char *src, int w,
 
 	while (n < max) {
 		char buf[CHV_WRAP_COLS];
-		int take = 0, fit = 0, i, len;
+		int take = 0, fit = 0, i;
 		bool para = false;
 
 		while (*src == ' ' || *src == '\n' || *src == '\r' || *src == '\t') {
@@ -897,11 +855,12 @@ int wrap_text(TTF_Font *f, const char *src, int w,
 			if (ui_text_width(f, buf) > w) break;
 			fit = i;
 			if (src[i] == ' ' || src[i] == '\n' || src[i] == '\r' ||
-			    src[i] == '\t' || src[i] == '\0' || wrap_cjk_break(src, i)) take = i;
+			    src[i] == '\t' || src[i] == '\0' || lb_breaks_at(src, (size_t)i)) take = i;
 		}
 		if (!take) {                    /* one word longer than the panel */
-			wrap_cp(src, &len);
-			take = fit > 0 ? fit : len;
+			take = fit;
+			/* or one character, where not even that fits */
+			if (!take) for (take = 1; ((unsigned char)src[take] & 0xC0) == 0x80;) take++;
 			if (take >= (int)sizeof buf) take = sizeof buf - 1;
 		}
 		memcpy(out[n], src, (size_t)take);

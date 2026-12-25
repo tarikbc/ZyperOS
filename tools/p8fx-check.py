@@ -262,7 +262,9 @@ def launcher(tmp):
         m.up('Game', 'Continue')
         m.step('r1', 'Display', 'Display')
         m.to('down', 'Border', 'Display')
-        m.press('right')                                      # Border: Blur -> Your Own
+        # Border: Blur -> Your Own. A tap, let go by the launcher itself: it makes the picture in this step,
+        # and a let-go sent after that on a loaded machine was a key held, one step on to Off
+        ask(m.sock, 'tap right 40')
         kept('border.PICO8', 'own', 'border', 'picture')
         lines = look_lines()
         check(value('border.PICO8') == 'own' and lines.get('border') == 'picture' and

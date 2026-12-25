@@ -247,6 +247,47 @@ static void carries(void)
 	OK(!meshrule_carries(&s, true, "100.88.14.3"), "carried while joining");
 }
 
+/* The page's focus when the list changes under it: 0 is this handheld, and the
+ * rest are the devices in the list's order */
+static void stays(void)
+{
+	static mesh_status was, now;
+	static const char *const ADDR[] = { "100.64.0.2", "100.64.0.3", "100.64.0.4" };
+
+	for (was.ndev = 0; was.ndev < 3; was.ndev++)
+		snprintf(was.dev[was.ndev].addr, sizeof was.dev[0].addr, "%s", ADDR[was.ndev]);
+	OK(meshrule_stay(&was, &was, 0) == 0 && meshrule_stay(&was, &was, 2) == 2, "moved with nothing new");
+
+	now = was;   /* one came in before it */
+	memmove(&now.dev[1], &now.dev[0], 3 * sizeof now.dev[0]);
+	snprintf(now.dev[0].addr, sizeof now.dev[0].addr, "100.64.0.9");
+	now.ndev = 4;
+	OK(meshrule_stay(&was, &now, 2) == 3, "not on its device: %d", meshrule_stay(&was, &now, 2));
+	OK(meshrule_stay(&was, &now, 0) == 0, "not on this handheld");
+
+	now = was;   /* one before it went */
+	memmove(&now.dev[0], &now.dev[1], 2 * sizeof now.dev[0]);
+	now.ndev = 2;
+	OK(meshrule_stay(&was, &now, 3) == 2, "not on its device: %d", meshrule_stay(&was, &now, 3));
+	/* itself went: the one now in its place, or the last */
+	OK(meshrule_stay(&was, &now, 1) == 1, "its place: %d", meshrule_stay(&was, &now, 1));
+	now = was;
+	now.ndev = 2;
+	OK(meshrule_stay(&was, &now, 3) == 2, "the last: %d", meshrule_stay(&was, &now, 3));
+
+	now = was;   /* the same ones in another order, and another name */
+	now.dev[0] = was.dev[2];
+	now.dev[2] = was.dev[0];
+	snprintf(now.dev[2].name, sizeof now.dev[2].name, "new-name");
+	OK(meshrule_stay(&was, &now, 1) == 3, "not on its device: %d", meshrule_stay(&was, &now, 1));
+
+	now.ndev = 0;
+	OK(meshrule_stay(&was, &now, 3) == 0, "no devices: this handheld");
+	now.ndev = 1;   /* two with no address are not one device */
+	was.dev[1].addr[0] = now.dev[0].addr[0] = '\0';
+	OK(meshrule_stay(&was, &now, 2) == 1, "no address");
+}
+
 /* A token from the code's own page, sealed with the code's key (src/meshseal.h):
  * the line below is Python's hmac's, so both ends are held to one other */
 static void seals(void)
@@ -375,12 +416,13 @@ int main(void)
 	lines();
 	tokens();
 	carries();
+	stays();
 	speed();
 	speed_read();
 	if (fails) {
 		printf("mesh-check: %d failed\n", fails);
 		return 1;
 	}
-	puts("ok: when Private Network runs, its words, its status lines, tokens, sealed ones, what it carries, and how fast");
+	puts("ok: when Private Network runs, its words, its status lines, tokens, sealed ones, what it carries, the focus on its device, and how fast");
 	return 0;
 }
