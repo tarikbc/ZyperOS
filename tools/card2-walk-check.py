@@ -76,6 +76,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import fakediatom  # noqa: E402
 
 ASK = 'A second card is in TF2'
 # The line for a card put in while the handheld runs, its first line as the
@@ -209,7 +210,8 @@ def main():
         # The launcher's flags (a port's request, its way back) in the
         # walk's folder, never the computer's /tmp
         (tmp / 'flags').mkdir()
-        env.update(ZYPEROS_FLAG_DIR=str(tmp / 'flags'))
+        env.update(ZYPEROS_FLAG_DIR=str(tmp / 'flags'), ZYPEROS_DIATOM_SOCKET=str(tmp / 'd.sock'),
+                   ZYPEROS_DIATOM_PIDFILE=str(tmp / 'd.pid'))
         env.update(ZYPEROS_CARDSLOT_STATE=str(state), ZYPEROS_CARD2=str(c2),
                    ZYPEROS_SYSTEM_FILE=str(tmp / 'system'))
         env.pop('ZYPEROS_CARDSLOT_CTL', None)
@@ -420,8 +422,7 @@ def main():
         # card is read seconds after the home on a handheld (cardslot's
         # "checking", then mounted), and the start goes back into it then
         diatom = card / 'ZyperOS/diatom'
-        diatom.write_text('#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n')
-        diatom.chmod(0o755)
+        fakediatom.install(diatom.parent)
         args = card / 'ZyperOS/diatom-args.txt'
         playing = card / 'ZyperOS/.playing'
         auto = card / 'shared/.zyperos/gbc/Tidepool (USA).gbc.auto.state'

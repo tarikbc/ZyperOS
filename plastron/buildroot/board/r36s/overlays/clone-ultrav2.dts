@@ -129,6 +129,7 @@
 &red_status_led {
 	led-high-color = "red";
 	led-low-color = "blue";
+	led-goes-dark;
 };
 
 &leds {

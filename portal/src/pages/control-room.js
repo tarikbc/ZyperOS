@@ -44,6 +44,8 @@ const NAME = { reports: tk("Reports"), triage: tk("Triage"), backlog: tk("Backlo
 // The words beside a station's number, by that number
 const UNIT = { reports: tk("posts today"), triage: tk("posts wait"), backlog: tk("accepted, nobody on them"), work: tk("items in progress"), prs: tk("open pull requests"),
   slots: tk("jobs wait"), train: tk("pull requests in trains"), main: tk("merges today"), tests: tk("test cards out"), testers: tk("answers awaited") };
+// The Merge train's when no train says its pull requests: its number is then of trains
+const TRAINS = { run: tk("trains run"), wait: tk("trains wait") };
 // Each station's mark (design/pixel/stations): one color with a shaded tone,
 // in the text's color. Color on this page is for state: the lamp, the level
 // and the card's edge. 2 px a cell on a card, 3 in the open station
@@ -135,7 +137,7 @@ function sayOf(s, room) {
   }
   return "";
 }
-const unitOf = s => (s.id === "release" ? (s.n ? tr("{a} of {b} merged", { a: s.f.done, b: s.f.total }) : "") : tr(UNIT[s.id], { n: s.n ?? 0 }));
+const unitOf = s => (s.id === "release" ? (s.n ? tr("{a} of {b} merged", { a: s.f.done, b: s.f.total }) : "") : tr((s.id === "train" && TRAINS[s.f.byTrain]) || UNIT[s.id], { n: s.n ?? 0 }));
 const ageOr = (at, t) => (at ? span(t - at) : null);
 // [label, value]: a value of null shows as "No number yet"
 function readouts(s, room) {
@@ -154,8 +156,7 @@ function readouts(s, room) {
       [tr("The oldest is open for"), ageOr(f.oldest, t) || tr("None")]];
     case "slots": return [[tr("Busy slots"), pair(f.busy, f.total)], [tr("The oldest job waits"), ageOr(f.oldJob, t) || tr("None")], [tr("Jobs that want more than one slot"), f.all], [tr("Jobs that wait more than 2 hours"), f.late],
       [tr("Jobs with no name"), f.noname], [tr("Free disk"), f.disk == null ? null : tr("{n} GB", { n: f.disk })]];
-    case "train": return [...f.list.slice(0, 4).map(x => [x.what, tr("{n} pull requests, {age}", { n: x.prs, age: span(t - x.since) })]),
-      [tr("Gates passed, of the last {n}", { n: f.gates }), f.gates ? f.pass : null], [tr("Gates failed in a row"), f.gates ? f.failRun : null],
+    case "train": return [[tr("Gates passed, of the last {n}", { n: f.gates }), f.gates ? f.pass : null], [tr("Gates failed in a row"), f.gates ? f.failRun : null],
       [tr("The check that fails most"), f.flaky ? tr("{check}, {n} times", { check: f.flaky.check.replace(/^check-/, ""), n: f.flaky.n }) : tr("None")]];
     case "main": return [[tr("Merges on each of the last 5 days"), f.trend.join(", ")], [tr("Pull requests with red checks"), pair(f.red, f.open)],
       [tr("Usual time from opened to merged"), f.cycleH == null ? null : tr("{n} hours", { n: f.cycleH })], [tr("Checks that run on GitHub now"), f.running]];
@@ -182,7 +183,7 @@ function rowsOf(id, room) {
       case "slots": return r.what != null ? { title: r.who || tr("No name"), code: r.what, meta: tr("runs in {n} slots, {age}", { n: r.slots, age: span(t - r.since) }), ...owner(r), kind: r.kind, pr: r.pr, item: r.item }
         : { title: r.who || tr("No name"), meta: `${tr("{n} jobs wait", { n: r.n })} · ${span(t - r.since)}`, ...owner(r) };
       case "train": return r.check ? { title: r.check, meta: tr("failed in {n} gates", { n: r.n }) }
-        : { title: r.what, code: r.prs.map(n => "#" + n).join(" "), meta: r.state === "running" ? tr("runs for {age}", { age: span(t - r.since) }) : tr("waits {age}", { age: span(t - r.since) }), ...owner(r), ...(r.held ? { held: r.held } : {}) };
+        : { title: r.what, code: r.prs.map(n => "#" + n).join(" "), meta: [trainSays(r, t), trainEnds(r, at => utc(at))].filter(Boolean).join(" · "), ...owner(r), ...(r.held ? { held: r.held } : {}) };
       case "main": return { title: r.title, meta: `#${r.pr} · ${ago(r.at)}`, href: pull(r.pr) };
       case "tests": return { title: r.card, meta: ago(r.at) };
       case "testers": return { title: r.title, meta: `#${r.id} · ${tr("asked {age} ago", { age: span(t - r.at) })}`, href: item(r.id) };
@@ -242,8 +243,12 @@ function cells(s) {
   const n = 10, full = Math.max(s.lvl > 0 ? 1 : 0, Math.min(n, Math.round(s.lvl * n))), mark = Math.min(n - 1, Math.round(s.hi * n));
   return html`<span class="cells" role="img" aria-label="${tr("Level: {n}% of its limit", { n: Math.round(Math.min(1, s.lvl) * 100) })}">${Array.from({ length: n }, (_, i) => raw(`<i class="${i < full ? "f" : ""}${i === mark ? " lim" : ""}"></i>`))}</span>`;
 }
-// One cell for each item planned for the release, in its stage's color
-const relCells = room => html`<span class="cells rel" role="img" aria-label="${tr("{a} of {b} items merged", { a: room.top.done, b: room.top.rel.length })}">${room.top.rel.map(it => html`<i class="${"s-" + it.stage}" title="${`#${it.id}: ${tr(STAGE[it.stage])}`}"></i>`)}</span>`;
+// The release's bar: blocks of a fixed number, as every station's, so they fit
+// their card whatever the version holds. The merged items' share is filled:
+// one block for the first item, and the last one only when all are merged
+const REL_BLOCKS = 20;
+export const relBlocks = (done, all) => (!done || !all ? 0 : done >= all ? REL_BLOCKS : Math.max(1, Math.min(REL_BLOCKS - 1, Math.round(done * REL_BLOCKS / all))));
+const relCells = room => html`<span class="cells rel" role="img" aria-label="${tr("{a} of {b} items merged", { a: room.top.done, b: room.top.rel.length })}">${Array.from({ length: REL_BLOCKS }, (_, i) => raw(`<i class="${i < relBlocks(room.top.done, room.top.rel.length) ? "f" : ""}"></i>`))}</span>`;
 const cols = days => { const max = Math.max(1, ...days.map(d => d.n)); return html`<span class="cols" aria-hidden="true">${days.map(d => raw(`<i style="height:${Math.max(8, Math.round(d.n * 100 / max))}%"></i>`))}</span>`; };
 const pipe = (state, cls = "") => raw(`<i class="pipe ${state}${cls ? " " + cls : ""}" aria-hidden="true"></i>`);
 const modeChip = s => html`<span class="${"md " + s.mode}">${tr(MODE[s.mode])}</span>`;
@@ -293,6 +298,20 @@ function classList(room) {
 ${room.holds.length ? html`<h3>${tr("On hold")} <span class="cnt">${room.holds.length}</span></h3><ul class="minis tight">${room.holds.map(j =>
     html`<li><span class="mini"><span class="ti">${j.who || tr("No name")}<code>${j.what}</code>${servesTags(j)}</span><span class="minimeta">${tr("until {time}", { time: timeTag(j.until) })} ${sessionTag(j, room)}</span></span></li>`)}</ul>` : ""}`;
 }
+// The trains, first in their open station: each with its state, its end and its
+// pull requests, the one that runs first, then in the queue's order
+const STAGE_NOW = { preflight: tk("quick checks"), check: tk("all checks"), linux: tk("checks on Linux"), merge: tk("merges now"), cause: tk("looks for what failed") };
+const trainSays = (r, t) => (r.state === "running" ? [tr("runs for {age}", { age: span(t - r.since) }), r.stage ? tr(STAGE_NOW[r.stage]) : ""].filter(Boolean).join(", ") : tr("waits {age}", { age: span(t - r.since) }));
+const trainEnds = (r, time) => (r.eta ? (r.late ? tr("Later than usual. Ends about {time}", { time: time(r.eta) }) : tr("Ends about {time}", { time: time(r.eta) })) : r.late ? tr("Later than usual") : "");
+// The dot stays with the words before it where the line breaks
+const byline = (words, tag) => html`<p class="trs">${words}${tag ? html`\u00a0· ${tag}` : ""}</p>`;
+function trainList(room) {
+  const t = room.now, list = room.rows.train.filter(r => !r.check);
+  return html`<div class="trains"><h3>${tr("Trains")} <span class="cnt">${list.length}</span></h3>${list.length ? html`<ol>${list.map(r => { const ends = trainEnds(r, timeTag);
+    return html`<li class="${r.state === "running" ? "tr run" : "tr"}"><div class="trh"><i class="lamp"></i><b>${r.what}</b>${laneTag(r)}${ends ? html`<span class="${r.late ? "eta late" : "eta"}">${ends}</span>` : ""}</div>
+${byline(trainSays(r, t), sessionTag(r, room))}${r.held ? byline(heldSays(r.held, t), sessionTag(r.held, room)) : ""}
+${r.pulls.length ? html`<ul>${r.pulls.map(p => html`<li>${go(`${GH}pull/${p.n}`, html`<span class="trn">#${p.n}</span><span>${p.title}</span>`)}</li>`)}</ul>` : html`<p class="trs">${tr("Its pull requests are not known.")}</p>`}</li>`; })}</ol>` : html`<p class="none">${tr("No train runs or waits.")}</p>`}</div>`;
+}
 const STEP = { take: tk("Taken by {tool}"), note: tk("Note by {tool}"), release: tk("Let go by {tool}") };
 // What was done on this station's alarms in the last week, newest first
 function alarmLog(s, room) {
@@ -302,12 +321,13 @@ function alarmLog(s, room) {
 function sheet(s, room, open) {
   const name = tr(NAME[s.id]), outs = readouts(s, room), slots = s.id === "slots" && s.lamp !== "off", acts = ACTS[s.id](s), steps = STEPS[s.id];
   // The jobs that wait for a build slot have a list of their own
-  const rows = rowsOf(s.id, room).filter(r => !slots || r.code != null);
+  // and the trains a list too, before all else
+  const rails = s.id === "train" && s.lamp !== "off", rows = rowsOf(s.id, room).filter((r, i) => (!slots || r.code != null) && !(rails && !room.rows.train[i].check));
   return html`<section class="${`xp side`}" data-sheet="${s.id}"${open === s.id ? "" : raw(" hidden")} aria-label="${name}">
 <div class="xph"><span class="${"xg " + s.lamp}">${art(ART[s.id], 3)}</span><div><h2>${name} ${modeChip(s)}</h2><p>${sayOf(s, room)}</p></div>
 <div class="xn"><b>${big(s)}</b><span>${s.lamp === "off" ? "" : unitOf(s)}</span></div><a class="xpx" href="/board/control-room" data-close aria-label="${tr("Close {name}", { name })}">${px("x")}</a></div>
-<div class="xpg"><div><h3>${tr("Readouts")}</h3>${outs.length ? html`<div class="ros">${outs.map(([label, value]) => html`<div class="${value == null ? "ro2 na" : "ro2"}"><b>${value == null ? tr(NONE) : value}</b><span>${label}</span></div>`)}</div>` : html`<p class="none">${tr(NONE)}</p>`}</div>
-${alarmLog(s, room)}<div><h3>${tr("In it now")}</h3><ul class="minis tight">${rows.length ? rows.map(r => html`<li>${r.href ? go(r.href, html`<span class="ti">${r.title}${r.waits ? html`<span class="heldby">${r.waits}</span>` : ""}</span><span class="minimeta">${r.meta}</span>`, "mini")
+<div class="xpg">${rails ? trainList(room) : ""}<div><h3>${tr("Readouts")}</h3>${outs.length ? html`<div class="ros">${outs.map(([label, value]) => html`<div class="${value == null ? "ro2 na" : "ro2"}"><b>${value == null ? tr(NONE) : value}</b><span>${label}</span></div>`)}</div>` : html`<p class="none">${tr(NONE)}</p>`}</div>
+${alarmLog(s, room)}<div><h3>${rails ? tr("Checks that failed in its gates") : tr("In it now")}</h3><ul class="minis tight">${rows.length ? rows.map(r => html`<li>${r.href ? go(r.href, html`<span class="ti">${r.title}${r.waits ? html`<span class="heldby">${r.waits}</span>` : ""}</span><span class="minimeta">${r.meta}</span>`, "mini")
   : html`<span class="mini"><span class="ti">${r.title}${laneTag(r)}${r.code ? html`<code>${r.code}</code>` : ""}${servesTags(r)}${r.held ? html`<span class="heldby">${heldSays(r.held, room.now)} ${sessionTag(r.held, room)}</span>` : ""}</span><span class="minimeta">${r.meta} ${sessionTag(r, room)}</span></span>`}</li>`) : html`<li class="none">${tr("Nothing is in it.")}</li>`}</ul>${slots ? classList(room) : ""}${s.id === "work" && room.unplanned.length ? html`<h3>${tr("In progress with no version")}</h3><ul class="minis tight">${room.unplanned.map(it => html`<li>${go(`/board/${it.id}`, html`<span class="ti">${it.title}</span><span class="minimeta">#${it.id} · ${tr(KIND[it.kind])}</span>`, "mini")}</li>`)}</ul>` : ""}</div>
 <div><h3>${tr("You can do today")}</h3><div class="acts">${acts.length ? acts.map(([w, href]) => href ? go(href, tr(w), "btn small") : html`<span class="btn small ghost" title="${tr("The Board does this today, on the item's own page.")}">${tr(w)}</span>`)
   : html`<p class="none">${tr("Nothing yet. This station's switches come later.")}</p>`}</div>

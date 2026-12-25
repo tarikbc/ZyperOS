@@ -7,7 +7,8 @@ import { wipe, call, signedIn, request } from "./helpers.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import { checkPayload, newMachine, tokenHash, machinesNow, LIMITS, SILENT_MS } from "../src/machines.js";
 import { githubState } from "../src/github.js";
-import { line, snapshot, stageOf, nextVersion, STATION_IDS } from "../src/control-room.js";
+import { line, snapshot, stageOf, nextVersion, endOf, STATION_IDS } from "../src/control-room.js";
+import { relBlocks } from "../src/pages/control-room.js";
 
 beforeEach(wipe);
 afterEach(() => vi.restoreAllMocks());
@@ -342,6 +343,15 @@ describe("the line", () => {
     expect(st(running, "train")).toMatchObject({ n: 1, lamp: "ok", lvl: 0 });
     expect(st(running, "work").f.train).toBe(1);
   });
+  it("Merge train: counts the trains when none says its pull requests, never 0 while one runs", () => {
+    const rail = (running, waiting) => st(snap({ machines: [machine({ lanes: [{ name: "Merge trains", kind: "train",
+      running: running.map(prs => job({ what: "Train a", since: T - 5 * MIN, prs })), waiting: waiting.map(prs => job({ what: "Train b", since: T - 5 * MIN, prs })) }] })] }), "train");
+    expect(rail([[]], [[]])).toMatchObject({ n: 1, f: { byTrain: "run", trains: 2 } });
+    expect(rail([], [[], []])).toMatchObject({ n: 2, f: { byTrain: "wait" } });
+    // One that says them is enough for their count, and no train at all is 0
+    expect(rail([[]], [[1009, 1005]])).toMatchObject({ n: 2, f: { byTrain: "" } });
+    expect(rail([], [])).toMatchObject({ n: 0, f: { byTrain: "" } });
+  });
   it("main: amber once, when more than half of the open pull requests have red checks", () => {
     const red = n => snap({ gh: ghRead({ open: Array.from({ length: 10 }, (_, i) => openPr(i + 1, { ci: i < n ? "red" : "green" })) }) });
     expect(st(red(5), "main").lamp).toBe("ok");
@@ -523,6 +533,47 @@ describe("the page", () => {
     expect(t).toContain("Pull request #900 merged");
     // Its owner may remove it
     expect(t).toMatch(/action="\/board\/control-room\/machines\/\d+\/remove"/);
+  });
+  it("says that a train runs when nobody knows its pull requests", async () => {
+    const [c, id] = await maint();
+    const { token } = await newMachine(env, id, "Mac");
+    await send(token, { lanes: [{ name: "Merge trains", kind: "train", running: [{ what: "Train a", who: "gate", since: Date.now() - 9 * MIN, prs: [] }], waiting: [] }] });
+    const t = await (await call("/board/control-room?open=train", { cookie: c })).text();
+    expect(t).toMatch(/<span class="nm">Merge train<\/span>.*?<b>1<\/b><span class="u">train runs<\/span>/s);
+    expect(t).toContain("Its pull requests are not known.");
+    expect(t).not.toContain("0 pull requests");
+    // A report with no end says none
+    expect(t).not.toMatch(/Ends about|Later than usual/);
+  });
+  it("lists the trains first in their station, each with its state, its end and its pull requests", async () => {
+    const [c, id] = await maint(), { token } = await newMachine(env, id, "Mac"), now = Date.now(), eta = now + 47 * MIN, next = now + 170 * MIN;
+    await run("INSERT INTO settings (key, value) VALUES ('control_room_github', ?)", JSON.stringify(ghRead({ at: now - 20000, open: [openPr(1009, { title: "A <b>fix</b>" }), openPr(1005)] })));
+    const r = await send(token, { lanes: [{ name: "Merge trains", kind: "train", running: [{ what: "Train a", since: now - 40 * MIN, prs: [1009, 77], stage: "check", eta }],
+      waiting: [{ what: "Train b", since: now - 9 * MIN, prs: [1005], eta: next }, { what: "Train c", since: now - 5 * MIN, prs: [], late: true }] }] });
+    expect(r.status).toBe(200);
+    const t = await (await call("/board/control-room?open=train", { cookie: c })).text(), sheet = t.split('data-sheet="train"')[1].split("</section>")[0], clock = at => `<time datetime="${new Date(at).toISOString()}" data-clock>`;
+    expect(sheet.indexOf("Train a")).toBeGreaterThan(0);
+    for (const [first, then] of [["<h3>Trains", "<h3>Readouts"], ["Train a", "Train b"], ["Train b", "Train c"], ["Train c", "<h3>Readouts"]]) expect(sheet.indexOf(first), first).toBeLessThan(sheet.indexOf(then));
+    expect(sheet).toContain("runs for 40 minutes, all checks");
+    expect(sheet).toContain(`Ends about ${clock(eta)}`);
+    expect(sheet).toContain(`Ends about ${clock(next)}`);
+    expect(sheet).toMatch(/href="https:\/\/github.com\/tarikbc\/ZyperOS\/pull\/1009"[^>]*><span class="trn">#1009<\/span><span>A &lt;b&gt;fix&lt;\/b&gt;<\/span>/);
+    // One that GitHub's read does not have is a link with its number alone
+    expect(sheet).toContain('pull/77"');
+    expect(sheet.split("Train c")[1]).toContain("Later than usual");
+  });
+  it("never shows an end that is past, and refuses a wrong one", async () => {
+    expect(endOf({ eta: T + 1 }, T)).toEqual({ eta: T + 1 });
+    expect(endOf({ eta: T + 1, late: true }, T)).toEqual({ eta: T + 1, late: true });
+    expect(endOf({ eta: T - MIN }, T)).toEqual({ late: true });
+    expect(endOf({ late: true }, T)).toEqual({ late: true });
+    expect(endOf({}, T)).toEqual({});
+    const [, id] = await maint(), { token } = await newMachine(env, id, "Mac");
+    for (const bad of [{ eta: "soon" }, { eta: Date.now() + 8 * DAY }, { stage: "lunch" }, { late: 1 }])
+      expect((await send(token, { lanes: [{ name: "Merge trains", kind: "train", running: [job({ since: Date.now() - MIN, ...bad })], waiting: [] }] })).status, JSON.stringify(bad)).toBe(400);
+  });
+  it("draws the release in 20 blocks, however many items it has", async () => {
+    expect([[0, 0], [0, 128], [1, 128], [41, 128], [127, 128], [128, 128], [1, 1], [0, 1], [10, 20], [499, 500]].map(([a, b]) => relBlocks(a, b))).toEqual([0, 0, 1, 6, 19, 20, 20, 0, 10, 19]);
   });
   it("still shows when GitHub does not answer, and says how old its read is", async () => {
     const [c] = await maint();

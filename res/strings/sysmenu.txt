@@ -60,6 +60,19 @@ vi = Đang kết nối
 ko = 연결 중
 ru = Подключение
 
+[sysmenu.wifi_ssh_usb_first]
+note = MENU > Wi-Fi's value on a handheld whose SSH over USB (devmode.usb) is on and no adapter seen: that switch keeps the USB port for a computer. A opens its page. The switch's name as devmode.usb has it. tight: beside "Wi-Fi" on one row
+en = Turn off SSH over USB first
+zh-Hans = 先关闭“通过 USB 使用 SSH”
+es = Desactiva SSH por USB
+pt-BR = Desligue o SSH pelo USB
+fr = Désactivez SSH en USB
+de = SSH über USB ausschalten
+ja = 先に「USB で SSH」をオフ
+it = Disattiva SSH via USB
+vi = Tắt SSH qua USB trước
+ko = 먼저 USB로 SSH 연결 끄기
+
 [sysmenu.audio_output]
 note = A MENU row: where the sound goes
 en = Audio Output
@@ -467,7 +480,7 @@ ko = LED 조명
 ru = Светодиоды
 
 [sysmenu.slow_down_at]
-note = A MENU row in System, on the handhelds whose kernel slows the chip down when it gets hot: the temperature at which that starts, its value "85°C", "90°C" or "95°C". Read with its value: "Slow Down At 90°C". Short: a row's label and its value share the panel
+note = A MENU row in System, on the handhelds whose kernel slows the chip down when it gets hot: the temperature at which that starts, its value a temperature such as "85°C" (85, 90 or 95 on the RK3326 handhelds, 58 or 63 on the TrimUI Brick, up to 80 on the others). Read with its value: "Slow Down At 90°C". Short: a row's label and its value share the panel
 en = Slow Down At
 zh-Hans = 降速温度
 es = Ralentizar a
@@ -870,9 +883,9 @@ ja = ZyperOS について
 it = Informazioni su ZyperOS
 vi = Giới thiệu ZyperOS
 ko = ZyperOS 정보
+ru = О ZyperOS
 
 # ---- MENU's tabs (DESIGN.md 11.3): the tab row, L1 and R1 going round them
-ru = О ZyperOS
 
 [sysmenu.tab_games]
 note = A MENU tab: the rows about playing
@@ -1012,9 +1025,9 @@ ja = テーマ
 it = Tema
 vi = Chủ đề
 ko = 테마
+ru = Тема
 
 # ---- a shelf's system menu --------------------------------------------------
-ru = Тема
 
 [sysmenu.games]
 note = A system menu row: how many games the shelf has
@@ -1129,18 +1142,18 @@ ko = 초기화
 ru = Сбросить
 
 [sysmenu.core_settings_start]
-note = Said first in the question the shelf asks when a game ended before its first frame while its core had settings the player changed, joined before sysmenu.core_settings_reset_q. Only what happened: a missing BIOS or a damaged game stops a start too, so it must not say the settings did it.
-en = The game stopped before it started.
-zh-Hans = 游戏在启动前就停止了。
-es = El juego se detuvo antes de empezar.
-pt-BR = O jogo parou antes de começar.
-fr = Le jeu s'est arrêté avant de démarrer.
+note = Said first in the question the shelf asks when a game ended before its first frame while its core had settings the player changed, joined before sysmenu.core_settings_reset_q. Alone, a message under the game's name when there are none. Only what happened: a missing BIOS or a damaged game stops a start too, so it must not say the settings did it.
+en = The game closed before it could start.
+zh-Hans = 游戏还没启动就关闭了。
+es = El juego se cerró antes de poder empezar.
+pt-BR = O jogo fechou antes de começar.
+fr = Le jeu s'est fermé avant de pouvoir démarrer.
 de = Das Spiel hat sich vor dem Start beendet.
-ja = ゲームが始まる前に止まりました。
-it = Il gioco si è fermato prima di partire.
-vi = Trò chơi đã dừng trước khi bắt đầu.
-ko = 게임이 시작되기 전에 멈췄어요.
-ru = Игра остановилась ещё до запуска.
+ja = ゲームが始まる前に終了しました。
+it = Il gioco si è chiuso prima di partire.
+vi = Trò chơi đã đóng trước khi kịp bắt đầu.
+ko = 게임이 시작되기 전에 종료됐어요.
+ru = Игра закрылась ещё до запуска.
 
 [sysmenu.dslang]
 note = A system menu row, on the Nintendo DS shelf: the language its games speak, whatever the firmware.bin on the card was dumped from
@@ -1407,9 +1420,9 @@ ja = フォルダを再スキャン
 it = Ripeti scansione cartella
 vi = Quét lại thư mục
 ko = 폴더 다시 검색
+ru = Пересканировать папку
 
 # ---- MP4's shelf menu (music, audiobooks, videos) ---------------------------
-ru = Пересканировать папку
 
 [sysmenu.mp4_books]
 note = MP4's menu: how many books the shelf has
@@ -1575,7 +1588,7 @@ fr = Tout en aléatoire
 de = Alle zufällig
 ja = すべてシャッフル
 it = Riproduzione casuale
-vi = Phát ngẫu nhiên tất cả
+vi = Phát ngẫu nhiên
 ko = 전체 무작위 재생
 ru = Перемешать все
 
@@ -1594,7 +1607,7 @@ ko = 플레이어 모양
 ru = Вид проигрывателя
 
 [sysmenu.look_cover]
-note = Player Look's first choice and the default: the album's cover large beside the song, as Now Playing always was. Begun with a capital
+note = Player Look's first choice: the album's cover large beside the song, as Now Playing always was. Begun with a capital
 en = Cover
 zh-Hans = 封面
 es = Portada
@@ -2039,9 +2052,9 @@ ja = アルバムアート
 it = Copertine album
 vi = Ảnh album
 ko = 앨범 표지
+ru = Обложки альбомов
 
 # ---- MENU > Scraper ---------------------------------------------------------
-ru = Обложки альбомов
 
 [sysmenu.sc_missing]
 note = How many covers are missing: MENU's Scraper row, and the Scraper page's Systems foot for the system in focus. English has one form for both.
@@ -2104,9 +2117,9 @@ ja = 連携する
 it = Collega
 vi = Liên kết
 ko = 연결
+ru = Привязать
 
 # ---- Scraper > ScreenScraper ------------------------------------------------
-ru = Привязать
 
 [sysmenu.progress_popups]
 note = A row on RetroAchievements' page (MENU > Connections), under Account: whether a pop-up over the game says each step of an achievement that counts ("74 / 100"). On or Off.
@@ -2232,9 +2245,9 @@ ja = キーを含むビルドが必要です。
 it = Serve una versione con la sua chiave.
 vi = Cần bản dựng có khóa của nó.
 ko = 개발자 키가 포함된 빌드가 필요합니다.
+ru = Нужна сборка с его ключом.
 
 # ---- Scraper > Video Snaps --------------------------------------------------
-ru = Нужна сборка с его ключом.
 
 [sysmenu.sn_needs_ss]
 note = The Scraper page's Videos tile with no ScreenScraper account, and after "Videos: " on its done screen. Lowercase.
@@ -2332,9 +2345,9 @@ ja = すべて削除
 it = Elimina tutto
 vi = Xóa tất cả
 ko = 모두 삭제
+ru = Удалить все
 
 # ---- Scraper > SteamGridDB --------------------------------------------------
-ru = Удалить все
 
 [sysmenu.sg_key]
 note = SteamGridDB's page: the API key's row; its value is the key's last four characters
@@ -2404,9 +2417,9 @@ ja = ファイル転送でも貼り付けられます。
 it = O incollala in Trasferimento file.
 vi = Hoặc dán vào Truyền tệp.
 ko = 파일 전송 화면에 붙여 넣어도 됩니다.
+ru = Или вставьте его в «Передаче файлов».
 
 # ---- sizes ------------------------------------------------------------------
-ru = Или вставьте его в «Передаче файлов».
 
 [sysmenu.size_kb]
 note = A size in kilobytes (212 KB). French writes octets: Ko, Mo, Go.
@@ -2604,3 +2617,17 @@ it = Video
 vi = Video
 ko = 영상
 ru = Видео
+
+[sysmenu.mp4_lyrics]
+note = MP4's menu row, under Album Art: get the lyrics of the songs that have none, over Wi-Fi. tight: its value may be "needs Wi-Fi". Title Case
+en = Get Lyrics
+zh-Hans = 获取歌词
+es = Obtener letras
+pt-BR = Baixar Letras
+fr = Obtenir les paroles
+de = Songtexte laden
+ja = 歌詞を取得
+it = Scarica testi
+vi = Tải lời bài hát
+ko = 가사 가져오기
+ru = Скачать тексты
