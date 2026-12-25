@@ -213,6 +213,18 @@ ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
 endif
 
+# The Vulkan headers' registry (vk.xml and the scripts that write headers from
+# it) installs into the system with them: 13.6 MiB, 1.3 of the packed root,
+# that nothing on a handheld reads. The loader and Diatom look in
+# /usr/share/vulkan/icd.d and the layers' folders, which stay. Out at the end
+# of every build, so an output folder that has it already loses it too.
+ifeq ($(BR2_PACKAGE_VULKAN_HEADERS),y)
+define PLASTRON_NO_VULKAN_REGISTRY
+	rm -rf $(TARGET_DIR)/usr/share/vulkan/registry
+endef
+TARGET_FINALIZE_HOOKS += PLASTRON_NO_VULKAN_REGISTRY
+endif
+
 # The 32-bit ARM (armhf) libraries of an aarch64 system (configs/
 # lib32_defconfig): package/lib32 puts them in that system's /usr/lib32,
 # beside its own 64-bit ones in /lib and /usr/lib, and the 32-bit loader
