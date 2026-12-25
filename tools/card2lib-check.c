@@ -141,6 +141,14 @@ static systems_cfg *systems(void)
 	return s;
 }
 
+static system_cfg *sys_of(systems_cfg *s, const char *tag)
+{
+	for (int i = 0; i < s->count; i++)
+		if (!strcmp(s->systems[i].tag, tag)) return &s->systems[i];
+	printf("FAIL no %s in config/systems.cfg\n", tag);
+	exit(1);
+}
+
 static card2_state st_of(card2_word w, const char *serial)
 {
 	card2_state st;
@@ -198,7 +206,7 @@ static void where(systems_cfg *s)
 	card2_listing_free(&l);
 
 	/* ZyperOS's own names under Roms/, and an EmulationStation folder
-	 * beside: ZyperOS's folder while it has games */
+	 * beside: ZyperOS's folder first, and the other's games on its shelf */
 	put("zyperos/Roms/Game Boy Advance/Brass Lantern (Europe).gba", 4);
 	put("zyperos/Roms/gba/Ferrous Knight (USA).gba", 4);
 	put("zyperos/Roms/gba/Orbit Courier (USA).gba", 4);
@@ -206,8 +214,13 @@ static void where(systems_cfg *s)
 	      "Roms/ is the games root too");
 	card2_listing_read(s, at("sys/Roms"), root, &l);
 	gba = card2_listing_find(&l, "GBA");
-	CHECK(gba && !strcmp(gba->folder, "Game Boy Advance") && gba->list.count == 1,
-	      "ZyperOS's folder while it has a game, the ES one beside it not read");
+	CHECK(gba && !strcmp(gba->folder, "Game Boy Advance") && gba->list.count == 1 && gba->sib == 0,
+	      "ZyperOS's folder is the shelf's own while it has a game");
+	gba = card2_listing_next(&l, gba);
+	CHECK(gba && !strcmp(gba->folder, "gba") && !strcmp(gba->tag, "GBA") && gba->sib > 0 &&
+	      gba->list.count == 2 && gba->list.items[0].sib == gba->sib && !card2_listing_next(&l, gba),
+	      "and the EmulationStation one beside it joins the same shelf");
+	CHECK(l.games == 3, "all three games of both to join");
 	card2_listing_free(&l);
 
 	/* ArkOS's second card: its system folders at its top, and two ES
@@ -306,14 +319,14 @@ static void join(systems_cfg *s)
 	card2_lib_hold(&l);
 	CHECK(!strcmp(card2_game_root("/sys/Roms", 1), root) && !strcmp(card2_game_root("/sys/Roms", 0), "/sys/Roms"),
 	      "a game's root by its card");
-	CHECK(!strcmp(card2_game_folder("GBA", "Game Boy Advance", 1), "gba") &&
-	      !strcmp(card2_game_folder("GBA", "Game Boy Advance", 0), "Game Boy Advance"),
+	CHECK(!strcmp(card2_game_folder(sys_of(s, "GBA"), 1, 0), "gba") &&
+	      !strcmp(card2_game_folder(sys_of(s, "GBA"), 0, 0), "Game Boy Advance"),
 	      "its folder by its card: its states in .zyperos/gba/, the folder it is in");
 	{
 		uint64_t before;
 		game_list ours = { 0 };
 		saved_lib back;
-		savedlib_row row = { "Game Boy Advance", "gba,agb,zip", &sys };
+		savedlib_row row = { .folder = "Game Boy Advance", .exts = "gba,agb,zip", .list = &sys };
 
 		lib_scan_listing(at("sys/Roms"), "Game Boy Advance", "gba,agb,zip", &ours);
 		before = lib_listing_digest(&ours);
@@ -364,6 +377,97 @@ static void join(systems_cfg *s)
 	      !es_has_cover(at("sys/Roms"), "gba", "Lumen Drift (USA).gba", "Lumen Drift (USA)") &&
 	      !es_has_cover(root, "gba", "Anguna (World).gba", "Anguna (World)"),
 	      "a cover is its own card's, never the other card's folder of the same name");
+}
+
+/* Arcade's games in the folders EmulationStation has for them, on both cards
+ * (src/library.h, "The folders of one shelf") */
+static void folders(systems_cfg *s)
+{
+	static const char *const SYS[] = { "cps1", "cps2", NULL };
+	system_cfg *arc = sys_of(s, "ARCADE");
+	char root[512], was[sizeof arc->folder], was2[512];
+	const char *f, *r;
+	card2_listing l, back;
+	card2_shelf *own, *sib;
+	game_list shelf = { 0 };
+	card2_keep_key key = { .seq = 4, .serial = "1A2B-3C4D" };
+	int k, n = 0;
+
+	printf("a system's games in several folders, on both cards:\n");
+	put("sys2/Roms/cps1/ffight.zip", 4);
+	put("sys2/Roms/cps1/sf2.zip", 4);
+	put("sys2/Roms/cps2/xmcota.zip", 4);
+	put("es/roms/cps1/strider.zip", 4);
+	put("es/roms/cps1/XMCOTA.zip", 9);     /* the system card's, in cps2 there */
+	/* A handheld's card is exFAT and knows a name in any case, a Mac's disk
+	 * too; a Linux disk does not, and there the card's file has that case */
+	if (access(at("sys2/Roms/cps2/XMCOTA.zip"), F_OK)) put("sys2/Roms/cps2/XMCOTA.zip", 4);
+	put("es/roms/cps2/ssf2t.zip", 4);
+	put("es/roms/cps2/mshvsf.zip", 4);
+	put("es/roms/cps2/avsp.zip", 4);
+	put("es/roms/cps3/jojo.zip", 4);
+	put("es/roms/cps3/AVSP.zip", 4);       /* twice on this card */
+	snprintf(was, sizeof was, "%s", arc->folder);
+	snprintf(arc->folder, sizeof arc->folder, "cps1");
+	lib_folder_set(arc->home, "cps1");
+	lib_sibs_clear(arc->home);
+	lib_sib_set(arc->home, 5, SYS[1]);
+	card2_games_root(at("es"), root, sizeof root);
+	CHECK(card2_listing_read(s, at("sys2/Roms"), root, &l), "the second card read");
+	own = card2_listing_find(&l, "ARCADE");
+	CHECK(own && !strcmp(own->folder, "cps2") && own->sib == 0 && own->list.count == 3,
+	      "its own is the folder with the most games");
+	sib = card2_listing_next(&l, own);
+	CHECK(sib && !strcmp(sib->folder, "cps1") && sib->sib == 4 && sib->list.count == 1 &&
+	      listed(&sib->list, "strider.zip"), "cps1 joins it");
+	CHECK(sib && sib->both.count == 1 && listed(&sib->both, "XMCOTA.zip"),
+	      "a game the system card has in another of its folders is on both cards");
+	sib = card2_listing_next(&l, sib);
+	CHECK(sib && !strcmp(sib->folder, "cps3") && sib->sib == 6 && sib->list.count == 1 &&
+	      listed(&sib->list, "jojo.zip"), "and cps3, a game in two of the folders listed once");
+	CHECK(l.games == 5 && l.both == 1, "5 games to join, 1 on both cards");
+	/* the listing kept for the next launcher has them all */
+	CHECK(card2_keep_save(at("keep"), &key, &l) && card2_keep_load(at("keep"), &key, &back) &&
+	      back.count == l.count && card2_listing_digest(&back) == card2_listing_digest(&l),
+	      "kept and taken back whole");
+	sib = card2_listing_next(&back, card2_listing_find(&back, "ARCADE"));
+	CHECK(sib && sib->sib == 4 && !strcmp(sib->folder, "cps1") && sib->list.items[0].sib == 4,
+	      "each folder with its number");
+	card2_listing_free(&back);
+
+	lib_scan(at("sys2/Roms"), "cps1", arc->exts, &shelf);
+	CHECK(shelf.count == 2, "the system card's own folder");
+	CHECK(card2_join_all(&l, "ARCADE", &shelf) == 5 && shelf.count == 7, "one shelf with every folder's games");
+	card2_lib_hold(&l);
+	for (k = 0; k < shelf.count; k++) {
+		const game_entry *g = &shelf.items[k];
+		char p[1024];
+
+		snprintf(p, sizeof p, "%s/%s/%s", card2_game_root(at("sys2/Roms"), g->card),
+		         card2_game_folder(arc, g->card, g->sib), g->file);
+		n += access(p, F_OK) == 0;
+	}
+	CHECK(n == shelf.count, "each game is where its card and its number say");
+	for (k = n = 0; (f = card2_system_folder(arc, "/sys/Roms", k, &r)); k++)
+		n += !strcmp(r, k < 2 ? "/sys/Roms" : root) &&
+		     !strcmp(f, k == 0 || k == 3 ? "cps1" : k == 1 || k == 2 ? "cps2" : "cps3");
+	CHECK(k == 5 && n == 5, "a system's folders: the system card's two, then the second card's three");
+	CHECK((f = card2_twin_folder(at("sys2/Roms"), arc->home, "cps1", "xmcota.zip")) && !strcmp(f, "cps2") &&
+	      !card2_twin_folder(at("sys2/Roms"), arc->home, "cps1", "nowhere.zip"),
+	      "the system card's folder with its copy of a game");
+	snprintf(was2, sizeof was2, "%s", at("sys2/Roms"));
+	CHECK(card2_game_twice(arc, was2, was2, "cps1", "xmcota.zip") &&
+	      card2_game_twice(arc, was2, root, "cps1", "ssf2t.zip"),
+	      "a game another folder of its shelf has too, on either card");
+	CHECK(!card2_game_twice(arc, was2, was2, "cps2", "xmcota.zip") &&
+	      !card2_game_twice(arc, was2, was2, "cps1", "strider.zip"),
+	      "never its own folder's, nor the other card's");
+	lib_free(&shelf);
+	card2_lib_hold(NULL);
+	card2_listing_free(&l);
+	lib_sibs_clear(arc->home);
+	lib_folder_set(arc->home, arc->home);
+	snprintf(arc->folder, sizeof arc->folder, "%s", was);
 }
 
 static void rules(void)
@@ -533,7 +637,7 @@ static void links(systems_cfg *s)
 	char root[512];
 	card2_listing l;
 	card2_shelf *gb, *ps;
-	art_source as = { AS_SS, AK_BOX, "", "" };
+	art_source as = { .src = AS_SS, .kind = AK_BOX };
 	gd_why why = GD_OK;
 
 	printf("a second card's links and FIFOs:\n");
@@ -942,6 +1046,7 @@ int main(void)
 	s = systems();
 	where(s);
 	join(s);
+	folders(s);
 	rules();
 	links(s);
 	damaged(s);

@@ -127,6 +127,7 @@
 	--t-hold-away: 600ms;
 	--t-zyper-return: 1000ms;
 	--t-tour-reward: 1100ms;
+	--t-tour-told: 2600ms;
 	--t-tour-pulse: 440ms;
 	--t-hold-unlock: 2000ms;
 	--t-hold-power: 1000ms;
@@ -148,6 +149,7 @@
 	--t-hold-band: 2000ms;
 	--t-slide-hold: 1400ms;
 	--t-slide-end: 900ms;
+	--t-letter-hold: 700ms;
 	--t-sheen: 480ms;
 	--t-sweep: 1200ms;
 	--t-sharpen: 200ms;
@@ -442,6 +444,21 @@ button {
 
 .msg { min-height: 1.45em; margin-top: 16px; color: var(--warning); font-size: 14.5px; }
 .msg.ok { color: var(--text-dim); }
+
+/* ---- a private network's sign-in (mesh.html) --------------------------- */
+
+/* The gate's panel with the update's steps in it (.steps) and a dialog's one
+ * field, the button that matters as wide as the field */
+/* a word or a syllable is never left alone on a sentence's last line */
+.mesh p, .mesh .steps span { text-wrap: pretty; }
+.mesh .steps { list-style: none; padding: 0; text-align: start; }
+.mesh .steps .btn { min-height: 44px; }
+.mesh form { display: grid; gap: 12px; margin-top: 20px; }
+.mesh #plain { margin: 20px 0 0; text-align: left; }
+.mesh form .btn { min-height: 46px; font-size: var(--fs-menu); }
+.mesh #how { transition: opacity var(--t-quick) var(--ease-out); }
+.mesh #how.busy { opacity: .45; pointer-events: none; }
+.mesh .msg:empty { display: none; }
 
 /* ---- the app ----------------------------------------------------------- */
 
@@ -1015,7 +1032,8 @@ a.btn { text-decoration: none; }
 .dialog h2 { font-size: var(--fs-label); font-weight: 600; overflow-wrap: anywhere; }
 .dialog p { color: var(--text-dim); font-size: 15px; overflow-wrap: anywhere; }
 .dialog p:empty { display: none; }
-.dialog input {
+.dialog input,
+.mesh form input {
 	width: 100%;
 	height: 46px;
 	padding: 0 12px;
@@ -1025,7 +1043,8 @@ a.btn { text-decoration: none; }
 	color: var(--text);
 	font: inherit;
 }
-.dialog input:focus { outline: none; border: 2px solid var(--accent-ink); padding: 0 11px; }
+.dialog input:focus,
+.mesh form input:focus { outline: none; border: 2px solid var(--accent-ink); padding: 0 11px; }
 .dialog .acts { margin-top: 6px; }
 
 .toast {

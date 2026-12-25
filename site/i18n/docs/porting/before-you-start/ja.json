@@ -19,7 +19,7 @@
  "The TrimUI Smart Pro S": "TrimUI Smart Pro S",
  "Another chip that mainline Linux runs, with DRM/KMS and Panfrost": "メインラインの Linux が DRM/KMS と Panfrost で動かすその他のチップ",
  "A new board, laid out as the RG35XX SP's": "RG35XX SP と同じ構成で作る新しい基板",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "表の全体は<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">コピー元の機種を選ぶ</a>にあります。",
+ "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "表の全体は<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">コピー元の機種を選ぶ</a>にあります。",
  "<strong>A sibling is the short path.</strong> A handheld that is the board of one ZyperOS already runs on, with another panel or in another case, gets no image of its own. It is one line in <code class=\"nb\">config/handhelds</code> that names the image which carries it, and a profile.": "<strong>兄弟機なら近道です。</strong>ZyperOS がすでに動いている機種と基板が同じで、パネルや外装だけが違う携帯ゲーム機には、専用のイメージは作りません。必要なのは、それを含むイメージを指定する <code class=\"nb\">config/handhelds</code> の 1 行と、プロファイルです。",
  "<strong>One name can hide two boards.</strong> The label on the back or the name printed on the board says which one you have, and sometimes even that does not settle it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">The R36S's page</a> shows how far that goes.": "<strong>ひとつの名前に 2 種類の基板があることもあります。</strong>背面のラベルや基板に印字された名前で、どちらかがわかります。それでも判別できないこともあります。どれほど複雑になるかは、<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">R36S のページ</a>をご覧ください。",
  "Four things need a decision before any code, so put them in your Board item:": "次の 4 つはコードを書く前に判断が必要なので、Board の項目に書いてください。",
@@ -27,7 +27,7 @@
  "a lid,": "開閉するふた、",
  "a body with a shape that no handheld here has,": "ここにあるどの携帯ゲーム機にもない形の本体、",
  "a closed library that the image would need.": "イメージに必要になるクローズドなライブラリ。",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Known gaps</a> says why for each.": "それぞれの理由は<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">既知の未対応事項</a>にあります。",
+ "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Known gaps</a> says why for each.": "それぞれの理由は<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">既知の未対応事項</a>にあります。",
  "Collect these from the handheld as it is, on its stock firmware. Nothing here writes to it.": "以下は、純正ファームウェアのままの携帯ゲーム機から集めてください。ここでの操作は、本体に何も書き込みません。",
  "What": "項目",
  "Why": "理由",
@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "作業を始めている場合は、実機ですでに動いているもの、",
  "which of the four decisions above it needs.": "上の 4 つの判断事項のうち、当てはまるもの。",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "<code class=\"nb\">.dtb</code> ファイルを項目に追加してください。Board はファイルとして受け付けます。同じ携帯ゲーム機を持つ人がその項目を見つけて投票し、足りないものを送ってくれることもあります。",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "そのあと、<a href=\"/docs/contributing/ask/\">ZyperOS の Discord</a>に参加してください。テスト中の携帯ゲーム機には専用のチャンネルができます。",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "そのあと、<a href=\"/docs/contributing/ask/\">ZyperOS の Discord</a>に参加してください。テスト中の携帯ゲーム機には、そこにその系列のチャンネルがあります。",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">移植の順序</a>：各ステップと、その確認方法です。",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">1 機種をファイル単位で</a>：完成した移植がリポジトリ内でどうなるかを示します。"
 }

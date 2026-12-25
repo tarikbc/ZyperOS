@@ -1031,6 +1031,8 @@
  "{name} added logs to #{id}.": "{name} が #{id} にログを追加しました。",
  "{name} answered": "{name} が回答しました",
  "{name} answered on #{id}.": "{name} が #{id} で回答しました。",
+ "{name} commented on #{id}.": "{name} が #{id} にコメントしました。",
+ "{name} wrote {n} comments on #{id}.": "{name} が #{id} にコメントを {n} 件書きました。",
  "{name} asked for {list}": "{name} が次の情報を求めました：{list}",
  "{name} asked to work on it": "{name} が担当を申し出ました",
  "{name} asks the reporter": "{name} が投稿者に質問しています",
@@ -1160,9 +1162,6 @@
  "{n} pull requests": {
   "other": "プルリクエスト {n} 件"
  },
- "{n} pull requests, {age}": {
-  "other": "プルリクエスト {n} 件、{age}"
- },
  "{version} has the test build rc.{n}": "{version} のテストビルド rc.{n} があります",
  "{version} is out for {age}": "{version} のリリースから {age}",
  "{version} is the newest release": "{version} が最新リリースです",
@@ -1281,6 +1280,24 @@
   "other": "件のマージ"
  },
  "Merges on each of the last 5 days": "直近 5 日の日ごとのマージ数",
+ "Trains": "トレイン",
+ "quick checks": "簡易チェック中",
+ "all checks": "全チェック中",
+ "checks on Linux": "Linux でチェック中",
+ "merges now": "マージ中",
+ "looks for what failed": "失敗の原因を調査中",
+ "Ends about {time}": "{time} ごろ終了予定",
+ "Later than usual": "いつもより遅れています",
+ "Later than usual. Ends about {time}": "いつもより遅れています。{time} ごろ終了予定",
+ "Its pull requests are not known.": "このトレインのプルリクエストは不明です。",
+ "No train runs or waits.": "走行中や待機中のトレインはありません。",
+ "Checks that failed in its gates": "ゲートで失敗したチェック",
+ "trains run": {
+  "other": "件のトレインが走行中"
+ },
+ "trains wait": {
+  "other": "件のトレインが待機"
+ },
  "merges today": {
   "other": "件のマージ（今日）"
  },

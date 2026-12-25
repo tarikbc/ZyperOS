@@ -1037,6 +1037,8 @@
  "{name} added logs to #{id}.": "{name} hat Protokolle zu #{id} hinzugefügt.",
  "{name} answered": "{name} hat geantwortet",
  "{name} answered on #{id}.": "{name} hat auf #{id} geantwortet.",
+ "{name} commented on #{id}.": "{name} hat #{id} kommentiert.",
+ "{name} wrote {n} comments on #{id}.": "{name} hat {n} Kommentare zu #{id} geschrieben.",
  "{name} asked for {list}": "{name} hat um {list} gebeten",
  "{name} asked to work on it": "{name} möchte es übernehmen",
  "{name} asks the reporter": "{name} fragt den Ersteller",
@@ -1186,10 +1188,6 @@
   "one": "{n} Pull Request",
   "other": "{n} Pull Requests"
  },
- "{n} pull requests, {age}": {
-  "one": "{n} Pull Request, {age}",
-  "other": "{n} Pull Requests, {age}"
- },
  "{version} has the test build rc.{n}": "{version} hat die Testversion rc.{n}",
  "{version} is out for {age}": "{version} ist {age} alt",
  "{version} is the newest release": "{version} ist die neueste Veröffentlichung",
@@ -1315,6 +1313,26 @@
   "other": "Merges"
  },
  "Merges on each of the last 5 days": "Merges der letzten 5 Tage",
+ "Trains": "Züge",
+ "quick checks": "schnelle Prüfungen",
+ "all checks": "alle Prüfungen",
+ "checks on Linux": "Prüfungen unter Linux",
+ "merges now": "führt jetzt zusammen",
+ "looks for what failed": "sucht, was rot war",
+ "Ends about {time}": "Ende etwa: {time}",
+ "Later than usual": "Später als sonst",
+ "Later than usual. Ends about {time}": "Später als sonst. Ende etwa: {time}",
+ "Its pull requests are not known.": "Seine Pull Requests sind nicht bekannt.",
+ "No train runs or waits.": "Kein Zug fährt oder wartet.",
+ "Checks that failed in its gates": "Prüfungen, die in seinen Kontrollen rot waren",
+ "trains run": {
+  "one": "Zug fährt",
+  "other": "Züge fahren"
+ },
+ "trains wait": {
+  "one": "Zug wartet",
+  "other": "Züge warten"
+ },
  "merges today": {
   "one": "Merge heute",
   "other": "Merges heute"

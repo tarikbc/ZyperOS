@@ -491,10 +491,11 @@ static bool p2op_answer(const char *prefix, char *out, unsigned n, unsigned ms)
 	return plat_resident_sync_line(prefix, out, n, (int)ms);
 }
 
-/* The theme the handheld shows now (src/webtheme.h), its look with it */
+/* The accent the handheld shows now and its corners (src/webtheme.h): the
+ * friend's page is light or dark by the friend's own phone */
 static bool p2op_theme(void)
 {
-	return webtheme_write(WEBTHEME_FILE, theme(), theme_index() == DS_DARK, look_square());
+	return webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 }
 
 static bool p2op_hotspot_start(void) { return hotspot_start_dns(false); }

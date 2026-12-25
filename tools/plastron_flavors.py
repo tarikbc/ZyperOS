@@ -57,6 +57,31 @@ def released_boards():
     return dict(sorted(out.items()))
 
 
+def released_images():
+    """[(image, handheld, the files its configuration is made of)] for each
+    flavor a release builds (RELEASE=1): its defconfig and its fragments, as
+    plastron's build merges them"""
+    out = []
+    for found in flavors().values():
+        for board, facts in found:
+            if facts.get("RELEASE") == "1":
+                files = [os.path.join(BR, "configs", facts["DEFCONFIG"])] + \
+                    [os.path.join(BR, "board", f) for f in facts.get("FRAGMENTS", "").split()]
+                out.append((facts["DEFCONFIG"][: -len("_defconfig")], facts.get("DEVICE", board), files))
+    return sorted(out)
+
+
+def has_network(device):
+    """Whether the handheld has a way to a network, from
+    src/device/<device>_profile.c: Wi-Fi built in or from an adapter (wifi),
+    or a port that can be a host (link_cable)"""
+    with open(os.path.join(ROOT, "src", "device", f"{device}_profile.c"), encoding="utf-8") as f:
+        text = f.read()
+    wifi = re.search(r"\.wifi\s*=\s*(DEV_WIFI_[A-Z]+)", text)
+    host = re.search(r"\.link_cable\s*=\s*true\b", text)
+    return bool(host) or (bool(wifi) and wifi.group(1) != "DEV_WIFI_NONE")
+
+
 def plastron_device(defconfig, fragments):
     """BR2_PLASTRON_DEVICE as the defconfig and its fragments leave it, the
     last one to set it winning, as merge_config.sh merges them"""

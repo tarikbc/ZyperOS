@@ -1031,6 +1031,8 @@
  "{name} added logs to #{id}.": "{name} 为 #{id} 添加了日志。",
  "{name} answered": "{name} 已回答",
  "{name} answered on #{id}.": "{name} 在 #{id} 中作了回答。",
+ "{name} commented on #{id}.": "{name} 在 #{id} 中发表了评论。",
+ "{name} wrote {n} comments on #{id}.": "{name} 在 #{id} 中发表了 {n} 条评论。",
  "{name} asked for {list}": "{name} 请求：{list}",
  "{name} asked to work on it": "{name} 申请认领",
  "{name} asks the reporter": "{name} 询问了提交者",
@@ -1160,9 +1162,6 @@
  "{n} pull requests": {
   "other": "{n} 个拉取请求"
  },
- "{n} pull requests, {age}": {
-  "other": "{n} 个拉取请求，{age}"
- },
  "{version} has the test build rc.{n}": "{version} 已有测试版本 rc.{n}",
  "{version} is out for {age}": "{version} 已发布 {age}",
  "{version} is the newest release": "{version} 是最新正式版",
@@ -1281,6 +1280,24 @@
   "other": "次合并"
  },
  "Merges on each of the last 5 days": "最近 5 天每天的合并数",
+ "Trains": "列车",
+ "quick checks": "快速检查",
+ "all checks": "完整检查",
+ "checks on Linux": "Linux 上的检查",
+ "merges now": "正在合并",
+ "looks for what failed": "正在查找出错处",
+ "Ends about {time}": "预计 {time} 左右结束",
+ "Later than usual": "比平时慢",
+ "Later than usual. Ends about {time}": "比平时慢。预计 {time} 左右结束",
+ "Its pull requests are not known.": "这趟列车的拉取请求未知。",
+ "No train runs or waits.": "没有列车在运行或等待。",
+ "Checks that failed in its gates": "在关卡中失败的检查",
+ "trains run": {
+  "other": "趟列车在运行"
+ },
+ "trains wait": {
+  "other": "趟列车在等"
+ },
  "merges today": {
   "other": "次今日合并"
  },

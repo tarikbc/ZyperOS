@@ -121,6 +121,9 @@ export function atOnce(l, t) {
   for (const r of l.running || []) { const h = times.find(x => x.u === holds(r)); if (h) { h.from = Math.min(h.from, r.since); h.to = t; } }
   return times.filter(a => times.some(b => a !== b && a.from < b.to && b.from < a.to)).map(x => x.u);
 }
+// When a train should end, as its machine last said. A time that went by since
+// is no time any more: the train is later than usual
+export const endOf = (r, t) => (r.eta && r.eta > t ? { eta: r.eta, ...(r.late ? { late: true } : {}) } : r.late || r.eta ? { late: true } : {});
 // The build queue's classes, in its order; 0 is a job that declared nothing
 const CLASSES = [1, 2, 3, 5, 0];
 // A report of the older script has no class; its priority lane was for trains
@@ -166,6 +169,9 @@ export function line(snap, zone = "UTC") {
   const busy = running.reduce((a, r) => a + (r.slots || 1), 0), slotsTotal = build.reduce((a, l) => a + (l.slots || 0), 0);
   const trains = rails.flatMap(l => [...l.running.map(r => ({ ...r, state: "running" })), ...l.waiting.map(r => ({ ...r, state: "waiting" }))]);
   const trainPrs = new Set(trains.flatMap(r => r.prs || []));
+  // With no pull request known in any train, the station counts the trains: those that run, else those that wait
+  const railsRun = trains.filter(r => r.state === "running").length;
+  const byTrain = trains.length && !trainPrs.size ? (railsRun ? "run" : "wait") : "";
   const oldJob = oldest(waiting, "since"), oldTrain = oldest(trains.filter(r => r.state === "waiting"), "since");
   const gates = live.flatMap(m => m.state.gates || []).sort((a, b) => a.at - b.at).slice(-14);
   let failRun = 0;
@@ -234,9 +240,9 @@ export function line(snap, zone = "UTC") {
         noItem: prs.filter(p => !snap.linked.has(p.n)).length, oldest: oldest(prs, "created") } } : { n: null, lamp: "off", f: {} },
     slots: build.length ? { n: waitN, lamp: waitN >= ALARM.queue ? "bad" : waitN >= ALARM.queueWarn ? "warn" : "ok",
       f: { busy, total: slotsTotal, oldJob, all: waiting.filter(j => j.slots > 1).length, late: waiting.filter(j => (t - j.since) / MIN >= 120).length, noname: waiting.filter(j => !j.who && !j.folder).length, disk } } : { n: null, lamp: "off", f: {} },
-    train: rails.length ? { n: trainPrs.size, lamp: mins > ALARM.trainMin || failRun >= ALARM.gates ? "bad" : "ok", lvl: mins / SPEC.train.limit,
-      f: { trains: trains.length, held: oldTrain, failRun, pass: gates.filter(g => g.ok).length, gates: gates.length, flaky: flaky[0] || null,
-        list: trains.map(r => ({ what: r.what, prs: (r.prs || []).length, since: r.since, state: r.state })) } } : { n: null, lamp: "off", f: {} },
+    train: rails.length ? { n: byTrain ? railsRun || trains.length : trainPrs.size, lamp: mins > ALARM.trainMin || failRun >= ALARM.gates ? "bad" : "ok", lvl: mins / SPEC.train.limit,
+      f: { trains: trains.length, byTrain, held: oldTrain, failRun, pass: gates.filter(g => g.ok).length, gates: gates.length, flaky: flaky[0] || null,
+ } } : { n: null, lamp: "off", f: {} },
     main: gh ? { n: mergesNow, lamp: red * 2 > prs.length ? "warn" : "ok",
       f: { avg: avg3(merges), trend: merges.slice(-5).map(d => d.n), red, open: prs.length, cycleH, running: gh.runs ? gh.runs.running : null } } : { n: null, lamp: "off", f: {} },
     tests: gh ? { n: cardList.length, lamp: "ok", f: { wait: mergedWait.length, version, rc: rcs.length ? Math.max(...rcs) : null } } : { n: null, lamp: "off", f: {} },
@@ -324,6 +330,7 @@ export function line(snap, zone = "UTC") {
   const classes = CLASSES.map(c => { const jobs = waiting.filter(j => classOf(j) === c); return { class: c, n: jobs.length, since: oldest(jobs, "since"), jobs: together(jobs, serves).slice(0, 4) }; }).filter(c => c.n);
   // The holds in force: jobs that keep their place and do not start before a time
   const holds = waiting.filter(j => j.held_until && Date.parse(j.held_until) > t).map(j => ({ ...whose(j), ...serves(j), what: j.what, until: Date.parse(j.held_until) })).sort((a, b) => a.until - b.until);
+  const titles = new Map([...(gh ? gh.merged : []), ...prs].map(p => [p.n, p.title]));
   const pick = (it, more = {}) => ({ id: it.id, title: it.title, ...more });
   const rows = {
     reports: open.slice().sort((a, b) => b.created - a.created).slice(0, 5).map(it => pick(it, { at: it.created })),
@@ -333,7 +340,8 @@ export function line(snap, zone = "UTC") {
     prs: [...theirs.slice(0, 20), ...others.map(p => ({ pr: p.n, title: p.title, author: p.author })),
       ...conflict.filter(p => !theirPrs.has(p.n) && !others.includes(p)).slice(0, 2).map(p => ({ pr: p.n, title: p.title, conflict: true }))],
     slots: [...running.map(r => ({ ...whose(r), ...serves(r), what: r.what, slots: r.slots || 1, since: r.since })), ...together(waiting).slice(0, 4)],
-    train: [...trains.slice(0, 4).map(r => ({ what: r.what, prs: r.prs || [], since: r.since, state: r.state, session: r.session || "", lane: r.lane || "", held: r.held_by || null })), ...flaky.slice(0, 3).map(f => ({ check: f.check, n: f.n }))],
+    train: [...trains.slice(0, 12).map(r => ({ what: r.what, prs: r.prs || [], pulls: (r.prs || []).map(n => ({ n, title: titles.get(n) || "" })), since: r.since, state: r.state, session: r.session || "", lane: r.lane || "", held: r.held_by || null,
+      ...(r.stage ? { stage: r.stage } : {}), ...endOf(r, t) })), ...flaky.slice(0, 3).map(f => ({ check: f.check, n: f.n }))],
     main: gh ? gh.merged.slice(0, 5).map(p => ({ pr: p.n, title: p.title, at: p.merged })) : [],
     tests: cardList.slice(0, 5).map(c => ({ card: c.name, at: c.at })),
     testers: asked.slice().sort((a, b) => (a.askedAt || 0) - (b.askedAt || 0)).slice(0, 5).map(it => pick(it, { at: it.askedAt })),

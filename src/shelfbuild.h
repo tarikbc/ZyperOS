@@ -91,13 +91,17 @@ void system_order_apply(systems_cfg *s);
  * ZyperOS has the installer and PortMaster is not on the card, as the last
  * scan or pm_offer_refresh found, so A on the shelf's PortMaster opens the
  * page that installs it. pm_on_card: PortMaster whole in that Ports folder,
- * its program and its script, asked of the card now. pm_is_offer: whether
+ * its program and its script, asked of the card now. pm_runs_ports: whether
+ * that folder has what ports run on, its entry's script there or not.
+ * pm_can_install: the card's ZyperOS has the installer. pm_is_offer: whether
  * `g`, a game of system `sys`, is that entry while it is offered;
  * pm_shelf_offers: 1 when shelf `sys` holds it so, else 0 (for a count of
  * games, which it is not); pm_only_offer: whether it is all the shelf holds,
  * a shelf with no ports on it yet, which the empty home does not count. */
 extern bool g_pm_offer;
 bool pm_on_card(const char *folder);
+bool pm_runs_ports(const char *folder);
+bool pm_can_install(void);
 bool pm_offer_refresh(const app *a);
 bool pm_is_offer(const app *a, int sys, const game_entry *g);
 /* Whether the card in the second slot can be PortMaster's (card2_pm,
@@ -165,6 +169,18 @@ bool shelf_shots_have(void);
 int shelf_coll_at(const app *a);
 /* Recents' (src/homesys.h), the same */
 int shelf_recents_at(const app *a);
+/* All Games (DESIGN.md 11.88): its shelf's index, or -1 with none */
+int shelf_all_at(const app *a);
+/* Its places taken again from its systems' games, in place, its order and
+ * cursor (by the game) kept: after any change that moves a system's games
+ * (sort_shelf, a rename); held while sort_all runs, then once */
+void allgames_follow(app *a);
+/* Before a system's games move: the game its cursor is on, read while its
+ * place still names it, for the follow to find again */
+void allgames_mark(const app *a);
+void allgames_hold(bool hold);
+/* Its cursor on place `k` (its Search Games' pick) */
+void allgames_land(app *a, int at, int k);
 /* How many games its collections hold on the shelves, each once: the home's
  * count under it */
 int shelf_coll_games(void);
