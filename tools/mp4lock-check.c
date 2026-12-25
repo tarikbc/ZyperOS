@@ -287,6 +287,21 @@ int main(void)
 		let_go(IN_SELECT);
 		CHECK(mp4chord_step(&c, down, pressed) == MP4C_NONE, "closes nothing let go");
 
+		/* A lid opened over the dark lock lights it as a press does */
+		{
+			mp4lock l = { 0 };
+			bool none[IN_COUNT] = { false };
+
+			mp4lock_engage(&l, 1000, false);
+			mp4lock_step(&l, 1000 + MP4_SHOW_MS, none, none);
+			CHECK(!mp4lock_awake(&l), "dark after its time");
+			mp4lock_wake(&l, 90000);
+			mp4lock_step(&l, 90000, none, none);
+			CHECK(mp4lock_awake(&l) && l.locked, "the lid opened: lit, still locked");
+			mp4lock_step(&l, 90000 + MP4_SHOW_MS, none, none);
+			CHECK(!mp4lock_awake(&l), "...and dark again");
+		}
+
 		/* A tap inside one pass */
 		pressed[IN_SELECT] = true;
 		CHECK(mp4chord_step(&c, down, pressed) == MP4C_SELECT, "a SELECT tap closes");

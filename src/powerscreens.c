@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "lidrun.h"
 #include "powerscreens.h"
 
 #include "bgm.h"
@@ -630,7 +631,9 @@ static int charging_until(app *a)
 	int st;
 
 	for (;;) {
+		lid_stay_up(true);
 		st = charging_run(a);
+		lid_stay_up(false);
 		if (st != CS_OFF) return st;
 		if ((st = chg_send_off(a)) != CS_LIT) return st;
 	}
@@ -669,6 +672,7 @@ static int charging_run(app *a)
 		bool was_lit = g_chg.s.step == CS_LIT;
 
 		for (b = 0; b < IN_COUNT; b++) any = any || a->in.pressed[b];
+		if (plat_lid_opened()) any = true;
 		step = ch_screen_tick(&g_chg.s, now, any, a->in.down[IN_POWER],
 		                      g_chg.valid ? g_chg.r.online : on_charger());
 		if (step == CS_START || step == CS_OFF) {

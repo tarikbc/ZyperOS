@@ -2732,6 +2732,7 @@ void xfer_screen_way(app *a, int way)
 			int b;
 
 			for (b = 0; b < IN_COUNT && !press; b++) press = a->in.pressed[b];
+			if (plat_lid_opened()) press = true;
 			light = pace_screen_step(&scr, plat_now_ms(), a->auto_off, on_charger(),
 			                         mp4c_playing(), press, xs_moving(), g_xs.st.clients, &spent);
 			if (light != was) {

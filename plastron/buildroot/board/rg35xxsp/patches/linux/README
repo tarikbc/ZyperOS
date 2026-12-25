@@ -57,7 +57,7 @@ The ten that are not ROCKNIX's text as published
       patch -F0 -g0 -p1 and one patched with git apply -p1 -C1 come out
       byte-identical (2026-11-30).
 
-One of our own, not from that stack
+Two of our own, not from that stack
   0050-exfat-advance-valid_size-to-EOF-for-append-writes.patch  Linux's own
       fix (torvalds b70ab4075037, v7.4-rc1, Cc stable), as published; it
       applies to 7.2.0 as is. 7.2's exFAT takes an O_APPEND write's position
@@ -66,6 +66,13 @@ One of our own, not from that stack
       place, every ">>" writer's next line leaves zeros behind it. The
       Pixel 2, R36S and G350 carry the same fix for 7.1.2
       (board/px2/patches/linux/1-upstream-v7.4-0003-*).
+  0054-watchdog-sunxi-stop-the-watchdog-across-a-system-sleep.patch  written
+      here, for the lid's sleep. 7.2's sunxi_wdt has no suspend callbacks, and
+      hwdog, which pets it, is frozen with the rest of userspace: the chip
+      would reset the handheld at most 16 s into every sleep. The watchdog is
+      stopped last on the way down and started first on the way up, so a
+      driver that hangs in either still ends in a reset. Applies to 7.2.0
+      with patch -F0; not run on a unit yet.
 
 The firmware
   linux-rg35xxsp.config's CONFIG_EXTRA_FIRMWARE names five files, and none is

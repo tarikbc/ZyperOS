@@ -141,6 +141,8 @@ const device_profile device_profile_g350 = {
 	.throttle = DEV_THROTTLE_PX30(85),
 	/* None until a real G350's battery cutoff is measured under load */
 	.batt_empty_mv = 0,
+	.lid = DEV_LID_NONE,    /* no lid */
+	.lid_off_s = 0,
 	.gpio = G350_GPIO,
 	.n_gpio = (int)(sizeof G350_GPIO / sizeof G350_GPIO[0]),
 	/* The port's 5 V: its rk817's, the controller's vbus-supply (rk3326-batlexp-g350-zyperos.dts) */

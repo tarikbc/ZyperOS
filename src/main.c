@@ -58,6 +58,7 @@
 #include "sync_screen.h"
 #include "syncd.h"
 #include "coverflow.h"
+#include "lidrun.h"
 #include "library.h"
 #include "nightkeep.h"
 #include "platform.h"
@@ -3662,6 +3663,9 @@ static void on_game_tick(void)
 	 * can draw nothing while a game runs, blinking when critical. Sent only
 	 * on a change; the level is read every five seconds. */
 	plat_resident_low_battery(battery_level());
+
+	/* The lid shut over the game: it is asked to pause (src/lidrun.h) */
+	lid_game_tick();
 
 	/* Play time. Writes at most one unsynced row and usually nothing, and
 	 * never an fsync: measured on the card, an fsync is 1.56 ms median but
@@ -9475,6 +9479,7 @@ int main(int argc, char *argv[])
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
+	lid_init(&a);
 	if (shot_no_menu_key) mb_no_key(true);
 	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
@@ -9961,6 +9966,8 @@ int main(int argc, char *argv[])
 
 			for (int b = 0; b < IN_COUNT && !any; b++)
 				any = a.in.pressed[b] || a.in.down[b];
+			/* The lid opened is somebody there, as a button is */
+			if (plat_lid_opened()) any = true;
 			switch (charge_dark_poll(&dark, a.auto_off, plat_now_ms(), any,
 			                         on_charger(), mp4c_playing())) {
 			case CHARGE_GO_DARK:

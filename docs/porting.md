@@ -1001,12 +1001,17 @@ yet. Each is said here so a port does not take it for a rule.
   the art switch in `src/tourdevice.c` (`slab_draw`, `land_draw`, the
   Pixel 2's) name each art. A handheld shaped like one of them takes that
   art with its own measures; a new shape adds an art there (step 5).
-- **No lid.** A clamshell's lid has no profile field and no hook yet, so
-  nothing in the launcher can ask whether it is closed. The RG35XX SP came in
-  without it: its device tree has the lid's switch, and nothing reads it. It
-  needs a design decision first (what a closed lid does to a game, to sleep
-  and to a download, DESIGN.md's sleep rules). Say so on the handheld's Board
-  item rather than reading the switch in the platform file.
+- **A lid is a profile field and two hooks.** `lid` in the profile says what a
+  close does: nothing (`DEV_LID_NONE`), the switch read and logged only
+  (`DEV_LID_WATCHED`, what a new clamshell starts with), or the sleep
+  (`DEV_LID_SLEEPS`), once a unit has been through the steps in
+  devices/rg35xxsp.md. The platform file gives `plat_lid_event` (the switch)
+  and `plat_lid_suspend` (one sleep, with an alarm and what woke it;
+  src/lid.h has the kernel's part). What a shut lid does is src/lid.h's and
+  src/lidrun.c's, the same on every clamshell. The switch's bounce belongs in
+  the device tree's `debounce-interval`; a node that probes late is looked for
+  again. Look at what stops with the processors and what does not: a chip's
+  watchdog that counts on through a sleep restarts the handheld in it.
 - **Some of plastron's packages still name a device:** `package/usbdrive`
   takes the Brick's facts with `-DUSBDRIVE_BRICK` (`devices-lint` counts
   those five conditions as known, so they only go down),

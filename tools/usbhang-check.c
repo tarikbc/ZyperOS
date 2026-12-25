@@ -719,6 +719,31 @@ static void check_wdog(void)
 	s = wdog_done();
 	CHECK(s.darks == 0 && s.reboots == 0, "a held task put out or restarted");
 	CHECK(s.beats >= b0 + 20, "a held task: the heartbeat stopped (%u to %u)", b0, s.beats);
+	/* The handheld asleep (a closed lid's): every thread frozen for longer
+	 * than the restart time, the clock running on, and the loop a while
+	 * coming round after it */
+	CHECK(wdog_slept(1200, 1000, 20) == 0, "a late look taken for a sleep");
+	CHECK(wdog_slept(1201, 1000, 20) == 181, "a sleep not all but a tick of its gap");
+	CHECK(wdog_slept(500, 0xffffff00u, 20) == 736, "a sleep across the clock's wrap");
+	{
+		pid_t me = getpid(), pid;
+
+		wdog_feed();
+		if ((pid = fork()) == 0) {
+			nap(40);
+			kill(me, SIGSTOP);
+			nap(1300);
+			kill(me, SIGCONT);
+			_exit(0);
+		}
+		for (t0 = ms_now(); ms_now() - t0 < 1340;) nap(10);
+		nap(60);
+		s = wdog_done();
+		wdog_feed();
+		waitpid(pid, NULL, 0);
+		CHECK(s.darks == 0 && s.reboots == 0 && slurp(sysrq)[0] == '\0',
+		      "a sleep taken for a stuck loop (%u dark, %u restarts)", s.darks, s.reboots);
+	}
 	/* The test hook: SIGUSR2 stops the loop for 600 ms, past the dark time */
 	fprintf(stderr, "xfer: the last line before the stop\n");
 	raise(SIGUSR2);

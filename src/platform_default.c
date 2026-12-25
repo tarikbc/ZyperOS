@@ -26,6 +26,7 @@
 
 #include <stddef.h>
 #include <string.h>
+#include <errno.h>
 
 #define PLAT_DEFAULT __attribute__((weak))
 
@@ -55,6 +56,17 @@ PLAT_DEFAULT const struct stickcal_gains *plat_stick_gains(void) { return NULL; 
 
 PLAT_DEFAULT bool plat_rumble_buzz(float scale, int ms) { (void)scale; (void)ms; return false; }
 PLAT_DEFAULT bool plat_lights_power(bool on) { (void)on; return true; }
+
+/* ---- the lid: this handheld is not a clamshell ---- */
+
+PLAT_DEFAULT int plat_lid_event(void) { return LID_NO_LID; }
+PLAT_DEFAULT void plat_lid_suspend(unsigned s, lid_slept *r)
+{
+	(void)s;
+	memset(r, 0, sizeof *r);
+	r->count_before = r->count_after = -1;
+	r->err = ENOTSUP;
+}
 
 /* ---- the brightness past the backlight, and the display's table ---- */
 

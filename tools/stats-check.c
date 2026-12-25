@@ -151,6 +151,23 @@ static void the_clock_wrapping_is_not_a_49_day_session(void)
 	ck(!strcmp(only_value(), "10\tquit"), "ten seconds, not forty-nine days");
 }
 
+static void a_shut_lid_is_not_play_time(void)
+{
+	printf("the lid shut over a game is not played:\n");
+	scrub();
+	stats_begin("GB", "Kirby.zip", 0);
+	stats_tick(STATS_MARK_MS);                      /* marked, before it shuts */
+	stats_away(3600000);                            /* an hour in a bag */
+	stats_end("quit", STATS_MARK_MS + 3600000 + 5000);
+	ck(rows() == 1, "one session, in the row it began with");
+	ck(atol(only_value()) == (STATS_MARK_MS + 5000) / 1000, "the hour left out of it");
+	scrub();
+	stats_away(5000);                               /* no session: nothing */
+	stats_begin("GB", "Kirby.zip", 0);
+	stats_end("quit", 10000);
+	ck(!strcmp(only_value(), "10\tquit"), "and the next one starts with none of it");
+}
+
 static void two_systems_can_hold_the_same_filename(void)
 {
 	printf("the same file on two shelves is two games:\n");
@@ -533,6 +550,7 @@ int main(void)
 	a_long_session_marks_and_checkpoints();
 	a_power_cut_is_recovered_at_the_checkpoint();
 	the_clock_wrapping_is_not_a_49_day_session();
+	a_shut_lid_is_not_play_time();
 	two_systems_can_hold_the_same_filename();
 	summarize_folds_and_ranks();
 	windows_cut_on_a_boundary();

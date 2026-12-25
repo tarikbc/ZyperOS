@@ -102,6 +102,9 @@ bool mp4lock_passes(in_button b);
  * now, which makes the pair count only after it is let go. */
 void mp4lock_engage(mp4lock *l, unsigned now, bool pair_down);
 
+/* Lit as a press lights it, with nothing pressed: a lid opened */
+void mp4lock_wake(mp4lock *l, unsigned now);
+
 /* One pass while locked: what is down and what was pressed this pass, all
  * buttons, as the input layer reports them. True when this pass unlocked. */
 bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],

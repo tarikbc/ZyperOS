@@ -51,6 +51,8 @@
 #include "ds/hover.h"
 #include "ds/preview.h"
 #include "levels.h"
+#include "lidrun.h"
+#include "stats.h"
 #include "loadstate.h"
 #include <stdarg.h>
 #include <unistd.h>
@@ -3248,6 +3250,49 @@ void game_lock(app *a)
 	SDL_Texture *frame = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
 
 	if (mk_lock_game(a, frame))
+		gm_power(a, NULL);
+	else if (want_quit || !a->running)
+		plat_resident_line("STOP");
+	else
+		gm_resume(a, frame);
+	if (frame) SDL_DestroyTexture(frame);
+}
+
+/* The lid shut over the game (src/lidrun.h), which paused for it: held here
+ * until it opens, asleep or dark while music plays. Its frame, in every poll,
+ * saves, sleeps and lights; nothing is drawn but the game's own frame, once,
+ * for the light POWER puts on. The time is not the game's (lid_run). Off
+ * by the battery, by the hours asleep, by POWER held or by Auto Off is the
+ * game's STOP, as over the lock. */
+void game_lid(app *a)
+{
+	const char *pv = plat_resident_last_preview();
+	SDL_Texture *frame = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
+	bool off = false;
+
+	lid_game_held(true);
+	memset(&a->in, 0, sizeof a->in);
+	plat_menu_pill(false);
+	paused_backdrop(a, frame, 0.0f);
+	plat_present();
+	while (!want_quit && a->running) {
+		/* As every screen over a paused game: the Link Cable's beat goes
+		 * on, and a transfer or Sync at work says so (task_note), which
+		 * is what keeps the shut handheld awake for it. Before the poll,
+		 * whose lid frame asks. */
+		tick_theme(a);
+		plat_input_poll(&a->in);
+		mp4_poll();
+		aout_apply(false);
+		if (a->in.quit_requested) { a->running = false; break; }
+		levels_keys(&a->in, BOOST_FILL);
+		if (idle_due(a) || a->in.pressed[IN_POWER]) { off = true; break; }
+		if (!plat_lid_shut()) break;
+		SDL_Delay(30);
+	}
+	plat_menu_pill(true);
+	lid_game_held(false);
+	if (off)
 		gm_power(a, NULL);
 	else if (want_quit || !a->running)
 		plat_resident_line("STOP");

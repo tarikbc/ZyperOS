@@ -262,6 +262,30 @@ static void (*g_power_click)(in_state *st);
 static bool g_capture;
 static void (*g_watch)(int type, int code, int value);
 
+/* The lid (platform.h): its frame, and what the frame last said */
+static void (*g_lid_frame)(in_state *st);
+static bool g_lid_shut, g_lid_dark, g_lid_opened;
+
+void plat_on_lid(void (*frame)(in_state *st)) { g_lid_frame = frame; }
+
+void plat_lid_set(bool shut, bool dark)
+{
+	if (g_lid_shut && !shut) g_lid_opened = true;
+	g_lid_shut = shut;
+	g_lid_dark = dark;
+}
+
+bool plat_lid_shut(void) { return g_lid_shut; }
+bool plat_lid_dark(void) { return g_lid_dark; }
+
+bool plat_lid_opened(void)
+{
+	bool was = g_lid_opened;
+
+	g_lid_opened = false;
+	return was;
+}
+
 void plat_power_on_music(bool (*playing)(void), void (*click)(in_state *st))
 {
 	g_power_music = playing;
@@ -273,8 +297,9 @@ bool plat_power_event(bool down)
 	/* Asked only as it goes down, and not again for a repeat */
 	const bool music = down && !g_power.down && g_power_music && g_power_music();
 	/* The button test: a hold whatever the mode, as with music playing,
-	 * and its click locks nothing (forgotten below) */
-	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture);
+	 * and its click locks nothing (forgotten below). A shut lid's POWER is
+	 * a hold too, and its click the lid's (src/lid.h) */
+	bool off = powerhold_key_music(&g_power, down, power_ms(), music || g_capture || g_lid_shut);
 
 	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	if (g_capture && !down) powerhold_clicked(&g_power);
@@ -290,6 +315,12 @@ bool plat_power_clicked(void)
 }
 
 bool plat_power_by_music(void) { return g_power.music; }
+
+void plat_power_turn_off(in_state *st)
+{
+	g_power.music = true;
+	st->pressed[IN_POWER] = true;
+}
 
 bool plat_music_plays(void) { return g_power_music && g_power_music(); }
 
@@ -573,6 +604,8 @@ void plat_menu_after(in_state *st)
 	 * as this poll left them */
 	menu_pill();
 	home_pill();
+	/* The lid before anything a button asks for: shut, none does */
+	if (g_lid_frame) g_lid_frame(st);
 	/* POWER clicked with music playing: the lock, on any screen */
 	if (plat_power_clicked() && g_power_click) g_power_click(st);
 	b = ie_due(engine());

@@ -23,6 +23,7 @@ static char     g_file[STATS_FILE_MAX];
 static long     g_start;          /* unix time, the key's middle segment */
 static unsigned g_t0;             /* now_ms at RUN, for the elapsed seconds */
 static unsigned g_written;        /* now_ms of the last row written, 0 = none */
+static unsigned g_away;           /* ms of it the lid was shut (stats_away) */
 static bool     g_running;
 
 /* The millisecond clock is in the key, not for ordering but for UNIQUENESS.
@@ -45,7 +46,7 @@ static void session_key(char *out, size_t n, long start, unsigned t0,
  * clock subtracts correctly rather than producing a session of 49 days. */
 static long elapsed_s(unsigned now_ms)
 {
-	return (long)((now_ms - g_t0) / 1000u);
+	return (long)((now_ms - g_t0 - g_away) / 1000u);
 }
 
 static void write_row(unsigned now_ms, const char *state)
@@ -71,6 +72,7 @@ void stats_begin(const char *tag, const char *file, unsigned now_ms)
 	g_start   = (long)time(NULL);
 	g_t0      = now_ms;
 	g_written = 0;
+	g_away    = 0;
 	g_running = true;
 }
 
@@ -81,10 +83,15 @@ void stats_tick(unsigned now_ms)
 	/* Nothing at all until the session is worth recording, so backing
 	 * straight out of a game leaves no row behind. */
 	if (!g_written) {
-		if (now_ms - g_t0 >= STATS_MARK_MS) write_row(now_ms, "open");
+		if (now_ms - g_t0 - g_away >= STATS_MARK_MS) write_row(now_ms, "open");
 		return;
 	}
 	if (now_ms - g_written >= STATS_CKPT_MS) write_row(now_ms, "open");
+}
+
+void stats_away(unsigned ms)
+{
+	if (g_running) g_away += ms;
 }
 
 void stats_end(const char *reason, unsigned now_ms)

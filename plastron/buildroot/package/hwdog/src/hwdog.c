@@ -126,6 +126,7 @@
 #define PET_PARTS  6         /* a pet at a sixth of the timeout: 10 s of 60 */
 #define PET_S      10        /* where the device says no timeout */
 #define BEAT_S     150       /* past the launcher's own restart, 120 s */
+#define SLEPT_S    5         /* a pet's look this late: the handheld slept */
 #define WAIT_S     5         /* between two tries while another hwdog has it */
 #define RT_PRIO    10
 
@@ -215,15 +216,20 @@ static bool beat_read(char *v, size_t size)
 }
 
 /* Whether the launcher's heartbeat has stood still for g_beat_s, looked at
- * once a pet. A new file, or a file again after none, starts the count. */
+ * once a pet. A new file, or a file again after none, starts the count. The
+ * handheld's own sleep (a closed lid's) is not in it: this program and the
+ * launcher are both frozen then, while the clock can run on, so a look that
+ * comes SLEPT_S late or more counts as one pet's time. */
 static bool beat_stopped(void)
 {
 	static char last[32];
 	static bool watching, said;
-	static unsigned since;
+	static unsigned since, looked;
 	char v[32];
-	unsigned now = mono_s();
+	unsigned now = mono_s(), gap = now - looked;
 
+	looked = now;
+	if (watching && gap >= g_pet_s + SLEPT_S) since += gap - g_pet_s;
 	if (!beat_read(v, sizeof v)) {
 		watching = false;
 		return false;

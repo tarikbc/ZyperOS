@@ -309,6 +309,21 @@ static void take_from_splash(void)
 			if (write(fd, line, strlen(line)) < 0) { /* not fatal */ }
 			close(fd);
 		}
+#ifdef __aarch64__
+		/* The processor's own counter has run since the chip got its
+		 * power, if no loader sets it back; the kernel's clock starts
+		 * at 0. The difference is what came before the kernel, which
+		 * no other line has. The time POWER is held down for the power
+		 * chip comes on top (src/pwron.h). */
+		{
+			unsigned long long ticks, hz;
+
+			__asm__ volatile("isb; mrs %0, cntvct_el0; mrs %1, cntfrq_el0" : "=r"(ticks), "=r"(hz));
+			if (hz)
+				fprintf(stderr, "start: first frame %.3f s after the chip's counter began, %.3f s "
+				        "after the kernel's\n", (double)ticks / (double)hz, now.tv_sec + now.tv_nsec / 1e9);
+		}
+#endif
 	}
 }
 
@@ -902,6 +917,210 @@ void plat_input_settle(in_state *st)
 /* The descriptors stay open: they are display-independent. */
 void plat_input_quit(void) { }
 
+/* ---- the lid -------------------------------------------------------------- */
+
+/* gpio-keys-lid reports SW_LID (plastron's dts: PE7, wakeup-source with
+ * wakeup-event-action deasserted, so opening wakes and closing does not), and
+ * gpio-keys debounces the key itself: the tree's `debounce-interval`, 300 ms,
+ * is the value the launcher used to hold in code (src/lid.c), now where the
+ * switch is, so the kernel drops the contact bounce before anyone sees it.
+ * The node is found by what it reports - the capabilities bitmap in sysfs,
+ * which costs no evdev open - and kept on a descriptor of its own: its events
+ * never reach plat_in_key, so the lid cannot act as a button.
+ *
+ * A node that probes after this process starts is looked for again once a
+ * second while it is missing. The scan that ran once left a lid that appeared
+ * later dead for the whole boot; each look is a
+ * sysfs read per event node and no evdev open, so a second of it costs
+ * nothing, and it stops the first time a switch is found. */
+#define LID_LOOK_MS 1000u
+
+static int lid_fd = -1;
+static int lid_closed;
+static bool lid_looked;
+static unsigned lid_look_at;
+static bool lid_miss_said;
+
+/* A capability bit from a sysfs bitmap (".../capabilities/sw"): hex words,
+ * most significant first, each at the tree's word width, the lowest bit of
+ * the last word bit 0. */
+static bool caps_bit(const char *s, int bit)
+{
+	unsigned long word[8];
+	int width[8], n = 0, i;
+
+	while (n < 8 && *s) {
+		char *end;
+		unsigned long v;
+
+		while (*s == ' ' || *s == '\n') s++;
+		if (!*s) break;
+		v = strtoul(s, &end, 16);
+		if (end == s) return false;
+		word[n] = v;
+		width[n] = (int)(end - s) * 4;
+		n++;
+		s = end;
+	}
+	if (!n) return false;
+	i = n - 1 - bit / width[n - 1];
+	if (i < 0) return false;
+	return (word[i] >> (bit % width[n - 1])) & 1UL;
+}
+
+static void lid_facts(void);
+
+/* The switch, if the kernel has made one: opened, its state read (a lid
+ * already closed when the launcher started is closed, not merely quiet), and
+ * said. False while there is none. */
+static bool lid_find(void)
+{
+	char path[96], caps[64], name[64];
+	unsigned long sw[NLONGS(SW_MAX)];
+	unsigned i;
+
+	for (i = 0; i < 32; i++) {
+		ssize_t n;
+		int fd;
+
+		snprintf(path, sizeof path, "/sys/class/input/event%u/device/capabilities/sw", i);
+		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) continue;
+		n = read(fd, caps, sizeof caps - 1);
+		close(fd);
+		if (n <= 0) continue;
+		caps[n] = '\0';
+		if (!caps_bit(caps, SW_LID)) continue;
+
+		snprintf(path, sizeof path, "/dev/input/event%u", i);
+		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		lid_fd = fd;
+		name[0] = '\0';
+		ioctl(fd, EVIOCGNAME(sizeof name), name);
+		/* The state it is in now, not only the next edge */
+		memset(sw, 0, sizeof sw);
+		if (ioctl(fd, EVIOCGSW(sizeof sw), sw) >= 0)
+			lid_closed = BIT_IS_SET(sw, SW_LID) ? 1 : 0;
+		fprintf(stderr, "lid: %s at /dev/input/event%u, %s\n", name, i,
+		        lid_closed ? "closed" : "open");
+		lid_facts();
+		return true;
+	}
+	return false;
+}
+
+int plat_lid_event(void)
+{
+	struct input_event ev;
+	unsigned now = plat_now_ms();
+	bool moved = false;
+
+	if (lid_fd < 0) {
+		if (lid_looked && now - lid_look_at < LID_LOOK_MS) return LID_NO_LID;
+		lid_looked = true;
+		lid_look_at = now;
+		if (!lid_find()) {
+			if (!lid_miss_said) {
+				lid_miss_said = true;
+				fprintf(stderr, "lid: no SW_LID switch yet; looking again each second\n");
+			}
+			return LID_NO_LID;
+		}
+	}
+	/* The queue drained, so a poll on this fd has something new to report,
+	 * and the switch itself asked: a queue that overran has lost its last
+	 * word */
+	while (read(lid_fd, &ev, sizeof ev) == (ssize_t)sizeof ev) moved = true;
+	if (moved) {
+		unsigned long sw[NLONGS(SW_MAX)];
+		int closed;
+
+		memset(sw, 0, sizeof sw);
+		if (ioctl(lid_fd, EVIOCGSW(sizeof sw), sw) >= 0 &&
+		    (closed = BIT_IS_SET(sw, SW_LID) ? 1 : 0) != lid_closed) {
+			lid_closed = closed;
+			fprintf(stderr, "lid: %s\n", closed ? "closed" : "opened");
+		}
+	}
+	return lid_closed ? LID_CLOSED : LID_OPEN;
+}
+
+/* What wakes the SP besides its lid. The clock: the H616's own (sun6i-rtc),
+ * the one of its two whose interrupt is wired; the PCF8563, which keeps the
+ * time while the handheld is off, has none in the tree. And POWER: the kernel
+ * keeps the press that woke it to itself (patch 0157), so it is read from
+ * how often the key's own interrupt has come (its falling edge, a press). */
+#define LID_CLOCK     "sun6i-rtc"
+#define LID_POWER_IRQ "axp20x-pek-dbf"
+#define INTERRUPTS    "/proc/interrupts"
+
+static const char *lid_clock(void)
+{
+	static char dir[64];
+	static bool looked;
+
+	if (!looked) {
+		looked = true;
+		lid_alarm_find("/sys/class/rtc", LID_CLOCK, dir, sizeof dir);
+	}
+	return dir;
+}
+
+/* What a sleep would find here, said once with the switch: a card that only
+ * watches the lid answers it before anything sleeps */
+static void lid_facts(void)
+{
+	char modes[64] = "", states[64] = "";
+
+	file_head(LID_POWER_DIR "/mem_sleep", modes, sizeof modes);
+	file_head(LID_POWER_DIR "/state", states, sizeof states);
+	modes[strcspn(modes, "\n")] = '\0';
+	states[strcspn(states, "\n")] = '\0';
+	fprintf(stderr, "lid: the kernel's states \"%s\", mem_sleep \"%s\", wakeup_count %s, the clock that "
+	        "wakes it %s, POWER's interrupt come %ld times\n", states, modes,
+	        access(LID_POWER_DIR "/wakeup_count", R_OK | W_OK) == 0 ? "there" : "missing",
+	        lid_clock()[0] ? lid_clock() : "missing", lid_irqs(INTERRUPTS, LID_POWER_IRQ));
+}
+
+static int lid_asked(void *ctx) { (void)ctx; return plat_lid_event(); }
+
+/* This sleep's end, and POWER's presses as it was asked for */
+static unsigned lid_until;
+static long lid_presses;
+
+static bool lid_armed(void *ctx)
+{
+	const char *clock = lid_clock();
+	static bool said;
+	bool set = false;
+
+	(void)ctx;
+	/* No clock: asleep all the same, since awake costs the battery more */
+	if (clock[0] && !lid_alarm_until(clock, lid_until, &set)) return false;
+	if (!set && !said) {
+		said = true;
+		fprintf(stderr, "lid: no clock to wake for the battery (%s): asleep until something else does\n",
+		        clock[0] ? strerror(errno) : "no " LID_CLOCK);
+	}
+	return true;
+}
+
+static bool lid_pressed(void *ctx)
+{
+	(void)ctx;
+	return lid_presses >= 0 && lid_irqs(INTERRUPTS, LID_POWER_IRQ) > lid_presses;
+}
+
+void plat_lid_suspend(unsigned s, lid_slept *r)
+{
+	static const lid_way way = { lid_asked, lid_armed, lid_pressed };
+	const char *clock = lid_clock();
+
+	lid_until = lid_boot_ms() + s * 1000u;
+	lid_presses = lid_irqs(INTERRUPTS, LID_POWER_IRQ);
+	lid_suspend(LID_POWER_DIR, &way, NULL, r);
+	if (clock[0]) lid_alarm(clock, 0);
+}
+
 /* ---------- the motor: a step's buzz -------------------------------------- */
 
 /* The joypad again, opened to write: the motor is its force feedback (PWM0,
@@ -1007,12 +1226,16 @@ static void poll_fd(int fd, in_state *st)
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[3];
+	struct pollfd p[4];
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+	/* The lid too, where one has been found: a close ends the rest at once
+	 * rather than at the next frame, as a press does. plat_lid_event reads
+	 * it, so nothing here drains it. */
+	if (lid_fd >= 0)   p[n++] = (struct pollfd){ .fd = lid_fd,   .events = POLLIN };
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1589,6 +1812,11 @@ void plat_backlight(bool on, const char *why)
 {
 	bool lit;
 
+	/* Inside a shut lid nothing lights it but the lid's own rules */
+	if (on && plat_lid_dark()) {
+		fprintf(stderr, "backlight: left off for the shut lid (%s)\n", why ? why : "");
+		return;
+	}
 	pthread_mutex_lock(&backlight_mx);
 	lit = backlight.lit != 0;
 	pthread_mutex_unlock(&backlight_mx);

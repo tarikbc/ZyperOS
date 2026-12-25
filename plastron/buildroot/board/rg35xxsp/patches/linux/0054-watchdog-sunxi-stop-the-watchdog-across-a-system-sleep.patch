@@ -1,0 +1,75 @@
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] watchdog: sunxi_wdt: stop the watchdog across a system sleep
+
+The driver has no suspend callbacks, so an armed watchdog counts on while
+the system sleeps. Under suspend-to-idle the SoC and the watchdog's clock
+stay up and the petter is frozen with the rest of userspace, so the board
+resets at most 16 s after the sleep begins.
+
+Stop it in the noirq phase, after every other device, and start it again
+first thing in the noirq resume with its timeout, only when it was armed.
+A driver that hangs on the way down or up still ends in a reset.
+
+---
+--- a/drivers/watchdog/sunxi_wdt.c
++++ b/drivers/watchdog/sunxi_wdt.c
+@@ -19,6 +19,7 @@
+ #include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/pm.h>
+ #include <linux/types.h>
+ #include <linux/watchdog.h>
+ 
+@@ -285,6 +286,7 @@
+ 	watchdog_set_restart_priority(&sunxi_wdt->wdt_dev, 128);
+ 
+ 	watchdog_set_drvdata(&sunxi_wdt->wdt_dev, sunxi_wdt);
++	platform_set_drvdata(pdev, sunxi_wdt);
+ 
+ 	sunxi_wdt_stop(&sunxi_wdt->wdt_dev);
+ 
+@@ -298,12 +300,43 @@
+ 
+ 	return 0;
+ }
++
++/*
++ * Nothing pets the watchdog while userspace is frozen, and the counter runs on
++ * through suspend-to-idle, so it would reset the board at most 16 s into a
++ * sleep. Stopped last on the way down and started first on the way up, so a
++ * driver that hangs in either still ends in a reset.
++ */
++static int sunxi_wdt_suspend_noirq(struct device *dev)
++{
++	struct sunxi_wdt_dev *sunxi_wdt = dev_get_drvdata(dev);
+ 
++	if (watchdog_active(&sunxi_wdt->wdt_dev))
++		sunxi_wdt_stop(&sunxi_wdt->wdt_dev);
++
++	return 0;
++}
++
++static int sunxi_wdt_resume_noirq(struct device *dev)
++{
++	struct sunxi_wdt_dev *sunxi_wdt = dev_get_drvdata(dev);
++
++	if (watchdog_active(&sunxi_wdt->wdt_dev))
++		return sunxi_wdt_start(&sunxi_wdt->wdt_dev);
++
++	return 0;
++}
++
++static const struct dev_pm_ops sunxi_wdt_pm_ops = {
++	NOIRQ_SYSTEM_SLEEP_PM_OPS(sunxi_wdt_suspend_noirq, sunxi_wdt_resume_noirq)
++};
++
+ static struct platform_driver sunxi_wdt_driver = {
+ 	.probe		= sunxi_wdt_probe,
+ 	.driver		= {
+ 		.name		= DRV_NAME,
+ 		.of_match_table	= sunxi_wdt_dt_ids,
++		.pm		= pm_sleep_ptr(&sunxi_wdt_pm_ops),
+ 	},
+ };
+ 

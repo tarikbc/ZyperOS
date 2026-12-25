@@ -45,7 +45,7 @@ device_log() {
 		grep -E '^(MemTotal|MemAvailable):' /proc/meminfo 2> /dev/null | sed 's/^/rg35xxsp: /'
 		dmesg 2> /dev/null | grep -iE 'panel|drm|axp|mmc[0-9]|dcdc|rtw|gpio-keys|frame buffer device' |
 			sed 's/^/kernel: /'
-		grep -E '^(N|H):' /proc/bus/input/devices 2> /dev/null | sed 's/^/rg35xxsp: input /'
+		grep -E '^(N|H|B):' /proc/bus/input/devices 2> /dev/null | sed 's/^/rg35xxsp: input /'
 		for f in /sys/class/power_supply/*/uevent; do
 			sed "s|^|rg35xxsp: $(basename "$(dirname "$f")") |" "$f"
 		done 2> /dev/null

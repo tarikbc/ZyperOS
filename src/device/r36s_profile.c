@@ -144,6 +144,8 @@ extern const dev_default dev_coreopts_r36s[];
 	 * release, 3.40 V since), so the Pixel 2's 3.45 V would power it off \
 	 * with a fifth of the battery left. The level's rule alone. */ \
 	.batt_empty_mv = 0, \
+	.lid = DEV_LID_NONE, /* no lid */ \
+	.lid_off_s = 0, \
 	.gpio = R36S_GPIO, \
 	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]), \
 	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (rk3326-gameconsole-r36s-zyperos.dts) */ \

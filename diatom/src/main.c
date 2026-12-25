@@ -1743,6 +1743,12 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 			load_refused();
 			g_quit_requested = true;
 			return false;
+		/* The lid's sleep can come with the menu open: write the battery save
+		 * now and answer only when it is on the card, as the running loop
+		 * does. */
+		case DIATOM_MSG_FLUSH:
+			diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+			break;
 		case DIATOM_MSG_HANGUP:
 			diatom_loading_end();
 			/* The launcher died while holding the menu open. Resuming is the
@@ -4059,6 +4065,12 @@ static int run_session_inner(const diatom_session *sn)
 			 * stands in for - not here, because the menu takes the display and
 			 * this is the middle of a frame that has already been presented. */
 			case DIATOM_MSG_PAUSE: g_pause_requested = true; break;
+			/* The lid's sleep: the battery save on the card now, and the
+			 * answer only once it is there. The launcher waits for it
+			 * before it writes /sys/power/state. */
+			case DIATOM_MSG_FLUSH:
+				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+				break;
 			/* HANGUP is deliberately not a stop. Diatom is a separate process
 			 * so a launcher that died cannot take a running game with it. */
 			default: game_msg(&m); break;
@@ -4992,6 +5004,11 @@ int main(int argc, char **argv)
 			 * would ask. Found 2026-08-25 while testing the crash paths: every
 			 * run ended on the watchdog's SIGKILL rather than on QUIT. */
 			case DIATOM_MSG_QUIT:    g_quit_requested = true; continue;
+			/* The lid's sleep between games: nothing to write, but the
+			 * launcher waits for the answer before it suspends. */
+			case DIATOM_MSG_FLUSH:
+				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+				continue;
 			default:                 state_plane_msg(&m); continue;
 			}
 			if (!m.core[0]) {

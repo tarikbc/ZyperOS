@@ -220,6 +220,8 @@ static const char *const GAME_ANSWERS[] = {
 	"PAUSED\tfor=quit\n", "PAUSED\tfor=reset\n", "PAUSED\tfor=lock\n", "PAUSED\tfor=link\n",
 	"PAUSED\tfor=linklost\n", "PAUSED\tfor=abcdefghijklmno\trumble=1\n",
 	"PAUSED\tfor=abcdefghijklmnop\n",
+	/* the launcher's own PAUSE, for the lid: a RESUME, then nothing until it */
+	"",
 };
 /* What each of those pauses is for, as plat_resident_paused_for gives it:
  * every reason diatom/src/main.c sets in g_pause_for (16 bytes), the longest
@@ -227,6 +229,13 @@ static const char *const GAME_ANSWERS[] = {
 static const char *const PAUSE_FOR[] = {
 	"quit", "reset", "lock", "link", "linklost", "abcdefghijklmno", "",
 };
+
+/* The lid, shut from the game's first tick on (src/lidrun.c asks likewise) */
+static int g_lid_asked;
+static void lid_shuts(void)
+{
+	if (plat_resident_pause_for("lid")) g_lid_asked++;
+}
 
 static void fake_game(int listener)
 {
@@ -245,6 +254,20 @@ static void fake_game(int listener)
 		while ((nl = memchr(buf, '\n', used))) {
 			size_t len = (size_t)(nl - buf) + 1;
 
+			/* The lid's save flush, answered once the SRAM is written */
+			if (!strncmp(buf, "FLUSH", 5)) {
+				if (write(c, "FLUSHED\n", 8) != 8) _exit(1);
+			}
+			/* ...its state, with a level said before the answer; and one
+			 * that cannot be written */
+			if (!strncmp(buf, "SAVE\t", 5)) {
+				const char *a = strstr(buf, "full.state") && strstr(buf, "full.state") < nl
+				    ? "ERROR\tcode=save_failed\tmsg=/tmp/full.state\n"
+				    : VOL_LEVEL(2) "SAVED\tpath=/tmp/lid.state\n";
+
+				if (write(c, a, strlen(a)) != (ssize_t)strlen(a)) _exit(1);
+			}
+			if (!strncmp(buf, "PAUSE\n", 6) && write(c, "PAUSED\n", 7) != 7) _exit(1);
 			if (!strncmp(buf, "RESUME", 6) && k < (int)(sizeof GAME_ANSWERS / sizeof GAME_ANSWERS[0])) {
 				const char *a = GAME_ANSWERS[k++];
 
@@ -585,6 +608,10 @@ int main(void)
 		kept_vol_boost = 0;
 		n_game_boosts = 0;
 		boosts_at_take = -1;
+		CHECK(plat_resident_ready(), "the resident is there");
+		/* The lid's save flush: FLUSH sent, FLUSHED taken, and nothing of
+		 * the game's own lines disturbed */
+		CHECK(plat_resident_flush(500), "the lid's save flush is answered");
 		CHECK(plat_resident_line("RESUME"), "RESUME");
 		CHECK(plat_resident_wait() == RES_PAUSED, "the game plays, then MENU pauses it");
 		CHECK(boosts_were(first, 6),
@@ -625,6 +652,20 @@ int main(void)
 		if (strcmp(plat_resident_paused_for(), PAUSE_FOR[i]))
 			printf("         read: \"%s\"\n", plat_resident_paused_for());
 	}
+	/* The lid shut over the game: the launcher's own PAUSE, whose PAUSED names
+	 * no reason; the save and the state, each answered, the level said on the
+	 * way kept for the next wait; and a state that could not be written said */
+	plat_resident_on_tick(lid_shuts);
+	g_lid_asked = 0;
+	CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED &&
+	      !strcmp(plat_resident_paused_for(), "lid"), "the lid's pause is read as the lid's");
+	CHECK(g_lid_asked == 1, "  ...asked once, not at every tick");
+	n_game_boosts = 0;
+	CHECK(plat_resident_save("/tmp/lid.state", 2000), "the paused game's state is written, a level said before it");
+	CHECK(!plat_resident_save("/tmp/full.state", 2000), "a state that cannot be written is no success");
+	CHECK(plat_resident_flush(2000), "and the save after both is still answered");
+	CHECK(!plat_resident_save("", 2000), "no path: nothing asked");
+	plat_resident_on_tick(NULL);
 	kill(pid, SIGTERM);
 	waitpid(pid, NULL, 0);
 	unlink(path);

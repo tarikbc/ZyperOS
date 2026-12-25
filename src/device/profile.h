@@ -34,6 +34,9 @@
  * MENU with a volume key, on a device that has none (the Pixel 2) */
 typedef enum { DEV_BRIGHT_KEYS, DEV_BRIGHT_MENU_VOL } dev_bright;
 
+/* What shutting the handheld does (`lid` below) */
+typedef enum { DEV_LID_NONE, DEV_LID_WATCHED, DEV_LID_SLEEPS } dev_lid;
+
 /* What a missing or doubled button makes the player press instead. */
 typedef struct {
 	dev_bright bright;
@@ -253,6 +256,14 @@ typedef struct device_profile {
 		int tree_c;
 		int def_c;   /* Slow Down At's until the player picks: one of its choices */
 	} throttle;
+	/* A clamshell's lid (src/lid.h): none; its switch read and logged and
+	 * nothing done, until a unit has shown that its sleep works; or the
+	 * sleep and all that goes with it */
+	dev_lid lid;
+	/* Asleep this many seconds with the lid shut, on the battery and with
+	 * the game's save proven, it turns itself off (src/lid.h); 0 with no
+	 * lid */
+	int lid_off_s;
 	/* The battery's voltage, in mV and under load, under which the launcher
 	 * saves the game and powers off whatever the level says, a little over
 	 * where the battery cuts out (src/battempty.h); 0 for none, the level's

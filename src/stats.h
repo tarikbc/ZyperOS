@@ -56,6 +56,8 @@ void stats_begin(const char *tag, const char *file, unsigned now_ms);
 
 /* From the game tick. Writes at most one unsynced row, and usually nothing. */
 void stats_tick(unsigned now_ms);
+/* `ms` of the session were not played: the lid was shut over the game */
+void stats_away(unsigned ms);
 
 /* EXIT. The one write that is synced, on the path where the player is already
  * waiting for the shelf rather than for a game. `reason` is Diatom's own EXIT
