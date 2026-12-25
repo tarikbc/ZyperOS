@@ -5,13 +5,12 @@ import { env } from "cloudflare:workers";
 import { wipe, call, request, signedIn, person } from "./helpers.js";
 import { setStatus } from "../src/db.js";
 import { discordPost } from "../src/discordpost.js";
-import { tellLink } from "../src/requests.js";
 beforeEach(wipe);
 const ON = { PAGE_CACHE_SECONDS: "300" };
 const TITLE = "Sound stops after sleep", BODY = "First line\nSee https://example.com/clip and www.example.org";
 const plain = (o = {}) => request({ kind: "bug", title: TITLE, body: BODY, handheld: "R36S", ...o });
 // From a form that said that its link is open (linkOpen in src/requests.js)
-const item = async o => { const id = await plain(o); await tellLink(env, id); return id; };
+const item = async o => { const id = await plain(o); await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, '1')").bind("waiting_link:" + id).run(); return id; };
 const text = async r => (await r).text();
 const main = t => t.slice(t.indexOf("<main"), t.indexOf("</main>"));
 const head = t => t.slice(0, t.indexOf("</head>"));
