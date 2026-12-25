@@ -47,5 +47,11 @@ int main(void)
 	ck(vkstart_failed("PSP", "Game.cso", "1.1.3"), "its Vulkan start crashed: OpenGL ES from then on");
 	ck(!vkstart_failed("PSP", "Other.cso", "1.1.3"), "another game is not touched");
 	ck(!vkstart_failed("PSP", "Game.cso", "1.1.4") && !g_key[0], "a new version tries again, and the row goes");
+	vkstart_note("PSP", "Game.cso", "1.1.4");
+	vkstart_forget("PSP", "Other.cso");
+	ck(vkstart_failed("PSP", "Game.cso", "1.1.4"), "another game's row let go: this one stays");
+	vkstart_forget("PSP", "Game.cso");
+	ck(!vkstart_failed("PSP", "Game.cso", "1.1.4") && !g_key[0],
+	   "let go, as its crash was a damaged file's: Vulkan again on the same version");
 	return g_fails ? 1 : 0;
 }

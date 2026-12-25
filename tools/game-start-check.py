@@ -292,6 +292,16 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, ends='quit', more={'ZYPEROS_AUTOSTOP_S': '1'})
     check('one asked to stop that dies on its way out: nothing said',
           n == 1 and 'exit: back' in log and 'reason=crash' in log and 'launch: said' not in log, (n, log[-600:]))
+    # A damaged core that dies as it starts on Vulkan: written again, played on
+    # OpenGL ES this once, and Vulkan again at the next start
+    f, whole = damaged(env, f"cores/{Path(run_keys(usual[tag])['core']).name}")
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('a damaged core that dies as it starts on Vulkan: written again, and the game starts on OpenGL ES',
+          n == 2 and run_keys(got).get('novulkan') == '1' and f.read_bytes() == whole and AGAIN in log,
+          (n, run_keys(got).get('novulkan'), log[-900:]))
+    f.with_name(f.name + '.damaged').unlink(missing_ok=True)
+    got, n, log = start(env, tag, up=True)
+    check('  and the next start is on Vulkan again', n == 1 and got == usual[tag], (n, log[-600:]))
     # The core dies in its first Vulkan frame, after RUNNING: the same press
     # goes on with OpenGL ES, and so does the next one
     got, n, log = start(env, tag, up=True, ends='vulkan')

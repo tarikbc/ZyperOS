@@ -18,6 +18,8 @@
 #include <stdbool.h>
 
 void vkstart_note(const char *tag, const char *file, const char *version);
+/* The crash was a damaged file's, written again since: Vulkan once more */
+void vkstart_forget(const char *tag, const char *file);
 bool vkstart_failed(const char *tag, const char *file, const char *version);
 
 #endif

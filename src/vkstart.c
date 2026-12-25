@@ -18,6 +18,13 @@ void vkstart_note(const char *tag, const char *file, const char *version)
 	if (row(tag, file, key, sizeof key)) db_set_str(db_dev(), key, version);
 }
 
+void vkstart_forget(const char *tag, const char *file)
+{
+	char key[600];
+
+	if (row(tag, file, key, sizeof key)) db_del(db_dev(), key);
+}
+
 bool vkstart_failed(const char *tag, const char *file, const char *version)
 {
 	char key[600], at[64];
