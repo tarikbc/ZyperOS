@@ -21,6 +21,7 @@
  *   - what a log pack masks: every name and address of the network.
  *
  *   build-native/meshd-check tools/mesh-fake.py */
+#include <limits.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -424,7 +425,7 @@ static void secrets(const char *said)
 
 int main(int argc, char **argv)
 {
-	char path[600], said[512], fake[1024];
+	char path[600], said[512], fake[PATH_MAX];   /* realpath fills up to PATH_MAX */
 
 	if (argc < 2 || !realpath(argv[1], fake)) return 2;
 	setvbuf(stdout, NULL, _IONBF, 0);

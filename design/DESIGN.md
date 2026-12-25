@@ -4119,9 +4119,14 @@ It follows the port, live: on the Pixel 2 the cable and the USB Wi-Fi adapter
 share it, so the way that cannot start now has its name, mark and steps in
 **text-dim**, its button plain, and one line at the card's foot saying why in
 **text-soft** ("Unplug the Wi-Fi adapter." / "Plug in the Wi-Fi adapter
-first."); its button plays **deny**. The Brick's words are its own (a cable
-that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
-itself.
+first."); its button plays **deny**. On a port that powers accessories only on
+demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
+five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
+Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
+its foot reads "Turn USB Accessories on first." while USB Accessories is off
+and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
+own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
+it moves by itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4130,7 +4135,7 @@ the **ground** (65%) on **move**, Zyper hops and pants (8.3) at the middle,
 the tutorial's lime check pops on **zyper-pop**, his bubble says "12
 games!", and with the **reward** sound it holds **tour-reward** and leaves
 on **fade-out**. Any button ends it early. Host shots: `--ways
-usb|wifi|both|none[,brick]` on a card with no games, and `--cheer MS` over a
+usb|wifi|both|none[,brick|demand[,host]]` on a card with no games, and `--cheer MS` over a
 home. *(My picks in the empty home lab,
 2026-11-06: Two cards, with the USB
 trident; Follow the port; Zyper cheers first.)*
@@ -4876,9 +4881,26 @@ say so, green for the R36S-V21, mine). The choices' names are the tree's
 words by Theme's accent names (3.5): Green or Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
-colour is one. The clone boards' light, one red LED on their own trees,
-names no colours: no Color row there, and the gauge keeps it dark at rest
-whatever a card carried over says.
+colour is one. A clone board whose lights are not known names nothing:
+no Color row there, and the gauge keeps it dark at rest whatever a card
+carried over says.
+
+**Off, where the light can go dark** (2026-12-21). Some clone boards have a
+red and a blue LED, each on a line of its own, or one LED that is lit or
+dark, so their light can show nothing at rest, as the genuine R36S's cannot.
+Such a board's tree says so beside the colours (`led-goes-dark`), and Color
+has Off as its last choice. It ships with its low colour at rest: Blue on a
+board with both, then Red, then Off; Blue and Off where only the blue is
+sure; and Off, as its light always was, then Red, where there is red alone.
+Left and Right go round them; A turns two over and opens the list of three
+(9). Off has no dot before it. With Off every part shows as it always does,
+in the colours it has with the low colour at rest, and the light is dark
+when none has anything to say: a low battery's flash is red on dark, the
+charging red, a full battery on the charger the low colour. Kept as
+`one=off`; a gauge from before it reads the word as the low colour. The
+genuine R36S's tree never says it, so there is no Off there, and a card set
+to Off in another board shows its low colour in an R36S, on the page and on
+the light.
 
 - **Charging Bar**, on the cable: the lights held for each full quarter, then
   one more every 400 ms up to all four, and again, in games as on the shelf
@@ -5954,13 +5976,19 @@ for Look Closer; libretro's come whole with the answer. They land in RAM and
 are decoded off the frame (src/mediatex.h).
 
 **On the card**, the cover is `.media/<name>.png` as before; Use as Cover
-copies the picture in beside it and renames it over, the one there was
-renamed to `.media/.before/<name>.png` first; Put Back swaps the two. Where
-each came from is kept in the library database (src/artsrc.h), and a Box Art
-run records its covers' too. Delete Game takes Before with the game (11.31),
-Storage counts it as the game's art and as unused art once the game is gone
-(11.32). The video is `.media/<name>.mp4`, downloaded beside it and renamed
-over only once it starts as an MP4 does.
+copies the picture in beside it and renames it over, the one there was renamed
+to `.media/.before/<name>.png` first; Put Back swaps the two. A cover of the
+player's own that is Before stays Before when a second source's is tried, as
+no source has it; what goes then is the source's on the shelf. One that would
+go and may be the player's own is kept as `.media/<name>.png.kept`. A change
+that the card does not take leaves the two as they were, and says "The cover
+was not changed. Check the card and try again." A cover that a power cut left
+between the two (`.png.swap`) is put back as the page opens, never written
+over. Where each came from is kept in the library database (src/artsrc.h), and
+a Box Art run records its covers' too. Delete Game takes Before with the game
+(11.31), Storage counts it as the game's art and as unused art once the game
+is gone (11.32). The video is `.media/<name>.mp4`, downloaded beside it and
+renamed over only once it starts as an MP4 does.
 
 Host shots: `--media page|look|video|videoget|fetching|offline|nothing|after|novideo|delete|failed [TILE]`,
 `--media live` (the real sources for the game under the cursor, over the network, then the page; never in a check),
@@ -6174,7 +6202,10 @@ soon (a cable swapped for an adapter in a second, 2026-11-10). One thing does: a
 powered again at the next start, with no question, when it is the first
 plug and there from the start (usbpower_resume; the handheld cannot see
 what happened while it was off, so a computer put in its place gets the 2 s
-Automatic gives one). And a question that comes by itself, this one or
+Automatic gives one). On a port that is powered only when asked (the G350's
+USB Accessories, Off and On) the port is On again at that start, once, when
+no power comes in, and Off again after 10 s when nothing is on it
+(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself, this one or
 Computer Connected (11.18), came while the player was pressing through the
 menus, and a press meant for them answered it (Discord, 2026-11-11): a
 button that was down as it appeared counts only once let go and pressed
@@ -11326,7 +11357,10 @@ it once (src/lastboot.h):
 - **Zyper's bubble on the home** (11.23's, as System Update's news): "I had
   to restart!" in **label**, and in **meta**, balanced on up to three lines,
   "The last start did not finish. Code K1W · 0.6 s." A freeze after the home
-  says "The handheld froze." first. Under the lines, 12 below them, **the
+  says "The handheld froze." first. A restart over the reset line, after the
+  home or in a start, is no freeze and says so: "I was restarted!" over
+  "RESET was pressed, or the power dipped. Code HE · 50 s." (my words,
+  2026-12-24, after RESET on my R36S was said as a freeze). Under the lines, 12 below them, **the
   key row**: X's glyph, 40 units, plain (11.9: **raised** in an **edge**
   ring, which reads on the bubble's **text** in both themes), then **Report
   a Bug** in **meta** **ground**, the row a hint's 44 high; the bubble grows
@@ -11350,8 +11384,10 @@ it once (src/lastboot.h):
   the home. Reason: W a watchdog (the launcher's, or a reset with no panic
   before the home, which is the chip's), P a panic (a lockup and an RCU stall
   panic too), T a task stuck (hung_task), R the card not found (rootwait), X a
-  reset after the home with nothing of its own to say, C a crash of ZyperOS
-  itself (below). One decimal under 10 s, whole seconds above. K1W against
+  reset after the home with nothing of its own to say, E the reset line pulled
+  low, as the RK817 of an R36S says (RESET pressed, or a short dip of the
+  power; its `ON_SOURCE` reads 0x14, where the chip's own watchdog's is 0x04),
+  C a crash of ZyperOS itself (below). One decimal under 10 s, whole seconds above. K1W against
   K2W tells the card's probe from what comes after it.
 - **A reset that takes the RAM with it** (the PMIC's power cut, POWER held
   over a frozen start) leaves pstore empty. So crashlog keeps a marker on the
@@ -11374,7 +11410,8 @@ it once (src/lastboot.h):
   that one start. The setting is not changed: the switch in the menu turns
   it on, and so does pulling the adapter and putting it back. Zyper's second
   line is then "The Wi-Fi adapter was starting, so I left Wi-Fi off this
-  time. Code HW · 4.9 s.", with the same key. A reset later than that, a
+  time. Code HE · 4.9 s.", with the same key, and it goes before the reset
+  line's own words. A reset later than that, a
   panic and the launcher's own watchdog hold nothing back.
 - **A crash of ZyperOS itself** (a signal in the launcher, src/crashrec.h):
   the handheld does not restart, the boot screen shows for a moment and the

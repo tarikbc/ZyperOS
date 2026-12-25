@@ -925,7 +925,7 @@ static void one_shelf_folders(void)
 		"Music/.media", "Music/Artist", "Videos/Series", "Audiobooks/Author", "Menu Music",
 	};
 	const long old = 2L * 365 * 24 * 3600;
-	unsigned long long other_without;
+	unsigned long long games_without, art_without;
 	st_card c;
 	const st_sys *arc;
 	st_game_size z;
@@ -946,12 +946,14 @@ static void one_shelf_folders(void)
 	settle(3600);
 	for (int i = 0; i < (int)(sizeof MINE / sizeof MINE[0]); i++) age(MINE[i], 3600);
 
-	/* told of cps1 alone, cps2 is Other's: what the page said before */
+	/* told of cps1 alone, cps2's games and art are Other's: what the page
+	 * said before */
 	s.n = 2;
 	st_reset();
 	st_measure_now(&p, &s, g, 2, (long)time(NULL), false);
 	st_snapshot(&c);
-	other_without = c.cat[STC_OTHER];
+	games_without = c.cat[STC_GAMES];
+	art_without = c.cat[STC_ART];
 	CHECK(sys_of(&c, "cps1") && sys_of(&c, "cps1")->games == on("Roms/cps1/sf2.zip"));
 
 	s.n = 3;
@@ -978,9 +980,12 @@ static void one_shelf_folders(void)
 		/* a second start says the same from its cache */
 		if (start) CHECK_EQ(st_listed(), 0);
 	}
-	/* no byte of cps2 is Other's: its games and art are the system's
-	 * (within what the rest of the disk, a host's, moved meanwhile) */
-	CHECK(other_without == 0 || c.cat[STC_OTHER] <= other_without);
+	/* No byte of cps2 is Other's: Games and Art have them, to the byte.
+	 * Not asked of Other itself, which is the rest of the disk's: a host's
+	 * moves with everything that writes to it between two walks. */
+	CHECK_EQ(c.cat[STC_GAMES], games_without + on("Roms/cps2/ssf2t.zip"));
+	CHECK_EQ(c.cat[STC_ART], art_without + on("Roms/cps2/.media/ssf2t.png") +
+	                         on("Roms/cps2/.media/ssf2t.mp4") + on("Roms/cps2/.media/gone.png"));
 	CHECK(st_game("cps2", "ssf2t.zip", &z) && z.games == on("Roms/cps2/ssf2t.zip") &&
 	      z.saves == on("Saves/ssf2t.srm"));
 

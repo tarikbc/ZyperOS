@@ -247,6 +247,9 @@ library.scanning
 # lowbatt: no shot draws it yet
 lowbatt.charging
 
+# mesh: no shot draws it yet
+mesh.token_old  # the answer to a phone whose page is of an older code, on the sign-in page, which draws it (check-mesh-page, in every language); the launcher never does
+
 # mp4: no shot draws it yet
 mp4.hold_unlock
 mp4.hold_off  # drawn in pieces round the POWER key (lock_panel), as mp4.hold_unlock round its pair, so no drawn line is the string; mp4-locked-music draws its pieces, and a cut one fails as anywhere

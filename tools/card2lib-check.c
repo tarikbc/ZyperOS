@@ -399,6 +399,9 @@ static void folders(systems_cfg *s)
 	put("sys2/Roms/cps2/xmcota.zip", 4);
 	put("es/roms/cps1/strider.zip", 4);
 	put("es/roms/cps1/XMCOTA.zip", 9);     /* the system card's, in cps2 there */
+	/* A handheld's card is exFAT and knows a name in any case, a Mac's disk
+	 * too; a Linux disk does not, and there the card's file has that case */
+	if (access(at("sys2/Roms/cps2/XMCOTA.zip"), F_OK)) put("sys2/Roms/cps2/XMCOTA.zip", 4);
 	put("es/roms/cps2/ssf2t.zip", 4);
 	put("es/roms/cps2/mshvsf.zip", 4);
 	put("es/roms/cps2/avsp.zip", 4);
@@ -634,7 +637,7 @@ static void links(systems_cfg *s)
 	char root[512];
 	card2_listing l;
 	card2_shelf *gb, *ps;
-	art_source as = { AS_SS, AK_BOX, "", "" };
+	art_source as = { .src = AS_SS, .kind = AK_BOX };
 	gd_why why = GD_OK;
 
 	printf("a second card's links and FIFOs:\n");

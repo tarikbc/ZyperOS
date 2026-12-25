@@ -8,12 +8,11 @@
 
 #include "cableid.h"
 #include "meshrule.h"
+#include "wipe.h"
 
 #define NONCE_HEX 32
 #define TAG_HEX   64
 #define MOST      200   /* a token's letters at most */
-
-static void *(*const volatile wipe)(void *, int, size_t) = memset;
 
 static void hmac(const uint8_t *key, size_t keyn, const char *msg, size_t n, uint8_t out[32])
 {
@@ -31,8 +30,8 @@ static void hmac(const uint8_t *key, size_t keyn, const char *msg, size_t n, uin
 	memcpy(in + 64, msg, n);
 	cableid_sha256(in, 64 + n, pad + 64);
 	cableid_sha256(pad, sizeof pad, out);
-	wipe(in, 0, sizeof in);
-	wipe(pad, 0, sizeof pad);
+	wipe(in, sizeof in);
+	wipe(pad, sizeof pad);
 }
 
 static int digit(char c)
@@ -80,9 +79,9 @@ bool meshseal_open(const char *key, const char *body, char *out, size_t n)
 		out[i] = (char)((digit(hid[2 * i]) << 4 | digit(hid[2 * i + 1])) ^ block[i % 32]);
 		out[i + 1] = '\0';
 	}
-	wipe(hide, 0, sizeof hide);
-	wipe(seal, 0, sizeof seal);
-	wipe(block, 0, sizeof block);
+	wipe(hide, sizeof hide);
+	wipe(seal, sizeof seal);
+	wipe(block, sizeof block);
 	return !differ;
 }
 
@@ -98,7 +97,7 @@ bool meshseal_key(char out[MESHSEAL_KEY + 1])
 	if (got != sizeof b) return false;
 	for (i = 0; i < MESHSEAL_KEY; i++) out[i] = LETTER[b[i] & 63];
 	out[MESHSEAL_KEY] = '\0';
-	wipe(b, 0, sizeof b);
+	wipe(b, sizeof b);
 	return true;
 }
 
@@ -113,6 +112,6 @@ mesh_taken meshseal_take(const char *key, bool *only, const char *body, char *ou
 	if (sealed) *only = true;
 	if (sealed && !strcmp(open, "hello")) is = MT_HELLO;
 	else if (meshrule_token(sealed ? open : body, out, n)) is = MT_TOKEN;
-	wipe(open, 0, sizeof open);
+	wipe(open, sizeof open);
 	return is;
 }

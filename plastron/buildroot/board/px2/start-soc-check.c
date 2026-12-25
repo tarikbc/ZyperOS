@@ -623,6 +623,16 @@ int main(void)
 		due += rk817_external_full_due(&run, false, 4170000, 300000, R36S_VMAX_UV);
 		due += rk817_external_full_due(&run, false, 4170000, 300000, R36S_VMAX_UV);
 		CHECK(due == 0, "a run broken by one update with the battery giving starts again (%d)", due);
+
+		/* Said once a charge: 3000000 uAh written, 2999852 read back
+		 * on an R36S full on its charger, whose log had the line every
+		 * 24 s, its start's own lines pushed out after some hours */
+		CHECK(rk817_external_full_known((int)(2999852LL * 100000 / 3000000), true),
+		      "full and said, the counter a step under the full charge: not said again");
+		CHECK(!rk817_external_full_known(65000, true) && !rk817_external_full_known(99400, true),
+		      "a level under 100%% as it is shown: said");
+		CHECK(!rk817_external_full_known(100000, false),
+		      "100%% that does not count from a full charge: said");
 		run = 0;
 
 		/* The RK817's own charger at work or its input there: a Pixel 2

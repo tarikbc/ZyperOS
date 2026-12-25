@@ -287,7 +287,9 @@
  * rk817-sound-classd-amp below, its amplifier fed from SPKO. With
  * use-ext-amplifier and the line, on an amplifier fed from the headphone
  * output (the 2601's): rk817-sound-amplified, its amplifier on HPOL and
- * HPOR. With zy_clone= the sound follows the jack (zyaudio=JACK,
+ * HPOR. The 2551 and the 2548 have that card too: silent on the class D
+ * their trees read as, they play from the headphone output
+ * (plastron/scripts/r36s-panel.py's SPEAKER_FROM_HP). With zy_clone= the sound follows the jack (zyaudio=JACK,
  * board/r36s/boot-prelude.cmd): with nothing in it SPK on the first two, HP
  * on the amplified one, which has an "Internal Speakers Switch"
  * (package/jackswitch turns it off with a plug on a board whose jack is
@@ -397,9 +399,13 @@
  * panel node lights it) and the 2601's chg_led_gpio (its charger lights it
  * while charging), named as the R36S's light, red:status, which plastron's
  * gauge drives (board/r36s's etc/default/gauge). The 2551's tree names
- * gpio0 PA1 its charger's light instead. The blue line, gpio0 PA0
- * (led-blue1-gpios), is not driven. The R36S's two (gpio0 PC1, here the
- * sticks' enable, and gpio2 PB5) are not this board's.
+ * gpio0 PA1 its charger's light instead, so which line lights the red one,
+ * if one does, is not known, and the light names no red. The blue one is on
+ * gpio0 PA0, high lit, in every one of the boards' trees (led-blue1-gpios,
+ * led-blue): blue:status, lit at rest as it ships, a line of its own, so
+ * the light can go dark: LED Lights' Color has Blue and Off, and each part
+ * shows on the blue one too (the gauge's lights_one_leds). The R36S's two
+ * (gpio0 PC1, here the sticks' enable, and gpio2 PB5) are not this board's.
  */
 &leds {
 	/delete-node/ led-0;
@@ -410,6 +416,15 @@
 		function = LED_FUNCTION_STATUS;
 		gpios = <&gpio0 RK_PA5 GPIO_ACTIVE_HIGH>;
 		default-state = "off";
+		led-low-color = "blue";
+		led-goes-dark;
+	};
+
+	y3506_blue_led: led-3 {
+		color = <LED_COLOR_ID_BLUE>;
+		function = LED_FUNCTION_STATUS;
+		gpios = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
+		default-state = "on";
 	};
 };
 

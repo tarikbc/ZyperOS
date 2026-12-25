@@ -463,7 +463,7 @@ check-mesh-page: build-native/portal-serve
 # Private Network's pages under the buttons in the real launcher, desk mode's
 # dummy window, with no network (tools/mesh-walk-check.py)
 check-mesh-walk: native
-	@python3 tools/mesh-walk-check.py
+	@'$(PYIMG)' tools/mesh-walk-check.py
 
 build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -1089,6 +1089,17 @@ check-pico8-keys: native
 # tools/p8fx-gl.Dockerfile's Linux (tools/pico8-quit-check.py)
 check-pico8-quit:
 	@python3 tools/pico8-quit-check.py $(if $(PICO8_QUIT_DOCKER),--docker)
+
+# The kernel's log goes on past a port with the in-game menu: launch.sh's
+# run_port with stand-ins, the follower started at the session's start the
+# same process, never TERMed, when the launcher is back (it ended it by the
+# name zyperos.elf before); portkeys's own menu_spawn, whose menu gets a TERM
+# once its portkeys is gone; no card script ends zyperos.elf by its name.
+# Linux only (/proc, prctl); elsewhere the name check alone, and
+# PORT_FOLLOWER_DOCKER=1 runs it all in tools/p8fx-gl.Dockerfile's Linux
+# (tools/port-follower-check.py)
+check-port-follower:
+	@python3 tools/port-follower-check.py $(if $(PORT_FOLLOWER_DOCKER),--docker)
 
 # Your PICO-8's Shader and Border (src/p8fx.h), all but the drawing: the
 # look file, the shaders PICO-8 is offered (the launcher's SHADERS for its
@@ -2486,6 +2497,11 @@ check-rootswitch:
 # a slot with its files boots, one without its Image.lz4 falls back to the other
 check-rg35xxsp-boot:
 	@sh tools/rg35xxsp-boot-check.sh
+
+# A start U-Boot refuses, on the boards with start-tries.cmd's loop
+# (tools/refused-start-check.sh): the slot again, the other slot, then off
+check-refused-start:
+	@sh tools/refused-start-check.sh
 
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
@@ -3930,11 +3946,11 @@ MEDIA_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address
 check-media: build-native/media-check
 	@./build-native/media-check
 
-build-native/media-check: tools/media-check.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
+build-native/media-check: tools/media-check.c tools/media-cut.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
                           src/db.c src/db.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
-	      -o $@ tools/media-check.c src/mediafile.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3
+	      -o $@ tools/media-check.c tools/media-cut.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3 -lpthread
 
 # MENU > Storage's numbers (src/storage.h) on a card made of small files:
 # every part, every game's bytes and the bar held to the clusters the card's

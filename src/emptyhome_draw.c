@@ -16,15 +16,20 @@
 static void card(SDL_Renderer *r, const eh_state *s, eh_way w, int x)
 {
 	const ds_theme *t = theme();
-	TTF_Font *fn = page_font(PAGE_GAME_TITLE), *fs = page_font(PAGE_META);
 	SDL_Rect q = { x, EH_CARD_Y, EH_CARD_W, EH_CARD_H };
 	char addr[64], fit[96];
 	eh_text tx;
-	bool ok = s->ok[w];
+	bool ok = s->ok[w], dense;
 	SDL_Color name = ok ? UI_TEXT : UI_TEXT_DIM, step = ok ? UI_TEXT_SOFT : UI_TEXT_DIM;
-	int i, room = EH_CARD_W - 2 * EH_PAD_X;
+	TTF_Font *fn = page_font(PAGE_GAME_TITLE), *fs;
+	int i, room = EH_CARD_W - 2 * EH_PAD_X, top, stride, num_w;
 
 	eh_words(s, w, &tx, addr, sizeof addr);
+	dense = tx.steps > 3;
+	fs = page_font(dense ? PAGE_CHROME : PAGE_META);
+	top = dense ? 158 : 174;
+	stride = dense ? 32 : 46;
+	num_w = dense ? 32 : 36;
 	ui_round_rect(r, &q, DS_RADIUS_CARD, ui_col(t->raised, 255));
 	ui_glyph_draw(r, w == EH_USB ? UI_GLYPH_USB : UI_GLYPH_WIFI,
 	              x + EH_PAD_X + 28, EH_CARD_Y + 54, 56,
@@ -33,14 +38,14 @@ static void card(SDL_Renderer *r, const eh_state *s, eh_way w, int x)
 	          ok ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
 	ui_fit_text(fn, tx.name, fit, sizeof fit, room);
 	ui_text(r, fn, fit, x + EH_PAD_X, ui_cap_y(fn, EH_CARD_Y + 117), -1, name);
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < tx.steps; i++) {
 		char num[4];
-		int cy = EH_CARD_Y + 174 + 46 * i;
+		int cy = EH_CARD_Y + top + stride * i;
 
 		snprintf(num, sizeof num, "%d", i + 1);
 		ui_text(r, fs, num, x + EH_PAD_X, ui_cap_y(fs, cy), -1, UI_TEXT_DIM);
-		ui_fit_text(fs, tx.step[i], fit, sizeof fit, room - 36);
-		ui_text(r, fs, fit, x + EH_PAD_X + 36, ui_cap_y(fs, cy), -1, step);
+		ui_fit_text(fs, tx.step[i], fit, sizeof fit, room - num_w);
+		ui_text(r, fs, fit, x + EH_PAD_X + num_w, ui_cap_y(fs, cy), -1, step);
 	}
 	/* At the card's foot: what is missing, or else the other way on the
 	 * same cable, quieter, since nothing waits on it */
