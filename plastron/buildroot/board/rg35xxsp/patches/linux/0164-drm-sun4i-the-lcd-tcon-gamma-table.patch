@@ -1,0 +1,310 @@
+From: plastron
+Subject: [PATCH] drm/sun4i: the H616 LCD TCON's gamma table as the CRTC's GAMMA_LUT
+
+The LCD timing controller has a 256-entry table between the display engine
+and the panel, at 0x400, one 24-bit entry an 8-bit code value (red 23:16,
+green 15:8, blue 7:0), on by bit 30 of its global control. The driver names
+the register and uses neither. Allwinner's own driver for this chip
+(lowlevel_v33x, tcon_gamma) writes the table with the bit off, then sets it,
+which is done here. It has the controller itself on by then (bit 31, tcon_init)
+and only the channel off, so the bit is set before the table here too.
+
+A CRTC that starts loads the table before its first frame, which also brings
+it back after a suspend. One that runs loads it from the vblank interrupt, so
+no frame shows half a table; the CRTC's vblank reference is held until then.
+Only the TCON with the has_gamma quirk has the property: the HDMI one is as
+it was.
+
+Not run on a unit yet.
+---
+diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.c b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+index c2f7f69..1f55e2a 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_crtc.c
++++ b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+@@ -17,6 +17,7 @@
+ 
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
++#include <drm/drm_color_mgmt.h>
+ #include <drm/drm_crtc.h>
+ #include <drm/drm_modes.h>
+ #include <drm/drm_print.h>
+@@ -45,6 +46,92 @@ static struct drm_encoder *sun4i_crtc_get_encoder(struct drm_crtc *crtc)
+ 	return NULL;
+ }
+ 
++/*
++ * The table in crtc's state, as the TCON takes it; false for none. The top
++ * byte as it is: ZyperOS puts the 8-bit value there, and
++ * drm_color_lut_extract(), which scales 0xffff to 255, reads 129 to 255 so
++ * sent as one less.
++ */
++static bool sun4i_crtc_gamma_fill(struct drm_crtc *crtc, u32 *out)
++{
++	const struct drm_property_blob *blob = crtc->state->gamma_lut;
++	const struct drm_color_lut *lut;
++	int i;
++
++	if (!blob)
++		return false;
++
++	lut = blob->data;
++	for (i = 0; i < SUN4I_TCON_GAMMA_SIZE; i++)
++		out[i] = (u32)(lut[i].red >> 8) << 16 |
++			 (u32)(lut[i].green >> 8) << 8 |
++			 (u32)(lut[i].blue >> 8);
++	return true;
++}
++
++/* A CRTC that starts: the table before its first frame */
++static void sun4i_crtc_gamma_load(struct sun4i_crtc *scrtc)
++{
++	scrtc->gamma_on = sun4i_crtc_gamma_fill(&scrtc->crtc, scrtc->gamma);
++	sun4i_tcon_set_gamma(scrtc->tcon,
++			     scrtc->gamma_on ? scrtc->gamma : NULL);
++}
++
++/* A CRTC that runs: at the next vblank, so no frame shows half a table */
++static void sun4i_crtc_gamma_queue(struct sun4i_crtc *scrtc)
++{
++	struct drm_crtc *crtc = &scrtc->crtc;
++	unsigned long flags;
++	bool queued;
++
++	if (WARN_ON(drm_crtc_vblank_get(crtc) != 0))
++		return;
++
++	spin_lock_irqsave(&crtc->dev->event_lock, flags);
++	queued = scrtc->gamma_pending;
++	scrtc->gamma_on = sun4i_crtc_gamma_fill(crtc, scrtc->gamma);
++	scrtc->gamma_pending = true;
++	spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
++
++	/* One reference holds the interrupt for however many wait */
++	if (queued)
++		drm_crtc_vblank_put(crtc);
++}
++
++/* From the TCON's interrupt */
++void sun4i_crtc_vblank_gamma(struct sun4i_crtc *scrtc)
++{
++	struct drm_crtc *crtc = &scrtc->crtc;
++	unsigned long flags;
++	bool pending;
++
++	spin_lock_irqsave(&crtc->dev->event_lock, flags);
++	pending = scrtc->gamma_pending;
++	if (pending)
++		sun4i_tcon_set_gamma(scrtc->tcon,
++				     scrtc->gamma_on ? scrtc->gamma : NULL);
++	scrtc->gamma_pending = false;
++	spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
++
++	if (pending)
++		drm_crtc_vblank_put(crtc);
++}
++
++/* A CRTC that stops with a table still waiting: the next start loads it */
++static void sun4i_crtc_gamma_drop(struct sun4i_crtc *scrtc)
++{
++	struct drm_crtc *crtc = &scrtc->crtc;
++	bool pending;
++
++	spin_lock_irq(&crtc->dev->event_lock);
++	pending = scrtc->gamma_pending;
++	scrtc->gamma_pending = false;
++	spin_unlock_irq(&crtc->dev->event_lock);
++
++	if (pending)
++		drm_crtc_vblank_put(crtc);
++}
++
+ static int sun4i_crtc_atomic_check(struct drm_crtc *crtc,
+ 				    struct drm_atomic_commit *state)
+ {
+@@ -54,6 +141,10 @@ static int sun4i_crtc_atomic_check(struct drm_crtc *crtc,
+ 	struct sunxi_engine *engine = scrtc->engine;
+ 	int ret = 0;
+ 
++	if (crtc_state->gamma_lut &&
++	    drm_color_lut_size(crtc_state->gamma_lut) != SUN4I_TCON_GAMMA_SIZE)
++		return -EINVAL;
++
+ 	if (engine && engine->ops && engine->ops->atomic_check)
+ 		ret = engine->ops->atomic_check(engine, crtc_state);
+ 
+@@ -93,6 +184,10 @@ static void sun4i_crtc_atomic_flush(struct drm_crtc *crtc,
+ 
+ 	sunxi_engine_commit(scrtc->engine, crtc, state);
+ 
++	if (scrtc->gamma && crtc->state->color_mgmt_changed &&
++	    !drm_atomic_crtc_needs_modeset(crtc->state))
++		sun4i_crtc_gamma_queue(scrtc);
++
+ 	if (event) {
+ 		crtc->state->event = NULL;
+ 
+@@ -113,6 +208,8 @@ static void sun4i_crtc_atomic_disable(struct drm_crtc *crtc,
+ 
+ 	DRM_DEBUG_DRIVER("Disabling the CRTC\n");
+ 
++	if (scrtc->gamma)
++		sun4i_crtc_gamma_drop(scrtc);
+ 	drm_crtc_vblank_off(crtc);
+ 
+ 	sun4i_tcon_set_status(scrtc->tcon, encoder, false);
+@@ -134,6 +231,9 @@ static void sun4i_crtc_atomic_enable(struct drm_crtc *crtc,
+ 
+ 	DRM_DEBUG_DRIVER("Enabling the CRTC\n");
+ 
++	if (scrtc->gamma)
++		sun4i_crtc_gamma_load(scrtc);
++
+ 	sun4i_tcon_set_status(scrtc->tcon, encoder, true);
+ 
+ 	drm_crtc_vblank_on(crtc);
+@@ -204,6 +304,13 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
+ 	scrtc->engine = engine;
+ 	scrtc->tcon = tcon;
+ 
++	if (tcon->quirks->has_gamma) {
++		scrtc->gamma = devm_kcalloc(drm->dev, SUN4I_TCON_GAMMA_SIZE,
++					    sizeof(*scrtc->gamma), GFP_KERNEL);
++		if (!scrtc->gamma)
++			return ERR_PTR(-ENOMEM);
++	}
++
+ 	/* Create our layers */
+ 	planes = sunxi_engine_layers_init(drm, engine);
+ 	if (IS_ERR(planes)) {
+@@ -239,6 +346,10 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
+ 
+ 	drm_crtc_helper_add(&scrtc->crtc, &sun4i_crtc_helper_funcs);
+ 
++	if (scrtc->gamma)
++		drm_crtc_enable_color_mgmt(&scrtc->crtc, 0, false,
++					   SUN4I_TCON_GAMMA_SIZE);
++
+ 	/* Set crtc.port to output port node of the tcon */
+ 	scrtc->crtc.port = of_graph_get_port_by_id(scrtc->tcon->dev->of_node,
+ 						   1);
+diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.h b/drivers/gpu/drm/sun4i/sun4i_crtc.h
+index ed7aa7c..6e8623a 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_crtc.h
++++ b/drivers/gpu/drm/sun4i/sun4i_crtc.h
+@@ -15,6 +15,11 @@ struct sun4i_crtc {
+ 
+ 	struct sunxi_engine		*engine;
+ 	struct sun4i_tcon		*tcon;
++
++	/* The gamma table that waits for the next vblank, under event_lock */
++	u32				*gamma;
++	bool				gamma_on;
++	bool				gamma_pending;
+ };
+ 
+ static inline struct sun4i_crtc *drm_crtc_to_sun4i_crtc(struct drm_crtc *crtc)
+@@ -26,4 +31,6 @@ struct sun4i_crtc *sun4i_crtc_init(struct drm_device *drm,
+ 				   struct sunxi_engine *engine,
+ 				   struct sun4i_tcon *tcon);
+ 
++void sun4i_crtc_vblank_gamma(struct sun4i_crtc *scrtc);
++
+ #endif /* _SUN4I_CRTC_H_ */
+diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.c b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+index 6a5f8cb..d8f3312 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_tcon.c
++++ b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+@@ -750,6 +750,36 @@ void sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
+ }
+ EXPORT_SYMBOL(sun4i_tcon_mode_set);
+ 
++/*
++ * SUN4I_TCON_GAMMA_SIZE entries as the hardware takes them, or NULL for none:
++ * each frame's own colours. The table is off while it is written, so call it
++ * between two frames.
++ *
++ * The TCON itself is on while its table is written, as in Allwinner's
++ * tcon_init() before its tcon_gamma(): on a CRTC that starts, its channel
++ * comes on after, in sun4i_tcon_set_status().
++ */
++void sun4i_tcon_set_gamma(struct sun4i_tcon *tcon, const u32 *table)
++{
++	int i;
++
++	regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
++			   SUN4I_TCON_GCTL_GAMMA_ENABLE, 0);
++	if (!table)
++		return;
++
++	regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
++			   SUN4I_TCON_GCTL_TCON_ENABLE,
++			   SUN4I_TCON_GCTL_TCON_ENABLE);
++	for (i = 0; i < SUN4I_TCON_GAMMA_SIZE; i++)
++		regmap_write(tcon->regs, SUN4I_TCON1_GAMMA_TABLE_REG + i * 4,
++			     table[i]);
++	regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
++			   SUN4I_TCON_GCTL_GAMMA_ENABLE,
++			   SUN4I_TCON_GCTL_GAMMA_ENABLE);
++}
++EXPORT_SYMBOL(sun4i_tcon_set_gamma);
++
+ static void sun4i_tcon_finish_page_flip(struct drm_device *dev,
+ 					struct sun4i_crtc *scrtc)
+ {
+@@ -779,6 +809,10 @@ static irqreturn_t sun4i_tcon_handler(int irq, void *private)
+ 			SUN4I_TCON_GINT0_TCON0_TRI_FINISH_INT)))
+ 		return IRQ_NONE;
+ 
++	/* First, while no line is being sent */
++	if (tcon->quirks->has_gamma)
++		sun4i_crtc_vblank_gamma(scrtc);
++
+ 	drm_crtc_handle_vblank(&scrtc->crtc);
+ 	sun4i_tcon_finish_page_flip(drm, scrtc);
+ 
+@@ -1601,6 +1635,7 @@ static const struct sun4i_tcon_quirks sun8i_a83t_tv_quirks = {
+ 
+ static const struct sun4i_tcon_quirks sun8i_r40_lcd_quirks = {
+ 	.supports_lvds		= true,
++	.has_gamma		= true,
+ 	.has_channel_0		= true,
+ 	.set_mux		= sun8i_r40_tcon_tv_set_mux,
+ 	.dclk_min_div		= 1,
+diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.h b/drivers/gpu/drm/sun4i/sun4i_tcon.h
+index c9460f3..cf7cf74 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_tcon.h
++++ b/drivers/gpu/drm/sun4i/sun4i_tcon.h
+@@ -19,6 +19,7 @@
+ 
+ #define SUN4I_TCON_GCTL_REG			0x0
+ #define SUN4I_TCON_GCTL_TCON_ENABLE			BIT(31)
++#define SUN4I_TCON_GCTL_GAMMA_ENABLE			BIT(30)
+ #define SUN4I_TCON_GCTL_PAD_SEL				BIT(1)
+ #define SUN4I_TCON_GCTL_IOMAP_MASK			BIT(0)
+ #define SUN4I_TCON_GCTL_IOMAP_TCON1			(1 << 0)
+@@ -231,6 +232,8 @@
+ #define SUN4I_TCON1_FILL_END2_REG		0x320
+ #define SUN4I_TCON1_FILL_DATA2_REG		0x324
+ #define SUN4I_TCON1_GAMMA_TABLE_REG		0x400
++/* One 24-bit entry an 8-bit code value: red 23:16, green 15:8, blue 7:0 */
++#define SUN4I_TCON_GAMMA_SIZE				256
+ 
+ #define SUN4I_TCON_MAX_CHANNELS		2
+ 
+@@ -245,6 +248,7 @@ struct sun4i_tcon_quirks {
+ 	bool	supports_lvds;   /* Does the TCON support an LVDS output? */
+ 	bool	polarity_in_ch0; /* some tcon1 channels have polarity bits in tcon0 pol register */
+ 	bool	hdmi_pad;	/* h616 has to enable pad for HDMI */
++	bool	has_gamma;	/* the table at 0x400, on by GCTL bit 30 */
+ 	u8	dclk_min_div;	/* minimum divider for TCON0 DCLK */
+ 
+ 	/* callback to handle tcon muxing options */
+@@ -300,6 +304,7 @@ void sun4i_tcon_enable_vblank(struct sun4i_tcon *tcon, bool enable);
+ void sun4i_tcon_mode_set(struct sun4i_tcon *tcon,
+ 			 const struct drm_encoder *encoder,
+ 			 const struct drm_display_mode *mode);
++void sun4i_tcon_set_gamma(struct sun4i_tcon *tcon, const u32 *table);
+ void sun4i_tcon_set_status(struct sun4i_tcon *crtc,
+ 			   const struct drm_encoder *encoder, bool enable);
+ 

@@ -149,7 +149,7 @@ time (it runs only where the card has already failed to boot).
 | File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
-| Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
+| Screen Colors, Night Mode | built, not seen on a unit: the LCD timing controller's gamma table. No Saturation | kernel patch 0164; the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
 | Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
@@ -378,6 +378,22 @@ what the kernel sends for it.
 - Time three cold starts with a stopwatch, press to first ZyperOS frame, and
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.
+
+### 6. Screen Colors and Night Mode
+
+Kernel patch 0164 was written from Allwinner's driver and has not met a panel.
+On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head -1)`:
+
+1. Night Mode on: the picture turns warm, towards yellow. Towards blue, the
+   table's three colours are in the wrong order.
+2. `grep -E '^0*(000|400|5fc|7fc):' $R/registers`: bit 30 of `000` is on, and
+   the three entries are not all alike. The same after a game, after the lid
+   has been closed for ten seconds, and after a restart. The launcher does not
+   write a table again that the kernel says it has, so one lost by the chip
+   stays lost until a setting changes.
+3. Go through Screen Colors and look at the top of the picture at each change.
+   The table is off while it is written, in the time between two frames; a
+   flash of the plain colours in the first lines says that this is too short.
 
 ## What only a real RG35XX SP can answer
 
