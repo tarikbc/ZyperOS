@@ -15,6 +15,7 @@ ja = OK
 it = OK
 vi = OK
 ko = OK
+ru = OK
 
 [keyboard.cursor]
 note = The line under the keyboard: L1/R1 move the cursor
@@ -28,6 +29,7 @@ ja = カーソル
 it = Cursore
 vi = Con trỏ
 ko = 커서
+ru = Курсор
 
 [keyboard.cancel]
 note = The line under the keyboard: MENU closes it without the text
@@ -41,3 +43,4 @@ ja = キャンセル
 it = Annulla
 vi = Hủy
 ko = 취소
+ru = Отмена

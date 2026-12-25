@@ -14,6 +14,7 @@ ja = プレイ時間
 it = Tempo di gioco
 vi = Thời gian chơi
 ko = 플레이 시간
+ru = Время игры
 
 [playtime.total]
 note = The total row's value, beside the window's name ("This Month"): %s is the time played ("2h 16m"), %d how many times a game was started. Keep it short: it shares the row. review: "vez/vezes" (times played) for a launch in es and pt-BR, "fois" in fr
@@ -33,6 +34,8 @@ it.one = %s · %d avvio
 it.other = %s · %d avvii
 vi = %s · %d lần chơi
 ko = %s · 실행 %d회
+ru.one = %s · запусков: %d
+ru.other = %s · запусков: %d
 
 [playtime.nothing]
 note = The only row under the total when nothing has been played in the window
@@ -46,6 +49,7 @@ ja = まだプレイしていません
 it = Non hai ancora giocato
 vi = Chưa chơi gì
 ko = 아직 플레이 기록 없음
+ru = Ещё не играли
 
 [playtime.detail]
 note = The note under the list, about the selected game or system: %d how many times it was started, then its longest session (%s, "1h 05m"), then when it was last played (%s, "3d ago")
@@ -65,6 +69,8 @@ it.one = %d avvio · la più lunga %s · %s
 it.other = %d avvii · la più lunga %s · %s
 vi = %d lần chơi · lâu nhất %s · %s
 ko = 실행 %d회 · 최장 %s · %s
+ru.one = Запусков: %d · дольше всего %s · %s
+ru.other = Запусков: %d · дольше всего %s · %s
 
 [playtime.lost]
 note = Added to the end of playtime.detail, only when some sessions ended without their end being recorded (the power went): %d how many. Starts with " · ". review: the word for a session lost this way in each language
@@ -84,4 +90,6 @@ it.one = " · %d persa"
 it.other = " · %d perse"
 vi = " · %d bị mất"
 ko = " · 기록 누락 %d회"
+ru.one = " · %d потеряно"
+ru.other = " · %d потеряно"
 

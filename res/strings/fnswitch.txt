@@ -16,6 +16,7 @@ ja = FNスイッチ
 it = Interruttore FN
 vi = Công tắc FN
 ko = FN 스위치
+ru = Переключатель FN
 
 [fnswitch.mute]
 note = A job of the FN switch, the first and the default where the switch always muted: every sound off while it is on. A named choice and the row's value, as a console's own mute setting says it
@@ -29,6 +30,7 @@ ja = ミュート
 it = Muto
 vi = Tắt tiếng
 ko = 음소거
+ru = Без звука
 
 [fnswitch.lights_off]
 note = A job of the FN switch: the LED lights (panel.side_lights) dark while it is on. A named choice and the row's value
@@ -42,6 +44,7 @@ ja = ライト消灯
 it = Luci spente
 vi = Tắt đèn
 ko = 조명 끄기
+ru = Подсветка выкл.
 
 [fnswitch.wifi_off]
 note = A job of the FN switch: Wi-Fi off while it is on, and back on after if it was on. A named choice and the row's value. Wi-Fi as menu.wifi writes it
@@ -55,6 +58,7 @@ ja = Wi-Fi オフ
 it = Wi-Fi spento
 vi = Tắt Wi-Fi
 ko = Wi-Fi 끄기
+ru = Wi-Fi выкл.
 
 [fnswitch.note_mute]
 note = Under the FN Switch list, for Mute: no sound while the switch is on, from the speakers or headphones. One short sentence: the list's note has two lines
@@ -68,6 +72,7 @@ ja = スイッチがオンの間は音が出ません。ヘッドホンも同じ
 it = Nessun suono con l'interruttore attivo, anche in cuffia.
 vi = Không có âm thanh khi bật công tắc, cả tai nghe.
 ko = 스위치가 켜져 있으면 헤드폰까지 소리가 나지 않아요.
+ru = Пока переключатель включён, звука нет, в том числе в наушниках.
 
 [fnswitch.note_ffwd]
 note = Under the FN Switch list, for Fast Forward: a game runs at Fast Forward's speed (the Hotkeys list's) while the switch is on. One short sentence
@@ -81,6 +86,7 @@ ja = スイッチがオンの間、ゲームを早送りします。
 it = Il gioco va in Avanti veloce con l'interruttore attivo.
 vi = Trò chơi chạy ở tốc độ Tua nhanh khi bật công tắc.
 ko = 스위치가 켜져 있으면 게임이 빨리 감기 속도로 실행돼요.
+ru = Пока переключатель включён, игра идёт со скоростью ускорения.
 
 [fnswitch.note_night]
 note = Under the FN Switch list, for Night Mode: the screen warmer (Night Mode on) while the switch is on, whatever Night Mode's own row says. One short sentence
@@ -94,6 +100,7 @@ ja = スイッチがオンの間、ナイトモードの暖かい画面になり
 it = Lo schermo della Modalità notte con l'interruttore attivo.
 vi = Màn hình ấm của Chế độ ban đêm khi bật công tắc.
 ko = 스위치가 켜져 있으면 야간 모드의 따뜻한 화면이 돼요.
+ru = Пока переключатель включён, экран теплее, как в ночном режиме.
 
 [fnswitch.note_lights]
 note = Under the FN Switch list, for Lights Off: the LED lights (panel.side_lights) stay dark while the switch is on. One short sentence
@@ -107,6 +114,7 @@ ja = スイッチがオンの間、LEDライトを消します。
 it = Le luci LED restano spente con l'interruttore attivo.
 vi = Đèn LED tắt khi bật công tắc.
 ko = 스위치가 켜져 있으면 LED 조명이 꺼져 있어요.
+ru = Пока переключатель включён, светодиоды погашены.
 
 [fnswitch.note_wifi]
 note = Under the FN Switch list, for Wi-Fi Off: Wi-Fi off while the switch is on, and as it was (on, if it was on) when the switch goes off. One short sentence; Wi-Fi as menu.wifi writes it
@@ -120,6 +128,7 @@ ja = オンの間は Wi-Fi をオフにし、後で元に戻します。
 it = Wi-Fi spento con l'interruttore attivo, poi com'era prima.
 vi = Wi-Fi tắt khi bật công tắc, rồi trở lại như cũ.
 ko = 스위치가 켜져 있으면 Wi-Fi가 꺼지고, 끄면 원래대로 돌아와요.
+ru = Пока переключатель включён, Wi-Fi выключен, а после — снова как было.
 
 [fnswitch.note_nothing]
 note = Under the FN Switch list, for Nothing: the switch does nothing. One short sentence
@@ -133,3 +142,4 @@ ja = スイッチは何もしません。
 it = L'interruttore non fa nulla.
 vi = Công tắc không làm gì.
 ko = 스위치가 아무것도 하지 않아요.
+ru = Переключатель ничего не делает.

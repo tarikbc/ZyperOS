@@ -14,6 +14,7 @@ ja = コンセント
 it = presa
 vi = củ sạc
 ko = 콘센트 충전기
+ru = зарядка от сети
 
 [charging.computer]
 note = The charger's kind when the cable goes to a computer
@@ -27,6 +28,7 @@ ja = パソコン
 it = computer
 vi = máy tính
 ko = 컴퓨터
+ru = компьютер
 
 [charging.charger]
 note = The charger's kind when it could not be told
@@ -40,6 +42,7 @@ ja = 充電器
 it = caricabatterie
 vi = bộ sạc
 ko = 충전기
+ru = зарядное устройство
 
 [charging.kept]
 note = Held at the charge limit the player set: %d is the limit, %s the charger's kind. The battery is kept there.
@@ -53,6 +56,7 @@ ja = %d%% で維持 · %s
 it = Mantenuta al %d%% · %s
 vi = Giữ ở %d%% · %s
 ko = %d%% 유지 · %s
+ru = Держится на %d%% · %s
 
 [charging.charged]
 note = The battery is full: %s is the charger's kind
@@ -66,6 +70,7 @@ ja = 充電完了 · %s
 it = Carica · %s
 vi = Đã sạc đầy · %s
 ko = 충전됨 · %s
+ru = Заряжено · %s
 
 [charging.watts]
 note = Charging: the power in watts (%ld.%ld, one decimal; write the decimal mark your language uses), then the charger's kind
@@ -79,6 +84,7 @@ ja = 充電中 · %ld.%ld W · %s
 it = In carica · %ld,%ld W · %s
 vi = Đang sạc · %ld,%ld W · %s
 ko = 충전 중 · %ld.%ld W · %s
+ru = Зарядка · %ld.%ld Вт · %s
 
 [charging.plugged]
 note = The cable is in but no charge goes in (the battery is not taking any): %s is the charger's kind
@@ -92,6 +98,7 @@ ja = 電源接続中 · %s
 it = Collegato · %s
 vi = Đã cắm sạc · %s
 ko = 전원 연결 · %s
+ru = Подключено · %s
 
 [charging.full]
 note = The second line, smaller, when the battery is full
@@ -105,6 +112,7 @@ ja = 充電が完了しました
 it = Carica completa
 vi = Pin đã đầy
 ko = 충전 완료
+ru = Заряжено полностью
 
 [charging.limit_in_menu]
 note = The second line when the battery is held at the charge limit: where the setting is (Charge Limit, MENU's row)
@@ -118,6 +126,7 @@ ja = 充電上限は MENU で設定
 it = Limite di carica in MENU
 vi = Giới hạn sạc trong MENU
 ko = MENU에서 충전 한도 설정
+ru = Ограничение заряда в MENU
 
 [charging.to_limit_working]
 note = The second line while the time to the charge limit (%d, a percentage) is still being worked out
@@ -131,6 +140,7 @@ ja = %d%% までの時間を計算中
 it = Calcolo del tempo fino al %d%%
 vi = Đang tính thời gian đến %d%%
 ko = %d%%까지 남은 시간 계산 중
+ru = Расчёт времени до %d%%
 
 [charging.to_limit_almost]
 note = The second line: a few minutes from the charge limit (%d, a percentage)
@@ -144,6 +154,7 @@ ja = まもなく %d%%
 it = Quasi al %d%%
 vi = Sắp đến %d%%
 ko = 곧 %d%% 도달
+ru = Почти %d%%
 
 [charging.to_limit_min]
 note = The second line: the charge limit (%d, a percentage) in about so many minutes
@@ -157,6 +168,7 @@ ja = %d%% まで約 %d 分
 it = %d%% tra circa %d min
 vi = %d%% sau khoảng %d phút
 ko = %d%%까지 약 %d분
+ru = %d%% примерно через %d мин
 
 [charging.to_limit_h]
 note = The second line: the charge limit (%d, a percentage) in about so many hours
@@ -170,6 +182,7 @@ ja = %d%% まで約 %d 時間
 it = %d%% tra circa %d h
 vi = %d%% sau khoảng %d giờ
 ko = %d%%까지 약 %d시간
+ru = %d%% примерно через %d ч
 
 [charging.to_limit_h_min]
 note = The second line: the charge limit (%d, a percentage) in about so many hours and minutes
@@ -183,6 +196,7 @@ ja = %d%% まで約 %d 時間 %d 分
 it = %d%% tra circa %d h %d min
 vi = %d%% sau khoảng %d giờ %d phút
 ko = %d%%까지 약 %d시간 %d분
+ru = %d%% примерно через %d ч %d мин
 
 [charging.to_full_working]
 note = The second line while the time to full is still being worked out
@@ -196,6 +210,7 @@ ja = 満充電までの時間を計算中
 it = Calcolo del tempo di ricarica
 vi = Đang tính thời gian sạc đầy
 ko = 완충까지 남은 시간 계산 중
+ru = Расчёт времени до полного заряда
 
 [charging.to_full_almost]
 note = The second line: a few minutes from full (the battery)
@@ -209,6 +224,7 @@ ja = まもなく満充電
 it = Quasi carica
 vi = Sắp đầy
 ko = 곧 충전 완료
+ru = Почти полностью
 
 [charging.to_full_min]
 note = The second line: the battery full in about so many minutes
@@ -222,6 +238,7 @@ ja = 満充電まで約 %d 分
 it = Carica tra circa %d min
 vi = Đầy sau khoảng %d phút
 ko = 완충까지 약 %d분
+ru = Полный заряд примерно через %d мин
 
 [charging.to_full_h]
 note = The second line: the battery full in about so many hours
@@ -235,6 +252,7 @@ ja = 満充電まで約 %d 時間
 it = Carica tra circa %d h
 vi = Đầy sau khoảng %d giờ
 ko = 완충까지 약 %d시간
+ru = Полный заряд примерно через %d ч
 
 [charging.to_full_h_min]
 note = The second line: the battery full in about so many hours and minutes
@@ -248,6 +266,7 @@ ja = 満充電まで約 %d 時間 %d 分
 it = Carica tra circa %d h %d min
 vi = Đầy sau khoảng %d giờ %d phút
 ko = 완충까지 약 %d시간 %d분
+ru = Полный заряд примерно через %d ч %d мин
 
 [charging.unplugged]
 note = In place of the first line when the cable comes out; then the handheld turns off
@@ -261,6 +280,7 @@ ja = 電源が外れました
 it = Scollegato
 vi = Đã rút sạc
 ko = 전원 분리됨
+ru = Отключено от зарядки
 
 [charging.y_full]
 note = The hint at the foot of the charging screen while a charge limit is set and the battery is short of full, before "Hold %s to start" with a · between: %s is the Y button, drawn as a glyph, and pressing it charges to 100% this one time. Keep it short.
@@ -274,6 +294,7 @@ ja = %s 100% まで充電
 it = %s Carica al 100%
 vi = %s Sạc đến 100%
 ko = %s 100%까지 충전
+ru = %s Заряд до 100%%
 
 [charging.full_active]
 note = In the Y hint's place once it was pressed: this charge goes to 100%, and the saved limit is back when the cable comes out or the battery is full. Keep it short.
@@ -287,6 +308,7 @@ ja = 今回は 100% まで充電
 it = Stavolta fino al 100%
 vi = Lần này sạc đến 100%
 ko = 이번에는 100%까지 충전
+ru = На этот раз заряд до 100%
 
 [charging.hold_start]
 note = The hint at the foot: %s is the POWER button, drawn as a glyph
@@ -300,3 +322,4 @@ ja = %s 長押しで起動
 it = Tieni %s: accendi
 vi = Giữ %s để bật máy
 ko = %s 길게 눌러 시작
+ru = Удерживайте %s, чтобы начать

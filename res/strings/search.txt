@@ -13,6 +13,7 @@ ja = ゲームを検索
 it = Cerca giochi
 vi = Tìm trò chơi
 ko = 게임 검색
+ru = Поиск игр
 
 [search.heading]
 note = The heading over the list of games found: %s is what was typed
@@ -26,6 +27,7 @@ ja = 検索：%s
 it = Cerca: %s
 vi = Tìm: %s
 ko = 검색: %s
+ru = Поиск: %s
 
 [search.found]
 note = The note under the list: how many games were found (every one is in the list)
@@ -45,6 +47,8 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d trò chơi
 ko = 게임 %d개
+ru.one = Найдено игр: %d
+ru.other = Найдено игр: %d
 
 [search.none]
 note = A message when no game matches: %s is what was typed
@@ -58,6 +62,7 @@ ja = 「%s」に一致するゲームはありません
 it = Nessun gioco corrisponde a "%s"
 vi = Không có trò chơi nào khớp "%s"
 ko = "%s" 검색 결과 없음
+ru = Нет игр по запросу «%s»
 
 [search.none_tip]
 note = Under the message when no game matches, on the results page: what to try
@@ -71,6 +76,7 @@ ja = 文字数を減らすか、名前の一語だけで試してください。
 it = Prova con meno lettere o con una sola parola del nome.
 vi = Thử ít chữ hơn, hoặc chỉ một từ trong tên.
 ko = 글자 수를 줄이거나 이름의 한 단어만 입력해 보세요.
+ru = Введите меньше букв или одно слово из названия.
 
 [search.keyboard]
 note = The hint by B on the results page: back to the keyboard, with what was typed still in it
@@ -84,6 +90,7 @@ ja = キーボード
 it = Tastiera
 vi = Bàn phím
 ko = 키보드
+ru = Клавиатура
 
 [search.not_played]
 note = In the open row of a game found that has no play time, no achievements and is in no collection
@@ -97,6 +104,7 @@ ja = 未プレイ
 it = Non ancora giocato
 vi = Chưa chơi
 ko = 아직 플레이하지 않음
+ru = Ещё не играли
 
 [search.in]
 note = In the open row of a game found: the player's collections it is in, by name, with commas (In Pinball, Play Next)
@@ -110,3 +118,4 @@ ja = コレクション：%s
 it = In %s
 vi = Trong %s
 ko = 모음: %s
+ru = Коллекции: %s

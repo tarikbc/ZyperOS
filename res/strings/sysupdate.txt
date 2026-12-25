@@ -15,6 +15,7 @@ ja = このカードには更新プログラムがありません。ZyperOS Inst
 it = Questa scheda non ha un programma di aggiornamento. Usa ZyperOS Installer.
 vi = Thẻ nhớ này không có chương trình cập nhật. Hãy dùng ZyperOS Installer.
 ko = 카드에 업데이트 프로그램이 없습니다. ZyperOS Installer를 사용하세요.
+ru = На этой карте нет программы обновления. Используйте ZyperOS Installer.
 
 [sysupdate.no_system_update]
 note = The page: the system on this card cannot update itself. "System Update" is the feature's name (the glossary's). tight: 160 bytes.
@@ -28,6 +29,7 @@ ja = このシステムイメージはシステムアップデートに対応し
 it = Questa immagine di sistema non ha Aggiornamento di sistema. Usa ZyperOS Installer.
 vi = Hệ thống này không có Cập nhật hệ thống. Hãy dùng ZyperOS Installer.
 ko = 이 시스템 이미지에는 업데이트 기능이 없습니다. ZyperOS Installer를 사용하세요.
+ru = В этом образе системы нет «Обновления системы». Используйте ZyperOS Installer.
 
 [sysupdate.no_release_key]
 note = The page: the system has no key to check an update's signature with. tight: 160 bytes, accents count two.
@@ -41,6 +43,7 @@ ja = まだリリースキーがないため、アップデートを検証でき
 it = Questa immagine non ha ancora una chiave di rilascio e non può verificare gli aggiornamenti. Usa ZyperOS Installer.
 vi = Hệ thống này chưa có khóa phát hành, nên không kiểm tra được bản cập nhật. Hãy dùng ZyperOS Installer.
 ko = 배포 검증 키가 없어 업데이트의 진위를 확인할 수 없습니다. ZyperOS Installer를 사용하세요.
+ru = В этом образе системы пока нет ключа выпуска, поэтому он не может проверить, что обновление настоящее. Используйте ZyperOS Installer.
 
 [sysupdate.busy]
 note = The page: an update is running; a file sent now would get in its way.
@@ -54,6 +57,7 @@ ja = アップデートを実行中です。完了までお待ちください。
 it = Un aggiornamento è in corso. Attendi che finisca.
 vi = Đang có bản cập nhật chạy. Hãy chờ xong.
 ko = 업데이트 중입니다. 완료될 때까지 기다리세요.
+ru = Обновление уже идёт. Дождитесь его окончания.
 
 [sysupdate.not_update_file]
 note = The page: a file sent that is not one of this handheld's update files.
@@ -67,6 +71,7 @@ ja = この本体のアップデートファイルではありません。
 it = Non è uno dei file di aggiornamento di questa console.
 vi = Đó không phải tệp cập nhật của máy này.
 ko = 이 기기용 업데이트 파일이 아닙니다.
+ru = Это не файл обновления для этой консоли.
 
 [sysupdate.name_too_long]
 note = The page: a file's name too long for the card. Lowercase, as English.
@@ -80,6 +85,7 @@ ja = 名前が長すぎます
 it = nome troppo lungo
 vi = tên đó quá dài
 ko = 이름이 너무 김
+ru = это имя слишком длинное
 
 [sysupdate.busy_already]
 note = The page: Check or Install while an update is already running.
@@ -93,6 +99,7 @@ ja = すでにアップデートを実行中です。
 it = Un aggiornamento è già in corso.
 vi = Đã có bản cập nhật đang chạy.
 ko = 이미 업데이트가 진행 중입니다.
+ru = Обновление уже идёт.
 
 [sysupdate.send_files_first]
 note = The page: Check or Install before the update's files were sent.
@@ -106,6 +113,7 @@ ja = 先にアップデートのファイルを送ってください。
 it = Prima invia i file dell'aggiornamento.
 vi = Hãy gửi các tệp cập nhật trước.
 ko = 업데이트 파일을 먼저 보내세요.
+ru = Сначала отправьте файлы обновления.
 
 [sysupdate.none_ready]
 note = The page: Restart to install with no update ready.
@@ -119,3 +127,4 @@ ja = インストールできるアップデートがありません。
 it = Nessun aggiornamento pronto da installare.
 vi = Chưa có bản cập nhật nào sẵn sàng để cài.
 ko = 설치할 업데이트가 준비되지 않았습니다.
+ru = Нет обновления, готового к установке.

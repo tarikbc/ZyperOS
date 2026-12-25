@@ -23,6 +23,7 @@ ja = プレイヤー 2
 it = Giocatore 2
 vi = Người chơi 2
 ko = 플레이어 2
+ru = Игрок 2
 
 [player2.same]
 note = Same Buttons: the handheld's own buttons play player 1 and player 2 at once, for a game played in turns on one handheld (the players pass it). A choice at the top of the Player 2 page, the row's value while it is on, and the small line of the pop-up when a friend's phone took player 2 from it. Title Case in English; short: three choices share the page's top.
@@ -36,6 +37,7 @@ ja = 同じボタン
 it = Stessi tasti
 vi = Dùng chung nút
 ko = 같은 버튼
+ru = Общие кнопки
 
 [player2.phone]
 note = A choice at the top of the Player 2 page: a friend plays player 2 on their phone, on a Wi-Fi network. As the glossary's phone, begun with a capital.
@@ -49,6 +51,7 @@ ja = スマホ
 it = Telefono
 vi = Điện thoại
 ko = 휴대폰
+ru = Телефон
 
 [player2.cable_word]
 note = The same choice while the USB cable is the way (Player 2's cable link: the handheld is the USB device, and what plays is whatever host is on the other end, which the handheld cannot tell apart: a computer, or a phone on a USB-C-to-A adapter). The way's own word, begun with a capital, never the device's.
@@ -62,6 +65,7 @@ ja = ケーブル
 it = Cavo
 vi = Cáp
 ko = 케이블
+ru = Кабель
 
 [player2.phone_state]
 note = The Player 2 row's value while a friend's phone can play: who, then the state, %s being player2.waiting or player2.connected (Phone · Waiting). Also the large line of the notice over the game while it waits.
@@ -75,6 +79,7 @@ ja = スマホ · %s
 it = Telefono · %s
 vi = Điện thoại · %s
 ko = 휴대폰 · %s
+ru = Телефон · %s
 
 [player2.cable_state]
 note = The Player 2 row's value while the USB cable is the way: the way, then the state, %s being player2.waiting or player2.connected (Cable · Waiting). As player2.phone_state.
@@ -88,6 +93,7 @@ ja = ケーブル · %s
 it = Cavo · %s
 vi = Cáp · %s
 ko = 케이블 · %s
+ru = Кабель · %s
 
 [player2.off_how]
 note = On the Player 2 page with Off under the cursor, under its top: what Off is. One short line; "player 2" here is the game's second player.
@@ -101,6 +107,7 @@ ja = プレイヤー 2 は誰も操作しません。
 it = Nessuno gioca come giocatore 2.
 vi = Không có người chơi 2.
 ko = 2P가 없어요.
+ru = Никто не играет за игрока 2.
 
 [player2.off_body]
 note = On the Player 2 page with Off under the cursor, beside its picture: the handheld's buttons are player 1 only, as in a game played alone.
@@ -114,6 +121,7 @@ ja = ボタンはプレイヤー 1 だけを操作します。
 it = Solo i tuoi tasti giocano, come giocatore 1.
 vi = Chỉ nút của bạn chơi, là người chơi 1.
 ko = 내 버튼은 1P로만 작동해요.
+ru = Только ваши кнопки, как у игрока 1.
 
 [player2.off_stops]
 note = On the Player 2 page with Off under the cursor while a friend's phone or computer can play: A on Off stops it. Small, under player2.off_body.
@@ -127,6 +135,7 @@ ja = 選ぶと、友だちのプレイヤー 2 が停止します。
 it = Sceglierlo ferma il Giocatore 2 del tuo amico.
 vi = Chọn mục này sẽ dừng Người chơi 2 của bạn bè.
 ko = 선택하면 친구의 2P 플레이가 종료돼요.
+ru = Этот выбор остановит «Игрока 2» у друга.
 
 [player2.same_how]
 note = On the Player 2 page with Same Buttons under the cursor, under its top: what it is for. One short line.
@@ -140,6 +149,7 @@ ja = 1 台の本体で、2 人が交代で遊びます。
 it = Una console, due giocatori, a turno.
 vi = Một máy, hai người chơi, lần lượt.
 ko = 한 기기로 두 사람이 번갈아 플레이해요.
+ru = Одна консоль, два игрока, по очереди.
 
 [player2.same_body]
 note = On the Player 2 page with Same Buttons under the cursor, beside its picture: the handheld's buttons are both controllers at once.
@@ -153,6 +163,7 @@ ja = ボタンでプレイヤー 1 と 2 を同時に操作します。
 it = I tuoi tasti giocano come giocatore 1 e giocatore 2 insieme.
 vi = Nút của bạn điều khiển cả người chơi 1 và 2.
 ko = 내 버튼이 1P와 2P에 동시에 입력돼요.
+ru = Ваши кнопки управляют игроками 1 и 2 вместе.
 
 [player2.same_pass]
 note = On the Player 2 page with Same Buttons under the cursor, small, under player2.same_body: the players hand the handheld over at each turn of the game, and nothing else is pressed.
@@ -166,6 +177,7 @@ ja = 番が来たら本体を渡すだけで、操作は不要です。
 it = Passa la console a ogni turno: non serve premere nulla.
 vi = Chuyền máy mỗi lượt; không cần nhấn gì.
 ko = 차례마다 기기를 건네주세요. 따로 누를 필요는 없어요.
+ru = Передавайте консоль на каждом ходу; нажимать ничего не нужно.
 
 [player2.same_taken]
 note = On the Player 2 page with Same Buttons under the cursor while a friend's phone or computer can play (the phone wins, so Same Buttons cannot be chosen): Off first stops it. Small, under player2.same_body; "Off" as menu.off_title says it.
@@ -179,6 +191,7 @@ ja = いまは友だちがプレイヤー 2 です。先にオフを選んでく
 it = Il tuo amico ha il giocatore 2: scegli prima Disattivo.
 vi = Bạn bè đang là người chơi 2: hãy chọn Tắt trước.
 ko = 친구가 이미 2P로 플레이 중이에요. 먼저 끄기를 선택하세요.
+ru = Сейчас за игрока 2 играет друг: сначала выберите «Выкл».
 
 [player2.phone_how]
 note = On the Player 2 page with Phone under the cursor before it starts, under its top: what it is. One short line.
@@ -192,6 +205,7 @@ ja = 友だちがスマホでプレイヤー 2 を操作します。
 it = Un amico gioca come giocatore 2 sul telefono.
 vi = Bạn bè chơi người chơi 2 trên điện thoại.
 ko = 친구가 휴대폰으로 2P를 플레이해요.
+ru = Друг играет за игрока 2 на телефоне.
 
 [player2.cable_how]
 note = The same while the USB cable is the way (the choice is Cable there): what it is. One short line.
@@ -205,6 +219,7 @@ ja = 友だちが USB ケーブル経由でプレイヤー 2 を操作します�
 it = Un amico gioca come giocatore 2 tramite il cavo USB.
 vi = Bạn bè chơi người chơi 2 qua cáp USB.
 ko = 친구가 USB 케이블로 2P를 플레이해요.
+ru = Друг играет за игрока 2 по кабелю USB.
 
 [player2.start_code]
 note = On the Player 2 page with Phone under the cursor before it starts, small, under the line that says how a friend joins: A starts it at once, and the QR code a phone scans takes the picture's place.
@@ -218,6 +233,7 @@ ja = A で開始すると、ここにコードが出ます。
 it = A lo avvia; il codice compare qui.
 vi = Nhấn A để bắt đầu; mã sẽ hiện ở đây.
 ko = A를 누르면 시작해요. 여기에 코드가 표시돼요.
+ru = A запускает; код появится здесь.
 
 [player2.start_cable]
 note = The same with a computer on the USB cable: A starts it, and the page says the address to open on the computer.
@@ -231,6 +247,7 @@ ja = A で開始すると、ここにアドレスが出ます。
 it = A lo avvia; l'indirizzo compare qui.
 vi = Nhấn A để bắt đầu; địa chỉ sẽ hiện ở đây.
 ko = A를 누르면 시작해요. 여기에 주소가 표시돼요.
+ru = A запускает; адрес появится здесь.
 
 [player2.pin]
 note = On the Player 2 page on a Wi-Fi network the handheld has joined: what the four digits beside the code are, the game's own PIN, which the friend's page asks for (not the network's password). PIN is never translated.
@@ -244,6 +261,7 @@ ja = ゲームの PIN
 it = PIN del gioco
 vi = PIN trò chơi
 ko = 게임 PIN
+ru = PIN игры
 
 [player2.waiting]
 note = A state, begun with a capital: on the Player 2 page beside a player, and in the row's value after its way (player2.phone_state), while Player 2 is on and that player has not joined yet. As xfer.waiting.
@@ -257,6 +275,7 @@ ja = 待機中
 it = In attesa
 vi = Đang chờ
 ko = 대기 중
+ru = Ожидание
 
 [player2.connected]
 note = A state, begun with a capital: on the Player 2 page beside a player, and in the row's value after its way (player2.phone_state), while that player's browser plays the game.
@@ -270,6 +289,7 @@ ja = 接続済み
 it = Connesso
 vi = Đã nối
 ko = 연결됨
+ru = Подключено
 
 [player2.player]
 note = On the Player 2 page, a row's label for each player a friend can be, %d their number (2, and on a system with more players 3 and 4); its value is starting, waiting or connected. As play.state.player.
@@ -283,6 +303,7 @@ ja = プレイヤー %d
 it = Giocatore %d
 vi = Người chơi %d
 ko = 플레이어 %d
+ru = Игрок %d
 
 [player2.joined]
 note = The large line of the notice over the game when a friend's browser starts to play, under player2.player (Player 2) as its small line.
@@ -296,6 +317,7 @@ ja = 参加しました
 it = Si è unito alla partita
 vi = Đã vào trò chơi
 ko = 게임에 참여했어요
+ru = Подключился к игре
 
 [player2.left]
 note = The large line of the notice over the game when a friend's browser stops playing (closed, or the phone went out of range), under player2.player (Player 2).
@@ -309,6 +331,7 @@ ja = 退出しました
 it = Ha lasciato la partita
 vi = Đã rời trò chơi
 ko = 게임에서 나갔어요
+ru = Вышел из игры
 
 [player2.scan]
 note = On the Player 2 page beside the QR code, over the network's name and password (or its PIN): the friend's phone camera reads the code, joins the handheld's Wi-Fi or opens the page on the network both are on, and the play page opens on the phone by itself. Wrapped onto two lines at most.
@@ -322,6 +345,7 @@ ja = スマホのカメラでスキャンすると、ゲームが開きます。
 it = Inquadra con la fotocamera del telefono: il gioco si apre.
 vi = Quét bằng camera điện thoại; trò chơi sẽ mở.
 ko = 휴대폰 카메라로 스캔하면 게임이 열립니다.
+ru = Сканируйте камерой телефона; игра откроется.
 
 [player2.cable]
 note = On the Player 2 page with a computer on the USB cable: %s is the address to type in its browser, zyperos.local/play. Wrapped onto two lines at most.
@@ -335,6 +359,7 @@ ja = パソコンで %s を開いてください。
 it = Apri %s sul computer.
 vi = Mở %s trên máy tính.
 ko = 컴퓨터에서 %s에 접속하세요.
+ru = Откройте %s на компьютере.
 
 [player2.no_link]
 note = On the Player 2 page with neither a Wi-Fi adapter in nor a computer on the USB cable: a friend's phone needs the handheld's own Wi-Fi (an adapter makes it), or the friend plays on a computer on the cable.
@@ -348,6 +373,7 @@ ja = Wi-Fi アダプターかパソコンを接続してください。
 it = Collega un adattatore Wi-Fi o un computer.
 vi = Hãy cắm bộ thu Wi-Fi hoặc máy tính.
 ko = Wi-Fi 어댑터나 컴퓨터를 연결하세요.
+ru = Вставьте Wi-Fi-адаптер или подключите компьютер.
 
 [player2.intro_wifi]
 note = On the Player 2 page before A starts it, with a Wi-Fi adapter in: A makes a Wi-Fi network of the handheld's own for the game, which the friend's phone joins.
@@ -361,6 +387,7 @@ ja = 友だちがスマホで参加できます。このゲーム専用の Wi-Fi
 it = Un amico gioca sul telefono, su una rete Wi-Fi solo per questo gioco.
 vi = Bạn bè chơi trên điện thoại, qua một mạng Wi-Fi riêng cho trò chơi này.
 ko = 게임 전용 Wi-Fi를 통해 친구가 휴대폰으로 참여합니다.
+ru = Друг играет на телефоне по сети Wi-Fi только для этой игры.
 
 [player2.intro_network]
 note = On the Player 2 page before A starts it, with the handheld on a Wi-Fi network (a home network): %s is the network's name, MyHome. The friend's phone or computer is on the same network and opens the page there; Y offers the handheld's own Wi-Fi instead.
@@ -374,6 +401,7 @@ ja = %s につないだ友だちが、スマホかパソコンで参加できま
 it = Un amico su %s gioca sul telefono o sul computer.
 vi = Bạn bè trong mạng %s chơi trên điện thoại hoặc máy tính.
 ko = %s에 연결한 친구가 휴대폰이나 PC로 참여합니다.
+ru = Друг на %s играет с телефона или компьютера.
 
 [player2.joining]
 note = On the Player 2 page after Y left the handheld's own Wi-Fi for the network it was on: %s is the network's name, MyHome, which the handheld joins again before a friend can open the page there (a few seconds).
@@ -387,6 +415,7 @@ ja = %s に参加しています…
 it = Connessione a %s...
 vi = Đang vào %s...
 ko = %s에 참여 중...
+ru = Подключение к %s...
 
 [player2.intro_cable]
 note = On the Player 2 page before A starts it, with a computer on the USB cable: the friend plays in that computer's browser.
@@ -400,6 +429,7 @@ ja = 友だちが USB ケーブルでつないだパソコンで参加できま�
 it = Un amico gioca sul computer, tramite il cavo USB.
 vi = Bạn bè chơi trên máy tính, qua cáp USB.
 ko = USB 케이블로 연결한 컴퓨터에서 친구가 참여합니다.
+ru = Друг играет на компьютере по кабелю USB.
 
 [player2.failed]
 note = On the Player 2 page when it could not start, or stopped by itself during the game (its server ended, the Wi-Fi it made went away, or the network it was on did, or did not come back after the handheld's own Wi-Fi); A starts it again.
@@ -413,6 +443,7 @@ ja = プレイヤー 2 で問題が起きたため、停止しました。
 it = Giocatore 2 ha avuto un problema e si è fermato.
 vi = Người chơi 2 gặp sự cố và đã dừng.
 ko = 플레이어 2에 문제가 생겨 중단되었습니다.
+ru = У «Игрока 2» возникла проблема, и он остановился.
 
 [player2.stopped]
 note = The large line of the notice over the game, under player2.row (Player 2), when Player 2 stopped by itself during the game (its server ended, or the Wi-Fi it made or was on went away): the friend can no longer play, and MENU's Player 2 row starts it again. Short.
@@ -426,6 +457,7 @@ ja = 停止しました
 it = Si è fermato
 vi = Đã dừng
 ko = 중단됨
+ru = Остановлено
 
 [player2.or_open]
 note = On the Player 2 page under the network's password, beside the QR code: for a phone whose sign-in page does not open by itself once it joined the Wi-Fi, the address to open in its browser, %s being 10.42.1.1/play; on the handheld's home network, under its PIN, the address there, 192.168.1.73/play, for a computer or a phone that types it. One short line.
@@ -439,6 +471,7 @@ ja = または %s を開く
 it = Oppure apri %s
 vi = Hoặc mở %s
 ko = 또는 %s 접속
+ru = Или откройте %s
 
 [player2.stopping]
 note = On the Player 2 page with a computer on the USB cable or on a Wi-Fi network the handheld has joined, for the moment A takes to stop Player 2 (on the handheld's own Wi-Fi the page says xfer.closing_hotspot instead).
@@ -452,3 +485,4 @@ ja = プレイヤー 2 を停止しています…
 it = Arresto di Giocatore 2...
 vi = Đang dừng Người chơi 2...
 ko = 플레이어 2 종료 중...
+ru = Остановка «Игрока 2»...

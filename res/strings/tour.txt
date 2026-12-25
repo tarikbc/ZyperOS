@@ -21,6 +21,7 @@ ja = Zyper です！
 it = Sono Zyper!
 vi = Chào! Tớ là Zyper.
 ko = 안녕! 저는 Zyper예요.
+ru = Привет! Я Zyper.
 
 [tour.welcome.lines]
 note = The two lines under his bubble; \n is where the second starts.
@@ -34,6 +35,7 @@ ja = ボタンを紹介しますね。\n1 分ほどで終わります。
 it = Ti mostro i pulsanti.\nCi vuole un minuto.
 vi = Để tớ chỉ bạn các nút nhé.\nChỉ mất một phút thôi.
 ko = 버튼 사용법을 알려 드릴게요.\n잠깐이면 돼요.
+ru = Покажу вам кнопки.\nЭто займёт минуту.
 
 [tour.welcome.go]
 note = Beside the A glyph: what A does on the welcome. tight
@@ -47,6 +49,7 @@ ja = はじめる
 it = Andiamo
 vi = Bắt đầu nào
 ko = 시작해요
+ru = Поехали
 
 # The lessons, a button each
 
@@ -61,6 +64,7 @@ ja = 移動
 it = Muoviti
 vi = Di chuyển
 ko = 이동하기
+ru = Двигаться
 
 [tour.move.line]
 note = The shelf is the row of systems or games, which goes left and right: LEFT and RIGHT are the d-pad's (or the left stick's), in capitals, as the choices' lines write them. tight: one line beside the handheld, no longer than English's.
@@ -74,6 +78,7 @@ ja = 左か右で一覧を移動します。
 it = SINISTRA/DESTRA per scorrere l'elenco.
 vi = TRÁI hoặc PHẢI để lướt danh sách.
 ko = 왼쪽·오른쪽으로 목록을 이동해요.
+ru = ВЛЕВО или ВПРАВО двигают по полке.
 
 [tour.move.note]
 note = L1/R1 jump 3 systems at a time on the home.
@@ -87,6 +92,7 @@ ja = L1/R1 で 3 システムずつ移動。
 it = L1/R1 saltano 3 sistemi.
 vi = L1/R1 nhảy 3 hệ máy.
 ko = L1/R1은 시스템 3개씩 이동해요.
+ru = L1/R1 прыгают на 3 системы.
 
 [tour.a.title]
 en = Open a Game
@@ -99,6 +105,7 @@ ja = ゲームを開く
 it = Apri un gioco
 vi = Mở trò chơi
 ko = 게임 열기
+ru = Открыть игру
 
 [tour.a.line]
 note = review: pt-BR "Aperte" for Press, in every line of the tutorial
@@ -112,6 +119,7 @@ ja = A で、選んでいるゲームを開きます。
 it = Premi A per aprire il gioco selezionato.
 vi = Nhấn A để mở trò chơi đang chọn.
 ko = A를 누르면 선택한 게임이 열려요.
+ru = Нажмите A, чтобы открыть выбранную игру.
 
 [tour.b.title]
 en = Go Back
@@ -124,6 +132,7 @@ ja = 戻る
 it = Torna indietro
 vi = Quay lại
 ko = 돌아가기
+ru = Назад
 
 [tour.b.line]
 en = Press B to go back one step.
@@ -136,6 +145,7 @@ ja = B で 1 つ前に戻ります。
 it = Premi B per tornare indietro di un passo.
 vi = Nhấn B để lùi lại một bước.
 ko = B를 누르면 한 단계 뒤로 가요.
+ru = Нажмите B, чтобы вернуться на шаг назад.
 
 [tour.y.title]
 en = Keep a Favorite
@@ -148,6 +158,7 @@ ja = お気に入りに追加
 it = Aggiungi un preferito
 vi = Lưu yêu thích
 ko = 즐겨찾기 등록
+ru = В избранное
 
 [tour.y.line]
 note = Comes right after "Press X for a game's details.": the details are the page X opens, where Y favorites the game (Favorite is one of its rows). On the shelf itself Y starts a game from the start, so the line says "in the details". Favorites is the home's list of favorite games. One line, centered: keep it short.
@@ -161,6 +172,7 @@ ja = 詳細の Y でお気に入りに追加します。
 it = Nei dettagli, premi Y per i Preferiti.
 vi = Trong phần chi tiết, nhấn Y để thêm vào yêu thích.
 ko = 게임 정보에서 Y를 누르면 즐겨찾기에 추가해요.
+ru = В подробностях Y — в избранное.
 
 [tour.x.title]
 en = See the Details
@@ -173,6 +185,7 @@ ja = 詳細を見る
 it = Vedi i dettagli
 vi = Xem chi tiết
 ko = 게임 정보 보기
+ru = Подробности
 
 [tour.x.line]
 en = Press X for a game's details.
@@ -185,6 +198,7 @@ ja = X でゲームの詳細を表示します。
 it = Premi X per i dettagli di un gioco.
 vi = Nhấn X để xem chi tiết trò chơi.
 ko = X를 누르면 게임 정보가 나와요.
+ru = Нажмите X, чтобы открыть подробности игры.
 
 [tour.menu.title]
 en = Settings
@@ -197,6 +211,7 @@ ja = 設定
 it = Impostazioni
 vi = Cài đặt
 ko = 설정
+ru = Настройки
 
 [tour.menu.line]
 note = %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters.
@@ -210,6 +225,7 @@ ja = %s でどこでも設定を開けます。
 it = Premi %s per le impostazioni, ovunque.
 vi = Nhấn %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 누르면 설정이 열려요.
+ru = Нажмите %s — настройки на любом экране.
 
 [tour.menu.line_hold]
 note = As tour.menu.line, where MENU is opened by holding a button (MENU > System > Hotkeys > MENU Button: Hold SELECT). %s is the button as it is printed (SELECT). Keep it as it is, in Latin letters.
@@ -223,6 +239,7 @@ ja = %s 長押しでどこでも設定を開けます。
 it = Tieni %s per le impostazioni, ovunque.
 vi = Giữ %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 길게 누르면 설정이 열려요.
+ru = Удерживайте %s, чтобы открыть настройки, на любом экране.
 
 [tour.menu.other]
 note = The MENU lesson's note after five seconds with no MENU pressed, or a wrong press, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
@@ -236,6 +253,7 @@ ja = %s がない？ %s を押すか SELECT 長押し。
 it = Nessun tasto %s? Premi %s o tieni SELECT.
 vi = Không có nút %s? Nhấn %s hoặc giữ SELECT.
 ko = %s 버튼이 없나요? %s 누르기 또는 SELECT 길게.
+ru = Нет %s? Нажмите %s или удерживайте SELECT.
 
 [tour.menu.other_hold]
 note = As tour.menu.other, on a handheld with no stick to press: SELECT held is the one other way. %s is the MENU key as printed (MENU).
@@ -249,6 +267,7 @@ ja = %s がない？ SELECT 長押し。
 it = Nessun tasto %s? Tieni SELECT.
 vi = Không có nút %s? Giữ SELECT.
 ko = %s 버튼이 없나요? SELECT 길게.
+ru = Нет %s? Удерживайте SELECT.
 
 [tour.menu.now]
 note = The MENU lesson's line once another button landed it (tour.menu.other): that button is MENU from now on. %s is a stick's press as printed (R3 or L3).
@@ -262,6 +281,7 @@ ja = これからは %s で設定を開けます。
 it = Ora %s apre le impostazioni.
 vi = Giờ %s mở cài đặt.
 ko = 이제 %s로 설정을 열어요.
+ru = %s теперь открывает настройки.
 
 [tour.menu.now_hold]
 note = As tour.menu.now, where SELECT held landed it. %s is SELECT as printed.
@@ -275,6 +295,7 @@ ja = これからは %s 長押しで設定を開けます。
 it = Ora tenere %s apre le impostazioni.
 vi = Giờ giữ %s để mở cài đặt.
 ko = 이제 %s를 길게 누르면 설정이 열려요.
+ru = Удержание %s теперь открывает настройки.
 
 [tour.menu.now_note]
 note = Under tour.menu.now: where the choice is changed. System is MENU's tab (sysmenu.tab_system), Hotkeys its row (controls.page.hotkeys), MENU as it is.
@@ -288,6 +309,7 @@ ja = MENU > システム > ホットキー で変更できます。
 it = Cambialo in MENU > Sistema > Scorciatoie.
 vi = Đổi trong MENU > Hệ thống > Phím tắt.
 ko = MENU > 시스템 > 단축키에서 바꿀 수 있어요.
+ru = Изменить: MENU > Система > Комбо.
 
 [tour.quit.title]
 note = The lesson after Settings: leaving a game, MENU and then X (the in-game menu's Quit, whose X does it from anywhere on the menu). Short, as the other lessons' titles.
@@ -301,6 +323,7 @@ ja = ゲームを終える
 it = Esci dal gioco
 vi = Rời trò chơi
 ko = 게임 나가기
+ru = Выйти из игры
 
 [tour.quit.line]
 note = Under the title: in a game, MENU opens the in-game menu and X quits. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters, and X too.
@@ -314,6 +337,7 @@ ja = ゲーム中に %s、続けて X。
 it = In gioco, premi %s, poi X.
 vi = Trong trò chơi, nhấn %s, rồi X.
 ko = 게임 중 %s를 누른 뒤 X를 누르세요.
+ru = В игре нажмите %s, затем X.
 
 [tour.quit.line_hold]
 note = As tour.quit.line, where MENU is opened by holding a button (MENU Button: Hold SELECT). %s is the button as it is printed (SELECT). Keep it as it is, in Latin letters, and X too.
@@ -327,6 +351,7 @@ ja = ゲーム中に %s を長押し、続けて X。
 it = In gioco, tieni %s, poi premi X.
 vi = Trong trò chơi, giữ %s, rồi nhấn X.
 ko = 게임 중에 %s를 누른 채 X를 누르세요.
+ru = В игре удерживайте %s, затем нажмите X.
 
 [tour.quit.note]
 note = The second line: the game keeps its resume point, and the next start of it goes on from there. Keep it about as long as English's.
@@ -340,6 +365,7 @@ ja = 次はそこから続きます。
 it = La prossima volta riprende da lì.
 vi = Lần sau sẽ chơi tiếp từ chỗ đó.
 ko = 다음에 그 자리에서 이어해요.
+ru = В следующий раз игра продолжится с этого места.
 
 [tour.shot.title]
 note = The lesson after Leave a Game: MENU held with a button takes a screenshot, on every screen and in a game (MENU > System > Hotkeys' Screenshot). Short, as the other lessons' titles.
@@ -353,6 +379,7 @@ ja = スクショを撮る
 it = Fai uno screenshot
 vi = Chụp màn hình
 ko = 스크린샷 찍기
+ru = Снимок экрана
 
 [tour.shot.line]
 note = Under the title: the first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L1, or the one MENU > System > Hotkeys gives Screenshot). Keep both as they are, in Latin letters. As tour.lock.line.
@@ -366,6 +393,7 @@ ja = %s を押しながら %s でスクショ。
 it = Tieni %s, poi premi %s per lo screenshot.
 vi = Giữ %s, rồi nhấn %s để chụp.
 ko = %s를 누른 채 %s를 누르면 찍혀요.
+ru = Удерживайте %s, затем %s: снимок.
 
 [tour.lock.title]
 note = The lesson after Take a Screenshot: MENU held with a button locks the handheld on every screen, in a game too (MENU > System > Hotkeys' Lock Screen). Short, as the other lessons' titles.
@@ -379,6 +407,7 @@ ja = 画面をロック
 it = Blocca lo schermo
 vi = Khóa màn hình
 ko = 화면 잠금
+ru = Заблокировать экран
 
 [tour.lock.line]
 note = Under the title: the first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L2, or the one MENU > System > Hotkeys gives Lock Screen). Keep both as they are, in Latin letters.
@@ -392,6 +421,7 @@ ja = %s を押しながら %s でロック。
 it = Tieni %s, poi premi %s per bloccare.
 vi = Giữ %s, rồi nhấn %s để khóa.
 ko = %s를 누른 채 %s를 누르면 잠겨요.
+ru = Удерживайте %s, затем %s: блокировка.
 
 [tour.lock.note]
 note = The second line of two lessons, Take a Screenshot and Lock the Screen: MENU held with its button works on every screen of the launcher, and in a game too. Keep it about as long as English's.
@@ -405,6 +435,7 @@ ja = どの画面でも。ゲーム中も。
 it = Ovunque, anche in gioco.
 vi = Ở mọi màn hình, cả trong trò chơi.
 ko = 게임 중을 포함한 모든 화면에서 돼요.
+ru = На любом экране, в том числе в игре.
 
 [tour.unlock.title]
 note = The lesson after Lock the Screen: the lock opens again with SELECT and START held together. Short, as the other lessons' titles.
@@ -418,6 +449,7 @@ ja = 画面のロックを解除
 it = Sblocca lo schermo
 vi = Mở khóa màn hình
 ko = 화면 잠금 해제
+ru = Разблокировать экран
 
 [tour.unlock.line]
 note = Under the title: how the lock opens, SELECT and START held together for Hold to Unlock's seconds. %s is the seconds as the page writes them: 0.5 (0,5 with a decimal comma), 1, 2, 3 or 5. SELECT and START are the buttons' printed names, drawn as their keys. Keep it about as long as English's.
@@ -431,6 +463,7 @@ ja = SELECT と START を %s 秒押して解除。
 it = Tieni SELECT e START %s s per sbloccare.
 vi = Giữ SELECT và START %s giây để mở khóa.
 ko = SELECT와 START를 %s초 누르면 풀려요.
+ru = Удерживайте SELECT+START %s с — разблокировка.
 
 [tour.select.title]
 en = Music
@@ -443,6 +476,7 @@ ja = 音楽
 it = Musica
 vi = Âm nhạc
 ko = 음악
+ru = Музыка
 
 [tour.select.line]
 note = MP4 is the media player's name. The widest line of the tutorial already: keep it no longer.
@@ -456,6 +490,7 @@ ja = SELECT でプレーヤーの MP4 を開きます。
 it = Premi SELECT per aprire MP4, il lettore.
 vi = Nhấn SELECT để mở MP4, trình phát media.
 ko = SELECT를 누르면 미디어 플레이어 MP4가 열려요.
+ru = Нажмите SELECT, чтобы открыть MP4, медиаплеер.
 
 [tour.select.note]
 note = L2/R2 change the song: MP4's while it plays, else the menu music's. A note beside Zyper's corner: keep it about as long as English's.
@@ -469,6 +504,7 @@ ja = L2/R2 で前/次の曲を再生します。
 it = L2/R2 cambiano brano.
 vi = L2/R2 phát bài trước hoặc bài sau.
 ko = L2/R2로 이전·다음 곡을 재생해요.
+ru = L2/R2 — предыдущая или следующая песня.
 
 [tour.vol.title]
 en = Volume
@@ -481,6 +517,7 @@ ja = 音量
 it = Volume
 vi = Âm lượng
 ko = 음량
+ru = Громкость
 
 [tour.vol.line]
 en = Press VOL+ or VOL-.
@@ -493,6 +530,7 @@ ja = VOL+ か VOL- を押しましょう。
 it = Premi VOL+ o VOL-.
 vi = Nhấn VOL+ hoặc VOL-.
 ko = VOL+ 또는 VOL-를 누르세요.
+ru = Нажмите VOL+ или VOL-.
 
 [tour.bright.title]
 en = Brightness
@@ -505,6 +543,7 @@ ja = 明るさ
 it = Luminosità
 vi = Độ sáng
 ko = 밝기
+ru = Яркость
 
 [tour.bright.line]
 note = On a handheld with brightness keys of its own, F1 and F2.
@@ -518,6 +557,7 @@ ja = F1 か F2 を押しましょう。
 it = Premi F1 o F2.
 vi = Nhấn F1 hoặc F2.
 ko = F1 또는 F2를 누르세요.
+ru = Нажмите F1 или F2.
 
 [tour.bright.line_fn]
 note = On the Pixel 2, where brightness is MENU held with a volume key. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters.
@@ -531,6 +571,7 @@ ja = %s を押しながら VOL+ か VOL- を押します。
 it = Tieni premuto %s e premi VOL+ o VOL-.
 vi = Giữ %s và nhấn VOL+ hoặc VOL-.
 ko = %s와 함께 VOL+ 또는 VOL-를 누르세요.
+ru = Удерживайте %s и нажмите VOL+ или VOL-.
 
 [tour.power.title]
 note = The POWER button's lesson.
@@ -544,6 +585,7 @@ ja = 電源
 it = Accensione
 vi = Nguồn
 ko = 전원
+ru = Питание
 
 [tour.power.line]
 en = Press POWER to save and turn off.
@@ -556,6 +598,7 @@ ja = POWER でセーブして電源を切ります。
 it = Premi POWER per salvare e spegnere.
 vi = Nhấn POWER để lưu và tắt máy.
 ko = POWER를 누르면 저장 후 꺼져요.
+ru = Нажмите POWER, чтобы сохранить и выключить.
 
 [tour.power.line_hold]
 note = The tutorial's POWER step when MENU > Power Button is Hold: POWER held for 2 seconds saves and turns the handheld off.
@@ -569,6 +612,7 @@ ja = POWER 長押しでセーブして電源を切ります。
 it = Tieni premuto POWER per salvare e spegnere.
 vi = Giữ POWER để lưu và tắt máy.
 ko = POWER를 길게 누르면 저장 후 꺼져요.
+ru = Удерживайте POWER, чтобы сохранить и выключить.
 
 [tour.power.note]
 note = The tutorial keeps the handheld on when POWER is pressed in this step.
@@ -582,6 +626,7 @@ ja = 今回は電源は切れません。
 it = Questa volta resta acceso.
 vi = Lần này máy vẫn bật.
 ko = 지금은 연습이라 꺼지지 않아요.
+ru = На этот раз он останется включённым.
 
 [tour.power.note_done]
 note = Once POWER is pressed: a frozen handheld turns off with POWER held 10 seconds. A note beside Zyper's corner: keep it about as long as English's.
@@ -595,6 +640,7 @@ ja = フリーズしたら POWER を 10 秒長押し。
 it = Schermo bloccato? Tieni POWER per 10 s.
 vi = Màn hình bị treo? Giữ POWER 10 giây.
 ko = 화면이 멈췄다면 POWER를 10초 누르세요.
+ru = Экран завис? Удерживайте POWER 10 с.
 
 # The sticks step, on a handheld whose sticks can be calibrated (the R36S):
 # the calibration's measure on the stage; its lines are the calibration
@@ -612,6 +658,7 @@ ja = スティックの調整
 it = Calibra gli stick
 vi = Hiệu chỉnh cần analog
 ko = 스틱 보정
+ru = Калибровка стиков
 
 [tour.sticks.done]
 note = The sticks step's note once the calibration is saved: every stick now reaches its full value each way. A note beside Zyper's corner: keep it about as long as English's.
@@ -625,6 +672,7 @@ ja = 保存しました。どの方向も端まで届きます。
 it = Salvato. Ora arriva fino in fondo.
 vi = Đã lưu. Giờ mỗi lần đẩy đều tới tận cùng.
 ko = 저장했어요. 이제 끝까지 정확히 움직여요.
+ru = Сохранено. Теперь стик доходит до края.
 
 # The choices: each a MENU setting, its choices side by side
 
@@ -639,6 +687,7 @@ ja = ライトかダークか？
 it = Chiaro o scuro?
 vi = Sáng hay tối?
 ko = 밝게? 어둡게?
+ru = Светлая или тёмная?
 
 [tour.choice.look]
 note = Under the theme's and the home screen's choices. LEFT and RIGHT are the d-pad's, in capitals.
@@ -652,6 +701,7 @@ ja = 左か右で見比べて、A で決定しましょう。
 it = SINISTRA o DESTRA per vedere, A per scegliere.
 vi = Nhấn TRÁI hoặc PHẢI để xem, A để chọn.
 ko = 좌우로 살펴보고 A로 선택하세요.
+ru = ВЛЕВО или ВПРАВО — смотреть, A — оставить.
 
 [tour.theme.note]
 note = Appearance is MENU's row name.
@@ -665,6 +715,7 @@ ja = あとで MENU > 外観 で変更できます。
 it = Puoi cambiarlo in MENU > Aspetto.
 vi = Có thể đổi sau trong MENU > Giao diện.
 ko = 나중에 MENU > 꾸미기에서 바꿀 수 있어요.
+ru = Позже это можно изменить в MENU > Оформление.
 
 [tour.home.title]
 en = Your home screen
@@ -677,6 +728,7 @@ ja = ホーム画面
 it = La tua schermata Home
 vi = Màn hình chính của bạn
 ko = 나만의 홈 화면
+ru = Ваш главный экран
 
 [tour.home.note]
 note = Home Screen is MENU's row name.
@@ -690,6 +742,7 @@ ja = あとで MENU > ホーム画面 で変更できます。
 it = Puoi cambiarla in MENU > Schermata Home.
 vi = Có thể đổi sau trong MENU > Màn hình chính.
 ko = 나중에 MENU > 홈 화면에서 바꿀 수 있어요.
+ru = Позже это можно изменить в MENU > Главный экран.
 
 [tour.sounds.title]
 en = Button sounds
@@ -702,6 +755,7 @@ ja = 操作音
 it = Suoni dei pulsanti
 vi = Âm thanh nút bấm
 ko = 버튼 효과음
+ru = Звуки кнопок
 
 [tour.choice.listen]
 note = Under the sounds' and the menu music's choices.
@@ -715,6 +769,7 @@ ja = 左か右で聴き比べて、A で決定しましょう。
 it = SINISTRA o DESTRA per ascoltare, A per scegliere.
 vi = Nhấn TRÁI hoặc PHẢI để nghe, A để chọn.
 ko = 좌우로 들어 보고 A로 선택하세요.
+ru = ВЛЕВО или ВПРАВО — слушать, A — оставить.
 
 [tour.sounds.note]
 note = UI Sounds is MENU's row name.
@@ -728,6 +783,7 @@ ja = あとで MENU > 操作音 で変更できます。
 it = Puoi cambiarli in MENU > Suoni dell'interfaccia.
 vi = Có thể đổi sau trong MENU > Âm thanh giao diện.
 ko = 나중에 MENU > 조작 효과음에서 바꿀 수 있어요.
+ru = Изменить можно в MENU > Звуки интерфейса.
 
 [tour.music.title]
 en = Menu music
@@ -740,6 +796,7 @@ ja = メニュー音楽
 it = Musica del menu
 vi = Nhạc menu
 ko = 메뉴 음악
+ru = Музыка меню
 
 [tour.music.note]
 note = Menu Music is MENU's row name.
@@ -753,6 +810,7 @@ ja = あとで MENU > メニュー音楽 で変更できます。
 it = Puoi cambiarla in MENU > Musica del menu.
 vi = Có thể đổi sau trong MENU > Nhạc menu.
 ko = 나중에 MENU > 메뉴 음악에서 바꿀 수 있어요.
+ru = Позже это можно изменить в MENU > Музыка меню.
 
 [tour.choice.light]
 note = The choices' names, under each, as MENU's row values name them: the theme.
@@ -766,6 +824,7 @@ ja = ライト
 it = Chiaro
 vi = Sáng
 ko = 밝게
+ru = Светлая
 
 [tour.choice.dark]
 en = Dark
@@ -778,6 +837,7 @@ ja = ダーク
 it = Scuro
 vi = Tối
 ko = 어둡게
+ru = Тёмная
 
 [tour.choice.spotlight]
 note = The home screen's layouts.
@@ -791,6 +851,7 @@ ja = スポットライト
 it = In evidenza
 vi = Tiêu điểm
 ko = 스포트라이트
+ru = Витрина
 
 [tour.choice.gallery]
 en = Gallery
@@ -803,6 +864,7 @@ ja = ギャラリー
 it = Galleria
 vi = Trưng bày
 ko = 갤러리
+ru = Галерея
 
 [tour.choice.grid]
 en = Grid
@@ -815,6 +877,7 @@ ja = グリッド
 it = Griglia
 vi = Lưới
 ko = 격자
+ru = Сетка
 
 [tour.choice.wood]
 note = The UI sounds.
@@ -828,6 +891,7 @@ ja = ウッド
 it = Legno
 vi = Gỗ
 ko = 나무
+ru = Дерево
 
 [tour.choice.glass]
 en = Glass
@@ -840,6 +904,7 @@ ja = グラス
 it = Vetro
 vi = Kính
 ko = 유리
+ru = Стекло
 
 [tour.choice.bubble]
 en = Bubble
@@ -852,6 +917,7 @@ ja = バブル
 it = Bolla
 vi = Bong bóng
 ko = 물방울
+ru = Пузырь
 
 [tour.choice.on]
 note = The menu music on; a named choice, so capitalized where the language capitalizes one.
@@ -865,6 +931,7 @@ ja = オン
 it = Attivo
 vi = Bật
 ko = 켜짐
+ru = Вкл
 
 [tour.choice.off]
 note = The UI sounds or the menu music off.
@@ -878,6 +945,7 @@ ja = オフ
 it = Disattivo
 vi = Tắt
 ko = 꺼짐
+ru = Выкл
 
 # The finish
 
@@ -893,6 +961,7 @@ ja = 準備完了！
 it = Tutto pronto!
 vi = Xong rồi!
 ko = 준비 끝!
+ru = Всё готово!
 
 [tour.finish.lines]
 note = The two lines under his bubble, one sentence; \n is where the second line starts. Controls is MENU's row name.
@@ -906,6 +975,7 @@ ja = ボタンの説明はすべて\nMENU > 操作方法 にあります。
 it = Trovi tutti i pulsanti in\nMENU > Comandi.
 vi = Mọi nút đều có trong\nMENU > Điều khiển.
 ko = 모든 버튼 사용법은\nMENU > 조작법에 있어요.
+ru = Все кнопки — в\nMENU > Управление.
 
 [tour.finish.go]
 note = Beside the A glyph: what A does on the finish. tight
@@ -919,6 +989,7 @@ ja = プレイ開始
 it = Giochiamo
 vi = Bắt đầu chơi
 ko = 게임 시작
+ru = Начать играть
 
 [tour.finish.go_empty]
 note = Beside the A glyph on the finish, on a card with no games: A goes on to the empty home, which shows how to add them. tight
@@ -932,6 +1003,7 @@ ja = ゲームを追加
 it = Aggiungi giochi
 vi = Thêm trò chơi
 ko = 게임 추가
+ru = Добавить игры
 
 # Zyper's bubble: his cheers, and his answer to the wrong button
 
@@ -947,6 +1019,7 @@ ja = いいね！
 it = Bene!
 vi = Tốt lắm!
 ko = 좋아요!
+ru = Отлично!
 
 [tour.cheer.got_it]
 en = Got it!
@@ -959,6 +1032,7 @@ ja = できたね！
 it = Esatto!
 vi = Hiểu rồi!
 ko = 맞아요!
+ru = Понятно!
 
 [tour.cheer.woof]
 note = Zyper is a dog.
@@ -972,6 +1046,7 @@ ja = ワン！
 it = Bau!
 vi = Gâu!
 ko = 멍멍!
+ru = Гав!
 
 [tour.cheer.perfect]
 en = Perfect!
@@ -984,6 +1059,7 @@ ja = 完ぺき！
 it = Perfetto!
 vi = Hoàn hảo!
 ko = 완벽해요!
+ru = Идеально!
 
 [tour.cheer.good_one]
 en = Good one!
@@ -996,6 +1072,7 @@ ja = いい感じ！
 it = Ottimo!
 vi = Hay lắm!
 ko = 잘했어요!
+ru = Хорошо!
 
 [tour.cheer.saved]
 note = Zyper's cheer once a choice is kept.
@@ -1009,6 +1086,7 @@ ja = 保存しました！
 it = Salvato!
 vi = Đã lưu!
 ko = 저장했어요!
+ru = Сохранено!
 
 [tour.wrong]
 note = Zyper's answer to the wrong button: the first %s is the button pressed (A, SELECT, or a word below: Up, volume), the second what to press (A, MENU+VOL, or a phrase below). In his bubble, which breaks after the first sentence when it is too wide. review: pt-BR says "You pressed %s" so that a button needs no article; zh-Hans has a space before a key said in Chinese (这是 上键), the rule's space for a Latin one
@@ -1022,6 +1100,7 @@ ja = それは %s です。%s を押しましょう。
 it = Hai premuto %s. Prova %s.
 vi = Đó là %s. Thử %s xem.
 ko = 그건 %s예요. %s를 눌러 보세요.
+ru = Это %s. Попробуйте %s.
 
 [tour.wrong.stick]
 note = Zyper's answer to the right stick pushed (the R36S's and the Smart Pro's), as tour.wrong is to a button: the first %s is the stick and its way (tour.key.right_stick_left and the rest), the second what to press, as in tour.wrong. The same words as tour.wrong but where a stick is moved, not pressed. review: pt-BR says "You moved %s" (Moveu %s), as a stick is moved, in my own words
@@ -1035,6 +1114,7 @@ ja = それは %s です。%s を押しましょう。
 it = Hai premuto %s. Prova %s.
 vi = Đó là %s. Thử %s xem.
 ko = 그건 %s예요. %s를 해 보세요.
+ru = Это %s. Попробуйте %s.
 
 [tour.wrong.sticks]
 note = Zyper's answer to a button pressed in the sticks step, where the sticks are spun and no button is the answer: %s is the button pressed, as tour.wrong says it. In his bubble.
@@ -1048,6 +1128,7 @@ ja = それは %s です。スティックを使いましょう。
 it = Hai premuto %s. Usa gli stick.
 vi = Đó là %s. Hãy dùng cần analog.
 ko = 그건 %s예요. 스틱을 사용하세요.
+ru = Это %s. Используйте стики.
 
 [tour.wrong.sticks_rest]
 note = As tour.wrong.sticks, while the step waits for both sticks to rest before it measures them.
@@ -1061,6 +1142,7 @@ ja = それは %s です。スティックから指を離しましょう。
 it = Hai premuto %s. Rilascia gli stick.
 vi = Đó là %s. Hãy thả cần ra.
 ko = 그건 %s예요. 스틱에서 손을 떼세요.
+ru = Это %s. Отпустите стики.
 
 [tour.wrong.hold_menu]
 note = On the Pixel 2, a volume key alone in the brightness step: brightness is MENU held with it. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters.
@@ -1074,6 +1156,7 @@ ja = それは音量ボタンです。%s も押さえましょう。
 it = È il volume. Tieni premuto anche %s.
 vi = Đó là âm lượng. Giữ cả %s nữa.
 ko = 음량 버튼이에요. %s도 함께 누르세요.
+ru = Это громкость. Удерживайте ещё и %s.
 
 [tour.wrong.chord]
 note = On the Pixel 2, MENU alone in the brightness step: how the chord goes. One line in his bubble, beside "START: skip": keep it within English's length. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters.
@@ -1087,6 +1170,7 @@ ja = %s を押しながら VOL+。
 it = Tieni %s, poi premi VOL+.
 vi = Giữ %s, rồi nhấn VOL+.
 ko = %s와 함께 VOL+를 누르세요.
+ru = Удерживайте %s, затем нажмите VOL+.
 
 [tour.wrong.hold_key]
 note = In the lock lesson, its button alone (L2): the lock is MENU held with it. The first %s is the button pressed, as printed (L2); the second the MENU key as it is printed: MENU, or FN on the R36S. Keep both as they are, in Latin letters.
@@ -1100,6 +1184,7 @@ ja = それは %s。%s も押さえて。
 it = Hai premuto %s. Tieni anche %s.
 vi = Đó là %s. Giữ cả %s nữa.
 ko = 그건 %s예요. %s도 함께 누르세요.
+ru = Это %s. Удерживайте ещё и %s.
 
 [tour.wrong.chord_key]
 note = In the lock lesson, MENU alone: how the chord goes. The first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L2). One line in his bubble, beside "START: skip": keep it within English's length.
@@ -1113,6 +1198,7 @@ ja = %s を押しながら %s。
 it = Tieni %s, poi premi %s.
 vi = Giữ %s, rồi nhấn %s.
 ko = %s와 함께 %s를 누르세요.
+ru = Удерживайте %s, затем нажмите %s.
 
 [tour.wrong.first]
 note = In the Leave a Game lesson, X before MENU: MENU comes first, then X. The first %s is the button pressed (X), the second the MENU key as it is printed: MENU, or FN on the R36S. Keep both as they are, in Latin letters.
@@ -1126,6 +1212,7 @@ ja = それは %s。先に %s を押して。
 it = Hai premuto %s. Prima %s.
 vi = Đó là %s. Nhấn %s trước.
 ko = 그건 %s예요. 먼저 %s를 누르세요.
+ru = Это %s. Сначала нажмите %s.
 
 [tour.key.up]
 note = A button pressed, said in "That's %s.": the d-pad's directions, the volume keys and the brightness keys.
@@ -1139,6 +1226,7 @@ ja = 上キー
 it = Su
 vi = Lên
 ko = 위
+ru = Вверх
 
 [tour.key.down]
 en = Down
@@ -1151,6 +1239,7 @@ ja = 下キー
 it = Giù
 vi = Xuống
 ko = 아래
+ru = Вниз
 
 [tour.key.left]
 en = Left
@@ -1163,6 +1252,7 @@ ja = 左キー
 it = Sinistra
 vi = Trái
 ko = 왼쪽
+ru = Влево
 
 [tour.key.right]
 en = Right
@@ -1175,6 +1265,7 @@ ja = 右キー
 it = Destra
 vi = Phải
 ko = 오른쪽
+ru = Вправо
 
 [tour.key.volume]
 en = volume
@@ -1187,6 +1278,7 @@ ja = 音量ボタン
 it = un tasto volume
 vi = âm lượng
 ko = 음량
+ru = громкость
 
 [tour.key.brightness]
 en = brightness
@@ -1199,6 +1291,7 @@ ja = 明るさボタン
 it = un tasto luminosità
 vi = độ sáng
 ko = 밝기
+ru = яркость
 
 [tour.key.right_stick_left]
 note = The right stick pushed one way, said in "That's %s." (the R36S's and the Smart Pro's): a wrong press in every lesson, as no screen moves with it. The direction first, as the d-pad's is said (tour.key.left and the rest), then which stick, so it reads as the left stick's "That's Left." does. Said in tour.wrong.stick; pt-BR names the stick first, as its "Moveu %s." says it ("Moveu o analógico direito à esquerda.").
@@ -1212,6 +1305,7 @@ ja = 右スティックの左
 it = Sinistra sullo stick destro
 vi = Trái trên cần phải
 ko = 오른쪽 스틱 왼쪽
+ru = Влево на правом стике
 
 [tour.key.right_stick_right]
 note = As tour.key.right_stick_left, pushed right.
@@ -1225,6 +1319,7 @@ ja = 右スティックの右
 it = Destra sullo stick destro
 vi = Phải trên cần phải
 ko = 오른쪽 스틱 오른쪽
+ru = Вправо на правом стике
 
 [tour.key.right_stick_up]
 note = As tour.key.right_stick_left, pushed up.
@@ -1238,6 +1333,7 @@ ja = 右スティックの上
 it = Su sullo stick destro
 vi = Lên trên cần phải
 ko = 오른쪽 스틱 위
+ru = Вверх на правом стике
 
 [tour.key.right_stick_down]
 note = As tour.key.right_stick_left, pushed down.
@@ -1251,6 +1347,7 @@ ja = 右スティックの下
 it = Giù sullo stick destro
 vi = Xuống trên cần phải
 ko = 오른쪽 스틱 아래
+ru = Вниз на правом стике
 
 [tour.try.left_right]
 note = What to press, said in "Try %s.": the move step's, which takes LEFT and RIGHT alone (the d-pad's or the left stick's), in capitals as its line writes them. tight: the bubble's second line, beside "START: Skip"; es, pt-BR, fr, de and it name the two as a pair, as the choices' do.
@@ -1264,6 +1361,7 @@ ja = 左か右
 it = SINISTRA/DESTRA
 vi = TRÁI hoặc PHẢI
 ko = 왼쪽·오른쪽
+ru = ВЛЕВО или ВПРАВО
 
 [tour.try.vol]
 note = The volume step's.
@@ -1277,6 +1375,7 @@ ja = VOL+ か VOL-
 it = VOL+ o VOL-
 vi = VOL+ hoặc VOL-
 ko = VOL+·VOL-
+ru = VOL+ или VOL-
 
 [tour.try.f1_f2]
 note = The brightness step's, on a handheld with F1 and F2.
@@ -1290,6 +1389,7 @@ ja = F1 か F2
 it = F1 o F2
 vi = F1 hoặc F2
 ko = F1·F2
+ru = F1 или F2
 
 [tour.try.choice]
 note = A choice's: the d-pad's LEFT and RIGHT, or A. tight: the bubble's second line, beside "START: skip"; es, pt-BR and fr name the two directions as a pair and leave A to the line above.
@@ -1303,6 +1403,7 @@ ja = 左、右か A
 it = SINISTRA/DESTRA
 vi = TRÁI, PHẢI hoặc A
 ko = 왼쪽·오른쪽·A
+ru = ВЛЕВО, ВПРАВО или A
 
 [tour.demo.now_playing]
 note = The stand-in MP4 screen's heading.
@@ -1316,6 +1417,7 @@ ja = 再生中
 it = In riproduzione
 vi = Đang phát
 ko = 재생 중
+ru = Сейчас играет
 
 [tour.demo.mix]
 note = The stand-in MP4 screen's album: a playlist of Zyper's. tight: at label size inside the stage.
@@ -1329,6 +1431,7 @@ ja = Zyper の曲
 it = Mix di Zyper
 vi = Tuyển tập của Zyper
 ko = Zyper의 믹스
+ru = Микс Zyper
 
 [tour.demo.saved]
 note = The stand-in power-off screen's words.
@@ -1342,3 +1445,4 @@ ja = セーブしました。またね。
 it = Salvato. A presto.
 vi = Đã lưu. Hẹn gặp lại.
 ko = 저장했어요. 또 만나요.
+ru = Сохранено. До скорого.

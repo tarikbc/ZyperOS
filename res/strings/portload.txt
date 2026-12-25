@@ -14,6 +14,7 @@ ja = 起動しています。1 分ほどかかる場合があります。
 it = Avvio in corso. Può volerci un minuto.
 vi = Đang khởi động. Có thể mất một phút.
 ko = 시작 중입니다. 잠시 걸릴 수 있습니다.
+ru = Запуск. Это может занять минуту.
 
 [portload.starting]
 note = The line's first sentence, on its own line when the two do not fit one
@@ -27,6 +28,7 @@ ja = 起動しています。
 it = Avvio in corso.
 vi = Đang khởi động.
 ko = 시작 중입니다.
+ru = Запуск.
 
 [portload.a_minute]
 note = The line's second sentence, on its own line under the first
@@ -47,6 +49,7 @@ ko = 잠시 걸릴 수 있습니다.
 # before anything draws (Dead Cells: 4 to 8 hours), and its window is not
 # always up. MENU and START held together end it (zyhome) and bring the shelf
 # back. Each of the two sentences takes up to two lines.
+ru = Это может занять минуту.
 
 [portload.still_go_back]
 note = The line after a minute, on one line: portload.still and portload.go_back together. MENU and START are the handheld's buttons, never translated. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters.
@@ -60,6 +63,7 @@ ja = 初回はインストールに数時間かかる場合があります。%s 
 it = La prima installazione può durare ore. Tieni %s e START per tornare.
 vi = Lần chạy đầu có thể cài đặt hàng giờ. Giữ %s và START để quay lại.
 ko = 첫 실행 설치는 몇 시간 걸릴 수 있습니다. %s와 START를 길게 누르면 돌아갑니다.
+ru = Первый запуск может длиться часами. Удерживайте %s и START, чтобы вернуться.
 
 [portload.still_go_back_hold]
 note = As portload.still_go_back, where MENU is opened by holding a button (MENU Button: Hold SELECT): that button is held first, then START held with it. %s is the button as printed (SELECT); START never translated.
@@ -73,6 +77,7 @@ ja = 初回はインストールに数時間かかる場合があります。%s 
 it = La prima installazione può durare ore. Tieni %s, poi START, per tornare.
 vi = Lần chạy đầu có thể cài đặt hàng giờ. Giữ %s, rồi START, để quay lại.
 ko = 처음 실행할 때 설치에 몇 시간이 걸릴 수 있어요. 돌아가려면 %s를 누른 채 START를 누르세요.
+ru = Первый запуск может длиться часами. Удерживайте %s, затем START, чтобы вернуться.
 
 [portload.still]
 note = The first sentence of the line after a minute, in up to two lines of its own when the two do not fit one: the port may still be starting, and its first start can install or patch it for hours (PortMaster's installer, under this screen), so the wait is not a hang. Short: about 46 Latin letters at most.
@@ -86,6 +91,7 @@ ja = 初回はインストールに数時間かかる場合があります。
 it = La prima installazione può durare ore.
 vi = Lần chạy đầu có thể cài đặt hàng giờ.
 ko = 첫 실행 설치는 몇 시간 걸릴 수 있습니다.
+ru = Первый запуск может длиться часами.
 
 [portload.go_back]
 note = The second sentence of the line after a minute: how to give up and go back to the shelf. MENU and START never translated. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters.
@@ -99,6 +105,7 @@ ja = %s と START を長押しで戻ります。
 it = Tieni %s e START per tornare.
 vi = Giữ %s và START để quay lại.
 ko = %s와 START를 길게 누르면 돌아갑니다.
+ru = Удерживайте %s+START для возврата.
 
 [portload.go_back_hold]
 note = As portload.go_back, where MENU is opened by holding a button (MENU Button: Hold SELECT): that button held first, then START held with it. %s is the button as printed (SELECT); START never translated.
@@ -112,6 +119,7 @@ ja = %s を長押しし、続けて START で戻ります。
 it = Tieni %s, poi START, per tornare.
 vi = Giữ %s, rồi START, để quay lại.
 ko = 돌아가려면 %s를 누른 채 START를 누르세요.
+ru = Удерживайте %s, затем START, чтобы вернуться.
 
 [portload.keep_waiting]
 note = The first row of the in-game menu MENU opens over a port that is still starting (its loading screen behind): it closes the menu and lets the port go on starting. Where Continue is over a running game.
@@ -125,3 +133,4 @@ ja = 待ち続ける
 it = Continua ad aspettare
 vi = Tiếp tục chờ
 ko = 계속 기다리기
+ru = Ждать дальше

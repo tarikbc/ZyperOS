@@ -18,6 +18,7 @@ ja = 追加方法
 it = Vedi come
 vi = Cách thêm
 ko = 추가 방법
+ru = Добавить
 
 [pico8.page_title]
 note = The page's heading: the player's own copy of PICO-8, the program they bought from Lexaloffle
@@ -31,6 +32,7 @@ ja = あなたの PICO-8
 it = Il tuo PICO-8
 vi = PICO-8 của bạn
 ko = 내 PICO-8
+ru = Ваш PICO-8
 
 [pico8.page_sub]
 note = The line under "PICO-8" on the page: who makes it, and that it is not on this card. " · " between facts, as everywhere
@@ -44,6 +46,7 @@ ja = Lexaloffle 製 · このカードにはありません
 it = Di Lexaloffle · non è su questa scheda
 vi = Của Lexaloffle · không có trên thẻ nhớ này
 ko = Lexaloffle 제작 · 카드에 없음
+ru = От Lexaloffle · нет на этой карте
 
 [pico8.point_what]
 note = The page's first point: what the player's own PICO-8 adds over FAKE-08, the player every card has. Splore is PICO-8's online cart browser (a name)
@@ -57,6 +60,7 @@ ja = あなた自身の PICO-8 があれば、オンラインのカート ブラ
 it = Il tuo PICO-8 aggiunge Splore, il suo browser di cartucce online, e gioca ogni cartuccia come fa PICO-8.
 vi = PICO-8 của riêng bạn có thêm Splore, trình duyệt cart trực tuyến, và chạy mọi cart đúng như PICO-8.
 ko = 정품 PICO-8은 온라인 카트리지 탐색기 Splore를 제공하며 모든 카트리지를 원래 방식으로 실행합니다.
+ru = Свой PICO-8 добавляет Splore, онлайн-каталог картов, и запускает каждый карт так же, как сам PICO-8.
 
 [pico8.point_whose]
 note = The page's second point: PICO-8 is Lexaloffle's product, sold by them, so ZyperOS cannot put it on the card
@@ -70,6 +74,7 @@ ja = Lexaloffle の製品なので、ZyperOS からは入れられません。
 it = È di Lexaloffle: ZyperOS non può portarlo.
 vi = PICO-8 thuộc về Lexaloffle: ZyperOS không thể kèm theo.
 ko = Lexaloffle의 제품으로 ZyperOS에 포함할 수 없습니다.
+ru = Он принадлежит Lexaloffle: ZyperOS не может его принести.
 
 [pico8.point_how]
 note = The page's third point: the two ways to add it. "The Raspberry Pi zip" is the PICO-8 for Raspberry Pi download (a .zip file) the player bought; ZyperOS Installer is the computer app; Bios/PICO-8 the folder on the card
@@ -83,6 +88,7 @@ ja = 購入した Raspberry Pi 版の zip を ZyperOS Installer で追加する�
 it = Aggiungi lo zip per Raspberry Pi che hai comprato con ZyperOS Installer, o copialo in Bios/PICO-8.
 vi = Thêm tệp zip cho Raspberry Pi bạn đã mua bằng ZyperOS Installer, hoặc chép vào Bios/PICO-8.
 ko = 구매한 Raspberry Pi용 ZIP을 ZyperOS Installer로 추가하거나 Bios/PICO-8에 복사하세요.
+ru = Добавьте zip для Raspberry Pi, купленный вместе с ZyperOS Installer, или скопируйте его в Bios/PICO-8.
 
 [pico8.wifi_body]
 note = The question's sentence: with no network, Splore opens with the carts it downloaded on earlier visits only
@@ -96,6 +102,7 @@ ja = Wi-Fi がオフです。オフラインの Splore では、前にダウン�
 it = Il Wi-Fi è spento. Offline, Splore ha solo le cartucce scaricate prima.
 vi = Wi-Fi đang tắt. Khi không có mạng, Splore chỉ có các cart đã tải trước đó.
 ko = Wi-Fi가 꺼져 있습니다. 오프라인 Splore에서는 이전에 받은 카트리지만 사용할 수 있습니다.
+ru = Wi-Fi выключен. Без сети в Splore есть только карты, скачанные раньше.
 
 [pico8.wifi_on]
 note = The question's first button: turn Wi-Fi on, join the saved network, then open Splore
@@ -109,6 +116,7 @@ ja = Wi-Fi をオン
 it = Attiva il Wi-Fi
 vi = Bật Wi-Fi
 ko = Wi-Fi 켜기
+ru = Включить Wi-Fi
 
 [pico8.offline]
 note = The question's second button: open Splore with no network, as it is
@@ -122,6 +130,7 @@ ja = オフラインで開く
 it = Apri offline
 vi = Mở offline
 ko = 오프라인으로 열기
+ru = Открыть офлайн
 
 [pico8.wifi_heading]
 note = The heading of the question before Splore opens with no network (pico8.wifi_body under it). A heading, the action.
@@ -135,6 +144,7 @@ ja = Splore を開く
 it = Apri Splore
 vi = Mở Splore
 ko = Splore 열기
+ru = Открыть Splore
 
 [pico8.no_network]
 note = A message when Wi-Fi was turned on for Splore but no saved network was joined in time; Splore then opens offline on the next A
@@ -148,6 +158,7 @@ ja = Wi-Fi ネットワークに接続できませんでした。Splore はオ�
 it = Nessuna rete Wi-Fi collegata. Splore si può comunque aprire offline.
 vi = Chưa vào được mạng Wi-Fi nào. Splore vẫn mở được khi không có mạng.
 ko = Wi-Fi에 연결하지 않았습니다. Splore를 오프라인으로 열 수 있습니다.
+ru = Ни одна сеть Wi-Fi не подключена. Splore всё равно может открыться офлайн.
 
 [pico8.ready]
 note = A message after the launcher took the player's PICO-8 out of a zip they copied into Bios/PICO-8: %s is its version ("0.2.7")
@@ -161,6 +172,7 @@ ja = あなたの PICO-8 %s の準備ができました。
 it = Il tuo PICO-8 %s è pronto.
 vi = PICO-8 %s của bạn đã sẵn sàng.
 ko = PICO-8 %s 준비 완료.
+ru = Ваш PICO-8 %s готов.
 
 [pico8.ready_plain]
 note = pico8.ready when the zip does not say which version it is
@@ -174,6 +186,7 @@ ja = あなたの PICO-8 の準備ができました。
 it = Il tuo PICO-8 è pronto.
 vi = PICO-8 của bạn đã sẵn sàng.
 ko = PICO-8 준비 완료.
+ru = Ваш PICO-8 готов.
 
 [pico8.not_raspi]
 note = A message when the zip in Bios/PICO-8 is not the PICO-8 for Raspberry Pi download (another platform's, an old one, or another file): %s is the zip's file name
@@ -187,6 +200,7 @@ ja = %s は Raspberry Pi 版 PICO-8 の zip ではありません。
 it = %s non è lo zip di PICO-8 per Raspberry Pi.
 vi = %s không phải tệp zip PICO-8 cho Raspberry Pi.
 ko = %s 파일은 Raspberry Pi용 PICO-8 ZIP이 아닙니다.
+ru = %s — это не zip PICO-8 для Raspberry Pi.
 
 [pico8.take_failed]
 note = A message when the launcher could not take PICO-8's files out of the zip in Bios/PICO-8 (the card refused a write, or the zip is damaged): %s is the zip's file name
@@ -200,6 +214,7 @@ ja = %s から PICO-8 を取り出せませんでした。
 it = Impossibile estrarre il tuo PICO-8 da %s.
 vi = Không lấy được PICO-8 ra khỏi %s.
 ko = %s에서 PICO-8을 추출하지 못했습니다.
+ru = Не удалось извлечь ваш PICO-8 из %s.
 
 [pico8.splore_stays]
 note = A message when the player asks to delete Splore's entry on the PICO-8 shelf: it is no file of theirs but PICO-8's own browser, so it stays (as gamemenu.delete_runtime says of PortMaster)
@@ -213,6 +228,7 @@ ja = Splore は PICO-8 の一部なので、残ります。
 it = Splore fa parte del tuo PICO-8. Resta.
 vi = Splore là một phần của PICO-8. Không xóa được.
 ko = Splore는 PICO-8의 일부이므로 유지됩니다.
+ru = Splore — часть вашего PICO-8. Он остаётся.
 
 [pico8.restart_ask]
 note = The in-game menu over the player's own PICO-8: PICO-8 can change its picture (the Display row) and read its buttons only as it starts, so a new Display mode or new buttons start the cart again. The first sentence of the question under pico8.restart_heading; pico8.restart_display or pico8.restart_buttons follows it (panel.join). "Cart" as in pico8.point_what
@@ -226,6 +242,7 @@ ja = カートを再起動しますか？
 it = Riavviare la cartuccia?
 vi = Chạy lại cart?
 ko = 카트리지를 다시 시작할까요?
+ru = Запустить карт заново?
 
 [pico8.restart_display]
 note = After pico8.restart_ask: %s is the new Display mode's name (gamemenu.dmode_*, "Actual Size"), and what a start again loses: play since the cart's own last save (PICO-8 has no save states). Cancel and pico8.restart_yes under it, the cursor on Cancel. Wrapped to the panel
@@ -239,6 +256,7 @@ ja = PICO-8 は「%s」で再起動します。カートの最後のセーブ以
 it = PICO-8 si riavvia in %s. Si perde quanto giocato dall'ultimo salvataggio della cartuccia.
 vi = PICO-8 sẽ chạy lại ở chế độ %s. Tiến trình từ lần cart lưu cuối sẽ mất.
 ko = %s 설정으로 PICO-8을 다시 시작합니다. 마지막 저장 이후 진행은 사라집니다.
+ru = PICO-8 запустится заново в режиме %s. Прогресс с последнего сохранения карта пропадёт.
 
 [pico8.restart_buttons]
 note = After pico8.restart_ask, as the menu closes after the player changed a button in the Controls list over their own PICO-8: PICO-8 reads its buttons only as it starts, so the new ones need a start again, which loses play since the cart's own last save (PICO-8 has no save states). pico8.restart_later and pico8.restart_yes under it; Later keeps the new buttons for PICO-8's next start, B goes back to the menu. Wrapped to the panel
@@ -252,6 +270,7 @@ ja = PICO-8 は再起動すると新しいボタンを使います。カート�
 it = PICO-8 usa i nuovi tasti al riavvio. Si perde quanto giocato dall'ultimo salvataggio della cartuccia.
 vi = PICO-8 nhận nút mới khi chạy lại. Tiến trình từ lần cart lưu cuối sẽ mất.
 ko = 다시 시작하면 새 버튼 설정이 적용됩니다. 마지막 저장 이후 진행은 사라집니다.
+ru = PICO-8 примет новые кнопки при перезапуске. Прогресс с последнего сохранения карта пропадёт.
 
 [pico8.restart_yes]
 note = The yes of pico8.restart_ask: PICO-8 ends and starts again, the cart with it. A button, short
@@ -265,6 +284,7 @@ ja = 再起動
 it = Riavvia
 vi = Chạy lại
 ko = 다시 시작
+ru = Запустить заново
 
 [pico8.restart_heading]
 note = The heading of the question before PICO-8 starts again (pico8.restart_ask is its first sentence). A heading, the action. "Cart" as in pico8.point_what
@@ -278,6 +298,7 @@ ja = カートを再起動
 it = Riavvia cartuccia
 vi = Chạy lại cart
 ko = 카트리지 다시 시작
+ru = Перезапуск карта
 
 [pico8.restart_later]
 note = The left answer of the start-again question after new buttons (pico8.restart_buttons), where the cursor starts: the cart goes on as it is, and PICO-8 takes the new buttons at its next start. B goes back to the menu instead. A button, short
@@ -291,3 +312,4 @@ ja = あとで
 it = Più tardi
 vi = Để sau
 ko = 나중에
+ru = Позже

@@ -1,4 +1,4 @@
-// The Board in ZyperOS's ten languages: its own words only. What people post
+// The Board in ZyperOS's eleven languages: its own words only. What people post
 // stays as the Board keeps it (English, src/translate.js); a visitor's browser
 // translates that if they want.
 //
@@ -28,19 +28,20 @@ import JA from "./i18n/ja.json";
 import IT from "./i18n/it.json";
 import VI from "./i18n/vi.json";
 import KO from "./i18n/ko.json";
+import RU from "./i18n/ru.json";
 
 // The order and the names of ZyperOS's Language page
 export const LANGS = [["en", "English"], ["zh-Hans", "简体中文"], ["es", "Español"], ["pt-BR", "Português (Brasil)"], ["fr", "Français"],
-  ["de", "Deutsch"], ["ja", "日本語"], ["it", "Italiano"], ["vi", "Tiếng Việt"], ["ko", "한국어"]];
+  ["de", "Deutsch"], ["ja", "日本語"], ["it", "Italiano"], ["vi", "Tiếng Việt"], ["ko", "한국어"], ["ru", "Русский"]];
 export const CODES = LANGS.map(l => l[0]);
-export const CATALOGS = { en: EN, "zh-Hans": ZH, es: ES, "pt-BR": PT, fr: FR, de: DE, ja: JA, it: IT, vi: VI, ko: KO };
+export const CATALOGS = { en: EN, "zh-Hans": ZH, es: ES, "pt-BR": PT, fr: FR, de: DE, ja: JA, it: IT, vi: VI, ko: KO, ru: RU };
 // The cookie the language switch sets, for the whole site (the landing page
 // reads and sets the same one), so it is not HttpOnly
 export const LANG_COOKIE = "zy_lang";
 const YEAR = 365 * 24 * 3600;
 export const langCookie = code => `${LANG_COOKIE}=${code}; Path=/; Max-Age=${YEAR}; Secure; SameSite=Lax`;
 
-// The best of the ten for an Accept-Language header: its languages by
+// The best of the eleven for an Accept-Language header: its languages by
 // weight, each matched whole, then by its first part (es-MX is es, fr-CA is
 // fr); Portuguese is Brazil's, Chinese is Simplified unless it says it is
 // Traditional (then it is passed over, as no Traditional Chinese exists here)

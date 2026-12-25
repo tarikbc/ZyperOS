@@ -15,6 +15,7 @@ ja = このカードに ZyperOS をセットアップ中
 it = Installazione di ZyperOS su questa scheda
 vi = Đang cài ZyperOS lên thẻ nhớ này
 ko = 카드에 ZyperOS 설정 중
+ru = Настройка ZyperOS на этой карте
 
 [boot.update]
 note = The same, after a system update, while the newer ZyperOS is copied onto the card
@@ -28,6 +29,7 @@ ja = このカードの ZyperOS を更新中
 it = Aggiornamento di ZyperOS su questa scheda
 vi = Đang cập nhật ZyperOS trên thẻ nhớ này
 ko = 카드의 ZyperOS 업데이트 중
+ru = Обновление ZyperOS на этой карте
 
 # A TrimUI handheld's start when its closed files are missing from the card
 # (the Brick's PowerVR driver and XR829 firmware, the Smart Pro S's Mali
@@ -51,6 +53,7 @@ ja = このカードには ZyperOS Installer が必要です
 it = Questa scheda richiede ZyperOS Installer
 vi = Thẻ nhớ này cần ZyperOS Installer
 ko = 이 카드에는 ZyperOS Installer가 필요해요
+ru = Этой карте нужен ZyperOS Installer
 
 [boot.closed_step1]
 note = The first of two steps beside the QR code. The app's name is drawn in SemiBold. Two lines of 480 units at meta size (37) on the Brick; short enough for two of 736 at menu size (49) on the Smart Pro and Smart Pro S.
@@ -64,6 +67,7 @@ ja = パソコンで ZyperOS Installer を開きます。
 it = Su un computer, apri ZyperOS Installer.
 vi = Mở ZyperOS Installer trên máy tính.
 ko = 컴퓨터에서 ZyperOS Installer를 열어요.
+ru = На компьютере откройте ZyperOS Installer.
 
 [boot.closed_step2]
 note = The second step: Update card is ZyperOS Installer's button, left in English as its desktop window prints it (as POWER is), drawn in SemiBold. As boot.closed_step1; three lines fit on the Brick where the other two texts take two.
@@ -77,6 +81,7 @@ ja = このカードを選んで、「Update card」を選びます。
 it = Scegli questa scheda, poi Update card.
 vi = Chọn thẻ này, rồi chọn Update card.
 ko = 이 카드를 고른 다음 Update card를 눌러요.
+ru = Выберите эту карту, затем Update card.
 
 [boot.closed_step3]
 note = Under the two steps, with a check, not a number: what Update card keeps. As boot.closed_step2.
@@ -90,6 +95,7 @@ ja = ゲームとセーブデータはそのまま残ります。
 it = I tuoi giochi e salvataggi restano lì.
 vi = Trò chơi và bản lưu của bạn vẫn còn nguyên.
 ko = 게임과 저장 데이터는 그대로 남아요.
+ru = Ваши игры и сохранения останутся на ней.
 
 [boot.closed_power_brick]
 note = The foot on the Brick: POWER is the button, which turns it off from this screen, drawn as its key where the words name it. One line.
@@ -103,6 +109,7 @@ ja = POWER で Brick の電源が切れます。
 it = POWER spegne il Brick.
 vi = Nhấn POWER để tắt Brick.
 ko = POWER를 누르면 Brick이 꺼져요.
+ru = POWER выключает Brick.
 
 [boot.closed_power_smartpro]
 note = As boot.closed_power_brick, on the Smart Pro.
@@ -116,6 +123,7 @@ ja = POWER で Smart Pro の電源が切れます。
 it = POWER spegne lo Smart Pro.
 vi = Nhấn POWER để tắt Smart Pro.
 ko = POWER를 누르면 Smart Pro가 꺼져요.
+ru = POWER выключает Smart Pro.
 
 [boot.closed_power_smartpros]
 note = As boot.closed_power_brick, on the Smart Pro S.
@@ -129,6 +137,7 @@ ja = POWER で Smart Pro S の電源が切れます。
 it = POWER spegne lo Smart Pro S.
 vi = Nhấn POWER để tắt Smart Pro S.
 ko = POWER를 누르면 Smart Pro S가 꺼져요.
+ru = POWER выключает Smart Pro S.
 
 # A start that is taking longer than it should (DESIGN.md 11.20, "Slower than
 # usual"): drawn into pictures by design/tools/genbootslow.py, one set a language and
@@ -149,6 +158,7 @@ ja = いつもより時間がかかっています
 it = Ci vuole più del solito
 vi = Lâu hơn thường lệ
 ko = 평소보다 오래 걸리고 있습니다
+ru = Загрузка идёт дольше обычного
 
 [boot.stage_mount]
 note = The step under way at the foot of the boot screen, from 5 s: the card's games partition is being opened (mounted). A short status, no full stop. At most about 800 units at meta size (37), its code follows it.
@@ -162,6 +172,7 @@ ja = カードを開いています
 it = Apertura della scheda
 vi = Đang mở thẻ nhớ
 ko = 카드 여는 중
+ru = Открытие карты
 
 [boot.stage_format]
 note = The same: a new card's games partition is being made and formatted (its first start, before ZyperOS is copied).
@@ -175,6 +186,7 @@ ja = カードを準備しています
 it = Preparazione della scheda
 vi = Đang chuẩn bị thẻ nhớ
 ko = 카드 준비 중
+ru = Подготовка карты
 
 [boot.stage_check]
 note = The same: the card is being checked and repaired after a power-off that was not clean (a flat battery). Can take a while on a full card.
@@ -188,6 +200,7 @@ ja = カードを確認しています
 it = Controllo della scheda
 vi = Đang kiểm tra thẻ nhớ
 ko = 카드 검사 중
+ru = Проверка карты
 
 [boot.stage_switch]
 note = The same: a system update downloaded earlier is being put in place (or one that did not start is being put back).
@@ -201,6 +214,7 @@ ja = 新しいバージョンに切り替えています
 it = Passaggio alla nuova versione
 vi = Đang chuyển sang phiên bản mới
 ko = 새 버전으로 전환 중
+ru = Переключение на новую версию
 
 [boot.stage_launch]
 note = The same: ZyperOS itself is starting, the last step before the home.
@@ -214,6 +228,7 @@ ja = ZyperOS を起動しています
 it = Avvio di ZyperOS
 vi = Đang khởi động ZyperOS
 ko = ZyperOS 시작 중
+ru = Запуск ZyperOS
 
 [boot.stuck]
 note = Under the step, from 20 s, and in place of the first start's line when its bar has not moved for a minute: what to do if the start never ends. POWER is the button. The tutorial's "Frozen screen? Hold POWER for 10 s." in other words. At most 896 units at meta size (37).
@@ -227,6 +242,7 @@ ja = 止まったら POWER を 10 秒長押しして再起動。
 it = Bloccata? Tieni POWER per 10 s, poi riaccendi.
 vi = Bị treo? Giữ POWER 10 giây, rồi bật lại.
 ko = 멈췄다면 POWER를 10초 눌러 끈 뒤 켜세요.
+ru = Застряло? Зажмите POWER на 10 с и включите.
 
 # The card's check (C3) after a power-off that was not clean, which on a full
 # card takes minutes: from 5 s, over Zyper, the time it has taken (label) and
@@ -247,6 +263,7 @@ ja = %d 秒
 it = %d s
 vi = %d giây
 ko = %d초
+ru = %d с
 
 [boot.check_min_s]
 note = The same, from a minute: the minutes, then the seconds
@@ -260,6 +277,7 @@ ja = %d 分 %d 秒
 it = %d min %d s
 vi = %d phút %d giây
 ko = %d분 %d초
+ru = %d мин %d с
 
 [boot.check_h_min]
 note = The same, from an hour: the hours, then the minutes
@@ -273,6 +291,7 @@ ja = %d 時間 %d 分
 it = %d h %d min
 vi = %d giờ %d phút
 ko = %d시간 %d분
+ru = %d ч %d мин
 
 [boot.check_left_s]
 note = Under the time it has taken: about how long the check still needs, under a minute, from what the card's last check read. %d is the seconds, in tens (20, 30, 40). At most 896 units at meta size (37).
@@ -286,6 +305,7 @@ ja = 残り約 %d 秒
 it = Mancano circa %d s
 vi = Còn khoảng %d giây
 ko = 약 %d초 남음
+ru = Осталось около %d с
 
 [boot.check_left_min]
 note = The same in minutes, rounded up: %d is the minutes
@@ -299,6 +319,7 @@ ja = 残り約 %d 分
 it = Mancano circa %d min
 vi = Còn khoảng %d phút
 ko = 약 %d분 남음
+ru = Осталось около %d мин
 
 [boot.check_almost]
 note = The same, with less than 15 seconds left
@@ -312,6 +333,7 @@ ja = まもなく完了します
 it = Quasi finito
 vi = Sắp xong
 ko = 곧 완료됩니다
+ru = Почти готово
 
 [boot.check_long]
 note = In place of the time left when there is no fair estimate: the card's first check, or a card that holds more than at its last check. Calm: why it is slow, not an alarm. At most 896 units at meta size (37).
@@ -325,3 +347,5 @@ ja = カードがいっぱいだと数分かかることがあります
 it = Con la scheda piena può volerci qualche minuto
 vi = Có thể mất vài phút nếu thẻ nhớ đầy
 ko = 카드가 가득 차면 몇 분 걸릴 수 있습니다
+
+ru = Проверка полной карты может занять минуты

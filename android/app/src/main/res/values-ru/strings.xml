@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unknown_filename">Неизвестное имя файла</string>
+    <string name="write_finished">Запись завершена</string>
+    <string name="success_notif_content_text">%1$s успешно записан на %2$s</string>
+    <string name="write_failed">Ошибка записи</string>
+    <string name="action_required">Требуется действие</string>
+    <string name="notif_channel_job_result_desc">Показывает результат завершённой задачи</string>
+    <string name="notif_channel_job_result_name">Результат задачи</string>
+    <string name="notif_channel_job_progress_name">Ход задачи</string>
+    <string name="notif_channel_job_progress_desc">Показывает ход текущей задачи</string>
+    <string name="notification_write_progress_title">Запись образа…</string>
+    <string name="notification_verify_progress_title">Проверка образа…</string>
+    <string name="notification_write_no_notifications_text">Включите уведомления о ходе работы • Запись %1$s на %2$s</string>
+    <string name="notification_write_tap_for_progress_text">Нажмите, чтобы увидеть ход работы • Запись %1$s на %2$s</string>
+    <string name="notification_write_progress_content">%1$s на %2$s</string>
+    <string name="notification_verify_progress_content">%1$s с %2$s</string>
+    <string name="permission_denied_for_usb_device">Нет разрешения на USB-устройство %1$s</string>
+    <string name="usb_permission_request_failed">Android отказался запросить доступ к USB. Если ZyperOS Installer работает в рабочем профиле, втором пространстве или как двойное приложение, попробуйте запустить его из основного профиля.</string>
+    <string name="about">О приложении</string>
+    <string name="writing_image">Запись образа</string>
+    <string name="no_thanks">Нет, спасибо</string>
+    <string name="i_did_not_unplug_it">Я его не выдёргивал!</string>
+    <string name="how_did_this_happen">Как это случилось?</string>
+    <string name="perhaps_your_usb_port_is_dirty">Возможно, USB-порт загрязнён, переходник неисправен или устройству не хватает питания. Попробуйте другой переходник или устройство.</string>
+    <string name="usb_drives_are_unreliable">USB-накопители ненадёжны, а Android не даёт достаточно прав для автоматического восстановления. Приходится обходиться тем, что есть!</string>
+    <string name="this_is_unexpected_it_s_probably_a_bug_please_report_it">Это неожиданно, похоже на ошибку. Пожалуйста, сообщите о ней!</string>
+    <string name="to_recover_unplug">Для восстановления отключите USB-накопитель, подключите его снова и снова разрешите доступ к нему.</string>
+    <string name="representation_of_the_required_steps">Схема нужных действий: отключить, подключить снова, разрешить доступ</string>
+    <string name="plug_in_the_same_usb">Подключите то же самое USB-устройство, что и раньше!</string>
+    <string name="usb_device_reconnected_resuming">USB-устройство подключено снова, запись продолжается</string>
+    <string name="the_device_is_not_responding">Устройство не отвечает</string>
+    <string name="missing_permission_to_access_the_usb_device">Нет разрешения на доступ к USB-устройству</string>
+    <string name="the_usb_drive_is_too_large">USB-накопитель слишком большой, ZyperOS Installer его не поддерживает.</string>
+    <string name="no_medium_in_usb_drive">В USB-накопителе нет носителя. Если это кардридер, убедитесь, что в него вставлена карта памяти.</string>
+    <string name="the_image_is_is_larger_than_the_device">Образ (%1$s) больше устройства (%2$s)</string>
+    <string name="could_not_open_the_source_file">Не удалось открыть исходный файл</string>
+    <string name="an_unknown_error_occurred">Произошла неизвестная ошибка: %1$s</string>
+    <string name="the_usb_drive_was_unplugged">USB-накопитель отключён</string>
+    <string name="the_usb_drive_stopped_responding">USB-накопитель перестал отвечать</string>
+    <string name="the_usb_device_content_does_not_match_the_image">Содержимое USB-устройства не совпадает с образом</string>
+    <string name="service_timeout_message">Похоже, запись зависла. Попробуйте ещё раз.</string>
+    <string name="worker_null_device_error">Попытка записи началась, но часть данных потерялась по пути. Попробуйте ещё раз.</string>
+</resources>

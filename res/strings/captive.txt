@@ -14,3 +14,4 @@ ja = Wi-Fi ファイル転送
 it = Trasferimento file via Wi-Fi
 vi = Truyền tệp qua Wi-Fi
 ko = Wi-Fi 파일 전송
+ru = Передача файлов по Wi-Fi

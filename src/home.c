@@ -26,10 +26,11 @@
 int home_asks = 8;
 static TTF_Font *page_fonts[PAGE_FONTS];
 /* The same six in the cuts of Noto Sans SC, JP and KR, for 简体中文, 日本語
- * and 한국어 (src/ui.h, ui_fonts_for, ui_font_set 1 through 3): each opened
- * the first time its language is on, and kept */
-static TTF_Font *page_fonts_cjk[4][PAGE_FONTS];
-static bool page_cjk_tried[4];
+ * and 한국어, and in Inter for Русский (src/ui.h, ui_fonts_for, every
+ * ui_font_set but Lexend's): each opened the first time its language is on,
+ * and kept */
+static TTF_Font *page_fonts_cjk[UI_FONT_SETS][PAGE_FONTS];
+static bool page_cjk_tried[UI_FONT_SETS];
 static void page_fonts_cjk_open(int set)
 {
     static const int sizes[] = {DS_TYPE_CHROME,DS_TYPE_SUPPORT,DS_TYPE_SUPPORT,DS_TYPE_GAME_TITLE,DS_TYPE_TOPBAR,DS_TYPE_TOPBAR_CLOCK};
@@ -63,7 +64,7 @@ void page_fonts_quit(void)
     ui_text_memo_clear();
     for(int i=0;i<PAGE_FONTS;i++) {
         if(page_fonts[i]) { ui_face_close(page_fonts[i]); page_fonts[i]=NULL; }
-        for(int k=1;k<4;k++) if(page_fonts_cjk[k][i]) { ui_face_close(page_fonts_cjk[k][i]); page_fonts_cjk[k][i]=NULL; }
+        for(int k=1;k<UI_FONT_SETS;k++) if(page_fonts_cjk[k][i]) { ui_face_close(page_fonts_cjk[k][i]); page_fonts_cjk[k][i]=NULL; }
     }
     memset(page_cjk_tried, 0, sizeof page_cjk_tried);
 }

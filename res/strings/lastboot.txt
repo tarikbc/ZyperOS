@@ -15,6 +15,7 @@ ja = 再起動しました！
 it = Ho dovuto riavviare!
 vi = Tớ phải khởi động lại!
 ko = 다시 시작했어요!
+ru = Мне пришлось перезапуститься!
 
 [lastboot.start]
 note = Under lastboot.zyper: the last start stopped before the home and was restarted. %s is the code, as "K1W · 0.6 s": keep it as it is. Under it the bubble shows X and report.row, which opens Report a Bug. tight: two lines of about 600 units at meta size.
@@ -28,6 +29,7 @@ ja = 前回の起動が完了しませんでした。コード %s。
 it = L'ultimo avvio non si è concluso. Codice %s.
 vi = Lần khởi động trước chưa xong. Mã %s.
 ko = 지난 부팅이 완료되지 않았습니다. 코드 %s.
+ru = Прошлый запуск не завершился. Код %s.
 
 [lastboot.froze]
 note = The same as lastboot.start when the handheld froze after the home (while playing) and was restarted. %s is the code. tight: two lines of about 600 units at meta size.
@@ -41,6 +43,7 @@ ja = 本体がフリーズしました。コード %s。
 it = La console si è bloccata. Codice %s.
 vi = Máy đã bị treo. Mã %s.
 ko = 기기가 멈췄습니다. 코드 %s.
+ru = Консоль зависла. Код %s.
 
 [lastboot.wifi]
 note = Under lastboot.zyper, in place of lastboot.start and lastboot.froze: the handheld was reset as a USB Wi-Fi adapter came up, so Zyper left Wi-Fi off for this one start; the player turns it on again in MENU. Zyper speaks. %s is the code. tight: two lines of about 600 units at meta size, three at most.
@@ -54,6 +57,7 @@ ja = Wi-Fi アダプターの起動中だったため、今回は Wi-Fi をオ�
 it = L'adattatore si stava avviando, quindi stavolta ho lasciato il Wi-Fi spento. Codice %s.
 vi = Bộ chuyển đổi Wi-Fi đang khởi động, nên lần này tớ để Wi-Fi tắt. Mã %s.
 ko = Wi-Fi 어댑터가 켜지던 중이어서 이번에는 Wi-Fi를 꺼 두었어요. 코드 %s.
+ru = Запускался Wi-Fi-адаптер, и в этот раз я оставил Wi-Fi выключенным. Код %s.
 
 [lastboot.reset_zyper]
 note = Zyper's bubble on the home, first line, in place of lastboot.zyper when something outside restarted the handheld (RESET, or a dip of the power): not his doing. Zyper speaks. A ! belongs only here. tight: about 600 units at label size, two lines at most.
@@ -67,6 +71,7 @@ ja = 再起動されちゃいました！
 it = Mi hanno riavviato!
 vi = Tớ bị khởi động lại!
 ko = 갑자기 다시 시작됐어요!
+ru = Меня перезапустили!
 
 [lastboot.reset]
 note = Under lastboot.reset_zyper: two things that can have done it, neither said as a fact. RESET is the name printed at the handheld's button; the power dipped: the supply fell for a moment, not an empty battery. %s is the code, "HE · 50 s": keep it as it is. tight: two lines of about 600 units at meta size.
@@ -80,6 +85,7 @@ ja = RESET が押されたか、電圧が一瞬下がったようです。コー
 it = RESET premuto o calo di tensione. Codice %s.
 vi = Do nhấn RESET hoặc sụt áp. Mã %s.
 ko = RESET을 눌렀거나 전압이 잠깐 떨어졌어요. 코드 %s.
+ru = Нажали RESET, или просело питание. Код %s.
 
 [lastboot.zyper_crash]
 note = Zyper's bubble on the home, first line, in place of lastboot.zyper when ZyperOS itself stopped (a crash of the launcher) and started again; the handheld did not restart. Zyper speaks. A ! belongs only here. tight: about 600 units at label size, two lines at most.
@@ -93,6 +99,7 @@ ja = もう一度起動しました！
 it = Ho dovuto ricominciare!
 vi = Tớ phải bắt đầu lại!
 ko = 다시 시작해야 했어요!
+ru = Мне пришлось запуститься снова!
 
 [lastboot.crash]
 note = Under lastboot.zyper_crash: ZyperOS stopped by itself and started again. %s is the code, "HC": keep it as it is. tight: two lines of about 600 units at meta size.
@@ -106,6 +113,7 @@ ja = ZyperOS がひとりでに止まりました。コード %s。
 it = ZyperOS si è fermato da solo. Codice %s.
 vi = ZyperOS đã tự dừng. Mã %s.
 ko = ZyperOS가 스스로 멈췄습니다. 코드 %s.
+ru = ZyperOS остановился сам. Код %s.
 
 [lastboot.row]
 note = About ZyperOS, page 1: a row label. Its value is the code ("K1W · 0.6 s"), shown for 30 days after a restart ZyperOS made.
@@ -119,3 +127,5 @@ ja = 前回の再起動
 it = Ultimo riavvio
 vi = Lần khởi động lại cuối
 ko = 지난 재시작
+
+ru = Последний перезапуск

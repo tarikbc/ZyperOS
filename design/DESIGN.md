@@ -5287,9 +5287,10 @@ systems with Release Date, a letter with A to Z.
 
 ZyperOS speaks **English**, **简体中文**, **Español**, **Português
 (Brasil)**, **Français**, **Deutsch**, **日本語**, **Italiano**,
-**Tiếng Việt** and **한국어** *(2026-11-07: the five most spoken languages,
-Portuguese among them, my picks in the languages lab; then German, Italian
-and Japanese; Vietnamese and Korean on 2026-12-12)*: in that order wherever
+**Tiếng Việt**, **한국어** and **Русский** *(2026-11-07: the five most spoken
+languages, Portuguese among them, my picks in the languages lab; then German,
+Italian and Japanese; Vietnamese and Korean on 2026-12-12; Russian on
+2026-12-21)*: in that order wherever
 they are listed, the five by how many speak them and the five I added after
 them, each named in its own words. Hindi and Arabic would need a text shaper and right to left.
 Every word a player reads comes from one table,
@@ -5302,7 +5303,7 @@ in French what it cost in English.
 
 - **MENU > Language**, after Date & Time and Clock, the regional settings
   together. Its value is the language's own name, so a player who chose one
-  they cannot read finds their own word there. A opens a panel of the ten,
+  they cannot read finds their own word there. A opens a panel of the eleven,
   each in its own words and its own face, a tick (a stroke heavier than the
   finish's) on the one that is on and the cursor starting there; A chooses
   and the menu under it is in the new language at once; B leaves it.
@@ -5326,7 +5327,7 @@ in French what it cost in English.
   kept in the device database as its code (`pt-BR`), written to theme.txt
   for the boot screen (11.21) and to the card's `.userdata`.
 
-`make check-strings` holds every string complete in all ten with English's
+`make check-strings` holds every string complete in all eleven with English's
 printf conversions, and every character in its face; `make
 check-i18n-shots` shoots the main screens in each language and fails on a
 string cut, broken past its lines, slid in a marquee or drawn off the

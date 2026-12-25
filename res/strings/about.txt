@@ -14,6 +14,7 @@ ja = ZyperOS について
 it = Informazioni su ZyperOS
 vi = Giới thiệu ZyperOS
 ko = ZyperOS 정보
+ru = О ZyperOS
 
 [about.version]
 note = About, page 1: a row label; its value is "1.0.0".
@@ -27,6 +28,7 @@ ja = バージョン
 it = Versione
 vi = Phiên bản
 ko = 버전
+ru = Версия
 
 [about.address]
 note = About, page 1: a row label; its value is the handheld's network (IP) address.
@@ -40,6 +42,7 @@ ja = アドレス
 it = Indirizzo
 vi = Địa chỉ
 ko = 주소
+ru = Адрес
 
 [about.no_address_yet]
 note = The Address row's value while the network has given none yet. A value, begun with a capital.
@@ -53,6 +56,7 @@ ja = アドレス未取得
 it = Ancora nessun indirizzo
 vi = Chưa có địa chỉ
 ko = 아직 주소 없음
+ru = Адреса пока нет
 
 [about.not_connected]
 note = The Address row's value with no network. A value, begun with a capital.
@@ -66,6 +70,7 @@ ja = 未接続
 it = Non connesso
 vi = Chưa kết nối
 ko = 연결 안 됨
+ru = Нет подключения
 
 [about.battery]
 note = About, page 1: a row label; its value is the charge ("82%").
@@ -79,6 +84,7 @@ ja = バッテリー
 it = Batteria
 vi = Pin
 ko = 배터리
+ru = Батарея
 
 [about.battery_charging]
 note = The Battery row's value while it charges; %d%% is the charge ("82%").
@@ -92,6 +98,7 @@ ja = %d%% 充電中
 it = %d%% in carica
 vi = %d%% đang sạc
 ko = %d%% 충전 중
+ru = %d%% заряжается
 
 [about.unknown]
 note = A row's value on About when the handheld cannot read it (the battery, the card's storage). A value, begun with a capital; it stands beside rows of either gender, so a form that does not agree is best. tight: beside About's longest labels (Battery health)
@@ -105,6 +112,7 @@ ja = 不明
 it = Nessun dato
 vi = Không rõ
 ko = 알 수 없음
+ru = Неизвестно
 
 [about.awake_for]
 note = About, page 1: a row label; its value is how long the handheld has been on, about.uptime.
@@ -118,6 +126,7 @@ ja = 稼働時間
 it = Acceso da
 vi = Thời gian bật
 ko = 켜진 시간
+ru = Включена
 
 [about.uptime]
 note = The Awake for row's value: hours, then minutes, the minutes two digits ("1h 05m").
@@ -131,6 +140,7 @@ ja = %u 時間 %02u 分
 it = %u h %02u min
 vi = %u giờ %02u phút
 ko = %u시간 %02u분
+ru = %u ч %02u мин
 
 [about.storage_used]
 note = About, page 2 (details): a row label; the card's storage in use, "22.3 GB".
@@ -144,6 +154,7 @@ ja = 使用容量
 it = Spazio usato
 vi = Bộ nhớ đã dùng
 ko = 사용 공간
+ru = Занято
 
 [about.storage_free]
 note = About, page 2: the card's storage free.
@@ -157,6 +168,7 @@ ja = 空き容量
 it = Spazio libero
 vi = Bộ nhớ còn trống
 ko = 남은 공간
+ru = Свободно
 
 [about.storage_total]
 note = About, page 2: the card's whole size.
@@ -170,6 +182,7 @@ ja = 総容量
 it = Spazio totale
 vi = Tổng bộ nhớ
 ko = 전체 용량
+ru = Всего
 
 [about.battery_health]
 note = About, page 2: how much the battery holds now against when new, about.health_estimate.
@@ -183,6 +196,7 @@ ja = バッテリーの状態
 it = Stato della batteria
 vi = Tình trạng pin
 ko = 배터리 상태
+ru = Износ батареи
 
 [about.health_estimate]
 note = The Battery health row's value; %u%% is a percentage ("92%"). An estimate, not a measurement.
@@ -196,6 +210,7 @@ ja = 推定 %u%%
 it = %u%% stimato
 vi = Ước tính %u%%
 ko = 추정 %u%%
+ru = Оценка %u%%
 
 [about.not_measured]
 note = The Battery health and Full charge rows' value while the battery's full charge was never measured: the handheld measures it after a full charge, at a later start after time off, and until then knows only the design's. A value, begun with a capital; it stands beside rows of either gender, so a form that does not agree is best. tight: beside About's longest labels (Battery health)
@@ -209,6 +224,7 @@ ja = 未測定
 it = Da misurare
 vi = Chưa đo
 ko = 아직 측정 안 됨
+ru = Ещё не измерено
 
 [about.full_charge]
 note = About, page 2: what the battery holds when full now, "1,730 mAh".
@@ -222,6 +238,7 @@ ja = 満充電容量
 it = Carica completa
 vi = Dung lượng khi đầy
 ko = 완충 용량
+ru = Полный заряд
 
 [about.design_charge]
 note = About, page 2: what the battery held when new, as made, "1,730 mAh".
@@ -235,6 +252,7 @@ ja = 設計容量
 it = Capacità nominale
 vi = Dung lượng thiết kế
 ko = 설계 용량
+ru = Номинальный заряд
 
 [about.panel]
 note = About, page 2: which screen panel the handheld was built with, as its system found it at the start; its value is the panel's chip, "jd9168", or about.unknown. Only on handhelds built with more than one panel.
@@ -248,6 +266,7 @@ ja = パネル
 it = Pannello
 vi = Tấm nền
 ko = 패널
+ru = Экран
 
 [about.the_name]
 note = The heading of About's third page: the story of the name, about.story.
@@ -261,6 +280,7 @@ ja = 名前の由来
 it = Il nome
 vi = Về cái tên
 ko = 이름의 유래
+ru = Имя
 
 [about.story]
 note = About, page 3, beside a photo of Zyper: my words about my dog Zyper, who died, after whom ZyperOS is named. Warm and plain; review: my own words, pt-BR above all. "zippy" and "hyper" are the two English words in the name: keep them in English and say what they mean. Signed "Tarik".
@@ -274,6 +294,7 @@ ja = ZyperOS の名前は、亡くなった私の愛犬 Zyper からとりまし
 it = ZyperOS prende il nome da Zyper, il mio cane, che non c'è più. Era veloce, agile e pieno di energia, ed è proprio ciò che questo sistema cerca di essere.\n\nIl nome unisce anche due parole inglesi: zippy (scattante) e hyper (pieno di energia). I giochi partono appena premi A, e i menu non ti fanno mai aspettare.\n\nTarik
 vi = ZyperOS mang tên Zyper, chú chó của tôi, giờ đã ra đi. Zyper nhanh nhẹn, nhẹ chân và tràn đầy năng lượng, và đó là điều hệ thống này muốn trở thành.\n\nCái tên cũng là hai từ tiếng Anh ghép làm một: zippy (nhanh nhẹn) và hyper (hăng hái). Trò chơi bắt đầu ngay khi bạn nhấn A, và menu không bao giờ bắt bạn chờ.\n\nTarik
 ko = ZyperOS는 세상을 떠난 제 반려견 Zyper의 이름을 따왔습니다. 빠르고 발걸음이 가벼우며 활기찼던 그 아이처럼, 이 시스템도 그런 모습을 지향합니다.\n\n이 이름에는 zippy와 hyper라는 두 단어도 담겨 있습니다. A를 누르는 순간 게임이 시작되고 메뉴에서도 기다릴 필요가 없습니다.\n\nTarik
+ru = ZyperOS назван в честь Zyper, моего пса, который ушёл из жизни. Он был быстрым, лёгким на ногу и полным энергии, и именно такой эта система старается быть.\n\nВ имени также спрятаны два английских слова: zippy (шустрый) и hyper (энергичный). Игры запускаются в тот же миг, как вы нажимаете A, а меню никогда не заставляют ждать.\n\nTarik
 
 [about.thanks]
 note = The heading of About's last page, which scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who help with other handhelds.
@@ -287,6 +308,7 @@ ja = 謝辞
 it = Ringraziamenti
 vi = Lời cảm ơn
 ko = 도움 주신 분들
+ru = Благодарности
 
 [about.thanks_handhelds]
 note = Thanks: a small heading over the people who help with the other handhelds ZyperOS runs on (testing it on them), each a name and the handheld. Short, one line, centered. "Handhelds" as in portmaster.point_store.
@@ -300,6 +322,7 @@ ja = ほかの携帯ゲーム機での協力
 it = Aiuto con altre console portatili
 vi = Hỗ trợ các máy khác
 ko = 다른 기기 지원
+ru = Помощь с другими консолями
 
 [about.thanks_plastron]
 note = Thanks: beside "plastron", Eric Reinsmidt's system ZyperOS builds on.
@@ -313,6 +336,7 @@ ja = Eric の Linux ベース
 it = La base Linux di Eric
 vi = Nền Linux của Eric
 ko = Eric의 Linux 기반 시스템
+ru = Linux-основа Эрика
 
 [about.thanks_kernel]
 note = Thanks: beside who made the handheld's kernel ("ROCKNIX", "Allwinner"). %s is the handheld's short name, the same in every language ("Pixel 2", "Brick").
@@ -326,6 +350,7 @@ ja = %s のカーネル
 it = Il kernel del %s
 vi = Nhân %s
 ko = %s 커널
+ru = Ядро %s
 
 [about.thanks_buildroot]
 note = Thanks: beside "Buildroot", the tool that builds the system.
@@ -339,6 +364,7 @@ ja = Linux のビルド
 it = La compilazione di Linux
 vi = Bộ dựng Linux
 ko = Linux 빌드
+ru = Сборка Linux
 
 [about.thanks_libretro]
 note = Thanks: beside "libretro".
@@ -352,6 +378,7 @@ ja = エミュレーターコア
 it = I core degli emulatori
 vi = Các lõi giả lập
 ko = 에뮬레이터 코어
+ru = Ядра эмуляторов
 
 [about.thanks_portmaster]
 note = Thanks: beside "PortMaster": the ports, PC games made to run on handhelds.
@@ -365,6 +392,7 @@ ja = 移植ゲーム
 it = I port
 vi = Các bản port
 ko = 포트 게임
+ru = Порты
 
 [about.thanks_menu_music]
 note = Thanks: a row label, the music the menus play; its value is "OpenGameArt".
@@ -378,6 +406,7 @@ ja = メニュー音楽
 it = Musica del menu
 vi = Nhạc menu
 ko = 메뉴 음악
+ru = Музыка меню
 
 [about.thanks_lexend]
 note = Thanks: beside "Lexend", the typeface.
@@ -391,6 +420,7 @@ ja = フォント
 it = Il font
 vi = Phông chữ
 ko = 글꼴
+ru = Шрифт
 
 [about.thanks_sdl]
 note = Thanks: beside "SDL, Mesa".
@@ -404,6 +434,7 @@ ja = 画面と入力
 it = Schermo e comandi
 vi = Hình ảnh và nút bấm
 ko = 화면과 입력
+ru = Экран и ввод
 
 [about.thanks_ffmpeg]
 note = Thanks: beside "FFmpeg, SQLite": FFmpeg plays video, SQLite keeps the game library.
@@ -417,6 +448,7 @@ ja = 動画、ライブラリ
 it = Video, libreria
 vi = Video, thư viện
 ko = 영상·라이브러리
+ru = Видео, библиотека
 
 [about.thanks_minimp3]
 note = Thanks: beside "minimp3, stb_vorbis".
@@ -430,6 +462,7 @@ ja = 音楽
 it = Musica
 vi = Âm nhạc
 ko = 음악
+ru = Музыка
 
 [about.thanks_linux]
 note = Thanks: beside "Linux, U-Boot".
@@ -443,6 +476,7 @@ ja = システム
 it = Il sistema
 vi = Hệ thống
 ko = 시스템
+ru = Система
 
 [about.thanks_temurin]
 note = Thanks: beside "Temurin, DejaVu", which run the J2ME (old phone) games.
@@ -456,6 +490,7 @@ ja = J2ME ゲーム
 it = Giochi J2ME
 vi = Trò chơi J2ME
 ko = J2ME 게임
+ru = Игры J2ME
 
 [about.licenses]
 note = Under the last thanks page: every license is in the card's Licenses/ folder (a folder name, kept).
@@ -469,6 +504,7 @@ ja = ライセンス全文：Licenses/
 it = Tutte le licenze sono in Licenses/
 vi = Mọi giấy phép nằm trong Licenses/
 ko = 모든 라이선스는 Licenses/에 있습니다
+ru = Все лицензии в папке Licenses/
 
 [about.support]
 note = The heading of About's fifth page: my thanks to everyone who plays, tests and shares ZyperOS, beside the Discord's QR code. Title Case in English. Not the same word as about.thanks (the credits page) where the language has two.
@@ -482,6 +518,7 @@ ja = ありがとう
 it = Grazie
 vi = Cảm ơn bạn
 ko = 감사합니다
+ru = Спасибо
 
 [about.support_thanks]
 note = About's fifth page, beside the Discord's QR code: my thank-you, warm and plain, one sentence, no colon.
@@ -495,6 +532,7 @@ ja = ZyperOS を遊んで、試して、広めてくれてありがとうござ�
 it = Grazie per giocare, provare e condividere ZyperOS.
 vi = Cảm ơn bạn đã chơi, thử nghiệm và chia sẻ ZyperOS.
 ko = ZyperOS를 플레이하고 테스트하며 알려 주셔서 감사합니다.
+ru = Спасибо, что играете, проверяете и делитесь ZyperOS.
 
 [about.support_discord]
 note = About's fifth page: the name of the Discord's QR code, over its address (discord.gg/Ust8sE22Tm, kept as it is). An invitation, short; Title Case in English.
@@ -508,6 +546,7 @@ ja = Discord に参加
 it = Unisciti al Discord
 vi = Tham gia Discord
 ko = Discord 참여
+ru = Вступить в Discord
 
 [about.support_tip_heading]
 note = The heading of About's sixth and last page: a tip to help me keep ZyperOS going, beside the tip page's QR code. Title Case in English.
@@ -521,6 +560,7 @@ ja = ZyperOS を応援
 it = Sostieni ZyperOS
 vi = Ủng hộ ZyperOS
 ko = ZyperOS 후원
+ru = Поддержать ZyperOS
 
 [about.support_tip_note]
 note = About's last page, beside the tip page's QR code (zyperos.com/tip). My own words, warm and plain, never pushy, no colon: a tip is optional, paid once, and unlocks no features, as the site says.
@@ -534,6 +574,7 @@ ja = 続けていくのを応援してもらえるなら、1 回きりのチッ�
 it = Se vuoi aiutarmi a portarlo avanti, una mancia una tantum è benvenuta. È facoltativa e non sblocca nulla.
 vi = Nếu bạn muốn giúp tôi duy trì dự án, một lần ủng hộ nhỏ luôn được trân trọng. Không bắt buộc và không mở khóa gì cả.
 ko = 개발을 응원하고 싶다면 일회성 후원을 할 수 있습니다. 선택 사항이며 추가 기능을 제공하지는 않습니다.
+ru = Если хотите помочь мне продолжать проект, буду рад разовому донату. Это необязательно и ничего не открывает.
 
 [about.support_tip]
 note = About's last page: the name of the tip page's QR code, over its address (zyperos.com/tip, kept as it is). Short; Title Case in English.
@@ -547,3 +588,4 @@ ja = チップを送る
 it = Lascia una mancia
 vi = Gửi ủng hộ
 ko = 후원하기
+ru = Оставить донат

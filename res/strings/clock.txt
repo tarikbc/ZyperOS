@@ -14,6 +14,7 @@ ja = タイムゾーン
 it = Fuso orario
 vi = Múi giờ
 ko = 시간대
+ru = Часовой пояс
 
 [clock.zone_auto]
 note = Time Zone's first choice, Auto: the zone of where the handheld is, asked of an internet service each time it gets internet. Shown alone until it has found one; a word as Appearance's Auto is
@@ -27,6 +28,7 @@ ja = 自動
 it = Automatico
 vi = Tự động
 ko = 자동
+ru = Авто
 
 [clock.zone_auto_found]
 note = Time Zone's value once Auto has found where the handheld is: %s is the zone's city, not translated (Sao Paulo, Ho Chi Minh, UTC+3); written as Game Language's Auto (%s)
@@ -40,6 +42,7 @@ ja = 自動（%s）
 it = Auto (%s)
 vi = Tự động (%s)
 ko = 자동 (%s)
+ru = Авто (%s)
 
 [clock.year]
 note = A Date & Time row; its value is the year, 2026
@@ -53,6 +56,7 @@ ja = 年
 it = Anno
 vi = Năm
 ko = 년
+ru = Год
 
 [clock.month]
 note = A Date & Time row; its value is the month's name
@@ -66,6 +70,7 @@ ja = 月
 it = Mese
 vi = Tháng
 ko = 월
+ru = Месяц
 
 [clock.day]
 note = A Date & Time row; its value is the day, 3
@@ -79,6 +84,7 @@ ja = 日
 it = Giorno
 vi = Ngày
 ko = 일
+ru = День
 
 [clock.hour]
 note = A Date & Time row; its value is the hour, 6 PM or 18
@@ -92,6 +98,7 @@ ja = 時
 it = Ora
 vi = Giờ
 ko = 시
+ru = Час
 
 [clock.minute]
 note = A Date & Time row; its value is the minute, 05
@@ -105,6 +112,7 @@ ja = 分
 it = Minuto
 vi = Phút
 ko = 분
+ru = Минута
 
 [clock.month_jan]
 note = Month's value on Date & Time: the month's whole name. Begun with a capital: it stands alone as a row's value.
@@ -118,6 +126,7 @@ ja = 1月
 it = Gennaio
 vi = Tháng 1
 ko = 1월
+ru = Январь
 
 [clock.month_feb]
 en = February
@@ -130,6 +139,7 @@ ja = 2月
 it = Febbraio
 vi = Tháng 2
 ko = 2월
+ru = Февраль
 
 [clock.month_mar]
 en = March
@@ -142,6 +152,7 @@ ja = 3月
 it = Marzo
 vi = Tháng 3
 ko = 3월
+ru = Март
 
 [clock.month_apr]
 en = April
@@ -154,6 +165,7 @@ ja = 4月
 it = Aprile
 vi = Tháng 4
 ko = 4월
+ru = Апрель
 
 [clock.month_may]
 en = May
@@ -166,6 +178,7 @@ ja = 5月
 it = Maggio
 vi = Tháng 5
 ko = 5월
+ru = Май
 
 [clock.month_jun]
 en = June
@@ -178,6 +191,7 @@ ja = 6月
 it = Giugno
 vi = Tháng 6
 ko = 6월
+ru = Июнь
 
 [clock.month_jul]
 en = July
@@ -190,6 +204,7 @@ ja = 7月
 it = Luglio
 vi = Tháng 7
 ko = 7월
+ru = Июль
 
 [clock.month_aug]
 en = August
@@ -202,6 +217,7 @@ ja = 8月
 it = Agosto
 vi = Tháng 8
 ko = 8월
+ru = Август
 
 [clock.month_sep]
 en = September
@@ -214,6 +230,7 @@ ja = 9月
 it = Settembre
 vi = Tháng 9
 ko = 9월
+ru = Сентябрь
 
 [clock.month_oct]
 en = October
@@ -226,6 +243,7 @@ ja = 10月
 it = Ottobre
 vi = Tháng 10
 ko = 10월
+ru = Октябрь
 
 [clock.month_nov]
 en = November
@@ -238,6 +256,7 @@ ja = 11月
 it = Novembre
 vi = Tháng 11
 ko = 11월
+ru = Ноябрь
 
 [clock.month_dec]
 en = December
@@ -250,6 +269,7 @@ ja = 12月
 it = Dicembre
 vi = Tháng 12
 ko = 12월
+ru = Декабрь
 
 [clock.short_jan]
 note = The month in the MENU row's date (Oct 3, 6:12 AM), short. tight
@@ -263,6 +283,7 @@ ja = 1月
 it = gen
 vi = thg 1
 ko = 1월
+ru = Янв
 
 [clock.short_feb]
 en = Feb
@@ -275,6 +296,7 @@ ja = 2月
 it = feb
 vi = thg 2
 ko = 2월
+ru = Фев
 
 [clock.short_mar]
 en = Mar
@@ -287,6 +309,7 @@ ja = 3月
 it = mar
 vi = thg 3
 ko = 3월
+ru = Мар
 
 [clock.short_apr]
 en = Apr
@@ -299,6 +322,7 @@ ja = 4月
 it = apr
 vi = thg 4
 ko = 4월
+ru = Апр
 
 [clock.short_may]
 en = May
@@ -311,6 +335,7 @@ ja = 5月
 it = mag
 vi = thg 5
 ko = 5월
+ru = Май
 
 [clock.short_jun]
 en = Jun
@@ -323,6 +348,7 @@ ja = 6月
 it = giu
 vi = thg 6
 ko = 6월
+ru = Июн
 
 [clock.short_jul]
 en = Jul
@@ -335,6 +361,7 @@ ja = 7月
 it = lug
 vi = thg 7
 ko = 7월
+ru = Июл
 
 [clock.short_aug]
 en = Aug
@@ -347,6 +374,7 @@ ja = 8月
 it = ago
 vi = thg 8
 ko = 8월
+ru = Авг
 
 [clock.short_sep]
 en = Sep
@@ -359,6 +387,7 @@ ja = 9月
 it = set
 vi = thg 9
 ko = 9월
+ru = Сен
 
 [clock.short_oct]
 en = Oct
@@ -371,6 +400,7 @@ ja = 10月
 it = ott
 vi = thg 10
 ko = 10월
+ru = Окт
 
 [clock.short_nov]
 en = Nov
@@ -383,6 +413,7 @@ ja = 11月
 it = nov
 vi = thg 11
 ko = 11월
+ru = Ноя
 
 [clock.short_dec]
 en = Dec
@@ -395,6 +426,7 @@ ja = 12月
 it = dic
 vi = thg 12
 ko = 12월
+ru = Дек
 
 [clock.am]
 note = Before noon, in 12-hour time (6 AM, 6:12 AM)
@@ -408,6 +440,7 @@ ja = 午前
 it = AM
 vi = SA
 ko = 오전
+ru = AM
 
 [clock.pm]
 note = After noon, in 12-hour time
@@ -421,6 +454,7 @@ ja = 午後
 it = PM
 vi = CH
 ko = 오후
+ru = PM
 
 [clock.hour_12h]
 note = Hour's value in 12-hour time: %d is the hour, %s is AM or PM (6 PM)
@@ -434,6 +468,7 @@ ja = %2$s%1$d時
 it = %d %s
 vi = %d %s
 ko = %2$s %1$d시
+ru = %d %s
 
 [clock.label_12h]
 note = review: the Date & Time row's value in 12-hour time: %1$s the short month, %2$d the day, %3$d:%4$02d the time, %5$s AM or PM (Oct 3, 6:12 AM). zh dates keep the glossary's spaces.
@@ -447,6 +482,7 @@ ja = %1$s%2$d日 %5$s%3$d:%4$02d
 it = %2$d %1$s, %3$d:%4$02d %5$s
 vi = %2$d %1$s, %3$d:%4$02d %5$s
 ko = %s %d일, %d:%02d %s
+ru = %2$d %1$s, %3$d:%4$02d %5$s
 
 [clock.label_24h]
 note = review: the same in 24-hour time: %1$s the short month, %2$d the day, %3$02d:%4$02d the time (Oct 3, 18:05)
@@ -460,3 +496,4 @@ ja = %s%d日 %02d:%02d
 it = %2$d %1$s, %3$02d:%4$02d
 vi = %2$d %1$s, %3$02d:%4$02d
 ko = %s %d일, %02d:%02d
+ru = %2$d %1$s, %3$02d:%4$02d

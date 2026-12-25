@@ -7,7 +7,7 @@
 .tip-skip:focus { transform: none; }
 .tip-hero { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-areas: 'intro card' 'scene card'; column-gap: 65px; row-gap: 30px; padding-block: 44px 56px; align-items: start; }
 .tip-intro { grid-area: intro; }
-.tip-intro h1 { margin: 0; font-size: clamp(48px, 5.1vw, 72px); line-height: 1.06; letter-spacing: -.065em; }
+.tip-intro h1 { margin: 0; font-size: clamp(48px, 5.1vw, 72px); line-height: 1.06; letter-spacing: -.065em; hyphens: manual; -webkit-hyphens: manual; }
 .tip-lead { font-size: 18px; color: var(--text-soft); line-height: 1.7; max-width: 44ch; margin: 26px 0 0; }
 /* A few of the handhelds ZyperOS runs on, their posters in a little pile */
 .handheld-group { position: relative; aspect-ratio: 10 / 9; }

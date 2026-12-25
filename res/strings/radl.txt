@@ -15,6 +15,7 @@ ja = オフライン可
 it = Pronti offline
 vi = Dùng offline
 ko = 오프라인 가능
+ru = Офлайн
 
 [radl.to_download]
 note = The second tile's name, over how many games were never asked about: a download would ask RetroAchievements for them
@@ -28,6 +29,7 @@ ja = 取得予定
 it = Da scaricare
 vi = Cần tải
 ko = 다운로드 필요
+ru = Скачать
 
 [radl.never_checked]
 note = The second tile's small line under its number: those games were never asked about. Lowercase; it stands for the games (plural).
@@ -41,6 +43,7 @@ ja = 未確認
 it = mai verificati
 vi = chưa từng kiểm tra
 ko = 아직 확인 안 함
+ru = не проверялось
 
 [radl.all_checked]
 note = The same line when there is nothing to download: every game was asked about. Lowercase.
@@ -54,6 +57,7 @@ ja = すべて確認済み
 it = tutto verificato
 vi = đã kiểm tra hết
 ko = 모두 확인됨
+ru = всё проверено
 
 [radl.have_none]
 note = A fact on the line over the keys: how many games RetroAchievements has no achievements for (it does not know the copy, or the game has none)
@@ -73,6 +77,8 @@ it.one = %d gioco senza obiettivi
 it.other = %d giochi senza obiettivi
 vi = %d trò chơi không có
 ko = 도전 과제 없는 게임 %d개
+ru.one = Без достижений: %d
+ru.other = Без достижений: %d
 
 [radl.sign_in_first]
 note = The line under the page's heading when nobody is signed in to RetroAchievements: the Connections row links the account
@@ -86,6 +92,7 @@ ja = アカウントを連携
 it = Collega il tuo account
 vi = Liên kết tài khoản
 ko = 계정 연결
+ru = Привяжите аккаунт
 
 [radl.every_checked]
 note = The line under the heading when there is nothing to download: every game on the card was asked about
@@ -99,6 +106,7 @@ ja = 全ゲーム確認済み
 it = Tutti i giochi verificati
 vi = Đã kiểm tra mọi trò chơi
 ko = 모든 게임 확인됨
+ru = Все игры проверены
 
 [radl.key_download]
 note = The word beside A on the page: start the download; and the first row of MENU > Downloads, which starts every kind that is in it (src/dl_screen.c)
@@ -112,6 +120,7 @@ ja = ダウンロード
 it = Scarica
 vi = Tải về
 ko = 다운로드
+ru = Скачать
 
 [radl.key_sign_in]
 note = The word beside A when nobody is signed in: sign in to RetroAchievements
@@ -125,6 +134,7 @@ ja = サインイン
 it = Accedi
 vi = Đăng nhập
 ko = 로그인
+ru = Войти
 
 [radl.key_account]
 note = The word beside Y: sign in again, or as somebody else
@@ -138,6 +148,7 @@ ja = アカウント
 it = Account
 vi = Tài khoản
 ko = 계정
+ru = Аккаунт
 
 [radl.waiting_wifi]
 note = The line over the keys during a download when the network went: it goes on by itself when Wi-Fi is back
@@ -151,6 +162,7 @@ ja = Wi-Fi を待っています
 it = In attesa del Wi-Fi
 vi = Đang chờ Wi-Fi
 ko = Wi-Fi 연결 대기
+ru = Ожидание Wi-Fi
 
 [radl.paused]
 note = The same line when RetroAchievements asked the handheld to slow down (too many requests); %s is the time left, like 0:42
@@ -164,6 +176,7 @@ ja = RetroAchievements の要請で一時停止 · %s
 it = RetroAchievements ha chiesto una pausa · %s
 vi = RetroAchievements yêu cầu tạm dừng · %s
 ko = RetroAchievements 요청으로 대기 · %s
+ru = RetroAchievements попросил паузу · %s
 
 [radl.retrying]
 note = The same line when a request got no answer: it is asked again; %s is the time left, like 0:12
@@ -177,6 +190,7 @@ ja = 応答なし · %s 後に再試行
 it = Nessuna risposta · nuovo tentativo tra %s
 vi = Không phản hồi · thử lại sau %s
 ko = 응답 없음 · %s 후 재시도
+ru = Нет ответа · повтор через %s
 
 [radl.identifying]
 note = The same line while the games new to the card are read to tell which games they are (their RetroAchievements fingerprints): done of all
@@ -190,6 +204,7 @@ ja = ゲームを識別中 · %d / %d
 it = Identificazione dei giochi · %d / %d
 vi = Đang nhận diện trò chơi · %d / %d
 ko = 게임 식별 중 · %d / %d
+ru = Определение игр · %d / %d
 
 [radl.n_achievements]
 note = Under the set that arrived last, during a download: how many achievements it has
@@ -209,6 +224,8 @@ it.one = %d obiettivo
 it.other = %d obiettivi
 vi = %d thành tích
 ko = 도전 과제 %d개
+ru.one = Достижений: %d
+ru.other = Достижений: %d
 
 [radl.sign_in_again]
 note = The heading after a download that stopped because RetroAchievements refused the account (its sign-in ran out): sign in again. A then signs in.
@@ -222,6 +239,7 @@ ja = 再サインイン
 it = Accedi di nuovo
 vi = Hãy đăng nhập lại
 ko = 다시 로그인
+ru = Войдите снова
 
 [radl.no_answer]
 note = Under the heading "Stopped" (radl.stopped) when the download stopped because RetroAchievements stopped answering
@@ -235,6 +253,7 @@ ja = RetroAchievements が応答しません
 it = RetroAchievements non risponde
 vi = RetroAchievements không phản hồi
 ko = RetroAchievements 응답 없음
+ru = RetroAchievements не отвечает
 
 [radl.ready_n]
 note = The line over the keys when the download is over: how many games have their achievements on the card now
@@ -254,6 +273,8 @@ it.one = %d gioco pronto offline
 it.other = %d giochi pronti offline
 vi = %d trò chơi dùng offline
 ko = 게임 %d개 오프라인 준비됨
+ru.one = Готово офлайн · игр: %d
+ru.other = Готово офлайн · игр: %d
 
 [radl.unlocks_n]
 note = The same line's second fact: how many achievements already earned on the RetroAchievements account came to the card, so they show as earned offline too
@@ -273,6 +294,8 @@ it.one = %d ottenuto sul tuo account
 it.other = %d ottenuti sul tuo account
 vi = %d đã đạt trên tài khoản
 ko = 계정에서 %d개 달성
+ru.one = Получено на аккаунте: %d
+ru.other = Получено на аккаунте: %d
 
 [radl.just_added]
 note = During a download, the line over the badges: the set that arrived last, while the heading already names the next game being asked about. %s is the game's name and its count ("Mega Man 2 · 82 achievements").
@@ -286,6 +309,7 @@ ja = 追加しました：%s
 it = Appena aggiunto: %s
 vi = Vừa thêm: %s
 ko = 추가됨: %s
+ru = Только что добавлено: %s
 
 [radl.stopped]
 note = The heading after a download that did not end on its own: B stopped it, or RetroAchievements stopped answering, or the card filled up (the reason is under it)
@@ -299,6 +323,7 @@ ja = 停止しました
 it = Interrotto
 vi = Đã dừng
 ko = 중단됨
+ru = Остановлено
 
 [radl.refused]
 note = Under the heading "Sign in again" (radl.sign_in_again) after a download that stopped because RetroAchievements refused the account: why
@@ -312,3 +337,4 @@ ja = アカウントが拒否されました
 it = RetroAchievements ha rifiutato l’account
 vi = RetroAchievements đã từ chối tài khoản
 ko = RetroAchievements에서 계정 거부됨
+ru = RetroAchievements отклонил аккаунт

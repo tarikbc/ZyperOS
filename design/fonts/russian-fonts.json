@@ -1,0 +1,16 @@
+{
+  "source_sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+  "source_url": "https://github.com/rsms/inter",
+  "faces": {
+    "ru-menu.ttf": {
+      "weight": 400,
+      "bytes": 73052,
+      "sha256": "fd62527319783bea982a4a02472571eae26e3b6505f35314cdda2e670f789902"
+    },
+    "ru-title.ttf": {
+      "weight": 600,
+      "bytes": 73348,
+      "sha256": "1cdfccc76e41c996f6ff27aa1ddf4d20e85ec3672e6f3ac33077f91fb90abf82"
+    }
+  }
+}

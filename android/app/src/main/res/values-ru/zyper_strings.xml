@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZyperOS Installer's own words in Russian. The source is
+     android/app/src/main/res/values/zyper_strings.xml. -->
+<resources>
+    <!-- The header -->
+    <string name="zy_product">Установщик</string>
+    <string name="zy_credit">ZyperOS Installer для Android от Jason3x. На основе EtchDroid.</string>
+
+    <!-- The track: each step's name -->
+    <string name="zy_track_device">Консоль</string>
+    <string name="zy_track_card">Карта</string>
+    <string name="zy_track_action">Действие</string>
+    <string name="zy_track_board">Плата</string>
+    <string name="zy_track_source">ZyperOS</string>
+    <string name="zy_track_extras">Дополнения</string>
+    <string name="zy_track_systems">Системы</string>
+    <string name="zy_track_review">Проверка</string>
+    <string name="zy_track_write">Запись</string>
+
+    <!-- Under the steps: Back, what keeps Next off, Next -->
+    <string name="zy_back">Назад</string>
+    <string name="zy_next">Далее</string>
+    <string name="zy_step_problem">%1$s: %2$s</string>
+    <string name="zy_change">Изменить</string>
+    <string name="zy_choose">Выбрать</string>
+    <string name="zy_all">Все</string>
+    <string name="zy_none">Нет</string>
+
+    <!-- Handheld -->
+    <string name="zy_device_title">Для какой консоли нужна карта?</string>
+    <string name="zy_device_sub">Выберите ту, на которую хотите установить ZyperOS.</string>
+    <string name="zy_device_your_card">На вашей карте ZyperOS для консоли %1$s.</string>
+    <string name="zy_device_your_file">Ваш файл образа %1$s предназначен для консоли %2$s.</string>
+    <string name="zy_in_testing">На тестировании</string>
+    <string name="zy_need_device">Выберите консоль.</string>
+
+    <!-- Card: a USB card reader plugged into the phone, and the card in it -->
+    <string name="zy_card_title">Какая карта?</string>
+    <string name="zy_card_sub">Кардридеры появляются здесь сами, когда вы их подключаете.</string>
+    <string name="zy_card_none_title">Подключите USB-кардридер к телефону</string>
+    <string name="zy_card_none_what">С картой microSD внутри. Он появится здесь сам. В собственный слот карты телефона записать нельзя.</string>
+    <string name="zy_card_new">Новая карта для %1$s</string>
+    <string name="zy_card_zyperos">ZyperOS для %1$s</string>
+    <string name="zy_card_not_started">ещё не запускалась</string>
+    <string name="zy_card_no_zyperos">ZyperOS на ней нет</string>
+    <string name="zy_card_large">Большой диск: убедитесь, что это ваша карта · %1$s</string>
+    <string name="zy_card_unread">Выберите его, чтобы прочитать карту в нём.</string>
+    <string name="zy_card_reading">Чтение карты</string>
+    <string name="zy_card_held">Приложение удерживает этот кардридер с последней записи. Отключите его, чтобы снова им пользоваться.</string>
+    <string name="zy_card_none">В этом кардридере нет карты.</string>
+    <string name="zy_card_unreadable">Не удалось прочитать карту: %1$s</string>
+    <string name="zy_flash_drive">Flash Drive консоли: только часть ZYPEROS её карты. Для установки или обновления вставьте карту в кардридер.</string>
+    <string name="zy_card_other">Эта карта для консоли %1$s: вернитесь к шагу «Консоль», чтобы выбрать её.</string>
+    <string name="zy_card_gone">Карты больше нет. Вставьте её снова или выберите другую.</string>
+    <string name="zy_need_reader">Подключите кардридер к телефону.</string>
+    <string name="zy_need_card_reader">Вставьте карту в кардридер.</string>
+    <string name="zy_need_card">Выберите карту.</string>
+    <string name="zy_card_denied">Приложению нельзя использовать этот кардридер. Выберите его снова и разрешите доступ.</string>
+    <string name="zy_card_asking">Разрешите приложению использовать кардридер, чтобы оно могло прочитать карту.</string>
+    <string name="zy_card_reading_note">Чтение карты.</string>
+
+    <!-- What to do -->
+    <string name="zy_action_title">Что вы хотите сделать?</string>
+    <string name="zy_update_card">Обновить карту</string>
+    <string name="zy_update_what">Записывает новую систему. Игры, музыка и сохранения остаются.</string>
+    <string name="zy_update_none">На этой карте нет ZyperOS для обновления.</string>
+    <string name="zy_erase_install">Стереть и установить</string>
+    <string name="zy_erase_what">Стирает всё на карте, затем устанавливает на неё ZyperOS.</string>
+    <string name="zy_action_add_note">Добавление PICO-8 или PortMaster на карту с ZyperOS и обновление через Flash Drive есть в ZyperOS Installer на компьютере. Они записывают раздел игр карты, чего это приложение не может.</string>
+    <string name="zy_need_action">Выберите, что сделать.</string>
+
+    <!-- Board: the R36S's -->
+    <string name="zy_board_title">Какая плата в вашей консоли %1$s?</string>
+    <string name="zy_board_sub">Её название напечатано на плате под задней крышкой. Оно говорит карте, какой экран вести. Одна микросхема RAM вверху слева, рядом с чипом Rockchip, означает плату-клон, даже с надписью R36S-V12: она в группе «Платы-клоны».</string>
+    <string name="zy_board_group_common">Самые частые</string>
+    <string name="zy_board_group_other">Другие платы</string>
+    <string name="zy_board_group_clone">Платы-клоны</string>
+    <string name="zy_board_group_panel">По экрану</string>
+    <string name="zy_board_clone_hint">Плата с одной микросхемой RAM вверху слева, рядом с чипом Rockchip, — клон, даже с надписью R36S-V12 (у настоящей V12 их две). Названия взяты из dArkOS.</string>
+    <string name="zy_board_group_motor">Мотор вибрации</string>
+    <string name="zy_motor_title">Мотор вибрации, добавленный в этот R36S</string>
+    <string name="zy_motor_off">Только если вы или мастер установили его внутрь. Без этого он работает всё время.</string>
+    <string name="zy_motor_on">Он работает, когда игра вибрирует, а остальное время неподвижен.</string>
+    <string name="zy_board_not_sure">Не уверен</string>
+    <string name="zy_board_not_sure_desc">Ничего не записывает: карта ведёт экран %1$s, свой вариант по умолчанию.</string>
+    <string name="zy_board_hint_black">Если экран остаётся чёрным, выберите другую плату и установите снова.</string>
+    <string name="zy_panel_title">Какой экран у вашей консоли %1$s?</string>
+    <string name="zy_panel_sub">Консоли идут с одним из двух экранов, и карта не может определить, какой у вас. Если экран остаётся чёрным, установите снова с другим.</string>
+
+    <!-- Which ZyperOS -->
+    <string name="zy_source_title">Какой ZyperOS?</string>
+    <string name="zy_source_sub">Последний выпуск подходит большинству игроков.</string>
+    <string name="zy_source_sub_none">Сейчас не удаётся скачать ни один выпуск: выберите файл образа.</string>
+    <string name="zy_source_sub_no_image">В последнем выпуске нет образа карты для консоли %1$s: выберите файл образа для неё.</string>
+    <string name="zy_latest">Последний выпуск</string>
+    <string name="zy_looking_github">Поиск на GitHub</string>
+    <string name="zy_release_has_none">Нет образа карты для консоли %1$s</string>
+    <string name="zy_release_checked">С GitHub, сверено с SHA256SUMS выпуска</string>
+    <string name="zy_release_error">Не удалось связаться с GitHub: %1$s.</string>
+    <string name="zy_looking">Поиск ZyperOS на GitHub.</string>
+    <string name="zy_release_no_image">В ZyperOS %1$s нет образа карты для консоли %2$s. Выберите файл образа для неё.</string>
+    <string name="zy_image_file">Файл образа</string>
+    <string name="zy_image_what">Файл .img.xz или .img на этом телефоне.</string>
+    <string name="zy_image_for">Для консоли %1$s · %2$s · не сверено с SHA256SUMS</string>
+    <string name="zy_image_copying">Копирование в приложение · %1$s из %2$s МБ</string>
+    <string name="zy_image_checking">Проверка файла образа.</string>
+    <string name="zy_image_not_zyperos">%1$s — не образ карты ZyperOS: в нём нет загрузочного раздела ZyperOS.</string>
+    <string name="zy_image_another">%1$s Выберите другой файл.</string>
+    <string name="zy_need_image">Выберите файл образа.</string>
+    <string name="zy_image_other">%1$s предназначен для консоли %2$s. Выберите файл для консоли %3$s или вернитесь и выберите %2$s.</string>
+
+    <!-- Extras: what the desktop installer adds, and how it goes on from a phone -->
+    <string name="zy_extras_title">Что-то ещё для этой карты?</string>
+    <string name="zy_extras_sub">На телефоне здесь выбирать нечего. Нажмите «Далее», чтобы продолжить.</string>
+    <string name="zy_pico8_title">Ваш PICO-8</string>
+    <string name="zy_pico8_phone">Приложение не может его добавить. После первого запуска карты скопируйте zip PICO-8 для Raspberry Pi в Bios/PICO-8 через «Передачу файлов» или добавьте его через ZyperOS Installer на компьютере.</string>
+    <string name="zy_pm_title">PortMaster для работы без Wi-Fi</string>
+    <string name="zy_pm_phone">Приложение не может его добавить. С Wi-Fi PortMaster ставится через «Установить» на полке Ports. Без него добавьте его после первого запуска карты через ZyperOS Installer на компьютере.</string>
+
+    <!-- Systems: an erase's home -->
+    <string name="zy_systems_title">Какие системы будут на главном экране?</string>
+    <string name="zy_systems_sub">Все системы включены. Выключите те, в которые не будете играть, или нажмите «Далее», чтобы оставить все.</string>
+    <string name="zy_systems_systems">Системы</string>
+    <string name="zy_systems_apps">Движки и приложения</string>
+    <string name="zy_systems_count">%1$d из %2$d</string>
+    <string name="zy_systems_hint">С карты ничего не удаляется. Выключенная система пропадает с главного экрана, но её игры всё ещё запускаются из «Избранного» и «Недавних». Включить её снова можно в MENU &gt; Display &gt; Home Systems.</string>
+    <string name="zy_need_system">Включите хотя бы одну систему.</string>
+
+    <!-- Review -->
+    <string name="zy_review_title_erase">Стереть эту карту?</string>
+    <string name="zy_review_title_update">Обновить эту карту?</string>
+    <string name="zy_review_sub">Проверьте карту и свой выбор, затем начните.</string>
+    <string name="zy_review_gone">Карты больше нет</string>
+    <string name="zy_review_gone_what">Вставьте её снова или вернитесь к шагу «Карта» и выберите другую.</string>
+    <string name="zy_review_release">ZyperOS %1$s, с GitHub</string>
+    <string name="zy_review_file">%1$s, не сверено с SHA256SUMS</string>
+    <string name="zy_none_extras">Нет</string>
+    <string name="zy_review_systems_all">Все %1$d</string>
+    <string name="zy_review_systems_some">%1$d из %2$d на главном экране</string>
+    <string name="zy_zyperos_version">ZyperOS %1$s</string>
+    <string name="zy_review_erase_what">Всё на ней будет стёрто. Затем на неё встанет %1$s для консоли %2$s.</string>
+    <string name="zy_review_update_what">%1$s заменит систему на ней. Игры, музыка и сохранения останутся.</string>
+    <string name="zy_review_board">Плата: %1$s.</string>
+    <string name="zy_review_panel">Экран: %1$s.</string>
+    <string name="zy_review_motor_added">мотор вибрации добавлен</string>
+    <string name="zy_review_motor">Ваш добавленный мотор вибрации работает в играх, а не всё время.</string>
+    <string name="zy_review_erase_tick">Стереть %1$s, %2$s</string>
+    <string name="zy_review_hint">Не двигайте телефон и кардридер, пока идёт запись карты: движущийся кардридер может потерять соединение.</string>
+    <string name="zy_need_tick">Отметьте поле, чтобы стереть эту карту.</string>
+
+    <!-- The write -->
+    <string name="zy_working_install">Установка ZyperOS</string>
+    <string name="zy_working_update">Обновление карты</string>
+    <string name="zy_working_card_only">Запись карты</string>
+    <string name="zy_working_card">%1$s · %2$s · для консоли %3$s</string>
+    <string name="zy_step_get">Скачивание</string>
+    <string name="zy_step_check">Проверка</string>
+    <string name="zy_step_write">Запись</string>
+    <string name="zy_step_read_back">Сверка</string>
+    <string name="zy_phase_bytes">%1$s · %2$s из %3$s МБ</string>
+    <string name="zy_phase_speed">%1$s МБ/с</string>
+    <string name="zy_eta_s">осталось около %1$d с</string>
+    <string name="zy_eta_min">осталось около %1$d мин</string>
+    <string name="zy_phase_starting">Запуск</string>
+    <string name="zy_phase_stopping">Остановка</string>
+    <string name="zy_phase_downloading">Скачивание</string>
+    <string name="zy_detail_downloading">С GitHub, затем сверка с SHA256SUMS выпуска.</string>
+    <string name="zy_phase_checking">Проверка образа</string>
+    <string name="zy_detail_checking">Сохранённого скачивания с прошлого раза, по SHA256SUMS выпуска.</string>
+    <string name="zy_phase_reading">Чтение образа</string>
+    <string name="zy_detail_reading_closed">Для списка графических файлов и файлов Wi-Fi, нужных его системе, чтобы на эту карту попали именно они.</string>
+    <string name="zy_detail_reading">Чтобы убедиться, что это ZyperOS для консоли %1$s.</string>
+    <string name="zy_phase_fetching">Получение графических файлов и файлов Wi-Fi</string>
+    <string name="zy_detail_fetching">Оттуда, где, по списку образа, они опубликованы; каждый сверяется с контрольной суммой и кладётся только на эту карту. ZyperOS не может включать их в себя.</string>
+    <string name="zy_phase_unpacking">Подготовка загрузочного раздела</string>
+    <string name="zy_detail_unpacking">Распаковывается на этом телефоне с файлами этой карты. Остальная часть образа распаковывается по ходу записи.</string>
+    <string name="zy_phase_writing">Запись</string>
+    <string name="zy_phase_reading_back">Сверка</string>
+    <string name="zy_detail_write_fresh">Вся карта: ZyperOS и система под ним.</string>
+    <string name="zy_detail_write_update">Только часть системы. Игры, музыка и сохранения остаются.</string>
+    <string name="zy_detail_read_back">Всё записанное читается обратно и сравнивается, чтобы убедиться, что карта это хранит.</string>
+    <string name="zy_stop">Остановить</string>
+    <string name="zy_notify">Сообщить по окончании</string>
+
+    <!-- How it ended -->
+    <string name="zy_finished_fresh">ZyperOS установлен на карту</string>
+    <string name="zy_finished_update">Карта обновлена</string>
+    <string name="zy_finished_written">Карта записана</string>
+    <string name="zy_finished_held">Приложение удерживает кардридер, чтобы телефон не трогал карту. Можно отключить его и достать карту.</string>
+    <string name="zy_finished_fresh_what">Вставьте её в консоль %1$s и включите. При первом запуске она создаст раздел ZYPEROS для ваших игр, поэтому это займёт чуть больше времени. Потом она покажет, как добавить игры.</string>
+    <string name="zy_finished_update_what">Вставьте её в консоль %1$s и включите. Игры, музыка и сохранения остались как были.</string>
+    <string name="zy_finished_put_in">Вставьте её в консоль и включите.</string>
+    <string name="zy_finished_board">Если экран остаётся чёрным, выберите другую плату и установите снова.</string>
+    <string name="zy_finished_panel">Если экран остаётся чёрным, установите снова с другим экраном.</string>
+    <string name="zy_done">Готово</string>
+    <string name="zy_stopped">Остановлено</string>
+    <string name="zy_stopped_nothing">Ничего не записано.</string>
+    <string name="zy_stopped_nothing_what">Карта осталась как была. Вернитесь, чтобы попробовать снова.</string>
+    <string name="zy_stopped_partway">Остановлено на середине</string>
+    <string name="zy_stopped_fresh">Теперь на карте нет системы.</string>
+    <string name="zy_stopped_fresh_what">Вернитесь и установите снова, чтобы закончить.</string>
+    <string name="zy_stopped_update">Карта не запустится, пока обновление не завершено.</string>
+    <string name="zy_stopped_update_what">Вернитесь и обновите снова. Игры, музыка и сохранения всё ещё там.</string>
+    <string name="zy_failed">Не получилось</string>
+    <string name="zy_failed_unknown">Что-то пошло не так.</string>
+    <string name="zy_failed_wrote">Теперь нельзя доверять ничему на карте. Вернитесь и установите снова.</string>
+    <string name="zy_failed_nothing">На карту ничего не записано. Вернитесь, чтобы попробовать снова.</string>
+
+    <!-- What stops a write before it starts: each one writes nothing -->
+    <string name="zy_err_image">Не удалось прочитать этот образ (%1$s). Ничего не записано.</string>
+    <string name="zy_err_wrong_image">Этот образ — не ZyperOS для консоли %1$s. Ничего не записано.</string>
+    <string name="zy_err_closed_list">Список файлов GPU и Wi-Fi в образе нельзя использовать: %1$s. Ничего не записано.</string>
+    <string name="zy_err_closed_get">Не удалось скачать файл GPU или Wi-Fi: %1$s. Проверьте соединение и попробуйте снова. Ничего не записано.</string>
+    <string name="zy_err_closed_wrong">Файл GPU или Wi-Fi не тот, который нужен образу: %1$s. Ничего не записано.</string>
+    <string name="zy_err_no_room">Файлы GPU и Wi-Fi не помещаются в загрузочный раздел образа (%1$s). Ничего не записано.</string>
+    <string name="zy_err_no_overlay">В этом образе нет ничего для этой платы (%1$s). Выберите другую плату или используйте более новый ZyperOS. Ничего не записано.</string>
+    <string name="zy_err_older">Этот образ старше этой консоли: в нём нет %1$s. Выберите более новый ZyperOS. Ничего не записано.</string>
+    <string name="zy_err_read_back">Загрузочный раздел образа прочитался не таким, как записан (%1$s). Ничего не записано.</string>
+    <string name="zy_err_checksum">Скачивание нельзя проверить: %1$s. Попробуйте снова. Ничего не записано.</string>
+    <string name="zy_err_no_image">В последнем выпуске ZyperOS нет образа для консоли %1$s.</string>
+    <string name="zy_err_no_image_own">В ZyperOS %1$s нет образа для консоли %2$s.</string>
+    <string name="zy_err_not_an_image">%1$s — не образ карты. Выберите файл .img или .img.xz.</string>
+    <string name="zy_err_other">Что-то пошло не так: %1$s. Ничего не записано.</string>
+    <string name="zy_err_update_refused">Ничего не записано. %1$s</string>
+    <string name="zy_err_flash_drive">Это Flash Drive консоли: только часть ZYPEROS её карты. Для установки или обновления вставьте карту в кардридер. Ничего не записано.</string>
+    <string name="zy_err_busy">Сейчас идёт запись карты. Дождитесь окончания и попробуйте снова.</string>
+
+    <!-- About: the app's legal notices -->
+    <string name="zy_about_app">ZyperOS Installer для Android от Jason3x.</string>
+    <string name="zy_about_copyright">ZyperOS: © 2026 Tarik Caramanico. Это приложение построено на EtchDroid: © Davide Depau и участники EtchDroid.</string>
+    <string name="zy_about_license">Это приложение — свободное ПО: его можно распространять и изменять на условиях GNU General Public License версии 3. Дополнительные условия ZyperOS в NOTICE относятся к нему, кроме кода EtchDroid, который остаётся только под GNU GPL версии 3. Оно поставляется без гарантий в пределах, разрешённых законом.</string>
+    <string name="zy_about_marks">ZyperOS, ZyperOS Installer, Zyper и логотип ZyperOS — товарные знаки (NOTICE, TRADEMARK.md).</string>
+    <string name="zy_about_libraries">Оно также использует libaums, XZ for Java, Android Jetpack и Compose, Material Components и Kotlin, каждый по своей лицензии, и шрифт Lexend по лицензии SIL Open Font License.</string>
+    <string name="zy_about_privacy">Приложение скачивает ZyperOS и файлы GPU и Wi-Fi консолей и не отправляет ничего о вас или вашем телефоне.</string>
+    <string name="zy_about_license_button">Лицензия</string>
+    <string name="zy_about_notices_button">Сторонние уведомления</string>
+    <string name="zy_about_source_button">Исходный код</string>
+
+    <!-- The app's own update: the header's chip (the desktop's), and the line under it -->
+    <string name="zy_update_available">Обновить до %1$s</string>
+    <string name="zy_update_downloading">Скачивание %1$s</string>
+    <string name="zy_update_ready">Установить %1$s</string>
+    <string name="zy_update_installing">Установка %1$s</string>
+    <string name="zy_update_failed">Не удалось обновить · Получить %1$s на GitHub</string>
+    <string name="zy_update_page">Вышел Installer %1$s</string>
+    <string name="zy_update_test_build">Эта копия приложения — тестовая сборка, она не может обновить себя. Удалите её, затем установите %1$s с GitHub.</string>
+    <string name="zy_update_other_key">Скачанное подписано не ключом этой копии, поэтому Android не заменит её. Удалите эту копию, затем установите %1$s с GitHub.</string>
+    <string name="zy_update_not_it">Скачанное не является ZyperOS Installer %1$s.</string>
+    <string name="zy_update_err_sum">Скачивание нельзя проверить: %1$s.</string>
+    <string name="zy_update_busy">Идёт запись карты. Установите обновление, когда она закончится.</string>
+    <string name="zy_board_kept">Обновление сохраняет плату, которая сейчас на карте. Выбирайте другую, только чтобы её сменить.</string>
+    <string name="zy_review_board_kept">Плата: та, что сейчас на карте.</string>
+    <string name="zy_review_board_kept_named">Плата: та, что сейчас на карте, %1$s.</string>
+    <string name="zy_err_kept_value">На карте есть строка платы, которую это приложение не знает (%1$s). Вернитесь к шагу «Плата» и выберите плату. Ничего не записано.</string>
+    <string name="zy_err_kept_older">Этот образ старше платы на карте: в нём нет %1$s. Выберите более новый ZyperOS или выберите плату на шаге «Плата». Ничего не записано.</string>
+</resources>

@@ -14,6 +14,7 @@ ja = ウッド
 it = Legno
 vi = Gỗ
 ko = 나무
+ru = Дерево
 
 [sounds.glass]
 note = UI Sounds' value: the voice made of glass chimes
@@ -27,6 +28,7 @@ ja = グラス
 it = Vetro
 vi = Kính
 ko = 유리
+ru = Стекло
 
 [sounds.bubble]
 note = UI Sounds' value: the voice made of bubbles
@@ -40,3 +42,4 @@ ja = バブル
 it = Bolla
 vi = Bong bóng
 ko = 물방울
+ru = Пузырь

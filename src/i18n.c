@@ -51,7 +51,7 @@ lang i18n_lang(void) { return cur; }
 bool i18n_decimal_comma(void)
 {
 	return cur == LANG_ES || cur == LANG_PT_BR || cur == LANG_FR || cur == LANG_DE || cur == LANG_IT ||
-	       cur == LANG_VI;
+	       cur == LANG_VI || cur == LANG_RU;
 }
 
 const char *TN(str_id id, long n)

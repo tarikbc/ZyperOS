@@ -13,6 +13,7 @@ ja = セーブ先
 it = Salva in
 vi = Lưu vào
 ko = 저장할 슬롯
+ru = Сохранить в
 
 [slots.load_from]
 note = The strip's heading when loading a state: the slot is picked below it
@@ -26,6 +27,7 @@ ja = ロード元
 it = Carica da
 vi = Tải từ
 ko = 불러올 슬롯
+ru = Загрузить из
 
 [slots.empty]
 note = In the frame of a slot with no state saved in it
@@ -39,6 +41,7 @@ ja = 空き
 it = Vuoto
 vi = Trống
 ko = 비어 있음
+ru = Пусто
 
 [slots.auto]
 note = The name of the slot the game saves to by itself when it is quit (the autosave), under its picture
@@ -52,6 +55,7 @@ ja = 自動
 it = Auto
 vi = Tự động
 ko = 자동
+ru = Авто
 
 [slots.slot]
 note = A slot's name under its picture: %d is its number, 1 to 6
@@ -65,6 +69,7 @@ ja = スロット %d
 it = Slot %d
 vi = Ô %d
 ko = 슬롯 %d
+ru = Слот %d
 
 [slots.when]
 note = When the state was saved, under the slot's name: %1$s the month's short name (slots.jan...), %2$d the day, %3$d:%4$02d:%5$02d the hour (1 to 12), minutes and seconds, %6$s slots.am or slots.pm. Reorder with %1$s style. with MENU > Clock at 12-hour; slots.when_24 at 24-hour
@@ -78,6 +83,7 @@ ja = %1$s%2$d日 %6$s%3$d:%4$02d:%5$02d
 it = %2$d %1$s %3$d:%4$02d:%5$02d %6$s
 vi = %2$d %1$s %3$d:%4$02d:%5$02d %6$s
 ko = %s %d일 %d:%02d:%02d %s
+ru = %2$d %1$s, %3$d:%4$02d:%5$02d %6$s
 
 [slots.when_24]
 note = The same with MENU > Clock at 24-hour: %1$s the month's short name, %2$d the day, %3$02d:%4$02d:%5$02d the hour (0 to 23), minutes and seconds
@@ -91,6 +97,7 @@ ja = %1$s%2$d日 %3$02d:%4$02d:%5$02d
 it = %2$d %1$s %3$02d:%4$02d:%5$02d
 vi = %2$d %1$s %3$02d:%4$02d:%5$02d
 ko = %s %d일 %02d:%02d:%02d
+ru = %2$d %1$s, %3$02d:%4$02d:%5$02d
 
 [slots.am]
 note = Before noon, at the end of slots.when (or where the language puts it)
@@ -104,6 +111,7 @@ ja = 午前
 it = AM
 vi = SA
 ko = 오전
+ru = AM
 
 [slots.pm]
 note = After noon, at the end of slots.when (or where the language puts it)
@@ -117,6 +125,7 @@ ja = 午後
 it = PM
 vi = CH
 ko = 오후
+ru = PM
 
 [slots.jan]
 note = A month's short name, in slots.when (Chinese: the month as a number and 月, the day's 日 is in slots.when). review: zh-Hans writes a date as 8月23日 with no spaces, against the rule of a space between Chinese and digits
@@ -130,6 +139,7 @@ ja = 1月
 it = gen
 vi = thg 1
 ko = 1월
+ru = Янв
 
 [slots.feb]
 note = A month's short name, in slots.when
@@ -143,6 +153,7 @@ ja = 2月
 it = feb
 vi = thg 2
 ko = 2월
+ru = Фев
 
 [slots.mar]
 note = A month's short name, in slots.when
@@ -156,6 +167,7 @@ ja = 3月
 it = mar
 vi = thg 3
 ko = 3월
+ru = Мар
 
 [slots.apr]
 note = A month's short name, in slots.when
@@ -169,6 +181,7 @@ ja = 4月
 it = apr
 vi = thg 4
 ko = 4월
+ru = Апр
 
 [slots.may]
 note = A month's short name, in slots.when
@@ -182,6 +195,7 @@ ja = 5月
 it = mag
 vi = thg 5
 ko = 5월
+ru = Май
 
 [slots.jun]
 note = A month's short name, in slots.when
@@ -195,6 +209,7 @@ ja = 6月
 it = giu
 vi = thg 6
 ko = 6월
+ru = Июн
 
 [slots.jul]
 note = A month's short name, in slots.when
@@ -208,6 +223,7 @@ ja = 7月
 it = lug
 vi = thg 7
 ko = 7월
+ru = Июл
 
 [slots.aug]
 note = A month's short name, in slots.when
@@ -221,6 +237,7 @@ ja = 8月
 it = ago
 vi = thg 8
 ko = 8월
+ru = Авг
 
 [slots.sep]
 note = A month's short name, in slots.when
@@ -234,6 +251,7 @@ ja = 9月
 it = set
 vi = thg 9
 ko = 9월
+ru = Сен
 
 [slots.oct]
 note = A month's short name, in slots.when
@@ -247,6 +265,7 @@ ja = 10月
 it = ott
 vi = thg 10
 ko = 10월
+ru = Окт
 
 [slots.nov]
 note = A month's short name, in slots.when
@@ -260,6 +279,7 @@ ja = 11月
 it = nov
 vi = thg 11
 ko = 11월
+ru = Ноя
 
 [slots.dec]
 note = A month's short name, in slots.when
@@ -273,3 +293,4 @@ ja = 12月
 it = dic
 vi = thg 12
 ko = 12월
+ru = Дек

@@ -14,6 +14,7 @@ ja = 全期間
 it = Da sempre
 vi = Mọi lúc
 ko = 전체 기간
+ru = За всё время
 
 [stats.this_year]
 note = The play time screen's window
@@ -27,6 +28,7 @@ ja = 今年
 it = Quest'anno
 vi = Năm nay
 ko = 올해
+ru = Этот год
 
 [stats.this_month]
 note = The play time screen's window
@@ -40,6 +42,7 @@ ja = 今月
 it = Questo mese
 vi = Tháng này
 ko = 이번 달
+ru = Этот месяц
 
 [stats.this_week]
 note = The play time screen's window
@@ -53,6 +56,7 @@ ja = 今週
 it = Questa settimana
 vi = Tuần này
 ko = 이번 주
+ru = Эта неделя
 
 [stats.today_window]
 note = The play time screen's window
@@ -66,6 +70,7 @@ ja = 今日
 it = Oggi
 vi = Hôm nay
 ko = 오늘
+ru = Сегодня
 
 [stats.never]
 note = A time played, or the last time a game was played, when it never was. Lowercase. tight
@@ -79,6 +84,7 @@ ja = なし
 it = mai
 vi = chưa bao giờ
 ko = 없음
+ru = никогда
 
 [stats.secs]
 note = A time played under a minute (45s). tight
@@ -92,6 +98,7 @@ ja = %ld 秒
 it = %lds
 vi = %lds
 ko = %ld초
+ru = %ld с
 
 [stats.mins_secs]
 note = A time played under an hour (7m 12s). tight
@@ -105,6 +112,7 @@ ja = %ld 分 %ld 秒
 it = %ldm %lds
 vi = %ldp %lds
 ko = %ld분 %ld초
+ru = %ld мин %ld с
 
 [stats.hours_mins]
 note = A time played of an hour or more (12h 34m). tight
@@ -118,6 +126,7 @@ ja = %ld 時間 %ld 分
 it = %ldh %ldm
 vi = %ldh %ldp
 ko = %ld시간 %ld분
+ru = %ld ч %ld мин
 
 [stats.today]
 note = When a game was last played: today. Lowercase. tight
@@ -131,6 +140,7 @@ ja = 今日
 it = oggi
 vi = hôm nay
 ko = 오늘
+ru = сегодня
 
 [stats.yesterday]
 note = When a game was last played. Lowercase. tight
@@ -144,6 +154,7 @@ ja = 昨日
 it = ieri
 vi = hôm qua
 ko = 어제
+ru = вчера
 
 [stats.days_ago]
 note = When a game was last played: 2 to 6 days ago (3d ago). tight
@@ -157,6 +168,7 @@ ja = %ld 日前
 it = %ld g fa
 vi = %ld ngày trước
 ko = %ld일 전
+ru = %ld дн. назад
 
 [stats.weeks_ago]
 note = When a game was last played: 1 to 8 weeks ago (2w ago), so a short unit with no plural. tight
@@ -170,6 +182,7 @@ ja = %ld 週前
 it = %ld sett. fa
 vi = %ld tuần trước
 ko = %ld주 전
+ru = %ld нед. назад
 
 [stats.months_ago]
 note = When a game was last played: 2 months ago or more (3mo ago). tight
@@ -183,3 +196,4 @@ ja = %ld か月前
 it = %ld mesi fa
 vi = %ld tháng trước
 ko = %ld개월 전
+ru = %ld мес. назад

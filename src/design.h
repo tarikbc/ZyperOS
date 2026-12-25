@@ -129,6 +129,8 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_FONT_JA_TITLE "ja-title.otf"
 #define DS_FONT_KO "ko-menu.ttf"
 #define DS_FONT_KO_TITLE "ko-title.ttf"
+#define DS_FONT_RU "ru-menu.ttf"
+#define DS_FONT_RU_TITLE "ru-title.ttf"
 #define DS_FONT_HAND "hand.ttf"
 
 /* Space and shape, in units. */

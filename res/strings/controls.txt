@@ -18,6 +18,7 @@ ja = 操作方法：%s
 it = Comandi: %s
 vi = Điều khiển: %s
 ko = 조작법: %s
+ru = Управление: %s
 
 [controls.page.moving]
 note = The first page's name, in "Controls: Moving": the buttons that move you around the home and a shelf.
@@ -31,6 +32,7 @@ ja = 移動
 it = Movimento
 vi = Di chuyển
 ko = 이동
+ru = Перемещение
 
 [controls.page.shelf]
 note = A page's name, in "Controls: On the shelf": a system's list of games. tight
@@ -44,6 +46,7 @@ ja = ゲーム一覧
 it = Nell'elenco
 vi = Trong danh sách
 ko = 게임 목록
+ru = На полке
 
 [controls.page.game]
 note = A page's name, in "Controls: In a game": the hotkeys while a game runs.
@@ -57,6 +60,7 @@ ja = ゲーム中
 it = In gioco
 vi = Trong trò chơi
 ko = 게임 중
+ru = В игре
 
 [controls.page.hotkeys]
 note = A Controls page's name, in "Controls: Hotkeys": SELECT held with a shoulder, in a game (quick save and load, the speed). Beside the page count: keep it short. review: fr Combos, as Raccourcis did not fit beside the count.
@@ -70,6 +74,7 @@ ja = ホットキー
 it = Scorciatoie
 vi = Phím tắt
 ko = 단축키
+ru = Комбо
 
 [controls.page.mp4]
 note = A page's name, in "Controls: In MP4": MP4 is the media player's name, never translated.
@@ -83,6 +88,7 @@ ja = MP4
 it = In MP4
 vi = Trong MP4
 ko = MP4
+ru = В MP4
 
 [controls.page.anywhere]
 note = A page's name, in "Controls: Anywhere": what works on every screen. tight: es and pt-BR say "General". review: pt-BR "Geral"
@@ -98,6 +104,7 @@ vi = Mọi nơi
 ko = 공통
 
 # Moving
+ru = Везде
 
 [controls.key.left_right]
 note = The button column: the d-pad's left and right, as a pair with a slash and no spaces. tight: MP4's row beside it is long. review: pt-BR "Esq./Dir."
@@ -111,6 +118,7 @@ ja = 左/右
 it = Sx/Dx
 vi = Trái/Phải
 ko = 좌/우
+ru = Влево/вправо
 
 [controls.move]
 note = What Left/Right do on the home and a shelf.
@@ -124,6 +132,7 @@ ja = 移動
 it = Sposta
 vi = Di chuyển
 ko = 이동
+ru = Движение
 
 [controls.key.up_down]
 note = The button column: the d-pad's up and down.
@@ -137,6 +146,7 @@ ja = 上/下
 it = Su/Giù
 vi = Lên/Xuống
 ko = 상/하
+ru = Вверх/вниз
 
 [controls.jump_letter]
 note = What Up/Down do on a shelf: jump to the next letter of the games' names. On the home too: the next letter of the systems' names, or 3 systems when MENU > System Order is release date.
@@ -150,6 +160,7 @@ ja = 頭文字か3システム
 it = Lettera, o 3 sistemi
 vi = Chữ cái, hoặc 3 hệ máy
 ko = 글자별·시스템 3개 이동
+ru = Буква или 3 системы
 
 [controls.jump_systems]
 note = What L1/R1 do: 3 systems at a time on the home, a screenful of games on a shelf.
@@ -163,6 +174,7 @@ ja = 3 システム、1 画面分
 it = 3 sistemi, una schermata
 vi = 3 hệ máy, một trang
 ko = 시스템 3개·한 화면 이동
+ru = 3 системы, экран
 
 [controls.songs]
 note = What L2/R2 do: the previous or next song of the music playing.
@@ -178,6 +190,7 @@ vi = Bài trước/sau
 ko = 이전/다음 곡
 
 # On the shelf
+ru = Сменить песню
 
 [controls.open_play]
 note = What A does on the home and a shelf: open a system, play a game.
@@ -191,6 +204,7 @@ ja = 開く/プレイ
 it = Apri o gioca
 vi = Mở hoặc chơi
 ko = 열기·재생
+ru = Открыть или играть
 
 [controls.back]
 note = What B does.
@@ -204,6 +218,7 @@ ja = 戻る
 it = Indietro
 vi = Quay lại
 ko = 뒤로
+ru = Назад
 
 [controls.details]
 note = What X does on a shelf.
@@ -217,6 +232,7 @@ ja = ゲームの詳細
 it = Dettagli del gioco
 vi = Chi tiết trò chơi
 ko = 게임 정보
+ru = Подробнее об игре
 
 [controls.fresh]
 note = What Y does on a shelf: start the game from its beginning, not from where it was left (its own saves stay).
@@ -230,6 +246,7 @@ ja = 最初から
 it = Dall'inizio
 vi = Chơi từ đầu
 ko = 처음부터
+ru = С начала
 
 [controls.view]
 note = MENU > Controls, START's value on the shelf page: on the home START steps MENU > Home Screen (Spotlight, Gallery, Grid), on a shelf MENU > View (Covers, Grid, List). The two MENU rows' names (sysmenu.home_screen, sysmenu.view), the home's first, as "Open or play" puts the home's job first; fr and de say the home as controls.home does, as the row's names do not fit.
@@ -243,6 +260,7 @@ ja = ホーム画面/表示
 it = Schermata Home o vista
 vi = Màn hình chính hoặc Kiểu xem
 ko = 홈 화면·보기
+ru = Главный экран или вид
 
 [controls.favorite]
 note = What Y does on a shelf: mark the game a favorite.
@@ -256,6 +274,7 @@ ja = お気に入り
 it = Preferito
 vi = Yêu thích
 ko = 즐겨찾기
+ru = В избранное
 
 [controls.battery]
 note = What L2+R2 do on the Pixel 2: show the battery's level on its side lights.
@@ -271,6 +290,7 @@ vi = Mức pin
 ko = 배터리 잔량
 
 # In a game
+ru = Заряд батареи
 
 [controls.ingame_menu]
 note = What MENU does in a game: it opens the in-game menu (Continue, Save, Load...). tight
@@ -284,6 +304,7 @@ ja = ゲーム内メニュー
 it = Menu di gioco
 vi = Menu trò chơi
 ko = 게임 내 메뉴
+ru = Меню в игре
 
 [controls.mp4_menu]
 note = What SELECT does in a game: MP4, the media player, is in the in-game menu.
@@ -297,6 +318,7 @@ ja = メニューの MP4
 it = MP4 nel menu
 vi = MP4 trong menu
 ko = 메뉴에서 MP4 열기
+ru = Меню MP4
 
 [controls.turbo_row]
 note = What X/Y/L2/R2 do in a game: turbo (held, the button repeats) of A, B, L1 and R1. The * marks the note under it.
@@ -310,6 +332,7 @@ ja = A/B/L1/R1 連射 *
 it = Turbo A/B/L1/R1 *
 vi = Turbo A/B/L1/R1 *
 ko = A/B/L1/R1 연사 *
+ru = Турбо A/B/L1/R1 *
 
 [controls.save_off]
 note = What POWER does: save the game and turn the handheld off.
@@ -323,6 +346,7 @@ ja = セーブして電源オフ
 it = Salva e spegni
 vi = Lưu và tắt máy
 ko = 저장 후 전원 끄기
+ru = Сохранить и выключить
 
 [controls.save_off_hold]
 note = What POWER does when MENU > Power Button is Hold: held for 1 second, it saves the game and turns the handheld off.
@@ -336,6 +360,7 @@ ja = 長押し：セーブ・電源オフ
 it = Tieni: salva e spegni
 vi = Giữ: lưu và tắt máy
 ko = 길게: 저장 후 전원 끄기
+ru = Удерж.: сохранить и выкл.
 
 [controls.note_some]
 note = The footnote under the turbo row, the width of the panel: cut after about 30 characters.
@@ -351,6 +376,7 @@ vi = * với một số hệ máy
 ko = * 일부 시스템만 지원
 
 # Hotkeys: SELECT held and a shoulder, in a game
+ru = * для некоторых систем
 
 [controls.quick_save]
 note = What SELECT+R1 does in a game: saves a state to the quick slot (the in-game menu's Quick Slot row). As gamemenu.save's word.
@@ -364,6 +390,7 @@ ja = クイックセーブ
 it = Salvataggio rapido
 vi = Lưu nhanh
 ko = 빠른 저장
+ru = Быстрое сохранение
 
 [controls.quick_load]
 note = What SELECT+L1 does in a game: loads the state in the quick slot. As gamemenu.load's word.
@@ -377,6 +404,7 @@ ja = クイックロード
 it = Caricamento rapido
 vi = Tải nhanh
 ko = 빠른 불러오기
+ru = Быстрая загрузка
 
 [controls.faster]
 note = What SELECT+R2 does in a game: the game runs faster, a step a press (1.5x, 2x, 3x, Max).
@@ -390,6 +418,7 @@ ja = 速くする
 it = Più veloce
 vi = Nhanh hơn
 ko = 빠르게
+ru = Быстрее
 
 [controls.slower]
 note = What SELECT+L2 does in a game: the game runs slower, a step a press, back to normal speed.
@@ -403,6 +432,7 @@ ja = 遅くする
 it = Più lento
 vi = Chậm hơn
 ko = 느리게
+ru = Медленнее
 
 [controls.note_select]
 note = The note under the hotkeys: a press of SELECT with no shoulder after it still reaches the game as its SELECT. The width of the panel: about 30 characters.
@@ -418,6 +448,7 @@ vi = SELECT riêng vẫn dành cho trò chơi
 ko = SELECT만 누르면 게임 입력
 
 # In MP4
+ru = Один SELECT остаётся за игрой
 
 [controls.play_pause]
 note = What A does in MP4.
@@ -431,6 +462,7 @@ ja = 再生/一時停止
 it = Riproduci o pausa
 vi = Phát hoặc tạm dừng
 ko = 재생·일시 정지
+ru = Играть или пауза
 
 [controls.track]
 note = What L1/R1 do in MP4: the previous or next track, or a book's chapter.
@@ -444,6 +476,7 @@ ja = 曲/章
 it = Traccia o capitolo
 vi = Bài hoặc chương
 ko = 트랙·챕터
+ru = Трек или глава
 
 [controls.seek]
 note = What Left/Right do in MP4: seek back or forward, faster while held. tight: beside Left/Right, es, pt-BR and fr say only "forward or back". review: pt-BR
@@ -457,6 +490,7 @@ ja = 巻き戻し/早送り
 it = Avanti o indietro
 vi = Tua, giữ để nhanh hơn
 ko = 탐색·길게 누르면 빠르게
+ru = Перемотка
 
 [controls.mode]
 note = What Y does in MP4: the play mode (repeat, shuffle) on music, a book's speed, or a video's Repeat (Off, One, All; the word of MP4's menu row sysmenu.mp4_repeat).
@@ -470,6 +504,7 @@ ja = モード、速度、リピート
 it = Modalità, velocità o ripeti
 vi = Chế độ, tốc độ, lặp lại
 ko = 모드·속도·반복
+ru = Режим, скорость или повтор
 
 [controls.lock]
 note = What X does in MP4: lock every button until SELECT and START are held.
@@ -485,6 +520,7 @@ vi = Khóa đến SELECT+START
 ko = 잠금·SELECT+START로 해제
 
 # Anywhere
+ru = Блокировка до SELECT+START
 
 [controls.settings]
 note = What MENU does outside a game.
@@ -498,6 +534,7 @@ ja = 設定
 it = Impostazioni
 vi = Cài đặt
 ko = 설정
+ru = Настройки
 
 [controls.key.volume]
 note = The button column: the two volume keys, as words (they have no printed name).
@@ -511,6 +548,7 @@ ja = 音量ボタン
 it = Tasti volume
 vi = Nút âm lượng
 ko = 음량 버튼
+ru = Качелька громкости
 
 [controls.sound]
 note = What the volume keys do.
@@ -524,6 +562,7 @@ ja = 音量
 it = Audio
 vi = Âm lượng
 ko = 소리
+ru = Звук
 
 [controls.brightness]
 note = What F1/F2 (MENU+VOL on the Pixel 2) do.
@@ -537,6 +576,7 @@ ja = 明るさ
 it = Luminosità
 vi = Độ sáng
 ko = 밝기
+ru = Яркость
 
 [controls.turn_off]
 note = What POWER does outside a game.
@@ -554,6 +594,7 @@ ko = 전원 끄기
 # In a game: a system's buttons as its core names them. A name printed on
 # the system's own pad (Start, Select, Mode, C, II) is not here and is never
 # translated; these are the words. A value is at most about 22 characters.
+ru = Выключить
 
 [controls.turn_off_hold]
 note = What POWER does outside a game when MENU > Power Button is Hold: held for 1 second, it turns the handheld off.
@@ -567,6 +608,7 @@ ja = 長押し：電源オフ
 it = Tieni: spegni
 vi = Giữ: tắt máy
 ko = 길게: 전원 끄기
+ru = Удерживать: выключить
 
 [controls.turbo]
 note = A button that repeats while held: %s is the button the game sees (A, Button 1). Two such rows are said as one when they share a word: "Turbo A/B".
@@ -580,6 +622,7 @@ ja = %s 連射
 it = Turbo %s
 vi = Turbo %s
 ko = %s 연사
+ru = Турбо %s
 
 [controls.nothing]
 note = What a button does when it is set to nothing: the game gets no button from it. A button's value on the Controls tab (the value column beside the button), and the last of its list of choices. Short, a value.
@@ -593,6 +636,7 @@ ja = なし
 it = Niente
 vi = Không làm gì
 ko = 없음
+ru = Ничего
 
 [controls.fire]
 note = A joystick's button (Atari 2600), and a phone's OK/Fire key (J2ME).
@@ -606,6 +650,7 @@ ja = 発射
 it = Fuoco
 vi = Bắn
 ko = 발사
+ru = Огонь
 
 [controls.left_switch_a]
 note = Atari 2600: the left difficulty switch set to A.
@@ -619,6 +664,7 @@ ja = 左スイッチ A
 it = Interruttore sin. A
 vi = Công tắc trái A
 ko = 왼쪽 스위치 A
+ru = Левый переключатель A
 
 [controls.right_switch_a]
 note = Atari 2600: the right difficulty switch set to A.
@@ -632,6 +678,7 @@ ja = 右スイッチ A
 it = Interruttore des. A
 vi = Công tắc phải A
 ko = 오른쪽 스위치 A
+ru = Правый переключатель A
 
 [controls.left_switch_b]
 note = Atari 2600: the left difficulty switch set to B.
@@ -645,6 +692,7 @@ ja = 左スイッチ B
 it = Interruttore sin. B
 vi = Công tắc trái B
 ko = 왼쪽 스위치 B
+ru = Левый переключатель B
 
 [controls.right_switch_b]
 note = Atari 2600: the right difficulty switch set to B.
@@ -658,6 +706,7 @@ ja = 右スイッチ B
 it = Interruttore des. B
 vi = Công tắc phải B
 ko = 오른쪽 스위치 B
+ru = Правый переключатель B
 
 [controls.game_button]
 note = Game & Watch: the game's own button.
@@ -671,6 +720,7 @@ ja = ゲームボタン
 it = Pulsante del gioco
 vi = Nút trò chơi
 ko = 게임 버튼
+ru = Кнопка игры
 
 [controls.help]
 note = Game & Watch: the game's help.
@@ -684,6 +734,7 @@ ja = ヘルプ
 it = Aiuto
 vi = Trợ giúp
 ko = 도움말
+ru = Помощь
 
 [controls.game_menu]
 note = Game & Watch: the game's menu (Game A, Game B, the time).
@@ -697,6 +748,7 @@ ja = ゲームメニュー
 it = Menu del gioco
 vi = Chọn chế độ
 ko = 게임 메뉴
+ru = Меню игры
 
 [controls.fire_n]
 note = Atari 5200: a numbered fire button; %s is its number (1, 2).
@@ -710,6 +762,7 @@ ja = 発射 %s
 it = Fuoco %s
 vi = Bắn %s
 ko = 발사 %s
+ru = Огонь %s
 
 [controls.keypad]
 note = Atari 5200: a key of the controller's keypad; %s is the key (0, 1, #, *).
@@ -723,6 +776,7 @@ ja = キーパッド %s
 it = Tastierino %s
 vi = Phím %s
 ko = 키패드 %s
+ru = Клавиатура %s
 
 [controls.show_keypad]
 note = Atari 5200: shows the on-screen keypad.
@@ -736,6 +790,7 @@ ja = キーパッドを表示
 it = Mostra tastierino
 vi = Hiện bàn phím số
 ko = 키패드 표시
+ru = Показать клавиатуру
 
 [controls.button]
 note = A numbered or lettered button of a system (Vectrex, MSX, arcades, PICO-8); %s is its number or letter (1, 6, X, O).
@@ -749,6 +804,7 @@ ja = ボタン %s
 it = Pulsante %s
 vi = Nút %s
 ko = 버튼 %s
+ru = Кнопка %s
 
 [controls.disk_side]
 note = Famicom Disk System: turn the disk over.
@@ -762,6 +818,7 @@ ja = ディスク面切り替え
 it = Gira il disco
 vi = Lật mặt đĩa
 ko = 디스크 면
+ru = Сторона диска
 
 [controls.eject_disk]
 note = Famicom Disk System.
@@ -775,6 +832,7 @@ ja = ディスクを取り出す
 it = Espelli disco
 vi = Đẩy đĩa ra
 ko = 디스크 꺼내기
+ru = Извлечь диск
 
 [controls.left_difficulty]
 note = Atari 7800: the left difficulty switch.
@@ -788,6 +846,7 @@ ja = 左難易度
 it = Difficoltà sin.
 vi = Độ khó trái
 ko = 왼쪽 난이도
+ru = Левая сложность
 
 [controls.right_difficulty]
 note = Atari 7800: the right difficulty switch.
@@ -801,6 +860,7 @@ ja = 右難易度
 it = Difficoltà des.
 vi = Độ khó phải
 ko = 오른쪽 난이도
+ru = Правая сложность
 
 [controls.turn_screen]
 note = Lynx and WonderSwan: turn the picture for a game played on its side.
@@ -814,6 +874,7 @@ ja = 画面を回転
 it = Ruota lo schermo
 vi = Xoay màn hình
 ko = 화면 회전
+ru = Повернуть экран
 
 [controls.play]
 note = 3DO: its P button, which is play and pause. P stays.
@@ -827,6 +888,7 @@ ja = P（再生）
 it = P (riproduci)
 vi = P (phát)
 ko = P (재생)
+ru = P (играть)
 
 [controls.stop]
 note = 3DO: its X button, which is stop. X stays.
@@ -840,6 +902,7 @@ ja = X（停止）
 it = X (ferma)
 vi = X (dừng)
 ko = X (정지)
+ru = X (стоп)
 
 [controls.right_pad_up]
 note = Virtual Boy: up on its right-hand d-pad.
@@ -853,6 +916,7 @@ ja = 右十字キー上
 it = Pad destro su
 vi = Pad phải: lên
 ko = 오른쪽 패드 위
+ru = Правый стик вверх
 
 [controls.right_pad_left]
 note = Virtual Boy: left on its right-hand d-pad.
@@ -866,6 +930,7 @@ ja = 右十字キー左
 it = Pad destro sinistra
 vi = Pad phải: trái
 ko = 오른쪽 패드 왼쪽
+ru = Правый стик влево
 
 [controls.y_left]
 note = WonderSwan: the left one of its Y buttons, a second d-pad.
@@ -879,6 +944,7 @@ ja = Y 左
 it = Pad Y sinistra
 vi = Pad Y: trái
 ko = Y 패드 왼쪽
+ru = Y-стик влево
 
 [controls.y_right]
 note = WonderSwan: the right one of its Y buttons.
@@ -892,6 +958,7 @@ ja = Y 右
 it = Pad Y destra
 vi = Pad Y: phải
 ko = Y 패드 오른쪽
+ru = Y-стик вправо
 
 [controls.y_down]
 note = WonderSwan: the lower one of its Y buttons.
@@ -905,6 +972,7 @@ ja = Y 下
 it = Pad Y giù
 vi = Pad Y: xuống
 ko = Y 패드 아래
+ru = Y-стик вниз
 
 [controls.y_up]
 note = WonderSwan: the upper one of its Y buttons.
@@ -918,6 +986,7 @@ ja = Y 上
 it = Pad Y su
 vi = Pad Y: lên
 ko = Y 패드 위
+ru = Y-стик вверх
 
 [controls.trigger]
 note = Dreamcast: an analog trigger; %s is L or R. Two are said as one, "L/R trigger", by the word they share.
@@ -931,6 +1000,7 @@ ja = %s トリガー
 it = Grilletto %s
 vi = Cò %s
 ko = %s 트리거
+ru = Курок %s
 
 [controls.coin]
 note = Arcades: put in a coin (a credit).
@@ -944,6 +1014,7 @@ ja = コイン投入
 it = Moneta
 vi = Bỏ xu
 ko = 동전
+ru = Монета
 
 [controls.right_soft]
 note = J2ME: a phone's right soft key, under the screen.
@@ -957,6 +1028,7 @@ ja = 右ソフトキー
 it = Tasto selezione destro
 vi = Phím mềm phải
 ko = 오른쪽 소프트키
+ru = Правая софт-клавиша
 
 [controls.left_soft]
 note = J2ME: a phone's left soft key, under the screen.
@@ -970,6 +1042,7 @@ ja = 左ソフトキー
 it = Tasto selezione sinistro
 vi = Phím mềm trái
 ko = 왼쪽 소프트키
+ru = Левая софт-клавиша
 
 [controls.click]
 note = ScummVM: a mouse click.
@@ -983,6 +1056,7 @@ ja = クリック
 it = Clic
 vi = Nhấp chuột
 ko = 클릭
+ru = Клик
 
 [controls.right_click]
 note = ScummVM: a right mouse click.
@@ -996,6 +1070,7 @@ ja = 右クリック
 it = Clic destro
 vi = Nhấp chuột phải
 ko = 오른쪽 클릭
+ru = Правый клик
 
 [controls.space]
 note = ScummVM: the keyboard's space bar.
@@ -1009,6 +1084,7 @@ ja = スペース
 it = Spazio
 vi = Phím cách
 ko = 스페이스
+ru = Пробел
 
 [controls.skip_esc]
 note = ScummVM: Esc, which skips a scene. Esc is the key's name.
@@ -1022,6 +1098,7 @@ ja = スキップ（Esc）
 it = Salta (Esc)
 vi = Bỏ qua (Esc)
 ko = 건너뛰기 (Esc)
+ru = Пропустить (Esc)
 
 [controls.return]
 note = ScummVM: the keyboard's Return (Enter) key.
@@ -1035,6 +1112,7 @@ ja = Enter
 it = Invio
 vi = Enter
 ko = Enter
+ru = Return
 
 [controls.slow_pointer]
 note = ScummVM: moves the pointer slower while held.
@@ -1048,6 +1126,7 @@ ja = ポインター低速
 it = Puntatore lento
 vi = Con trỏ chậm
 ko = 포인터 느리게
+ru = Медленный указатель
 
 [controls.scummvm_menu]
 note = ScummVM: its own menu. ScummVM is a name.
@@ -1061,6 +1140,7 @@ ja = ScummVM メニュー
 it = Menu di ScummVM
 vi = Menu ScummVM
 ko = ScummVM 메뉴
+ru = Меню ScummVM
 
 [controls.keyboard]
 note = ScummVM: the on-screen keyboard.
@@ -1074,6 +1154,7 @@ ja = キーボード
 it = Tastiera
 vi = Bàn phím
 ko = 키보드
+ru = Клавиатура
 
 [controls.shake]
 note = Pokémon mini: shakes the handheld, as the real one is shaken.
@@ -1087,6 +1168,7 @@ ja = 振る
 it = Scuoti
 vi = Lắc máy
 ko = 흔들기
+ru = Встряхнуть
 
 [controls.home]
 note = What MENU+START, held a second, does where zyhome runs (the Pixel 2, the Brick, the R36S): whatever runs is made to end and the home screen comes back (tools/zyhome.c). Its name in Hotkeys, and a Controls row's value beside the wide MENU+START. Short; the name a computer gives quitting a program that will not end by itself.
@@ -1100,6 +1182,7 @@ ja = 強制終了
 it = Uscita forzata
 vi = Buộc thoát
 ko = 강제 종료
+ru = Принудительный выход
 
 [controls.home_hold]
 note = A Controls row's value beside the wide MENU+START, where MENU+START force quits (tools/zyhome.c): both held a second, a quick press does nothing, so the value says to hold them, as controls.save_off_hold does for POWER. The Brick Pro's own HOME key, a press, keeps controls.home.
@@ -1113,6 +1196,7 @@ ja = 長押し：強制終了
 it = Tieni: uscita forzata
 vi = Giữ: buộc thoát
 ko = 길게: 강제 종료
+ru = Удерж.: выход силой
 
 [controls.power]
 note = Pokémon mini: its power button.
@@ -1126,6 +1210,7 @@ ja = 電源
 it = Accensione
 vi = Nguồn
 ko = 전원
+ru = Питание
 
 [controls.arrows]
 note = PICO-8's d-pad: its four arrow buttons (left, right, up, down).
@@ -1139,6 +1224,7 @@ ja = 方向キー
 it = Frecce
 vi = Phím mũi tên
 ko = 방향키
+ru = Стрелки
 
 [controls.pause_menu]
 note = What START does on the PICO-8: opens its pause menu.
@@ -1154,6 +1240,7 @@ vi = Menu tạm dừng
 ko = 일시 정지 메뉴
 
 # In a game: the page a system adds
+ru = Меню паузы
 
 [controls.attack]
 note = OpenBOR, a beat-'em-up engine: the button that attacks.
@@ -1167,6 +1254,7 @@ ja = 攻撃
 it = Attacco
 vi = Tấn công
 ko = 공격
+ru = Атака
 
 [controls.attack_n]
 note = OpenBOR: its other attack buttons, %s their number (2, 3, 4): "Attack 2". Two of them pair as "Attack 3/4".
@@ -1180,6 +1268,7 @@ ja = 攻撃 %s
 it = Attacco %s
 vi = Tấn công %s
 ko = 공격 %s
+ru = Атака %s
 
 [controls.jump]
 note = OpenBOR: the button that jumps.
@@ -1193,6 +1282,7 @@ ja = ジャンプ
 it = Salto
 vi = Nhảy
 ko = 점프
+ru = Прыжок
 
 [controls.special]
 note = OpenBOR: the special move, a fighter's strongest attack.
@@ -1206,6 +1296,7 @@ ja = 必殺技
 it = Speciale
 vi = Chiêu đặc biệt
 ko = 특수 동작
+ru = Особое
 
 [controls.pause]
 note = OpenBOR: START pauses the game and opens OpenBOR's own menu.
@@ -1219,6 +1310,7 @@ ja = ポーズ
 it = Pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [controls.screenshot]
 note = OpenBOR: SELECT saves a picture of the screen.
@@ -1232,6 +1324,7 @@ ja = スクショ
 it = Screenshot
 vi = Chụp màn hình
 ko = 스크린샷
+ru = Снимок экрана
 
 [controls.menu_port]
 note = What MENU does in OpenBOR or a port, each a program of its own: the in-game menu, with no hotkeys. Also what START does in Doom: Doom's own menu.
@@ -1245,6 +1338,7 @@ ja = メニュー
 it = Menu
 vi = Menu
 ko = 메뉴
+ru = Меню
 
 [controls.quit_off]
 note = What POWER does in OpenBOR or a port: the game ends and the handheld turns off (no save state to resume).
@@ -1258,6 +1352,7 @@ ja = 終了して電源オフ
 it = Esci e spegni
 vi = Thoát và tắt máy
 ko = 종료 후 전원 끄기
+ru = Выйти и выключить
 
 [controls.quit_off_hold]
 note = What POWER does in OpenBOR or a port when MENU > Power Button is Hold: held for 1 second, the game ends and the handheld turns off.
@@ -1271,6 +1366,7 @@ ja = 長押し：終了して電源オフ
 it = Tieni: esci e spegni
 vi = Giữ: thoát và tắt máy
 ko = 길게: 종료 후 전원 끄기
+ru = Удерж.: выйти и выключить
 
 [controls.c_buttons]
 note = Nintendo 64: the page of its C buttons, in "Controls: C buttons". tight: French's heading has room for "C" only
@@ -1284,6 +1380,7 @@ ja = C ボタン
 it = Pulsanti C
 vi = Nút C
 ko = C 버튼
+ru = Кнопки C
 
 [controls.c_up]
 note = Nintendo 64: the C buttons' up one.
@@ -1297,6 +1394,7 @@ ja = C 上
 it = C su
 vi = C lên
 ko = C 위
+ru = C вверх
 
 [controls.c_right]
 en = C right
@@ -1309,6 +1407,7 @@ ja = C 右
 it = C destra
 vi = C phải
 ko = C 오른쪽
+ru = C вправо
 
 [controls.c_down]
 en = C down
@@ -1321,6 +1420,7 @@ ja = C 下
 it = C giù
 vi = C xuống
 ko = C 아래
+ru = C вниз
 
 [controls.c_left]
 en = C left
@@ -1333,6 +1433,7 @@ ja = C 左
 it = C sinistra
 vi = C trái
 ko = C 왼쪽
+ru = C влево
 
 [controls.pak_in]
 note = Under a Nintendo 64 game's C buttons: which Pak its controller holds, the row's name and its value, as the Controls tab's Pak row says them (the row is chosen there). %1$s is gamemenu.pak, %2$s the Pak, a product name never translated: "Rumble Pak" or "Controller Pak" (the N64's memory card). The width of the panel: about 30 characters with "Controller Pak".
@@ -1346,6 +1447,7 @@ ja = %s：%s
 it = %s: %s
 vi = %s: %s
 ko = %s: %s
+ru = %s: %s
 
 [controls.two_screens]
 note = Nintendo DS: the page of its screens and stylus, in "Controls: Two screens". tight
@@ -1359,6 +1461,7 @@ ja = 2 画面
 it = Due schermi
 vi = Hai màn hình
 ko = 두 화면
+ru = Два экрана
 
 [controls.other_screen]
 note = Nintendo DS: L2 shows the other screen.
@@ -1372,6 +1475,7 @@ ja = 画面切り替え
 it = Altro schermo
 vi = Màn hình kia
 ko = 다른 화면
+ru = Другой экран
 
 [controls.stylus]
 note = Nintendo DS: R2 turns the stylus on and off.
@@ -1385,6 +1489,7 @@ ja = タッチペン オン/オフ
 it = Attiva/disattiva stilo
 vi = Bật/tắt bút cảm ứng
 ko = 터치펜 켜기/끄기
+ru = Стилус вкл/выкл
 
 [controls.key.dpad]
 note = The button column: the d-pad, as words.
@@ -1398,6 +1503,7 @@ ja = 十字キー
 it = Croce
 vi = D-pad
 ko = 방향 패드
+ru = Крестовина
 
 [controls.stylus_moves]
 note = Nintendo DS: the d-pad moves the stylus while it is on.
@@ -1411,6 +1517,7 @@ ja = タッチペンを動かす
 it = Muove lo stilo
 vi = Di chuyển bút cảm ứng
 ko = 터치펜 이동
+ru = Двигает стилус
 
 [controls.stylus_touch]
 note = Nintendo DS: A touches the screen while the stylus is on.
@@ -1427,6 +1534,7 @@ ko = 터치·터치펜 켜짐
 
 # A port from the Ports shelf (src/portdoc.h): its README's controls, the
 # keys its gptokeyb keymap types, PortMaster's own buttons, and its About.
+ru = Касание, стилус включён
 
 [controls.keys_heading]
 note = The heading of a port's page of keys: the keyboard key each button types for it (its PortMaster keymap). %s is the port's name (Stardew Valley). Title size, beside the page count "2 / 4": keep it short.
@@ -1440,6 +1548,7 @@ ja = キー：%s
 it = Tasti: %s
 vi = Phím: %s
 ko = 키: %s
+ru = Клавиши: %s
 
 [controls.about_heading]
 note = The heading of a port's last page: what to copy where before it runs, and what it is, as its PortMaster entry says. %s is the port's name. Title size: keep it short.
@@ -1453,6 +1562,7 @@ ja = 概要：%s
 it = Info: %s
 vi = Giới thiệu: %s
 ko = 정보: %s
+ru = О системе: %s
 
 [controls.quit_game]
 note = What SELECT+START does in a port that types keys with gptokeyb: PortMaster's own way to end the game, after which the shelf comes back. tight
@@ -1466,6 +1576,7 @@ ja = ゲームを終了
 it = Esci dal gioco
 vi = Thoát trò chơi
 ko = 게임 종료
+ru = Выйти из игры
 
 [controls.key_arrows]
 note = A port's keys: the d-pad types the keyboard's four arrow keys.
@@ -1479,6 +1590,7 @@ ja = 矢印キー
 it = Frecce
 vi = Phím mũi tên
 ko = 방향키
+ru = Клавиши-стрелки
 
 [controls.middle_click]
 note = A port's keys: the button is the mouse's middle button.
@@ -1492,6 +1604,7 @@ ja = 中クリック
 it = Clic centrale
 vi = Nhấp chuột giữa
 ko = 가운데 클릭
+ru = Средний клик
 
 [controls.arrow.up]
 note = A port's keys: the button types the keyboard's up arrow key.
@@ -1505,6 +1618,7 @@ ja = 上矢印キー
 it = Freccia su
 vi = Mũi tên lên
 ko = 위 화살표
+ru = Стрелка вверх
 
 [controls.arrow.down]
 note = A port's keys: the keyboard's down arrow key.
@@ -1518,6 +1632,7 @@ ja = 下矢印キー
 it = Freccia giù
 vi = Mũi tên xuống
 ko = 아래 화살표
+ru = Стрелка вниз
 
 [controls.arrow.left]
 note = A port's keys: the keyboard's left arrow key.
@@ -1531,6 +1646,7 @@ ja = 左矢印キー
 it = Freccia sx
 vi = Mũi tên trái
 ko = 왼쪽 화살표
+ru = Стрелка влево
 
 [controls.arrow.right]
 note = A port's keys: the keyboard's right arrow key.
@@ -1544,6 +1660,7 @@ ja = 右矢印キー
 it = Freccia dx
 vi = Mũi tên phải
 ko = 오른쪽 화살표
+ru = Стрелка вправо
 
 [controls.key.up]
 note = The button column, in a port's controls: the d-pad's up alone, as Up/Down is the pair.
@@ -1557,6 +1674,7 @@ ja = 上
 it = Su
 vi = Lên
 ko = 위
+ru = Вверх
 
 [controls.key.down]
 note = The button column: the d-pad's down alone.
@@ -1570,6 +1688,7 @@ ja = 下
 it = Giù
 vi = Xuống
 ko = 아래
+ru = Вниз
 
 [controls.key.left]
 note = The button column: the d-pad's left alone.
@@ -1583,6 +1702,7 @@ ja = 左
 it = Sinistra
 vi = Trái
 ko = 왼쪽
+ru = Влево
 
 [controls.key.right]
 note = The button column: the d-pad's right alone.
@@ -1596,6 +1716,7 @@ ja = 右
 it = Destra
 vi = Phải
 ko = 오른쪽
+ru = Вправо
 
 [controls.pm_page]
 note = PortMaster's own app: what L1/R1 do in its lists, a screenful up or down. tight
@@ -1609,6 +1730,7 @@ ja = ページ送り
 it = Pagina su/giù
 vi = Lên/xuống trang
 ko = 이전/다음 페이지
+ru = Страница вверх/вниз
 
 [controls.pm_choose]
 note = PortMaster's own app: what A does, open the menu item or the port under the cursor.
@@ -1622,6 +1744,7 @@ ja = 決定
 it = Scegli
 vi = Chọn
 ko = 선택
+ru = Выбрать
 
 [controls.pm_filters]
 note = PortMaster's own app: what X does in its list of every port, open its filters (genre, ready to run...).
@@ -1635,6 +1758,7 @@ ja = 絞り込み
 it = Filtri
 vi = Bộ lọc
 ko = 필터
+ru = Фильтры
 
 [controls.pm_uninstall]
 note = PortMaster's own app: what Y does on a port that is installed.
@@ -1648,6 +1772,7 @@ ja = 削除
 it = Disinstalla
 vi = Gỡ cài đặt
 ko = 제거
+ru = Удалить
 
 [controls.stick]
 note = Nintendo 64: what the d-pad is in its games, the N64 controller's analog stick (Nintendo calls it the Control Stick). The value column beside "D-pad".
@@ -1661,6 +1786,7 @@ ja = 3D スティック
 it = Levetta
 vi = Cần điều khiển
 ko = 조종 스틱
+ru = Стик
 
 [controls.analog_stick]
 note = The Dreamcast and the PlayStation: what the d-pad is in a game whose D-pad as Stick is on, the controller's analog stick (popup.stick's words). The value column beside "D-pad".
@@ -1674,6 +1800,7 @@ ja = アナログスティック
 it = Levetta analogica
 vi = Cần analog
 ko = 아날로그 스틱
+ru = Аналоговый стик
 
 [controls.select_dpad]
 note = The button column: SELECT held, then the d-pad. SELECT is printed on the handheld and never translated; the d-pad is the word of controls.key.dpad.
@@ -1687,6 +1814,7 @@ ja = SELECT+十字キー
 it = SELECT+Croce
 vi = SELECT+D-pad
 ko = SELECT+방향 패드
+ru = SELECT+крестовина
 
 [controls.n64_dpad]
 note = Nintendo 64: what SELECT+D-pad is, the N64 controller's own D-pad (the d-pad alone is its stick). The value column.
@@ -1700,6 +1828,7 @@ ja = N64 の十字キー
 it = Croce del N64
 vi = D-pad N64
 ko = N64 방향 패드
+ru = Крестовина N64
 
 [controls.left_button]
 note = ColecoVision: the button on the controller's left side (its yellow one). The value column.
@@ -1713,6 +1842,7 @@ ja = 左ボタン
 it = Tasto sinistro
 vi = Nút trái
 ko = 왼쪽 버튼
+ru = Левая кнопка
 
 [controls.right_button]
 note = ColecoVision: the button on the controller's right side (its red one). The value column.
@@ -1726,6 +1856,7 @@ ja = 右ボタン
 it = Tasto destro
 vi = Nút phải
 ko = 오른쪽 버튼
+ru = Правая кнопка
 
 [controls.move_turn]
 note = Doom: what the d-pad does, walk forward and back (up, down) and turn (left, right). The value column.
@@ -1739,6 +1870,7 @@ ja = 移動・向きを変える
 it = Muovi e gira
 vi = Đi và xoay
 ko = 이동·회전
+ru = Движение и поворот
 
 [controls.use]
 note = Doom: the button that opens doors and presses switches. The value column.
@@ -1752,6 +1884,7 @@ ja = 使う
 it = Usa
 vi = Dùng
 ko = 사용
+ru = Использовать
 
 [controls.strafe]
 note = Doom: held, the d-pad's left and right step sideways instead of turning. The value column.
@@ -1765,6 +1898,7 @@ ja = 横移動
 it = Passo laterale
 vi = Đi ngang
 ko = 옆으로 이동
+ru = Стрейф
 
 [controls.walk]
 note = Doom: held, the player walks. ZyperOS runs all the time (prboom.cfg's autorun, 1.0.6), and this button walks while held. The value column.
@@ -1778,6 +1912,7 @@ ja = 歩く
 it = Cammina
 vi = Đi bộ
 ko = 걷기
+ru = Шаг
 
 [controls.strafe_left]
 note = Doom: a step sideways to the left. The value column.
@@ -1791,6 +1926,7 @@ ja = 左へ横移動
 it = Passo a sinistra
 vi = Bước ngang trái
 ko = 왼쪽으로 이동
+ru = Стрейф влево
 
 [controls.strafe_right]
 note = Doom: a step sideways to the right. The value column.
@@ -1804,6 +1940,7 @@ ja = 右へ横移動
 it = Passo a destra
 vi = Bước ngang phải
 ko = 오른쪽으로 이동
+ru = Стрейф вправо
 
 [controls.prev_weapon]
 note = Doom: switches to the weapon before the one in hand. The value column.
@@ -1817,6 +1954,7 @@ ja = 前の武器
 it = Arma precedente
 vi = Vũ khí trước
 ko = 이전 무기
+ru = Предыдущее оружие
 
 [controls.next_weapon]
 note = Doom: switches to the weapon after the one in hand. The value column.
@@ -1830,6 +1968,7 @@ ja = 次の武器
 it = Arma successiva
 vi = Vũ khí sau
 ko = 다음 무기
+ru = Следующее оружие
 
 [controls.map]
 note = Doom: shows and hides the map of the level (its automap). The value column.
@@ -1843,6 +1982,7 @@ ja = マップ
 it = Mappa
 vi = Bản đồ
 ko = 지도
+ru = Карта
 
 [controls.dpad_stick]
 note = PSP: R2 turns the d-pad into the PSP's analog stick and back (the PSP's games move with one or the other; the handheld has no stick). The value column beside R2.
@@ -1860,6 +2000,7 @@ ko = 방향 패드를 스틱으로
 # ---- the in-game menu's Controls tab (src/ctltab.c, src/ctltab_screen.c) ------
 # Its rows sit beside the handheld, in a column 580 units wide: a row's label
 # and its value share that, so keep each short.
+ru = Крестовина: стик
 
 [controls.stick_toggle]
 note = A choice for a button on the Controls tab, on the four systems with D-pad as Stick (the N64, the Dreamcast, the PlayStation, the PSP): each press of the button turns the d-pad into the game's left stick, and the next press turns it back. The PSP's R2 has it from the start. A value beside the button (181 units of the 575, so 358 at most) and a row of the button's list of choices. The stick as controls.dpad_stick_title says it.
@@ -1873,6 +2014,7 @@ ja = スティック切替
 it = Levetta sì/no
 vi = Bật/tắt cần
 ko = 스틱 켜기/끄기
+ru = Стик вкл/выкл
 
 [controls.stick_hold]
 note = A choice for a button on the Controls tab, beside controls.stick_toggle: while the button is held the d-pad is the game's left stick, and when it is let go it is the d-pad again (with D-pad as Stick on, the other way round). A value beside the button (358 units at most) and a row of the button's list of choices. es and pt-BR say it as controls.held_dpad does (Mantén: palanca, Segure: analógico), where the phrase did not fit.
@@ -1886,6 +2028,7 @@ ja = 押す間スティック
 it = Levetta se tenuto
 vi = Cần khi giữ
 ko = 누르는 동안 스틱
+ru = Удерж.: стик
 
 [controls.pick_gives]
 note = The foot of a button's list of choices on the Controls tab, under a rule, for the choice under the cursor: the first %s the handheld's button as printed (Y), the second the choice (Cross, Turbo B, Nothing). One line, the panel's width (about 760 units).
@@ -1899,6 +2042,7 @@ ja = %s で %s。
 it = %s dà %s.
 vi = %s cho %s.
 ko = %s → %s
+ru = %s даёт %s.
 
 [controls.pick_swap]
 note = The foot's first line on a choice another button already gives (issue #305): A takes it with a swap, and the other button (the first %s, as printed) takes what this one gave (the second %s). "A:" is the button as printed. One line, about 760 units.
@@ -1912,6 +2056,7 @@ ja = A：%s は %s に。
 it = A: %s prende %s.
 vi = A: %s nhận %s.
 ko = A: %s → %s로 변경
+ru = A: %s получает %s.
 
 [controls.pick_both]
 note = The foot's second line on such a choice: Y gives it to both buttons. The first %s this button (Y), the second the other one or ones (B, or B/X, a pair written as the Controls pages write one), the third the choice (Cross). "Y:" is the button as printed. One line, about 760 units.
@@ -1925,6 +2070,7 @@ ja = Y：%s と %s で %s。
 it = Y: %s e %s danno %s.
 vi = Y: %s và %s cùng cho %s.
 ko = Y: %s·%s → %s
+ru = Y: %s и %s дают %s.
 
 [controls.key_swap]
 note = The keys at the foot of a button's list, on a choice another button gives: A's word, the choice taken with a swap. One short word beside A's glyph.
@@ -1938,6 +2084,7 @@ ja = 入れ替え
 it = Scambia
 vi = Đổi
 ko = 교환
+ru = Обмен
 
 [controls.key_both]
 note = Beside controls.key_swap: Y's word, the choice given to both buttons. One short word beside Y's glyph.
@@ -1951,6 +2098,7 @@ ja = 両方
 it = Entrambi
 vi = Cả hai
 ko = 둘 다
+ru = Обоим
 
 [controls.key_take]
 note = The keys at the foot of a button's list, on any other choice: A's word, the choice taken. One short word beside A's glyph.
@@ -1964,6 +2112,7 @@ ja = 選ぶ
 it = Scegli
 vi = Nhận
 ko = 지정
+ru = Взять
 
 [controls.dpad_stick_title]
 note = The Controls tab's row: the d-pad turned into the game's left stick, On or Off (menu.on_title, menu.off_title), for this game (the N64, the Dreamcast, the PlayStation, the PSP); the handheld beside it lights the d-pad. controls.dpad_stick as a row's name, in Title Case where English writes one. A row's label in the 580-unit column: with its value and the 36-unit gap it has 575, so beside a long Off the phrase does not fit (es "Cruceta como palanca" 537 units beside "Desactivado" 298; pt-BR, fr and it the same) and the row says the stick as popup.stick's short form does (es Palanca, pt-BR Analógico, it Levetta; ja 十字 for 十字キー). fr has no short form there (popup.stick's Stick analogique is 401 units), so its row says Mode stick (256 beside Désactivé's 236). review: es, pt-BR and it name the stick alone; the whole phrase needs a shorter Off for this row, or the label on two lines.
@@ -1977,6 +2126,7 @@ ja = 十字でスティック
 it = Levetta
 vi = D-pad thành cần
 ko = 방향 패드를 스틱으로
+ru = Крестовина: стик
 
 [controls.face_buttons]
 note = The Controls tab's row on a system whose face buttons carry letters (the Dreamcast, the Saturn, the Neo Geo Pocket): sets the handheld's four face buttons, A, B, X and Y, at once, By Letter or By Place; the handheld beside it lights the four. A row's label in the 580-unit column beside its value: where the language's words for face buttons do not fit beside By Place (es "Botones frontales" 416 units beside "Por posición" 291, of 539), the four as printed on the handheld, never translated, joined by the slash pairs are (L1/R1): A/B/X/Y.
@@ -1990,6 +2140,7 @@ ja = ABXY ボタン
 it = A/B/X/Y
 vi = Nút chính
 ko = 전면 버튼
+ru = A/B/X/Y
 
 [controls.by_letter]
 note = Face Buttons' value: each button of the handheld gives the game's button with its letter (A gives A). The value column beside Face Buttons.
@@ -2003,6 +2154,7 @@ ja = 文字どおり
 it = Per lettera
 vi = Theo chữ
 ko = 문자 기준
+ru = По буквам
 
 [controls.by_place]
 note = Face Buttons' value: each button of the handheld gives the game's button in its place on the original pad. The value column beside Face Buttons.
@@ -2016,6 +2168,7 @@ ja = 位置どおり
 it = Per posizione
 vi = Theo vị trí
 ko = 위치 기준
+ru = По месту
 
 [controls.faces_mixed]
 note = Face Buttons' value when the four are neither By Letter nor By Place (one was changed on its own). The value column beside Face Buttons.
@@ -2029,6 +2182,7 @@ ja = 混在
 it = Misto
 vi = Hỗn hợp
 ko = 혼합
+ru = Смешанно
 
 [controls.default]
 note = In a button's list of choices, at the right of the choice it gives when nothing is changed (the system's, or ZyperOS's for every game), while another choice is on. Lowercase where the language writes a status so. The value column beside a choice, whose name can be long (an NES's "Turbo A", an Atari 2600's "Interruptor der. A"): the shortest natural word.
@@ -2042,6 +2196,7 @@ ja = 既定
 it = Predefinito
 vi = Mặc định
 ko = 기본값
+ru = По умолчанию
 
 [controls.no_button_now]
 note = A quiet row under a button of the Controls tab whose change left one of the game's buttons on no button of the handheld: %s is that game button as its core names it (×, Start, C, Interruptor der. A). Wrapped to the 580-unit column a line a row, as gamemenu.own_buttons is: keep it to two lines.
@@ -2055,6 +2210,7 @@ ja = %s のボタンがありません
 it = %s resta senza pulsante
 vi = %s hiện không có nút
 ko = %s에 지정된 버튼 없음
+ru = %s теперь без кнопки
 
 [controls.select_c_buttons]
 note = The Controls tab's SELECT row on a Nintendo 64 game, which cannot change: SELECT is the N64's C buttons (held, with A, B, X, Y). The N64's own name for them, as the C buttons page says it, written whole. The value column beside SELECT, in the 580-unit column.
@@ -2068,6 +2224,7 @@ ja = C ボタン
 it = Pulsanti C
 vi = Nút C
 ko = C 버튼
+ru = Кнопки C
 
 [controls.held_dpad]
 note = The Controls tab's SELECT row on a Dreamcast game with D-pad as Stick on: SELECT is held for the Dreamcast's own d-pad. The value column beside SELECT (181 units of the 575), so 358 at most: the d-pad by its short word where controls.key.dpad's does not fit after the verb (es cruz for Cruceta, pt-BR D-pad for Direcional).
@@ -2081,6 +2238,7 @@ ja = 長押し：十字
 it = Tieni: croce
 vi = Giữ: D-pad
 ko = 누른 동안 방향키
+ru = Удерж.: крест
 
 [controls.pick_heading]
 note = The heading of a button's list of choices, opened with A on its row of the Controls tab: the button as printed (Y), then the system's name (PlayStation). Title size, over a 860-unit panel.
@@ -2094,3 +2252,4 @@ ja = %s：%s
 it = %s: %s
 vi = %s: %s
 ko = %s: %s
+ru = %s: %s

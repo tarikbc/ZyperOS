@@ -87,9 +87,9 @@ OUT_WEB = os.path.join(ROOT, "res", "web", "i18n")
 # My five (2026-11-07, the languages lab): the most
 # spoken languages ZyperOS can draw, in the order of how many speak them; and
 # the three I added the same day, German, Japanese and Italian, after them
-# in the same order; then Vietnamese and Korean (2026-12-12), after them
-# all. Chinese, Japanese, Vietnamese and Korean have no plural: their counts
-# are one form.
+# in the same order; then Vietnamese and Korean (2026-12-12), then Russian
+# (2026-12-21), after them all. Chinese, Japanese, Vietnamese and Korean have
+# no plural: their counts are one form.
 LANGS = [
     ("en", "English", "LANG_EN", "n1"),
     ("zh-Hans", "简体中文", "LANG_ZH_HANS", "none"),
@@ -101,6 +101,7 @@ LANGS = [
     ("it", "Italiano", "LANG_IT", "n1"),
     ("vi", "Tiếng Việt", "LANG_VI", "none"),
     ("ko", "한국어", "LANG_KO", "none"),
+    ("ru", "Русский", "LANG_RU", "n1"),
 ]
 CODES = [l[0] for l in LANGS]
 RULE = {l[0]: l[3] for l in LANGS}
@@ -531,10 +532,12 @@ def font_chars(path):
 
 
 # Which fonts draw which language: Lexend everything but Chinese and
-# Japanese, which are drawn in design/tools/cjkfont.py's cuts of Noto Sans SC and
-# Noto Sans JP (the two write some of the same characters differently)
+# Japanese, which are drawn in design/tools/cjkfont.py's cuts of Noto Sans SC
+# and Noto Sans JP (the two write some of the same characters differently),
+# Korean (Noto Sans KR, design/tools/korean-font.py) and Russian (Inter, which
+# has the Cyrillic Lexend lacks: tools/russian-font.py)
 FONTS = {"zh-Hans": ("zh-menu.otf", "zh-title.otf"), "ja": ("ja-menu.otf", "ja-title.otf"),
-         "ko": ("ko-menu.ttf", "ko-title.ttf")}
+         "ko": ("ko-menu.ttf", "ko-title.ttf"), "ru": ("ru-menu.ttf", "ru-title.ttf")}
 LATIN_FONTS = ("menu.ttf", "title.ttf")
 
 
@@ -561,7 +564,8 @@ def check_glyphs(strs, errors):
             if missing:
                 errors.append("design/fonts/%s lacks %s for %s%s" % (
                     name, " ".join("U+%04X %s" % (ord(c), c) for c in missing[:12]), code,
-                    "; run python3 design/tools/cjkfont.py" if code in FONTS else ""))
+                    "; run python3 design/tools/cjkfont.py" if code in ("zh-Hans", "ja") else
+                    "; run python3 tools/russian-font.py SRC" if code == "ru" else ""))
 
 
 def check_uses(strs, errors):

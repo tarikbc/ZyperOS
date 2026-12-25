@@ -15,6 +15,7 @@ ja = 検索中
 it = Ricerca in corso
 vi = Đang tìm
 ko = 검색 중
+ru = Поиск
 
 [ss.where_by_name]
 note = The Box Art row's value: the checksum answer was the wrong game, so it asks by the file's name
@@ -28,6 +29,7 @@ ja = 名前で検索中
 it = Ricerca per nome
 vi = Đang hỏi theo tên
 ko = 이름으로 검색 중
+ru = Запрос по имени
 
 [ss.where_cover]
 note = The Box Art row's value while the cover downloads
@@ -41,6 +43,7 @@ ja = 画像を取得中
 it = Download copertina
 vi = Đang tải ảnh bìa
 ko = 표지 받는 중
+ru = Загрузка обложки
 
 [ss.where_snap]
 note = The Box Art row's value while the video snap (a short clip of the game) downloads
@@ -54,6 +57,7 @@ ja = 動画を取得中
 it = Download anteprima video
 vi = Đang tải video xem trước
 ko = 미리보기 영상 받는 중
+ru = Загрузка видео
 
 [ss.sign_in_no_key]
 note = Sign-in refused before asking: this build was made without ScreenScraper's developer key
@@ -67,6 +71,7 @@ ja = ScreenScraper のキーがないビルドです
 it = questa versione non ha la chiave di ScreenScraper
 vi = bản dựng này không có khóa ScreenScraper
 ko = 이 빌드에는 ScreenScraper 키가 없습니다
+ru = в этой сборке нет ключа ScreenScraper
 
 [ss.sign_in_need_both]
 en = user and password are both needed
@@ -79,6 +84,7 @@ ja = ユーザー名とパスワードが必要です
 it = servono utente e password
 vi = cần cả tên người dùng và mật khẩu
 ko = 사용자 이름과 비밀번호를 모두 입력하세요
+ru = нужны и имя пользователя, и пароль
 
 [ss.sign_in_too_long]
 en = that user or password is too long
@@ -91,6 +97,7 @@ ja = ユーザー名かパスワードが長すぎます
 it = utente o password troppo lunghi
 vi = tên người dùng hoặc mật khẩu quá dài
 ko = 사용자 이름 또는 비밀번호가 너무 깁니다
+ru = имя или пароль слишком длинные
 
 [ss.sign_in_no_network]
 en = not on a network
@@ -103,6 +110,7 @@ ja = ネットワーク未接続
 it = nessuna rete
 vi = chưa kết nối mạng
 ko = 네트워크에 연결되지 않음
+ru = нет подключения к сети
 
 [ss.sign_in_failed]
 note = A wrong password and a site that is down look the same from here, so it says both
@@ -116,6 +124,7 @@ ja = サインインできません - アカウントを確認するか、後で
 it = accesso non riuscito - controlla l'account o riprova più tardi
 vi = không đăng nhập được - hãy kiểm tra tài khoản, hoặc thử lại sau
 ko = 로그인 실패·계정을 확인하거나 나중에 시도하세요
+ru = не удалось войти — проверьте аккаунт или попробуйте позже
 
 [ss.sign_in_unknown]
 en = that account was not recognized
@@ -128,6 +137,7 @@ ja = アカウントを認識できませんでした
 it = account non riconosciuto
 vi = không nhận ra tài khoản đó
 ko = 계정을 인식하지 못했습니다
+ru = аккаунт не распознан
 
 [ss.sign_in_not_saved]
 en = signed in, but the account could not be saved
@@ -140,3 +150,4 @@ ja = サインインしましたが、保存できませんでした
 it = accesso eseguito, ma impossibile salvare l'account
 vi = đã đăng nhập, nhưng không lưu được tài khoản
 ko = 로그인했지만 계정 정보를 저장하지 못했습니다
+ru = вход выполнен, но аккаунт не удалось сохранить

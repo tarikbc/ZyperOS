@@ -19,6 +19,7 @@ ja = スティック
 it = Stick
 vi = Cần analog
 ko = 스틱
+ru = Стики
 
 [sticks.lstick_row]
 note = A row of a game's Controls tab, right under Applies To, On or Off (menu.on_title, menu.off_title) for this game or every game of its system: in a game of a system whose controllers had a d-pad and no stick (NES, Game Boy, PICO-8), the handheld's left stick moves as the d-pad too. Only on a handheld with a left stick (the R36S, the Smart Pro). A row's label in the Controls tab's 580-unit column: with its value and the 36-unit gap it has 575, so beside a long Off the whole phrase does not fit (es "Stick como cruceta" 456 units beside "Desactivado" 298; pt-BR, fr, de, ja and it the same). The row is the other way round from controls.dpad_stick_title, and says it as that row does: es, pt-BR and it name the d-pad alone (Cruceta, Direcional, Croce), as Palanca, Analógico and Levetta name the stick; fr Mode croix, as Mode stick; de Stick als Kreuz and ja スティックで十字, Kreuz als Stick and 十字でスティック turned round. A game of such a system has no D-pad as Stick row, so the two never share a tab. Title Case in English.
@@ -32,6 +33,7 @@ ja = スティックで十字
 it = Croce
 vi = Cần trái làm D-pad
 ko = 왼쪽 스틱 방향키
+ru = Стик: крест
 
 [sticks.calibrated]
 note = The Sticks row's value once the sticks are calibrated (else controls.default, Default); and Try It's Y hint back to the calibration from sticks.key_before. Begins with a capital, as every value does; the plural where the language agrees it with the sticks.
@@ -45,6 +47,7 @@ ja = 調整済み
 it = Calibrati
 vi = Đã chỉnh
 ko = 보정됨
+ru = Откалибровано
 
 [sticks.heading]
 note = The calibration panel's heading: what it does. Title Case in English, sentence case where the language writes headings so.
@@ -58,6 +61,7 @@ ja = スティックの調整
 it = Calibra stick
 vi = Hiệu chỉnh cần analog
 ko = 스틱 보정
+ru = Калибровка стиков
 
 [sticks.rest]
 note = The calibration's first line, before anything is measured: both sticks must rest untouched for a moment (their middle). The panel's first line, in meta, centred over the handheld and the circle; also the tutorial step's line. One line in the panel's 864 units.
@@ -71,6 +75,7 @@ ja = 両方のスティックから指を離してください。
 it = Rilascia entrambi gli stick.
 vi = Hãy thả cả hai cần ra.
 ko = 양쪽 스틱에서 손을 떼세요.
+ru = Отпустите оба стика.
 
 [sticks.rest_note]
 note = Under sticks.rest, the quieter second line: the sticks are read while they rest, a ring filling round the circle.
@@ -84,6 +89,7 @@ ja = 少しそのままお待ちください。
 it = Resta fermo un momento.
 vi = Giữ yên một lát.
 ko = 잠시 그대로 두세요.
+ru = Замрите на мгновение.
 
 [sticks.spin_left]
 note = The calibration's line for the left stick: push it to its edge and turn it round, so every way's furthest point is recorded. One line in the panel's 864 units.
@@ -97,6 +103,7 @@ ja = 左スティックを端まで倒して一周回してください。
 it = Ruota lo stick sinistro lungo tutto il bordo.
 vi = Xoay cần trái hết một vòng.
 ko = 왼쪽 스틱을 끝까지 둥글게 돌리세요.
+ru = Покрутите левый стик по кругу до упора.
 
 [sticks.spin_right]
 note = As sticks.spin_left, the right stick, after the left.
@@ -110,6 +117,7 @@ ja = 右スティックを端まで倒して一周回してください。
 it = Ruota lo stick destro lungo tutto il bordo.
 vi = Xoay cần phải hết một vòng.
 ko = 오른쪽 스틱을 끝까지 둥글게 돌리세요.
+ru = Покрутите правый стик по кругу до упора.
 
 [sticks.spin_note]
 note = Under sticks.spin_left and sticks.spin_right: how much spinning it takes (each way counts once reached twice).
@@ -123,6 +131,7 @@ ja = ゆっくり 2、3 周。
 it = Due o tre giri lenti.
 vi = Hai hoặc ba vòng chậm.
 ko = 천천히 두세 바퀴 돌리세요.
+ru = Два-три медленных оборота.
 
 [sticks.hold]
 note = Every one of the eight ways has counted: a ring fills for a second while the outline holds still, then the stick is done by itself.
@@ -136,6 +145,7 @@ ja = すべての方向に届きました。
 it = Tutte le direzioni raggiunte.
 vi = Đã đủ mọi hướng.
 ko = 모든 방향 확인됨.
+ru = Все направления достигнуты.
 
 [sticks.hold_next]
 note = Under sticks.hold for the left stick: when its ring is full the right stick is asked for.
@@ -149,6 +159,7 @@ ja = 次は右スティックです。
 it = Ora tocca allo stick destro.
 vi = Tiếp theo là cần phải.
 ko = 다음은 오른쪽 스틱입니다.
+ru = Теперь правый стик.
 
 [sticks.hold_save]
 note = Under sticks.hold for the right stick: when its ring is full the calibration is saved by itself.
@@ -162,6 +173,7 @@ ja = まもなく保存します。
 it = Salvataggio tra un momento.
 vi = Sắp lưu.
 ko = 곧 저장합니다.
+ru = Сохранение через мгновение.
 
 [sticks.reset]
 note = X's hint on the calibration panel while a calibration is kept, and the right answer of Reset's question (in the warning color): the sticks back as the handheld came, the calibration deleted. As Reset Buttons' "Reset" (gamemenu.reset_buttons), never the game's restart.
@@ -175,6 +187,7 @@ ja = リセット
 it = Ripristina
 vi = Đặt lại
 ko = 초기화
+ru = Сбросить
 
 [sticks.reset_heading]
 note = Reset's question's heading, the action, as gamemenu.reset_buttons names its own.
@@ -188,6 +201,7 @@ ja = スティックをリセット
 it = Ripristina stick
 vi = Đặt lại cần analog
 ko = 스틱 초기화
+ru = Сброс стиков
 
 [sticks.reset_ask]
 note = Reset's question: the sticks back to the scale the handheld came with (its device tree's), the calibration deleted. sticks.reset_lost follows it, joined.
@@ -201,6 +215,7 @@ ja = スティックを最初の状態に戻しますか？
 it = Riportare gli stick come all'inizio?
 vi = Đưa cần analog về như lúc mới?
 ko = 스틱을 출고 설정으로 돌릴까요?
+ru = Вернуть стики как было?
 
 [sticks.reset_lost]
 note = After sticks.reset_ask: what is lost. A calibration once gone takes a new one.
@@ -214,6 +229,7 @@ ja = 調整した内容は消えます。
 it = La tua calibrazione verrà cancellata.
 vi = Hiệu chỉnh của bạn sẽ mất.
 ko = 보정값이 지워집니다.
+ru = Ваша калибровка пропадёт.
 
 [sticks.try_heading]
 note = The panel after a calibration is saved, where the sticks are tried in a stand-in game: Zyper, a dog, walks under 90% of a push and runs past it; up and down he looks, jumps and lies down. Title Case in English.
@@ -227,6 +243,7 @@ ja = 試してみる
 it = Prova
 vi = Thử ngay
 ko = 테스트
+ru = Проверка
 
 [sticks.try_calibrated]
 note = Try It's line over the push's share, with the calibration on: Zyper runs past %d%% of a full push (90). In meta, beside the circle; one line of about 540 units.
@@ -240,6 +257,7 @@ ja = 調整済み：%d%% を超えると走ります。
 it = Calibrati: corre oltre il %d%%.
 vi = Đã hiệu chỉnh: chạy khi quá %d%%.
 ko = 보정 후: %d%% 이상에서 달리기.
+ru = Откалибровано: бег после %d%%.
 
 [sticks.try_before]
 note = As sticks.try_calibrated, with Y's gains of before the calibration on, to feel the difference.
@@ -253,6 +271,7 @@ ja = 調整前：%d%% を超えると走ります。
 it = Prima: corre oltre il %d%%.
 vi = Trước đây: chạy khi quá %d%%.
 ko = 보정 전: %d%% 이상에서 달리기.
+ru = До: бег после %d%%.
 
 [sticks.still]
 note = What Zyper, Try It's dog, does at the stick's push: standing (under 12% of a push). A value beside the circle, begun with a capital. The eight of these words (sticks.still, walk, run, look_up, look_down, jump, lie_down, crawl) each say one thing he does, in the same form.
@@ -266,6 +285,7 @@ ja = 停止
 it = Fermo
 vi = Đứng yên
 ko = 멈춤
+ru = Стоять
 
 [sticks.walk]
 note = As sticks.still: walking (a push left or right under 90%).
@@ -279,6 +299,7 @@ ja = 歩く
 it = Cammina
 vi = Đi bộ
 ko = 걷기
+ru = Идти
 
 [sticks.run]
 note = As sticks.still: running (a push left or right past 90%), in accent-ink.
@@ -292,6 +313,7 @@ ja = 走る
 it = Corre
 vi = Chạy
 ko = 달리기
+ru = Бежать
 
 [sticks.look_up]
 note = As sticks.still: his head turned up, his legs still (a push up under 90%). Title Case in English.
@@ -305,6 +327,7 @@ ja = 上を見る
 it = Guarda su
 vi = Nhìn lên
 ko = 위 보기
+ru = Смотреть вверх
 
 [sticks.look_down]
 note = As sticks.look_up: his head turned down (a push down under 90%).
@@ -318,6 +341,7 @@ ja = 下を見る
 it = Guarda giù
 vi = Nhìn xuống
 ko = 아래 보기
+ru = Смотреть вниз
 
 [sticks.jump]
 note = As sticks.still: jumping (a push up past 90%), in accent-ink.
@@ -331,6 +355,7 @@ ja = 跳ぶ
 it = Salta
 vi = Nhảy
 ko = 점프
+ru = Прыгать
 
 [sticks.lie_down]
 note = As sticks.still: lying down on the ground (a push down past 90%), in accent-ink. Title Case in English.
@@ -344,6 +369,7 @@ ja = 伏せる
 it = Si sdraia
 vi = Nằm xuống
 ko = 눕기
+ru = Лечь
 
 [sticks.crawl]
 note = As sticks.lie_down: crawling on his belly, his legs paddling (a push down past 90% with a left or right share), in accent-ink.
@@ -357,6 +383,7 @@ ja = 這う
 it = Striscia
 vi = Bò
 ko = 아주 느리게
+ru = Ползти
 
 [sticks.left_pct]
 note = Try It's big number: the push's way and its share of a full push, %d its percent (100 is the end). In the title size, beside the stick's glyph (L3 or R3).
@@ -370,6 +397,7 @@ ja = 左 %d%%
 it = Sinistra %d%%
 vi = Trái %d%%
 ko = 왼쪽 %d%%
+ru = Влево %d%%
 
 [sticks.right_pct]
 note = As sticks.left_pct, pushed right.
@@ -383,6 +411,7 @@ ja = 右 %d%%
 it = Destra %d%%
 vi = Phải %d%%
 ko = 오른쪽 %d%%
+ru = Вправо %d%%
 
 [sticks.up_pct]
 note = As sticks.left_pct, pushed up.
@@ -396,6 +425,7 @@ ja = 上 %d%%
 it = Su %d%%
 vi = Lên %d%%
 ko = 위 %d%%
+ru = Вверх %d%%
 
 [sticks.down_pct]
 note = As sticks.left_pct, pushed down.
@@ -409,6 +439,7 @@ ja = 下 %d%%
 it = Giù %d%%
 vi = Xuống %d%%
 ko = 아래 %d%%
+ru = Вниз %d%%
 
 [sticks.key_done]
 note = Try It's A hint: leave, the calibration kept. The glossary's Done.
@@ -422,6 +453,7 @@ ja = 完了
 it = Fatto
 vi = Xong
 ko = 완료
+ru = Готово
 
 [sticks.key_before]
 note = Try It's Y hint: the gains of before the calibration on, to feel the difference (Y again: sticks.calibrated).
@@ -435,6 +467,7 @@ ja = 調整前
 it = Prima
 vi = Trước đây
 ko = 보정 전
+ru = До
 
 [sticks.key_skip]
 note = The calibration's Y hint (the measure's foot, and the tutorial's foot beside START's Skip), from a stick's spin on: give up the stick being measured, for a stick that is broken; it keeps what it had, its calibration or Default, and the other stick's measure goes on. One stick, so the word names the stick (the tutorial's two sticks, as sticks.row). Short, a hint's capitals as the tiles' hints have them (Title Case in English).
@@ -448,3 +481,4 @@ ja = スティックをスキップ
 it = Salta stick
 vi = Bỏ qua cần
 ko = 스틱 건너뛰기
+ru = Пропустить стик

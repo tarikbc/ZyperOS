@@ -1,0 +1,12 @@
+{
+ "Every check of ZyperOS, and what it holds. Run one with make and its name.": "Все проверки ZyperOS и что держит каждая. Запуск: make и имя проверки.",
+ "Every check of ZyperOS, and what it holds. Run one with <code class=\"nb\">make</code> and its name. This table is made from the checks' own files each time the website is built, so the newest checks can be a few merges away.": "Все проверки ZyperOS и что держит каждая. Запустите проверку с помощью <code class=\"nb\">make</code> и её имени. Эта таблица собирается из файлов самих проверок при каждой сборке сайта, поэтому новейшие проверки могут отставать на несколько слияний.",
+ "How to use it": "Как использовать",
+ "All of them": "Все",
+ "Type a word in the field to find the checks that read what you changed: a file's name, a screen, a handheld.": "Введите слово в поле, чтобы найти проверки, которые считывают то, что вы изменили: имя файла, экран, консоль.",
+ "Terminal": "Терминал",
+ "Before a pull request, run <code class=\"nb\">make preflight</code>. <a href=\"/docs/contributing/pull-requests/\">Contributing to ZyperOS</a> says what else a pull request needs.": "Перед отправкой запроса на слияние запустите <code class=\"nb\">make preflight</code>. <a href=\"/docs/contributing/pull-requests/\">Вклад в ZyperOS</a> указывает, что ещё нужно для запроса на слияние.",
+ "Filter the checks": "Фильтрация проверок",
+ "Check": "Проверьте",
+ "What it holds": "Что он содержит"
+}

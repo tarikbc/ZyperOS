@@ -70,7 +70,8 @@ static const float font_mul[UI_F_COUNT] = {
  * would cost those frames. `fonts` is the set the language that is on draws
  * in (ui_fonts_for); the button letters and the cards the launcher draws are
  * marks and stay Lexend's. */
-enum { SET_LATIN, SET_SC, SET_JP, SET_KR, SETS };
+enum { SET_LATIN, SET_SC, SET_JP, SET_KR, SET_RU, SETS };
+_Static_assert(SETS == UI_FONT_SETS, "ui.h's count of the font sets");
 static TTF_Font *font_sets[SETS][UI_F_COUNT];
 static TTF_Font *const *const fonts_latin = font_sets[SET_LATIN];
 static TTF_Font **fonts = font_sets[SET_LATIN];
@@ -368,7 +369,8 @@ static bool title_cut(const char *path)
 	const char *slash = strrchr(path, '/'), *name = slash ? slash + 1 : path;
 
 	return !strcmp(name, DS_FONT_SEMIBOLD) || !strcmp(name, DS_FONT_CJK_TITLE) ||
-	       !strcmp(name, DS_FONT_JA_TITLE) || !strcmp(name, DS_FONT_KO_TITLE);
+	       !strcmp(name, DS_FONT_JA_TITLE) || !strcmp(name, DS_FONT_KO_TITLE) ||
+	       !strcmp(name, DS_FONT_RU_TITLE);
 }
 
 TTF_Font *ui_face_open(const char *path, int pt)
@@ -479,11 +481,13 @@ static const char *const SET_FILES[SETS][2] = {
 	[SET_SC]    = { DS_FONT_CJK, DS_FONT_CJK_TITLE },
 	[SET_JP]    = { DS_FONT_JA, DS_FONT_JA_TITLE },
 	[SET_KR]    = { DS_FONT_KO, DS_FONT_KO_TITLE },
+	[SET_RU]    = { DS_FONT_RU, DS_FONT_RU_TITLE },
 };
 
 static int set_of(lang l)
 {
-	return l == LANG_ZH_HANS ? SET_SC : l == LANG_JA ? SET_JP : l == LANG_KO ? SET_KR : SET_LATIN;
+	return l == LANG_ZH_HANS ? SET_SC : l == LANG_JA ? SET_JP : l == LANG_KO ? SET_KR :
+	       l == LANG_RU ? SET_RU : SET_LATIN;
 }
 
 static void set_path(int set, bool title, char *out, size_t n)
@@ -787,7 +791,25 @@ static bool has_cjk(const char *s)
 	return false;
 }
 
-/* Whether face f has every Chinese or Japanese character of s */
+/* Whether s has a Cyrillic letter (U+0400..U+04FF, two bytes): drawn in the
+ * Russian set (Inter), Lexend having no Cyrillic */
+static bool has_cyrillic(const char *s)
+{
+	const unsigned char *u = (const unsigned char *)s;
+
+	for (; *u; u++)
+		if (*u >= 0xD0 && *u <= 0xD3 && (u[1] & 0xC0) == 0x80) return true;
+	return false;
+}
+
+/* Whether s has a character Lexend lacks and a face of another set has:
+ * Chinese, Japanese or Korean, or a Cyrillic letter */
+static bool needs_other(const char *s)
+{
+	return has_cjk(s) || has_cyrillic(s);
+}
+
+/* Whether face f has every Chinese, Japanese or Cyrillic character of s */
 static bool covers(TTF_Font *f, const char *s)
 {
 	const unsigned char *u = (const unsigned char *)s;
@@ -795,10 +817,19 @@ static bool covers(TTF_Font *f, const char *s)
 	for (; *u; u++) {
 		unsigned c;
 
+		/* Cyrillic is two bytes (U+0400..U+04FF); Lexend has none */
+		if (*u >= 0xC0 && *u <= 0xDF && u[1] && (u[1] & 0xC0) == 0x80) {
+			c = (*u & 0x1Fu) << 6 | (u[1] & 0x3Fu);
+			if (c >= 0x0400 && c <= 0x052F && !TTF_GlyphIsProvided32(f, c))
+				return false;
+			u += 1;
+			continue;
+		}
 		if (*u < 0xE1 || *u > 0xEF || !u[1] || !u[2] || (u[1] & 0xC0) != 0x80 || (u[2] & 0xC0) != 0x80) continue;
 		c = (*u & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
 		/* A shape (padglyph.h) is drawn, and no face is asked for it */
-		if ((hangul_cp(c) || c >= 0x2E80) && !(c >= 0xE000 && c <= 0xF8FF) && !TTF_GlyphIsProvided32(f, c))
+		if ((hangul_cp(c) || c >= 0x2E80 || (c >= 0x0400 && c <= 0x052F)) &&
+		    !(c >= 0xE000 && c <= 0xF8FF) && !TTF_GlyphIsProvided32(f, c))
 			return false;
 		u += 2;
 	}
@@ -837,6 +868,7 @@ static void script_order(int order[SETS], int active, const char *s)
 	order[1] = jp ? SET_JP : SET_SC;
 	order[2] = jp ? SET_SC : SET_JP;
 	order[3] = active != SET_KR && has_hangul(s) ? SET_KR : SET_LATIN;
+	order[4] = active != SET_RU && has_cyrillic(s) ? SET_RU : SET_LATIN;
 }
 
 /* The script faces face_for found for faces of no role, by
@@ -891,7 +923,7 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
 	int role = -1, order[SETS], pt = 0;
 	bool title = false;
 
-	if (!has_cjk(s) || covers(f, s)) return f;
+	if (!needs_other(s) || covers(f, s)) return f;
 	for (int k = 0; k < SETS && role < 0; k++)
 		for (int i = 0; i < UI_F_COUNT; i++)
 			if (f == font_sets[k][i]) { role = i; break; }
@@ -1235,8 +1267,8 @@ static SDL_Surface *hand_render(int h, const char *s, SDL_Color col)
 }
 
 /* The runs of a line, for a check: each run's face, 0 the hand, 1 Lexend,
- * 2 Chinese, 3 Japanese, 4 a shape no face has (padglyph.h), 5 Korean;
- * how many */
+ * 2 Chinese, 3 Japanese, 4 a shape no face has (padglyph.h), 5 Korean,
+ * 6 Russian; how many */
 typedef struct { int h, n, max, *faces; } hand_count;
 
 static void hand_count_run(void *ctx, TTF_Font *f, const char *run)
@@ -1247,7 +1279,8 @@ static void hand_count_run(void *ctx, TTF_Font *f, const char *run)
 	if (c->n < c->max)
 		c->faces[c->n] = !f ? 4 : f == hands[c->h].f ? 0 : f == hands[c->h].lex ? 1 :
 		                 f == hands[c->h].cjk[SET_SC] ? 2 :
-		                 f == hands[c->h].cjk[SET_KR] ? 5 : 3;
+		                 f == hands[c->h].cjk[SET_KR] ? 5 :
+		                 f == hands[c->h].cjk[SET_RU] ? 6 : 3;
 	c->n++;
 }
 
@@ -4138,7 +4171,7 @@ static TTF_Font *card_face_for(card_faces *k, int lang_set, TTF_Font *f,
 {
 	int order[SETS];
 
-	if (!has_cjk(s) || covers(f, s)) return f;
+	if (!needs_other(s) || covers(f, s)) return f;
 	script_order(order, lang_set, s);
 	for (int n = 0; n < SETS; n++) {
 		TTF_Font *g;
@@ -4376,7 +4409,7 @@ static TTF_Font *name_face_for(card_faces *k, int lang_set, int size, const char
 	TTF_Font *f = name_face(k, SET_LATIN, size);
 	int order[SETS];
 
-	if (!f || !has_cjk(s) || covers(f, s)) return f;
+	if (!f || !needs_other(s) || covers(f, s)) return f;
 	script_order(order, lang_set, s);
 	for (int n = 0; n < SETS; n++) {
 		TTF_Font *g;

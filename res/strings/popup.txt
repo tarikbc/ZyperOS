@@ -15,6 +15,7 @@ ja = 速度
 it = Velocità
 vi = Tốc độ
 ko = 속도
+ru = Скорость
 
 [popup.speed_half]
 note = Under popup.speed: a step between two whole speeds, %d its whole part: "1.5x". With the language's decimal mark.
@@ -28,6 +29,7 @@ ja = %d.5x
 it = %d,5x
 vi = %d,5x
 ko = %d.5배
+ru = %d,5x
 
 [popup.speed_whole]
 note = Under popup.speed: a whole speed, %d of it: "2x", and "1x" at the normal speed.
@@ -41,6 +43,7 @@ ja = %dx
 it = %dx
 vi = %dx
 ko = %d배
+ru = %dx
 
 [popup.speed_max]
 note = Under popup.speed, and the value of hotkeys.ff_speed: the speed past 3x, as fast as the handheld can run the game. One short word: the fastest speed.
@@ -54,6 +57,7 @@ ja = 最速
 it = Massima
 vi = Tối đa
 ko = 최대
+ru = Макс.
 
 [popup.saved]
 note = The pop-up after SELECT+R1 saved a state, first line; under it the slot (slots.slot, "Slot 2").
@@ -67,6 +71,7 @@ ja = セーブしました
 it = Salvato in
 vi = Đã lưu vào
 ko = 저장 완료
+ru = Сохранено в
 
 [popup.loaded]
 note = The pop-up after SELECT+L1 loaded a state, first line; under it the slot.
@@ -80,6 +85,7 @@ ja = ロードしました
 it = Caricato da
 vi = Đã tải từ
 ko = 불러오기 완료
+ru = Загружено из
 
 [popup.save_failed]
 note = The pop-up when SELECT+R1 could not save (the card is full, or the core refused), first line; under it the slot.
@@ -93,6 +99,7 @@ ja = セーブできませんでした
 it = Impossibile salvare in
 vi = Không lưu được vào
 ko = 저장 실패
+ru = Не удалось сохранить в
 
 [popup.load_failed]
 note = The pop-up when SELECT+L1 could not load the state (made by another version of the emulator), first line; under it the slot.
@@ -106,6 +113,7 @@ ja = ロードできませんでした
 it = Impossibile caricare
 vi = Không tải được
 ko = 불러오기 실패
+ru = Не удалось загрузить
 
 [popup.slot_empty]
 note = The pop-up when SELECT+L1 finds nothing saved in the quick slot, first line; under it the slot.
@@ -119,6 +127,7 @@ ja = セーブがありません
 it = Niente salvato in
 vi = Chưa lưu gì trong
 ko = 저장 내용 없음
+ru = Ничего не сохранено в
 
 [popup.no_states]
 note = The pop-up when SELECT+R1 or SELECT+L1 is pressed on a system with no save states (ScummVM, J2ME, TIC-80), first line; under it the system's name.
@@ -132,6 +141,7 @@ ja = ステートセーブはありません
 it = Nessuno stato salvato su
 vi = Không có điểm lưu trên
 ko = 상태 저장 미지원
+ru = Нет сохранений состояния в
 
 [popup.dslang_head]
 note = Over a Nintendo DS game as it starts, first line, when Game Language (sysmenu.dslang) changed since the game was left: its resume point was in the old language, so it starts from the beginning in the new one (src/dsresume.h). Under it popup.dslang_body. The term is the row's own name.
@@ -145,6 +155,7 @@ ja = ゲームの言語が変わりました
 it = Lingua del gioco cambiata
 vi = Đã đổi ngôn ngữ DS
 ko = 게임 언어 변경됨
+ru = Язык игры изменён
 
 [popup.dslang_body]
 note = Under popup.dslang_head: the game started from the beginning, not where it was left; its in-game saves are kept.
@@ -158,6 +169,7 @@ ja = 最初から始めました
 it = Ripartito dall'inizio
 vi = Đã chơi lại từ đầu
 ko = 처음부터 시작했습니다
+ru = Игра запущена с начала
 
 [popup.corestate_head]
 note = Over a game as it starts, first line, when its resume point was left by the system's other core (the Core row, sysmenu.core): that core's save state does not load on this one, so the game starts from the beginning (src/corestate.h). Under it popup.corestate_body. The term is the row's own name.
@@ -171,6 +183,7 @@ ja = コアが変わりました
 it = Core cambiato
 vi = Đã đổi lõi
 ko = 코어 변경됨
+ru = Ядро изменено
 
 [popup.corestate_body]
 note = Under popup.corestate_head: the game started from the beginning, not where it was left; its in-game saves are kept.
@@ -184,6 +197,7 @@ ja = 最初から始めました
 it = Ripartito dall'inizio
 vi = Đã chơi lại từ đầu
 ko = 처음부터 시작했습니다
+ru = Игра запущена с начала
 
 [popup.bios_head]
 note = Over a Nintendo DS or Game Boy Advance game as it starts, first line, when its resume point was made with other BIOS files than this handheld's Bios folder has (DS BIOS dumps or none; the GBA's official BIOS, gba_bios.bin, taken out since): the core cannot go on from it, so the game starts from its own in-game save (src/dsbios.h, src/gbabios.h). Under it popup.bios_body. When the device that made it is known, popup.bios_head_from says it instead.
@@ -197,6 +211,7 @@ ja = 別の BIOS で作った続きです
 it = Ripresa fatta con un altro BIOS
 vi = Điểm tiếp tục từ BIOS khác
 ko = 다른 BIOS로 만든 이어하기
+ru = Продолжение с другими файлами BIOS
 
 [popup.bios_head_from]
 note = As popup.bios_head, when the resume point came from another device through Sync: %s is that device's name ("R36S 1A2B"), which can be long. Keep the words around it short.
@@ -210,6 +225,7 @@ ja = %s で別の BIOS で作成
 it = Fatto su %s con altro BIOS
 vi = Làm trên %s với BIOS khác
 ko = %s에서 다른 BIOS로 만듦
+ru = Создано на %s с другим BIOS
 
 [popup.bios_body]
 note = Under popup.bios_head or popup.bios_head_from: the game started from its own in-game save (its battery save), not from where it was left on the other device. Short: the large line.
@@ -223,6 +239,7 @@ ja = ゲームのセーブから始めました
 it = Partito dal salvataggio
 vi = Bắt đầu từ bản lưu game
 ko = 게임 저장 데이터로 시작했어요
+ru = Запуск из сохранения игры
 
 [popup.savechanged_head]
 note = Over a game as it starts, first line, when its in-game save (its battery save, the .srm file) is not the one its resume point was made with: a save put in over File Transfer or from a computer, or one from another emulator. The resume point would bring back the old save, so the game starts from the save on the card instead (src/resumesave.h). Under it popup.savechanged_body. Short.
@@ -236,6 +253,7 @@ ja = ゲームのセーブが変わりました
 it = Salvataggio cambiato
 vi = Bản lưu game đã đổi
 ko = 게임 저장 데이터 변경됨
+ru = Сохранение игры изменилось
 
 [popup.savechanged_body]
 note = Under popup.savechanged_head: the game started from its in-game save on the card, not from where it was left. Short: the large line.
@@ -249,6 +267,7 @@ ja = ゲームのセーブから始めました
 it = Partito dal salvataggio
 vi = Bắt đầu từ bản lưu game
 ko = 게임 저장 데이터로 시작했어요
+ru = Запуск из сохранения игры
 
 [popup.stick]
 note = The pop-up as R2 turns a PSP game's d-pad into its analog stick or back, first line: the PSP's analog stick. Under it popup.stick_on or popup.stick_off.
@@ -262,6 +281,7 @@ ja = アナログスティック
 it = Levetta analogica
 vi = Cần analog
 ko = 아날로그 스틱
+ru = Аналоговый стик
 
 [popup.stick_on]
 note = Under popup.stick: the d-pad now moves the analog stick.
@@ -275,6 +295,7 @@ ja = 十字キーで操作
 it = Sulla croce
 vi = Trên D-pad
 ko = 방향 패드로 조작
+ru = На крестовине
 
 [popup.stick_off]
 note = Under popup.stick: the d-pad is the d-pad again, and the analog stick is not used.
@@ -288,6 +309,7 @@ ja = オフ、十字キーに戻る
 it = No, croce normale
 vi = Tắt, D-pad là D-pad
 ko = 꺼짐·방향 패드 원래대로
+ru = Выкл: обычная крестовина
 
 [popup.disk_side]
 note = The pop-up as L1 turns a Famicom Disk System game's disk to its next side (the disk out of the drive), first line: what L1 does, as the Controls page's controls.disk_side names it. Under it popup.disk_which, or popup.disk_eject_first when the disk is in.
@@ -301,6 +323,7 @@ ja = ディスクの面
 it = Lato del disco
 vi = Mặt đĩa
 ko = 디스크 면
+ru = Сторона диска
 
 [popup.disk_in]
 note = The pop-up as R1 puts a Famicom Disk System game's disk into the drive, first line. Under it popup.disk_which, the side that went in.
@@ -314,6 +337,7 @@ ja = ディスクを入れました
 it = Disco inserito
 vi = Đã lắp đĩa
 ko = 디스크 삽입됨
+ru = Диск вставлен
 
 [popup.disk_out]
 note = The pop-up as R1 takes a Famicom Disk System game's disk out of the drive (controls.eject_disk), first line. Under it popup.disk_which, the side that came out.
@@ -327,6 +351,7 @@ ja = ディスクを取り出しました
 it = Disco espulso
 vi = Đã lấy đĩa ra
 ko = 디스크 꺼냄
+ru = Диск извлечён
 
 [popup.disk_which]
 note = Under popup.disk_side, popup.disk_in or popup.disk_out: which disk and which of its two sides, %d the disk (1 to 4), %c its side, the letter A or B as the disk's label prints it (never translated). The dot between is a middle dot with a space either side.
@@ -340,6 +365,7 @@ ja = ディスク %d · %c 面
 it = Disco %d · Lato %c
 vi = Đĩa %d · Mặt %c
 ko = 디스크 %d · %c면
+ru = Диск %d · сторона %c
 
 [popup.disk_eject_first]
 note = Under popup.disk_side when L1 is pressed with the disk in the drive: the core turns a disk only while it is out, and R1 takes it out (controls.eject_disk). R1 is the button's name as printed (never translated).
@@ -353,3 +379,4 @@ ja = 先に R1 で取り出してください
 it = Prima espellilo con R1
 vi = Hãy lấy đĩa ra trước bằng R1
 ko = 먼저 R1으로 꺼내세요
+ru = Сначала извлеките диск (R1).

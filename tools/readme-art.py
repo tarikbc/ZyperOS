@@ -43,7 +43,7 @@ OUT = ROOT / "res/readme"
 # README's Supported systems lists them) and languages (res/strings). The
 # handhelds are the cards of the site's Devices page (mk/devices_page.py's
 # count), so a handheld that is not in a release yet is not in the picture.
-COUNTS = {"systems": 45, "languages": 10}
+COUNTS = {"systems": 45, "languages": 11}
 
 # kind -> (width, height)
 PICTURES = {"hero": (1280, 600), "numbers": (1280, 230),
