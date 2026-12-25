@@ -1,0 +1,32 @@
+Frameskip "auto" with no frame to skip shows every picture a game draws.
+
+Any frameskip but "disabled" sets gpu.frameskip.set, and GPUupdateLace() then
+showed one picture to each write of the display address (GP1 05), whether a
+frame was being skipped or not. A game that draws every vblank and writes the
+address every second or third one showed 30 or 20 pictures a second. The rule
+goes by gpu.frameskip.active now, which is set only from a flip the frontend
+asked to skip until the one that ends it.
+
+ZyperOS sets "auto" for fast forward, whose undrawn frames Diatom marks
+(diatom/src/env.c); at 1x it marks none. mk/pcsx-frameskip-check.sh holds a
+built core to it.
+
+gpu_async.c goes by gpu.frameskip.set too, and stays as it is: with the GPU
+thread, a picture not drawn yet at the vblank is shown at the next one and
+the game goes on. Waiting for it there, as "disabled" does, made games that
+are too heavy for the thread 2 to 4 % slower on the R36S.
+
+--- a/plugins/gpulib/gpu.c
++++ b/plugins/gpulib/gpu.c
+@@ -1154,7 +1154,10 @@
+   if (gpu.frameskip.set) {
+     if (!gpu.frameskip.frame_ready)
+       return;
+-    gpu.frameskip.frame_ready = 0;
++    // only while a frame is being skipped: a game may draw more than one
++    // picture to a flip, and without a skip each of them is shown
++    if (gpu.frameskip.active)
++      gpu.frameskip.frame_ready = 0;
+   }
+ #endif
+ 
