@@ -78,6 +78,8 @@ SO="$SRC/mupen64plus-libretro-nx-$PIN/mupen64plus_next_libretro.so"
 # What it leaves in Diatom once it is put down: the core before the cothread
 # patch fails here
 sh "$ROOT/mk/core-init-leak-check.sh" "$SO"
+# And what each game that draws leaves
+sh "$ROOT/mk/n64-start-check.sh" "$SO"
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! mupen64plus_next sha256 $GOT, expected $SHA" >&2
