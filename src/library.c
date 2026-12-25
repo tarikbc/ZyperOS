@@ -901,9 +901,96 @@ const char *lib_folder_get(const char *home, char *out, size_t n)
 }
 
 /* The folders the second card's shelves read, by home folder: the library
- * holds one card's listing at a time (lib_folder_also) */
-static struct { char home[LIB_NAME], folder[LIB_NAME]; } g_also[LIB_FOLDERS];
+ * holds one card's listing at a time (lib_folder_also). A system can have
+ * several there */
+static struct { char home[LIB_NAME], folder[LIB_NAME]; } g_also[LIB_SHELF_FOLDERS];
 static int g_nalso;
+
+/* The system card's siblings, by home folder. A name is kept once made and
+ * never freed: lib_sib_folder hands it out, and there are only as many as
+ * the es lines have. */
+static struct {
+	char  home[LIB_NAME];
+	char *name[LIB_SIBS + 1];       /* by its number, 1 and up */
+	bool  on[LIB_SIBS + 1];
+} g_sibs[LIB_FOLDERS];
+static int g_nsibs;
+
+/* The home's row, -1 for none; under the lock */
+static int sibs_at(const char *home)
+{
+	for (int i = 0; home && i < g_nsibs; i++)
+		if (!strcmp(g_sibs[i].home, home)) return i;
+	return -1;
+}
+
+void lib_sibs_clear(const char *home)
+{
+	int i;
+
+	pthread_mutex_lock(&g_folders_lock);
+	if ((i = sibs_at(home)) >= 0) memset(g_sibs[i].on, 0, sizeof g_sibs[i].on);
+	pthread_mutex_unlock(&g_folders_lock);
+}
+
+void lib_sib_set(const char *home, int sib, const char *folder)
+{
+	int i;
+
+	if (!home || !home[0] || !folder || !folder[0] || sib < 1 || sib > LIB_SIBS) return;
+	pthread_mutex_lock(&g_folders_lock);
+	if ((i = sibs_at(home)) < 0 && g_nsibs < LIB_FOLDERS) {
+		i = g_nsibs++;
+		snprintf(g_sibs[i].home, sizeof g_sibs[i].home, "%s", home);
+	}
+	if (i >= 0) {
+		/* another spelling is another card's: the old one stays with
+		 * whoever was handed it */
+		if (!g_sibs[i].name[sib] || strcmp(g_sibs[i].name[sib], folder))
+			g_sibs[i].name[sib] = strdup(folder);
+		g_sibs[i].on[sib] = g_sibs[i].name[sib] != NULL;
+	}
+	pthread_mutex_unlock(&g_folders_lock);
+}
+
+const char *lib_sib_folder(const char *home, int sib)
+{
+	const char *name = NULL;
+	int i;
+
+	if (sib < 1 || sib > LIB_SIBS) return NULL;
+	pthread_mutex_lock(&g_folders_lock);
+	if ((i = sibs_at(home)) >= 0) name = g_sibs[i].name[sib];
+	pthread_mutex_unlock(&g_folders_lock);
+	return name;
+}
+
+const char *lib_shelf_folder(const char *home, const char *folder, int k, int *sib)
+{
+	const char *name = NULL;
+	int i;
+
+	if (sib) *sib = 0;
+	if (k <= 0) return k == 0 ? folder : NULL;
+	pthread_mutex_lock(&g_folders_lock);
+	if ((i = sibs_at(home)) >= 0)
+		for (int s = 1; s <= LIB_SIBS && !name; s++)
+			if (g_sibs[i].on[s] && --k == 0) {
+				name = g_sibs[i].name[s];
+				if (sib) *sib = s;
+			}
+	pthread_mutex_unlock(&g_folders_lock);
+	return name;
+}
+
+bool lib_shelf_has(const char *home, const char *folder, const char *name)
+{
+	const char *f;
+
+	for (int k = 0; name && (f = lib_shelf_folder(home, folder, k, NULL)); k++)
+		if (!strcasecmp(f, name)) return true;
+	return false;
+}
 
 const char *lib_folder_home(const char *folder, char *out, size_t n)
 {
@@ -914,6 +1001,12 @@ const char *lib_folder_home(const char *folder, char *out, size_t n)
 	pthread_mutex_lock(&g_folders_lock);
 	for (i = 0; folder && i < g_nfolders && !found; i++)
 		if (!strcmp(g_folders[i].folder, folder)) { snprintf(out, n, "%s", g_folders[i].home); found = true; }
+	for (i = 0; folder && i < g_nsibs && !found; i++)
+		for (int s = 1; s <= LIB_SIBS && !found; s++)
+			if (g_sibs[i].on[s] && !strcmp(g_sibs[i].name[s], folder)) {
+				snprintf(out, n, "%s", g_sibs[i].home);
+				found = true;
+			}
 	for (i = 0; folder && i < g_nalso && !found; i++)
 		if (!strcmp(g_also[i].folder, folder)) { snprintf(out, n, "%s", g_also[i].home); found = true; }
 	pthread_mutex_unlock(&g_folders_lock);
@@ -925,7 +1018,7 @@ void lib_folder_also(const char *home, const char *folder)
 	pthread_mutex_lock(&g_folders_lock);
 	if (!home) {
 		g_nalso = 0;
-	} else if (home[0] && folder && folder[0] && strcmp(home, folder) && g_nalso < LIB_FOLDERS) {
+	} else if (home[0] && folder && folder[0] && strcmp(home, folder) && g_nalso < LIB_SHELF_FOLDERS) {
 		snprintf(g_also[g_nalso].home, sizeof g_also[g_nalso].home, "%s", home);
 		snprintf(g_also[g_nalso].folder, sizeof g_also[g_nalso].folder, "%s", folder);
 		g_nalso++;
@@ -937,6 +1030,7 @@ void lib_folder_reset(void)
 {
 	pthread_mutex_lock(&g_folders_lock);
 	g_nfolders = 0;
+	for (int i = 0; i < g_nsibs; i++) memset(g_sibs[i].on, 0, sizeof g_sibs[i].on);
 	pthread_mutex_unlock(&g_folders_lock);
 }
 
@@ -980,6 +1074,34 @@ void lib_scan_finish(const char *folder, game_list *l)
 	db_titles_free(&titles);
 	lib_titles_apart(l);
 	qsort(l->items, (size_t)l->count, sizeof *l->items, game_cmp);
+}
+
+static int path_cmp(const void *a, const void *b)
+{
+	return strcasecmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+int lib_drop_doubles(game_list *more, const game_list *const *before, int n)
+{
+	const char **have;
+	int total = 0, at = 0, keep = 0, out;
+
+	for (int i = 0; i < n; i++) total += before[i]->count;
+	if (total <= 0 || more->count <= 0 || !(have = malloc((size_t)total * sizeof *have))) return 0;
+	for (int i = 0; i < n; i++)
+		for (int k = 0; k < before[i]->count; k++) have[at++] = before[i]->items[k].file;
+	qsort(have, (size_t)total, sizeof *have, path_cmp);
+	for (int k = 0; k < more->count; k++) {
+		const char *f = more->items[k].file;
+
+		if (bsearch(&f, have, (size_t)total, sizeof *have, path_cmp)) continue;
+		if (keep != k) more->items[keep] = more->items[k];
+		keep++;
+	}
+	free(have);
+	out = more->count - keep;
+	more->count = keep;
+	return out;
 }
 
 bool lib_list_join(game_list *l, game_list *more)
@@ -1302,6 +1424,11 @@ static uint64_t fnv(uint64_t h, const char *s)
 
 uint64_t lib_listing_digest(const game_list *l)
 {
+	return lib_folder_digest(l, 0, l->skipped);
+}
+
+uint64_t lib_folder_digest(const game_list *l, int sib, int skipped)
+{
 	uint64_t sum = 0;
 	int i;
 
@@ -1311,13 +1438,14 @@ uint64_t lib_listing_digest(const game_list *l)
 	 * then the counts beside it. The folder a game is in counts: a disc set
 	 * at the top and a disc loose in a folder of the same name are two
 	 * listings. A second card's games are not the card's listing: they
-	 * joined the shelf from another (src/card2lib.h). */
+	 * joined the shelf from another (src/card2lib.h), and so did another
+	 * folder's of the same system. */
 	for (i = 0; i < l->count; i++) {
-		if (l->items[i].card) continue;
+		if (l->items[i].card || l->items[i].sib != sib) continue;
 		sum += fnv(fnv(14695981039346656037ULL ^ l->items[i].dir, l->items[i].file),
 		           l->items[i].name);
 		n++;
 	}
 	return sum * 1099511628211ULL ^
-	       ((uint64_t)(unsigned)n << 32 | (uint64_t)(unsigned)l->skipped);
+	       ((uint64_t)(unsigned)n << 32 | (uint64_t)(unsigned)skipped);
 }

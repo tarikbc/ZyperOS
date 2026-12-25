@@ -112,6 +112,7 @@ static int rest_word(struct lights_cfg *c, const char *w)
 	/* One light's colour at rest (lights.h, lights_one) */
 	if (!strncmp(w, "one=", 4)) {
 		c->one_red = !strcmp(w + 4, "red");
+		c->one_off = !strcmp(w + 4, "off");
 		return 1;
 	}
 	return 0;
@@ -129,7 +130,7 @@ void lights_parse(struct lights_cfg *c, const char *text)
 	c->rgb = 0;
 	c->glow = GLOW_MEDIUM;
 	c->unlit[0] = '\0';
-	c->one_red = 0;   /* green at rest, as before */
+	c->one_red = c->one_off = 0;   /* green at rest, as before */
 	more = PARTS_AFTER_AUTO;
 	for (p = strtok_r(buf, " \t\r\n", &save); p; p = strtok_r(NULL, " \t\r\n", &save)) {
 		int on = *p != '-';
@@ -667,7 +668,8 @@ int lights_frame(const struct lights_cfg *c, struct lights_state *s, long now, i
 
 /* ---- one light, red or green -------------------------------------------- */
 
-/* The preview of a part on one light at t ms into it (lights.h, lights_one) */
+/* The preview of a part on one light at t ms into it (lights.h, lights_one):
+ * L_RED, 0, or L_DARK for its rest, between two loops or two flashes */
 static int one_preview(int part, long t, int *w)
 {
 	switch (part) {
@@ -675,13 +677,13 @@ static int one_preview(int part, long t, int *w)
 		soon(w, STEP_MS - t % STEP_MS);
 		return t / STEP_MS % 5 < 4 ? L_RED : 0;
 	case PV_LOW:   /* the four's: the bottom light's red is this light's */
-		return preview_bits(NULL, PV_LOW, t, w) & L_RED;
+		return preview_bits(NULL, PV_LOW, t, w) & L_RED ? L_RED : L_DARK;
 	case PV_DONE: {
 		long u = t % PV_DONE_MS;
 
 		if (u >= 24 * PACE_MS) {
 			soon(w, PV_DONE_MS - u);
-			return 0;
+			return L_DARK;
 		}
 		soon(w, PACE_MS - u % PACE_MS);
 		if (u < 16 * PACE_MS)   /* the wave down, then up */
@@ -693,18 +695,19 @@ static int one_preview(int part, long t, int *w)
 
 		if (u >= 6 * step) {
 			soon(w, PV_CHEER_MS - u);
-			return 0;
+			return L_DARK;
 		}
 		soon(w, step - u % step);
 		return u / step % 2 ? 0 : L_RED;
 	}
 	}
-	return 0;   /* Battery Level, Volume and Brightness: not on one light */
+	return L_DARK;   /* Battery Level, Volume and Brightness: not on one light */
 }
 
 int lights_one(const struct lights_cfg *c, struct lights_state *s, long now, int *wait)
 {
-	int red = 0, w = IDLE_MS, previewing = 0;
+	/* L_DARK while no part has anything to say */
+	int red = L_DARK, w = IDLE_MS, previewing = 0;
 
 	/* On the cable: red while it charges, green when full or held */
 	if (s->known && s->plugged && c->bar)
@@ -752,11 +755,24 @@ int lights_one(const struct lights_cfg *c, struct lights_state *s, long now, int
 		red = L_RED;
 
 	*wait = w;
+	if (red == L_DARK) {
+		if (c->one_off)
+			return L_DARK;
+		red = 0;
+	}
 	/* Red at rest: every colour the other one, so each part shows in green */
-	return red ^ lights_one_rest(c);
+	return c->one_red ? red ^ L_RED : red;
 }
 
-int lights_one_rest(const struct lights_cfg *c) { return c->one_red ? L_RED : 0; }
+int lights_one_rest(const struct lights_cfg *c) { return c->one_off ? L_DARK : c->one_red ? L_RED : 0; }
+
+void lights_one_leds(int bits, int off, int alone, int *red, int *other)
+{
+	*red = (bits & L_RED) != 0;
+	*other = bits == 0;
+	if (alone && off)
+		*other = *red;
+}
 
 void lights_one_parts(struct lights_cfg *c) { c->level = c->battery = 0; }
 

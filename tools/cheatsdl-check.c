@@ -53,10 +53,42 @@ void art_norm(const char *in, char *out, size_t outn)
 }
 
 /* The system card's listing of a folder, as a run lists it: `g_listing`'s
- * games for `g_listing_folder`, none for any other; and the second card's,
- * `g_listing2`'s for `g_listing2_folder` under its root (g_card2_root) */
-static const game_list *g_listing, *g_listing2;
+ * games for `g_listing_folder`, `g_listing_sib`'s for `g_sibling`, none for
+ * any other; and the second card's, `g_listing2`'s for `g_listing2_folder`
+ * under its root (g_card2_root) */
+static const game_list *g_listing, *g_listing_sib, *g_listing2;
 static const char *g_listing_folder, *g_listing2_folder, *g_card2_root = "/second-card/roms";
+/* The other folder every shelf here shows (src/library.h), NULL for none */
+static const char *g_sibling;
+
+const char *lib_shelf_folder(const char *home, const char *folder, int k, int *sib)
+{
+	(void)home;
+	if (sib) *sib = k;
+	return k == 0 ? folder : k == 1 ? g_sibling : NULL;
+}
+
+const char *lib_folder_home(const char *folder, char *out, size_t n)
+{
+	snprintf(out, n, "%s", folder);
+	return out;
+}
+
+int lib_drop_doubles(game_list *more, const game_list *const *before, int n)
+{
+	int keep = 0, was = more->count;
+
+	for (int i = 0; i < was; i++) {
+		bool had = false;
+
+		for (int b = 0; b < n; b++)
+			for (int k = 0; k < before[b]->count; k++)
+				had = had || !strcasecmp(before[b]->items[k].file, more->items[i].file);
+		if (!had) more->items[keep++] = more->items[i];
+	}
+	more->count = keep;
+	return was - keep;
+}
 
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts, game_list *out)
 {
@@ -68,6 +100,9 @@ bool lib_scan_listing(const char *roms_root, const char *folder, const char *ext
 	if (roms_root && !strcmp(roms_root, g_card2_root)) {
 		from = g_listing2;
 		want = g_listing2_folder;
+	} else if (g_sibling && !strcmp(folder, g_sibling)) {
+		from = g_listing_sib;
+		want = g_sibling;
 	}
 	if (!from || !want || strcmp(folder, want)) return false;
 	if (!(out->items = calloc((size_t)from->count + 1, sizeof *out->items))) return false;
@@ -188,6 +223,7 @@ static bool matched(const char *base)
 int main(void)
 {
 	static const char *SNES = "Nintendo - Super Nintendo Entertainment System/";
+	static system_cfg snes = { .folder = "SNES" }, arcade = { .folder = "Arcade" };
 	char card[] = "/tmp/cheatsdl-check-XXXXXX", name[512], path[1024];
 	const char *body = "cheats = 2\n\ncheat0_desc = \"Lives\"\ncheat0_code = \"7E0DBE:09\"\n"
 	                   "cheat1_desc = \"Moon Jump\"\ncheat1_code = \"7E0072:00\"\n";
@@ -300,9 +336,9 @@ int main(void)
 		snprintf(items[0].name, sizeof items[0].name, "Super Mario World (USA)");
 		snprintf(items[1].name, sizeof items[1].name, "Chrono Trigger (USA)");
 		snprintf(items[2].name, sizeof items[2].name, "F-Zero (USA)");
-		cheats_count_sys("SNES", &gl, false, &c);
+		cheats_count_sys(&snes, &gl, false, &c);
 		ck(c.mapped && c.games == 3 && c.have == 1 && c.none == 1 && c.todo == 1, "counted: one with files, one none, one to check");
-		cheats_count_sys("Arcade", &gl, false, &c);
+		cheats_count_sys(&arcade, &gl, false, &c);
 		ck(!c.mapped && !c.todo, "a system libretro has no list for: nothing to check");
 	}
 
@@ -330,7 +366,7 @@ int main(void)
 		memset(&gl, 0, sizeof gl);
 		gl.items = shelf;
 		gl.count = 5;
-		cheats_count_sys("SNES", &gl, false, &c);
+		cheats_count_sys(&snes, &gl, false, &c);
 		ck(c.mapped && c.games == 2 && c.have == 1 && c.todo == 1,
 		   "a second card's games on the shelf, its card out: counted only the system card's, one with files, one to check");
 
@@ -352,7 +388,7 @@ int main(void)
 		/* The card in, and the run given it: its games are counted and
 		 * listed after the system card's, their files where the in-game
 		 * list reads them (the system card's Cheats/SNES) */
-		cheats_count_sys("SNES", &gl, true, &c);
+		cheats_count_sys(&snes, &gl, true, &c);
 		ck(c.mapped && c.games == 5 && c.have == 1 && c.todo == 4,
 		   "its card in: the second card's three counted too, each to check");
 		for (i = 0; i < 3; i++) second[i] = shelf[2 + i];
@@ -372,7 +408,7 @@ int main(void)
 		cheats_card2(&c2);
 		ck(cheats_begin(&sys, NULL, 0) && g.p.games == c.games,
 		   "and a run given the card looks at all five");
-		next_system();
+		next_folder();
 		ck(g.phase == P_GAME && g.games.count == 5 && !g.games.items[1].card && g.games.items[2].card &&
 		   g.games.items[4].card && !strcmp(g.folder, "SNES"),
 		   "its games after the system card's, their cheats under the system card's Cheats/SNES");
@@ -396,10 +432,58 @@ int main(void)
 		g_listing = g_listing2 = NULL;
 	}
 
+	/* A shelf of two folders (src/library.h): each folder's games are
+	 * counted and looked at under that folder's name, and one in both is
+	 * the first folder's alone */
+	{
+		game_entry shelf[3], own[2], sib[2];
+		game_list gl, l1, l2;
+		systems_cfg sys;
+		cheats_count c;
+
+		memset(shelf, 0, sizeof shelf);
+		snprintf(shelf[0].name, sizeof shelf[0].name, "Super Mario World (USA)");
+		snprintf(shelf[0].file, sizeof shelf[0].file, "Super Mario World (USA).sfc");
+		snprintf(shelf[1].name, sizeof shelf[1].name, "F-Zero (USA)");
+		snprintf(shelf[1].file, sizeof shelf[1].file, "F-Zero (USA).sfc");
+		snprintf(shelf[2].name, sizeof shelf[2].name, "Pilotwings (USA)");
+		snprintf(shelf[2].file, sizeof shelf[2].file, "Pilotwings (USA).sfc");
+		shelf[2].sib = 1;
+		gl = (game_list){ .items = shelf, .count = 3 };
+		own[0] = shelf[0];
+		own[1] = shelf[1];
+		sib[0] = shelf[1];
+		sib[1] = shelf[2];
+		l1 = (game_list){ .items = own, .count = 2 };
+		l2 = (game_list){ .items = sib, .count = 2 };
+		g_listing = &l1;
+		g_listing_folder = "SNES";
+		g_listing_sib = &l2;
+		g_sibling = "sfc";
+		memset(&sys, 0, sizeof sys);
+		sys.systems[0] = snes;
+		sys.count = 1;
+		cheats_count_sys(&snes, &gl, false, &c);
+		ck(c.games == 3 && c.have == 1 && c.todo == 2, "a shelf of two folders: the games of both counted");
+		ck(cheats_begin(&sys, NULL, 0) && g.p.games == 3, "and a run looks at as many, the one in both once");
+		next_folder();
+		ck(!strcmp(g.folder, "SNES") && g.games.count == 2, "its own folder's games first");
+		next_folder();
+		ck(g.phase == P_GAME && !strcmp(g.folder, "sfc") && g.games.count == 1 &&
+		   !strcmp(g.games.items[0].name, "Pilotwings (USA)") && !strcmp(g.p.folder_now, "SNES"),
+		   "then the other folder's, their cheats under its own name");
+		next_folder();
+		ck(g.phase != P_GAME, "and then the run is at its end");
+		g.active = false;
+		lib_free(&g.games);
+		g_listing = g_listing_sib = NULL;
+		g_sibling = NULL;
+	}
+
 	/* your own file is never touched by the delete */
 	snprintf(path, sizeof path, "%s/Cheats/SNES/Super Mario World (USA).cht", card);
 	if ((f = fopen(path, "w"))) { fputs("cheats = 0\n", f); fclose(f); }
-	cheats_delete_sys("SNES");
+	cheats_delete_sys(&snes);
 	ck(access(path, F_OK) == 0 && cheats_game_state("SNES", "Super Mario World (USA)") == 0,
 	   "deleting the downloaded ones leaves your own file");
 

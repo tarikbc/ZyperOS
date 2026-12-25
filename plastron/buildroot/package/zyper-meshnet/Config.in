@@ -1,0 +1,16 @@
+config BR2_PACKAGE_ZYPER_MESHNET
+	bool "zyper-meshnet"
+	depends on BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_HOST_RUSTC
+	help
+	  The program behind MENU > Connections > Private Network with
+	  NordVPN Meshnet: it joins the handheld to the player's own
+	  Meshnet and carries their devices on mesh0. ZyperOS's own
+	  (meshnet/), on Nord's library libtelio, whose source it is
+	  built in. The launcher starts it only once a player signed
+	  in, and stops it during a game.
+
+	  Needs the kernel's CONFIG_TUN.
+
+	  https://github.com/NordSecurity/libtelio

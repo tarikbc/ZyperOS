@@ -21,18 +21,25 @@
  * file named after the game with its new name, and es_list_rename moves the
  * entry, the rest of the list byte for byte as it was. And the scan: images/
  * and gamelist.xml are not games it left out, and lib_folder_pick and the
- * folder table answer as the shelf needs.
+ * folder table answer as the shelf needs. One shelf has the games of all its
+ * system's folders (src/folderpick.h): Arcade's of cps1, cps2 and cps3, with
+ * and without games in the system's own, a set in two of them listed once,
+ * the saved library giving the same shelf back, and a folder that comes or
+ * goes seen by the check after the start.
  *
  * And the one lookup everything that shows a game's picture asks, the shelf
  * and the File Transfer page alike (game_media): the game's own in .media
  * first, an empty one not counted, then ES's; and one folder's index
  * forgotten (es_forget_folder) reads the folder again.
  *
- * Links src/esmedia.c, src/library.c, src/snaps.c and src/db.c, and not SDL.
+ * Links src/esmedia.c, src/library.c, src/folderpick.c, src/savedlib.c,
+ * src/config.c, src/snaps.c and src/db.c, and not SDL.
  */
 #include "../src/db.h"
 #include "../src/esmedia.h"
+#include "../src/folderpick.h"
 #include "../src/library.h"
+#include "../src/savedlib.h"
 #include "../src/snaps.h"
 
 #include <sqlite3.h>
@@ -140,6 +147,180 @@ static bool keeps_zip(const game_entry *g, void *ctx)
 
 	(void)ctx;
 	return n > 4 && !strcmp(g->file + n - 4, ".zip");
+}
+
+/* ---- the folders of one shelf ---------------------------------------------- */
+
+#define ARC_ES   "fbneo,fba,fbalpha,cps1,cps2,cps3,varcade,hbmame"
+#define ARC_EXTS "zip,7z"
+
+/* The Arcade shelf of the card as the start reads it: its own folder's name
+ * into `own`, its games of every folder into `l`, the siblings left in
+ * `sibs` (emptied of their games) */
+static void arcade_read(const char *home, char *own, size_t n, game_list *l, sib_lists *sibs)
+{
+	roms_dirs d = { 0 };
+
+	roms_dirs_read(roms, &d);
+	lib_folder_choose(roms, "scan", "Roms", "ARCADE", home, ARC_ES, ARC_EXTS, &d, own, n, l, sibs, NULL);
+	roms_dirs_free(&d);
+}
+
+static int in_folder(const game_list *l, int sib)
+{
+	int n = 0;
+
+	for (int i = 0; i < l->count; i++) n += l->items[i].sib == sib;
+	return n;
+}
+
+static const game_entry *game_of(const game_list *l, const char *file)
+{
+	int k = lib_find_entry(l, NULL, 0, file);
+
+	return k < 0 ? NULL : &l->items[k];
+}
+
+/* What the check after a start compares: each folder's games (src/shelfbuild.c) */
+static uint64_t shelf_digest(const char *own, const game_list *l, const sib_lists *sibs)
+{
+	uint64_t h = lib_folder_digest(l, 0, l->skipped);
+
+	for (const char *p = own; *p; p++) h = h * 131 + (unsigned char)*p;
+	for (int i = 0; i < sibs->n; i++)
+		h = h * 1000003 + lib_folder_digest(&sibs->of[i].list, sibs->of[i].sib, sibs->of[i].list.skipped) +
+		    (uint64_t)sibs->of[i].sib;
+	return h;
+}
+
+static void many_folders(void)
+{
+	char own[LIB_NAME];
+	game_list l = { 0 };
+	sib_lists sibs = { 0 };
+	const char *f;
+	int sib, k;
+
+	printf("the folders of one shelf:\n");
+	/* The card of the report: the system's own folder with no game, and the
+	 * three boards' folders with some */
+	put("Roms/Arcade/readme.txt", "x");
+	put("Roms/cps1/ffight.zip", "x");
+	put("Roms/cps1/sf2.zip", "x");
+	put("Roms/cps1/pang.zip", "x");
+	put("Roms/cps2/ssf2t.zip", "x");
+	put("Roms/cps2/PANG.zip", "x");             /* cps1's too, in capitals */
+	put("Roms/cps2/xmcota.zip", "x");
+	put("Roms/cps3/jojo.zip", "x");
+	put("Roms/cps3/redearth.zip", "x");
+	put("Roms/cps3/sfiii3.zip", "x");
+	put("Roms/cps3/warzard.zip", "x");
+	put("Roms/cps3/old/sfiii.zip", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "cps3"));                             /* the most games, as before */
+	CHECK(l.count == 5 && in_folder(&l, 0) == 5);
+	CHECK(sibs.n == 2);
+	if (sibs.n == 2) {
+		CHECK(!strcmp(sibs.of[0].folder, "cps1") && sibs.of[0].sib == 4 && sibs.of[0].list.count == 3);
+		CHECK(!strcmp(sibs.of[1].folder, "cps2") && sibs.of[1].sib == 5 && sibs.of[1].list.count == 2);
+		CHECK(!game_of(&sibs.of[1].list, "PANG.zip"));   /* once: the es line's order */
+		for (k = 0; k < sibs.of[1].list.count; k++) CHECK(sibs.of[1].list.items[k].sib == 5);
+		/* `file` is in the game's own folder, never "../cps1/sf2.zip" */
+		CHECK(game_of(&sibs.of[0].list, "sf2.zip") && game_of(&sibs.of[0].list, "sf2.zip")->sib == 4);
+	}
+
+	/* Saved and taken back: the shelf's own folder's listing first, then
+	 * each other's under its own name */
+	{
+		char path[400], back_own[LIB_NAME];
+		game_list back = { 0 };
+		sib_lists back_sibs = { 0 };
+		savedlib_row rows[3];
+		saved_lib s;
+		uint64_t was = shelf_digest(own, &l, &sibs);
+
+		snprintf(path, sizeof path, "%s/saved", root);
+		rows[0] = (savedlib_row){ .folder = own, .exts = ARC_EXTS, .list = &l };
+		for (k = 0; k < sibs.n && k < 2; k++)
+			rows[k + 1] = (savedlib_row){ .folder = sibs.of[k].folder, .exts = ARC_EXTS,
+			                              .list = &sibs.of[k].list, .sib = sibs.of[k].sib };
+		CHECK(savedlib_write(path, "v1", rows, 1 + k) && savedlib_load(path, "v1", &s) && s.count == 1 + k);
+		CHECK(lib_folder_saved(&s, ARC_ES, ARC_EXTS, back_own, sizeof back_own, &back) &&
+		      !strcmp(back_own, "cps3") && back.count == 5);
+		lib_sibs_saved(&s, ARC_ES, ARC_EXTS, back_own, &back_sibs);
+		CHECK(back_sibs.n == 2 && savedlib_untaken(&s) == 0);
+		CHECK(back_sibs.n == 2 && back_sibs.of[1].sib == 5 && back_sibs.of[1].list.count == 2 &&
+		      back_sibs.of[1].list.items[0].sib == 5);
+		CHECK(shelf_digest(back_own, &back, &back_sibs) == was);
+
+		/* A game put in another of its folders, and then a folder gone,
+		 * are both a changed shelf */
+		lib_free(&back);
+		sib_lists_free(&back_sibs);
+		put("Roms/cps1/strider.zip", "x");
+		arcade_read("Arcade", back_own, sizeof back_own, &back, &back_sibs);
+		CHECK(back_sibs.n == 2 && back_sibs.of[0].list.count == 4);
+		CHECK(shelf_digest(back_own, &back, &back_sibs) != was);
+		savedlib_free(&s);
+		lib_free(&back);
+		sib_lists_free(&back_sibs);
+	}
+	lib_free(&l);
+	sib_lists_free(&sibs);
+	{
+		char cmd[400];
+
+		snprintf(cmd, sizeof cmd, "rm -rf '%s/cps2'", roms);
+		CHECK(system(cmd) == 0);
+	}
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "cps3") && sibs.n == 1 && !strcmp(sibs.of[0].folder, "cps1") && sibs.of[0].list.count == 4);
+	lib_free(&l);
+	sib_lists_free(&sibs);
+
+	/* The system's own folder with games: the shelf's own, and a set it has
+	 * too is the own folder's */
+	put("Roms/Arcade/galaga.zip", "x");
+	put("Roms/Arcade/sf2.zip", "x");
+	put("Roms/cps2/ssf2t.zip", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "Arcade") && l.count == 2);
+	CHECK(sibs.n == 3 && sibs.of[0].sib == 4 && sibs.of[1].sib == 5 && sibs.of[2].sib == 6);
+	CHECK(sibs.n == 3 && sibs.of[0].list.count == 3 && !game_of(&sibs.of[0].list, "sf2.zip"));
+	CHECK(sibs.n == 3 && sibs.of[1].list.count == 1 && sibs.of[2].list.count == 5);
+
+	/* The table every other part asks which folders a shelf has */
+	lib_folder_set("Arcade", own);
+	lib_sibs_clear("Arcade");
+	for (k = 0; k < sibs.n; k++) lib_sib_set("Arcade", sibs.of[k].sib, sibs.of[k].folder);
+	CHECK((f = lib_shelf_folder("Arcade", own, 0, &sib)) && !strcmp(f, "Arcade") && sib == 0);
+	CHECK((f = lib_shelf_folder("Arcade", own, 1, &sib)) && !strcmp(f, "cps1") && sib == 4);
+	CHECK((f = lib_shelf_folder("Arcade", own, 3, &sib)) && !strcmp(f, "cps3") && sib == 6);
+	CHECK(!lib_shelf_folder("Arcade", own, 4, &sib));
+	CHECK(lib_shelf_has("Arcade", own, "CPS2") && !lib_shelf_has("Arcade", own, "cps4"));
+	{
+		char h[LIB_NAME];
+
+		/* a title, a picture or a core by the system: cps2 is Arcade's */
+		CHECK(!strcmp(lib_folder_home("cps2", h, sizeof h), "Arcade"));
+		lib_sibs_clear("Arcade");
+		CHECK(!strcmp(lib_folder_home("cps2", h, sizeof h), "cps2"));
+		CHECK(!lib_shelf_folder("Arcade", own, 1, &sib));
+	}
+	lib_free(&l);
+	sib_lists_free(&sibs);
+
+	/* A card with one folder a system: nothing of the above */
+	{
+		char cmd[400];
+
+		snprintf(cmd, sizeof cmd, "cd '%s' && rm -rf cps1 cps2 Arcade", roms);
+		CHECK(system(cmd) == 0);
+	}
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "cps3") && l.count == 5 && sibs.n == 0 && in_folder(&l, 0) == 5);
+	lib_free(&l);
+	sib_lists_free(&sibs);
 }
 
 int main(void)
@@ -624,6 +805,7 @@ int main(void)
 		CHECK(!strcmp(lib_folder_get("Nintendo DS", f, sizeof f), "Nintendo DS"));
 		CHECK(!strcmp(lib_folder_home("nds", f, sizeof f), "nds"));
 	}
+	many_folders();
 
 	es_forget();
 	CHECK(!es_ready(roms, "nds"));

@@ -13,6 +13,7 @@
 #define L_RED    (1 << 0)
 #define L_GREEN  (1 << 1)
 #define L_ALL    (L_GREEN | (L_GREEN << 1) | (L_GREEN << 2) | (L_GREEN << 3))
+#define L_DARK   (1 << 5)   /* lights_one's alone: neither of its colours */
 
 #define LOW          10     /* under this, off the cable, the red flash */
 #define VERY_LOW     5      /* under this, the red flash comes twice as often */
@@ -63,6 +64,10 @@ struct lights_cfg {
 	 * boards); 1 for "one=red": red, the line high, as the stock firmware's
 	 * "Change LED to Red.sh" sets it. An older gauge leaves the word alone. */
 	int one_red;
+	/* "one=off": dark at rest, MENU > LED Lights' Color on Off, on a board
+	 * whose light can go dark (its node's led-goes-dark). An older gauge
+	 * reads it as the colour the light ships with. */
+	int one_off;
 };
 
 enum { REST_OFF, REST_STEADY, REST_BREATHE };
@@ -201,11 +206,22 @@ int lights_level_bits(int pct);
  * battery, the wave's filling half green), so no part is lost in the colour
  * at rest.
  *
- * L_RED for red, 0 for green; *wait as lights_frame's.
+ * Dark at rest ("one=off", cfg's one_off), where the light can go dark: every
+ * part in its own colours above, and L_DARK while none has anything to say,
+ * a red flash's gaps included.
+ *
+ * L_RED for red, 0 for green, L_DARK for neither; *wait as lights_frame's.
  */
 int lights_one(const struct lights_cfg *c, struct lights_state *s, long now, int *wait);
 
-/* The one light with nothing to say: its colour at rest, L_RED or 0. What
+/* lights_one's answer on a light whose other colour is an LED of its own:
+ * whether the red one and the other are lit. `alone`: the board's tree names
+ * the other colour and no red one (the Y3506, whose red line is not known to
+ * light anything), so a part shows on the other LED too: dark on a lit rest,
+ * lit on a dark one, and "full" is dark there. */
+void lights_one_leds(int bits, int off, int alone, int *red, int *other);
+
+/* The one light with nothing to say: its colour at rest, L_RED, 0 or L_DARK. What
  * the gauge leaves on it as it stops (gauge.c, SIGTERM), as a stock card's
  * light keeps its colour to the end. */
 int lights_one_rest(const struct lights_cfg *c);
