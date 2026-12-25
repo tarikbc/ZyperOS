@@ -1,0 +1,233 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] The USB input's current for a charger, as TrimUI's kernel
+ sets it. With the Type-C logic off the driver asks for a computer's 500 mA at
+ each plug-in and at the start, and for the device tree's pmu_usbad_cur 5 s
+ after a plug-in and 20 s after a start, unless a computer reset the bus.
+ board/brick/linux/patches/0022 took the first step from TrimUI's driver and
+ not the second, so a charger whose cable was in at the start stayed at 500 mA
+
+---
+diff --git a/drivers/power/supply/axp2202_charger.c b/drivers/power/supply/axp2202_charger.c
+index fd83a4a..9d68749 100644
+--- a/drivers/power/supply/axp2202_charger.c
++++ b/drivers/power/supply/axp2202_charger.c
+@@ -151,6 +151,11 @@ struct axp2202_device_info {
+ 	/* plastron: the USB node's pmu_usb_typec_used, for the Type-C state
+ 	 * (axp2202_get_cc_status) */
+ 	bool                       typec_used;
++	/* plastron: the input limit without Type-C (axp2202_input_start) */
++	struct delayed_work        input_look;
++	int                        usbpc_cur;
++	int                        usbad_cur;
++	bool                       input_computer;
+ };
+ 
+ static enum power_supply_property axp2202_props[] = {
+@@ -664,6 +669,93 @@ static int axp2202_get_cc_status(struct power_supply *ps,
+ 	return 0;
+ }
+ 
++/*
++ * plastron: the input limit of a handheld whose Type-C logic is off
++ * (pmu_usb_typec_used 0, the Smart Pro's), as TrimUI's kernel sets it (its
++ * axp2202_usb_power.c). Nothing tells such a handheld what the cable gives,
++ * so it asks in two steps. First a computer's 500 mA (pmu_usbpc_cur), at each
++ * plug-in and at the start. Then, 5 s after a plug-in and 20 s after the
++ * start, a charger's current (pmu_usbad_cur), unless a computer reset the bus
++ * in between: the USB device driver then asked for less (axp2202_input_ask).
++ * With the first step alone a charger is a computer for as long as its cable
++ * is in. A charger that gives less than it is asked for is held by the input
++ * voltage limit (pmu_usbad_vol).
++ *
++ * usbad_cur is 0 with Type-C in use: the PMIC sets the limit there, and
++ * nothing here writes it but a computer's 500 mA.
++ */
++#define AXP2202_LOOK_PLUG_MS  5000
++#define AXP2202_LOOK_START_MS 20000
++
++/* In mA, with limit_lock held. Held at the charge limit, the number is kept
++ * for when that lets go */
++static int axp2202_input_write(struct axp2202_device_info *di, int ma)
++{
++	unsigned int v = (clamp_val(ma, 100, 3250) - 100) / 50;
++
++	if (di->limit_held) {
++		di->iin_saved = v;
++		return 0;
++	}
++	return regmap_update_bits(di->regmap, AXP2202_IIN_LIM, GENMASK(5, 0), v);
++}
++
++/* The limit somebody asks for: in mA, as Allwinner's drivers pass it, and
++ * from 10000 on in the class's uA */
++static int axp2202_input_ask(struct axp2202_device_info *di, int cur)
++{
++	int ma = cur >= 10000 ? cur / 1000 : cur;
++	int ret;
++
++	mutex_lock(&di->limit_lock);
++	di->input_computer = ma < di->usbad_cur;
++	ret = axp2202_input_write(di, ma);
++	mutex_unlock(&di->limit_lock);
++	return ret;
++}
++
++static void axp2202_input_plugged(struct axp2202_device_info *di)
++{
++	if (!di->usbad_cur)
++		return;
++	cancel_delayed_work_sync(&di->input_look);
++	mutex_lock(&di->limit_lock);
++	di->input_computer = false;
++	axp2202_input_write(di, di->usbpc_cur);
++	mutex_unlock(&di->limit_lock);
++	schedule_delayed_work(&di->input_look, msecs_to_jiffies(AXP2202_LOOK_PLUG_MS));
++}
++
++/* Looked at and written under one lock, so a computer that asks at this
++ * moment has the last word */
++static void axp2202_input_look_work(struct work_struct *work)
++{
++	struct axp2202_device_info *di =
++		container_of(work, struct axp2202_device_info, input_look.work);
++	unsigned int stat0;
++
++	mutex_lock(&di->limit_lock);
++	if (!di->input_computer && !regmap_read(di->regmap, AXP2202_COMM_STAT0, &stat0) &&
++	    (stat0 & AXP2202_MASK_VBUS_STATE)) {
++		axp2202_input_write(di, di->usbad_cur);
++		pr_info("usb input: no computer on the cable, %d mA\n", di->usbad_cur);
++	}
++	mutex_unlock(&di->limit_lock);
++}
++
++static void axp2202_input_start(struct axp2202_device_info *di, int usbpc_cur, int usbad_cur)
++{
++	di->usbpc_cur = usbpc_cur;
++	di->usbad_cur = usbad_cur;
++	INIT_DELAYED_WORK(&di->input_look, axp2202_input_look_work);
++	if (!usbad_cur)
++		return;
++	mutex_lock(&di->limit_lock);
++	axp2202_input_write(di, usbpc_cur);
++	mutex_unlock(&di->limit_lock);
++	schedule_delayed_work(&di->input_look, msecs_to_jiffies(AXP2202_LOOK_START_MS));
++}
++
+ /*
+  * The USB input current limit (REG 17: 100 mA plus 50 mA a step). On a plug-in
+  * the PMIC sets it itself: what a Type-C source offers on CC when that is
+@@ -702,27 +794,15 @@ static int axp2202_usb_set_property(struct power_supply *psy,
+ {
+ 	struct axp2202_device_info *di = power_supply_get_drvdata(psy);
+ 	unsigned int cc;
+-	int ma, ret;
+ 
+ 	if (psp != POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
+ 		return -EINVAL;
+-	/* Bits 5:4 of the CC status: 2 is 1.5 A offered, 3 is 3 A */
+-	if (!regmap_read(di->regmap, AXP2202_CC_STAT0, &cc) &&
++	/* Bits 5:4 of the CC status: 2 is 1.5 A offered, 3 is 3 A. With the
++	 * Type-C logic off they say nothing */
++	if (di->typec_used && !regmap_read(di->regmap, AXP2202_CC_STAT0, &cc) &&
+ 	    ((cc >> 4) & 3) >= 2)
+ 		return 0;
+-	ma = val->intval >= 10000 ? val->intval / 1000 : val->intval;
+-	ma = clamp_val(ma, 100, 3250);
+-	/* plastron: held at the charge limit, kept for when it lets go */
+-	mutex_lock(&di->limit_lock);
+-	if (di->limit_held) {
+-		di->iin_saved = (ma - 100) / 50;
+-		mutex_unlock(&di->limit_lock);
+-		return 0;
+-	}
+-	ret = regmap_update_bits(di->regmap, AXP2202_IIN_LIM, GENMASK(5, 0),
+-				 (ma - 100) / 50);
+-	mutex_unlock(&di->limit_lock);
+-	return ret;
++	return axp2202_input_ask(di, val->intval);
+ }
+ 
+ static int axp2202_usb_writeable(struct power_supply *psy,
+@@ -1168,6 +1248,7 @@ static irqreturn_t axp2202_irq_handler_usb_in(int irq, void *data)
+ 	} else {
+ 		di->stat.usb_connect = 0;
+ 	}
++	axp2202_input_plugged(di);
+ 
+ 	return IRQ_HANDLED;
+ }
+@@ -1336,13 +1417,14 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+ {
+ 	struct device_node *np;
+ 	struct regmap *regmap = di->regmap;
+-	u32 usbpc_cur = 500, usbad_vol = 4600, bc12_en = 0, boost_vol = 5126;
++	u32 usbpc_cur = 500, usbad_cur = 0, usbad_vol = 4600, bc12_en = 0, boost_vol = 5126;
+ 	u32 typec_used = 0, data;
+ 
+ 	np = of_find_compatible_node(NULL, NULL,
+ 				     "x-powers,axp2202-usb-power-supply");
+ 	if (np) {
+ 		of_property_read_u32(np, "pmu_usbpc_cur", &usbpc_cur);
++		of_property_read_u32(np, "pmu_usbad_cur", &usbad_cur);
+ 		of_property_read_u32(np, "pmu_usbad_vol", &usbad_vol);
+ 		of_property_read_u32(np, "pmu_bc12_en", &bc12_en);
+ 		of_property_read_u32(np, "pmu_boost_vol", &boost_vol);
+@@ -1365,16 +1447,17 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+ 	 * PMIC; so it is left as the PMIC set it. Measured on the Brick
+ 	 * 2026-10-14: a Mac's port offering 3 A gave 3000 mA (REG 06 says
+ 	 * Type-C CC set it), where with bit 7 set it stayed at the 500 mA
+-	 * written here. Without Type-C, the limit is pmu_usbpc_cur, as before.
++	 * written here. Without Type-C, the limit is this driver's:
++	 * pmu_usbpc_cur, and pmu_usbad_cur once it is a charger
++	 * (axp2202_input_start).
+ 	 */
+ 	if (typec_used || bc12_en) {
+ 		regmap_update_bits(regmap, AXP2202_IIN_LIM, BIT(7), 0);
++		axp2202_input_start(di, usbpc_cur, 0);
+ 	} else {
+ 		regmap_update_bits(regmap, AXP2202_IIN_LIM, BIT(7), BIT(7));
+-		/* 150 mA plus 50 mA a step, 0 meaning 100 mA */
+-		usbpc_cur = clamp_val(usbpc_cur, 100, 3250);
+-		data = usbpc_cur < 150 ? 0 : (usbpc_cur - 150) / 50 + 1;
+-		regmap_update_bits(regmap, AXP2202_IIN_LIM, GENMASK(5, 0), data);
++		/* A tree with no number for a charger: a computer's, as before */
++		axp2202_input_start(di, usbpc_cur, usbad_cur ? usbad_cur : usbpc_cur);
+ 	}
+ 
+ 	/* The boost's voltage, for when the port supplies power instead */
+@@ -1627,6 +1710,15 @@ err_read:
+ }
+ 
+ 
++/* The look at the cable ends before the memory it reads goes: the driver
++ * taken away, or a probe that failed after the look began */
++static void axp2202_input_stop(void *data)
++{
++	struct axp2202_device_info *di = data;
++
++	cancel_delayed_work_sync(&di->input_look);
++}
++
+ static int axp2202_charger_probe(struct platform_device *pdev)
+ {
+ 	int ret = 0;
+@@ -1664,6 +1756,9 @@ static int axp2202_charger_probe(struct platform_device *pdev)
+ 		goto err;
+ 	}
+ 	axp2202_usb_input_init(di);
++	ret = devm_add_action_or_reset(&pdev->dev, axp2202_input_stop, di);
++	if (ret)
++		goto err;
+ 
+ 	ret = axp2202_register_battery(di);
+ 	if (ret < 0) {
+@@ -1790,6 +1885,7 @@ static void axp2202_shutdown(struct platform_device *p)
+ 
+ 	/* plastron: the limit let go, so a Brick that is off charges full */
+ 	cancel_delayed_work_sync(&di->bat_chk);
++	cancel_delayed_work_sync(&di->input_look);
+ 	mutex_lock(&di->limit_lock);
+ 	di->limit_end = 100;
+ 	axp2202_limit_let_go(di);

@@ -63,6 +63,11 @@ more updates this list.
   a host.
 - The charging screen when a charger goes in while it is off
   (`CONFIG_TRIMUI_CHARGER_STARTS` in its U-Boot).
+- What it asks of the cable, as TrimUI's kernel does it with the Type-C logic
+  off (kernel patch 0018): 500 mA at each plug-in and at the start, and the
+  tree's `pmu_usbad_cur`, 2500 mA, 5 s after a plug-in and 20 s after a
+  start, unless a computer reset the bus in between. The kernel's log says
+  it: `usb input: no computer on the cable, 2500 mA`.
 - A computer sees "TrimUI Smart Pro" on the USB cable, and Developer Mode
   reads `.userdata/smartpro/developer`.
 - The release checks its image has dropbear and dropbearkey (`IMAGE_NEEDS`
@@ -70,8 +75,8 @@ more updates this list.
 - Not yet seen on a unit: which way the FN switch is on (taken as the
   Brick's: the way that reads 1), where each group of LEDs starts in the stick rings
   and which way it runs (one line in the gauge file), its own hotspot for
-  File Transfer and Player 2 (AP mode), the Charge Limit and the charging
-  screen.
+  File Transfer and Player 2 (AP mode), the Charge Limit, the charging
+  screen, and a whole charge with a charger's 2500 mA.
 
 ## The sticks
 

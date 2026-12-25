@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check charge-limit-check charger-input-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -565,6 +565,26 @@ charge-limit-check:
 		cc -std=c11 -Wall -Wextra -Werror -O1 -I$(CHARGE_LIMIT_OUT) -o $(CHARGE_LIMIT_OUT)/brick-check \
 			buildroot/board/brick/charge-limit-check.c && \
 		$(CHARGE_LIMIT_OUT)/brick-check
+
+# What the TrimUI Smart Pro asks of the cable (board/smartpro/charger-input-check.c):
+# the driver's five functions and their two times out of its kernel patch as
+# they stand, and the currents for a computer and a charger out of its device
+# tree, in mA. No Docker, no kernel, no device. Into out/.
+CHARGER_INPUT_PATCH := $(wildcard buildroot/board/smartpro/linux/patches/0018-*.patch)
+CHARGER_INPUT_DTS := buildroot/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts
+CHARGER_INPUT_OUT := out/charger-input-check
+charger-input-check:
+	@[ -n "$(CHARGER_INPUT_PATCH)" ] || { echo "no kernel patch for the Smart Pro's input limit"; exit 1; }
+	@mkdir -p $(CHARGER_INPUT_OUT) && \
+		{ sed -n 's/^[[:space:]]*pmu_usb_typec_used = <\(0x[0-9a-f]*\)>;/#define TREE_TYPEC_USED \1/p;s/^[[:space:]]*pmu_usbpc_cur = <\(0x[0-9a-f]*\)>;/#define TREE_USBPC \1/p;s/^[[:space:]]*pmu_usbad_cur = <\(0x[0-9a-f]*\)>;/#define TREE_USBAD \1/p' $(CHARGER_INPUT_DTS) && \
+		  sed -n 's/^+\(#define AXP2202_LOOK_\)/\1/p' $(CHARGER_INPUT_PATCH) && \
+		  for f in write ask plugged look_work start; do \
+			sed -n "/^+static [a-z]* axp2202_input_$$f(/,/^+}/s/^+//p" $(CHARGER_INPUT_PATCH); \
+		  done; \
+		} > $(CHARGER_INPUT_OUT)/input-rule.c && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(CHARGER_INPUT_OUT) -o $(CHARGER_INPUT_OUT)/check \
+			buildroot/board/smartpro/charger-input-check.c && \
+		$(CHARGER_INPUT_OUT)/check
 
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its
