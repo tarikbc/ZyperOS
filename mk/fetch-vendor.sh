@@ -196,6 +196,13 @@ fetch_core neocd             684caf31de3f1efe3c7fa583d0d5db61ce00097c6e8311fa34d
 # mk/build-small-cores.sh builds it from a pinned commit and pins its sha256,
 # as it does gambatte. Its license row is in THIRD-PARTY-LICENSES.md.
 
+# snes9x_beehive, genesis_plus_gx_beehive, mednafen_supergrafx_beehive and
+# yabasanshiro_beehive, the Beehive forks on the SNES, Genesis, Sega CD,
+# TurboGrafx-16 and Saturn shelves (Beehive packs, .hive), ARE NOT
+# FETCHED either: mk/build-small-cores.sh (the Saturn's,
+# mk/build-yabasanshiro-beehive.sh) builds each from a pinned commit of its
+# fork and pins its sha256. Their license rows are in THIRD-PARTY-LICENSES.md.
+
 # gpsp, the Game Boy Advance shelf's second core (libretro's gpSP, beside
 # mgba above, which stays the default), IS NOT FETCHED either: the
 # buildbot's aarch64 build is the plain unix one, whose dynarec the core's

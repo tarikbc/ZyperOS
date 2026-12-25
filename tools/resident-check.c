@@ -660,7 +660,8 @@ int main(void)
 		r = refused_by("ERROR\tcode=core_missing\tmsg=no core given\n", &e, &got, 0);
 		CHECK(r == RES_DEAD && !got, "another refusal is the log's: nothing to take");
 		r = refused_by("ERROR\tcode=rom_unreadable\tmsg=core refused the rom\n", &e, &got, 0);
-		CHECK(r == RES_DEAD && !got, "a game its core refused: the log's too");
+		CHECK(r == RES_DEAD && got && !strcmp(e.code, "rom_unreadable") && e.why[0] == '\0',
+		      "a game its core refused: there to take, no why (the launcher looks for firmware)");
 		r = refused_by("ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged\n", &e, &got, 0);
 		CHECK(r == RES_DEAD && got && !strcmp(e.code, "rom_unreadable") && !strcmp(e.why, "damaged"),
 		      "a game whose zip is damaged: there to take");

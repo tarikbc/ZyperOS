@@ -1,5 +1,6 @@
-/* A built Beetle SuperGrafx core, loaded and run as Diatom runs it
- * (mk/mednafen_supergrafx-check.sh, which mk/build-small-cores.sh runs on the
+/* A built Beetle SuperGrafx core, or its Beehive fork, loaded and run as
+ * Diatom runs it (mk/mednafen_supergrafx-check.sh and
+ * mk/mednafen_supergrafx_beehive-check.sh, which mk/build-small-cores.sh runs on the
  * core it builds, before it is installed).
  *
  * Beetle SuperGrafx is the PC Engine shelf's second core, for the
@@ -7,7 +8,7 @@
  * itself (no game needed), whose code maps the console's RAM and counts in
  * its first byte for ever, and holds:
  *
- *   - the core names itself "Beetle SuperGrafx", the name src/corestate.c
+ *   - the core names itself by the name given, the one src/corestate.c
  *     keeps for it (a resume point is one core's own), and wants the game's
  *     path;
  *   - the card named .sgx runs as a SuperGrafx game: the console's RAM is
@@ -20,7 +21,7 @@
  *   - a state saved, the game run on, the state loaded: the count is the
  *     saved one.
  *
- *   sgx-check core.so workdir sgx|pce
+ *   sgx-check core.so workdir sgx|pce name
  *
  * Exit 0 when all hold. */
 #define _GNU_SOURCE
@@ -131,8 +132,8 @@ int main(int argc, char **argv)
 	size_t i, n;
 	int sgx;
 
-	if (argc != 4 || (strcmp(argv[3], "sgx") && strcmp(argv[3], "pce"))) {
-		fprintf(stderr, "usage: %s core.so workdir sgx|pce\n", argv[0]);
+	if (argc != 5 || (strcmp(argv[3], "sgx") && strcmp(argv[3], "pce"))) {
+		fprintf(stderr, "usage: %s core.so workdir sgx|pce name\n", argv[0]);
 		return 2;
 	}
 	sgx = !strcmp(argv[3], "sgx");
@@ -174,7 +175,7 @@ int main(int argc, char **argv)
 	retro_init();
 	retro_get_system_info(&si);
 	printf("%s %s, count.%s\n", si.library_name, si.library_version, argv[3]);
-	check(!strcmp(si.library_name, "Beetle SuperGrafx"),
+	check(!strcmp(si.library_name, argv[4]),
 	      "it names itself \"%s\", as src/corestate.c keeps it", si.library_name);
 	check(si.need_fullpath, "it wants the game's path (Diatom stages a zipped game for it)");
 

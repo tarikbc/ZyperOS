@@ -9,6 +9,7 @@ CHECKS += check-game-start
 #| asked to stop that dies on its way out is not spoken of; a damaged Diatom, and a damaged core under
 #| one that dies as it loads, written again from the system's copy with the game started in the same
 #| press, and one damaged a second time left, not tried again and said on the shelf, and neither looked
-#| at for a game whose own zip is damaged; a late frame left undrawn for the PSP and the DS
+#| at for a game whose own zip is damaged; a Neo Geo game its core refuses with no neogeo.zip in Bios
+#| said and not tried again, and tried once more with one there; a late frame left undrawn for the PSP and the DS
 #| (`frameskip=late`), the DS's two screens, neither for the Game Boy, and its shelf's kinds of file;
 #| RUN's keys alone are `check-config`'s

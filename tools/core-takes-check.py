@@ -7,8 +7,9 @@
 A shelf with more than one core can have a core that opens fewer kinds of
 file than the shelf lists: the standalone Flycast, the Dreamcast's second
 core, opens no .m3u, which flycast2021 does, and Beetle PCE Fast, the PC
-Engine's first, has no SuperGrafx, which Beetle SuperGrafx has (their takes
-lines in config/systems.cfg). A game whose kind the core chosen for it does not take,
+Engine's first, has no SuperGrafx, which Beetle SuperGrafx has, and
+neither opens a Beehive pack (.hive), which Beetle SuperGrafx Beehive, the
+third, does (their takes lines in config/systems.cfg). A game whose kind the core chosen for it does not take,
 the shelf's choice or its own, starts on the first of the shelf's cores that
 takes it (src/main.c, core_game_get); a zipped game's kind is its game's, the
 zip's largest file, as Diatom stages it.
@@ -26,7 +27,8 @@ game started by ZYPEROS_AUTOLAUNCH, and the core read from the launcher's own
   .cdi set so for itself, with the shelf on flycast2021: the standalone.
 - PC Engine, the shelf on Beetle PCE Fast: a .pce and a zip of one on it,
   a SuperGrafx .sgx and a zip of one on Beetle SuperGrafx; the shelf on
-  Beetle SuperGrafx: the .pce on it too.
+  Beetle SuperGrafx: the .pce on it too. A .hive on Beetle SuperGrafx
+  Beehive with the shelf on either.
 - The test shelf: a .one on the core that takes it, a zip of a .two on the
   other, as the plain .two, and a zip of a .one on the shelf's.
 """
@@ -78,7 +80,7 @@ def card():
     (OUT / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     (OUT / 'root/diatom').write_text(DIATOM)
     (OUT / 'root/diatom').chmod(0o755)
-    for core in ('flycast2021', 'mednafen_pce_fast', 'mednafen_supergrafx', 'takes_one', 'takes_two'):
+    for core in ('flycast2021', 'mednafen_pce_fast', 'mednafen_supergrafx', 'mednafen_supergrafx_beehive', 'takes_one', 'takes_two'):
         (OUT / f'root/cores/{core}_libretro.so').write_bytes(b'\0' * 64)
     (OUT / 'Emulators/Flycast/Flycast.sh').write_text('#!/bin/sh\nexit 0\n')
     (OUT / 'Emulators/Flycast/Flycast.sh').chmod(0o755)
@@ -96,6 +98,7 @@ def card():
     (pce / 'Daimakaimura (Japan) (En).sgx').write_bytes(b'\0' * 4096)
     zipped(pce / '1941 - Counter Attack (Japan).zip', '1941 - Counter Attack (Japan).sgx', 4096)
     zipped(pce / 'Bonk zipped.zip', "Bonk's Revenge (USA).pce", 4096)
+    (pce / 'Gate of Thunder (USA).hive').write_bytes(b'\0' * 4096)
     tk = OUT / 'Roms/Takes Test'
     tk.mkdir()
     (tk / 'Plain One.one').write_bytes(b'\0' * 4096)
@@ -162,13 +165,15 @@ on(env, 'DC', 'Dreamcast', cdi, FLYCAST, 'the .cdi set to the standalone Flycast
 setting(f'core.DC.{m3u}', None)
 setting(f'core.DC.{cdi}', None)
 
-PCE, SGX = 'mednafen_pce_fast', 'mednafen_supergrafx'
+PCE, SGX, HIVE = 'mednafen_pce_fast', 'mednafen_supergrafx', 'mednafen_supergrafx_beehive'
 on(env, 'PCE', 'TurboGrafx-16', "Bonk's Adventure (USA).pce", PCE, 'the shelf on Beetle PCE Fast')
 on(env, 'PCE', 'TurboGrafx-16', 'Bonk zipped.zip', PCE, 'the shelf on Beetle PCE Fast, a zipped .pce')
 on(env, 'PCE', 'TurboGrafx-16', 'Daimakaimura (Japan) (En).sgx', SGX, 'a SuperGrafx game, which it does not play')
 on(env, 'PCE', 'TurboGrafx-16', '1941 - Counter Attack (Japan).zip', SGX, 'a zipped SuperGrafx game, by its game')
+on(env, 'PCE', 'TurboGrafx-16', 'Gate of Thunder (USA).hive', HIVE, 'a Beehive pack, which it does not play')
 setting('core.PCE', SGX)
 on(env, 'PCE', 'TurboGrafx-16', "Bonk's Adventure (USA).pce", SGX, 'the shelf on Beetle SuperGrafx')
+on(env, 'PCE', 'TurboGrafx-16', 'Gate of Thunder (USA).hive', HIVE, 'a Beehive pack, which Beetle SuperGrafx does not play')
 setting('core.PCE', None)
 
 on(env, 'TKS', 'Takes Test', 'Plain One.one', 'takes_one', 'the test shelf on takes_one')

@@ -57,6 +57,15 @@ bool bios_needs(const system_cfg *s, const char *file, bool disc);
 bios_state bios_check_file(const system_cfg *s, const char *file, bool disc, const char *dir,
                            bios_result *r);
 
+/* What firmware may be why the core refused `file`, a game on shelf `s`,
+ * said only after it has: a Beehive pack (.hive) on a shelf with a disc
+ * bios, which is a disc but not one lib_is_disc knows, judged as a disc is;
+ * and the shelf's `bios-after` names (s->after_bios), judged by being there
+ * alone. BIOS_OK when neither is missing or wrong, and the refusal is left
+ * to the log. Never asked before a game starts. */
+bios_state bios_check_refused(const system_cfg *s, const char *file, const char *dir,
+                              bios_result *r);
+
 /* A file's size for a player, in the language that is on: "0 bytes",
  * "10 bytes", "8 KB", "512 KB", "2 MB" (1024s, as firmware sizes are said).
  * KB and MB round down. */

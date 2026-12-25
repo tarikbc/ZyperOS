@@ -1049,6 +1049,20 @@ void keep_refused_resume(const char *st)
 }
 
 
+/* After the core refused `file`: firmware that may be why, in the words the
+ * shelf says a missing or wrong BIOS in, and to the log; false when none
+ * is missing (bios_check_refused) */
+static bool refused_bios(const system_cfg *s, const char *file, const char *bios, char *out, size_t n)
+{
+	bios_result br;
+
+	if (bios_check_refused(s, file, bios, &br) == BIOS_OK) return false;
+	bios_message(&br, out, n);
+	fprintf(stderr, "launch: %s refused by its core; Bios/%s %s\n", s->name, br.name,
+	        br.state == BIOS_MISSING ? "is not there" : "is the wrong size");
+	return true;
+}
+
 /* The program that runs the games and the game's core, against the system's
  * own copies of them (src/ownfile.h): asked once for a start, when no Diatom
  * stays up or it died as it loaded the game, and never for one that goes
@@ -1973,6 +1987,14 @@ static void launch_on_run(app *a)
 						        s->name, se.core, se.why, se.name[0] ? " " : "", se.name);
 					else
 						fprintf(stderr, "launch: %s refused: %s is damaged\n", s->name, romfile);
+					core_said = true;
+					start_failed = false;
+				} else if (load_error && !strcmp(se.code, "rom_unreadable") &&
+				           refused_bios(s, romfile, bios, core_msg, sizeof core_msg)) {
+					/* The core refused the game, and firmware it may need is
+					 * missing: said now that it has failed, never before
+					 * (bios_check_refused). A new Diatom would refuse it the
+					 * same, so it is not tried again. */
 					core_said = true;
 					start_failed = false;
 				} else {

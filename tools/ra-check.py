@@ -755,6 +755,10 @@ DISC_EXTS = ("chd", "cue", "ccd", "toc", "iso", "cso", "img", "m3u", "pbp", "mdf
 
 def ra_md5(tag, path):
     """RA's hash of one game, or None when there is none to make."""
+    if path.lower().endswith(".hive"):
+        # A Beehive pack is the game re-encoded, never the dump RA hashed
+        # (src/rahash.c, refused_by_name)
+        return None
     if tag == "PSP":
         return psp_md5(path)
     if tag == "DC":

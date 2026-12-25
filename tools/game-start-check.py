@@ -31,7 +31,9 @@ of; a launcher with no Diatom to start comes back to the
 shelf; a Diatom, or a game's core, that the card damaged is written again
 from the system's copy (src/ownfile.h) and the game starts in the same press,
 once: damaged again, it is left, and the shelf says so, and a game whose own
-zip is damaged has neither looked at; and what the games' own lines were checked for before:
+zip is damaged has neither looked at; a Neo Geo game its core refuses with no
+neogeo.zip in Bios is told so and not tried again, and with one there it is
+tried once more like any other; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
 - the DS game screens=2 and frameskip=late;
@@ -58,7 +60,8 @@ BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 GAMES = {'PSP': ('PSP', 'Tekken 6 (USA).iso'),
          'NDS': ('Nintendo DS', 'Mario Kart DS (USA).nds'),
          'N64': ('Nintendo 64', 'Super Mario 64 (USA).z64'),
-         'GB': ('Game Boy', 'Tetris (World).gb')}
+         'GB': ('Game Boy', 'Tetris (World).gb'),
+         'NEOGEO': ('Neo Geo', 'mslug.zip')}
 # The player's own, none of them what ZyperOS ships
 PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3'}
 ITSELF, BEFORE = 'The game stopped by itself.', 'The game closed before it could start.'
@@ -73,7 +76,7 @@ def check(name, ok, got=None):
 
 
 def card(tag, sock):
-    """A card for `tag`'s starts alone: the four systems run at once"""
+    """A card for `tag`'s starts alone: the systems run at once"""
     out = ALL / tag
     if out.exists():
         shutil.rmtree(out)
@@ -217,6 +220,21 @@ def damage(env, tag, usual_lines):
     f.write_bytes(whole)
 
 
+def refused(env, tag):
+    """A game its core refused: firmware it may need is looked for then"""
+    how = {'up': True, 'refuses': 'ERROR\tcode=rom_unreadable\tmsg=core refused the rom'}
+    says = 'refused by its core; Bios/neogeo.zip is not there'
+    got, n, log = start(env, tag, **how)
+    check(f'{tag}: refused with no neogeo.zip: said, and not tried again',
+          n == 1 and says in log and 'exit: back' in log and BEFORE not in log and AGAIN not in log, (n, log[-900:]))
+    f = Path(env['ZYPEROS_CARD']) / 'Bios/neogeo.zip'
+    f.parent.mkdir(exist_ok=True)
+    f.write_bytes(b'PK')
+    got, n, log = start(env, tag, **how)
+    check('  with one there: tried once more, as any start that failed, and nothing of firmware',
+          n == 2 and 'refused by its core' not in log and 'exit: back' in log, (n, log[-900:]))
+
+
 def run_keys(lines):
     line = next((ln for ln in lines if ln.startswith('RUN\t')), '')
     return dict(kv.partition('=')[::2] for kv in line.split('\t')[1:])
@@ -246,6 +264,9 @@ usual = {}
 def each_way(tag):
     """`tag`'s game started each way"""
     env = card(tag, Path(tmp) / f'{tag}.sock')
+    if tag == 'NEOGEO':
+        refused(env, tag)
+        return
     usual[tag], n, log = start(env, tag, up=True)
     check(f'{tag}: the game went to the resident, once', n == 1, log[-600:])
     check(f"{tag}: with the player's buttons",

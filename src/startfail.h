@@ -31,13 +31,15 @@
 #include <stddef.h>
 
 /* A start Diatom refused, in its ERROR before RUNNING: a damaged zip (code
- * rom_unreadable, why damaged, the rest empty), or a core that would not load
+ * rom_unreadable, why damaged, the rest empty), a game its core refused (the
+ * same code, why empty: the launcher's to look into, bios_check_refused, and
+ * no words here), or a core that would not load
  * (code core_load, diatom/src/corefail.h): why= machine, library, version,
  * symbol or other, the name dlerror gave and the version it asked for, and
  * the core's path. The launcher's reader of Diatom's answers keeps it
  * (plat_resident_start_error, platform.h). */
 typedef struct {
-	char code[24];      /* "core_load", "rom_unreadable" */
+	char code[24];      /* "core_load", or "rom_unreadable" */
 	char why[16];
 	char name[128];
 	char version[64];
