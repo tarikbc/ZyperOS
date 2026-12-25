@@ -28,7 +28,10 @@ twice and not again, and the shelf says it stopped; one that dies as it is
 played ends at the shelf, which says so, and its next start goes on from the
 state it had, while one asked to stop that dies on its way out is not spoken
 of; a launcher with no Diatom to start comes back to the
-shelf; and what the games' own lines were checked for before:
+shelf; a Diatom, or a game's core, that the card damaged is written again
+from the system's copy (src/ownfile.h) and the game starts in the same press,
+once: damaged again, it is left, and the shelf says so, and a game whose own
+zip is damaged has neither looked at; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
 - the DS game screens=2 and frameskip=late;
@@ -59,6 +62,7 @@ GAMES = {'PSP': ('PSP', 'Tekken 6 (USA).iso'),
 # The player's own, none of them what ZyperOS ships
 PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3'}
 ITSELF, BEFORE = 'The game stopped by itself.', 'The game stopped before it started.'
+AGAIN, CARD = "written again from the system's copy", "ZyperOS's files on the card are damaged"
 fails = []
 
 
@@ -88,13 +92,25 @@ def card(tag, sock):
     (out / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (out / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     fakediatom.install(out / 'root')
+    # The system's own copy of the card's ZyperOS folder: Diatom, and a core for
+    # each game, of one version with the card's
+    (out / 'system/cores').mkdir(parents=True)
+    (out / 'root/cores').mkdir()
+    fakediatom.install(out / 'system')
+    for line in rows:
+        if line.startswith('sys|'):
+            core = f"cores/{line.split('|')[3].split(',')[0]}_libretro.so"
+            for d in ('system', 'root'):
+                (out / d / core).write_bytes(b'\177ELF' + bytes(range(1, 252)) * 1000)
+    for d in ('system', 'root'):
+        (out / d / 'VERSION').write_text('9.9.9\n')
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy',
                         'SDL_RENDER_DRIVER': 'software', 'ZYPEROS_ROOT': str(out / 'root'),
                         'ZYPEROS_CARD': str(out), 'ZYPEROS_ROMS': str(out / 'Roms'),
                         'ZYPEROS_USERDATA': str(out / 'userdata'), 'ZYPEROS_SHARED': str(out / 'shared'),
                         'ZYPEROS_WEB': str(out), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
                         'ZYPEROS_FLAG_DIR': str(out / 'flags'), 'ZYPEROS_DIATOM_SOCKET': str(sock),
-                        'ZYPEROS_DIATOM_PIDFILE': f'{sock}.pid'}
+                        'ZYPEROS_DIATOM_PIDFILE': f'{sock}.pid', 'ZYPEROS_SYSTEM_COPY': str(out / 'system')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     for db in ('userdata/zyperos.db', 'shared/.zyperos/library.db'):
         with closing(sqlite3.connect(out / db)) as d, d:
@@ -114,17 +130,20 @@ def ended(root):
             pass
 
 
-def start(env, tag, up=False, dies=0, ends='', more=None):
+def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):
     """ZYPEROS_AUTOLAUNCH on `tag`'s game: the lines the last Diatom was given
     for it, how many Diatoms were sent one, and the launcher's log"""
     root, sock = Path(env['ZYPEROS_ROOT']), Path(env['ZYPEROS_DIATOM_SOCKET'])
     ended(root)
-    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends', sock):
+    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends',
+              root / 'diatom-refuses', sock):
         f.unlink(missing_ok=True)
     if dies:
         (root / 'diatom-dies').write_text(str(dies))
     if ends:
         (root / 'diatom-ends').write_text(ends)
+    if refuses:
+        (root / 'diatom-refuses').write_text(refuses)
     p = None
     if up:
         p = subprocess.Popen([str(root / 'diatom'), '--socket', str(sock)])
@@ -149,6 +168,53 @@ def start(env, tag, up=False, dies=0, ends='', more=None):
              if ln.split('\t')[0] != 'PREMAP' and ln not in lines[i + 1:runs[-1]]]
     # The loading picture's file has the launcher's own pid in its name
     return [re.sub(r'(zyperos-loading-)\d+', r'\1PID', ln) for ln in given], len(runs), r.stderr
+
+
+def damaged(env, name):
+    """A block of zeros in the card's file, its size kept; the system's copy of it"""
+    f, whole = Path(env['ZYPEROS_ROOT']) / name, Path(env['ZYPEROS_SYSTEM_COPY']) / name
+    b = whole.read_bytes()
+    f.write_bytes(b[:1024] + bytes(1024) + b[2048:])
+    return f, whole.read_bytes()
+
+
+def damage(env, tag, usual_lines):
+    """Diatom, then the game's core, damaged on the card: written again and
+    the game started, once for each"""
+    root = Path(env['ZYPEROS_ROOT'])
+    check(f'{tag}: files that are whole are left alone', not list(root.rglob('*.damaged')))
+    core = Path(run_keys(usual_lines)['core']).name
+    # A damaged Diatom never listens; a damaged core takes the one that is up with it
+    for name, how, tries in (('diatom', {}, 1), (f'cores/{core}', {'up': True, 'dies': 1}, 2)):
+        f, whole = damaged(env, name)
+        lost = f.read_bytes()
+        got, n, log = start(env, tag, **how)
+        kept = f.with_name(f.name + '.damaged')
+        check(f'{tag}: a damaged {name}: written again, and the game starts with the same lines',
+              n == tries and got == usual_lines and f.read_bytes() == whole and log.count(AGAIN) == 1,
+              (n, differs(usual_lines, got) if got else '', log[-900:]))
+        check('  the damaged one is kept', kept.exists() and kept.read_bytes() == lost)
+        damaged(env, name)
+        got, n, log = start(env, tag, **how)
+        check('  damaged again: left as it is, not tried again, and the shelf says so',
+              n == tries - 1 and f.read_bytes() == lost and AGAIN not in log and CARD in log
+              and 'exit: back' in log and 'launch: said' not in log, (n, log[-900:]))
+        f.write_bytes(whole)
+        kept.unlink()
+    # The core would not load, Diatom says, and stays up: the same repair
+    f, whole = damaged(env, f'cores/{core}')
+    got, n, log = start(env, tag, up=True, refuses=f'ERROR\tcode=core_load\tmsg=x\twhy=other\tcore=/x/{core}')
+    check('  a damaged core that would not load: written again, and the game starts',
+          n == 2 and got == usual_lines and f.read_bytes() == whole and AGAIN in log, (n, log[-900:]))
+    f.with_name(f.name + '.damaged').unlink()
+    # The game's own zip is the damaged one: the card's files are not looked at
+    damaged(env, f'cores/{core}')
+    lost = f.read_bytes()
+    got, n, log = start(env, tag, up=True, refuses='ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged')
+    check('  a damaged zip: said once, and no file of ZyperOS\'s is looked at',
+          n == 1 and f'{GAMES[tag][1]} is damaged' in log and AGAIN not in log and CARD not in log
+          and 'ZyperOS/' not in log and f.read_bytes() == lost and not list(root.rglob('*.damaged')), (n, log[-900:]))
+    f.write_bytes(whole)
 
 
 def run_keys(lines):
@@ -190,6 +256,8 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, dies=1)
     check(f'{tag}: after one that died as it loaded the game, the same lines',
           n == 2 and got == usual[tag], (n, differs(usual[tag], got)) if got else log[-600:])
+    if tag == 'GB':
+        damage(env, tag, usual[tag])
     if tag != 'PSP':
         return
     got, n, log = start(env, tag, up=True, dies=9)

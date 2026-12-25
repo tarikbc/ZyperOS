@@ -6,6 +6,9 @@ CHECKS += check-game-start
 #| are the same each way; a game that dies at every start is tried twice and no more, and with no
 #| Diatom to start the shelf comes back, both said there; one that dies as it is played ends at the
 #| shelf, which says it stopped by itself, its state untouched and given to the next start, and one
-#| asked to stop that dies on its way out is not spoken of; a late frame left undrawn for the PSP and the DS
+#| asked to stop that dies on its way out is not spoken of; a damaged Diatom, and a damaged core under
+#| one that dies as it loads, written again from the system's copy with the game started in the same
+#| press, and one damaged a second time left, not tried again and said on the shelf, and neither looked
+#| at for a game whose own zip is damaged; a late frame left undrawn for the PSP and the DS
 #| (`frameskip=late`), the DS's two screens, neither for the Game Boy, and its shelf's kinds of file;
 #| RUN's keys alone are `check-config`'s

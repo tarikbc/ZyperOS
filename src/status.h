@@ -188,7 +188,18 @@ typedef struct {
 	 * a third and two thirds again (status_card2_alpha). */
 	bool card2;
 	int  card2_step;
+	/* Private Network (MENU > Connections, DESIGN.md 11.88), my pick of
+	 * three, 2026-12-23: three devices, each joined to both others, 30
+	 * wide, directly left of the fan. In **text-soft** connected; in
+	 * **track**, as the fan's unlit arcs, while it connects or waits; in
+	 * **warning** when it could not or the sign-in ended. */
+	int  mesh;
 } status_marks;
+
+#define STATUS_MESH_NONE 0
+#define STATUS_MESH_WAIT 1
+#define STATUS_MESH_LOST 2
+#define STATUS_MESH_UP   3
 
 #define STATUS_SYNC_NONE 0
 #define STATUS_SYNC_RING 1
@@ -227,8 +238,16 @@ int status_cell_fill(int pct, int body);
 /* The marks' width in units, gaps between them included: 0 for none, 150
  * for all three, 195 with File Transfer's 30, 45 more with headphones', 45
  * more with a USB plug waiting, 48 more muted, 53 more online through a
- * phone, and 40 more with the second card being read. */
+ * phone, 45 more with Private Network, and 40 more with the second card being
+ * read. */
 int status_marks_width(const status_marks *m);
+/* The most it can be, for a buffer: 378 for a plug waiting, System Update,
+ * File Transfer, the rune, headphones, the fan, the mute switch down and the
+ * battery with seven gaps, 45 for Sync's arrows, 45 for Private Network, 53
+ * for the phone's link and 40 for the second card with their gaps, the
+ * battery's cell grown for its digits (up to 30 more, where "100" takes 4)
+ * and the bolt's room beside it, and the room of the time left and its gap */
+#define STATUS_MARKS_MAX (378 + 45 + 45 + 53 + 40 + 30 + STATUS_BESIDE + STATUS_PCT_GAP + STATUS_PCT_MAX)
 
 /* The buffer for the marks at `scale` pixels a unit, margin and all. */
 void status_marks_size(const status_marks *m, float scale, int *w, int *h);

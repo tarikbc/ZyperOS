@@ -43,10 +43,12 @@
 #   K36, Panel 4                               zy_clone=k36p4
 #   R36 Ultra, its first stock card            zy_clone=ultrav1
 #   R36 Ultra, its V2 stock card               zy_clone=ultrav2
+#   R36 Ultra X (GRC802-MB V1.1-20260305)      zy_clone=ultrax
 #   Y3506_V05_20251215, marked 2551 (Panel 3)  zy_clone=ss2551
 #   Y3506_V05_20251215, marked 2601 (Panel 5)  zy_clone=ss2601
 #   Y3506, its Panel 1, 2 or 4                 zy_clone=ssp1 (ssp2, ssp4)
 #   Y3506_V04_20250529, marked 2548 (Panel 2)  zy_clone=ss2548
+#   Y3506_V06_20260120 (Panel 2)               zy_clone=ssv06
 # eep1 and k36p1 drive the same board, the right stick turned round on
 # k36p1 alone, as the K36 has it; eep4 and k36p4 the same with Panel 4
 # (eep4's stock tree came on a board printed R36S-V20 2025-05-18 too). If

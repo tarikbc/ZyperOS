@@ -461,6 +461,12 @@ void diatom_save_shutdown(void)
 		pthread_mutex_unlock(&g_mx);
 		pthread_join(g_writer, NULL);
 		g_running = false;
+		/* The writer has gone, so nothing reads these: the next game's
+		 * starts with nothing asked of it. Told to stop still, it ended
+		 * as it started, and a save made in play was never written; the
+		 * one after it found that save still asked for, and wrote its
+		 * own copy, not filled yet, over its game's file. */
+		g_stop = g_pending = false;
 	}
 	diatom_save_flush();
 	free(g_shadow); free(g_staging);

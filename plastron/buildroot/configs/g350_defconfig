@@ -142,6 +142,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# Private Network's Meshnet program (MENU > Connections > Private Network,
+# meshnet/), which the launcher runs only once a player signed in
+BR2_PACKAGE_ZYPER_MESHNET=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
 BR2_PACKAGE_AIC8800=y

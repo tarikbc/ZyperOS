@@ -133,6 +133,11 @@ stock cards' rf3536k3ka.dtb, the same way):
   clone-ultrav1  the R36 Ultra: R36 Ultra, Stock
   clone-ultrav2  the R36 Ultra: R36 Ultra, Stock V2 (the same 720x720
                  panel as Stock, at 45 MHz for 50)
+  clone-ultrax   the R36 Ultra X, board GRC802-MB V1.1-20260305: R36 Ultra
+                 X, Stock, its 1024x768 panel at its own 62 MHz; its
+                 battery charged to 4.2 V, its cell's, for its tree's 4.35
+                 V. One has run it, on 1.1.2 (Board 272): the screen, the
+                 sound and the buttons work
 
 Their joypads are their vendors' drivers' (play_joystick, micro,gamepad):
 the trees name the sticks' lines and the buttons' lines, but not the
@@ -142,6 +147,10 @@ commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
 
   k36/rk3326-k36-linux.dtb              channels 2 3 1 0, both sticks turned
   r36ultra/rk3326-r36ultra-linux.dtb    channels 2 3 1 0, the left turned
+  r36ultrax/rk3326-r36ultrax-linux.dtb  channels 2 3 1 0, the left turned,
+                                        and FN on gpio3 PD2, R2 on PA0, L2
+                                        on PA6, where the stock tree has
+                                        keys and the clone tree has none
   clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb
                                         channels 2 3 1 0, the left turned
   clone type1 panel2/rk3326-r36s-type1-panel2-linux.dtb
@@ -181,8 +190,10 @@ board/r36s/dts/rk3326-rk915.dtsi does (the R36 Ultra's two), its enable
 line as the slot's power sequence and its interrupt the stock tree's
 host-wake line (docs/devices/r36s.md, "Built-in Wi-Fi: the RK915 clones").
 
-The R36 Ultra's two have a blue light as well, blue:status, beside the clone
-tree's red one, from their stock trees' charge_blue_gpio.
+The R36 Ultra's two, the K36's two and the EE clones' two have a blue
+light as well, blue:status, beside the clone tree's red one, from their stock
+trees' charge_blue_gpio. The V12's Variant 2 names its red light alone, from
+its stock trees' bat_low_gpio.
 
 To make one again (NAME only for an overlay that serves several boards, or
 names a board its tree does not; --sticks for a vendor's tree):
@@ -210,13 +221,17 @@ the class D alone; the class D's with its amplifier line on gpio3 PC4; or
 an amplifier on that line fed from the headphone output) with its jack's
 polarity, and its battery. Each is what plastron/scripts/r36s-panel.py --y3506 writes from
 the board's own stock device tree, read as data, which it refuses when its
-lines are not the Y3506 tree's:
+lines are not the Y3506 tree's. A board whose jack a log proves has
+zyperos,jack-proven at its root (JACK_PROVEN there): only then is a speaker
+on the headphone output turned off while headphones are in:
 
   clone-ss2551   Y3506_V05_20251215, marked 2551: the stock tree that unit
                  came with (rk3326-r35s-linux.dtb on its stock card); 51
-                 init commands, 101.3 Hz, the class D with its amplifier
-                 line, the jack active high (its rockchip_headset node);
-                 it names no order for the sticks' channels, so the Y3506
+                 init commands, 101.3 Hz, the amplifier from HP on its line
+                 (its tree reads as the class D with the line, but the
+                 speaker is silent there: SPEAKER_FROM_HP in r36s-panel.py),
+                 the jack active high (its rockchip_headset node); it names
+                 no order for the sticks' channels, so the Y3506
                  tree's 3 2 0 1 stays
   clone-ss2601   Y3506_V05_20251215, marked 2601: the stock tree that unit
                  came with, "GameConsole R36S Soy Sauce Panel 5", whose
@@ -235,6 +250,13 @@ lines are not the Y3506 tree's:
                  clone-ssp2 played its speaker from the headphone output and
                  read its jack the wrong way round (a tester's logs on
                  1.1.2-rc.3)
+
+  clone-ssv06    Y3506_V06_20260120: the stock tree that unit came with
+                 (rk3326-r35s-linux.dtb on its stock card); the 2548's
+                 panel, amplifier line, jack and battery. The unit played
+                 its speaker on clone-ssp2 (its owner on 1.1.2), so its
+                 amplifier is fed from the headphone output too; its jack
+                 is not proven by a log
 
 The 2601's tree and the three for Panels 1, 2 and 4 are device trees made
 for the Y3506's panels (Panel 1 to 5, Panel 3 the 2551's), the same but for
