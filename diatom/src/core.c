@@ -23,6 +23,7 @@
 #include "cheevos.h"
 #include "corefail.h"
 #include "diatom.h"
+#include "procstate.h"
 #include "gbclock.h"
 #include "loading.h"
 #include "mic.h"
@@ -186,6 +187,18 @@ static bool bind_core(diatom_core *c)
 		void *p = dlsym(c->handle, "retro_zyperos_link_pause");
 
 		if (p) memcpy(&c->link_pause, &p, sizeof p);
+	}
+	/* FreeJ2ME-Plus's, ZyperOS's patch too: all three or none */
+	{
+		void *l = dlsym(c->handle, "retro_freej2me_let_go");
+		void *g = dlsym(c->handle, "retro_freej2me_go_on");
+		void *t = dlsym(c->handle, "retro_freej2me_take_up");
+
+		if (l && g && t) {
+			memcpy(&c->proc_let_go, &l, sizeof l);
+			memcpy(&c->proc_go_on, &g, sizeof g);
+			memcpy(&c->proc_take_up, &t, sizeof t);
+		}
 	}
 
 	return true;
@@ -653,6 +666,8 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	if (!c->initialized) {
 		double t0 = dbg_now_ms();
 
+		/* FreeJ2ME-Plus starts its process in here, not in load_game */
+		if (c->proc_let_go) ps_before_start();
 		c->init();
 		c->initialized = true;
 		fprintf(stderr, "diatom: retro_init %-25s %6.1f ms\n",

@@ -62,6 +62,11 @@
 /* What Sync writes beside a file before it renames it in (src/syncfile.h):
  * never sent */
 #define SYNCFOLDERS_IGNORE_TMP "*.zyperos-new"
+/* A leftover kept because it may be its file's own data (src/leftover.h):
+ * the card's own, never sent */
+#define SYNCFOLDERS_IGNORE_KEPT ".*.zyperos-kept*"
+/* A Java game's record on its way to its place (RECSUM_NEW, src/recsum.h) */
+#define SYNCFOLDERS_IGNORE_RECORD "*.zynew"
 
 typedef struct {
 	char id[SYNCFOLDERS_ID];        /* "zyperos-saves-game-boy-advance" */
@@ -103,6 +108,9 @@ bool syncfolders_json(const sync_folder *f, const char *self, const char *const 
  * {"ignore": [...]} into `out`; false for the BIOS folder, whose lines Sync
  * writes itself (src/syncbios.h) */
 bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n);
+/* Whether Syncthing has those lines already: `have` is its answer to a GET
+ * of the same */
+bool syncfolders_ignores_same(const char *want, const char *have);
 
 /* A JSON string's inside for `s`, quotes not included */
 bool syncfolders_json_str(const char *s, char *out, size_t n);
