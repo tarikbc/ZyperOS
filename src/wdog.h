@@ -18,7 +18,7 @@
  * drawn (plat_present), each look at the buttons (plat_input_poll and
  * plat_input_wait), and each turn of the loops that wait while another
  * program has the screen (a game in Diatom, plat_resident_wait; a program
- * run the slow way, plat_run). A feed is one store. If the loop has not come
+ * run to its end, plat_run). A feed is one store. If the loop has not come
  * round for WDOG_DARK_MS, the watchdog says so in the log, with the log's
  * last lines (klog.h: they name the stage), and turns the backlight off, so
  * a frozen screen does not stay lit on a battery. At WDOG_REBOOT_MS it syncs

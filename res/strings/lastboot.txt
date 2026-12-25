@@ -55,6 +55,32 @@ it = L'adattatore si stava avviando, quindi stavolta ho lasciato il Wi-Fi spento
 vi = Bộ chuyển đổi Wi-Fi đang khởi động, nên lần này tớ để Wi-Fi tắt. Mã %s.
 ko = Wi-Fi 어댑터가 켜지던 중이어서 이번에는 Wi-Fi를 꺼 두었어요. 코드 %s.
 
+[lastboot.reset_zyper]
+note = Zyper's bubble on the home, first line, in place of lastboot.zyper when something outside restarted the handheld (RESET, or a dip of the power): not his doing. Zyper speaks. A ! belongs only here. tight: about 600 units at label size, two lines at most.
+en = I was restarted!
+zh-Hans = 我被重启了！
+es = ¡Me reiniciaron!
+pt-BR = Fui reiniciado!
+fr = On m'a redémarré !
+de = Ich wurde neu gestartet!
+ja = 再起動されちゃいました！
+it = Mi hanno riavviato!
+vi = Tớ bị khởi động lại!
+ko = 갑자기 다시 시작됐어요!
+
+[lastboot.reset]
+note = Under lastboot.reset_zyper: two things that can have done it, neither said as a fact. RESET is the name printed at the handheld's button; the power dipped: the supply fell for a moment, not an empty battery. %s is the code, "HE · 50 s": keep it as it is. tight: two lines of about 600 units at meta size.
+en = RESET was pressed, or the power dipped. Code %s.
+zh-Hans = 可能是按了 RESET，或电压短暂下降。代码 %s。
+es = RESET presionado o baja de voltaje. Código %s.
+pt-BR = RESET apertado ou a energia oscilou. Código %s.
+fr = Appui sur RESET, ou baisse de tension. Code %s.
+de = RESET gedrückt oder Spannungseinbruch. Code %s.
+ja = RESET が押されたか、電圧が一瞬下がったようです。コード %s。
+it = RESET premuto o calo di tensione. Codice %s.
+vi = Do nhấn RESET hoặc sụt áp. Mã %s.
+ko = RESET을 눌렀거나 전압이 잠깐 떨어졌어요. 코드 %s.
+
 [lastboot.zyper_crash]
 note = Zyper's bubble on the home, first line, in place of lastboot.zyper when ZyperOS itself stopped (a crash of the launcher) and started again; the handheld did not restart. Zyper speaks. A ! belongs only here. tight: about 600 units at label size, two lines at most.
 en = I had to start again!

@@ -75,8 +75,12 @@ Each way out saves in the same order: the game's own save first, then the state 
 A core is loaded into Diatom itself, so a core that crashes takes Diatom with it. Three things keep that from being the end:
 
 - **Diatom says so first.** Its handler sends `EXIT` with the reason `crash` before the program dies, so the launcher knows that it was a crash and not a quit.
-- **The launcher starts Diatom again,** and is back on the shelf.
-- **A Diatom that does not answer** at the start of a game does not stop the game: the launcher runs a Diatom of its own for this one game, and starts the waiting one again after it.
+- **A game that is refused or dies before its first frame is tried once more,** on a new Diatom, with the same lines as the first try. A core that the game before left in a bad state is gone with its process. If the second try fails too, the shelf comes back and says "The game stopped before it started."
+- **A game that dies while it is played ends at the shelf,** with "The game stopped by itself." under its name. Its resume point is untouched, and the next start goes on from it. The launcher starts a new Diatom at the shelf.
+
+There is one way into a game. With no Diatom running, the launcher starts one and sends it the game as it does any other, so every start has the player's settings.
+
+A core that will not load is not tried again: a new Diatom would load the same core. The shelf says why.
 
 After a crash or a power cut, the next start goes to the home, not back into the game: only a power off that was asked for leaves the mark to resume.
 

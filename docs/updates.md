@@ -459,7 +459,15 @@ the device tree's file, the kernel's arguments) and the shared
 adds one to `try` and writes the file back with `fatwrite`; when that
 makes `try=3` (two trial starts went unconfirmed) it boots the other slot
 instead and records `fell=<slot>`. A normal start only
-reads. It boots `/<slot>/Image` with `root=<card>2` or `<card>4` and tells
+reads. When a file of the slot does not load, or `booti` refuses the pair, the
+script is still there to act (`start-tries.cmd`, `start-refused.cmd`): it
+tries the slot once more, then boots the other slot and records
+`fell=<slot>`, on trial or not. With no other system, or none that starts,
+it turns the handheld off (`zy_off`: the RK817's power-off bit). Ending at
+U-Boot's prompt instead left it on and dark, as the prompt feeds the
+watchdog. The TrimUI
+handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`).
+The script boots `/<slot>/Image` with `root=<card>2` or `<card>4` and tells
 the kernel `zyperos.slot=` and `zyperos.trial=`. A card without
 `bootstate.txt` boots slot a.
 
@@ -623,4 +631,6 @@ environment of a script that starts the VM): the VM then boots through U-Boot
 (plastron's `scripts/build-qemu-uboot.sh`, `make qemu`, `-bios u-boot.bin`)
 and runs the real `boot.scr` and its slots. Without it QEMU starts slot A's
 kernel itself, much faster but with no slot switch to test ([qemu.md](qemu.md),
-"How it boots").
+"How it boots"). `make check-refused-start` runs each board's whole script on
+the Mac, with stand-ins for U-Boot's commands, through every start U-Boot
+can refuse.
