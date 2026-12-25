@@ -19,8 +19,8 @@
  * (.userdata/<handheld>/mesh/<service>/): with none, nothing is started and
  * nothing is written. Nothing here logs a name, an address or a token.
  *
- * The launcher's thread calls all of it; meshd_status, meshd_run and
- * mesh_carries may be asked from any. */
+ * The launcher's thread calls all of it; meshd_status, meshd_run,
+ * mesh_carries and mesh_network may be asked from any. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -68,7 +68,9 @@ void meshd_set_on(bool on);
  * itself */
 void meshd_refresh(void);
 void meshd_retry(void);
-/* Signed out here at once; the program tells the service and goes */
+/* Signed out here at once, and on the card before this returns; the program
+ * tells the service and goes. Cut in the middle, by a crash or with the power,
+ * the next start takes the rest off the card, and nobody tells the service. */
 void meshd_sign_out(void);
 
 void meshd_game_begin(void);
@@ -79,6 +81,13 @@ void meshd_quit(void);
 /* What is sent to host, an address, goes over the private network now
  * (meshrule_carries) */
 bool mesh_carries(const char *host);
+/* Which network carries it: every one of them gives out the same addresses, so
+ * an address alone can be another device after a sign-in elsewhere. A random
+ * word of 32 letters and digits, made when a sign-in is up and new for each,
+ * into the same service too; the same after a restart; and gone from the card
+ * with the sign-out. False, and empty, whenever nothing is carried. */
+#define MESH_WORD 33
+bool mesh_network(char *out, size_t n);
 /* A connection to File Transfer closes (httpd_on_close): how fast it was goes
  * into the log while the network is up (meshspeed.h) */
 void meshd_note_closed(int fd, const char *peer, unsigned open_ms);

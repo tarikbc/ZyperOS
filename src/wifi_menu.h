@@ -14,6 +14,11 @@ typedef struct {
 	wifi_net nets[WIFI_MAX_NETS];
 	char     vals[WIFI_MAX_NETS][32];
 	int      n;
+	/* Which network each row is, kept from one list to the next by its
+	 * name (menu_ids_keep), and the built rows' (menu_style's ids): the
+	 * switch 0, then the networks' */
+	unsigned char id[WIFI_MAX_NETS];
+	unsigned char row_id[WIFI_MAX_NETS + 4];
 	bool     on;
 	bool     scanning;   /* a scan is running; the list is provisional */
 	bool     scanned;    /* a scan has finished at least once this visit */
@@ -32,6 +37,8 @@ const char *wifi_strength(int dbm);
 
 void wifi_label(wifi_ui *w);
 void wifi_begin_scan(wifi_ui *w);
+/* `n` networks in the list's place, each that was in it keeping its id */
+void wifi_list(wifi_ui *w, const wifi_net *nets, int n);
 /* Fills `rows` and names the screen. The heading is a function of the same
  * state the rows are, so it is produced here rather than being handed to the
  * runner separately and then having to be kept in step with what is below it. */
