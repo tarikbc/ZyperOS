@@ -290,6 +290,9 @@ class Window:
     def progress(self, info, got):
         print("%s: %d of %s" % (info["name"], got / 1e6, mb(info["size"])), flush=True)
 
+    def offline(self, text, names):     # its box has room for two lines
+        self.stop(text)
+
     def stop(self, text):
         print("PATCH_FAIL_MSG:" + text)
         print("Patching process failed!", flush=True)
@@ -307,6 +310,9 @@ class Message:
 
     def progress(self, info, got):
         print("say Downloading %s: %d of %s" % (info["name"], got / 1e6, mb(info["size"])), flush=True)
+
+    def offline(self, text, names):
+        self.stop("%s Or copy %s to Ports/PortMaster/libs on the first card." % (text, join(names)))
 
     def stop(self, text):
         print("stop " + text, flush=True)
@@ -361,7 +367,8 @@ def run(mode, portmaster, what, gamedir="", script="", line="0"):
         except (Offline, Broken) as e:
             log(str(e))
             if listless:
-                screen.stop("This port needs %s. Connect to Wi-Fi and start it again." % join(new))
+                screen.offline("This port needs %s. Connect to Wi-Fi and start it again." % join(new),
+                               [n for n in names if short(n) in new])
                 return STOP
     unknown = [n for n in names if rt.info(n) is None]
     if unknown:
@@ -389,7 +396,7 @@ def run(mode, portmaster, what, gamedir="", script="", line="0"):
                 break
             except Offline as e:
                 log(str(e))
-                screen.stop(need_text([rt.info(x) for x in left]) + " Connect to Wi-Fi and start it again.")
+                screen.offline(need_text([rt.info(x) for x in left]) + " Connect to Wi-Fi and start it again.", left)
                 return STOP
             except Broken as e:
                 log(str(e))

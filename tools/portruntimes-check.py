@@ -485,7 +485,8 @@ def starts(bash):
     out, rc = run(c, mono + " || true", listed=(M, G))
     box = [l for l in out if l.startswith("BOX")]
     check("no network: a box that names them all, and the port ends: " + "".join(box), rc == 1 and box == [
-          "BOX This port needs Mono 6.12.0.122 and GMToolkit (3 MB). Connect to Wi-Fi and start it again."] and
+          "BOX This port needs Mono 6.12.0.122 and GMToolkit (3 MB). Connect to Wi-Fi and start it again. "
+          "Or copy %s and %s to Ports/PortMaster/libs on the first card." % (M, G)] and
           "END" not in out and not any(l.startswith("MOUNT") for l in out), (out, rc, c.err))
     c.end()
 
@@ -503,7 +504,8 @@ check_patch"""
     c.script(PATCH)
     out, rc = run(c, step, listed=())
     check("one mounted for the patch script that comes next: that one's are named with it: " + out[-1], rc == 1 and
-          out[-1] == "BOX This port needs DotNet 8.0.12 and GMToolkit (5 MB). Connect to Wi-Fi and start it again.",
+          out[-1] == "BOX This port needs DotNet 8.0.12 and GMToolkit (5 MB). Connect to Wi-Fi and start it again. "
+          "Or copy %s and %s to Ports/PortMaster/libs on the first card." % (D, G),
           (out, rc, c.err))
     c.end()
     for name, text in (("above it", mono + "\n" + step), ("above the test for it", mono + "\n" + step.split("{\n", 1)[1]
