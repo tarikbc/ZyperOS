@@ -204,21 +204,6 @@ fi
 chipreset=
 case $zyreset in chip|wdt) chipreset=1 ;; esac
 
-# The RK817's own reason for this start (its ON_SOURCE, which its driver says
-# in "battery at start: ... on 0x14"), on the boards that have one. U-Boot
-# calls every reset of the chip "chip"; this tells two apart. 0x04 alone is
-# the chip's own reset, its watchdog (measured on an R36S-V21, 2026-12-24).
-# With 0x10 the reset line was pulled low from outside: RESET pressed gives
-# 0x14 (the same day), and so did a Pixel 2 whose supply dipped (2026-12-03).
-# Neither is a freeze (E). Not with POWER (0x80) or a charger (0x40) in it:
-# that is what started the handheld then.
-[ -n "${RK817_ON+set}" ] ||
-	RK817_ON=$(dmesg 2> /dev/null | sed -n 's/.*rk817-charger.*battery at start: .* on \(0x[0-9a-f]*\),.*/\1/p' | head -n 1)
-resetline=
-case $RK817_ON in
-0x[0-9a-fA-F]*) [ $((RK817_ON & 0xd0)) = 16 ] && resetline=1 && chipreset= ;;
-esac
-
 # The PMIC's own word, where the board names its register file (PMIC_REG,
 # its /etc/default/crashlog): its power-on status, 0 after a warm restart
 # (the chip reset with the PMIC on all along: its watchdog, or a restart),
@@ -358,6 +343,23 @@ if [ -n "$battery_out" ] && { [ -n "$lost" ] || [ -n "$after" ]; }; then
 	after=
 fi
 [ -n "$dumps" ] || [ -n "$reset" ] || [ -n "$lost" ] || [ -n "$after" ] || exit 0
+
+# The RK817's own reason for this start (its ON_SOURCE, which its driver says
+# in "battery at start: ... on 0x14"), on the boards that have one. U-Boot
+# calls every reset of the chip "chip"; this tells two apart. 0x04 alone is
+# the chip's own reset, its watchdog (measured on an R36S-V21, 2026-12-24).
+# With 0x10 the reset line was pulled low from outside: RESET pressed gives
+# 0x14 (the same day), and so did a Pixel 2 whose supply dipped (2026-12-03).
+# Neither is a freeze (E). Not with POWER (0x80) or a charger (0x40) in it:
+# that is what started the handheld then. Asked here, with something to report,
+# and not at every start: it is in the kernel's whole log. Asked also with no
+# zyreset: a RESET can come with no word from U-Boot.
+[ -n "${RK817_ON+set}" ] ||
+	RK817_ON=$(dmesg 2> /dev/null | sed -n 's/.*rk817-charger.*battery at start: .* on \(0x[0-9a-f]*\),.*/\1/p' | head -n 1)
+resetline=
+case $RK817_ON in
+0x[0-9a-fA-F]*) [ $((RK817_ON & 0xd0)) = 16 ] && resetline=1 && chipreset= ;;
+esac
 
 now=$(date '+%Y-%m-%d %H:%M:%S')
 report=$(mktemp) || exit 0

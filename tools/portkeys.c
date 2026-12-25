@@ -1046,7 +1046,9 @@ static bool chip_temp(int *mc)
 	return true;
 }
 
-/* The degrees "Getting hot" is said at: the trip the kernel has now, which the
+/* The degrees "Getting hot" is said at: the profile's own where they do not
+ * follow the trip (warn_c, the TrimUI handhelds' 85 C), as the launcher's
+ * throttle_apply; else the trip the kernel has now, which the
  * launcher gave it at its start (MENU > System > Slow Down At). Not worked out
  * again here: the default is the panel_twin's own on an R36 Ultra, and its
  * panel is not known yet as portkeys starts (find_crtc). Where no trip can be
@@ -1059,9 +1061,10 @@ static int heat_trip_c(int saved, const char *sysroot)
 	int c;
 
 	if (p->throttle.tree_c <= 0) return 0;
-	c = thermal_trip_c(p->thermal_zones, p->throttle.trip, sysroot);
-	if (throttle_index(p->throttle.tree_c, c) >= 0) return c;
-	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, saved);
+	if (p->throttle.warn_c > 0) return p->throttle.warn_c;
+	c = thermal_trip_c(dev_throttle_zones(p), p->throttle.trip, sysroot);
+	if (throttle_index(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, c) >= 0) return c;
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
 /* A notice from the launcher's file, in its units, premultiplied; malloc'd,

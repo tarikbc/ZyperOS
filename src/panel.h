@@ -133,6 +133,10 @@ typedef struct {
 	/* Where the cursor is, written on every pass, for a screen that keeps
 	 * it when the menu closes (MENU, by tab); NULL for none */
 	int     *sel_out;
+	/* Which row each is, by place, as the build made them (menu_bufs's id):
+	 * the cursor stays on its row when one comes or goes above it
+	 * (menu_sel_held). NULL: a list whose cursor keeps its place. */
+	const unsigned char *ids;
 	/* A mark drawn before a row's value, at the value's left with its
 	 * right edge at `right` and centered on `cy`: Theme's accent dot and
 	 * the themes' chips (DESIGN.md 11.42). `on_fill` is how much of the
@@ -545,6 +549,28 @@ void game_info_screen(app *a);
  * portkeys powers off there over a port. */
 #define TEX_KEEP_NEAR   8   /* card textures kept around the cursor, in view  */
 extern unsigned t_boot0;
+
+/* Work that can wait (src/latework.h): may it run now? Not before the home's
+ * first frame, not in the ten seconds after it, not from a game's first pass
+ * until ten seconds after its last. Asked where such work begins, and again
+ * between the steps of work that goes on; from any thread. */
+bool late_work_may(void);
+/* For a check on the host: ZYPEROS_LATE_WORK_MS in the environment names a
+ * shorter wait than the ten seconds (a whole number of ms, 0 for none), for
+ * both questions. It can only shorten, and the first frame and a game hold
+ * as ever. Never set on a handheld. */
+/* Is the start over? True from the first time late_work_may() is, and then
+ * for as long as the launcher runs, also in a game: for what begins once the
+ * start is over and then stays. The launcher's thread only. */
+bool late_work_start_over(void);
+/* A game's whole span, for late_work_may(): from its start to its end
+ * (launch_on). The launcher's thread. */
+void late_work_game_open(void);
+void late_work_game_close(void);
+/* A device's own work that can wait (launch.sh's device_late), started once,
+ * the first time late_work_may() is true. From every screen's loop
+ * (tick_theme); the launcher's thread. */
+void late_work_tick(void);
 extern home_song g_home_song;
 extern SDL_Texture *g_folder_icon;
 extern bool g_theme_late;
@@ -803,6 +829,7 @@ bool wifi_join_saved(app *a);
 menu_result ra_signin_screen(app *a);
 void usb_power_ask(app *a, unsigned plug);
 void dev_screen(app *a);
+void dev_screen_at(app *a, int row);
 bool xs_row_cable(void);
 const char *xs_row_value(void);
 void xfer_screen(app *a);

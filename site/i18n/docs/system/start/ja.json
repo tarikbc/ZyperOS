@@ -83,6 +83,7 @@
  "The system (the kernel, the device tree, the system partition)": "システム（カーネル、デバイスツリー、システムパーティション）",
  "<code class=\"nb\">bootstate.txt</code> on the boot partition": "ブートパーティションの <code class=\"nb\">bootstate.txt</code>",
  "The script in U-Boot, at step 3": "U-Boot のスクリプト（ステップ 3）",
+ "A kernel or a device tree that U-Boot cannot start needs no count. On the Pixel 2, the G350, the R36S and the handhelds on its card, the script tries it once more and then starts the other system at once. If there is no other system that starts, the handheld turns off: write the card again. Only a card that ZyperOS Installer wrote, or updated with <strong>Update card</strong>, from 1.1.3 on has this script: the installer writes <code class=\"nb\">boot.scr</code>, and a system update does not change it.": "U-Boot が起動できないカーネルやデバイスツリーは、回数を数える必要がありません。Pixel 2、G350、R36S、および R36S のカードで動く携帯ゲーム機では、スクリプトがもう一度だけ試し、すぐにもう一方のシステムを起動します。起動できるシステムがほかにない場合は、携帯ゲーム機の電源が切れます。カードを書き込み直してください。このスクリプトがあるのは、ZyperOS Installer の 1.1.3 以降で書き込んだカード、または <strong>Update card</strong> で更新したカードだけです。<code class=\"nb\">boot.scr</code> を書き込むのはインストーラーで、システムアップデートでは変更されません。",
  "The launcher writes the line <code class=\"nb\">boot: first frame</code> to its log, <code class=\"nb\">zyperos.log</code>, when it has shown its first frame.": "ランチャーは最初のフレームを表示すると、ログ <code class=\"nb\">zyperos.log</code> に <code class=\"nb\">boot: first frame</code> という行を書き込みます。",
  "Measured": "測定内容",
  "Result": "結果",
