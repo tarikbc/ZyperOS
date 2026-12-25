@@ -12,7 +12,6 @@
  "<span data-site-menu-label>Menu</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>": "<span data-site-menu-label>Меню</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>",
  "Explore": "Исследуйте",
  "Guide": "Руководство",
- "Handhelds": "Консоли",
  "Blog": "Блог",
  "Developers": "Разработчикам",
  "Board": "Board",
@@ -107,5 +106,6 @@
  "Menu": "Меню",
  "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?",
  "Anonymous": "Аноним",
- "{count} tips so far.": "Всего чаевых: {count}."
+ "{count} tips so far.": "Всего чаевых: {count}.",
+ "Devices": "Устройства"
 }

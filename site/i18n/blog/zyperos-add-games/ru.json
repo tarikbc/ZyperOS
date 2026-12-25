@@ -87,7 +87,7 @@
  "BatleXP G350": "BatleXP G350",
  "Plug the computer in with a USB-A to USB-C cable.": "Подключите компьютер с помощью кабеля USB-A – USB-C.",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
- "Plug the computer in.": "Подключите компьютер.",
+ "Not in 1.1.2: use Wi-Fi File Transfer.": "В 1.1.2 этого нет: используйте передачу файлов по Wi-Fi.",
  "Computer Connected: Charge Only, File Transfer or Flash Drive": "Компьютер подключен: только зарядка, передача файлов или флешка",
  "On most handhelds, a computer on the cable gets a question first. A wall charger never does.": "На большинстве консолей сначала задается вопрос компьютеру, подключенному кабелем. На сетевом зарядном устройстве этого никогда не происходит.",
  "USB File Transfer when the computer takes no address: Address waiting, and a hint to check Network adapters in Device Manager": "USB Передача файлов, когда компьютер не получает адрес: Ожидание адреса и подсказка проверить сетевые адаптеры в Диспетчере устройств",

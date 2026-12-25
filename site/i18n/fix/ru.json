@@ -29,7 +29,6 @@
  "<span data-site-menu-label>Menu</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>": "Меню <span data-site-menu-label></span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>",
  "Explore": "Исследовать",
  "Guide": "Руководство",
- "Handhelds": "Портативные устройства",
  "Blog": "Блог",
  "Developers": "Разработчикам",
  "Board": "Board",
@@ -41,5 +40,6 @@
  "License": "Лицензия",
  "Close": "Закрыть",
  "Menu": "Меню",
- "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?"
+ "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?",
+ "Devices": "Устройства"
 }

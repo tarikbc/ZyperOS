@@ -11,7 +11,6 @@
  "<span data-site-menu-label>Menu</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>": "<span data-site-menu-label>Меню</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>",
  "Explore": "Исследовать",
  "Guide": "Руководство",
- "Handhelds": "Консоли",
  "Blog": "Блог",
  "Developers": "Разработчикам",
  "Board": "Board",
@@ -64,5 +63,6 @@
  "Could not check for a newer release. These buttons still download {version}.": "Не удалось проверить наличие более новой версии. Эти кнопки по-прежнему загружают {version}.",
  "Close": "Закрыть",
  "Menu": "Меню",
- "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?"
+ "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?",
+ "Devices": "Устройства"
 }
