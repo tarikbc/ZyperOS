@@ -61,7 +61,7 @@ GAMES = {'PSP': ('PSP', 'Tekken 6 (USA).iso'),
          'GB': ('Game Boy', 'Tetris (World).gb')}
 # The player's own, none of them what ZyperOS ships
 PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3'}
-ITSELF, BEFORE = 'The game stopped by itself.', 'The game stopped before it started.'
+ITSELF, BEFORE = 'The game stopped by itself.', 'The game closed before it could start.'
 AGAIN, CARD = "written again from the system's copy", "ZyperOS's files on the card are damaged"
 fails = []
 

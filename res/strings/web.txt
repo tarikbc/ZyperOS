@@ -2112,16 +2112,16 @@ ko = Board로 로그 보내는 중…
 
 [web.report.sent]
 note = Once the Board has them: its form is open in another tab, with them; the handheld removed its copy
-en = The Board has them. Its form is open in a new tab: say what happened there.
-zh-Hans = Board 已收到日志。表单已在新标签页中打开：请在那里说明发生了什么。
-es = El Board ya los tiene. Su formulario está abierto en una pestaña nueva: cuenta ahí qué pasó.
-pt-BR = O Board recebeu. O formulário está aberto em uma nova aba: conte lá o que aconteceu.
-fr = Le Board les a reçus. Son formulaire est ouvert dans un nouvel onglet\u00a0: décrivez-y ce qui s'est passé.
-de = Das Board hat sie. Sein Formular ist in einem neuen Tab offen: Schreib dort, was passiert ist.
-ja = Board がログを受け取りました。新しいタブでフォームが開いています。そこで何が起きたかを書いてください。
-it = Il Board li ha ricevuti. Il modulo è aperto in una nuova scheda: racconta lì cosa è successo.
-vi = Board đã nhận. Biểu mẫu đang mở ở thẻ mới: hãy kể lại chuyện đã xảy ra ở đó.
-ko = Board가 로그를 받았어요. 새 탭에 양식이 열려 있어요. 거기에 무슨 일이 있었는지 적어 주세요.
+en = The logs are sent. The report form is open in a new tab: say what happened there.
+zh-Hans = 日志已发送。报告表单已在新标签页中打开：请在那里说明发生了什么。
+es = Los registros ya se enviaron. El formulario de reporte está abierto en una pestaña nueva: cuenta ahí qué pasó.
+pt-BR = Os logs foram enviados. O formulário do relato está aberto em uma nova aba: conte lá o que aconteceu.
+fr = Les journaux sont envoyés. Le formulaire de rapport est ouvert dans un nouvel onglet\u00a0: décrivez-y ce qui s'est passé.
+de = Die Protokolle sind gesendet. Das Berichtsformular ist in einem neuen Tab offen: Schreib dort, was passiert ist.
+ja = ログを送信しました。新しいタブで報告フォームが開いています。そこで何が起きたかを書いてください。
+it = I log sono stati inviati. Il modulo di segnalazione è aperto in una nuova scheda: racconta lì cosa è successo.
+vi = Đã gửi nhật ký. Biểu mẫu báo cáo đang mở ở thẻ mới: hãy kể lại chuyện đã xảy ra ở đó.
+ko = 로그를 보냈어요. 새 탭에 신고 양식이 열려 있어요. 거기에 무슨 일이 있었는지 적어 주세요.
 
 [web.report.open]
 note = A link under web.report.sent, for a browser that did not open the new tab
@@ -2138,29 +2138,29 @@ ko = 양식 열기
 
 [web.report.offline]
 note = When this computer could not reach the Board (no internet, or the Board did not answer)
-en = This computer could not reach the Board. Download the logs and add them to your report on the Board.
-zh-Hans = 这台电脑无法连接 Board。请下载日志，并在 Board 上把它添加到你的报告中。
-es = Esta computadora no pudo llegar al Board. Descarga los registros y agrégalos a tu reporte en el Board.
-pt-BR = Este computador não conseguiu acessar o Board. Baixe os logs e adicione ao seu relato no Board.
-fr = Cet ordinateur n'a pas pu joindre le Board. Téléchargez les journaux et ajoutez-les à votre rapport sur le Board.
-de = Dieser Computer hat das Board nicht erreicht. Lade die Protokolle herunter und füge sie deinem Bericht im Board hinzu.
-ja = このコンピューターから Board に接続できませんでした。ログをダウンロードして、Board のあなたの報告に追加してください。
-it = Questo computer non ha raggiunto il Board. Scarica i log e aggiungili alla tua segnalazione sul Board.
-vi = Máy tính này không kết nối được tới Board. Hãy tải nhật ký về và thêm vào báo cáo của bạn trên Board.
-ko = 이 컴퓨터가 Board에 연결하지 못했어요. 로그를 다운로드해서 Board의 신고에 추가하세요.
+en = This computer could not reach the ZyperOS Board. Download the logs, then report the bug at zyperos.com/board and add them there.
+zh-Hans = 这台电脑无法连接 ZyperOS Board。请下载日志，然后到 zyperos.com/board 报告这个问题，并在那里附上日志。
+es = Esta computadora no pudo llegar al ZyperOS Board. Descarga los registros, luego reporta el error en zyperos.com/board y agrégalos ahí.
+pt-BR = Este computador não conseguiu acessar o ZyperOS Board. Baixe os logs, depois relate o problema em zyperos.com/board e adicione os logs lá.
+fr = Cet ordinateur n'a pas pu joindre le ZyperOS Board. Téléchargez les journaux, puis signalez le bug sur zyperos.com/board et ajoutez-les à votre rapport.
+de = Dieser Computer hat das ZyperOS Board nicht erreicht. Lade die Protokolle herunter, melde dann den Fehler auf zyperos.com/board und füge sie dort hinzu.
+ja = このコンピューターから ZyperOS Board に接続できませんでした。ログをダウンロードしてから zyperos.com/board で不具合を報告し、そこにログを追加してください。
+it = Questo computer non ha raggiunto lo ZyperOS Board. Scarica i log, poi segnala il bug su zyperos.com/board e aggiungili lì.
+vi = Máy tính này không kết nối được tới ZyperOS Board. Hãy tải nhật ký về, sau đó báo lỗi tại zyperos.com/board và thêm nhật ký vào đó.
+ko = 이 컴퓨터가 ZyperOS Board에 연결하지 못했어요. 로그를 다운로드한 다음 zyperos.com/board 페이지에서 버그를 신고하고 거기에 로그를 추가하세요.
 
 [web.report.refused]
 note = When the Board answered but did not take them (anything but its limit)
-en = The Board did not take the logs. Download them and add them to your report on the Board.
-zh-Hans = Board 没有接收日志。请下载日志，并在 Board 上把它添加到你的报告中。
-es = El Board no aceptó los registros. Descárgalos y agrégalos a tu reporte en el Board.
-pt-BR = O Board não aceitou os logs. Baixe e adicione ao seu relato no Board.
-fr = Le Board n'a pas accepté les journaux. Téléchargez-les et ajoutez-les à votre rapport sur le Board.
-de = Das Board hat die Protokolle nicht angenommen. Lade sie herunter und füge sie deinem Bericht im Board hinzu.
-ja = Board がログを受け取りませんでした。ダウンロードして、Board のあなたの報告に追加してください。
-it = Il Board non ha accettato i log. Scaricali e aggiungili alla tua segnalazione sul Board.
-vi = Board không nhận nhật ký. Hãy tải về và thêm vào báo cáo của bạn trên Board.
-ko = Board가 로그를 받지 않았어요. 다운로드해서 Board의 신고에 추가하세요.
+en = The logs were not taken. Download them, then report the bug at zyperos.com/board and add them there.
+zh-Hans = 日志未被接收。请下载日志，然后到 zyperos.com/board 报告这个问题，并在那里附上日志。
+es = No se aceptaron los registros. Descárgalos, luego reporta el error en zyperos.com/board y agrégalos ahí.
+pt-BR = Os logs não foram aceitos. Baixe-os, depois relate o problema em zyperos.com/board e adicione os logs lá.
+fr = Les journaux n'ont pas été acceptés. Téléchargez-les, puis signalez le bug sur zyperos.com/board et ajoutez-les à votre rapport.
+de = Die Protokolle wurden nicht angenommen. Lade sie herunter, melde dann den Fehler auf zyperos.com/board und füge sie dort hinzu.
+ja = ログは受け付けられませんでした。ダウンロードしてから zyperos.com/board で不具合を報告し、そこにログを追加してください。
+it = I log non sono stati accettati. Scaricali, poi segnala il bug su zyperos.com/board e aggiungili lì.
+vi = Nhật ký không được nhận. Hãy tải về, sau đó báo lỗi tại zyperos.com/board và thêm nhật ký vào đó.
+ko = 로그가 접수되지 않았어요. 다운로드한 다음 zyperos.com/board 페이지에서 버그를 신고하고 거기에 로그를 추가하세요.
 
 [web.report.limit]
 note = The Board's limit: this network sent it too many logs in the last hour (report.limit's words)

@@ -27,13 +27,19 @@ mk/site_*.py
 mk/blog.py
 mk/blog_i18n.py
 mk/docs.py
+mk/devices_page.py
+mk/handheld_names.py
+mk/board_art.py
 
 # The developer docs: the list of pages and the pages (docs/nav.txt names
 # each one's file)
 docs/index.md
 docs/nav.txt
 docs/contributing/*
+docs/porting.md
 docs/porting/*
+docs/qemu.md
+docs/simulator.md
 docs/system/*
 docs/reference/*
 CONTRIBUTING.md
@@ -58,6 +64,10 @@ res/web/zyper.svg
 
 # The handhelds' boards, as the installer lists them (mk/site_devices.py)
 android/app/src/main/assets/installer-data.json
+
+# The names people know a handheld by, and the words printed on its board:
+# what /handhelds/ finds one by (mk/handheld_names.py)
+config/handheld-names
 
 # Read by the build, and not a watch path, on purpose. The line starts with
 # "unwatched". docs/building.md holds the table of checks that

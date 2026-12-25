@@ -68,6 +68,7 @@ plastron is the name of the Linux system. It is built with Buildroot. For each s
 | [`res/`](../../res) | What the launcher loads as it is: the strings, the menu music, the pages of File Transfer, the update keys. |
 | [`mk/`](../../mk) | The build's own scripts. They are not on a handheld. |
 | [`tools/`](../../tools) | The checks, the release tools, and helpers for work with a handheld. |
+| [`meshnet/`](../../meshnet) | The program behind Private Network, in Rust. It has its own license, the GPL 3.0 alone, and the system image builds it. |
 | [`installer/`](../../installer) | ZyperOS Installer for a computer, which writes a card. Rust and Tauri. |
 | [`android/`](../../android) | ZyperOS Installer for an Android phone or handheld. |
 | [`simulator/`](../../simulator) | The Simulator: a handheld on a Mac's screen, with ZyperOS in a virtual machine. |

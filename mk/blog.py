@@ -76,6 +76,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "mk"))
 import blog_i18n  # noqa: E402 (beside this file; python3's standard library only)
+import devices_page  # noqa: E402
 
 SRC = ROOT / "site" / "blog"
 SHOTS = ROOT / "res" / "readme"
@@ -387,7 +388,7 @@ def footer(I, path):
 </footer>
 </body>
 </html>
-""" % (lockup("lockup"), I.tr("ZyperOS is free and open source, under GPL-3.0."), I.tr("Home"), I.tr("Handhelds"),
+""" % (lockup("lockup"), I.tr("ZyperOS is free and open source, under GPL-3.0."), I.tr("Home"), I.tr("Devices"),
        I.tr("Blog"), I.tr("About"), I.tr("Guide"), I.tr("Developers"), I.tr("License"), I.tr("Trademark"), esc(I.tr("Language")))).replace("%LANGS%", langs)
 
 
@@ -620,9 +621,16 @@ def render_feed(posts, I):
 #     title, description, summary, published, updated   as a post's
 #     device     optional: its id in site/devices.json, for its poster and
 #                captures; a handheld with none there (a board the R36S's
-#                image carries) names itself with name and short, and wears
-#                the R36S's poster until it has a model of its own
+#                image carries) names itself with name and short, and says
+#                "No picture yet" until it has a model of its own: a page
+#                never shows another handheld's body
 #     name, short   its name and short name, when it has no device
+#     poster     optional, when it has no device: the picture of its own model,
+#                NAME WIDTHxHEIGHT and what it shows; NAME-poster.webp is in
+#                design/handhelds/models. For a handheld whose model is made and
+#                that site/devices.json, the home page's list, does not have yet
+#     case       optional: the id of the handheld whose case it is, for a
+#                clone board sold in that one's (the R36S clones: r36s)
 #     crumb      its short name, for the breadcrumb
 #     family     its group on the hub: TrimUI, R36S, GKD or More
 #     since      the first release that runs it, X.Y.Z
@@ -631,27 +639,32 @@ def render_feed(posts, I):
 #     guides     the blog's posts for it, by slug, comma-separated (may be empty)
 #     weight     optional: its place among its family's on the hub, lower first (50)
 #     install    optional: its install guide's slug, for the side box
+#     work       optional: its item on the Board, for a handheld ZyperOS does not
+#                run right on yet: the hub lists it under In work, and no list of
+#                the handhelds ZyperOS runs on names it
 #
 # site/release.json says which release is out (latest, and its day once it
 # is known) and which is in testing (candidate, or null). A page about a
 # release candidate says so under its lead, with where it is.
+# The hub, /handhelds/, is the Devices page (mk/devices_page.py): what it says
+# each handheld does is site/features.json, written from the tag of that same
+# latest release, and this fails when it is another's.
 #
 # In the article: the first paragraph is the lead; the <ol class="steps">
 # under an <h2> is that heading's HowTo, its steps; and <h2 id="questions">
 # holds the questions, each an <h3> with its answer after it, the FAQPage.
 
 HSRC = ROOT / "site" / "handhelds"
+MODELS = ROOT / "design" / "handhelds" / "models"
 HREQUIRED = ("title", "description", "summary", "published", "updated", "crumb", "family",
              "since", "version", "image")
 # The hub's groups, in the site's order of handhelds: TrimUI, the R36S, GKD, the rest
 FAMILIES = (("TrimUI", "TrimUI"), ("R36S", "The R36S family"), ("GKD", "GKD"), ("More", "More handhelds"))
-HUB_TITLE = "Handhelds ZyperOS Runs On: TrimUI, R36S Family, GKD Pixel 2"
-HUB_DESC = ("Every handheld ZyperOS runs on: TrimUI Brick and Smart Pro, the R36S, its clones, R36S Plus and R36H, "
-            "GKD Pixel 2, BatleXP G350, RGB20S and RG35XX SP.")
+HUB_TITLE = "Devices: Does ZyperOS Run on Mine? R36S, Clones, TrimUI"
+HUB_DESC = ("Type your handheld's name or the text printed on its board to see if ZyperOS runs on it: TrimUI, the R36S and "
+            "its clones, GKD Pixel 2 and more.")
 # The hub's own order of those groups: the R36S family last
 HUB_ORDER = ("TrimUI", "GKD", "More", "R36S")
-# A handheld with no model of its own wears this one's poster
-PLACEHOLDER = "r36s"
 RELEASES = "https://github.com/tarikbc/ZyperOS/releases"
 
 
@@ -698,9 +711,20 @@ def load_handhelds(posts):
             page["model"] = d["model"]
         elif not page.get("name") or not page.get("short"):
             raise Fail("%s: no device, so name and short" % path.name)
+        elif page.get("case"):
+            d = device_model(page["case"])
+            if not d:
+                raise Fail("%s: case %s is not in site/devices.json" % (path.name, page["case"]))
+            page["model"] = d["model"]
+        elif page.get("poster"):
+            m = re.fullmatch(r"([a-z0-9]+) (\d+)x(\d+) (\S.*)", page["poster"])
+            if not m or not (MODELS / (m[1] + "-poster.webp")).is_file():
+                raise Fail("%s: poster is NAME WIDTHxHEIGHT and what it shows, with NAME-poster.webp in design/handhelds/models" % path.name)
+            page["model"] = {"poster": "models/%s-poster.webp" % m[1], "poster_px": [int(m[2]), int(m[3])], "label": m[4]}
         else:
-            page["model"] = device_model(PLACEHOLDER)["model"]
-            page["placeholder"] = True
+            page["model"] = None
+        if page.get("work") and not page["work"].isdigit():
+            raise Fail("%s: work is the number of its item on the Board" % path.name)
         page["guides"] = [s.strip() for s in page.get("guides", "").split(",") if s.strip()]
         for s in page["guides"] + ([page["install"]] if page.get("install") else []):
             if s not in slugs:
@@ -822,7 +846,7 @@ def render_handheld(page, pages, posts, assets, used, I):
          "step": [{"@type": "HowToStep", "position": i + 1, "text": s} for i, s in enumerate(steps)]},
         {"@type": "FAQPage", "@id": page["url"] + "#questions", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]},
-        dict(crumb_graph([("ZyperOS", I.url("/")), (I.tr("Handhelds"), I.url("/handhelds/")), (page["crumb"], page["url"])]),
+        dict(crumb_graph([("ZyperOS", I.url("/")), (I.tr("Devices"), I.url("/handhelds/")), (page["crumb"], page["url"])]),
              **{"@id": page["url"] + "#crumbs"}),
     ]
     if page["out"] and page["version"] == rel["latest"] and rel.get("day"):
@@ -838,8 +862,9 @@ def render_handheld(page, pages, posts, assets, used, I):
                   % (I.tr("Guides for the {short}", short=esc(page["short"])),
                      "".join('<li><a href="/blog/%s/"><span class="topic">%s</span><b>%s</b></a></li>'
                              % (s, topic(by_slug[s]["topic"], I), esc(by_slug[s]["title"])) for s in page["guides"])))
-    family = [p for p in pages if p["slug"] != page["slug"] and p["family"] == page["family"]]
-    others = [p for p in pages if p["slug"] != page["slug"] and p["family"] != page["family"]]
+    runs = [p for p in pages if not p.get("work")]
+    family = [p for p in runs if p["slug"] != page["slug"] and p["family"] == page["family"]]
+    others = [p for p in runs if p["slug"] != page["slug"] and p["family"] != page["family"]]
     elsewhere = ""
     # Each sentence's own "the {name}": a language may say it another way in each
     if family:
@@ -850,9 +875,13 @@ def render_handheld(page, pages, posts, assets, used, I):
             ['<a href="/handhelds/%s/">%s</a>' % (p["slug"], I.tr("the {name}", "ZyperOS also runs on", name=esc(p["name"]))) for p in others], I))
     side_install = ('<a class="btn go" href="/blog/%s/">%s</a>' % (page["install"], I.tr("Installation guide"))) if page.get("install") \
         else '<a class="btn go" href="#%s">%s</a>' % (steps_id, I.tr("Install it"))
-    pw, ph = page["model"]["poster_px"]
-    poster = ('<img class="handheld-poster" src="/%s" width="%d" height="%d" alt="%s" fetchpriority="high">'
-              % (page["model"]["poster"], pw, ph, esc(I.tr("{name} running ZyperOS", name=page["model"]["label"]))))
+    if page.get("work"):
+        side_install = '<a class="btn go" href="%s/board/%s">%s</a>' % (SITE, page["work"], I.tr("Its post on the Board"))
+    poster = '<p class="handheld-nopic">%s</p>' % I.tr("No picture yet")
+    if page["model"]:
+        pw, ph = page["model"]["poster_px"]
+        poster = ('<img class="handheld-poster" src="/%s" width="%d" height="%d" alt="%s" fetchpriority="high">'
+                  % (page["model"]["poster"], pw, ph, esc(I.tr("{name} running ZyperOS", name=page["model"]["label"]))))
     head_class = "post-head handheld-head"
     path = "/handhelds/%s/" % page["slug"]
     out = head(page["title"], page["description"], page["url"], "website", graph, assets, I, path, og=card)
@@ -892,7 +921,7 @@ def render_handheld(page, pages, posts, assets, used, I):
            label=I.tr("Handheld"), poster=poster, note=testing_note(page, I), lead=lead.group(1).strip(), toc=toc_items,
            rest=rest, guides=guides, elsewhere=elsewhere, version=page["version"], side_install=side_install,
            h1=I.tr("ZyperOS, custom firmware for the {name}", name=esc(page["name"])), by=I.tr("By Tarik Caramanico"),
-           crumbs=esc(I.tr("Breadcrumb")), handhelds=I.tr("Handhelds"), on_page=I.tr("On this page"),
+           crumbs=esc(I.tr("Breadcrumb")), handhelds=I.tr("Devices"), on_page=I.tr("On this page"),
            free=I.tr("Free and open source, for your {short}.", short=esc(page["short"])), download=I.tr("Download"))
     return I.links(out) + footer(I, path)
 
@@ -905,51 +934,31 @@ def joined(items, I):
 
 
 def render_hub(pages, assets, I):
+    """The Devices page (mk/devices_page.py): does ZyperOS run on mine, the
+    handhelds the release that is out runs on, and two or three side by side.
+    What it says of a handheld is site/features.json's, the release's own code"""
     rel = release()
     url = I.url("/handhelds/")
-    sections = []
-    for family in HUB_ORDER:
-        title = I.tr(dict(FAMILIES)[family])
-        cards = []
-        for p in (p for p in pages if p["family"] == family):
-            pw, ph = p["model"]["poster_px"]
-            pic = '<img src="/%s" width="%d" height="%d" alt="" decoding="async" loading="lazy">' % (p["model"]["poster"], pw, ph)
-            tag = "ZyperOS %s" % p["version"]
-            if p["since"] == p["version"]:
-                tag = I.tr("New in ZyperOS {version}", version=p["since"])
-            cards.append('<li><a class="card handheld-card" href="/handhelds/%s/">%s'
-                         '<span class="topic">%s</span><b>%s</b><span class="soft">%s</span></a></li>'
-                         % (p["slug"], pic, esc(tag), esc(p["name"]), esc(p["summary"])))
-        if cards:
-            sections.append('<h2 class="hub-family">%s</h2>\n  <ul class="cards handheld-cards">\n%s\n  </ul>' % (esc(title), "\n".join(cards)))
+    feats = devices_page.data()
+    if feats["version"] != rel["latest"]:
+        raise Fail("site/features.json is ZyperOS %s's and site/release.json's latest is %s: read it again from that release's tag"
+                   % (feats["version"], rel["latest"]))
+    out_now = [p for p in pages if p["out"] and not p["new"] and not p.get("work")]
     graph = [
         {"@type": "CollectionPage", "@id": url + "#page", "url": url, "name": I.tr(HUB_TITLE), "description": I.tr(HUB_DESC),
          "inLanguage": I.hreflang, "author": AUTHOR,
          "mainEntity": {"@type": "ItemList", "itemListElement": [
              {"@type": "ListItem", "position": i + 1, "name": p["name"], "url": p["url"]}
-             for i, p in enumerate(sorted(pages, key=lambda p: HUB_ORDER.index(p["family"])))]}},
-        crumb_graph([("ZyperOS", I.url("/")), (I.tr("Handhelds"), url)]),
+             for i, p in enumerate(sorted(out_now, key=lambda p: HUB_ORDER.index(p["family"])))]}},
+        crumb_graph([("ZyperOS", I.url("/")), (I.tr("Devices"), url)]),
     ]
-    # Both intros asked of every language, so the one for a release in testing is there when one is
-    testing = I.tr("Each page is about ZyperOS {candidate}, in testing now: until it is out, its release candidate is on "
-                   '<a href="{releases}">the releases page</a>. ZyperOS {latest}, the latest release, runs on the GKD Pixel 2, the TrimUI '
-                   "Brick, the TrimUI Smart Pro and the R36S. Pick yours for how to install it, what works on it and its "
-                   "guides.", candidate=rel.get("candidate") or "", releases=RELEASES, latest=rel["latest"])
-    intro = testing if rel.get("candidate") else I.tr(
-        "ZyperOS {latest}, the latest release, runs on every handheld below. Pick yours for how to install it, "
-        "what works on it and its guides.", latest=rel["latest"])
-    out = head(I.tr(HUB_TITLE), I.tr(HUB_DESC), url, "website", graph, assets, I, "/handhelds/")
+    site = ROOT / "site"
+    extra = ('<link rel="stylesheet" href="/devices.css?v=%s">\n<script src="/devices.js?v=%s" defer></script>\n'
+             % (version(site / "devices.css"), version(site / "devices.js")))
+    art = lambda p: ("/" + p["model"]["poster"],) + tuple(p["model"]["poster_px"])
+    out = head(I.tr(HUB_TITLE), I.tr(HUB_DESC), url, "website", graph, assets, I, "/handhelds/", extra=extra)
     out += nav("Handhelds")
-    out += """<main class="in">
-  <header class="blog-head">
-    <nav class="crumbs" aria-label="{crumbs}"><ol><li><a href="/">ZyperOS</a></li><li aria-current="page">{handhelds}</li></ol></nav>
-    <h1>{h1}</h1>
-    <p class="soft">{intro}</p>
-  </header>
-  {sections}
-</main>
-""".format(intro=intro, sections="\n  ".join(sections), crumbs=esc(I.tr("Breadcrumb")), handhelds=I.tr("Handhelds"),
-           h1=I.tr("The handhelds ZyperOS runs on"))
+    out += devices_page.render(pages, feats, I, art, FAMILIES, ("/pixel/lineup.webp", 2080, 370))
     return I.links(out) + footer(I, "/handhelds/")
 
 
@@ -997,8 +1006,9 @@ def handhelds_section(pages):
     if not pages:
         return ""
     out = ["", "## Handhelds", "- [Every handheld](%s/handhelds/): the handhelds ZyperOS runs on." % SITE]
-    for p in pages:
-        out.append("- [ZyperOS for the %s](%s): %s As text: %sllms.txt" % (p["name"], p["url"], p["summary"], p["url"]))
+    for p in sorted(pages, key=lambda p: bool(p.get("work"))):
+        out.append("- [ZyperOS for the %s](%s)" % (p["name"], p["url"]) + (", in work" if p.get("work") else "")
+                   + ": %s As text: %sllms.txt" % (p["summary"], p["url"]))
     return "\n".join(out) + "\n"
 
 
@@ -1212,6 +1222,10 @@ def build(out, home_day):
         shutil.copytree(ROOT / "site" / "og", out / "og", dirs_exist_ok=True)
     (out / "sitemap.xml").write_text(render_sitemap(posts, home_day, pages), encoding="utf-8")
     (out / "img").mkdir(exist_ok=True)
+    for p in pages:
+        if p.get("poster"):
+            (out / "models").mkdir(exist_ok=True)
+            shutil.copyfile(MODELS / Path(p["model"]["poster"]).name, out / p["model"]["poster"])
     for name in sorted(used):
         dest = out / "img" / (name + ".png")
         if not dest.exists():
@@ -1403,6 +1417,10 @@ def check(out, posts):
                 json.loads(ld)
             except ValueError as e:
                 problems.append("%s: its structured data is not JSON (%s)" % (rel, e))
+        # A <use> of a drawing in the page itself, by its "#name" alone: with an address in front, the drawing is gone as
+        # soon as the page's own address has a "?device=" on it
+        for use in re.findall(r'<use\b[^>]*?\bhref="([^#"][^"]*)"', text):
+            problems.append('%s: <use href="%s">, not its "#name" alone' % (rel, use))
         base = re.search(r'<base href="(/[^"]*)">', text)
         base = base.group(1) if base else None
         for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):
@@ -1510,6 +1528,10 @@ def run_check():
         # The posts' and handheld pages' languages: every text of each in each
         render_all()
         problems = check(out, posts) + tip_problems(out) + site_i18n.check(out) + blog_i18n.problems()
+        # What a handheld page says works, held to the release's own table (mk/devices_page.py)
+        problems += devices_page.claims(load_handhelds(posts), devices_page.data())
+        # README.md and llms.txt name the handhelds the release runs on, and their number
+        problems += devices_page.lists(load_handhelds(posts), devices_page.data(), release()["latest"])
     for p in problems:
         print("check-blog: " + p, file=sys.stderr)
     if problems:

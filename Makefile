@@ -6,7 +6,7 @@
 # docs/building.md says how to work on a device.
 
 .PHONY: all clean native desk desk-brick desk-r36s desk-g350 handhelds px2-payload vendor boot system-art check yuvtarget \
-        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices building-doc \
+        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices check-devices-table building-doc \
         installer-data preflight check-handhelds diatom-copies
 
 all: check
@@ -26,7 +26,8 @@ NATIVE_J = $(if $(filter -j%,$(MAKEFLAGS))$(findstring j,$(filter-out -%,$(first
 #
 # The tables are the build's, not the repository's (.gitignore): written by
 # tools/i18n.py from res/strings whenever one of those, or the script, is
-# newer. mk/native.mk and mk/cross.mk have the same rule, and
+# newer, or the folder is: its time says that a file has gone, as at a change
+# of branch, which no file left there does. mk/native.mk and mk/cross.mk have the same rule, and
 # tools/px2-payload.sh runs it before its read-only build. Committed, their
 # offsets moved with every string anyone added, and every open pull request
 # that touched a string conflicted with every other after each merge.
@@ -34,7 +35,7 @@ I18N_SRC := src/i18n.c src/i18n_tables.c
 # A game's files on either card, the second card's through src/pathat.h
 # (src/card2io.h): every check that links a file which opens them
 CARD2IO_SRC := src/card2io.c src/pathat.c
-src/i18n_tables.c: $(wildcard res/strings/*.txt) tools/i18n.py
+src/i18n_tables.c: res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 	@python3 tools/i18n.py
 
 # Everything offline, in one command. There was no umbrella target: every check
@@ -136,10 +137,14 @@ check-checkrun:
 # shares with check-ss (without SDL2, the header alone); and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
 # check-p2codec, check-webtheme and check-play run; and System Update's
-# program, which check-update and check-checksync read.
+# program, which check-update and check-checksync read; and Diatom's desktop
+# build and its stub core, which check-diatom, check-samebuttons,
+# check-loadstate, check-coreopts-x, check-link-code and check-premap-home
+# run: two of them building it at once linked an object half written.
 check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
-		$(MAKE) --no-print-directory native; \
+		$(MAKE) --no-print-directory native && \
+		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub >/dev/null; \
 	else \
 		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
@@ -198,6 +203,13 @@ check-blog:
 # every pick followed. Needs Google Chrome; --shots DIR keeps the heroes.
 check-site-devices:
 	@python3 tools/check-site-devices.py
+
+# The Devices page's table under a pointer, the keyboard and a finger, in
+# headless Chrome with real input: a cell marks its own row and its own
+# handheld's name, the label stays in the table and off the cell's row, no row
+# moves, and the handhelds' names stay on screen. Needs Google Chrome.
+check-devices-table:
+	@python3 tools/check-devices-table.py
 
 # The release notes as tools/release.sh posts them in the Discord's #releases:
 # within Discord's limits, with What's new and the release's link
@@ -375,10 +387,12 @@ release:
 
 # ZyperOS Installer (installer/): its version is ZyperOS's, and its page
 # wears this repository's colors, fonts and Zyper. Its Rust tests run in CI
-# (.github/workflows/installer.yml) and with cargo test in installer/src-tauri.
+# (.github/workflows/installer.yml) and with cargo test in installer/src-tauri;
+# check-ci-paths.py holds the paths CI starts for to the files they read.
 check-installer:
 	@sh tools/check-version.sh
 	@sh installer/tools/check-design.sh
+	@python3 installer/tools/check-ci-paths.py
 
 # The ScreenScraper developer pair, from .screenscraper.env in this directory
 # (gitignored, never committed). A value already in the environment wins, and
@@ -878,6 +892,11 @@ build-native/charging-check: tools/charging-check.c src/charging.c src/charging.
 # it moves to and its hysteresis 5 C under it. Plain C.
 check-heat: build-native/heat-check
 	@./build-native/heat-check
+
+# Slow Down At's rows on the TrimUI handhelds against their device trees
+# (tools/throttle-trees-check.py): text only, no compiler
+check-throttle-trees:
+	@python3 -I tools/throttle-trees-check.py
 
 build-native/heat-check: tools/heat-check.c src/heat.c src/heat.h src/throttle.c src/throttle.h FORCE
 	@mkdir -p build-native
@@ -1383,7 +1402,7 @@ check-seed-version:
 # read it, so it is built by its sources rather than FORCE, and in check-prep,
 # as p2d is: two makes writing it at once broke one of them.
 UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h tools/hostsync.c
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h src/reportcard.h tools/hostsync.c
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \
@@ -1549,6 +1568,9 @@ build-native/tween-check: tools/tween-check.c src/tween.c src/tween.h src/design
 # fill and the give keep up at every pace, and the game lists keep the one
 # pace. A hold walked a frame at a time through the launcher's own step,
 # sound and glide. No SDL.
+check-shelf-game:
+	@python3 tools/shelf-game-check.py
+
 check-listhold: build-native/listhold-check
 	@./build-native/listhold-check
 
@@ -2193,13 +2215,16 @@ build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
 # whose widest line is narrowest, held to a search of every break; never more
 # than the cap or a line over the box, and a word too wide for it cut as
 # ui_fit_text cuts one. And where a marquee's window ends at rest: between two
-# letters, never through one or through the bytes of one. No SDL.
+# letters, never through one or through the bytes of one. And the in-game
+# menu's own lines, its wrap_text taken out of its source and measured by the
+# check's table: they break in Chinese and Japanese where these do. No SDL.
 check-linebreak: build-native/linebreak-check
 	@./build-native/linebreak-check
 
-build-native/linebreak-check: tools/linebreak-check.c src/linebreak.c src/linebreak.h FORCE
+build-native/linebreak-check: tools/linebreak-check.c src/linebreak.c src/linebreak.h src/ingame_screen.c src/panel.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	@{ sed -n '/^#define CHV_WRAP_COLS /p' src/panel.h; sed -n '/^int wrap_text(/,/^}/p' src/ingame_screen.c; } > build-native/menu-wrap.inc
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Ibuild-native \
 	      -o $@ tools/linebreak-check.c src/linebreak.c
 
 # The input model (src/inmodel.h, src/inengine.h, DESIGN.md 11.9 "One input
@@ -2436,6 +2461,7 @@ LZMA_LIBS := $(shell pkg-config --libs liblzma 2>/dev/null || echo -llzma)
 
 check-strings:
 	@python3 tools/i18n.py --check
+	@sh tools/i18n-rule-check.sh
 
 # The launcher's main screens in each language and the pseudo-locale, from the
 # host build, as the Pixel 2, the Brick and the Smart Pro (tools/i18n-shots.py,
@@ -3017,11 +3043,13 @@ check-devicegen: build-native/devicegen
 	[ $$bad = 0 ] && echo "ok: config/device holds each device's build as its _build.c says"
 
 build-native/devices-check: tools/devices-check.c src/profile.c src/canvas.c src/canvas.h src/device/profile.h src/device/build.h src/device/brick_buttons.h src/inbutton.h \
-                            src/thermal.c src/thermal.h src/ds/button.c src/ds/button.h $(DEVICE_PROFILES) $(DEVICE_BUILDS) FORCE
+                            src/thermal.c src/thermal.h src/throttle.c src/throttle.h src/ds/button.c src/ds/button.h \
+                            $(DEVICE_PROFILES) $(DEVICE_BUILDS) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
-	      -o $@ tools/devices-check.c src/profile.c src/thermal.c src/ds/button.c src/canvas.c $(DEVICE_PROFILES) $(DEVICE_BUILDS)
+	      -o $@ tools/devices-check.c src/profile.c src/thermal.c src/throttle.c src/ds/button.c src/canvas.c \
+	      $(DEVICE_PROFILES) $(DEVICE_BUILDS)
 
 # Every device file compiled, the Linux halves the Mac's build never sees (CI
 # job "devices", .github/workflows/check.yml), for every handheld in
@@ -4015,10 +4043,10 @@ check-bt: build-native/bt-check
 	@./build-native/bt-check
 
 build-native/bt-check: tools/bt-check.c tools/legend.h src/bt.c src/bt.h src/bt_menu.c \
-                      src/bt_menu.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
+                      src/bt_menu.h src/menu.c src/menu.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/bt-check.c src/bt.c src/bt_menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
+	      -o $@ tools/bt-check.c src/bt.c src/bt_menu.c src/menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
 
 # MP4's view of the Music folder: the two shapes it reads, the litter a Mac
 # leaves beside every track, and where an album's cover is kept.
@@ -4483,6 +4511,13 @@ check-handface:
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
 		  ./build-native/handface-check; \
 	else echo "skipped: no SDL2 for the handwriting face check"; fi
+
+# The start's order: the language, the look and the theme are set before the
+# thread that builds the shelves starts, since the shelves copy the groups'
+# names and the accent (src/main.c, main; src/shelfbuild.c, group_fill).
+.PHONY: check-scan-order
+check-scan-order:
+	@python3 tools/scan-order-check.py
 
 # The design system's rules the compiler cannot hold (DESIGN.md section 15):
 # src/ds/ stands alone, and no page foot, page Zyper or tile mark is typed
