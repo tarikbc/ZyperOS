@@ -465,7 +465,8 @@ static bool pad_line(char *out, size_t n, const char *re, const char *ce, const 
 }
 static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
 #define ioctl(fd, request, on) pad_ioctl(fd, request, on)
-#define pkcopy_open pad_open
+/* The joypad's motor and its share are check-pkmotor's */
+#define pkcopy_open(c, real, path, uinput, ...) pad_open(c, real, path, uinput)
 #define pkcopy_close(c) ((void)(c), pad_closed++)
 #define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
 #define pkcopy_line pad_line
