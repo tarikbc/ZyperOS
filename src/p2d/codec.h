@@ -29,6 +29,13 @@
  *                frame's pixel at (x + dx, y + dy) of its block's move, or
  *                with 0 where that is off the picture.
  *
+ * A frame with moves, and its key frames, are deflated by the codec itself
+ * and not by zlib: a run of one byte as a match one byte back, any other
+ * byte as itself, in codes made from the frame's own counts, or as they are
+ * when that is no shorter. Raw deflate all the same, to any inflate. A frame
+ * that is the last one again is found a row at a time as it comes in, and
+ * costs next to nothing.
+ *
  * In that way a frame 480 or more wide goes at half its width (each pair's
  * mean, as a tube blends them) and one 400 or more high at every second row
  * (an interlaced one's field), so a phone gets the 256 by 224 picture it can

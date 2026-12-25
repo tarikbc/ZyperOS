@@ -426,6 +426,163 @@ static void moves_shapes(void)
 	p2c_free(e);
 }
 
+/* The frames with moves are packed by the codec itself (runs, and codes made
+ * from the frame's own counts), so every kind of bytes has to come back to
+ * the pixel through zlib's inflate: noise, which is never longer than its
+ * pixels and a few bytes; one color; runs of every length around a match's
+ * longest; counts that would make codes longer than deflate allows; and a
+ * few hundred frames of boxes, noise and scrolls at sizes with cut blocks,
+ * where some rows change and some do not. */
+static uint32_t pk_seed = 12345;
+
+static uint32_t pk_rnd(void)
+{
+	pk_seed = pk_seed * 1664525u + 1013904223u;
+	return pk_seed >> 8;
+}
+
+/* msrc through e and d as frame f: the message's length, 0 when it failed */
+static long pk_frame(p2c_enc *e, p2c_dec *d, unsigned sw, unsigned sh, unsigned f)
+{
+	unsigned w = 0, h = 0;
+	long n = p2c_encode(e, (const uint8_t *)msrc, sw, sh, f, mmsg, MCAP);
+
+	CHECK(n > 0);
+	if (n <= 0) return 0;
+	CHECK(p2c_decode(d, mmsg, (size_t)n, (uint8_t *)mdst, &w, &h) == (long)f);
+	CHECK(w == sw && h == sh);
+	CHECK(memcmp(msrc, mdst, (size_t)sw * sh * 4) == 0);
+	return n;
+}
+
+static void moves_packing(void)
+{
+	p2c_enc *e = p2c_new();
+	p2c_dec *d = p2c_dec_new();
+	unsigned f = 0;
+	long n;
+
+	p2c_moves(e);
+	/* Noise, as a key frame and as a delta: no packing helps, and it is
+	 * sent as it is */
+	for (int k = 0; k < 2; k++) {
+		for (unsigned i = 0; i < SW * SH; i++) msrc[i] = exact(pk_rnd() & 0xFFFFu);
+		n = pk_frame(e, d, SW, SH, ++f);
+		/* the head, two blocks' five bytes each, and a delta's table */
+		CHECK(n <= (long)(P2C_HEAD + SW * SH * 2 + 10 + (k ? 7 + SW / 16 * (SH / 16) : 0)));
+		CHECK((mmsg[1] & P2C_WIDE) && ((mmsg[1] & P2C_KEY) != 0) == (k == 0));
+	}
+	/* One color: a key frame, the same again, and one pixel of it */
+	p2c_reset(e);
+	for (unsigned i = 0; i < SW * SH; i++) msrc[i] = exact(0x1234u);
+	n = pk_frame(e, d, SW, SH, ++f);
+	CHECK(n < 200 && (mmsg[1] & P2C_KEY));
+	n = pk_frame(e, d, SW, SH, ++f);
+	CHECK(n < 100 && mmsg[1] == P2C_MOVES);
+	msrc[SW * SH - 1] = exact(0x4321u);
+	n = pk_frame(e, d, SW, SH, ++f);
+	CHECK(n < 200 && mmsg[1] == (P2C_MOVES | P2C_PAL));
+	/* The same picture after that one: the bytes kept from the first such
+	 * frame are right for this one too */
+	for (int k = 0; k < 3; k++) {
+		n = pk_frame(e, d, SW, SH, ++f);
+		CHECK(n < 100 && mmsg[1] == P2C_MOVES);
+	}
+	p2c_dec_free(d);
+	p2c_free(e);
+
+	/* Runs of 1 to 600 pixels of two colors, then the same a pixel on: a
+	 * match is 258 bytes at most, and a run goes on past it */
+	e = p2c_new();
+	d = p2c_dec_new();
+	p2c_moves(e);
+	for (unsigned shift = 0; shift < 3; shift++) {
+		unsigned run = 1, left = 1 + shift, c = 0;
+
+		for (unsigned i = 0; i < 479 * 390; i++) {
+			if (!left) { run = run % 600 + 1; left = run; c ^= 1; }
+			msrc[i] = exact(c ? 0xFFFFu : 0x0010u);
+			left--;
+		}
+		pk_frame(e, d, 479, 390, shift + 1);
+	}
+	p2c_dec_free(d);
+	p2c_free(e);
+
+	/* 24 colors that are there 1, 1, 2, 3, 5 ... 46368 times, never three
+	 * in a row (so each is a byte of its own, not a run): the code such
+	 * counts make is 23 bits deep, and deflate takes 15 */
+	e = p2c_new();
+	d = p2c_dec_new();
+	p2c_moves(e);
+	{
+		unsigned left[26], a = 1, b = 1, last = 99, twice = 0, total = 400 * 399;
+
+		for (unsigned k = 0; k < 24; k++) { left[k] = a; total -= a; unsigned t = a + b; a = b; b = t; }
+		left[24] = total / 2;
+		left[25] = total - total / 2;
+		for (unsigned i = 0; i < 400 * 399; i++) {
+			unsigned pick = 99;
+
+			for (unsigned k = 0; k < 26; k++)
+				if (left[k] && !(k == last && twice) && (pick == 99 || left[k] > left[pick])) pick = k;
+			CHECK(pick != 99);
+			if (pick == 99) break;
+			twice = pick == last;
+			last = pick;
+			left[pick]--;
+			msrc[i] = exact(40u + pick * 1021u);
+		}
+		n = pk_frame(e, d, 400, 399, 1);
+		CHECK((mmsg[1] & P2C_KEY) && !(mmsg[1] & P2C_WIDE));
+	}
+	p2c_dec_free(d);
+	p2c_free(e);
+
+	/* Boxes, noise and scrolls, 80 frames at each size: a size of whole
+	 * blocks, two with cut ones, one of a single block */
+	{
+		static const unsigned sizes[][2] = { { 256, 224 }, { 300, 200 }, { 17, 9 }, { 16, 16 } };
+
+		for (unsigned k = 0; k < sizeof sizes / sizeof sizes[0]; k++) {
+			unsigned sw = sizes[k][0], sh = sizes[k][1];
+
+			e = p2c_new();
+			d = p2c_dec_new();
+			p2c_moves(e);
+			for (unsigned i = 0; i < sw * sh; i++) msrc[i] = exact(7u);
+			for (f = 1; f <= 80; f++) {
+				unsigned what = pk_rnd() % 8, x0 = pk_rnd() % sw, y0 = pk_rnd() % sh;
+				unsigned x1 = x0 + 1 + pk_rnd() % (sw - x0), y1 = y0 + 1 + pk_rnd() % (sh - y0);
+
+				if (what < 3) {
+					/* a box of one color, of a few */
+					uint32_t c = exact(100u + pk_rnd() % 12 * 4111u);
+
+					for (unsigned y = y0; y < y1; y++)
+						for (unsigned x = x0; x < x1; x++) msrc[y * sw + x] = c;
+				} else if (what == 3) {
+					/* a box of noise: more colors than a palette holds, in time */
+					for (unsigned y = y0; y < y1; y++)
+						for (unsigned x = x0; x < x1; x++) msrc[y * sw + x] = exact(pk_rnd() & 0xFFFFu);
+				} else if (what < 6) {
+					/* the picture goes left and up, as a game scrolls it */
+					unsigned dx = pk_rnd() % 9, dy = pk_rnd() % 4;
+
+					for (unsigned y = 0; y < sh; y++)
+						for (unsigned x = 0; x < sw; x++)
+							mwant[y * sw + x] = msrc[(y + dy) % sh * sw + (x + dx) % sw];
+					memcpy(msrc, mwant, (size_t)sw * sh * 4);
+				}	/* else the same picture again */
+				if (f == 40) for (unsigned i = 0; i < sw * sh; i++) msrc[i] = exact(i % 5 * 33u);
+				if (!pk_frame(e, d, sw, sh, f)) break;
+			}
+			p2c_dec_free(d);
+			p2c_free(e);
+		}
+	}
+}
+
 /* An NES's encoder never writes the new flags, with any picture; and the
  * decoder refuses a message whose flags do not go together */
 static void moves_flags(void)
@@ -512,6 +669,7 @@ int main(int argc, char **argv)
 	moves_still_and_new_color();
 	moves_halves();
 	moves_shapes();
+	moves_packing();
 	moves_flags();
 	encode_time();
 	if (fails) { printf("p2codec: %d FAILED\n", fails); return 1; }
