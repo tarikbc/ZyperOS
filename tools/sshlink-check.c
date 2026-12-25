@@ -250,6 +250,15 @@ int main(void)
 #ifdef __linux__
 	left_over();
 #endif
+	printf("  the mount that only SSH's own namespace has:\n");
+	CHECK(sshlink_own_mount("98 97 0:31 /zyperos-ssh/shadow /etc/shadow rw,relatime - tmpfs tmpfs rw\n"), "ours not known");
+	CHECK(sshlink_own_mount("98 97 0:31 /zyperos-ssh/shadow//deleted /etc/shadow rw - tmpfs tmpfs rw\n"),
+	      "ours not known once its file is gone");
+	CHECK(sshlink_own_mount("98 97 8:1 /tmp/zyperos-ssh/shadow /etc/shadow rw - ext4 /dev/root rw\n"),
+	      "ours not known with /tmp on the root");
+	CHECK(!sshlink_own_mount("98 97 0:31 /other/shadow /etc/shadow rw - tmpfs tmpfs rw\n"), "another's shadow is ours");
+	CHECK(!sshlink_own_mount("98 97 0:31 /zyperos-ssh/shadow /mnt rw - tmpfs tmpfs rw\n"), "ours at another place counts");
+	CHECK(!sshlink_own_mount("98 97 0:31 / / rw - overlay overlay rw\n") && !sshlink_own_mount(""), "any mount is ours");
 
 	printf("  a sign-in, by PIN or by key, and its end:\n");
 	{

@@ -206,6 +206,20 @@ int sshlink_keys(const char *keydir)
 	return sshlink_key_lines(buf);
 }
 
+bool sshlink_own_mount(const char *line)
+{
+	static const char END[] = "/zyperos-ssh/shadow", GONE[] = "//deleted";
+	char root[300], at[300];
+	size_t n;
+
+	/* id, parent, device, the folder or file mounted, where. A file since
+	 * unlinked has "//deleted" after its name. */
+	if (sscanf(line, "%*s %*s %*s %299s %299s", root, at) != 2 || strcmp(at, "/etc/shadow")) return false;
+	n = strlen(root);
+	if (n > sizeof GONE - 1 && !strcmp(root + n - (sizeof GONE - 1), GONE)) root[n -= sizeof GONE - 1] = '\0';
+	return n >= sizeof END - 1 && !strcmp(root + n - (sizeof END - 1), END);
+}
+
 #ifdef __linux__
 
 #include <arpa/inet.h>
@@ -563,10 +577,29 @@ bool sshlink_radio(char *ifname, size_t in, char *addr, size_t an)
 	return true;
 }
 
+/* The process has SSH's shadow over /etc/shadow, as all of dropbear's
+ * namespace does */
+static bool in_ours(const char *pid)
+{
+	char path[300], line[1024];
+	bool ours = false;
+	FILE *f;
+
+	snprintf(path, sizeof path, "/proc/%s/mountinfo", pid);
+	f = fopen(path, "re");
+	if (!f) return false;
+	while (!ours && fgets(line, sizeof line, f)) ours = sshlink_own_mount(line);
+	fclose(f);
+	return ours;
+}
+
 /* Every process in dropbear's mount namespace: the master, each connection
  * (each its own session, setsid by dropbear, so not in any one group) and
  * every shell they started. The kernel here has mount namespaces and no PID
- * ones, so this walk, not an init dying, is what ends them all. */
+ * ones, so this walk, not an init dying, is what ends them all. The number
+ * alone does not name it: the kernel gives it again once the namespace is
+ * gone, and with a launcher that left for a port the next one is the port's
+ * own (tools/portroot.c), which portkeys then ended as SSH's. */
 static int kill_ns(int sig)
 {
 	DIR *d = opendir("/proc");
@@ -583,7 +616,7 @@ static int kill_ns(int sig)
 		len = readlink(path, ns, sizeof ns - 1);
 		if (len <= 0) continue;
 		ns[len] = '\0';
-		if (!strcmp(ns, g_ns)) {
+		if (!strcmp(ns, g_ns) && in_ours(e->d_name)) {
 			kill((pid_t)atoi(e->d_name), sig);
 			n++;
 		}
