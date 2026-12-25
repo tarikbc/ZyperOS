@@ -1145,9 +1145,9 @@ static void demand_host(void)
 	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .role_now = "none" }, &why), "none"),
 	      "unplugged idle is none (%s)", why ? why : "");
 	/* External power or unreadable power forces device and clears demand */
-	CHECK(!ur_demand_set(&d, 1, 1, 0), "host demand refused while vbus=1");
-	CHECK(!ur_demand_set(&d, 1, -1, 0), "host demand refused while vbus=-1");
-	CHECK(!ur_demand_set(&d, 1, 0, 1), "host demand refused while device held");
+	CHECK(!ur_demand_set(&d, 1, 1, 0, -1), "host demand refused while vbus=1");
+	CHECK(!ur_demand_set(&d, 1, -1, 0, -1), "host demand refused while vbus=-1");
+	CHECK(!ur_demand_set(&d, 1, 0, 1, -1), "host demand refused while device held");
 	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 1, .role_now = "none" }, &why), "device"),
 	      "vbus=1 yields to device");
 	/* Unplugged after charger: wait if gadget link still busy, then return to none */
@@ -1159,7 +1159,7 @@ static void demand_host(void)
 	      "return to cold none once unbind completes");
 
 	/* Request host mode when unplugged: wait for link unbind if busy, then switch to host */
-	CHECK(ur_demand_set(&d, 1, 0, 0) && d.wanted == 1, "host demand accepted when vbus=0");
+	CHECK(ur_demand_set(&d, 1, 0, 0, -1) && d.wanted == 1, "host demand accepted when vbus=0");
 	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .link_busy = 1, .role_now = "device" }, &why),
 	              "device"),
 	      "wait for gadget unbind before switching to host");
@@ -1189,22 +1189,191 @@ static void demand_host(void)
 	      "accessory unplug clears demand back to cold none");
 
 	/* External vbus=1 overrides active host mode */
-	CHECK(ur_demand_set(&d, 1, 0, 0) && d.wanted == 1, "re-arm demand host");
+	CHECK(ur_demand_set(&d, 1, 0, 0, -1) && d.wanted == 1, "re-arm demand host");
 	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 1, .role_now = "host" }, &why), "device") &&
 	      !d.wanted,
 	      "vbus=1 drops active host mode");
 
 	/* Mac on host bus drops back to none and sets computer flag */
-	CHECK(ur_demand_set(&d, 1, 0, 0) && d.wanted == 1, "re-arm demand host for Mac test");
+	CHECK(ur_demand_set(&d, 1, 0, 0, -1) && d.wanted == 1, "re-arm demand host for Mac test");
 	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .computer = 1, .bus_any = 1,
 	                                                  .role_now = "host" }, &why), "none") &&
 	      !d.wanted && d.computer,
 	      "Mac on host bus returns to cold none");
 
 	/* Manual Off clears demand immediately */
-	CHECK(ur_demand_set(&d, 1, 0, 0) && ur_demand_set(&d, 0, 0, 0) && !d.wanted, "manual off");
+	CHECK(ur_demand_set(&d, 1, 0, 0, -1) && ur_demand_set(&d, 0, 0, 0, -1) && !d.wanted, "manual off");
 	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .role_now = "host" }, &why), "none"),
 	      "manual off returns to none");
+	/* No battery limit and no look on this port (the G350's) */
+	CHECK(!ur_demand_low(&d, 3000) && !ur_demand_low(&d, -1), "no limit: never too low");
+	CHECK(!ur_demand_start(&d, 0, 0, 0, -1, 0) && !d.wanted, "no look: an empty port at the start stays off");
+	CHECK(ur_demand_start(&d, 0, 1, 0, -1, 0) && d.wanted && d.seen_dev, "an accessory there already is kept");
+}
+
+/* zyusbrole=demand, a board printed Y3506 (usbrole.c, y3506_port): its ID
+ * pin stays high with an OTG adapter in, so the port is a device from
+ * power-on and at rest, where a computer meets it, and a host only for USB
+ * Accessories or for the start's look, with a battery that can feed it */
+#define FULL 4100   /* a battery well over the limit, mV at rest */
+static const char *y3506(ur_demand *d, int vbus, int bus_any, int accessory, int bat, unsigned now, const char *role,
+                         const char **why)
+{
+	return ur_demand_want(d, &(ur_demand_in){ .vbus = vbus, .bus_any = bus_any, .accessory = accessory,
+	                                          .bat_mv = bat, .now = now, .role_now = role }, why);
+}
+
+static void demand_y3506(void)
+{
+	const ur_demand cold = { .idle = "device", .look = 1, .bat_min = UR_BAT_MIN_MV };
+	ur_demand d = cold;
+	const char *why = NULL;
+
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 0, "none", &why), "device"),
+	      "y3506: at rest a device, not none (%s)", why ? why : "");
+	/* The start's look: never with power in, unread, a computer there */
+	CHECK(!ur_demand_start(&d, 1, 0, 0, FULL, 0) && !d.wanted, "y3506 start: a charger in: no 5 V out");
+	CHECK(!ur_demand_start(&d, -1, 1, 0, FULL, 0) && !d.wanted, "y3506 start: power unreadable: no 5 V out");
+	CHECK(!ur_demand_start(&d, 0, 1, 1, FULL, 0) && !d.wanted, "y3506 start: a computer on the bus: no 5 V out");
+	/* an empty port: 5 V for UR_LOOK_MS, then at rest */
+	CHECK(ur_demand_start(&d, 0, 0, 0, FULL, 1000) && d.wanted && d.looking, "y3506 start: a look");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 1000, "device", &why), "host"), "y3506 start: a host to look");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 1000 + UR_LOOK_MS - 1, "host", &why), "host"), "y3506 start: still looking");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 1000 + UR_LOOK_MS, "host", &why), "device") && !d.wanted && !d.looking,
+	      "y3506 start: nothing there: at rest, no 5 V (%s)", why ? why : "");
+	/* a dongle that shows a CD drive first, gone a moment, then itself,
+	 * long after the first look would have ended; and the clock going round */
+	d = cold;
+	CHECK(ur_demand_start(&d, 0, 0, 0, FULL, 0u - 3000u), "y3506 start: a look near the clock's end");
+	CHECK(!strcmp(y3506(&d, 0, 1, 0, FULL, 4000, "host", &why), "host") && d.looking, "y3506 start: a CD drive is no answer yet");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 7000, "host", &why), "host"), "y3506 start: off the bus a moment: still looking");
+	CHECK(!strcmp(y3506(&d, 0, 1, 1, FULL, 9000, "host", &why), "host") && d.seen_dev && !d.looking,
+	      "y3506 start: the dongle itself: kept");
+	CHECK(!strcmp(y3506(&d, 0, 1, 1, FULL, 900000, "host", &why), "host"), "y3506: kept while it is on the bus");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 901000, "host", &why), "device") && !d.wanted,
+	      "y3506: dongle unplugged: at rest (%s)", why ? why : "");
+	/* a charger in during the look */
+	CHECK(ur_demand_start(&d, 0, 0, 0, FULL, 0) && !strcmp(y3506(&d, 1, 0, 0, FULL, 500, "host", &why), "device") &&
+	      !d.wanted && !d.looking, "y3506 start: a charger in during the look ends it");
+	/* usbrole started again with the dongle powered: kept at once */
+	CHECK(ur_demand_start(&d, 0, 1, 0, FULL, 0) && d.seen_dev && !d.looking, "y3506: a dongle on the bus already: kept");
+
+	/* The battery. Low at the start: no look, and none kept */
+	d = cold;
+	CHECK(!ur_demand_start(&d, 0, 0, 0, UR_BAT_MIN_MV + UR_BAT_STEP_MV - 1, 0) && !d.wanted,
+	      "y3506 battery: low at the start: no 5 V out");
+	CHECK(!ur_demand_start(&d, 0, 1, 0, 3600, 0) && !d.wanted, "y3506 battery: low at the start with a dongle on: let go");
+	CHECK(!ur_demand_start(&d, 0, 0, 0, -1, 0) && !d.wanted, "y3506 battery: unreadable at the start: no 5 V out");
+	/* Low at the player's request */
+	CHECK(!ur_demand_set(&d, 1, 0, 0, 3600) && !d.wanted && ur_demand_low(&d, 3600), "y3506 battery: low: On refused");
+	CHECK(!ur_demand_set(&d, 1, 0, 0, -1) && !d.wanted, "y3506 battery: unreadable: On refused");
+	CHECK(!ur_demand_set(&d, 1, 0, 0, UR_BAT_MIN_MV + UR_BAT_STEP_MV - 1), "y3506 battery: just under: On refused");
+	CHECK(ur_demand_set(&d, 1, 0, 0, UR_BAT_MIN_MV + UR_BAT_STEP_MV) && d.wanted, "y3506 battery: enough: On");
+	/* Falling while on: kept down to the limit, off under it, and it does
+	 * not come back by itself as the voltage does */
+	CHECK(!strcmp(y3506(&d, 0, 1, 1, UR_BAT_MIN_MV, 0, "host", &why), "host"), "y3506 battery: at the limit: kept");
+	CHECK(!strcmp(y3506(&d, 0, 1, 1, UR_BAT_MIN_MV - 1, 0, "host", &why), "device") && !d.wanted && !d.seen_dev,
+	      "y3506 battery: under it: the 5 V off (%s)", why ? why : "");
+	CHECK(ur_demand_low(&d, UR_BAT_MIN_MV - 1), "y3506 battery: and said to be low");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 0, "device", &why), "device") && !d.wanted,
+	      "y3506 battery: the voltage back up: still off");
+	CHECK(!ur_demand_low(&d, FULL), "y3506 battery: and no longer low");
+	/* The launcher's message says to charge, through the pin the port's own
+	 * 5 V is on: it hears of a low battery only once that is off. As the
+	 * battery falls: the role goes first, then nothing while the switch is
+	 * on, then both at once */
+	CHECK(ur_demand_set(&d, 1, 0, 0, FULL) && ur_demand_tell(&d, "host", FULL, 1) == UR_TELL_ROLE,
+	      "y3506 battery: on, and said");
+	CHECK(!strcmp(y3506(&d, 0, 1, 1, 3700, 0, "host", &why), "device") &&
+	      ur_demand_tell(&d, "device", 3700, 1) == UR_TELL_NOTHING,
+	      "y3506 battery: low with the 5 V still on: the launcher hears nothing yet");
+	CHECK(ur_demand_tell(&d, "device", 3700, 0) == UR_TELL_LOW, "y3506 battery: the 5 V off: now it is said");
+	CHECK(ur_demand_tell(&d, "device", 3700, -1) == UR_TELL_ROLE, "y3506 battery: the 5 V unreadable: no word to charge");
+	CHECK(ur_demand_tell(&d, "device", FULL, 0) == UR_TELL_ROLE, "y3506 battery: enough: only the role");
+	CHECK(ur_demand_tell(&(ur_demand){ 0 }, "none", 3000, 1) == UR_TELL_ROLE, "no limit (the G350): the role at once");
+	/* the battery no longer read while on */
+	CHECK(ur_demand_set(&d, 1, 0, 0, FULL) && !strcmp(y3506(&d, 0, 1, 1, -1, 0, "host", &why), "device") && !d.wanted,
+	      "y3506 battery: unreadable while on: the 5 V off (%s)", why ? why : "");
+
+	/* USB Accessories On, then a charger in: a device, the demand gone */
+	CHECK(ur_demand_set(&d, 1, 0, 0, FULL) && !strcmp(y3506(&d, 0, 0, 0, FULL, 0, "device", &why), "host"),
+	      "y3506: USB Accessories On: a host");
+	CHECK(!strcmp(y3506(&d, 1, 0, 0, FULL, 0, "host", &why), "device") && !d.wanted,
+	      "y3506: a charger in: a device, its OTG 5 V off so the battery charges");
+	/* A Mac on the bus: a device at once, which is what it is looking for */
+	CHECK(ur_demand_set(&d, 1, 0, 0, FULL) &&
+	      !strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .computer = 1, .bus_any = 1, .bat_mv = FULL,
+	                                                  .role_now = "host" }, &why), "device"),
+	      "y3506: a computer on the host bus: a device");
+}
+
+/* What the RK817 keeps of a moment a second's average hides */
+static void power_flags(void)
+{
+	ur_power a = { .bat_mv = 4000, .bat_ma = -900, .sys_mv = 3900, .port_mv = 4700, .cpu_c = 50 }, b = a;
+	char line[200];
+
+	ur_power_flags(0x00, 0x7f, 0x7f, &b);
+	CHECK(!b.low && !b.limit && !b.plug, "the other bits are not the flags");
+	CHECK(!ur_power_due(&a, &b, 1, 1, 1000), "nothing moved: no line");
+	ur_power_line(&b, 1, line, sizeof line);
+	CHECK(!strcmp(line, "usbrole: power: battery 4000 mV -900 mA, system 3900 mV, port 4700 mV, CPU 50 C, host\n"),
+	      "a quiet line: %s", line);
+	ur_power_flags(0x40, 0x80, 0x80, &b);
+	CHECK(b.low && b.limit && b.plug, "the three flags");
+	CHECK(ur_power_due(&a, &b, 0, 0, 1000), "a flag is a line at once, on a device too");
+	ur_power_line(&b, 1, line, sizeof line);
+	CHECK(strstr(line, "host, a cable's power seen, system low once, discharge limit once\n") != NULL, "said: %s", line);
+}
+
+/* The battery at rest, from the readings of the first card's log: unit A 81 s
+ * into a start, 3319 mV at 1906 mA out */
+static void battery_rest(void)
+{
+	CHECK(ur_bat_rest(&(ur_power){ .bat_mv = 3319, .bat_ma = -1906 }) == 3534, "3319 mV at -1906 mA: %d mV at rest",
+	      ur_bat_rest(&(ur_power){ .bat_mv = 3319, .bat_ma = -1906 }));
+	CHECK(ur_bat_rest(&(ur_power){ .bat_mv = 4123, .bat_ma = 0 }) == 4123, "no load: the voltage itself");
+	CHECK(ur_bat_rest(&(ur_power){ .bat_mv = 4000, .bat_ma = 1300 }) < 4000, "charging: under the voltage read");
+	CHECK(ur_bat_rest(&(ur_power){ .bat_mv = 0 }) == -1 && ur_bat_rest(&(ur_power){ .bat_mv = 5400 }) == -1,
+	      "no battery's voltage: unreadable");
+}
+
+/* The battery's meter, from the RK817's own registers: an R36S's of
+ * 2026-12-23, whose kernel read 4126700 uV and 4994000 uV from the same */
+static void power_meter(void)
+{
+	static const unsigned char vcal[4] = { 0x7f, 0xdc, 0xdf, 0xb7 };
+	static const unsigned char bat[4] = { 0xe5, 0x56, 0xff, 0x75 };
+	static const unsigned char rails[4] = { 0xd4, 0x9f, 0xad, 0x52 };
+	static const unsigned char off[4] = { 0x00, 0x01, 0xad, 0x52 };
+	static const unsigned char none[4] = { 0 };
+	ur_power a, b;
+	char line[160];
+
+	CHECK(ur_power_read(vcal, bat, rails, &a) && a.bat_mv == 4126 && a.bat_ma == -23 && a.port_mv == 4991 &&
+	      a.sys_mv == 4072, "power: %d mV %d mA, port %d, system %d", a.bat_mv, a.bat_ma, a.port_mv, a.sys_mv);
+	CHECK(ur_power_read(vcal, bat, off, &b) && b.port_mv == 0, "power: a port with nothing on it is 0 (%d)", b.port_mv);
+	CHECK(!ur_power_read(none, bat, rails, &b), "power: no calibration, no reading");
+	a.cpu_c = 47;
+	ur_power_line(&a, 1, line, sizeof line);
+	CHECK(!strcmp(line, "usbrole: power: battery 4126 mV -23 mA, system 4072 mV, port 4991 mV, CPU 47 C, host\n"),
+	      "power line: %s", line);
+	/* A host's: said when it moved, and each 10 s; a device's each minute */
+	b = a;
+	CHECK(ur_power_due(NULL, &a, 1, 1, 0), "power: the first is said");
+	CHECK(!ur_power_due(&a, &b, 1, 1, 1000), "power: the same again a second later is not");
+	CHECK(ur_power_due(&a, &b, 1, 1, 10000), "power: a host's said again after 10 s");
+	CHECK(!ur_power_due(&a, &b, 0, 0, 10000) && ur_power_due(&a, &b, 0, 0, 60000), "power: a device's after 60 s");
+	CHECK(ur_power_due(&a, &b, 0, 1, 1000), "power: said as the role turns");
+	b.bat_mv -= 20;
+	CHECK(ur_power_due(&a, &b, 1, 1, 1000), "power: 20 mV down on a host is said");
+	CHECK(!ur_power_due(&a, &b, 0, 0, 1000), "power: 20 mV down on a device is not");
+	b = a;
+	b.bat_ma -= 100;
+	CHECK(ur_power_due(&a, &b, 1, 1, 1000), "power: 100 mA more on a host is said");
+	b = a;
+	b.port_mv -= 100;
+	CHECK(ur_power_due(&a, &b, 1, 1, 1000), "power: the port 100 mV down is said");
 }
 
 /* The word a Y3506's boot.scr puts on the kernel's line. System Update
@@ -1214,11 +1383,11 @@ static void demand_host(void)
  * charge */
 static void old_cards(void)
 {
-	static const struct { const char *line; int pin; const char *why; } cards[] = {
+	static const struct { const char *line; int port; const char *why; } cards[] = {
 		{ "root=/dev/mmcblk0p2 rootwait zyusbrole=pin zyperos.slot=a zyperos.trial=0\n", 1,
-		  "a Y3506's card of 1.1.2 and of today" },
+		  "a Y3506's card of 1.1.2" },
 		{ "root=/dev/mmcblk0p4 rootwait zyusbrole=demand zyperos.slot=b zyperos.trial=1\n", 1,
-		  "a Y3506's test card 1.1.3-y3506usb.1, updated" },
+		  "a Y3506's card of today, and the test card 1.1.3-y3506usb.1" },
 		{ "root=/dev/mmcblk0p2 rootwait zyperos.slot=a zyusbrole=demand", 1, "the word last on the line" },
 		{ "root=/dev/mmcblk0p2 rootwait zyperos.slot=a zyperos.board=panel:4\n", 0, "a genuine R36S's card" },
 		{ "root=/dev/mmcblk0p2 zyusbrole=pinned zyusbrole=demands xzyusbrole=demand\n", 0, "no word of these" },
@@ -1226,12 +1395,16 @@ static void old_cards(void)
 	};
 
 	for (unsigned i = 0; i < sizeof cards / sizeof cards[0]; i++)
-		CHECK(ur_cmdline_pin(cards[i].line) == cards[i].pin, "%s", cards[i].why);
+		CHECK(ur_cmdline_y3506(cards[i].line) == cards[i].port, "%s", cards[i].why);
 }
 
 int main(void)
 {
 	old_cards();
+	demand_y3506();
+	power_flags();
+	battery_rest();
+	power_meter();
 	fixed_and_facts();
 	host_for_good();
 	r36s_facts();

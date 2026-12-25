@@ -53,8 +53,15 @@ typedef struct {
 } usb_port;
 
 /* The device's port: the default (platform_default.c) is its profile's
- * (usbport_of); desk mode's is the worn profile's with its stand-in cable */
+ * (usbport_of); desk mode's is the worn profile's with its stand-in cable;
+ * the R36S's a host on demand on a board that boots with a Y3506's word
+ * (src/device/r36s.c) */
 const usb_port *plat_usb_port(void);   /* optional: the profile's */
+/* Whether the kernel's line is a Y3506's: zyusbrole=demand, or
+ * zyusbrole=pin, which the boot.scr of a card made with 1.1.2 says for good
+ * (System Update never writes that file). As plastron's usbrole reads it
+ * (rule.h, ur_cmdline_y3506); check-usbhold holds the two to the same lines */
+bool usbport_line_demand(const char *line);
 struct device_profile;
 /* The port a profile's usb_port says (src/device/profile.h): a device
  * first, no peer of its own and no cable line for a profile that says
@@ -106,8 +113,9 @@ bool usbport_kept(void);
 bool usbport_keep_found(void);
 /* Whether File Transfer over the cable asks Web Portal or Flash Drive, the
  * question MENU's row asks elsewhere (DESIGN.md 11.18), in its way in's
- * place: on a port that is a host by default, where no plug question can and
- * no computer is seen before File Transfer holds the port, with usbdrive in
+ * place: on a port that is a host by default, or a host on demand with a
+ * udc_peer (an R36S on a Y3506 board), where no plug question can and no
+ * computer is seen before File Transfer has the port, with usbdrive in
  * the image (`drive`), over the cable, before anyone came in (`met`: a
  * browser's PIN or SSH, which the drive would cut off), once a computer
  * configured the link (`configured`: the moment ZyperOS knows a computer is
@@ -115,8 +123,8 @@ bool usbport_keep_found(void);
 bool usbport_xfer_ask(bool drive, bool cable, bool met, bool configured);
 /* Whether MENU > USB File Transfer asks Web Portal or Flash Drive first
  * (DESIGN.md 11.18): on a port that tells a computer by itself (its plug
- * question offers Flash Drive too; on a port that is a host by default File
- * Transfer asks, usbport_xfer_ask), with usbdrive in the image (`drive`), a computer on
+ * question offers Flash Drive too; where none is seen before File Transfer
+ * has the port, File Transfer asks, usbport_xfer_ask), with usbdrive in the image (`drive`), a computer on
  * the cable (`computer`: not a charger, nothing, or a phone's tethering),
  * and File Transfer not on behind the shelf (`xfer_on`: its row opens it
  * again, as it always did). Otherwise the row opens File Transfer. */

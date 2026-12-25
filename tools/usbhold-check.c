@@ -307,6 +307,27 @@ static char *slurp(const char *path)
 	return s;
 }
 
+/* The word for its port on a Y3506's line: usbrole and the launcher each read
+ * it, and a card of 1.1.2 has the older one for good */
+static void same_word(void)
+{
+	static const struct { const char *line; bool y3506; } lines[] = {
+		{ "root=/dev/mmcblk0p2 rootwait zyusbrole=demand zyperos.slot=a zyperos.trial=0\n", true },
+		{ "root=/dev/mmcblk0p4 rootwait zyusbrole=pin zyperos.slot=b zyperos.trial=1\n", true },
+		{ "zyusbrole=pin", true },
+		{ "root=/dev/mmcblk0p2 rootwait zyperos.slot=a zyusbrole=demand", true },
+		{ "root=/dev/mmcblk0p2 rootwait zyperos.slot=a zyperos.board=panel:4\n", false },
+		{ "root=/dev/mmcblk0p2 zyusbrole=pinned zyusbrole=demands xzyusbrole=demand\n", false },
+		{ "root=/dev/mmcblk0p2 zyusbrole=pinned zyusbrole=pin\n", true },
+		{ "", false },
+	};
+
+	for (unsigned i = 0; i < sizeof lines / sizeof lines[0]; i++) {
+		CHECK(!!ur_cmdline_y3506(lines[i].line) == lines[i].y3506, "usbrole reads \"%s\" wrong", lines[i].line);
+		CHECK(usbport_line_demand(lines[i].line) == lines[i].y3506, "the launcher reads \"%s\" wrong", lines[i].line);
+	}
+}
+
 static void board_facts(void)
 {
 	const char *dts = "plastron/buildroot/board/r36s/dts/rk3326-gameconsole-r36s-zyperos.dts";
@@ -374,6 +395,35 @@ static void board_facts(void)
 		CHECK(reg && end && strstr(reg, "/delete-property/ regulator-boot-on;") &&
 		      strstr(reg, "/delete-property/ regulator-boot-on;") < end,
 		      "the G350's otg_switch must drop regulator-boot-on so boot never drives 5 V onto a charger");
+		free(t);
+	}
+	/* a Y3506's port has the RK817's boost for its 5 V: at the boost's own
+	 * voltage, 4.7 V, as that board's stock trees leave it */
+	t = slurp("plastron/buildroot/board/r36s/dts/rk3326-gameconsole-r36s-y3506-zyperos.dts");
+	CHECK(t != NULL, "the Y3506's tree is there");
+	if (t) {
+		reg = strstr(t, "&usb_midu {");
+		end = reg ? strstr(reg, "};") : NULL;
+		CHECK(reg && end && strstr(reg, "regulator-min-microvolt = <4700000>;") &&
+		      strstr(reg, "regulator-min-microvolt = <4700000>;") < end,
+		      "the Y3506's usb_midu must let the boost stay at 4.7 V, as its stock trees do");
+		/* and on only while the port is a host: nothing else uses it */
+		CHECK(reg && end &&
+		      strstr(reg, "/delete-property/ regulator-always-on;") &&
+		      strstr(reg, "/delete-property/ regulator-always-on;") < end &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") < end,
+		      "the Y3506's usb_midu must drop regulator-always-on and regulator-boot-on, so the boost rests with the port");
+		reg = strstr(t, "&otg_switch {");
+		end = reg ? strstr(reg, "};") : NULL;
+		CHECK(reg && end && strstr(reg, "/delete-property/ regulator-boot-on;") &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") < end,
+		      "the Y3506's otg_switch must drop regulator-boot-on, which would keep the boost on under it");
+		reg = strstr(t, "&usb20_otg {");
+		end = reg ? strstr(reg, "};") : NULL;
+		CHECK(reg && end && strstr(reg, "/delete-property/ role-switch-default-mode;") &&
+		      strstr(reg, "/delete-property/ role-switch-default-mode;") < end,
+		      "the Y3506's port must be no host from power-on: its 5 V would meet a charger's");
 		free(t);
 	}
 	t = slurp("plastron/buildroot/board/g350/rootfs-overlay/etc/default/usbrole");
@@ -459,6 +509,7 @@ int main(void)
 	usbport_set_dirs(g_run, g_bus, g_roles, g_udcs);
 
 	board_facts();
+	same_word();
 
 	/* the boot: the tree's role-switch-default-mode, a host, its 5 V on */
 	put(g_role, "host\n");

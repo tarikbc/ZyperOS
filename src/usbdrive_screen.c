@@ -1133,6 +1133,30 @@ void phone_link_follow(void)
 		replug_off();
 }
 
+/* USB Accessories off for the battery (usb_power.batt_low): why, and what to
+ * do, in that order, on up to three balanced lines: the handheld charges
+ * through the port's own pin */
+static bool g_usb_low_due;
+int usb_batt_rows(app *a, char lines[3][LB_LINE], menu_row rows[4])
+{
+	int n = ui_balance_lines(ui_font(UI_F_MENU), T(S_SYSMENU_USB_LOW_SAID), menu_std_width(a), 3, lines), i;
+
+	ui_fit_drawn(T(S_SYSMENU_USB_LOW_SAID));
+	rows[0] = (menu_row){ T(S_LOWBATT_TITLE), NULL, false };
+	for (i = 0; i < n; i++) rows[i + 1] = (menu_row){ lines[i], NULL, false };
+	return n + 1;
+}
+
+void usb_batt_message(app *a)
+{
+	char lines[3][LB_LINE];
+	menu_row rows[4];
+	int n = usb_batt_rows(a, lines, rows);
+
+	fprintf(stderr, "usb: the battery is too low to power an accessory\n");
+	timed_message(a, T(S_SYSMENU_USB_ACCESSORIES), rows, n, menu_std_width(a), MENU_ZYPEROS);
+}
+
 bool usb_questions(app *a)
 {
 	bool asked = false;
@@ -1147,6 +1171,12 @@ bool usb_questions(app *a)
 	/* Something on the port wants power: asked too, once per plug; the
 	 * replug message is the overlay's, over any screen */
 	power_follow();
+	if (g_usb_low_due) {
+		g_usb_low_due = false;
+		saver_stop(a, "the battery is too low for the USB accessory");
+		usb_batt_message(a);
+		asked = true;
+	}
 	if (g_power_ask) {
 		unsigned plug = g_power_ask;
 
@@ -1198,6 +1228,8 @@ void power_follow(void)
 		bool host = p.known && p.host;
 
 		if (host != g_usb_host) {
+			/* off by itself, the battery being too low: said once */
+			g_usb_low_due = g_usb_host && p.batt_low;
 			g_usb_host = host;
 			redraw_now();
 		}
