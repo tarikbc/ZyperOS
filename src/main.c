@@ -9513,6 +9513,15 @@ int main(int argc, char *argv[])
 	/* The second card's mount, before any thread that opens a game's
 	 * files: every open there goes through src/pathat.h (src/card2io.h) */
 	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	/* A change of capitals a power cut stopped half way, finished before the
+	 * cards are read (src/card2io.h) */
+	{
+		char p[CFG_STR * 2];
+
+		snprintf(p, sizeof p, "%s/recase", P_SHARED);
+		card2io_recase_list(p);
+		card2io_recase_run();
+	}
 	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);

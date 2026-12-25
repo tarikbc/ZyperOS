@@ -116,16 +116,18 @@ static void shrink_now(const char *path)
 	 * that is subtly wrong corrupts art silently, and decoding has since moved
 	 * off the render thread (src/texload.c), so 3ms of decode is no longer what
 	 * anyone feels. */
-	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp &&
-	    card2_img_save_png(dst, tmp) == 0) {
-		fprintf(stderr, "art: %dx%d -> %dx%d %ums %s\n",
-		        src->w, src->h, tw, th, SDL_GetTicks() - t0,
-		        strrchr(path, '/') ? strrchr(path, '/') + 1 : path);
-		/* Another cover can have taken its place since, or the one before it
-		 * have been put back: theirs is not to be written over */
-		if (!mf_file_shrunk(path, tmp, &was)) card2io_unlink(tmp);
-	} else {
-		card2io_unlink(tmp);
+	/* A .tmp a power cut left may be the cover's own data (src/leftover.h) */
+	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp && !card2io_drop(tmp, path)) {
+		if (card2_img_save_png(dst, tmp) == 0) {
+			fprintf(stderr, "art: %dx%d -> %dx%d %ums %s\n",
+			        src->w, src->h, tw, th, SDL_GetTicks() - t0,
+			        strrchr(path, '/') ? strrchr(path, '/') + 1 : path);
+			/* Another cover can have taken its place since, or the one before it
+			 * have been put back: theirs is not to be written over */
+			if (!mf_file_shrunk(path, tmp, &was)) card2io_unlink(tmp);
+		} else {
+			card2io_unlink(tmp);
+		}
 	}
 	SDL_FreeSurface(dst);
 	SDL_FreeSurface(src);

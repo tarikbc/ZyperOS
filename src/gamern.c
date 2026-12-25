@@ -643,7 +643,11 @@ static bool copy_file(const char *from, const char *to)
 
 	if (snprintf(tmp, sizeof tmp, "%s.part", to) >= (int)sizeof tmp) return false;
 	if ((in = card2io_open(from, O_RDONLY, 0)) < 0) return false;
-	if ((out = card2io_open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) { close(in); return false; }
+	/* A part a power cut left may be `to`'s own data (src/leftover.h) */
+	if (card2io_drop(tmp, to) || (out = card2io_open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
+		close(in);
+		return false;
+	}
 	while (ok && (r = read(in, buf, sizeof buf)) > 0)
 		ok = write(out, buf, (size_t)r) == r;
 	ok = ok && r == 0 && fsync(out) == 0;
@@ -655,24 +659,30 @@ static bool copy_file(const char *from, const char *to)
 	return ok;
 }
 
-/* `from` to `to`, never over another file. A change of case alone goes
- * through a name of its own: on a card that ignores case, `to` is `from`,
- * and a rename onto it leaves the old spelling. */
-static bool move(const char *from, const char *to)
+/* `from` to `to`, never over another file, as card2io_rename answers. A
+ * change of case alone goes through a name of its own: on a card that ignores
+ * case, `to` is `from`, and a rename onto it leaves the old spelling. */
+static int move(const char *from, const char *to)
 {
 	if (same_file(from, to)) {
 		char tmp[GD_PATH + 16];
+		int out, in, r = -1;
 
-		if (!strcmp(from, to)) return true;
-		if (snprintf(tmp, sizeof tmp, "%s.zyperos-rn", from) >= (int)sizeof tmp || exists(tmp))
-			return false;
-		if (card2io_rename(from, tmp) != 0) return false;
-		if (card2io_rename(tmp, to) == 0) return true;
-		card2io_rename(tmp, from);
-		return false;
+		if (!strcmp(from, to)) return 0;
+		if (snprintf(tmp, sizeof tmp, "%s.zyperos-rn", to) >= (int)sizeof tmp || exists(tmp))
+			return -1;
+		/* Written down first: a power cut between the two renames is
+		 * finished at the next start (src/card2io.h) */
+		if (card2io_recase_note(tmp)) return -1;
+		if ((out = card2io_rename(from, tmp)) >= 0) {
+			if ((in = card2io_rename(tmp, to)) >= 0) r = in || out;
+			else card2io_rename(tmp, from);
+		}
+		card2io_recase_forget();
+		return r;
 	}
-	if (exists(to)) return false;
-	return card2io_rename(from, to) == 0;
+	if (exists(to)) return -1;
+	return card2io_rename(from, to);
 }
 
 static void mkdir_for(const char *path)
@@ -705,7 +715,7 @@ static void retag(const char *tag, const char *zip)
 	w = snprintf(out, sizeof out, "%.*s%s%s", (int)(at - buf), buf, real, end);
 	if (w < 0 || (size_t)w >= sizeof out ||
 	    snprintf(tmp, sizeof tmp, "%s.zyperos-rn", tag) >= (int)sizeof tmp ||
-	    !(f = card2io_fopen(tmp, "wb")))
+	    card2io_drop(tmp, tag) || !(f = card2io_fopen(tmp, "wb")))
 		return;
 	{
 		bool ok = fwrite(out, 1, (size_t)w, f) == (size_t)w;
@@ -715,25 +725,85 @@ static void retag(const char *tag, const char *zip)
 	}
 }
 
+/* The steps whose old name a rename before them took away: a kept name that
+ * went along, a .tmp kept aside (card2io_tell) */
+typedef struct { const gr_plan *p; bool taken[GR_MAX]; } taken_ctx;
+
+static void taken_one(void *ctx, const char *path)
+{
+	taken_ctx *c = ctx;
+
+	for (int i = 0; i < c->p->n; i++)
+		if (!strcmp(c->p->from[i], path)) c->taken[i] = true;
+}
+
+/* Step `i` of the plan, as move() answers; `taken` when its file was moved
+ * already */
+static int step(const gr_plan *p, int i, bool taken)
+{
+	char owner[NAME_MAX + 1], name[NAME_MAX + 1], to[GD_PATH];
+	const char *slash;
+	struct stat st;
+	int nth;
+
+	/* Gone: taken away by a rename before this one, or deleted */
+	if (card2io_lstat(p->from[i], &st)) return errno == ENOENT && taken ? 0 : -1;
+	/* A kept name's planned place may be taken by one that went along: then
+	 * the next free one */
+	slash = strrchr(p->to[i], '/');
+	if (!slash || !(nth = leftover_kept_nth(slash + 1, owner, sizeof owner)) || !exists(p->to[i]) ||
+	    same_file(p->from[i], p->to[i]))
+		return move(p->from[i], p->to[i]);
+	while (leftover_kept_name(name, sizeof name, owner, ++nth)) {
+		if (!fmt(to, sizeof to, "%.*s/%s", (int)(slash - p->to[i]), p->to[i], name)) break;
+		if (!exists(to)) return move(p->from[i], to);
+	}
+	return -1;
+}
+
 void gr_plan_run(const gr_plan *p, gr_done *d)
 {
 	bool stayed[GR_MAX] = { false };
+	taken_ctx c = { p, { false } };
 
 	memset(d, 0, sizeof *d);
 	if (p->why != GR_OK || p->n <= 0) return;
-	d->game_moved = move(p->from[0], p->to[0]);
-	if (!d->game_moved) { d->failed = 1; return; }
-	for (int i = 1; i < p->n; i++) {
-		bool ok;
+	const char *was[GR_MAX], *will[GR_MAX];
+	int k = 0;
 
+	for (int i = 0; i < p->n; i++)
+		if (!p->copy[i]) { was[k] = p->from[i]; will[k] = p->to[i]; k++; }
+	/* The renames' lines in one write (src/card2io.h) */
+	if (card2io_many(was, will, k)) {
+		d->full = card2io_list_full();
+		d->failed = 1;
+		return;
+	}
+	card2io_tell(taken_one, &c);
+	/* Each step is on the card before the next starts (src/safemove.h) */
+	int r = move(p->from[0], p->to[0]);
+
+	d->game_moved = r >= 0;
+	if (!d->game_moved) {
+		d->full = card2io_list_full();
+		card2io_tell(NULL, NULL);
+		card2io_many_done();
+		d->failed = 1;
+		return;
+	}
+	if (r) d->unsynced++;
+	for (int i = 1; i < p->n; i++) {
 		if (p->after[i] && stayed[p->after[i]]) { stayed[i] = true; d->failed++; continue; }
 		mkdir_for(p->to[i]);
-		ok = p->copy[i] ? copy_file(p->from[i], p->to[i]) : move(p->from[i], p->to[i]);
-		stayed[i] = !ok;
-		if (!ok) d->failed++;
+		r = p->copy[i] ? (copy_file(p->from[i], p->to[i]) ? 0 : -1) : step(p, i, c.taken[i]);
+		stayed[i] = r < 0;
+		if (r < 0) d->failed++;
 		else if (p->copy[i]) d->copied++;
 		else d->moved++;
+		if (r > 0) d->unsynced++;
 	}
+	card2io_tell(NULL, NULL);
+	card2io_many_done();
 	/* The DS copy's tag names its zip by its whole path (DSperate's
 	 * make_tag: realpath of the zip): the new one now, or DSperate would
 	 * take the copy for another zip's and unpack the game again. Its other

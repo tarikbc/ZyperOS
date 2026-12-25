@@ -6,6 +6,7 @@
 #include "app.h"
 #include "bgm.h"
 #include "card2.h"
+#include "card2io.h"
 #include "card2lib.h"
 #include "card2_shelf.h"
 #include "ds/pop.h"
@@ -1866,6 +1867,9 @@ static void store_card_moved(store_view *v)
 			/* mounted again after it: the page reads the card (below), and
 			 * its answer comes when that walk ends */
 			v->repair_back = true;
+			/* A Repair empties one of two names on one data: the data a
+			 * sweep kept aside takes its name back (src/leftover.h) */
+			card2io_give_back(card2_mount_path());
 			v->repair_walks = st2_walks();
 		} else if (v->cs.state == CARD2_FAILED && answered) {
 			/* asked of a card whose mount failed, and its mount failed

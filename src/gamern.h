@@ -116,8 +116,10 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 
 typedef struct {
 	bool game_moved;      /* the game's own file or folder has its new name */
+	bool full;            /* refused: the system card is full (src/card2io.h) */
 	int  moved, copied;   /* the rest */
 	int  failed;          /* paths still under the old name only */
+	int  unsynced;        /* paths under the new name, not written out */
 	bool es_list;         /* gamelist.xml's entry followed */
 } gr_done;
 

@@ -12,6 +12,7 @@
 #include "wipe.h"
 
 #include "i18n.h"
+#include "safemove.h"
 
 /* ---- what dropbear says ------------------------------------------------- *
  *
@@ -407,14 +408,17 @@ static bool prepare(const char *pin, const char *keydir, char *key, size_t kn)
 		snprintf(tmppub, sizeof tmppub, "%s.pub", tmp);
 		snprintf(pub, sizeof pub, "%s.pub", key);
 		unlink(tmp);
-		if (!run_quiet(argv) || rename(tmp, key) != 0) {
+		if (!run_quiet(argv) || safe_rename(tmp, key) != 0) {
 			unlink(tmp);
 			unlink(tmppub);
 			fprintf(stderr, "ssh: no host key at %s\n", key);
 			return false;
 		}
 		/* dropbearkey writes the public half beside it, as <file>.pub */
-		if (rename(tmppub, pub) != 0) unlink(tmppub);
+		if (safe_rename(tmppub, pub) != 0) {
+			unlink(tmppub);
+			fprintf(stderr, "ssh: the public half of the host key not written\n");
+		}
 		fprintf(stderr, "ssh: made the host key %s\n", key);
 	}
 

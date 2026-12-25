@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > Storage's numbers: src/storage.h says what and why. */
 #include "storage.h"
+#include "card2io.h"
+#include "leftover.h"
 #include "dscache.h"
 
 #include "atomic.h"
@@ -697,7 +699,7 @@ static unsigned long long unused_in(const char *dir, const char **names, int nn,
 		if (has_name(names, nn, stem)) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
 		if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-		if (del && unlink(p) != 0) continue;
+		if (del && card2io_unlink(p) != 0) continue;
 		sum += alloc_of(&st);
 		if (video) (*snaps)++;
 		else (*covers)++;
@@ -2225,7 +2227,7 @@ static unsigned long long tree_at(int fd, dev_t dev, bool go, int depth)
 			/* a link, a FIFO, a device node: never opened, counted or
 			 * deleted, so the folder stays with it */
 			continue;
-		} else if (!go || unlinkat(fd, e->d_name, 0) == 0) {
+		} else if (!go || card2io_unlinkat(fd, e->d_name, 0) == 0) {
 			sum += alloc_of(&st);
 		}
 	}
@@ -2280,14 +2282,18 @@ static unsigned long long copy_at(const c2_card *k, const card2_shelf *sh, const
 			int sub = plan->kind[i] == GD_TREE
 			          ? openat(pfd, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) : -1;
 
-			if (sub >= 0) {
+			if (sub >= 0 && go && card2io_lift_at(k->fd, sub)) {
+				/* a kept file could not leave it: it stays whole */
+				close(sub);
+				if (own) *whole = false;
+			} else if (sub >= 0) {
 				b = tree_at(sub, k->dev, go, 0);
 				close(sub);
 				if (go && unlinkat(pfd, leaf, AT_REMOVEDIR) != 0 && own) *whole = false;
 			}
 		} else if (!go) {
 			b = alloc_of(&st);
-		} else if (unlinkat(pfd, leaf, 0) == 0) {
+		} else if (card2io_unlinkat(pfd, leaf, 0) == 0) {
 			b = alloc_of(&st);
 		} else if (own) {
 			*whole = false;
@@ -2726,7 +2732,7 @@ unsigned long long st_delete_old_states(const st_paths *p, const st_systems *s,
 				if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
 				if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
 				if ((long)st.st_mtime >= now - ST_OLD_S) continue;
-				if (unlink(path) == 0) sum += alloc_of(&st);
+				if (card2io_unlink(path) == 0) sum += alloc_of(&st);
 			}
 			closedir(d);
 		}
@@ -2764,7 +2770,7 @@ static unsigned long long tree_remove(const char *dir, int depth)
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
 		if (lstat(p, &st) != 0) continue;
 		if (S_ISDIR(st.st_mode)) sum += tree_remove(p, depth + 1);
-		else if (unlink(p) == 0) sum += alloc_of(&st);
+		else if (card2io_unlink(p) == 0) sum += alloc_of(&st);
 	}
 	closedir(d);
 	rmdir(dir);
@@ -2791,7 +2797,7 @@ unsigned long long st_delete_port_folder(const st_paths *p, const st_systems *s,
 	 * port's, and it stays */
 	if (!(claimed = malloc(PI_MAX * sizeof *claimed))) return 0;
 	nc = ports_claimed(dir, games, n, s->ports, claimed, PI_MAX);
-	b = claimed_by(claimed, nc, real) ? 0 : tree_remove(sub, 0);
+	b = claimed_by(claimed, nc, real) || card2io_lift(sub, p->card) ? 0 : tree_remove(sub, 0);
 	free(claimed);
 	return b;
 }
@@ -2851,8 +2857,8 @@ unsigned long long st_delete_media(const st_paths *p, st_media_kind k, const cha
 		if (lstat(up, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
 	}
 	if (lstat(path, &st) != 0) return 0;
-	if (S_ISDIR(st.st_mode)) b = tree_remove(path, 0);
-	else if (S_ISREG(st.st_mode) && unlink(path) == 0) b = alloc_of(&st);
+	if (S_ISDIR(st.st_mode)) b = card2io_lift(path, p->card) ? 0 : tree_remove(path, 0);
+	else if (S_ISREG(st.st_mode) && card2io_unlink(path) == 0) b = alloc_of(&st);
 	if (!b) return 0;
 
 	/* Out of the numbers now: the item, its root's bytes, the card's room */
@@ -2972,7 +2978,7 @@ static unsigned long long ds_clear(const char *dir, int *files)
 
 		if (!ds_copy_name(e->d_name)) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
-		if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode) || unlink(p) != 0) continue;
+		if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode) || card2io_unlink(p) != 0) continue;
 		sum += alloc_of(&st);
 		if (ends_ci(e->d_name, strlen(e->d_name), ".nds")) (*files)++;
 	}

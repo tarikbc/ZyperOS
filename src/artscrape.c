@@ -30,6 +30,7 @@
 #include "sgdbrun.h"
 #include "ss.h"
 #include "ssrun.h"
+#include "safemove.h"
 
 #define BASE "https://thumbnails.libretro.com"
 
@@ -1909,7 +1910,7 @@ static int image_poll_raw(void)
 			g_lr_dead = true;
 			say("art: libretro's own host refused a cover its GitHub mirror has: the mirror for the rest of the run\n");
 		}
-		return rename(g_side, g_pending) == 0 ? 1 : (remove(g_side), -1);
+		return safe_rename(g_side, g_pending) == 0 ? 1 : (remove(g_side), -1);
 	}
 	if (g_img_via == IMG_MIRROR && link_target(g_side, target, sizeof target)) {
 		remove(g_side);

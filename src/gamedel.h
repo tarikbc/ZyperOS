@@ -109,6 +109,7 @@ typedef struct {
 	int           kept;           /* paths another game shares, left */
 	gd_why        why;
 	char          bad[GD_PATH];   /* the path refused, for the log */
+	char          top[GD_PATH];   /* the card's top folder, above Roms */
 } gd_plan;
 
 /* A BIOS set: an arcade .zip or .7z whose name is one the cores read as the

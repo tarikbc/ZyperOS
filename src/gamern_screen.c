@@ -173,7 +173,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	        done.es_list ? "followed" : "untouched");
 	if (!done.game_moved) {
 		free(plan);
-		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_FAILED));
+		snprintf(said, n, "%s", T(done.full ? S_GAMEMENU_SYSTEM_FULL : S_GAMEMENU_RENAME_FAILED));
 		return false;
 	}
 	fprintf(stderr, "rename: %d library rows\n",
@@ -200,7 +200,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 					break;
 				}
 	}
-	if (done.failed) snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
+	if (done.failed || done.unsynced) snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
 	free(plan);
 	return true;
 }

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See card2_shelf.h. */
+#include "card2io.h"
 #include "card2_shelf.h"
 
 #include "card2.h"
@@ -448,6 +449,8 @@ static void state_moved(app *a)
 {
 	const card2_state *st = card2_now();
 
+	/* A change of capitals cut on this card, now it is in (src/card2io.h) */
+	if (mounted(st)) card2io_recase_run();
 	for (;;) {
 		card2_do d = card2_decide(&g_st, st, mounted(st) ? card2_use(db_dev(), st->serial) : CARD2_USE_UNASKED);
 
