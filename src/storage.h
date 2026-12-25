@@ -206,6 +206,22 @@ typedef struct {
  * nothing moved */
 bool st_sort_items(st_item *v, int n, st_sort mode);
 
+/* Which row it is, whatever place a list read again gives it: its kind and
+ * what names it on the card (a folder, or a file's path; NULL for a kind there
+ * is one of). The place in the list it came from is no name: a game deleted moves
+ * every one after it. */
+typedef struct {
+	int kind;
+	unsigned id;
+} st_key;
+
+st_key st_key_of(int kind, const char *name);
+
+/* Where `want` is among `n` rows made again, the first row's key at `first`
+ * and each next `stride` bytes on; `sel` in the list, or its last row, when it
+ * is not there any more. 0 for no rows. */
+int st_key_at(const st_key *first, size_t stride, int n, st_key want, int sel);
+
 /* The order after `mode`: Size, A to Z, Last Played and round, Last Played
  * left out of a list that has no such time (`has_last` false) */
 st_sort st_sort_next(st_sort mode, bool has_last);
