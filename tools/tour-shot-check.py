@@ -503,11 +503,23 @@ def rgb20s():
 # The R36 Ultra X (--device r36ultrax, src/device/r36ultrax_model.c), its own
 # upright handheld: the R36S's order of keys, SELECT, START and FN pills in
 # the middle, but the volume on its left side and POWER on its right, as the
-# G350's.
+# G350's. Both are short, a few pixels of light each on its canvas (1344 x
+# 1008, the block at its own size), so each lesson's keys are judged on their
+# own faces, as the Brick Pro's: the front at 2000 ms, then the shoulders'
+# lessons turned round to the back.
+R36ULTRAX_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+                 "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",), "lock": ("menu",),
+                 "unlock": ("select", "start"), "select": ("select",), "vol": ("voldn", "volup"),
+                 "bright": ("voldn", "volup", "menu"), "power": ("power",)}
+R36ULTRAX_BACK = {"move": ("l1", "r1"), "select": ("l2", "r2")}
+
+
 def r36ultrax():
-    print("on the R36 Ultra X: its own handheld beside each lesson, its key lit where it is, "
-          "the shoulders from the back")
-    slab_lessons("r36ultrax", {**R36S_LIT_SIDE, "vol": "l", "bright": "cl", "power": "r"})
+    print("on the R36 Ultra X: its own handheld beside each lesson, each lesson's keys lit where the "
+          "drawing puts them, and no other, the shoulders from the back")
+    handheld_box("--device", "r36ultrax")
+    lit_keys("r36ultrax", R36ULTRAX_LIT)
+    lit_keys("r36ultrax", R36ULTRAX_BACK, ms=BRICK_BACK_MS, front=False)
 
 
 # The BatleXP G350 (--device g350, src/device/g350_model.c), its own
