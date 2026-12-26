@@ -41,7 +41,7 @@
 # The source is PPSSPP's git tree at the release's commit with its
 # submodules, at the commits the tree records: git checks every object by its
 # hash, so the commit names all of it. The build itself reads nothing from
-# the network. Eighteen patches of ours, and mk/core-stamp.sh holds the core
+# the network. Twenty patches of ours, and mk/core-stamp.sh holds the core
 # to them (each patch says why):
 #   mk/patches/ppsspp-serialize-size.patch  the emulation thread runs again
 #                                           after the core measures a state,
@@ -123,6 +123,12 @@
 #   mk/patches/ppsspp-vulkan-start-fails.patch  no device, no shared images or
 #                                           no swapchain is told to Diatom,
 #                                           which starts the game on OpenGL ES
+# And for the games a handheld cannot keep at 60:
+#   mk/patches/ppsspp-frame-rate.patch      the Frame Rate option: up to 60,
+#                                           an even 30, or Diatom judges
+# And for saves:
+#   mk/patches/ppsspp-save-on-card.patch    a save is on the card before the
+#                                           game hears that it is done
 #
 # In mk/cmake-cores.Dockerfile, Debian bullseye's g++ 10 and CMake.
 # SOURCE_DATE_EPOCH is the release's date: the libpng PPSSPP bundles writes
@@ -154,9 +160,9 @@ WORK=${1:-/tmp/zyperos-ppsspp}
 PIN=fa50bb1976065c4f8b1b47af227d367fe9771555   # hrydgard/ppsspp v1.20.4
 EPOCH=1778934711                               # v1.20.4's commit time
 # The core's sha256 for each CPU's build
-SHA_A35=d0caea5e0e8937a0d78b2ad82292074ff15b8163338378b573b1c3fd44fccac9
-SHA_A53=7e24b0c7619b0339e23798a54e72411546b471bb00771803da415fb156b2732b
-SHA_A55=06d4d8cfe9535f76436b4d6ce23f836147db2c5f2d7767917b38602af1db0ab0
+SHA_A35=14ed18b4089f3b1829b3958a93ff8d03166c5c985f75bbad96c80e9a8759c83c
+SHA_A53=9266910fb4d88e7b4b58eb40df908014364cac6e4aade13ac9b25e8738187356
+SHA_A55=6c0c5f79d23a348e451ca348863e657a7f2ff97a92ac2e04b4bf61af998020b8
 DATA_SHA=28710ec72df453e824376c055b49d33197bb91bf4245c7c2fda6b59b287f4b30
 # What the libretro core builds from (OpenXR's SDK and miniupnp for their
 # headers alone: Common/VR and Core/Util/PortManager.h include them on every
@@ -197,6 +203,8 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-copy-caps.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-shared-swapchain.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-memory-null.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-vulkan-start-fails.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frame-rate.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-save-on-card.patch"
 
 GOT_DATA=$(cd "$SRC/assets" && find . -type f ! -name .git | LC_ALL=C sort |
 	while IFS= read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1)
