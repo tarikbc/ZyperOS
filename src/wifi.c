@@ -759,8 +759,11 @@ static bool join(const char *ssid, const char *psk, const wifi_net *net, int ban
 	if (i == 20) goto fail;
 
 	/* Only now is the credential worth keeping. Saving before association
-	 * would fill the config with passwords that never worked. */
-	if (!wpa_ok("save_config", NULL, NULL, NULL)) goto fail;
+	 * would fill the config with passwords that never worked.
+	 * A card that cannot be written keeps the join: the player is online
+	 * until the next start, and the log says why not after it. */
+	if (!wpa_ok("save_config", NULL, NULL, NULL))
+		fprintf(stderr, "wifi: joined, but the network could not be saved\n");
 	return true;
 
 fail:

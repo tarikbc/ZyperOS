@@ -76,6 +76,7 @@ case "$1" in
     get_network) if [ "$3" = key_mgmt ]; then echo WPA-PSK; else cat freq; fi ;;
     status) printf 'id=7\nssid=Lab\nfreq=%s\nwpa_state=COMPLETED\nip_address=192.0.2.1\n' "$(cat associated)" ;;
     select_network) if [ -e reject ]; then echo FAIL; else echo OK; fi ;;
+    save_config) if [ -e readonly ]; then echo FAIL; else echo OK; fi ;;
     *) echo OK ;;
 esac
 ''')
@@ -169,6 +170,15 @@ int read_lab(void) {
     calls.write_text("")
     assert client.join_lab(auto, both)
     assert "set_network 7 freq_list 0\n" in calls.read_text()
+    # A full or read-only card: joined all the same, and nothing taken back
+    (root / "readonly").touch()
+    (root / "freq").write_text("5180 5240\n")
+    calls.write_text("")
+    assert client.join_lab(auto, both)
+    assert "save_config" in calls.read_text() and "remove_network" not in calls.read_text()
+    assert "set_network 7 freq_list 5180 5240\n" not in calls.read_text()
+    (root / "readonly").unlink()
+    (root / "freq").write_text("2412 2437\n")
     (root / "reject").touch()
     calls.write_text("")
     assert not client.join_lab(auto, both)
