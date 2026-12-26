@@ -705,6 +705,37 @@ mod tests {
         assert!(reach.card.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
     }
 
+    /// The card chosen, in its reader all along, but one the list says must
+    /// not be written (locked, fixed, a Flash Drive, or with a twin in
+    /// another reader): refused before it is opened, and left as it was,
+    /// though it is still the card chosen when it is opened
+    #[test]
+    fn a_card_the_list_refuses_is_not_written() {
+        struct Refused(Memory, std::cell::Cell<bool>);
+        impl Reach for Refused {
+            type Card = Memory;
+            fn writable(&self, _: &str, _: u64, _: &str) -> Result<(), String> {
+                Err(crate::cards::FIXED_REFUSED.into())
+            }
+            fn open(&self, _: &str) -> Result<Memory, String> {
+                self.1.set(true);
+                Ok(self.0.clone())
+            }
+            fn still(&self, _: &str, size: u64, key: &str) -> Result<(), String> {
+                crate::cards::still_in(Some((CARD as u64, "mine".into())), size, key)
+            }
+            fn close(&self, _: Memory, _: &str) {}
+        }
+        let (_, source) = test_image("refused");
+        let reach = Refused(Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(vec![1u8; CARD])))), Default::default());
+        let result = write_on(&reach, "disk4", Action::Fresh, &source, CARD as u64, "mine", &Default::default(), None, None,
+                              None, &[], &mut |_| {}, &AtomicBool::new(false));
+        std::fs::remove_file(&source).unwrap();
+        assert_eq!(result, Err(crate::cards::FIXED_REFUSED.to_string()));
+        assert!(!reach.1.get(), "the card was opened");
+        assert!(reach.0.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
+    }
+
     /// What stops the helper's write: the window's stop line on its stdin,
     /// or the end of it, the window gone
     #[test]

@@ -375,6 +375,10 @@ pub struct Card {
     /// tells the two apart, so it is listed for the page to say why, never
     /// read, mounted, chosen or written
     pub fixed: bool,
+    /// Its ids couldn't be read (Windows: the disk's table or a volume's
+    /// first sector), so nothing tells it from another card: its key is "",
+    /// as a blank one's, but it is never chosen or written (writable)
+    pub unread: bool,
     /// False for a card with ZyperOS's own system that has never been
     /// started: its games partition is made by its first start, and until
     /// then there is no ZyperOS/ and no version to read
@@ -657,6 +661,7 @@ mod system {
             locked: info.get("WritableMedia").and_then(Value::as_boolean) == Some(false),
             flash_drive: false,
             fixed: false,
+            unread: false,
             device: None,
             os: None,
             version: None,
@@ -745,12 +750,16 @@ mod system {
     }
 
     /// The disk's size and key now (card_key), whatever is mounted; None when
-    /// it isn't there. Mounts nothing: the helper asks it too, as root
+    /// it isn't there. Mounts nothing: the helper asks it too, as root. After
+    /// settle, else the ids may be another card's
     pub fn identity(id: &str) -> Option<(u64, String)> {
-        // lsblk has the ids from udev, which reads a card put in a moment after
-        // the kernel has it: once it has, so that the ids are this card's
-        let _ = Command::new("udevadm").args(["settle", "--timeout=10"]).status();
         parse(&lsblk()?).into_iter().find(|c| c.id == id).map(|c| (c.size_bytes, c.key))
+    }
+
+    /// lsblk has the ids from udev, which reads a card put in a moment after
+    /// the kernel has it: asked before they count (super::settled)
+    pub fn settle() -> Result<(), String> {
+        super::settled(Command::new("udevadm").args(["settle", "--timeout=10"]).status())
     }
 
     /// card_key, from the disk's entry in lsblk's JSON: each partition's id
@@ -902,6 +911,7 @@ mod system {
                 locked: truthy(d.get("ro")),
                 flash_drive: false,
                 fixed: false,
+                unread: false,
                 device: None,
                 os: None,
                 version: None,
@@ -1045,9 +1055,10 @@ mod system {
         if ok && n >= 32 { out[3] } else { 0 }
     }
 
-    /// The disk's key (layout_key); "" for one with nothing on it to tell by
-    fn disk_key(disk: u32) -> String {
-        let Some(h) = open(&format!("\\\\.\\PhysicalDrive{disk}")) else { return String::new() };
+    /// The disk's key (layout_key); "" for one with nothing on it to tell by,
+    /// None when its table or a volume's first sector couldn't be read
+    fn disk_key(disk: u32) -> Option<String> {
+        let h = open(&format!("\\\\.\\PhysicalDrive{disk}"))?;
         // Room for the head and 128 partitions, in u64s for the alignment
         let mut out = [0u64; (48 + 128 * 144) / 8];
         let mut n = 0u32;
@@ -1058,17 +1069,18 @@ mod system {
         .is_ok();
         unsafe { let _ = CloseHandle(h); }
         if !ok {
-            return String::new();
+            return None;
         }
         let bytes: Vec<u8> = out.iter().flat_map(|w| w.to_le_bytes()).take(n as usize).collect();
         layout_key(&bytes, |at| {
             // Read from the disk itself, not through a drive letter: letters
             // come late, and the card's volumes are locked for the write
             use std::io::{Read, Seek, SeekFrom};
-            let mut sector = [0u8; 4096];
+            let mut sector = vec![0u8; HEAD_READ];
             std::fs::File::open(format!("\\\\.\\PhysicalDrive{disk}"))
                 .and_then(|mut f| f.seek(SeekFrom::Start(at)).and_then(|_| f.read_exact(&mut sector)))
-                .map_or_else(|_| String::new(), |()| volume_serial(&sector))
+                .ok()
+                .map(|()| sector)
         })
     }
 
@@ -1076,7 +1088,7 @@ mod system {
     /// there. Gives no letters: it is asked while the card is being written
     pub fn identity(id: &str) -> Option<(u64, String)> {
         let disk = id.strip_prefix("\\\\.\\PhysicalDrive")?.parse().ok()?;
-        Some((disk_size(disk), disk_key(disk))).filter(|(size, _)| *size > 0)
+        Some((disk_size(disk), disk_key(disk)?)).filter(|(size, _)| *size > 0)
     }
 
     /// The volume's label, or None when there is no volume to read: an empty
@@ -1209,15 +1221,17 @@ mod system {
             let games = volumes.iter().find(|(_, l)| system.is_none() || is_games(l)).cloned();
             let roots = volumes.iter().map(|(letter, _)| format!("{letter}:\\")).collect();
             let reader = if product.is_empty() { format!("Removable drive {disk}") } else { product };
+            let key = disk_key(disk);
             let mut card = Card {
                 id: format!("\\\\.\\PhysicalDrive{disk}"),
                 name: reader.clone(),
                 size_bytes: size,
-                key: disk_key(disk),
+                key: key.clone().unwrap_or_default(),
                 reader,
                 locked: false,
                 flash_drive,
                 fixed: false,
+                unread: key.is_none(),
                 device: None,
                 os: None,
                 version: None,
@@ -1317,15 +1331,17 @@ fn card_key(parts: impl Iterator<Item = (u64, Vec<String>)>) -> String {
 /// of table (0 an MBR, 1 a GPT) at 0 and the number of partitions at 4, the
 /// disk's own id at 8 (an MBR's signature, a GPT's GUID), then from 48 each
 /// partition's 144 bytes: its start at 8, its length at 16 and, for a GPT, its
-/// own GUID at 48. `serial` gives the serial number of the volume that starts
-/// at a byte of the disk (volume_serial): the last one's is in the key, as two
-/// started cards made from one image have the same table and signature, and the
-/// games partition each one's first start makes is the last. A card with no
-/// table may come as one partition from byte 0, with nothing of its own
+/// own GUID at 48. `sector` gives the disk's HEAD_READ bytes from one of its
+/// bytes, None when they can't be read: the serial number of the last
+/// volume (volume_serial) is in the key, as two started cards made from one
+/// image have the same table and signature, and the games partition each
+/// one's first start makes is the last. A card with no table may come as one
+/// partition from byte 0, with nothing of its own (head_key). None when
+/// anything couldn't be read: a card is never taken for a blank one then
 #[cfg_attr(not(windows), allow(dead_code))]
-fn layout_key(out: &[u8], serial: impl Fn(u64) -> String) -> String {
+fn layout_key(out: &[u8], sector: impl Fn(u64) -> Option<Vec<u8>>) -> Option<String> {
     if out.len() < 48 {
-        return String::new();
+        return None;
     }
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let long = |b: &[u8]| u64::from_le_bytes(b.try_into().unwrap());
@@ -1334,17 +1350,41 @@ fn layout_key(out: &[u8], serial: impl Fn(u64) -> String) -> String {
         0 => false,
         1 => true,
         // No table: a card formatted whole, or a blank one
-        _ => return serial(0),
+        _ => return Some(head_key(&sector(0)?)),
     };
     let count = u32::from_le_bytes(out[4..8].try_into().unwrap()) as usize;
     // An MBR's four are always there, the empty ones with no length
     let parts: Vec<&[u8]> = out[48..].chunks_exact(144).take(count)
         .filter(|p| long(&p[16..24]) > 0 && long(&p[8..16]) > 0).collect();
-    let Some(last) = parts.iter().map(|p| long(&p[8..16])).max() else { return serial(0) };
-    let disk = (0, vec![id(&out[8..if gpt { 24 } else { 12 }]), serial(last)]);
-    card_key(std::iter::once(disk).chain(parts.iter().map(|p| {
+    let Some(last) = parts.iter().map(|p| long(&p[8..16])).max() else { return Some(head_key(&sector(0)?)) };
+    let disk = (0, vec![id(&out[8..if gpt { 24 } else { 12 }]), volume_serial(&sector(last)?)]);
+    Some(card_key(std::iter::once(disk).chain(parts.iter().map(|p| {
         (long(&p[16..24]), vec![long(&p[8..16]).to_string(), if gpt { id(&p[48..64]) } else { String::new() }])
-    })))
+    }))))
+}
+
+/// How much of a volume layout_key reads: its first sector, and room for a
+/// superblock at 1024 (ext4's) or a header at 0 (LUKS's), each with its id
+#[cfg_attr(not(windows), allow(dead_code))]
+const HEAD_READ: usize = 4096;
+
+/// The key of a card with no table, from its first HEAD_READ bytes: its one
+/// volume's serial; "" for a blank card, its bytes all 0 but for a cleared
+/// table's signature; else their sum, as a volume this system can't name
+/// (ext4, LUKS) is not a blank card, and its own id is among them
+#[cfg_attr(not(windows), allow(dead_code))]
+fn head_key(head: &[u8]) -> String {
+    let serial = volume_serial(head);
+    if !serial.is_empty() {
+        return serial;
+    }
+    let signature = 510..512;
+    if head.iter().enumerate().all(|(i, &b)| b == 0 || (signature.contains(&i) && head[signature.clone()] == [0x55, 0xaa])) {
+        return String::new();
+    }
+    use sha2::{Digest, Sha256};
+    let sum = Sha256::digest(head);
+    format!("head/{}", sum[..8].iter().map(|x| format!("{x:02x}")).collect::<String>())
 }
 
 /// The serial number in a volume's first sector, the one its format gave it
@@ -1377,7 +1417,22 @@ pub const CHANGED: &str = "The card in that reader changed. Choose it again.";
 /// and the card in the reader be changed meanwhile. From then on a card taken
 /// out ends the write
 pub fn still(id: &str, size: u64, key: &str) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    system::settle()?;
     still_in(system::identity(id), size, key)
+}
+
+/// Whether udev has handled every disk put in, as `udevadm settle` said: on
+/// Linux the ids lsblk gives are udev's, and until it has they may still be
+/// those of the card that was in the reader before, which would match the
+/// card chosen. Not settled, or no udevadm to ask: no write
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn settled(status: std::io::Result<std::process::ExitStatus>) -> Result<(), String> {
+    match status {
+        Ok(s) if s.success() => Ok(()),
+        Ok(_) => Err("This computer is still reading the cards in it. Try again in a moment. Nothing was written.".into()),
+        Err(e) => Err(format!("Couldn't ask udevadm whether this computer has read the card: {e}. Nothing was written.")),
+    }
 }
 
 /// still, of the disk's size and key as they are now
@@ -1395,7 +1450,10 @@ pub(crate) fn still_in(now: Option<(u64, String)>, size: u64, key: &str) -> Resu
 /// helper, as root: lsblk alone, mounting nothing. Else why not.
 pub fn writable(id: &str, size: u64, key: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    let cards = system::lsblk().map(|json| system::parse(&json)).unwrap_or_default();
+    let cards = {
+        system::settle()?;
+        system::lsblk().map(|json| system::parse(&json)).unwrap_or_default()
+    };
     #[cfg(not(target_os = "linux"))]
     let cards = list();
     writable_in(&cards, id, size, key)
@@ -1406,6 +1464,7 @@ fn writable_in(cards: &[Card], id: &str, size: u64, key: &str) -> Result<(), Str
     match cards.iter().find(|c| c.id == id && c.size_bytes == size) {
         Some(c) if c.flash_drive => Err(flash_drive_refused()),
         Some(c) if c.fixed => Err(FIXED_REFUSED.into()),
+        Some(c) if c.unread => Err(UNREAD.into()),
         Some(c) if c.key != key => Err(CHANGED.into()),
         Some(c) if !c.locked => alone(cards, c),
         _ => Err("That card isn't there anymore, or it changed. Choose it again.".into()),
@@ -1422,6 +1481,9 @@ pub fn alone(cards: &[Card], card: &Card) -> Result<(), String> {
     Ok(())
 }
 
+/// What a write asked of a card whose ids couldn't be read says
+pub const UNREAD: &str = "This computer couldn't read that card's table, so nothing tells it from another card. Take it out, put it in again, and choose it again. Nothing was written.";
+
 /// What a write asked of a fixed disk says
 pub const FIXED_REFUSED: &str = "This looks like a fixed disk, as a hard drive is. Put the card in another card reader. Nothing was written.";
 
@@ -1437,7 +1499,7 @@ mod tests {
 
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, key: String::new(), reader: String::new(), locked: false,
-               flash_drive: false, fixed: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
+               flash_drive: false, fixed: false, unread: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
                pico8: None, portmaster: false, handheld: None, board: None, roots: Vec::new() }
     }
 
@@ -1834,7 +1896,10 @@ mod tests {
         let twin = Card { id: "u".into(), ..chosen.clone() };
         assert!(writable_in(&[chosen.clone(), twin.clone()], "t", 0, &chosen.key).unwrap_err().starts_with("Two cards"));
         assert_eq!(writable_in(&[chosen.clone(), Card { size_bytes: 1, ..twin }], "t", 0, &chosen.key), Ok(()));
-        assert_eq!(writable_in(&[chosen], "t", 0, ""), Err(CHANGED.into()), "and none in a blank one's");
+        assert_eq!(writable_in(&[chosen.clone()], "t", 0, ""), Err(CHANGED.into()), "and none in a blank one's");
+        // A card whose ids couldn't be read: never taken for a blank one
+        let unread = Card { key: String::new(), unread: true, ..chosen.clone() };
+        assert_eq!(writable_in(&[unread], "t", 0, ""), Err(UNREAD.into()));
         assert!(still("no-such-disk", 0, "").is_err(), "a card that can't be asked is not the one chosen");
         let now = |size, key: &str| Some((size, key.to_string()));
         assert_eq!(still_in(now(64, "a"), 64, "a"), Ok(()));
@@ -1844,6 +1909,19 @@ mod tests {
         // Partitions with no ids are still not a blank card
         let bare = card_key([(64, vec![String::new()]), (32, vec![String::new()])].into_iter());
         assert_eq!(bare, "64/ 32/");
+    }
+
+    /// Linux's ids come from udev: a write is refused while udev hasn't
+    /// handled every card put in (udevadm settle fails, or isn't there), as
+    /// lsblk may then still give the ids of the card that was in the reader
+    #[cfg(unix)]
+    #[test]
+    fn a_write_waits_for_udev() {
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(settled(Ok(std::process::ExitStatus::from_raw(0))), Ok(()));
+        for failed in [Ok(std::process::ExitStatus::from_raw(1 << 8)), Err(std::io::Error::from(std::io::ErrorKind::NotFound))] {
+            assert!(settled(failed).unwrap_err().ends_with("Nothing was written."));
+        }
     }
 
     /// The bytes Windows gives for a disk's table, laid out as winioctl.h's
@@ -1858,31 +1936,59 @@ mod tests {
             b[48 + 16..48 + 24].copy_from_slice(&length.to_le_bytes());
             b
         };
-        let layout_key = |b: &[u8]| super::layout_key(b, |_| "5e71a1".to_string());
+        // A volume's first sector: exFAT, with this serial
+        let exfat = |serial: [u8; 4]| {
+            let mut b = vec![0u8; 4096];
+            b[510..512].copy_from_slice(&[0x55, 0xaa]);
+            b[3..11].copy_from_slice(b"EXFAT   ");
+            b[100..104].copy_from_slice(&serial);
+            b
+        };
+        let one = |_: u64| Some(exfat([0x5e, 0x71, 0xa1, 0]));
+        let layout_key = |b: &[u8]| super::layout_key(b, one).unwrap();
         let key = layout_key(&mbr(0x1c2d_3e4f, 1 << 30));
-        assert_eq!(key, "0/4f3e2d1c/5e71a1 1073741824/16777216/");
-        let twin = super::layout_key(&mbr(0x1c2d_3e4f, 1 << 30), |_| "5e71a2".to_string());
+        assert_eq!(key, "0/4f3e2d1c/5e71a100 1073741824/16777216/");
+        let twin = super::layout_key(&mbr(0x1c2d_3e4f, 1 << 30), |_| Some(exfat([0x5e, 0x71, 0xa2, 0]))).unwrap();
         assert_ne!(key, twin, "one image on two cards, each with a games partition of its own");
         // The serial asked for is the last partition's
-        super::layout_key(&mbr(1, 1 << 30), |at| { assert_eq!(at, 1 << 24); String::new() });
+        super::layout_key(&mbr(1, 1 << 30), |at| { assert_eq!(at, 1 << 24); Some(vec![0; 4096]) });
         assert_ne!(key, layout_key(&mbr(0x1c2d_3e50, 1 << 30)), "another signature");
         assert_ne!(key, layout_key(&mbr(0x1c2d_3e4f, 1 << 31)), "another partition");
         let mut gpt = mbr(0, 1 << 30);
         gpt[..8].copy_from_slice(&[1, 0, 0, 0, 1, 0, 0, 0]);
         gpt[8..24].fill(0xab);
         gpt[48 + 48..48 + 64].fill(0xcd);
-        assert_eq!(layout_key(&gpt), format!("0/{}/5e71a1 1073741824/16777216/{}", "ab".repeat(16), "cd".repeat(16)));
+        assert_eq!(layout_key(&gpt), format!("0/{}/5e71a100 1073741824/16777216/{}", "ab".repeat(16), "cd".repeat(16)));
         let mut raw = mbr(1, 0);
         raw[0] = 2;
-        assert_eq!(layout_key(&raw), "5e71a1", "a disk with no table, known by its one volume");
-        assert_eq!(layout_key(&[0; 47]), "");
+        assert_eq!(layout_key(&raw), "5e71a100", "a disk with no table, known by its one volume");
+        // What couldn't be read is never a blank card: no key at all
+        assert_eq!(super::layout_key(&[0; 47], one), None, "a table that couldn't be read");
+        assert_eq!(super::layout_key(&mbr(1, 1 << 30), |_| None), None, "a volume that couldn't be read");
+        assert_eq!(super::layout_key(&raw, |_| None), None);
         // No partition, or one from byte 0: the whole card is a volume, or
         // blank whatever signature Windows gives for it
         let mut whole = mbr(1, 1 << 30);
         whole[48 + 8..48 + 16].fill(0);
+        // ext4's superblock at 1024, with its own id: a volume Windows can't name
+        let ext4 = |id: u8| {
+            let mut b = vec![0u8; 4096];
+            b[1024 + 0x38..1024 + 0x3a].copy_from_slice(&[0x53, 0xef]);
+            b[1024 + 0x68..1024 + 0x78].fill(id);
+            b
+        };
         for b in [mbr(1, 0), whole] {
-            assert_eq!(layout_key(&b), "5e71a1");
-            assert_eq!(super::layout_key(&b, |_| String::new()), "");
+            assert_eq!(layout_key(&b), "5e71a100");
+            // Its first sectors empty, but for the table's signature (a table
+            // cleared): a blank card
+            let mut cleared = vec![0u8; 4096];
+            cleared[510..512].copy_from_slice(&[0x55, 0xaa]);
+            assert_eq!(super::layout_key(&b, |_| Some(cleared.clone())), Some(String::new()));
+            assert_eq!(super::layout_key(&b, |_| Some(vec![0; 4096])), Some(String::new()));
+            // Anything else on them is not blank, and tells one card from another
+            let a = super::layout_key(&b, |_| Some(ext4(1))).unwrap();
+            assert!(!a.is_empty(), "a card formatted whole as ext4 is not a blank card");
+            assert_ne!(a, super::layout_key(&b, |_| Some(ext4(2))).unwrap());
         }
     }
 
