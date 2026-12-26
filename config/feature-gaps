@@ -269,6 +269,7 @@ r36hpromax | Second card slot | untried | no card has been tried in it
 
 # ---- Hardware and drivers
 * | Memory | unread | nobody has read it from one yet
+rg35xxsp | OpenGL ES | unread | nobody has read it from one yet
 * | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL // the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver)
 * | Vulkan | unbuilt | its graphics driver is built with no Vulkan part yet, and PSP on Vulkan brings it | pull/1091
 brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part

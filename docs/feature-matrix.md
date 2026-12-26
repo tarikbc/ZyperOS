@@ -129,7 +129,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Kernel | Linux 7.1.2 | Linux 4.9, the maker's | Linux 4.9, the maker's | Linux 7.1.2 | Linux 7.2 | Linux 7.1.2 | Linux 5.15, the maker's | Linux 7.1.2 | Linux 7.1.2 | Linux 7.1.2 | Linux 4.9, the maker's | Linux 7.1.2 |
 | GPU | Mali-G31 MC1 | PowerVR Rogue GE8300 | PowerVR Rogue GE8300 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G57 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | PowerVR Rogue GE8300 | Mali-G31 MC1 |
 | GPU driver | Mesa Panfrost 26.2.6, open | PowerVR 1.19, the maker's | PowerVR 1.19, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mali r32p0, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | PowerVR 1.19, the maker's | Mesa Panfrost 26.2.6, open |
-| OpenGL ES | 3.1 | 3.2 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 |
+| OpenGL ES | 3.1 | 3.2 | 3.2 | 3.1 | Not known yet | 3.1 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 |
 | Desktop OpenGL in the driver | Yes | Not built yet | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
 | Vulkan | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 
@@ -1082,8 +1082,9 @@ What a unit's kernel saw, to the gigabyte: its `memory` line in `config/handheld
 - Anbernic RG35XX SP: its kernel saw 979 MB: a unit said it (Board item 257)
 - BatleXP G350: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
 - TrimUI Smart Pro S: its kernel saw 990 MB: a unit said it (Board item 325)
-- R36S Plus, Powkiddy RGB20S: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S Plus: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
 - R36H: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- Powkiddy RGB20S: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, Linux 7.1.2)
 - TrimUI Brick Pro: it has 1024 MB: from our own page of it, not read from a unit (`docs/devices/brickpro.md`)
 - R36H Pro Max: no line of `config/handheld-facts` says how much memory its kernel sees: no log pack of one was read for it
 
@@ -1140,7 +1141,7 @@ The driver its image carries, its version and whose it is: Mesa (`package/mesa3d
 
 ### OpenGL ES
 
-Every handheld has it.
+- **Anbernic RG35XX SP** (Not known yet): nobody has read it from one yet.
 
 <details><summary>How the table knows</summary>
 
@@ -1150,7 +1151,7 @@ The OpenGL ES version its driver gives on a unit: its `gles` line in `config/han
 - TrimUI Brick: a unit said it (Board item 310)
 - TrimUI Smart Pro, R36S Plus: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
 - R36S: a unit said it (Board item 243)
-- Anbernic RG35XX SP: a unit said it (Board item 257)
+- Anbernic RG35XX SP: no line of `config/handheld-facts` says which OpenGL ES its driver gives: no log pack of one was read for it
 - BatleXP G350: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
 - TrimUI Smart Pro S: a unit said it (Board item 325)
 - R36H: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)

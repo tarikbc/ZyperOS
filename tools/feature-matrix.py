@@ -1283,7 +1283,7 @@ GPU_DRIVERS = [
     ("PVR_GE8300", "pvr-ge8300", "PowerVR", "the maker's", "PowerVR GE8300"),
     ("MALI_G57", "mali-g57", "Mali", "the maker's", "Mali-G57"),
 ]
-FACT_AT = re.compile(r"board/\d+$|log \d{4}-\d\d-\d\d, ZyperOS [\w.-]+$|read \d{4}-\d\d-\d\d, (ZyperOS|Linux) [\w.-]+$|"
+FACT_AT = re.compile(r"board/\d+$|log \d{4}-\d\d-\d\d, (ZyperOS|Linux) [\w.-]+$|read \d{4}-\d\d-\d\d, (ZyperOS|Linux) [\w.-]+$|"
                      r"docs/devices/\w+\.md$")
 FACT_KINDS = {"memory": r"\d+", "memory.clone": r"\d+", "gpu": r"[\w -]+", "gles": r"\d\.\d"}
 # A fact that a handheld has a line for each time it was seen

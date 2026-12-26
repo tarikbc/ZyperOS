@@ -50,13 +50,12 @@ r46h | memory | 988 | log 2026-12-23, ZyperOS 1.1.2
 r46h | gpu | Mali-G31 MC1 | log 2026-12-23, ZyperOS 1.1.2
 r46h | gles | 3.1 | log 2026-12-23, ZyperOS 1.1.2
 
-rgb20s | memory | 988 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+rgb20s | memory | 988 | log 2026-12-14, Linux 7.1.2
 
 # Its kernel names a Mali-G31 (id 0x7093) with one core, the id and the core that Mesa calls Mali-G31 MC1 on the
 # R36S, and its image has the same Mesa
 rg35xxsp | memory | 979 | board/257
 rg35xxsp | gpu | Mali-G31 MC1 | board/257
-rg35xxsp | gles | 3.1 | board/257
 
 brick | memory | 976 | board/310
 brick | gpu | PowerVR Rogue GE8300 | board/310
