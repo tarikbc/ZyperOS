@@ -16,6 +16,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -25,6 +26,7 @@
 #include "eqdsp.h"
 #include "idle.h"
 #include "osdbar.h"
+#include "pkcopy.h"
 #include "pkhot.h"
 #include "pkkeys.h"
 #include "portmenu.h"
@@ -236,6 +238,22 @@ static void vpad_axis(uint16_t code, int32_t value)
 	vpad_axis_code = code;
 	vpad_axis_value = value;
 }
+/* The port's pad, portkeys's copy of the joypad (pc_*, outside the
+ * extracted code): every event of the joypad handed to it, in order, its
+ * types and codes; the loop's asks, resyncs and the joypad gone */
+static int pc_wait = -1, pc_polls, pc_resyncs, pc_gone, pc_events, pc_ffs;
+static uint16_t pc_types[16], pc_codes[16];
+static void pc_event(uint16_t type, uint16_t code, int32_t value)
+{
+	(void)value;
+	if (pc_events < 16) { pc_types[pc_events] = type; pc_codes[pc_events] = code; }
+	pc_events++;
+}
+static void pc_resync(int pad, const unsigned long *down) { (void)pad; (void)down; pc_resyncs++; }
+static void pc_pad_gone(void) { pc_gone++; }
+static int pc_poll(long now, int pad) { (void)now; (void)pad; pc_polls++; return -1; }
+static int pc_poll_fd(void) { return -1; }
+static void pc_ff(void) { pc_ffs++; }
 /* Developer SSH over the port (tools/pkssh.c, outside the extracted code):
  * nothing to look at. The TERM flag is set by the menu over a port still
  * starting's TERM case alone (menu_waiting_checks), and cleared after it. */
@@ -421,6 +439,72 @@ static void headset_checks(void)
 	headset = NULL;
 	levels = was;
 }
+/* The port's pad: made and told to launch.sh's FIFO, or the joypad let go of */
+#ifndef EVIOCGRAB               /* Linux's alone; the double only tells it from others */
+#define EVIOCGRAB 0x40044590ul
+#endif
+static pkcopy PC = { .fd = -1, .ff = -1 };
+static bool pc_held;
+static int pc_pad = -1, pad_grabs, pad_closed;
+static int pad_ioctl(int fd, unsigned long request, long on)
+{
+	(void)fd;
+	if (request == EVIOCGRAB) pad_grabs = on ? 1 : 0;
+	return 0;
+}
+static bool pad_open(pkcopy *c, int real, const char *path, const char *uinput)
+{
+	(void)c; (void)real; (void)path; (void)uinput;
+	return true;
+}
+static bool pad_line(char *out, size_t n, const char *re, const char *ce, const char *rj, const char *cj)
+{
+	(void)rj; (void)cj;
+	snprintf(out, n, "%s=%s", re, ce);
+	return true;
+}
+static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
+#define ioctl(fd, request, on) pad_ioctl(fd, request, on)
+#define pkcopy_open pad_open
+#define pkcopy_close(c) ((void)(c), pad_closed++)
+#define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
+#define pkcopy_line pad_line
+#define zychord_init(z) ((void)0)
+#define port_hotkeys pad_hotkeys
+#define menu_tag ((const char *)NULL)
+#include "portkeys-pad.inc"
+#undef menu_tag
+#undef port_hotkeys
+#undef zychord_init
+#undef pkcopy_line
+#undef pkcopy_js_of
+#undef pkcopy_close
+#undef pkcopy_open
+#undef ioctl
+static void pad_checks(void)
+{
+	char dir[] = "/tmp/portkeys-pad.XXXXXX", fifo[64], got[128] = "";
+	int fd = -1;
+
+	ck(mkdtemp(dir) != NULL, "a folder for launch.sh's FIFO");
+	snprintf(fifo, sizeof fifo, "%s/pad", dir);
+	snprintf(PC.node, sizeof PC.node, "/dev/input/event9");
+	ck(mkfifo(fifo, 0600) == 0 && (fd = open(fifo, O_RDWR | O_NONBLOCK)) >= 0, "launch.sh waits at it");
+	pc_start(fifo, 5, "/dev/input/event3");
+	ck(read(fd, got, sizeof got - 1) > 0 && !strcmp(got, "/dev/input/event3=/dev/input/event9\n"),
+	   "launch.sh is told of the copy");
+	ck(pc_held && pc_pad == 5 && pad_grabs == 1 && !pad_closed, "and the joypad is held");
+	/* It waits 3 s, closes it and starts the port on the joypad */
+	pc_held = false; pc_pad = -1; pad_grabs = 0;
+	close(fd);
+	pc_start(fifo, 5, "/dev/input/event3");
+	ck(!pc_held && pc_pad == -1 && pad_grabs == 0 && pad_closed == 1,
+	   "launch.sh waits no more: the joypad is let go of, for the port to read");
+	unlink(fifo);
+	pc_start(fifo, 5, "/dev/input/event3");
+	ck(!pc_held && pad_grabs == 0 && pad_closed == 2, "nor is it held with the FIFO gone");
+	rmdir(dir);
+}
 static void menu_fb_checks(void);
 static void menu_waiting_checks(void);
 
@@ -540,6 +624,7 @@ static void reset(void)
 	pkkeys_menu_keys(&K, IN_L1, IN_L2); shots_taken = lock_shows = 0; lock_answer = 1; trail[0] = '\0';
 	vpad_held = vpad_home = false; vpad_wait = -1; vpad_polls = vpad_resyncs = vpad_gone = vpad_events = 0;
 	vpad_axes = vpad_axis_code = vpad_axis_value = 0;
+	pc_wait = -1; pc_polls = pc_resyncs = pc_gone = pc_events = pc_ffs = 0;
 	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false;
 	memset(has_menu, 0, sizeof has_menu); memset(has_vol, 0, sizeof has_vol);
 	memset(dropped, 0, sizeof dropped); memset(resync, 0, sizeof resync);
@@ -1218,7 +1303,30 @@ int main(void)
 	put(0, 1000000, EV_KEY, PK_BTN_MENU, 1); put(0, 1000050, EV_KEY, PK_BTN_MENU, 0);
 	run_loop();
 	ck(menu_shows == 0, "after MENU+START sent the port home, MENU let go opens no menu");
+	/* The port's pad: every event of the joypad on to it as read, keys,
+	 * axes and reports alike, none of another device's; a fragment the
+	 * kernel dropped never (its SYN_DROPPED, then up to its report), a
+	 * resync of the joypad after it instead; the joypad gone tells it; a
+	 * pass asks it each time */
+	reset(); has_menu[0] = has_vol[1] = true; ready = 3;
+	put(0, 1000000, EV_KEY, PKHOT_BTN_SOUTH, 1); put(0, 1000001, EV_SYN, SYN_REPORT, 0);
+	put(0, 1000010, EV_ABS, 1, -1500); put(1, 1000005, EV_KEY, PK_KEY_VOLUMEUP, 1);
+	run_loop();
+	ck(pc_events == 3 && pc_types[0] == EV_KEY && pc_codes[0] == PKHOT_BTN_SOUTH && pc_types[1] == EV_SYN &&
+	   pc_codes[1] == SYN_REPORT && pc_types[2] == EV_ABS && pc_codes[2] == 1,
+	   "the joypad's every event reaches the port's pad as read, reports too, and only the joypad's");
+	ck(pc_polls == 1, "each pass asks the port's pad for its turn");
+	reset(); n = 1; has_menu[0] = true; limit = 2;
+	put(0, 900000, EV_SYN, SYN_DROPPED, 0); put(0, 900001, EV_KEY, PKHOT_BTN_SOUTH, 1);
+	put(0, 900002, EV_SYN, SYN_REPORT, 0);
+	run_loop();
+	ck(pc_events == 0 && pc_resyncs >= 1,
+	   "what follows SYN_DROPPED never reaches the port's pad; it is resynced instead");
+	reset(); has_menu[0] = has_vol[1] = true; eof_device = 0;
+	run_loop();
+	ck(pc_gone == 1, "the joypad gone, the port's pad is told");
 	headset_checks();
+	pad_checks();
 	menu_fb_checks();
 	menu_waiting_checks();
 	printf("portkeys-flow: %d checks, %d failed\n", checks, failures);
