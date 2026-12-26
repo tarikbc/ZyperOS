@@ -417,32 +417,69 @@ static void scan_deadline(void)
 	scan_end.tv_sec += scan_phase == SCANNING ? 30 : 10;
 }
 
-void wifi_scan_cancel(void)
+static void detach(int *fd)
 {
-	if (scan_fd < 0) return;
-	if (send(scan_fd, "DETACH", 6, MSG_DONTWAIT) != 6 && errno != ECONNREFUSED && errno != ENOTCONN)
-		perror("wifi: detach from scan events");
-	close(scan_fd);
-	scan_fd = -1;
+	if (*fd < 0) return;
+	if (send(*fd, "DETACH", 6, MSG_DONTWAIT) != 6 && errno != ECONNREFUSED && errno != ENOTCONN)
+		perror("wifi: detach from events");
+	close(*fd);
+	*fd = -1;
+}
+
+/* A socket that asked for the supplicant's events, -1 without one */
+static int attach(void)
+{
+	const struct sockaddr_un local = { .sun_family = AF_UNIX };
+	const struct sockaddr_un remote = { .sun_family = AF_UNIX, .sun_path = WPA_SOCK "/" WLAN };
+	int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+
+	if (fd < 0 ||
+	    bind(fd, (const struct sockaddr *)&local, offsetof(struct sockaddr_un, sun_path)) < 0 ||
+	    connect(fd, (const struct sockaddr *)&remote, sizeof remote) < 0 ||
+	    send(fd, "ATTACH", 6, 0) != 6) {
+		perror("wifi: subscribe to events");
+		if (fd >= 0) close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+void wifi_scan_cancel(void) { detach(&scan_fd); }
+
+/* The joined network, watched beside the scans: it can drop, or roam to the
+ * other band, with no scan of ours */
+static int watch_fd = -1;
+
+void wifi_watch_stop(void) { detach(&watch_fd); }
+
+void wifi_watch_start(void)
+{
+	wifi_watch_stop();
+	watch_fd = attach();
+}
+
+bool wifi_watch_changed(void)
+{
+	bool changed = false;
+	char msg[512];
+	ssize_t n;
+
+	if (watch_fd < 0) return false;
+	while ((n = recv(watch_fd, msg, sizeof msg - 1, 0)) > 0) {
+		msg[n] = '\0';
+		if (msg[0] == '<' && (strstr(msg, ">CTRL-EVENT-CONNECTED") || strstr(msg, ">CTRL-EVENT-DISCONNECTED") ||
+		                      strstr(msg, ">CTRL-EVENT-TERMINATING"))) changed = true;
+	}
+	if (n < 0 && errno == EAGAIN) return changed;
+	wifi_watch_stop();
+	return true;
 }
 
 bool wifi_scan_start(void)
 {
-	const struct sockaddr_un local = { .sun_family = AF_UNIX };
-	const struct sockaddr_un remote = { .sun_family = AF_UNIX, .sun_path = WPA_SOCK "/" WLAN };
-
 	wifi_scan_cancel();
 	g_scan[0] = '\0';
-	scan_fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-	if (scan_fd < 0 ||
-	    bind(scan_fd, (const struct sockaddr *)&local, offsetof(struct sockaddr_un, sun_path)) < 0 ||
-	    connect(scan_fd, (const struct sockaddr *)&remote, sizeof remote) < 0 ||
-	    send(scan_fd, "ATTACH", 6, 0) != 6) {
-		perror("wifi: subscribe to scan events");
-		if (scan_fd >= 0) close(scan_fd);
-		scan_fd = -1;
-		return false;
-	}
+	if ((scan_fd = attach()) < 0) return false;
 	scan_phase = ATTACHING;
 	scan_deadline();
 	return true;
@@ -945,6 +982,9 @@ void wifi_turn(bool on) { (void)on; }
 int wifi_scan(wifi_net *out, int max) { (void)out; (void)max; return -1; }
 int wifi_known(wifi_net *out, int max) { (void)out; (void)max; return 0; }
 void wifi_scan_cancel(void) { }
+void wifi_watch_start(void) { }
+void wifi_watch_stop(void) { }
+bool wifi_watch_changed(void) { return false; }
 bool wifi_scan_start(void) { return false; }
 int wifi_scan_poll(void) { return -1; }
 int wifi_scan_take(wifi_net *out, int max) { (void)out; (void)max; return 0; }

@@ -199,6 +199,25 @@ static void wifi_band_picker(void)
 	   "a single-band radio keeps the first network directly after Wi-Fi");
 }
 
+/* A look at the joined network is a fork: once a second until there is one,
+ * then only when the supplicant says that it changed */
+static void looks_are_few(void)
+{
+	wifi_ui w = { .on = true, .look_next = 101 };
+
+	printf("the looks at the joined network:\n");
+	ck(!wifi_look_due(&w, 100) && wifi_look_due(&w, 101), "not joined: once a second");
+	w.connected = true;
+	ck(!wifi_look_due(&w, 101) && !wifi_look_due(&w, 5000), "joined: none for as long as the screen is open");
+	w.look_next = 0;
+	ck(wifi_look_due(&w, 5000), "joined and changed: at once");
+	w.scanning = true;
+	ck(!wifi_look_due(&w, 5000), "none during a scan");
+	w.scanning = false;
+	w.on = false;
+	ck(!wifi_look_due(&w, 5000), "none with Wi-Fi off");
+}
+
 /* "Network not found on 5 GHz." whole in every language: Korean's lost its
  * end in the middle of a letter */
 static void not_seen_whole(void)
@@ -4891,6 +4910,7 @@ int main(void)
 	scanning_state();
 	scanned_state();
 	wifi_band_picker();
+	looks_are_few();
 	not_seen_whole();
 	scan_under_the_cursor();
 	wifi_footer_is_a_legend();

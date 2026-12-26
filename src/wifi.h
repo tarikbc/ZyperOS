@@ -92,6 +92,13 @@ int wifi_known(wifi_net *out, int max);
 bool wifi_scan_start(void);
 void wifi_scan_cancel(void);
 int  wifi_scan_poll(void);
+/* The supplicant's events for the network joined, for as long as a screen
+ * shows it. wifi_watch_changed() is one recv that never waits, so it is for
+ * every frame: true when the network came, went or roamed since the last
+ * call, and wifi_association() is then worth its fork. */
+void wifi_watch_start(void);
+void wifi_watch_stop(void);
+bool wifi_watch_changed(void);
 int  wifi_scan_take(wifi_net *out, int max);
 /* The same results, only the networks whose name starts with `prefix`, and
  * one row per radio (BSSID), strongest first: the Link Cable's hosts

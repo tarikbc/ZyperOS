@@ -144,6 +144,22 @@ int read_lab(void) {
             assert client.wifi_scan_poll() == expect
             assert server.recvfrom(256) == (b"DETACH", addr)
             assert client.read_lab() == (expect == 1)
+        # The joined network's own events, with no fork and no wait
+        client.wifi_watch_changed.restype = ctypes.c_bool
+        assert not client.wifi_watch_changed()
+        client.wifi_watch_start()
+        msg, addr = server.recvfrom(256)
+        assert msg == b"ATTACH"
+        server.sendto(b"OK\n", addr)
+        server.sendto(b"<3>CTRL-EVENT-SCAN-RESULTS ", addr)
+        assert not client.wifi_watch_changed()
+        for event in (b"DISCONNECTED bssid=00:01:02:03:04:05 reason=3", b"CONNECTED - Connection to 00:01:02:03:04:06"):
+            server.sendto(b"<3>CTRL-EVENT-" + event, addr)
+            assert client.wifi_watch_changed() and not client.wifi_watch_changed()
+        assert not calls.read_text().count("status")
+        client.wifi_watch_stop()
+        assert server.recvfrom(256) == (b"DETACH", addr)
+        assert not client.wifi_watch_changed()
     auto, low, high = 0, 1, 2
     both = low | high
     assert client.wifi_dual_band()

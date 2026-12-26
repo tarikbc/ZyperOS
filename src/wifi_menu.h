@@ -56,6 +56,10 @@ void wifi_label(wifi_ui *w);
 int wifi_net_index(const wifi_ui *w, int row);
 void wifi_step_band(wifi_ui *w, int row, int dir);
 void wifi_begin_scan(wifi_ui *w);
+/* Whether the list is to be labeled again now: at once when look_next is 0
+ * (a scan's results, or the network changed), and once a second while
+ * nothing shows as connected */
+bool wifi_look_due(const wifi_ui *w, long now);
 int wifi_frame(void *ctx, menu_row *rows, int max, const char **heading);
 /* `n` networks in the list's place, each that was in it keeping its id */
 void wifi_list(wifi_ui *w, const wifi_net *nets, int n);

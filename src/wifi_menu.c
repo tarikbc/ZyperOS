@@ -142,7 +142,14 @@ void wifi_begin_scan(wifi_ui *w)
 	if (!w->dual) w->band = WIFI_AUTO;
 	wifi_list(w, saved, wifi_known(saved, WIFI_MAX_NETS));
 	wifi_label(w);
+	wifi_watch_start();
 	w->scanning = wifi_scan_start();
+}
+
+bool wifi_look_due(const wifi_ui *w, long now)
+{
+	if (!w->on || w->scanning) return false;
+	return !w->look_next || (!w->connected && now >= w->look_next);
 }
 
 /* The live screen advances the radio. Row building itself only reads
@@ -164,9 +171,12 @@ int wifi_frame(void *ctx, menu_row *rows, int max, const char **heading)
 		w->look_next = 0;
 	}
 
-	/* A saved network can rejoin after the scan, or roam between bands.
-	 * Refresh the associated frequency once a second. */
-	if (w->on && !w->scanning && time(NULL) >= w->look_next) {
+	/* A saved network can rejoin after the scan, and its address comes a
+	 * few seconds later: looked for once a second until it has one. Then
+	 * only when the supplicant says it changed (a drop, a roam to the other
+	 * band): each look forks wpa_cli out of the launcher. */
+	if (wifi_watch_changed()) w->look_next = 0;
+	if (wifi_look_due(w, (long)time(NULL))) {
 		w->look_next = (long)time(NULL) + 1;
 		wifi_label(w);
 	}

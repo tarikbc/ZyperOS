@@ -864,6 +864,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 			/* Wi-Fi's own waits have no end of their own (wdog.h) */
 			wdog_hold("Wi-Fi");
 			wifi_scan_cancel();
+			wifi_watch_stop();
 			w->scanning = false;
 			wifi_down();
 			wdog_release();
@@ -980,4 +981,5 @@ void wifi_screen(app *a)
 	                           .sound = w.sound, .choices = w.choices },
 	         wifi_frame, wifi_key, &w);
 	wifi_scan_cancel();
+	wifi_watch_stop();
 }
