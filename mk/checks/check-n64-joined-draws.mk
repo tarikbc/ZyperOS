@@ -5,9 +5,10 @@ CHECKS += check-n64-joined-draws
 #| `geometry.c` and with the patched one against a GL that only keeps state, gives the same log
 #| for 16 seeds of 200,000 random calls: each triangle with the same GL state and in the same
 #| order among the clears, uploads, reads and deletes, in fewer draw calls. With the joined draws
-#| off, every GL call is the pinned core's, with its arguments and in its order. They are on under
-#| Mesa's Panfrost and off on any other GL driver, and `n64-joined-draws.txt` in the system folder,
-#| with on or off, goes before the driver. The run needs the core's build image and the pin's
+#| off, every GL call is the pinned core's, with its arguments and in its order. They are on for
+#| the RK3326 under Mesa's Panfrost and off for any other chip or GL driver (the H700 has the same
+#| GPU and driver, and is off), and `n64-joined-draws.txt` in the system folder, with on or off, goes
+#| before both. The run needs the core's build image and the pin's
 #| source archive on the computer, and says so when it skips
 
 check-n64-joined-draws:

@@ -28,6 +28,8 @@ cp "$SO" "$W/core.so"
 python3 "$ROOT/tools/n64-drawtest.py" "$W/draw.z64"
 echo "what $(basename "$SO") leaves each time a game that draws ends"
 docker run --rm --platform linux/arm64 -v "$ROOT:/src:ro" -v "$W:/w" $IMAGE sh -c '
+# the joined draws keep the most of a game: judged with them on (the system folder is /tmp)
+echo on > /tmp/n64-joined-draws.txt &&
 gcc -std=gnu11 -O1 -Wall -Wextra -Werror -rdynamic -I/src/diatom/src -o /w/check /src/tools/n64-start-check.c \
 	-Wl,--no-as-needed -lGLESv2 -ldl -lpthread &&
 timeout 120 /w/check /w/core.so /w/draw.z64 > /w/out 2>&1; rc=$?

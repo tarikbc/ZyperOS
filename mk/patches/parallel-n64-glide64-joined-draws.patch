@@ -30,12 +30,14 @@ time a drawn frame 14.8-15.9 ms to 13.7, the pacing debts Diatom had to cut
 240 to 35; Mario Kart 64 61% to 51%, 10.4 ms to 8.5, 33 debts to 22. From
 states inside a scene: Super Mario 64 83% to 67%, Ocarina of Time 70% to
 61%, a Mario Party 2 board 83% to 67%.
-The draws are joined where they were seen to give the same picture: under
-Mesa's Panfrost, by the name GL gives its renderer. On any other driver
-(the TrimUI handhelds' PowerVR and Mali-G57) each call goes to GL at once
-and in its old order, as without this patch. The word "on" or "off" in
-n64-joined-draws.txt in the system folder decides for any driver, so that
-somebody with another one can try it. The log says which it is, and why.
+The draws are joined where that was measured: on Rockchip's RK3326 (its
+name in the board's device tree) under Mesa's Panfrost (the name GL gives
+its renderer). On any other chip or driver each call goes to GL at once and
+in its old order, as without this patch: the TrimUI handhelds, and the
+RG35XX SP, whose H700 has the same GPU and driver. The word "on" or "off"
+in n64-joined-draws.txt in the system folder decides for any of them, so
+that somebody with another one can try it. The log says which it is, and
+why.
 
 tools/n64-joined-draws-check.c holds the changed geometry.c to the
 original against a GL that only keeps state: joined, triangle for
@@ -77,10 +79,12 @@ triangle; not joined, call for call.
  void vbo_init(void)
  {
     struct retro_variable var = { "mupen64-vcache-vbo", 0 };
-@@ -148,9 +156,51 @@
-    vbuf_drawing = false;
- }
+@@ -146,11 +154,53 @@
  
+    vbuf_length = 0;
+    vbuf_drawing = false;
++}
++
 +#define VBUF_SRC(i) ((const char*)pointers + (size_t)(i) * sizeof(VERTEX))
 +
 +/* count vertices of a fan or a strip (or a list) as triangles: a fan from
@@ -120,8 +124,8 @@ triangle; not joined, call for call.
 +      memcpy(&vbuf_data[vbuf_length++], VBUF_SRC(c), sizeof(VBufVertex));
 +   }
 +   vbuf_primitive = GL_TRIANGLES;
-+}
-+
+ }
+ 
 +/* the joined draws off: each fan and strip in a draw call of its own */
  static void vbo_append(GLenum mode, GLsizei count, void *pointers)
  {
@@ -144,7 +148,7 @@ triangle; not joined, call for call.
        vp  = (void*)offsetof(VBufVertex, x);
        vc  = (void*)offsetof(VBufVertex, b);
        tc0 = (void*)offsetof(VBufVertex, coord[2]);
-@@ -224,12 +276,579 @@
+@@ -224,12 +276,603 @@
     vbuf_drawing = was_drawing;
  }
  
@@ -205,11 +209,15 @@ triangle; not joined, call for call.
 +};
 +
 +/* Joined draws, or every GL call as the plugin makes it. On where they were
-+ * seen to draw the same picture: Mesa's Panfrost. Another GL driver keeps
-+ * the plain calls until somebody has looked at it there. A file in the
++ * measured: Rockchip's RK3326 with Mesa's Panfrost. Another chip or another
++ * GL driver keeps the plain calls until somebody has looked at it there,
++ * also a chip with the same GPU and driver (Allwinner's H700). A file in the
 + * system folder, n64-joined-draws.txt, with the word "on" or "off" says it
-+ * for any driver. Chosen at the first call, in the game's GL context, and
++ * for any of them. Chosen at the first call, in the game's GL context, and
 + * kept until the library closes. */
++#ifndef BGL_COMPATIBLE
++#define BGL_COMPATIBLE "/proc/device-tree/compatible"
++#endif
 +static int bgl_state = -1;
 +
 +static int bgl_file(void)
@@ -242,6 +250,25 @@ triangle; not joined, call for call.
 +   return got;
 +}
 +
++/* The board's names in its device tree, each with its zero: the chip's own
++ * is one of them, whole */
++static bool bgl_chip(const char *chip)
++{
++   char   names[1024];
++   size_t n, at;
++   FILE  *f = fopen(BGL_COMPATIBLE, "r");
++
++   if (!f)
++      return false;
++   n = fread(names, 1, sizeof(names) - 1, f);
++   fclose(f);
++   names[n] = 0;
++   for (at = 0; at < n; at += strlen(names + at) + 1)
++      if (!strcmp(names + at, chip))
++         return true;
++   return false;
++}
++
 +static bool bgl_on(void)
 +{
 +   if (bgl_state < 0)
@@ -249,10 +276,11 @@ triangle; not joined, call for call.
 +      const char *gpu  = (const char*)glGetString(GL_RENDERER);
 +      const int   file = bgl_file();
 +
-+      bgl_state = file >= 0 ? file : (gpu && strstr(gpu, "Panfrost") != NULL);
++      bgl_state = file >= 0 ? file :
++         (gpu && strstr(gpu, "Panfrost") && bgl_chip("rockchip,rk3326"));
 +      if (log_cb)
 +         log_cb(RETRO_LOG_INFO, "Joined draws: %s (%s; %s).\n", bgl_state ? "on" : "off",
-+                file >= 0 ? "n64-joined-draws.txt" : "by the GL driver", gpu ? gpu : "no name");
++                file >= 0 ? "n64-joined-draws.txt" : "by the chip and the GL driver", gpu ? gpu : "no name");
 +   }
 +   return bgl_state != 0;
 +}
@@ -724,7 +752,7 @@ triangle; not joined, call for call.
  void grCullMode( int32_t mode )
  {
     switch(mode)
-@@ -283,15 +902,25 @@
+@@ -283,15 +926,25 @@
        compile_shader();
  
     vbo_enable();
@@ -764,8 +792,8 @@ triangle; not joined, call for call.
 + * that reads or writes the frame or a texture first draws what is batched
 + * and sends the kept state (bgl_sync).
 + *
-+ * With the joined draws off (bgl_on in geometry.c: another GL driver than
-+ * the ones they were looked at on, or the player's file) each name below is
++ * With the joined draws off (bgl_on in geometry.c: another chip or GL
++ * driver than they were measured on, or the player's file) each name below is
 + * GL's own call, at once, and bgl_sync does nothing. */
 +#ifndef GL_BATCH_H
 +#define GL_BATCH_H

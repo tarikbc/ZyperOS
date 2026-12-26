@@ -13,8 +13,8 @@
  * what a triangle is drawn with, nor its place among the other triangles
  * and calls.
  *
- * The patched one runs twice, with the joined draws on (N64_GPU names Mesa's
- * Panfrost) and off (another driver, the TrimUI handhelds'). Off, more must
+ * The patched one runs twice, with the joined draws on (an RK3326's names in
+ * BGL_COMPATIBLE, Mesa's Panfrost in N64_GPU) and off (a TrimUI's of both). Off, more must
  * be the same: every GL call with its arguments, in the same order, so the
  * driver sees what the pinned core gives it. The last line has their count
  * and one sum of them all. N64_SYSTEM is the system folder, where
