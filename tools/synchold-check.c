@@ -1164,6 +1164,23 @@ static void check_three(void)
 	ticks(1500);
 	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "every one's list in, and nobody has it: let go of");
 	stop();
+	/* Taken out by the player, with no start and no game after it: the one of
+	 * two that was off, then the only one */
+	for (k = 0; k < 2; k++) {
+		third = k ? 0 : 1;
+		db_set_str(db_dev(), "sync.trusted", k ? OTHER : OTHER "," THIRD);
+		fresh();
+		boot();
+		world("", k == 1);
+		not_written();
+		boot();
+		ticks(1500);
+		CHECK(strstr(text_of(in(saves, ".stignore")), "Gold"), "one is off: held (%d)", k);
+		syncd_device_remove(k ? OTHER : THIRD);
+		ticks(2500);
+		CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "that one taken out: let go of (%d)", k);
+		stop();
+	}
 	third = 0;
 	db_set_str(db_dev(), "sync.trusted", OTHER);
 }

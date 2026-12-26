@@ -50,7 +50,7 @@ CHECKS += check-sync
 #| until its conflict copy is on the card, and not held with its device gone; after a game that did not end as usual (`tools/synchold-check.c`):
 #| the open game's save, clock and states held from Syncthing's first look by the note its start
 #| wrote (`src/synchold.c`), back from the other device or kept beside its copy, with that one off,
-#| with one of two others off, with no copy anywhere, with an empty save or a note that says
+#| with one of two others off, with that one taken out of Sync, with no copy anywhere, with an empty save or a note that says
 #| no game, after games played before Sync started again, in another device's spelling, never
 #| moved under a game that runs, the file the card check named left alone in a folder Sync had
 #| before, with Sync turned off meanwhile, two writers of one hold, a file

@@ -1300,7 +1300,10 @@ static bool folders_apply(void)
 	if (ok) {
 		bool bios = false;
 
-		/* who the folders are shared with, and their facts for a start */
+		/* who the folders are shared with, and their facts for a start. A
+		 * hold waits on their lists: with one of them taken out it may wait
+		 * on nobody any more, and no event says so */
+		if (np != g.npeers) g.holds_dirty = true;
 		for (g.npeers = 0; g.npeers < np; g.npeers++)
 			snprintf(g.peers[g.npeers], SYNCD_ID, "%s", peers[g.npeers]);
 		g.planned = true;
