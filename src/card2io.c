@@ -1110,6 +1110,9 @@ int card2io_place_new(const char *got, const char *part, const char *dest)
 	bool over = card2io_rel(dest) && !card2io_rel(got);
 	int r;
 
+	/* card2io_list_full then answers for this call alone, also where it fails
+	 * before a rename */
+	t_full = false;
 	if (over && (card2io_drop(part, dest) || !card2io_copy(got, part))) return -1;
 	r = card2io_rename_new(over ? part : got, dest);
 	if (r == SAFEMOVE_NOT) {

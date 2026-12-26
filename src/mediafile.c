@@ -491,7 +491,7 @@ static int turn(const char *dest, const char *before, const char *swap)
 
 	if ((aside = renamed(dest, swap)) < 0) return -1;
 	if ((back = renamed(before, dest)) >= 0) {
-		if ((kept = card2io_rename(swap, before)) >= 0) return aside || back || kept;
+		if ((kept = renamed(swap, before)) >= 0) return aside || back || kept;
 		if (card2io_rename(dest, before) < 0) return -1;
 	}
 	card2io_rename(swap, dest);
