@@ -193,7 +193,14 @@
 		enable-active-high;
 		pinctrl-names = "default";
 		pinctrl-0 = <&vcc_host_en>;
-		vin-supply = <&vccsys>;
+		/*
+		 * No vin-supply. It named vccsys, the battery's rail, which is
+		 * always on and switches nothing. But vccsys is probed just after
+		 * this regulator, so this one was put aside until the kernel's
+		 * late pass, and the USB controller, which needs it, with it: its
+		 * probe (0.127 s) then held the root's mount. A board whose 5 V
+		 * comes from another supply names it itself (the Y3506's tree).
+		 */
 	};
 };
 

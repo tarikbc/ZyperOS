@@ -25,6 +25,29 @@ CONFIG_DRM_PANEL_SITRONIX_ST7703=y
 # mode-set powered the panel instead, after init: the panel lit at 1.43 to
 # 1.77 s on an R36S-V21, the Pixel 2's at 0.89 to 0.95 s.
 
+# The panel's power comes from the RK817 here (vcc_lcd), where the Pixel 2's
+# is a fixed regulator. The display drivers are linked before the PMIC's and
+# its I2C bus's, so the panel's driver was deferred, and deferred devices are
+# probed again only from late_initcall: it bound at 0.327 s after the kernel's
+# start on an R36S, the Pixel 2's at 0.146 s, and the panel's power-on (above)
+# begins at that bind. With this the bus, the PMIC and its regulators register
+# one initcall level sooner (board/px2/patches/linux/9-r36s-early-rk817.patch),
+# so the supply is there when the panel's driver first asks. The G350's kernel
+# leaves it off and keeps its order; the Pixel 2's has it for its card's
+# supplies (board/px2/linux-px2.config).
+CONFIG_MFD_RK8XX_I2C_EARLY=y
+
+# The root is on the card, and two things held its mount to about 0.57 s
+# after the kernel's start: the card's driver was probed at 0.28 s (mmc/ is
+# late in the link order) and the card needs a quarter of a second from there;
+# and the kernel's serial start work ended at 0.49 s, 0.127 s of it the USB
+# controller's probe. Either alone gains nothing. With these the card's
+# driver registers right after the PMIC above (its supplies), and the USB
+# controller is probed beside the rest
+# (board/px2/patches/linux/9-rk3326-card-sooner.patch).
+CONFIG_MMC_DW_ROCKCHIP_EARLY=y
+CONFIG_USB_DWC2_ASYNC_PROBE=y
+
 # The DC port's charger line (rk3326-gameconsole-r36s-zyperos.dts,
 # dc-charger): gpio0 PB3, the stock tree's dc_det_gpio, as mainline's
 # gpio-charger, whose online the launcher reads for the charging it shows.
