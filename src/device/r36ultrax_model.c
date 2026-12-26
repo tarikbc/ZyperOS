@@ -106,9 +106,9 @@ const td_model td_model_r36ultrax = {
 	.top = { 10.0f, 1.97f, 0.0f },
 	.back = { 160.0f, 1.83f, 20.0f },
 	.tab = { 10.0f, 1.74f, 0.0f },
-	/* NOT MEASURED YET: the R36S Plus's boxes. --handheld-box says this
-	 * model's own (src/tourdevice.c, td_box_holds) once a handheld wears it */
-	.keep_tour = { 10, 88, 256, 348 },
+	/* Measured with --handheld-box (src/tourdevice.c, td_box_holds): two
+	 * wider in the tutorial than the R36S Plus's, for lesson 14's turn */
+	.keep_tour = { 10, 88, 258, 348 },
 	.keep_tab = { 111, 148, 224, 299 },
 	.flat = &r36ultrax_flat,
 };
