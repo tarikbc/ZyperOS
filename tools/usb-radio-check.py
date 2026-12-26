@@ -298,7 +298,7 @@ int main(int argc, char **argv) {
 
 
 def check_stack(root):
-    """The stack's stop"""
+    """The stack's stop, and On over what is left of one"""
     service = runpy.run_path("plastron/buildroot/package/usbrole/src/bluetooth")
     g, run = service["stop"].__globals__, root / "run"
     run.mkdir()
@@ -318,7 +318,31 @@ def check_stack(root):
     service["stop"]()
     assert child.wait(timeout=5) == -signal.SIGKILL and not list(run.glob("*.pid"))
 
-    print("ok: a program that will not end is killed")
+    class Fresh(Exception):
+        pass
+
+    def fresh(card):
+        raise Fresh
+
+    g["restore"] = fresh
+    names = service["SERVICES"]
+    keep = "echo up; while :; do sleep 1; done\n"
+    for left, controller, interactive, again in (
+            (names[1:], False, True, True), (names[1:], False, False, True),
+            (names, False, True, True), (names, True, True, False), (names, False, False, False)):
+        children = [up(name, keep) for name in left]
+        if controller:
+            (run / "controller").write_text("10:11:12:13:14:15")
+        try:
+            service["start"](root / "none.json", interactive)
+        except Fresh:
+            assert again and not list(run.glob("*.pid"))
+        else:
+            assert not again and all(child.poll() is None for child in children)
+            service["stop"]()
+        for child in children:
+            child.wait(timeout=5)
+    print("ok: a program that will not end is killed, and On replaces a stack that is not whole or not ready")
 
 
 if __name__ == "__main__":

@@ -123,10 +123,13 @@ def start(card, interactive):
         if fd is not None:
             os.close(fd)
             running.append(name)
-    if len(running) == len(SERVICES):
+    # Whole, and with its adapter ready where somebody asks for it now.
+    if len(running) == len(SERVICES) and (not interactive or (RUN / "controller").exists()):
         return
+    # The menu says Off without a controller, so On is all it can ask for:
+    # what is left of the stack goes, and it starts afresh.
     if running:
-        raise RuntimeError("incomplete Bluetooth stack, turn Bluetooth off before starting")
+        stop()
     restore(card)
     (RUN / "bluealsa").mkdir(exist_ok=True)
     # The core can precede an adapter on a boot with Bluetooth left on.
