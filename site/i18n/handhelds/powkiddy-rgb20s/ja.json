@@ -33,7 +33,7 @@
  "Headphones": "ヘッドホン",
  "[yes] Its headphone jack, on the R36S's lines": "[yes] ヘッドホンジャック。R36S と同じ配線です",
  "Install ZyperOS on the RGB20S": "RGB20S に ZyperOS をインストールする",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "パソコンで ZyperOS Installer を開き、microSD カードを入れて、最初のページで Powkiddy RGB20S、続けてカードを選びます。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "パソコン、または USB カードリーダーをつないだ Android スマホで ZyperOS Installer を開き、microSD カードを入れて、最初のページで Powkiddy RGB20S、続けてカードを選びます。",
  "Choose Erase and install. The installer writes the R36S's card with the RGB20S's two lines, for its panel and its motor.": "Erase and install を選びます。インストーラーは、パネルとモーターのための RGB20S 専用の 2 行を入れた R36S 用のカードを書き込みます。",
  "Put the card in the TF1-OS slot and turn the RGB20S on.": "カードを TF1-OS スロットに入れて、RGB20S の電源を入れます。",
  "By hand, on a card written for the R36S: take the <code>#</code> off both lines under \"A POWKIDDY RGB20S?\" in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive.": "手作業の場合（R36S 用に書き込んだカード）：<strong>R36SBOOT</strong> ドライブの <code>r36s-boot.txt</code> で、「A POWKIDDY RGB20S?」の下にある 2 行の <code>#</code> を外します。",

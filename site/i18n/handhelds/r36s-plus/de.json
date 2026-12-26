@@ -30,7 +30,7 @@
  "USB cable to a computer": "USB-Kabel zum Computer",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] Dateiübertragung und USB-Stick über das Kabel und das USB-Tethering eines Handys, mit den USB-Port-Einstellungen des R36S",
  "Install ZyperOS on the R36S Plus": "ZyperOS auf dem R36S Plus installieren",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Öffne ZyperOS Installer auf deinem Computer, mit einer microSD-Karte darin, wähl R36S, dann die Karte und dann Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Öffne ZyperOS Installer auf deinem Computer oder auf deinem Android-Handy mit einem USB-Kartenleser, mit einer microSD-Karte darin, wähl R36S, dann die Karte und dann Erase and install.",
  "At the Board step, pick R36S Plus-V20.": "Wähl im Schritt Board R36S Plus-V20.",
  "Put the card in the TF1-OS slot and turn the R36S Plus on.": "Steck die Karte in den Slot TF1-OS und schalte den R36S Plus ein.",
  "Wait about a minute while the first start sets the card up, then follow the tutorial, which also measures the sticks.": "Warte etwa eine Minute, während der erste Start die Karte einrichtet, und folge dann dem Tutorial, das auch die Sticks vermisst.",

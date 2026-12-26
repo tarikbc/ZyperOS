@@ -36,7 +36,7 @@
  "USB cable to a computer": "Cable USB a una computadora",
  "[yes] USB File Transfer over the cable": "[yes] Transferir archivos por USB con el cable",
  "Install ZyperOS on the Smart Pro S": "Instala ZyperOS en la Smart Pro S",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick TrimUI Smart Pro S, then the card.": "Abre ZyperOS Installer en tu computadora con una tarjeta microSD puesta, y elige TrimUI Smart Pro S y luego la tarjeta.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick TrimUI Smart Pro S, then the card.": "Abre ZyperOS Installer en tu computadora, o en tu celular Android con un lector USB de tarjetas, con una tarjeta microSD puesta, y elige TrimUI Smart Pro S y luego la tarjeta.",
  "Choose Erase and install. The installer writes the Smart Pro S's image and adds ARM's graphics library to the card.": "Escoge Erase and install. El instalador escribe la imagen de la Smart Pro S y agrega a la tarjeta la biblioteca gráfica de ARM.",
  "Put the card in the Smart Pro S and turn it on.": "Pon la tarjeta en la Smart Pro S y enciéndela.",
  "Follow the first start's setup: pick your language, and the tutorial shows you each button.": "Sigue la configuración del primer arranque: elige tu idioma, y el tutorial te muestra cada botón.",

@@ -62,7 +62,7 @@
  "<strong>The memory</strong> runs at 333 MHz on the clone tree, where the stock systems run it at 528 MHz or more.": "<strong>内存</strong>在克隆机的设备树上运行在 333 MHz，而原厂系统运行在 528 MHz 或更高。",
  "Install ZyperOS on an R36S clone": "在 R36S 克隆机上安装 ZyperOS",
  "Find the name printed on your board, under the back cover, and the device tree on its stock card.": "找到后盖下面主板上印的名字，以及原厂卡上的设备树。",
- "Download ZyperOS Installer for macOS, Windows or Linux, put a microSD card in your computer, and pick R36S, then the card.": "下载适用于 macOS、Windows 或 Linux 的 ZyperOS Installer，把 microSD 卡插进电脑，选择 R36S，再选择这张卡。",
+ "Download ZyperOS Installer for macOS, Windows, Linux or Android, put a microSD card in your computer, or in a USB card reader on your Android phone, and pick R36S, then the card.": "下载适用于 macOS、Windows、Linux 或 Android 的 ZyperOS Installer，把 microSD 卡插进电脑，或插进连接在 Android 手机上的 USB 读卡器，选择 R36S，再选择这张卡。",
  "Choose Erase and install, and at the Board step open Clone boards and pick your board and panel.": "选择 Erase and install，在 Board 步骤打开 Clone boards，选择你的主板和屏幕面板。",
  "Put the card in the TF1-OS slot and turn the handheld on.": "把卡放进 TF1-OS 卡槽，再打开掌机。",
  "If the screen stays black, open r36s-boot.txt on the card's R36SBOOT drive on a computer: its lines say which row to try next.": "如果屏幕一直黑着，在电脑上打开卡的 R36SBOOT 盘里的 r36s-boot.txt：里面的几行会告诉你下一个该试哪个选项。",
