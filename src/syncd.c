@@ -1147,7 +1147,7 @@ static bool folders_apply(void)
 
 			snprintf(p, sizeof p, "%s/.stignore", where[i].path);
 			t = syncfile_read(p, 1 << 20, &tn);
-			ignores[i] = !syncfolders_ignored(where[i].group, t);
+			ignores[i] = !syncfolders_ignored(&where[i], t);
 			free(t);
 			continue;
 		}
@@ -1168,12 +1168,18 @@ static bool folders_apply(void)
 	else if (body.bad) ok = false;
 	/* The ignore lines of each changed folder, and of one that lacks some:
 	 * a file Syncthing writes in the folder (.stignore), no change of its
-	 * config */
+	 * config. What its owner wrote in it stays */
 	for (i = 0; ok && i < n; i++) {
-		char path[256];
+		char path[SYNCFOLDERS_PATH + 16], *there;
+		size_t len;
+		bool post;
 
-		if (!ignores[i] || !syncfolders_ignores_json(&where[i], json, sizeof json)) continue;
-		if (rpath(path, sizeof path, "/rest/db/ignores?folder=", where[i].id, NULL, NULL)) rdo("POST", path, json);
+		if (!ignores[i]) continue;
+		snprintf(path, sizeof path, "%s/.stignore", where[i].path);
+		there = syncfile_read(path, 1 << 20, &len);
+		post = syncfolders_ignores_json(&where[i], there, json, sizeof json);
+		free(there);
+		if (post && rpath(path, sizeof path, "/rest/db/ignores?folder=", where[i].id, NULL, NULL)) rdo("POST", path, json);
 	}
 	if (ok) {
 		bool bios = false;

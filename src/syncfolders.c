@@ -161,8 +161,8 @@ bool syncfolders_json(const sync_folder *f, const char *self, const char *const 
 	return w >= 0 && (size_t)w < n - k;
 }
 
-/* The group's ignore lines, NULL after the last; NULL for the BIOS folder */
-static const char *const *ignore_lines(sync_group group)
+/* The folder's ignore lines, NULL after the last; NULL for the BIOS folder */
+static const char *const *ignore_lines(const sync_folder *f)
 {
 	/* The library is a live database of this card's (Favorites and
 	 * Play Time go apart, src/synclists.h); the undo slot is the state
@@ -173,38 +173,68 @@ static const char *const *ignore_lines(sync_group group)
 	                                      NULL };
 	/* A file beside a save, moved aside by Diatom
 	 * (diatom/src/save.c, set_aside) is this card's own, and so is one it is
-	 * still writing, or that has no name yet */
-	static const char *const SAVES[] = { SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp",
-	                                     SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, NULL };
+	 * still writing, or that has no name yet. The PSP's list is the same one
+	 * from a line earlier */
+	static const char *const PSP[] = { SYNCFOLDERS_IGNORE_PSP,
+	                                   SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp",
+	                                   SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, NULL };
 	static const char *const REST[] = { SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
 	                                      NULL };
+	size_t l = strlen(f->id);
 
-	return group == SG_BIOS ? NULL : group == SG_STATES ? STATES : group == SG_SAVES ? SAVES : REST;
+	if (f->group == SG_BIOS) return NULL;
+	if (f->group == SG_STATES) return STATES;
+	if (f->group != SG_SAVES) return REST;
+	/* The PSP's saves, its Roms folder's name ending in PSP or (PSP) */
+	return l > 4 && !strcmp(f->id + l - 4, "-psp") ? PSP : PSP + 1;
 }
 
-bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n)
+/* The line at `p` is `want`, its end trimmed */
+static bool line_is(const char *p, size_t len, const char *want)
 {
-	const char *const *l = ignore_lines(f->group);
+	while (len && (p[len - 1] == '\r' || p[len - 1] == ' ' || p[len - 1] == '\t')) len--;
+	return strlen(want) == len && !strncmp(p, want, len);
+}
+
+bool syncfolders_ignores_json(const sync_folder *f, const char *have, char *out, size_t n)
+{
+	const char *const *want = ignore_lines(f), *const *l;
 	size_t k = 0;
 	int w = 0;
 
-	if (!l) return false;
-	for (; *l && w >= 0 && k < n; l++, k += (size_t)w)
+	if (!want) return false;
+	for (l = want; *l && w >= 0 && k < n; l++, k += (size_t)w)
 		w = snprintf(out + k, n - k, "%s\"%s\"", k ? "," : "{\"ignore\":[", *l);
 	if (w < 0 || k >= n) return false;
+	while (have && *have) {
+		size_t len = strcspn(have, "\r\n");
+		char line[512], esc[1024];
+
+		for (l = want; *l && !line_is(have, len, *l); l++) { }
+		if (len && !*l) {
+			if (len >= sizeof line) return false;
+			memcpy(line, have, len);
+			line[len] = '\0';
+			if (!syncfolders_json_str(line, esc, sizeof esc)) return false;
+			w = snprintf(out + k, n - k, ",\"%s\"", esc);
+			if (w < 0 || (size_t)w >= n - k) return false;
+			k += (size_t)w;
+		}
+		have += len;
+		have += strspn(have, "\r\n");
+	}
 	w = snprintf(out + k, n - k, "]}");
 	return w >= 0 && (size_t)w < n - k;
 }
 
-bool syncfolders_ignored(sync_group group, const char *text)
+bool syncfolders_ignored(const sync_folder *f, const char *text)
 {
-	const char *const *l = ignore_lines(group);
+	const char *const *l = ignore_lines(f);
 
 	for (; l && *l; l++) {
 		const char *p = text;
-		size_t len = strlen(*l);
 
-		while (p && !(strcspn(p, "\r\n") == len && !strncmp(p, *l, len)))
+		while (p && !line_is(p, strcspn(p, "\n"), *l))
 			if ((p = strchr(p, '\n'))) p++;
 		if (!p) return false;
 	}

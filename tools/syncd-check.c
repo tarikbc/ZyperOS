@@ -731,12 +731,13 @@ int main(int argc, char **argv)
 		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/.stignore", card);
 		CHECK(one == 1 && has_text(p, "*.srm.unread*\n"), "a system's saves sent with their ignore lines");
 		if ((o = fopen(p, "w"))) {
-			fputs("*.zyperos-new\n", o);
+			fputs("*.zyperos-new\nmy own.txt\n", o);
 			fclose(o);
 		}
 		syncd_set_group(SG_STATES, true);
 		for (i = 0; i < 100 && log_count(GBA, NULL) == one; i++) pass(&f, 50);
 		CHECK(has_text(p, "*.zyperos-new\n") && has_text(p, "*.srm.unread*\n") && has_text(p, "*.srm.tmp\n"), "the lines it had not are there");
+		CHECK(has_text(p, "my own.txt\n"), "what its owner wrote in it stays");
 		syncd_set_group(SG_STATES, true);
 		pass(&f, 600);
 		CHECK(log_count(GBA, NULL) == one + 1 && log_count("POST /rest/db/ignores", NULL) == all + 1 &&
