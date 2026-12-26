@@ -359,19 +359,6 @@ it = Indietro
 vi = Quay lại
 ko = 뒤로
 
-[downloads.key_delete]
-note = The row of More (X) on a cell of Systems whose files can be deleted, and the yes of the questions that delete them.
-en = Delete
-zh-Hans = 删除
-es = Borrar
-pt-BR = Apagar
-fr = Supprimer
-de = Löschen
-ja = 削除
-it = Elimina
-vi = Xóa
-ko = 삭제
-
 [downloads.key_games]
 note = The hint by Y on a cell of Systems: that system's games, each with what it has.
 en = Games
@@ -814,17 +801,17 @@ vi = Xóa mọi video xem trước?
 ko = 모든 미리보기 영상을 삭제할까요?
 
 [downloads.delete_videos_body]
-note = Under a question that deletes video snaps: %s is the room that comes back ("525 MB").
-en = %s comes back. A download can get them again.
-zh-Hans = 可腾出 %s。下载可以再次获取它们。
-es = Se liberan %s. Una descarga puede volver a traerlos.
-pt-BR = Libera %s. Um download pode baixá-los de novo.
-fr = %s libérés. Un téléchargement peut les récupérer.
-de = %s werden frei. Ein Download holt sie wieder.
-ja = %s 空きます。ダウンロードでまた取得できます。
-it = Si liberano %s. Un download può riprenderli.
-vi = Lấy lại %s. Có thể tải lại sau.
-ko = %s 공간이 확보됩니다. 나중에 다시 받을 수 있습니다.
+note = Under a question that deletes video snaps: %s is the room that comes back ("525 MB"). Only the snaps go: the games, their saves and their covers stay.
+en = %s comes back. A download can get them again. Your games and saves stay.
+zh-Hans = 可腾出 %s。下载可以再次获取它们。游戏和游戏存档会保留。
+es = Se liberan %s. Una descarga puede volver a traerlos. Tus juegos y partidas se quedan.
+pt-BR = Libera %s. Um download pode baixá-los de novo. Seus jogos e saves ficam.
+fr = %s libérés. Un téléchargement peut les récupérer. Vos jeux et sauvegardes restent.
+de = %s werden frei. Ein Download holt sie wieder. Deine Spiele und Spielstände bleiben.
+ja = %s 空きます。ダウンロードでまた取得できます。ゲームとセーブデータは残ります。
+it = Si liberano %s. Un download può riprenderli. I tuoi giochi e salvataggi restano.
+vi = Lấy lại %s. Có thể tải lại sau. Trò chơi và bản lưu vẫn còn.
+ko = %s 공간이 확보됩니다. 나중에 다시 받을 수 있습니다. 게임과 저장 데이터는 남습니다.
 
 [downloads.delete_sys_videos_ask]
 note = The question on X on a Videos cell of Systems, and on a system's page of Storage, Delete Video Snaps: %s is the system's name ("SNES"). Under storage.delete_snaps as the heading; downloads.delete_videos_body follows it (panel.join).
@@ -867,19 +854,19 @@ ko = %s 도전 과제 목록을 삭제할까요?
 
 [downloads.delete_sets_body]
 note = Under a question that deletes achievement sets: %s is the room that comes back. What was earned stays on the RetroAchievements account.
-en = %s comes back. What you earned stays on your account.
-zh-Hans = 可腾出 %s。你获得的成就会保留在账号中。
-es = Se liberan %s. Lo que ganaste se queda en tu cuenta.
-pt-BR = Libera %s. O que você ganhou fica na sua conta.
-fr = %s libérés. Ce que vous avez gagné reste sur votre compte.
-de = %s werden frei. Was du erreicht hast, bleibt in deinem Konto.
-ja = %s 空きます。獲得した実績はアカウントに残ります。
-it = Si liberano %s. Ciò che hai ottenuto resta sul tuo account.
-vi = Lấy lại %s. Thành tích đã đạt vẫn còn trong tài khoản.
-ko = %s 공간이 확보됩니다. 달성 기록은 계정에 남습니다.
+en = %s comes back. What you earned stays on your account. Your games and saves stay.
+zh-Hans = 可腾出 %s。你获得的成就会保留在账号中。游戏和游戏存档会保留。
+es = Se liberan %s. Lo que ganaste se queda en tu cuenta. Tus juegos y partidas se quedan.
+pt-BR = Libera %s. O que você ganhou fica na sua conta. Seus jogos e saves ficam.
+fr = %s libérés. Ce que vous avez gagné reste sur votre compte. Vos jeux et sauvegardes restent.
+de = %s werden frei. Was du erreicht hast, bleibt in deinem Konto. Deine Spiele und Spielstände bleiben.
+ja = %s 空きます。獲得した実績はアカウントに残ります。ゲームとセーブデータは残ります。
+it = Si liberano %s. Ciò che hai ottenuto resta sul tuo account. I tuoi giochi e salvataggi restano.
+vi = Lấy lại %s. Thành tích đã đạt vẫn còn trong tài khoản. Trò chơi và bản lưu vẫn còn.
+ko = %s 공간이 확보됩니다. 달성 기록은 계정에 남습니다. 게임과 저장 데이터는 남습니다.
 
 [downloads.delete_sets_heading]
-note = The heading of the questions that delete achievement sets (downloads.delete_sets_ask, downloads.delete_sys_sets_ask). A heading, the action.
+note = The heading of the questions that delete achievement sets (downloads.delete_sets_ask, downloads.delete_sys_sets_ask). A heading, the action. Also the row of Details (X) on an Achievements cell of Systems.
 en = Delete Achievement Sets
 zh-Hans = 删除成就集
 es = Borrar sets de logros
@@ -1143,20 +1130,20 @@ vi = Xóa mã gian lận của %s?
 ko = %s 치트를 삭제할까요?
 
 [downloads.delete_cheats_body]
-note = Under a question that deletes downloaded cheats: your own .cht files stay; a cheat that was on turns off.
-en = Your own files stay. Cheats that are on turn off.
-zh-Hans = 你自己的文件会保留。已开启的金手指会关闭。
-es = Tus propios archivos se quedan. Los trucos activos se desactivan.
-pt-BR = Seus próprios arquivos ficam. As trapaças ligadas se desligam.
-fr = Vos propres fichiers restent. Les codes actifs se désactivent.
-de = Deine eigenen Dateien bleiben. Aktive Cheats gehen aus.
-ja = 自分のファイルは残ります。オンのチートはオフになります。
-it = I tuoi file restano. I trucchi attivi si spengono.
-vi = Tệp của bạn vẫn còn. Mã đang bật sẽ tắt.
-ko = 직접 넣은 파일은 남습니다. 켜진 치트는 꺼집니다.
+note = Under a question that deletes downloaded cheats: the games, the saves and your own .cht files stay; a cheat that was on turns off.
+en = Your games, saves and own cheat files stay. Cheats that are on turn off.
+zh-Hans = 游戏、游戏存档和你自己的金手指文件会保留。已开启的金手指会关闭。
+es = Tus juegos, partidas y archivos de trucos propios se quedan. Los trucos activos se desactivan.
+pt-BR = Seus jogos, saves e arquivos de trapaças próprios ficam. As trapaças ligadas se desligam.
+fr = Vos jeux, sauvegardes et fichiers de codes personnels restent. Les codes actifs se désactivent.
+de = Deine Spiele, Spielstände und eigenen Cheat-Dateien bleiben. Aktive Cheats gehen aus.
+ja = ゲーム、セーブデータ、自分のチートファイルは残ります。オンのチートはオフになります。
+it = I tuoi giochi, salvataggi e file di trucchi restano. I trucchi attivi si spengono.
+vi = Trò chơi, bản lưu và tệp mã của bạn vẫn còn. Mã đang bật sẽ tắt.
+ko = 게임, 저장 데이터, 직접 넣은 치트 파일은 남습니다. 켜진 치트는 꺼집니다.
 
 [downloads.delete_cheats_heading]
-note = The heading of the questions that delete downloaded cheats (downloads.delete_cheats_ask, downloads.delete_sys_cheats_ask). A heading, the action.
+note = The heading of the questions that delete downloaded cheats (downloads.delete_cheats_ask, downloads.delete_sys_cheats_ask). A heading, the action. Also the row of Details (X) on a Cheats cell of Systems.
 en = Delete Cheats
 zh-Hans = 删除金手指
 es = Borrar trucos

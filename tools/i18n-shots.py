@@ -314,7 +314,7 @@ EXTRA = {
     "storage-snaps": ("demo", "PS1", ["--storage", "system", "0"]),
     "storage-rest": ("demo", "PS1", ["--storage", "system", "rest"]),
     "storage-never": ("demo", "PS1", ["--storage", "system", "5"]),
-    # The media pages, an album's question, and X's orders with their hint
+    # The media pages, an album's question, and Y's orders with their hint
     "storage-page-music": ("demo", "PS1", ["--storage", "music"]),
     "storage-page-videos": ("demo", "PS1", ["--storage", "videos"]),
     "storage-page-books": ("demo", "PS1", ["--storage", "books"]),
@@ -325,13 +325,15 @@ EXTRA = {
     "storage-main-az": ("demo", "PS1", ["--storage", "main", "--storage-sort", "az"]),
     "storage-main-last": ("demo", "PS1", ["--storage", "main", "--storage-sort", "last"]),
     "storage-system-last": ("demo", "PS1", ["--storage", "system", "--storage-sort", "last"]),
+    # A game under the cursor: X Details at the left, the longest order at the right
+    "storage-game-last": ("demo", "PS1", ["--storage", "system", "3", "--storage-sort", "last"]),
     "about-0": ("demo", "PS1", ["--about", "0"]),
     "about-1": ("demo", "PS1", ["--about", "1"]),
     "about-2": ("demo", "PS1", ["--about", "2"]),
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
-    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # MENU > Help > Report a Bug: the code alone (no Wi-Fi), its logs
     # going, sent and not sent, and Y's What It Sends
     "report-off": ("demo", "PS1", ["--report", "off"]),
     "report-sending": ("demo", "PS1", ["--report", "sending"]),
@@ -344,12 +346,12 @@ EXTRA = {
     "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
     "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
-    # MENU > About > Suggest an Idea: the code alone, B alone
+    # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
-    # MENU > About > Test This Build, as a release candidate: About's tab
+    # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
-    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
+    "menu-help-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
     "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
     "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
     "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
@@ -556,7 +558,7 @@ EXTRA = {
     # VOL-) and on the lock's dark stage (MENU+L2): each way's answer drawn
     "tour-vol-wrong-stick": ("demo", "PS1", ["--tour", "vol", "3000", "--tour-wrong", "Right on the right stick", "420"]),
     "tour-lock-wrong-stick": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "Up on the right stick", "420"]),
-    "tour-y-wrong": ("demo", "PS1", ["--tour", "y", "3000", "--tour-wrong", "a", "420"]),
+    "tour-fav-wrong": ("demo", "PS1", ["--tour", "fav", "3000", "--tour-wrong", "x", "420"]),
     "tour-menu-wrong": ("demo", "PS1", ["--tour", "menu", "3000", "--tour-wrong", "a", "420"]),
     "tour-select-wrong": ("demo", "PS1", ["--tour", "select", "3000", "--tour-wrong", "l2", "420"]),
     "tour-bright-wrong": ("demo", "PS1", ["--tour", "bright", "3000", "--tour-wrong", "volume", "420"]),
@@ -689,8 +691,9 @@ EXTRA = {
     "downloads-videos": ("demo", "PS1", ["--downloads", "9"]),
     "downloads-names": ("demo", "PS1", ["--downloads", "10"]),
     "downloads-systems": ("demo", "PS1", ["--downloads", "11"]),
-    # X on a cell whose files can go: its More, Delete with what it frees
+    # X on a cell whose files can go: its details, one row that names what is deleted
     "downloads-systems-more": ("demo", "PS1", ["--downloads", "44"]),
+    "downloads-systems-more-sets": ("demo", "PS1", ["--downloads", "45"]),
     "downloads-games": ("demo", "PS1", ["--downloads", "12"]),
     "downloads-game": ("demo", "PS1", ["--downloads", "13"]),
     "downloads-run": ("demo", "PS1", ["--downloads", "14"]),
@@ -1013,7 +1016,7 @@ EXTRA.setdefault("music-page-none", ("demo", "PS1", ["--music-page", "foot"]))
 # Library with its cursor on each row that says a fact of its own, and with a
 # song playing; the artists, an artist, an album, every song; the playlists
 # with one of the card's own and Menu Music's row; a list ZyperOS keeps, empty
-# and with songs; Up Next and Lyrics on the song that plays; a song's More on
+# and with songs; Up Next and Lyrics on the song that plays; a song's details on
 # a page, on Now Playing in each mode and with each kind of Sleep Timer, and
 # on a playlist's page with the song a favorite; what each key says in its
 # pill; and what Search found
@@ -1060,7 +1063,7 @@ for _name, _args, _files in (
     EXTRA.setdefault(_name, ("media", "MP4", _args))
     if _files:
         SHOT_FILES[_name] = _files
-# ...Now Playing's More: the mode and the Sleep Timer's kind turned together (TURN = mode + 4 x kind)
+# ...Now Playing's details: the mode and the Sleep Timer's kind turned together (TURN = mode + 4 x kind)
 for _turn in (0, 5, 10, 15, 16):
     EXTRA.setdefault("music-more-now-%d" % _turn, ("media", "MP4", ["--music", "more", "1", str(_turn)] + _NOW))
 for _k in range(8):
@@ -1280,7 +1283,7 @@ for _name, _tag, _flags in (
 # handheld whose sticks can be calibrated (the R36S; the others draw the
 # screen too, never reached there): the Controls tab's Sticks row, its last,
 # Calibrated; MENU > System's under Hotkeys; the measure at each stage over
-# MENU (X Reset with a calibration kept), Try It calibrated and before,
+# MENU (START Reset with a calibration kept), Try It calibrated and before,
 # Reset's question; and the measure over a paused game, nothing kept
 EXTRA.setdefault("gamemenu-sticks", ("demo", "N64", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "40",
                                                      "--sticks-kept", "1"]))
@@ -1352,7 +1355,7 @@ SOME_HANDHELDS.add("menu-throttle")
 EXTRA.setdefault("menu-throttle-list", ("demo", "PS1", ["--menu", "Slow Down At", "--press", "a"]))
 SHOT_SETTINGS["menu-throttle-list"] = {"throttle": "90"}
 SOME_HANDHELDS.add("menu-throttle-list")
-# MENU > About on its last row while Developer Mode is on: Developer Tools
+# MENU > System on its last row while Developer Mode is on: Developer Tools
 # (src/devtools.h), the row in the language on, its pages in English
 EXTRA.setdefault("menu-devtools", ("demo", "PS1", ["--menu", "Developer Tools"]))
 SHOT_SETTINGS["menu-devtools"] = {"devmode": "1"}

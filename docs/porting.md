@@ -537,7 +537,7 @@ never guesses, each with where it came from.
   it is read from.
 - **Model:** `.model = &td_model_<id>`, or `NULL` until step 5.
 
-**Developer Tools** (MENU > About, with Developer Mode on; DESIGN.md 11.80)
+**Developer Tools** (MENU > System, with Developer Mode on; DESIGN.md 11.80)
 reads all of it, and adds nothing of its own: Buttons and Input's test
 takes the buttons as printed, their codes from `.input` and the sticks'
 calibration; GPIO takes the table above and the kernel's own list

@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_ABOUT_SCREEN_H
 #define ZYPEROS_ABOUT_SCREEN_H
 
-/* MENU > About (DESIGN.md 11.10): its pages - the system, its details, the
+/* MENU > System > About ZyperOS (DESIGN.md 11.10): its pages - the system, its details, the
  * name's story and the thanks - and MENU > Controls, the handheld's own
  * buttons. The screens are src/about_screen.c; About's rows are
  * src/about.c's and the Thanks page's src/about_thanks.c's. */

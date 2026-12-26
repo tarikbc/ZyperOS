@@ -4,7 +4,7 @@
 
 /* Developer Tools (DESIGN.md 11.80, 2026-12-11):
  * pages for debugging and growing ZyperOS on the handheld itself, behind
- * MENU > About's last row, which is there only while Developer Mode is on
+ * MENU > System's last row, which is there only while Developer Mode is on
  * (src/devmode.h). A player who never unlocks Developer Mode sees nothing
  * of it.
  *
@@ -24,7 +24,7 @@
  *  - Y saves a snapshot of the page: its values as text and its picture,
  *    side by side in the card's Developer folder (src/devmode.h's
  *    DEVMODE_KEYS_DIR, where Developer Mode's keys go).
- *  - English only (but About's row, sysmenu.devtools): a tool for people
+ *  - English only (but MENU's row, sysmenu.devtools): a tool for people
  *    who use SSH, kept out of res/strings
  *    so translators never get it, and its raw names (BTN_SOUTH, gpio3 PB6)
  *    raw.

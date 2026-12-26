@@ -164,7 +164,7 @@ vi = Sắp lưu.
 ko = 곧 저장합니다.
 
 [sticks.reset]
-note = X's hint on the calibration panel while a calibration is kept, and the right answer of Reset's question (in the warning color): the sticks back as the handheld came, the calibration deleted. As Reset Buttons' "Reset" (gamemenu.reset_buttons), never the game's restart.
+note = START's hint on the calibration panel while a calibration is kept, and the right answer of Reset's question (in the warning color): the sticks back as the handheld came, the calibration deleted. As Reset Buttons' "Reset" (gamemenu.reset_buttons), never the game's restart.
 en = Reset
 zh-Hans = 重置
 es = Restablecer
