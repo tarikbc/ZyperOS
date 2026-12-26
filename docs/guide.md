@@ -1846,7 +1846,7 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 ### Adding games over Wi-Fi
 
 1. Join a network under **MENU > Wi-Fi**.
-2. Open **MENU > Wi-Fi File Transfer**. It shows an address in large type, its name `zyperos.local` under it, and a PIN.
+2. Open **MENU > Connections > Wi-Fi File Transfer**. It shows an address in large type, its name `zyperos.local` under it, and a PIN.
 3. Open that address (or `http://zyperos.local`) in a browser on your phone or computer, and type the PIN. [The page](#the-file-transfer-page) opens on ROMs.
 4. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen.
 
