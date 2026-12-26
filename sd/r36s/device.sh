@@ -97,6 +97,16 @@ device_log() {
 	device_jack_follow >> "$LOG" 2>&1 &
 }
 
+# Once the home has stood for ten seconds with no game running, or as a
+# launcher ends that drew no home (launch.sh, late_no_home):
+# the board's own values and the picks tried (plastron's board/r36s
+# boardreport), in the log and in R36SBOOT's zyperos-board.txt, which is
+# written only when the pick is a new one. It reads the card, so not beside the
+# launcher's start. A start that is cut before that leaves its pick out.
+device_late() {
+	[ -x /usr/sbin/boardreport ] && /usr/sbin/boardreport start | sed '1d;s/^/r36s: /'
+}
+
 # The time before the kernel: U-Boot's record of its own stages, which it
 # leaves in the device tree it hands Linux (plastron's board/px2/u-boot:
 # px2.config's CONFIG_BOOTSTAGE_FDT, the room patches/0003 keeps for it),

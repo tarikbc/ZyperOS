@@ -92,10 +92,12 @@
 #zy_board=r46hv22
 #zy_handheld=r46h
 #
-# An R36H Pro Max with the HL-R45H-V22 board and 1024x768 panel uses
-# these two overlays and the R46H handheld profile (zy_handheld=r46h above).
+# AN R36H PRO MAX? A landscape case with a 4.2 in screen and a round FN key
+# on its top edge; its board says HL-R45H-V22. It takes these three lines,
+# their # taken off.
 #zy_panel=r45hv22
 #zy_board=r45hv22
+#zy_handheld=r36hpromax
 #
 # YOUR R36S'S LIGHT: red, and green or blue when it is not red, by the
 # board. ZyperOS Installer writes the line for a board whose colour is

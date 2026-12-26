@@ -842,7 +842,7 @@ static void script_order(int order[SETS], int active, const char *s)
 /* The script faces face_for found for faces of no role, by
  * set, size and cut: each opened the first time a line wants it, and kept
  * until ui_quit. The frame thread's, as face_for is. */
-#define KIN_N (12 * (SETS - 1))
+#define KIN_N (12 * SETS)
 static struct { int set, pt; bool title, tried; TTF_Font *f; } kin[KIN_N];
 
 static TTF_Font *kin_face(int set, int pt, bool title)
@@ -875,6 +875,47 @@ static void kin_free(void)
 	}
 }
 
+/* Whether face f has every character of s, a line with no Chinese, Japanese
+ * or Korean in it: two bytes long and three, and no shape (padglyph.h) */
+static bool has_letters(TTF_Font *f, const char *s)
+{
+	const unsigned char *u = (const unsigned char *)s;
+
+	for (; *u; u++) {
+		unsigned c;
+
+		if (*u >= 0xC2 && *u <= 0xDF && u[1]) {
+			c = (*u & 0x1Fu) << 6 | (u[1] & 0x3F);
+			u += 1;
+		} else if (*u >= 0xE0 && *u <= 0xEF && u[1] && u[2]) {
+			c = (*u & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
+			u += 2;
+			if (c >= 0xE000 && c <= 0xF8FF) continue;
+		} else {
+			continue;
+		}
+		if (!TTF_GlyphIsProvided32(f, c)) return false;
+	}
+	return true;
+}
+
+/* The face for a line with no Chinese, Japanese or Korean in it: f, or where
+ * f is one of their cuts and lacks a letter of s, Lexend at f's size and
+ * weight when it has them all. The cuts have Latin letters up to U+017F, so a
+ * Vietnamese name (Xuân Dương) was boxes in 简体中文, 日本語 and 한국어. */
+static TTF_Font *letters_face(TTF_Font *f, const char *s)
+{
+	TTF_Font *g = NULL;
+	bool title = false;
+	int pt = 0;
+
+	if (set_on == SET_LATIN || has_letters(f, s)) return f;
+	for (int i = 0; i < UI_F_COUNT && !g; i++)
+		if (f == font_sets[set_on][i]) g = font_sets[SET_LATIN][i];
+	if (!g && face_rec_of(f, &pt, &title)) g = kin_face(SET_LATIN, pt, title);
+	return g && has_letters(g, s) ? g : f;
+}
+
 /* The face s is drawn in when f is asked for: f, or where s has Chinese or
  * Japanese characters f has not, the first face of f's role that has them
  * all, the set that is on first, then Japanese's where s has kana and
@@ -891,7 +932,8 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
 	int role = -1, order[SETS], pt = 0;
 	bool title = false;
 
-	if (!has_cjk(s) || covers(f, s)) return f;
+	if (!has_cjk(s)) return letters_face(f, s);
+	if (covers(f, s)) return f;
 	for (int k = 0; k < SETS && role < 0; k++)
 		for (int i = 0; i < UI_F_COUNT; i++)
 			if (f == font_sets[k][i]) { role = i; break; }
