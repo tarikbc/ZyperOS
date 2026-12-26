@@ -3,6 +3,13 @@
 # one-time Stripe Payment Link, where the visitor chooses an amount.
 /tip /tip/ 301
 
+# The codes on the handheld's two pages "What You Need", for Private Network and
+# for Immich, and the address under each: the guide's sections
+/private-network /blog/zyperos-guide/#private-network 301
+/private-network/ /blog/zyperos-guide/#private-network 301
+/immich /blog/zyperos-guide/#immich 301
+/immich/ /blog/zyperos-guide/#immich 301
+
 # The guides that named only the GKD Pixel 2 are for every handheld now, at new
 # addresses; their old ones, in every language, go to the new ones.
 /blog/add-games-gkd-pixel-2/ /blog/zyperos-add-games/ 301
