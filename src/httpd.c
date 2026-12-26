@@ -104,6 +104,7 @@ typedef struct {
 	char        buf[HEAD_MAX + 1];
 	size_t      used;
 	unsigned    last_ms;
+	unsigned    since_ms;
 	bool        close_after;
 	char        peer[48];        /* the client's address, as text */
 	httpd_req   r;
@@ -114,6 +115,7 @@ static int  g_port;
 static const char *g_always = "";   /* httpd_always's headers */
 static conn g_conn[MAX_CONN];
 static unsigned long g_in, g_out;
+static void (*g_on_close)(int fd, const char *peer, unsigned open_ms);
 
 /* ---- small helpers -------------------------------------------------- */
 
@@ -593,6 +595,8 @@ static void req_reset(httpd_req *r)
 	memset(r, 0, sizeof *r);
 }
 
+void httpd_on_close(void (*fn)(int fd, const char *peer, unsigned open_ms)) { g_on_close = fn; }
+
 static void conn_close(conn *c)
 {
 	/* Release what the request owns BEFORE the slot reads as free.
@@ -603,7 +607,10 @@ static void conn_close(conn *c)
 	 * free and the half-file still on the card. It is a small window and it
 	 * lost about one race in eight. "This connection is finished" should not
 	 * become true before it is. */
-	if (c->fd >= 0) close(c->fd);
+	if (c->fd >= 0) {
+		if (g_on_close) g_on_close(c->fd, c->peer, now_ms32() - c->since_ms);
+		close(c->fd);
+	}
 	req_reset(&c->r);
 	c->fd = -1;
 	c->st = C_FREE;
@@ -1159,7 +1166,7 @@ int httpd_poll(httpd_handler fn, httpd_end end, void *ctx)
 		else if (from.ss_family == AF_INET6)
 			inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&from)->sin6_addr,
 			          g_conn[slot].peer, sizeof g_conn[slot].peer);
-		g_conn[slot].last_ms = now;
+		g_conn[slot].last_ms = g_conn[slot].since_ms = now;
 		did = 1;
 	}
 

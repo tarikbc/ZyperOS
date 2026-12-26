@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See keyhints.h. */
 #include "keyhints.h"
+#include "textadd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -27,17 +28,36 @@ int keyhints_rows(const key_hint *h, int n, int maxw, int gap, keyhint_width_fn 
 	return rows;
 }
 
+int keyhints_one_row(key_hint *h, int n, int maxw, int gap, keyhint_width_fn width,
+                     const char *first_out)
+{
+	if (n > KEYHINTS_MAX) n = KEYHINTS_MAX;
+	while (n > 1) {
+		int i, w = (n - 1) * gap, out = n - 1;
+
+		for (i = 0; i < n; i++) w += width(h[i].key, h[i].label);
+		if (w <= maxw) break;
+		for (i = 0; first_out && i < n; i++)
+			if (h[i].key && !strcmp(h[i].key, first_out)) { out = i; break; }
+		first_out = NULL;
+		memmove(&h[out], &h[out + 1], (size_t)(n - 1 - out) * sizeof h[0]);
+		n--;
+	}
+	return n;
+}
+
 size_t keyhints_pack(const key_hint *h, int n, char *out, size_t on)
 {
-	size_t used;
+	size_t used = 0;
+	bool fits;
 	int i;
 
 	if (!on) return 0;
-	used = (size_t)snprintf(out, on, "%s", KEYHINTS_MARK);
-	for (i = 0; i < n && used < on; i++)
-		used += (size_t)snprintf(out + used, on - used, "%s\x1f%s\x1e",
-		                         h[i].key ? h[i].key : "", h[i].label ? h[i].label : "");
-	if (used >= on) { out[0] = '\0'; return 0; }
+	fits = text_addf(out, on, &used, "%s", KEYHINTS_MARK);
+	for (i = 0; i < n && fits; i++)
+		fits = text_addf(out, on, &used, "%s\x1f%s\x1e",
+		                 h[i].key ? h[i].key : "", h[i].label ? h[i].label : "");
+	if (!fits) { out[0] = '\0'; return 0; }
 	return used;
 }
 

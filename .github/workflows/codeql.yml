@@ -8,7 +8,9 @@
 name: CodeQL
 
 on:
+  # closed runs no job: it stops the pull request's run (concurrency)
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
   push:
     branches: [main]
@@ -18,16 +20,19 @@ on:
 
 permissions: {}
 
-# A new push to a pull request stops its older run. On main every run ends:
+# A new push to a pull request, and its close, stop its older run (not
+# while it has a merge conflict: GitHub starts no workflow for it then). The
+# group is its number, since github.ref is main for one that was merged. On main every run ends:
 # a run stopped part way reports its languages as failed, and the Security
 # tab then shows a code scanning configuration error until the next one.
 concurrency:
-  group: codeql-${{ github.ref }}
+  group: codeql-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
     name: analyze (${{ matrix.language }})
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -38,7 +43,7 @@ jobs:
       matrix:
         language: [actions, c-cpp, javascript-typescript, python, rust]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

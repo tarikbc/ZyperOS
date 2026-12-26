@@ -160,16 +160,19 @@
       "k36p4",
       "ultrav1",
       "ultrav2",
+      "ultrax",
       "ss2551",
       "ss2601",
       "ssp1",
       "ssp2",
       "ssp4",
-      "ss2548"
+      "ss2548",
+      "ssv06"
     ],
     "handhelds": [
       "r36h",
-      "r46h"
+      "r46h",
+      "r36hpromax"
     ],
     "board_parts": [
       "rgb20s",
@@ -324,7 +327,7 @@
         "panel": "r45hv22",
         "clone": null,
         "tested": false,
-        "handheld": "r46h",
+        "handheld": "r36hpromax",
         "parts": "r45hv22",
         "light": null
       },
@@ -538,6 +541,17 @@
         "light": null
       },
       {
+        "id": "ultrax",
+        "name": "R36 Ultra X",
+        "group": "clone",
+        "panel": null,
+        "clone": "ultrax",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
         "id": "ss2551",
         "name": "Y3506_V05_20251215 · 2551 (Panel 3)",
         "group": "clone",
@@ -598,6 +612,17 @@
         "group": "clone",
         "panel": null,
         "clone": "ss2548",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "ssv06",
+        "name": "Y3506_V06_20260120 (Panel 2)",
+        "group": "clone",
+        "panel": null,
+        "clone": "ssv06",
         "tested": false,
         "handheld": null,
         "parts": null,
@@ -1007,6 +1032,21 @@
       },
       {
         "boards": [
+          "ultrax"
+        ],
+        "init": "8e54e83bfac00b0e239e1b6e9f678fc8b6af7124583d936107823dbd7e582c6a",
+        "volume": "ADC",
+        "reset": "gpio3 PD3 low",
+        "power": "gpio2 PA4 high",
+        "enable": "none",
+        "sticks": "gpio2 PB3 low",
+        "sound": "gpio3 PA7 high, headphone output",
+        "mode": "62000 1024,90,80,80 768,16,8,8",
+        "native": false,
+        "jack": null
+      },
+      {
+        "boards": [
           "ss2551"
         ],
         "init": "776f057074e4bf7ff43731a7d7dcc95cf6ca7c7ae6a7dc426a6a3fa836ed855e",
@@ -1033,7 +1073,7 @@
         "sound": null,
         "mode": "40000 640,46,2,44 480,16,2,14",
         "native": true,
-        "jack": "gpio2 PC6 low"
+        "jack": "gpio2 PC6 high"
       },
       {
         "boards": [
@@ -1080,6 +1120,21 @@
         "mode": "40000 640,46,2,44 480,16,2,14",
         "native": true,
         "jack": "gpio2 PC6 low"
+      },
+      {
+        "boards": [
+          "ssv06"
+        ],
+        "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
+        "volume": "gpio3 PC6 low, gpio3 PC5 low",
+        "reset": "gpio3 PC0 low",
+        "power": null,
+        "enable": "gpio1 PC2 low",
+        "sticks": "gpio0 PC1 low",
+        "sound": null,
+        "mode": "40000 640,120,120,120 480,17,5,13",
+        "native": true,
+        "jack": "gpio2 PC6 high"
       },
       {
         "boards": [

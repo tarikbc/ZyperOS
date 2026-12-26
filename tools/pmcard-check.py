@@ -26,9 +26,11 @@ import importlib.machinery
 import importlib.util
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,6 +135,7 @@ exit 0
 ASK = 'A second card is in TF2'
 ROW = 'Use for PortMaster'
 ON = 'Install Ports On'
+PM_KEY = 'card2pm.1A2B-3C4D'     # src/card2.c, pm_key: the card's serial
 
 
 def mounted(mount):
@@ -142,6 +145,11 @@ def mounted(mount):
 
 def drawn(w, text):
     return dw.until(lambda: any(text in d for d in w.drawn()), 15)
+
+
+def drawn_afresh(w, text):
+    """`text`, the whole string, drawn since the last w.afresh()"""
+    return dw.until(lambda: text in w.drawn_afresh(), 15)
 
 
 def go_home(w):
@@ -204,6 +212,18 @@ def launcher(tmp):
         p.wait()
         sock.unlink(missing_ok=True)
 
+    def answer(is_on):
+        """The answer the row keeps for this card, `is_on` ("1" the second
+        card, "0" the system card). The page draws "System Card" in its Card
+        row too, so the row's own words do not say it."""
+        def kept():
+            try:
+                with closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True)) as db:
+                    return db.execute('SELECT value FROM settings WHERE key=?', (PM_KEY,)).fetchone()
+            except sqlite3.Error:
+                return None
+        return dw.until(lambda: kept() == (is_on,), 15)
+
     def asked(w):
         """A on PortMaster: the request's fields"""
         request.unlink(missing_ok=True)
@@ -234,12 +254,15 @@ def launcher(tmp):
               drawn(w, 'PortMaster installs ports on this card'), 'A: On')
 
         print('PortMaster\'s details page:')
-        check(to_portmaster(w) and w.step('x', 'PortMaster'), 'X on its entry')
-        check(w.to('down', ON, most=24) and drawn(w, 'Second Card'), f'{ON}, Second Card: the same answer')
+        # Storage's tabs drew "Second Card" before this page: waited for
+        # from the step that brings it on
+        check(to_portmaster(w) and w.afresh() and w.step('x', 'PortMaster'), 'X on its entry')
+        check(w.to('down', ON, most=24) and drawn_afresh(w, 'Second Card'), f'{ON}, Second Card: the same answer')
         w.press('a')
-        check(drawn(w, 'System Card'), 'A: System Card')
+        check(answer('0'), 'A: System Card')
+        w.afresh()
         w.press('right')
-        check(drawn(w, 'Second Card'), 'Right: Second Card again')
+        check(answer('1') and drawn_afresh(w, 'Second Card'), 'Right: Second Card again')
         check(w.step('b', 'games', 'PortMaster'), 'back on the shelf')
         got = asked(w)
         check(len(got) == 6 and got[0].endswith('/PortMaster.sh') and got[4] == '' and got[5] == str(ports),
@@ -250,12 +273,12 @@ def launcher(tmp):
         check(w.up('systems') and to_portmaster(w) and w.step('x', 'PortMaster') and w.to('down', ON, most=24),
               f'{ON} again')
         w.press('a')
-        check(drawn(w, 'System Card') and w.step('b', 'games', 'PortMaster'), 'A: System Card')
+        check(answer('0') and w.step('b', 'games', 'PortMaster'), 'A: System Card')
         got = asked(w)
         check(len(got) == 4, f'the request has no folder ({got[1:]})')
 
         print('the second card chosen, and out:')
-        subprocess.run([str(binary), '--set', 'card2pm.1A2B-3C4D=1'], env=env, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([str(binary), '--set', f'{PM_KEY}=1'], env=env, check=True, stdout=subprocess.DEVNULL)
         dw.write_whole(state, 'seq 2\nstate absent\nslot TF2\n')
         w = start('three')
         check(w.up('systems') and to_portmaster(w) and w.step('x', 'PortMaster'), 'PortMaster\'s details page')

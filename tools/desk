@@ -62,10 +62,16 @@ without a window on the desktop of whoever is using the computer.
     tools/desk stats                     frames a second, the last presses' ms, the
                                          pages the library database has read (lib_reads)
     tools/desk zoom N | frame 0|1 | hints 0|1 | help [0|1] | quit
+    tools/desk power-clock 0|1           POWER's hold stands still at 0, goes on at 1
+    tools/desk type TEXT                 TEXT as a keyboard plugged into the handheld
+                                         types it, while the on-screen keyboard is open
+                                         (refused otherwise): printable ASCII alone,
+                                         spaces too; the computer's keys stay the buttons
     tools/desk stick l|r X Y             a stick of the handheld's where it has one
                                          (the R36S's, the Smart Pro's), at X, Y of
                                          -1800..1800: as the kernel reports it
                                          (0 0 lets it go)
+    tools/desk afresh                    the strings drawn from here on said again in its log
     tools/desk open GAME [--fresh] [--core NAME]
                                          a game by its path under Roms/ (NES/ZyperOS
                                          Test.nes), as A on it in its shelf opens it
@@ -105,7 +111,7 @@ for _d, _p in PANEL.items():
     if not _p:
         sys.exit(f'desk: src/device/{_d}_profile.c says no .panel_w, .panel_h and .turn to read its panel from')
 CLIENT = ('state', 'press', 'release', 'tap', 'latency', 'shot', 'wait-frames', 'stats',
-          'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'quit')
+          'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'afresh', 'power-clock', 'type', 'quit')
 CORES = DESK / 'cores'
 # Cores for desk mode, built here for this computer from the source the
 # handheld's own build is from (mk/fetch-vendor.sh names each one's commit):
@@ -121,8 +127,48 @@ def die(msg):
     sys.exit(1)
 
 
+# A Unix socket's path holds 104 bytes on macOS (108 in Linux), its ending
+# 0 among them, and the launcher and Diatom bind each one as the path with
+# ".new" added before they rename it onto the path (src/device/desk.c,
+# src/ctl.c, diatom/src/proto.c). A longer path is refused there, on the
+# launcher's own output, and no client can reach it.
+SUN_PATH = 104
+STAGED = '.new'
+
+
+def sock_fits(path):
+    """Whether a socket at path, bound as path.new first, fits sun_path"""
+    return len(os.fsencode(str(path) + STAGED)) < SUN_PATH
+
+
+def short_place(name):
+    """Where a socket (or the folder of one) goes when build-native/desk is too
+    deep for it: the computer's temporary folder, under a name of this
+    checkout's own, so two checkouts' windows of one handheld never meet"""
+    own = hashlib.sha256(str(ROOT).encode()).hexdigest()[:8]
+    return Path(tempfile.gettempdir()) / f'zyperos-desk-{os.getuid()}-{own}-{name}'
+
+
+def no_room(path):
+    die(f'no room for the socket {path}: {len(os.fsencode(str(path) + STAGED))} bytes with "{STAGED}", and a '
+        f'socket\'s path holds {SUN_PATH - 1}; run it with TMPDIR set to a shorter folder')
+
+
+def short_sock(name):
+    """A socket's path: in build-native/desk, or in the temporary folder from a
+    checkout too deep for sun_path"""
+    path = DESK / name
+    if sock_fits(path):
+        return path
+    path = short_place(name)
+    if not sock_fits(path):
+        no_room(path)
+    return path
+
+
 def sock_path(device):
-    return DESK / f'{device}.sock'
+    """Desk mode's control socket (src/device/desk.c, ZYPEROS_DESK_SOCK)"""
+    return short_sock(f'{device}.sock')
 
 
 LAUNCHER = ('open', 'close', 'status')
@@ -131,8 +177,11 @@ LAUNCHER = ('open', 'close', 'status')
 def ctl_dir(device):
     """The launcher's own command channel (src/ctl.h, px2-open's on a card)"""
     d = DESK / f'{device}-ctl'
-    if len(str(d)) > 90:
-        d = Path(tempfile.gettempdir()) / f'zyperos-desk-{os.getuid()}-{device}-ctl'
+    if sock_fits(d / 'ctl.sock'):
+        return d
+    d = short_place(f'{device}-ctl')
+    if not sock_fits(d / 'ctl.sock'):
+        no_room(d / 'ctl.sock')
     return d
 
 
@@ -200,14 +249,6 @@ def client(argv):
         out += b
     sys.stdout.write(out.decode())
     return 0 if b'"ok":true' in out else 1
-
-
-def short_sock(name):
-    """A socket's path, under sun_path's 104 bytes even from a deep checkout"""
-    path = DESK / name
-    if len(str(path)) < 100:
-        return path
-    return Path(tempfile.gettempdir()) / f'zyperos-desk-{os.getuid()}-{name}'
 
 
 def extract_tar(tgz, dest):

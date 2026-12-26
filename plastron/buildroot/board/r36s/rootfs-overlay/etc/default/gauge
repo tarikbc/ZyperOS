@@ -8,8 +8,9 @@
 # colour can say it (lights.h, lights_one).
 #
 # ONE_LIGHT_LOW: the light's other colour where it is an LED on a line of its
-# own, lit whenever red is not: the R36 Ultra's blue one, blue:status in its
-# overlay alone (board/r36s/overlays/clone-ultrav*.dts). No other board's tree
+# own, lit whenever red is not and the light is not dark (LED Lights' Off):
+# the blue one, blue:status, of the clone boards whose stock trees name it
+# (board/r36s/overlays/clone-*.dts and the Y3506 tree). No other board's tree
 # has it, and the gauge goes without.
 #
 # CHARGER: the DC port, the R36S's charging port. Its stock tree watches it

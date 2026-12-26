@@ -15,7 +15,7 @@ zip's largest file, as Diatom stages it.
 
 The real host launcher, a card with the Dreamcast's and the PC Engine's
 rows from config/systems.cfg and one test shelf of two stand-in cores, and a stand-in
-Diatom that writes what it was given (as check-lateskip-launch's does): each
+Diatom that writes what it was given (it answers nothing): each
 game started by ZYPEROS_AUTOLAUNCH, and the core read from the launcher's own
 "launch: <folder>/<file> on <core>" line.
 
@@ -108,6 +108,9 @@ def card():
                         'ZYPEROS_USERDATA': str(OUT / 'userdata'), 'ZYPEROS_SHARED': str(OUT / 'shared'),
                         'ZYPEROS_WEB': str(OUT), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
                         'ZYPEROS_DIATOM_SOCKET': str(OUT / 'none.sock'),
+                        # Its own: each start here ends the Diatom that file
+                        # names, and /tmp/diatom.pid may name another check's
+                        'ZYPEROS_DIATOM_PIDFILE': str(OUT / 'diatom.pid'),
                         'ZYPEROS_FLAG_DIR': str(OUT / 'flags')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     return env

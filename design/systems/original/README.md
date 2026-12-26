@@ -1,14 +1,13 @@
 # Original ZyperOS system art
 
-The set contains 61 designs: 50 systems and shelves, PortMaster, two generic folders, and eight card folders.
-Four of them, Recents, Collections, Screenshots and the SG-1000, are placeholders drawn by scripts (see Placeholders).
+The set contains 65 designs: 54 systems and shelves, PortMaster, two generic folders, and eight card folders.
 Every animated design has a 256 × 256 atlas and a separate still image.
 The folders also have standalone PNGs for their actual display sizes.
 
 ## View
 
 Open `gallery.html` through a local HTTP server to view the exported animations.
-The gallery includes all 61 designs, pause, and a dark background.
+The gallery includes all 65 designs, pause, and a dark background.
 It starts paused when the system requests reduced motion.
 
 ```sh
@@ -29,23 +28,31 @@ The GBA startup uses original wordmark geometry and a measured 3900 ms sequence.
 Other handhelds show their own startup where one exists.
 Game Gear, Lynx, and Java ME have documented startup exceptions.
 The selected hardware uses its real display or power behavior in those cases.
-The symbolic icons use two distinct object poses, with 400 ms per pose.
-The heart beats, the Arcade button presses, and MP4 moves its music note beside a video symbol.
+Each symbol has a loop of its own: the heart beats twice, the Arcade stick, buttons and coin move, and MP4's film runs while its note hops.
+Ports, Doom, PICO-8 and TIC-80 use two poses, with 400 ms per pose.
 The old moving reflection sweeps are removed.
 
 Home consoles now load their real cartridges or discs.
-The added mechanisms include the NES front door and the Sega CD flap and tray.
+The added mechanisms include the Sega CD flap and tray.
 Virtual Boy uses its underside slot. MSX2 opens its cartridge cover.
 The AES cartridge fully clears its slot before insertion.
-The PlayStation lid follows its fixed rear hinge and projected top plane.
 The 3DO tray moves along the case depth direction without changing shape.
 The SNES cartridge enters behind the slot edge.
-Cases, controllers, and cables remain fixed.
+Cases and cables remain fixed. The keys, lights and pads of a console move with its loop.
 
 The renderer separates raster size from physical screen shape.
 For example, Game Gear retains its 160 × 144 raster on a 4:3 display.
 The other displays keep their verified proportions.
 Each animated layer stays inside its declared region.
+
+## Designs drawn as cells
+
+62 of the 65 designs are pixel art on one grid of 256 cells, written as text in `pixel/`; its README says how.
+A cell is one pixel in the atlas, so the small print of a case holds.
+The case's cells come from its drawing in `source/` and are repaired by hand.
+Each moving part is drawn from a small 3D model in the case's own camera: the lid has a rim and an underside, the Game Pak is a box that keeps its shape.
+Nothing is scaled, turned or blended, and nothing fades: the disc is on its spindle, and the Game Pak lives in its chamber.
+The Game Boy, Game Boy Color and Game Boy Advance keep their drawings, as the sections around this one say.
 
 ## Sources and records
 
@@ -57,6 +64,7 @@ Each animated layer stays inside its declared region.
 - `groups/console-cartridges.json` records 12 cartridge-loading mechanisms.
 - `groups/utility.json` records PortMaster and both folder designs.
 - `groups/card-folders.json` records the eight static card folders, full prompts, source hashes, and size reviews.
+- `pixel/README.md` records the designs drawn as cells: their loops, the hardware facts they rest on, and what is estimated.
 - `manifest.json` records the selected PNGs and source hashes.
 - `animations/catalogue.json` records every exported atlas, still, frame duration, and source hash.
 
@@ -82,68 +90,32 @@ python3 design/tools/systemart-original-pack.py /path/to/export.json
 /usr/bin/python3 tools/systemart-symbol-pixels-check.py
 ```
 
+A design drawn as cells is built by `design/tools/systemart-pixel.py`, with no browser; `--check` fails when `animations/` differs from its cells.
+The PNG check holds such a design to whole cells: no blended pixel, no half-transparent pixel, no part between two cells.
+
 Run `check.js` through the Playwright `browser_run_code` tool against `index.html`.
 The browser check covers every system, fixed case pixels, moving regions, clipping, loop return, controls, narrow layout, and reduced motion.
 The PNG check covers full catalogue coverage, every unique pose, alpha, source hashes, renderer hashes, dimensions, and frame budgets.
 
-The PNG check covers all 61 designs.
-The independent visual review has no remaining material findings. It did not include the placeholders.
+The PNG check covers all 65 designs.
+The independent visual review has no remaining material findings. 
 The review corrected controller colors, cable plugs, screen proportions, and the TurboGrafx-16 regional model.
 PICO-8 and TIC-80 use isolated symbols and whole-pixel motion.
 Their pixel regression check protects nearby lettering and the symbols' colors.
 
-## Placeholders
+## Designs drawn from nothing
 
-A placeholder holds a shelf's place until it has a design made like the others. There are four.
-Recents (`RECENTS`), the home's shelf of the games played last, is one.
-`placeholders/recents.py` draws it with Python and Pillow on a 32-cell grid, each cell 8 pixels, from simple shapes.
-It uses no image generation, no other artist's work, and no photograph.
-It is a clock with ZyperOS's lime rim; its two poses, 400 ms each as Favorites' heart, move the minute hand from twelve to one.
-The catalogue records the script as its input and renderer, with its hash, and marks the design `placeholder`.
-Change the script, and run it into `animations/` again before the PNG check: the check compares the script's hash.
-
-Collections (`COLLECTIONS`), the home's group of the player's own lists of games, is another, made the same way.
-`placeholders/collections-card.py` draws it on the same grid: a stack of three cartridges, the top one's label in ZyperOS's lime.
-Its two poses, 400 ms each, lift the top cartridge off the stack.
-Its name is not `collections.py`, which would hide Python's own `collections` module from the script.
-
-```sh
-/usr/bin/python3 design/systems/original/placeholders/collections-card.py design/systems/original/animations
-```
-
-Screenshots (`SCREENSHOTS`), the home's group of the Screenshot hotkey's pictures, is another, made the same way.
-`placeholders/screenshots-card.py` draws it on the same grid: a camera, its lens ringed in ZyperOS's lime.
-Its two poses, 400 ms each, fire the camera's flash.
-
-```sh
-/usr/bin/python3 design/systems/original/placeholders/screenshots-card.py design/systems/original/animations
-```
-
-The SG-1000 (`SG1000`) is the last.
-`placeholders/sg1000.py` draws it with Python and Pillow, pixel by pixel on a 128-pixel grid, from simple shapes.
-It uses no image generation, no other artist's work, and no photograph.
-The drawing shows a dark angular console with a red stripe, a cartridge in its top slot, and its joystick controller.
-It has three poses in a 2200 ms loop: at rest, then the joystick leans left with button 1 pressed and right with button 2 pressed.
-The console's colors are the same blue-grey as the other consoles, so it shows on the dark theme too.
-
-Run the script to draw it again:
-
-```sh
-/usr/bin/python3 design/systems/original/placeholders/sg1000.py
-/usr/bin/python3 design/tools/systemart.py
-```
-
-The script writes `source/SG1000.png`, the three poses at 128 pixels, and the 256-pixel atlas and still, with every pixel doubled.
-It also writes `animations/SG1000.json` and adds the design to `animations/catalogue.json`, `manifest.json`, and `source-index.json`.
-The catalogue records the script as the renderer, with its hash, and marks the design `placeholder`.
-`manifest.json` lists it under `placeholders`.
-Change the script, and run it again before the PNG check: the check compares the script's hash.
+The home's symbols and the SG-1000 were placeholders drawn by scripts. They are drawn as cells now, each with a `make.py` that draws its cells with `pixel/tools/draw.py`:
+Recents, Collections, All Games, Apps, Add your games, the Album card, MAME and the SG-1000
+(`pixel/RECENTS`, `pixel/COLLECTIONS`, `pixel/ALLGAMES`, `pixel/APPS`, `pixel/ADD`, `pixel/SCREENSHOTS`, `pixel/MAME`, `pixel/SG1000`).
+Favorites, MP4, Arcade, ScummVM, OpenBOR and PortMaster keep their drawing as the first pose, cell for cell, and their `make.py` adds the loop to it with `pixel/tools/keep.py`.
+No placeholder is left.
 
 ## Utility files
 
 `utility/portmaster-icon.png` is the transparent PortMaster icon.
 The two `portmaster-cover-*.png` files are 512 × 656 covers for the light and dark themes.
-PortMaster also has a two-frame crane animation in `animations/`.
+PortMaster also has a crane animation of seven poses in `animations/`.
 
 `utility/folder-large.png` is the 256-pixel folder with a blank count label.
 The small folder uses its own simple drawing.
@@ -176,7 +148,7 @@ The File Transfer page and the Storage page show each card folder's still under 
 This is the launcher's system art. `design/tools/systemart.py` compiles it into `design/systems/system-icons` and `src/systemart_data.h`.
 Each design keeps its 256-pixel first pose whole, with the moving region of every pose packed under it.
 The launcher writes the region of the pose due into the first pose's texture.
-This keeps each decoded atlas under 4 MiB; the largest is 2.1 MiB.
+This keeps each decoded atlas under 4 MiB; the largest is 3.94 MiB (Neo Geo).
 The 128-pixel stills serve the home's row, the Storage page and the File Transfer page.
 The small folder is the launcher's `FOLDER`: a folder of no system.
 The eight card folders keep their keys.

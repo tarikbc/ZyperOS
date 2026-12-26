@@ -1,0 +1,5 @@
+# the player presses POWER on the dark screen, the mark comes up, and START sends it on
+cap power 160 172 171 177 wide=1
+cap start 125 171 143 180
+at blank 1 340 power 160
+at mark 2 1000 start 150

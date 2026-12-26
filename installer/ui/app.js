@@ -59,7 +59,9 @@ const PANELS = Object.fromEntries(DEVICES.map((d) => [d.id, d.panels]));
 const IMAGE_OF = Object.fromEntries(DEVICES.map((d) => [d.id, d.image]));
 // A card with ZyperOS for `has` is one for handheld `d`: the same, or the one
 // whose image carries `d` (a Brick Pro's card is the Brick's system with a
-// line naming it)
+// line naming it, so a Brick card can be made one). A card whose line names
+// the Brick Pro reads as the Brick Pro's (cards.rs's named_on_boot), so it is
+// never one for the Brick: its update would drop the line
 const cardFor = (has, d) => has === d || has === IMAGE_OF[d];
 // An image file is one for handheld `d`: its own, or one that carries it
 // (its files for it are there: image.rs's carries)
@@ -2340,7 +2342,7 @@ function demo() {
 		{"id": "rgb20s", "name": "Powkiddy RGB20S", "group": "common", "panel": "rgb20s", "parts": "rgb20s"},
 		{"id": "hl-r36h-v20", "name": "HL-R36H-V20", "group": "common", "panel": "4", "handheld": "r36h"},
 		{"id": "hl-r36h-v21", "name": "HL-R36H-V21", "group": "common", "panel": "4v22", "handheld": "r36h"},
-		{"id": "hl-r45h-v22", "name": "HL-R45H-V22 (R36H Pro Max)", "group": "common", "panel": "r45hv22", "handheld": "r46h", "parts": "r45hv22"},
+		{"id": "hl-r45h-v22", "name": "HL-R45H-V22 (R36H Pro Max)", "group": "common", "panel": "r45hv22", "handheld": "r36hpromax", "parts": "r45hv22"},
 		{"id": "hl-r46h-v20", "name": "HL-R46H-V20", "group": "common", "panel": "r46h", "handheld": "r46h", "parts": "r46h"},
 		{"id": "hl-r46h-v22", "name": "HL-R46H-V22", "group": "common", "panel": "r46hv22", "handheld": "r46h", "parts": "r46hv22"},
 		{"id": "y02", "name": "R36S-Y02", "group": "other", "panel": "0"},
@@ -2360,12 +2362,14 @@ function demo() {
 		{"id": "k36p4", "name": "K36 · Panel 4", "group": "clone", "panel": null, "clone": "k36p4"},
 		{"id": "ultrav1", "name": "R36 Ultra · V1", "group": "clone", "panel": null, "clone": "ultrav1"},
 		{"id": "ultrav2", "name": "R36 Ultra · V2", "group": "clone", "panel": null, "clone": "ultrav2"},
+		{"id": "ultrax", "name": "R36 Ultra X", "group": "clone", "panel": null, "clone": "ultrax"},
 		{"id": "ss2551", "name": "Y3506_V05_20251215 · 2551 (Panel 3)", "group": "clone", "panel": null, "clone": "ss2551"},
 		{"id": "ss2601", "name": "Y3506_V05_20251215 · 2601 (Panel 5)", "group": "clone", "panel": null, "clone": "ss2601"},
 		{"id": "ssp1", "name": "Y3506 · Panel 1", "group": "clone", "panel": null, "clone": "ssp1"},
 		{"id": "ssp2", "name": "Y3506 · Panel 2", "group": "clone", "panel": null, "clone": "ssp2"},
 		{"id": "ssp4", "name": "Y3506 · Panel 4", "group": "clone", "panel": null, "clone": "ssp4"},
 		{"id": "ss2548", "name": "Y3506_V04_20250529 · 2548 (Panel 2)", "group": "clone", "panel": null, "clone": "ss2548"},
+		{"id": "ssv06", "name": "Y3506_V06_20260120 (Panel 2)", "group": "clone", "panel": null, "clone": "ssv06"},
 		{"id": "panel-0", "name": "Panel 0", "group": "panel", "panel": "0"},
 		{"id": "panel-1", "name": "Panel 1", "group": "panel", "panel": "1"},
 		{"id": "panel-2", "name": "Panel 2", "group": "panel", "panel": "2"},

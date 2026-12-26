@@ -26,6 +26,7 @@
 #include "../src/fnswitch.h"
 #include "../src/ds/button.h"
 #include "../src/thermal.h"
+#include "../src/throttle.h"
 #include "device/build.h"
 
 static int fails, checks;
@@ -374,6 +375,69 @@ static void r36s(void)
 	ck(!strcmp(dev_menu_word(p), "FN") && !strcmp(dev_menu_word(&device_profile_pixel2), "MENU") &&
 	   !strcmp(dev_menu_word(&device_profile_brick), "MENU") && !strcmp(dev_menu_word(NULL), "MENU"),
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
+	/* A clone board's 720x720 (the R36 Ultra's): its panel_twin, worn when
+	 * the panel comes up at that mode (plat_profile_panel), the R36S in all
+	 * but the screen, the Wi-Fi (its RK915 inside) and Slow Down At's
+	 * default (85 C: nobody measured its board's heat), and the screen the
+	 * R36S Plus's glass; the launcher
+	 * makes its canvas again on it (src/device/pixel2.c) */
+	{
+		const device_profile *t = p->panel_twin, *plus = &device_profile_r36splus;
+		device_profile a, b;
+
+		ck(t && t != p && t->screen.panel_w == 720 && t->screen.panel_h == 720 &&
+		   t->screen.turn == 0 && t->screen.aspect_w == 1 && t->screen.aspect_h == 1 && t->screen.still &&
+		   t->screen.active_w_mm == plus->screen.active_w_mm && t->screen.active_h_mm == plus->screen.active_h_mm,
+		   "r36s: its panel_twin a 720x720 panel, not turned, 1:1, the R36S Plus's 4.0 in of glass");
+		if (t) {
+			whole(t);
+			/* Byte for byte, padding too: both are static, zero-filled */
+			memcpy(&a, p, sizeof a);
+			memcpy(&b, t, sizeof b);
+			memset(&a.screen, 0, sizeof a.screen);
+			memset(&b.screen, 0, sizeof b.screen);
+			a.panel_twin = b.panel_twin = NULL;
+			a.wifi = b.wifi = DEV_WIFI_NONE;
+			a.throttle.def_c = b.throttle.def_c = 0;
+			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
+			ck(p->throttle.def_c == 90 && t->throttle.def_c == 85,
+			   "r36s: Slow Down At's default 90 C, measured on an R36S; its panel_twin's the tree's 85 C");
+			ck(t->wifi == DEV_WIFI_BUILTIN,
+			   "r36s: its panel_twin, the R36 Ultra's board, Wi-Fi inside (its RK915), not an adapter");
+			canvas_init(t);
+			ck(canvas_w == 1056 && canvas_h == 1056,
+			   "r36s: its panel_twin's canvas the R36S Plus's, 1056 x 1056, not the R36S's 4:3");
+			canvas_init(NULL);
+		}
+		/* And another's 1024x768 (the R36 Ultra X's), the twin's own twin:
+		 * the 720x720 one in all but the screen, on the R36S's canvas */
+		t = t ? t->panel_twin : NULL;
+		ck(t && !t->panel_twin && t->screen.panel_w == 1024 && t->screen.panel_h == 768 && t->screen.turn == 0 &&
+		   t->screen.aspect_w == 4 && t->screen.aspect_h == 3 && t->screen.still &&
+		   t->screen.active_w_mm > 91.0f && t->screen.active_w_mm < 92.0f &&
+		   t->screen.active_h_mm > 68.0f && t->screen.active_h_mm < 69.0f,
+		   "r36s: its third board's panel 1024x768, not turned, 4:3, 4.5 in of glass, and no fourth");
+		if (t) {
+			whole(t);
+			memcpy(&a, p->panel_twin, sizeof a);
+			memcpy(&b, t, sizeof b);
+			memset(&a.screen, 0, sizeof a.screen);
+			memset(&b.screen, 0, sizeof b.screen);
+			a.panel_twin = b.panel_twin = NULL;
+			ck(!memcmp(&a, &b, sizeof a), "r36s: the R36 Ultra X's board the R36 Ultra's in all but the screen");
+			canvas_init(t);
+			ck(canvas_w == 1344 && canvas_h == 1008,
+			   "r36s: the R36 Ultra X's canvas 1344 x 1008, 4:3 at the R36S's size of a letter");
+			canvas_init(NULL);
+			/* Worn from the R36S when the panel comes up so, past the 720x720 */
+			ck(plat_profile_select("r36s") && plat_profile_panel(1024, 768) && plat_profile() == t &&
+			   !plat_profile_panel(1024, 768),
+			   "r36s: a 1024x768 panel wears the R36 Ultra X's board, once");
+			ck(plat_profile_select("r36s") && !plat_profile_panel(800, 600) && plat_profile() == p &&
+			   plat_profile_panel(720, 720) && plat_profile() == p->panel_twin,
+			   "r36s: a panel none of its boards has changes nothing, a 720x720 one still wears the R36 Ultra's");
+		}
+	}
 }
 
 static void rg35xxsp(void)
@@ -740,7 +804,78 @@ static void r46h(void)
 	   "r46h: its panel_twin the same handheld but the panel's pixels and the motor's line");
 	for (i = 0; i < N_HANDHELDS; i++)
 		if (HANDHELDS[i].p != p)
-			ck(!HANDHELDS[i].p->panel_twin, "a panel_twin is the R46H's alone so far: a new one gets a row here");
+			ck(!HANDHELDS[i].p->panel_twin || HANDHELDS[i].p == r,
+			   "a panel_twin is the R46H's and the R36S's alone so far: a new one gets a row here");
+}
+
+/* The R36H Pro Max: the R36S's board (HL-R45H-V22) in a landscape case with
+ * a 4.2 in screen, an FN key on its top edge and Wi-Fi inside, which the
+ * R36S's image carries (config/handhelds). Its keys and codes are the
+ * R36S's, FN's too, its volume keys two pills; its chip, sound, power,
+ * light, USB and sensors the R36S's. Its GPIO lines are the R36S's but
+ * FN's pin, and its motor's line beside them, which its board's overlay
+ * names (board-r45hv22.dts); no vibration has been felt on one, so no
+ * rumble. */
+static void r36hpromax(void)
+{
+	const device_profile *p = &device_profile_r36hpromax, *r = &device_profile_r36s;
+	bool keys = p->n_buttons == r->n_buttons && p->input.n_keys == r->input.n_keys, lines = p->n_gpio == r->n_gpio + 1;
+	int i, j, fn = 0, motor = 0;
+
+	ck(!strcmp(p->id, "r36hpromax") && !strcmp(p->name, "R36H Pro Max") && !strcmp(p->short_name, "R36H Pro Max"),
+	   "r36hpromax: its id and names");
+	ck(p->screen.panel_w == 1024 && p->screen.panel_h == 768 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3 && !p->panel_twin,
+	   "r36hpromax: board HL-R45H-V22's panel, 1024x768 landscape at 4:3");
+	ck(p->model == &td_model_r36hpromax && !p->model_borrowed, "r36hpromax: its own 3D drawing, a landscape one");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r36hpromax: the R36S's kernel, card folder and boot label: the R36S's image");
+	for (i = 0; keys && i < r->n_buttons; i++) {
+		const dev_button *b = dev_button_of(p, r->buttons[i].id);
+
+		keys = b && !strcmp(b->label, r->buttons[i].label) && b->icon == r->buttons[i].icon;
+	}
+	for (i = 0; keys && i < r->input.n_keys; i++) keys = !memcmp(&p->input.keys[i], &r->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, r->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &r->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, r->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, r->sdl_pad.name),
+	   "r36hpromax: the R36S's keys and codes, FN's too, sticks, chords and pad");
+	ck(dev_button_of(p, IN_MENU)->cap == DEV_CAP_ROUND && dev_button_of(p, IN_VOLUP)->cap == DEV_CAP_PILL &&
+	   dev_button_of(p, IN_VOLDN)->cap == DEV_CAP_PILL, "r36hpromax: FN round, VOL- and VOL+ two pills, not a rocker");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
+	   p->throttle.trip == r->throttle.trip && p->throttle.tree_c == r->throttle.tree_c &&
+	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
+	   p->side_lights == r->side_lights && p->one_light == r->one_light && p->batt_empty_mv == r->batt_empty_mv &&
+	   p->card_slots == r->card_slots && !strcmp(p->slot2_name, r->slot2_name) && !strcmp(p->usb_5v, r->usb_5v),
+	   "r36hpromax: the R36S's chip, sound, power, light, USB, sensors and card slots: the same board");
+	ck(p->wifi == DEV_WIFI_BUILTIN && !p->bluetooth, "r36hpromax: Wi-Fi inside, no Bluetooth");
+	ck(!p->rumble, "r36hpromax: no rumble until a motor is felt on one");
+	for (i = 0; lines && i < p->n_gpio; i++) {
+		const dev_gpio *g = &p->gpio[i];
+
+		if (g->key == IN_MENU) {
+			fn++;
+			lines = g->number == 13 && g->active_low;
+			continue;
+		}
+		if (g->number == 85) {
+			motor++;
+			lines = g->group == DEV_GPIO_POWER && g->key == IN_NONE;
+			continue;
+		}
+		for (j = 0; j < r->n_gpio; j++)
+			if (r->gpio[j].number == g->number && r->gpio[j].key == g->key && !strcmp(r->gpio[j].name, g->name)) break;
+		lines = j < r->n_gpio;
+	}
+	ck(lines && fn == 1 && motor == 1, "r36hpromax: the R36S's GPIO lines, but FN on GPIO0_B5 and the motor's GPIO2_C5");
 }
 
 /* Every handheld's drawing has a MENU key where its buttons have one, and
@@ -1009,19 +1144,66 @@ static void system_has(void)
 	 * launcher (File Transfer's Web Portal or Flash Drive, usb_xfer_ask): only where
 	 * the image names it, never from usbdrive alone or from the files */
 	ck(!plat_system_has("usbdrive-hold"), "an image whose usbdrive has another handheld's facts: a hold read");
+	/* Read once and kept: the home asks in every pass, and the file does
+	 * not change while a launcher runs */
+	{
+		unsigned r0 = plat_system_reads();
+		int i, yes = 0;
+
+		for (i = 0; i < 1000; i++) yes += plat_system_has("usbdrive") + plat_system_has("teleporter");
+		ck(yes == 1000 && plat_system_reads() == r0, "a thousand asks of a file already read open it no more");
+	}
 	if ((f = fopen(path, "w"))) {
 		fputs("version 1.1.1\nupdate 1\ndevice r36s\nhas usbdrive usbdrive-hold\n", f);
 		fclose(f);
 	}
+	/* ...so a file changed under the process is not seen until it says so */
+	ck(!plat_system_has("usbdrive-hold"), "a file changed under the process: the kept answer, until forget");
+	{
+		unsigned r0 = plat_system_reads();
+
+		plat_system_forget();
+		ck(plat_system_has("usbdrive-hold") && plat_system_has("usbdrive") && plat_system_reads() == r0 + 1,
+		   "after forget: read again, once");
+	}
 	ck(plat_system_has("usbdrive") && plat_system_has("usbdrive-hold"), "usbdrive and its hold: not both read");
 	if ((f = fopen(path, "w"))) { fputs("version 1.0.6\ndevice brick\nhas\n", f); fclose(f); }
+	plat_system_forget();
 	ck(!plat_system_has("usbdrive") && !plat_system_has("hostapd"), "an empty has line: none");
 	if ((f = fopen(path, "w"))) { fputs("version 1.0.5\nupdate 1\ndevice pixel2\nhashes x\n", f); fclose(f); }
+	plat_system_forget();
 	ck(!plat_system_has("usbdrive"), "an image from before the line: the files, none here");
 	ck(!plat_system_has("usbdrive-hold"), "an image from before the line: a hold read");
+	{
+		unsigned r0 = plat_system_reads();
+
+		ck(!plat_system_has("usbdrive") && !plat_system_has("hostapd") && plat_system_reads() == r0,
+		   "a file with no has line is kept too: no second open");
+	}
 	unlink(path);
+	plat_system_forget();
 	ck(!plat_system_has("usbdrive"), "no system file: the files, none here");
+	{
+		unsigned r0 = plat_system_reads();
+
+		ck(!plat_system_has("usbdrive") && plat_system_reads() == r0, "no file is kept too: not looked for at every ask");
+	}
+	/* Another file's name in the environment: its own answer, with no forget */
+	{
+		char other[80];
+		unsigned r0 = plat_system_reads();
+
+		snprintf(other, sizeof other, "%s/other", dir);
+		if ((f = fopen(other, "w"))) { fputs("has hostapd\n", f); fclose(f); }
+		setenv("ZYPEROS_SYSTEM_FILE", other, 1);
+		ck(plat_system_has("hostapd") && !plat_system_has("usbdrive") && plat_system_reads() == r0 + 1,
+		   "another file named: read, once");
+		/* A word that only begins like the part asked for is not it */
+		ck(!plat_system_has("host") && !plat_system_has("hostapd2"), "a part's name is the whole word");
+		unlink(other);
+	}
 	unsetenv("ZYPEROS_SYSTEM_FILE");
+	plat_system_forget();
 	rmdir(dir);
 }
 
@@ -1181,9 +1363,45 @@ static void throttle_trips(void)
 			ck(p->throttle.trip == 1 && p->throttle.tree_c == 85, what);
 			snprintf(what, sizeof what, "%s: Slow Down At starts at %d C", p->id, p == &device_profile_r36s ? 90 : 85);
 			ck(p->throttle.def_c == (p == &device_profile_r36s ? 90 : 85), what);
-		} else {
-			snprintf(what, sizeof what, "%s: not px30.dtsi's zones, so no Slow Down At row (throttle.tree_c 0)",
+			snprintf(what, sizeof what, "%s: its choices go up from 85 C, in the zones it reads, and Getting hot follows them",
 			         p->id);
+			ck(p->throttle.step_c == 0 && !p->throttle.zones && p->throttle.warn_c == 0, what);
+		} else if (zones_are(p->thermal_zones, "cpu_thermal_zone", "gpu_thermal_zone")) {
+			/* The A133P's trees, as TrimUI's: 58, 63 and 90 C on the
+			 * Brick and the Brick Pro, 70, 80 and 110 C on the Smart Pro;
+			 * the cooling map on trip 1 of cpu_thermal_zone alone
+			 * (tools/throttle-trees-check.py holds the numbers against
+			 * the trees themselves) */
+			const char *const *z = p->throttle.zones;
+			int tree = p == &device_profile_smartpro ? 80 : 63;
+
+			snprintf(what, sizeof what, "%s: the A133P's slow-down trip is cpu_thermal_zone's trip 1, %d C", p->id, tree);
+			ck(p->throttle.trip == 1 && p->throttle.tree_c == tree, what);
+			snprintf(what, sizeof what, "%s: only cpu_thermal_zone has it (its gpu_thermal_zone has no trips)", p->id);
+			ck(z && z[0] && !strcmp(z[0], "cpu_thermal_zone") && !z[1], what);
+			snprintf(what, sizeof what, "%s: Slow Down At's %d choices end at %d C, from the lowest, never over it, and start there",
+			         p->id, p == &device_profile_smartpro ? 3 : 2, tree);
+			ck(p->throttle.step_c == THROTTLE_DOWN_C && p->throttle.def_c == tree &&
+			   p->throttle.choices == (p == &device_profile_smartpro ? 3 : 2) &&
+			   throttle_choice(tree, p->throttle.step_c, p->throttle.choices, 0) < tree &&
+			   throttle_choice(tree, p->throttle.step_c, p->throttle.choices, throttle_count(p->throttle.choices) - 1) == tree,
+			   what);
+			snprintf(what, sizeof what, "%s: Getting hot stays at 85 C, not at the trip normal play crosses", p->id);
+			ck(p->throttle.warn_c == 85, what);
+		} else if (p->thermal_zones && p->thermal_zones[0] && !strcmp(p->thermal_zones[0], "cpub_thermal_zone")) {
+			/* The A523's: the 70 C passive trip of cpub, cpul and gpu,
+			 * each zone's trip 0 (critical 105 C, the fan's active trips
+			 * after it) */
+			snprintf(what, sizeof what, "%s: the A523's slow-down trip is its zones' trip 0, 70 C, in all three", p->id);
+			ck(p->throttle.trip == 0 && p->throttle.tree_c == 70 && !p->throttle.zones, what);
+			snprintf(what, sizeof what, "%s: Slow Down At goes down from 70 C, never over it, and starts there", p->id);
+			ck(p->throttle.step_c == THROTTLE_DOWN_C && p->throttle.def_c == 70 && throttle_count(p->throttle.choices) == 3 &&
+			   throttle_choice(70, p->throttle.step_c, p->throttle.choices, 2) == 70, what);
+			snprintf(what, sizeof what, "%s: Getting hot stays at 85 C", p->id);
+			ck(p->throttle.warn_c == 85, what);
+		} else {
+			snprintf(what, sizeof what, "%s: no zones whose slow-down trip is known, so no Slow Down At row "
+			         "(throttle.tree_c 0)", p->id);
 			ck(p->throttle.tree_c == 0, what);
 		}
 	}
@@ -1208,6 +1426,8 @@ static void throttle_trips(void)
 	   "and neither is written: the boot's value stays as it was");
 	ck(thermal_trip_set(px, 1, 95000, root, &w) == 2 && w == 2, "95 C: both zones written");
 	ck(trip_read(root, 0, 1) == 95000 && trip_read(root, 1, 1) == 95000, "both trip 1s read 95000");
+	ck(thermal_trip_c(px, 1, root) == 95 && thermal_trip_c(px, 0, root) == 70 && thermal_trip_c(px, 3, root) == -1 &&
+	   thermal_trip_c(NULL, 1, root) == -1, "read back in degrees; none where there is no such trip, or no types");
 	ck(trip_read(root, 0, 0) == 70000 && trip_read(root, 1, 0) == 70000, "trip 0 left at 70 C");
 	ck(trip_read(root, 0, 2) == 115000 && trip_read(root, 1, 2) == 115000, "the critical trip left at 115 C");
 	ck(trip_read(root, 2, 1) == 63000, "a zone of another type left as it is");
@@ -1772,7 +1992,7 @@ static void size_ceiling(void)
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
 	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
-	{ "r46h", r46h },
+	{ "r46h", r46h }, { "r36hpromax", r36hpromax },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

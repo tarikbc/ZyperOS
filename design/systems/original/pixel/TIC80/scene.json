@@ -1,0 +1,22 @@
+{
+ "key": "TIC80",
+ "name": "TIC-80",
+ "description": "The brackets open and the star lifts",
+ "region": [
+  59,
+  72,
+  138,
+  62
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   400
+  ],
+  [
+   "move",
+   400
+  ]
+ ]
+}

@@ -117,6 +117,8 @@ static SDL_Rect     pic;          /* the canvas on the panel (src/canvasfit.h) *
 static double       panel_turn;
 static bool         display_lost;
 static Uint32       display_lost_at;
+#define HELD_FRAME_MS 16
+#include "heldframe.h"
 static bool         video_shown = true;
 bool                g_port_menu;
 static void take_from_splash(void) { }
@@ -401,6 +403,8 @@ int main(int argc, char **argv)
 		{ "r36splus", "the R36S Plus (its 1056 x 1056 canvas on a 720 x 720 panel)", 1056, 1056, 720, 720, true,
 		  false },
 		{ "r46h", "the R46H (its 1192 x 896 canvas on board V20's 1024 x 768 panel, not turned)", 1192, 896,
+		  1024, 768, true, false },
+		{ "r36hpromax", "the R36H Pro Max (its 1256 x 944 canvas on a 1024 x 768 panel, not turned)", 1256, 944,
 		  1024, 768, true, false },
 		{ "smartpros", "the Smart Pro S (its 1624 x 912 canvas on a 720 x 1280 panel, turned)", 1624, 912, 720,
 		  1280, true, false },

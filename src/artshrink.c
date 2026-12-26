@@ -14,6 +14,8 @@
 #include <SDL_image.h>
 #include "artshrink.h"
 #include "card2img.h"
+#include "card2io.h"
+#include "mediafetch.h"
 
 #define ARTSHRINK_PATH_MAX 2048
 
@@ -50,10 +52,11 @@ static void shrink_now(const char *path)
 	SDL_Surface *raw, *src, *dst;
 	char tmp[ARTSHRINK_PATH_MAX];
 	Uint32 t0 = SDL_GetTicks();
+	struct stat was;
 	int tw, th, x, y;
 	double k, sx, sy;
 
-	if (!(raw = card2_img_load(path))) return;
+	if (card2io_stat(path, &was) != 0 || !(raw = card2_img_load(path))) return;
 	if (raw->w <= ART_MAX_PX && raw->h <= ART_MAX_PX) {
 		SDL_FreeSurface(raw);
 		return;
@@ -113,12 +116,17 @@ static void shrink_now(const char *path)
 	 * that is subtly wrong corrupts art silently, and decoding has since moved
 	 * off the render thread (src/texload.c), so 3ms of decode is no longer what
 	 * anyone feels. */
-	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp &&
-	    card2_img_save_png(dst, tmp) == 0) {
+	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp || card2io_drop(tmp, path) != 0) {
+		/* One a power cut left may be the cover's own data (src/leftover.h):
+		 * written over by nobody, and the cover stays as large as it is */
+		fprintf(stderr, "art: no name to make it smaller by: %s\n", path);
+	} else if (card2_img_save_png(dst, tmp) == 0) {
 		fprintf(stderr, "art: %dx%d -> %dx%d %ums %s\n",
 		        src->w, src->h, tw, th, SDL_GetTicks() - t0,
 		        strrchr(path, '/') ? strrchr(path, '/') + 1 : path);
-		if (card2io_rename(tmp, path) != 0) card2io_unlink(tmp);
+		/* Another cover can have taken its place since, or the one before it
+		 * have been put back: theirs is not to be written over */
+		if (!mf_file_shrunk(path, tmp, &was)) card2io_unlink(tmp);
 	} else {
 		card2io_unlink(tmp);
 	}

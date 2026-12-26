@@ -4,9 +4,9 @@
  * What it holds:
  *   - every row's text is copied, so the screen that drew it can rebuild its
  *     rows, or be gone, and the copy still says what was on screen;
- *   - the row marks (MENU_NOTE_MARK, MENU_BODY_MARK, MENU_HR_MARK) and a
- *     rule's NULL label are kept as they are, since menu_panel tells the
- *     kinds of row by them;
+ *   - the row marks (MENU_NOTE_MARK, MENU_BODY_MARK, MENU_HR_MARK,
+ *     MENU_GAP_MARK) and a rule's NULL label are kept as they are, since
+ *     menu_panel tells the kinds of row by them;
  *   - the heading, the colors, the cursor, the width, the accent and the loop
  *     are kept, and Zyper's rig by value with his clock;
  *   - a list of MENUSNAP_ROWS rows, and text to the last byte of
@@ -127,6 +127,9 @@ int main(void)
 	rows[0] = (menu_row){ "Again", NULL, true };
 	ck(menusnap_take(&s, NULL, rows, 1, 0, 0, 0u, NULL, false, 0, NULL, 0u) && s.ok &&
 	   !strcmp(s.rows[0].label, "Again"), "and the next panel that fits is kept");
+	rows[1] = MENU_GAP;
+	ck(menusnap_take(&s, NULL, rows, 2, 0, 0, 0u, NULL, false, 0, NULL, 0u) && ROW_IS_GAP(s.rows[1]),
+	   "a gap keeps its mark");
 
 	if (fails) {
 		printf("menusnap: %d check(s) FAILED\n", fails);

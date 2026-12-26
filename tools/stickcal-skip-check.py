@@ -29,7 +29,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +45,7 @@ def module(name, path):
 tc = module('stickcal_try_check', ROOT / 'tools/stickcal-try-check.py')
 dw = tc.dw
 check = tc.check
+tour = module('tour_chords_check', ROOT / 'tools/tour-chords-check.py')
 LEFT = 'Spin the left stick all the way round.'
 RIGHT = 'Spin the right stick all the way round.'
 
@@ -185,45 +185,40 @@ def tutorial(binary, desk, tmp, base, both):
     subprocess.run([str(binary), '--set', 'tour.done=0'], env=env, check=True, stdout=subprocess.DEVNULL)
     s = tc.Start(binary, desk, tmp, card, card.name)
     w = s.walk
+    # The tutorial's keys and steps as check-tour-chords waits for them: a
+    # step on and taking a press, a key let go and acted on
+    steps = tour.Steps(w.text, lambda: s.proc.poll() is not None)
+    step = steps.now
 
-    def step():
-        said = [l for l in w.text().splitlines() if l.startswith('tour: the ') and l.endswith(' step')]
-        return said[-1][len('tour: the '):-len(' step')] if said else None
+    def to(n=None):
+        return steps.to(n) == n
 
-    def to(n, secs=8.0):
-        return dw.until(lambda: step() == n or w.proc.poll() is not None, secs) and step() == n
+    def tap(key):
+        tour.tap(s.sock, key)
 
     try:
         if not dw.until(lambda: s.sock.exists() or s.proc.poll() is not None):
             check(False, f'{name}: the control socket')
             return
-        time.sleep(1.0)
+        to()
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
                           ('b', 'x'), ('x', 'y'), ('y', 'menu'), ('menu', 'quit')):
-            dw.ask(s.sock, f'tap {key} 40')
+            tap(key)
             if then:
                 to(then)
-            time.sleep(0.35)
-        dw.ask(s.sock, 'tap menu 40')
-        time.sleep(0.4)
-        dw.ask(s.sock, 'tap x 40')
-        to('lock')
-        time.sleep(0.4)
-        dw.ask(s.sock, 'press menu')
-        time.sleep(0.2)
-        dw.ask(s.sock, 'tap l2 40')
-        time.sleep(0.2)
-        dw.ask(s.sock, 'release menu')
-        to('unlock')
-        time.sleep(0.5)
-        dw.ask(s.sock, 'press select+start')
-        to('select', 6.4)
-        dw.ask(s.sock, 'release select+start')
-        time.sleep(0.5)
-        for key, then in (('select', 'vol'), ('volup', 'bright'), ('brightup', 'power'), ('power', 'sticks')):
-            dw.ask(s.sock, f'tap {key} 40')
+        tour.leave_game(s.sock)
+        to('shot')
+        # Take a Screenshot, then Lock the Screen: MENU held, and its button
+        for key, then in (('l1', 'lock'), ('l2', 'unlock')):
+            tour.chord(s.sock, key)
             to(then)
-            time.sleep(0.4)
+        dw.ask(s.sock, 'press select+start')
+        to('select')
+        dw.ask(s.sock, 'release select+start')
+        tour.acted(s.sock)
+        for key, then in (('select', 'vol'), ('volup', 'bright'), ('brightup', 'power'), ('power', 'sticks')):
+            tap(key)
+            to(then)
         check(step() == 'sticks', f'{name}: pressed through to the sticks step ({step()})')
         if step() != 'sticks':
             return
@@ -231,11 +226,10 @@ def tutorial(binary, desk, tmp, base, both):
         # Skip Stick yet; the spin's line comes once the sticks are at rest
         check(tc.drew(w, LEFT), f'{name}: the left stick\'s spin')
         check(tc.drew(w, 'Skip Stick'), f'{name}: the foot says Skip Stick')
-        dw.ask(s.sock, 'tap y 40')
+        tap('y')
         if both:
             check(tc.drew(w, RIGHT), f'{name}: the left skipped, the right is next')
-            time.sleep(0.4)
-            dw.ask(s.sock, 'tap y 40')
+            tap('y')
         else:
             check(tc.drew(w, RIGHT), f'{name}: the left skipped, the right is next')
             spin(s, 'r')

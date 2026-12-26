@@ -1,12 +1,16 @@
-# make check on every pull request and on main: the whole offline suite
-# (Makefile CHECKS, Diatom's included) on Linux, in four parts, and on macOS
-# the two checks that need a Mac itself. A failure keeps
+# make check, the whole offline suite (Makefile CHECKS, Diatom's included), on
+# Linux in ten parts: on main, on pull requests from forks and by hand. This
+# repository's own pull requests get the device files' compile and a short
+# x86_64 part here; what needs a Mac is check-macos.yml. A failure keeps
 # build-native/check-logs as an artifact: one log a check, the failing one
 # printed in the job's output as well.
 name: Check
 
 on:
+  # closed runs no job: it is there for the group below, which stops what
+  # still runs or waits for a pull request that is merged or closed
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,31 +18,55 @@ on:
 permissions:
   contents: read
 
+# A pull request has one run, its newest: a new push, and its close, stop the
+# older one (but not while it has a merge conflict: GitHub starts no workflow
+# for it then). The group is the event and the pull request's number, never
+# github.ref there, which is main itself for one that was merged; main and a
+# run by hand have groups of their own by the event. A run of main ends, and of the
+# merges that come meanwhile the newest waits for it. Cancelled by each next
+# merge, main had no whole run for a day (2026-12-23).
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The suite in four parts at once, one Ubuntu runner each (make check with
-  # CHECK_SHARD=I/4, tools/check-run.py --shard), check-i18n-shots shooting a
-  # quarter of its languages and handhelds in each. Every part runs to its
-  # end whatever another does, so one push says every failure. It ran on
+  # The suite in ten parts at once, one Ubuntu runner each (make check with
+  # CHECK_SHARD=I/10, tools/check-run.py --shard), check-i18n-shots shooting a
+  # tenth of its screens in each. Every part runs to its end whatever
+  # another does, so one push says every failure. It ran on
   # macOS until 2026-12-03, four macos-15 runners that often waited longer
   # in the queue than the suite takes (on main, 40 minutes queued, then
   # cancelled); every check passes on Ubuntu now. The make line takes its
   # part from CHECK_SHARD in the environment, so tools/merge-train.py, which
   # runs this job's make line in Docker, runs the whole suite at once.
+  #
+  # On main, on a pull request from a fork and by hand (docs/building.md),
+  # not on this repository's own pull requests: the ten parts are 214 of a
+  # push's 235 minutes, the account runs 20 jobs at once, and pushes asked for
+  # four times what that gives (2026-12-24), so no run came to its end. The
+  # merge train runs the suite in Ubuntu before main moves, on arm64 where it
+  # runs on an Apple silicon Mac: the handhelds' kind, not this runner's
+  # x86_64, which is what the x86_64 part below is for. A fork whose
+  # repository is gone counts as a fork. No name: of its own: GitHub shows a
+  # skipped job's with its ${{ }} as written, and the parts are
+  # "check-linux (1)" to "(10)" without one.
   check-linux:
-    name: check ${{ matrix.shard }}/4
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-24.04
-    # A part's make check took 21 to 25 minutes on its first runs
-    # (2026-12-03), its quarter of check-i18n-shots most of it, and apt-get
-    # from 23 s to almost 6 minutes (over ten on some runners, 2026-11-19)
+    # check-i18n-shots is most of a part, and grows with every handheld,
+    # language and screen: four parts took 21 to 25 minutes on 2026-12-03 and
+    # over 45 by 2026-12-16 (docs/building.md says when to add a part). Eight
+    # took 22 to 35 on 2026-12-23, by how fast a runner they got.
+    # apt-get takes from 23 s to almost 6 minutes (over ten on some runners,
+    # 2026-11-19)
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -61,9 +89,13 @@ jobs:
       - name: Pillow for the image checks
         run: python -m pip install --require-hashes -r .github/ci-requirements.txt
 
-      - name: make check, part ${{ matrix.shard }} of 4
+      # A limit of its own, under the job's: a step that runs out of time
+      # fails, and the logs below are kept, where a job that does is
+      # cancelled, and they were not
+      - name: make check, part ${{ matrix.shard }} of 10
+        timeout-minutes: 38
         env:
-          CHECK_SHARD: ${{ matrix.shard }}/4
+          CHECK_SHARD: ${{ matrix.shard }}/10
         run: make check
 
       - name: Keep the logs
@@ -73,45 +105,73 @@ jobs:
           name: check-logs-${{ matrix.shard }}
           path: build-native/check-logs/
 
-  # What only a Mac can check, and nothing else: the simulator's Swift
-  # tests (SimCore draws with CoreGraphics) and tools/qemu-run.sh start's
-  # key (the script is a Mac's: hvf, hdiutil), which say they skipped on
-  # Linux; and check-libco, which runs aarch64 code and so needs this
-  # runner's Apple silicon (on the Ubuntu parts it says it skipped). A few
-  # minutes on one runner.
-  check-macos:
-    runs-on: macos-15
-    timeout-minutes: 20
+  # Where the kind of processor counts, on x86_64 for this repository's own
+  # pull requests, which do not get the parts above: the launcher and Diatom
+  # built with GCC, Diatom's own checks (its bounds, pixel and loading ones),
+  # and every check built with the address or undefined behavior sanitizer,
+  # which find what the size of a type, a char's sign or a read past a buffer
+  # does here and not on arm64. About 8 minutes, 5 of them check-diatom
+  # (2026-12-23).
+  x86_64:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: make check-simulator check-qemu-image check-libco
-        run: make check-simulator check-qemu-image check-libco
+      - name: What the Linux jobs install
+        run: bash tools/ubuntu-setup.sh
 
-  # The suite's one line on a pull request, green only when every part and
-  # the Mac's checks passed (the name the single job had, so "check" still
-  # means the whole suite). Run whatever the parts did, a cancelled run too:
-  # a skipped job reads as passed to whatever looks at conclusions alone, so
-  # a part that failed, was cancelled or never ran makes this red, never
-  # absent.
+      - name: make check, the ones where the processor counts
+        timeout-minutes: 18
+        run: >-
+          make check CHECKS="check-diatom check-fuzz check-cableid check-clients
+          check-keyhints check-lstick check-macfiles check-mdns check-pace check-pathat
+          check-phonelink check-sppad check-stickpad check-sync check-udcpeer
+          check-usbdrive check-usblog check-usbpower check-usbrole"
+
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-logs-x86_64
+          path: build-native/check-logs/
+
+  # The suite's one line on a pull request, green only when every Linux part
+  # passed (the name the single job had). check-macos (check-macos.yml) is not in it and
+  # shows its own result: GitHub can go hours with no Mac to give (five on
+  # 2026-12-23, then cancelled), and that is no fault of the pull request's.
+  # The Mac's checks are not lost by it: the merge train runs the whole suite
+  # on a Mac, those three with it, before it moves main
+  # (tools/merge-train.py). Run whatever the parts did: a skipped job reads
+  # as passed to whatever looks at conclusions alone, so a part that failed or
+  # ran out of time makes this red, never absent. Two times it does not run:
+  # - in a run that was cancelled. It waited for a runner there too, two hours
+  #   on a full day, and the newer run waited behind it (2026-12-24)
+  # - where the parts do not run. Its name says for that time where Linux's
+  #   result comes from, so that green beside it is not read as Linux's
   check:
-    needs: [check-linux, check-macos]
-    if: always()
+    name: "Linux suite (if skipped: see the merge train, or run it by hand)"
+    needs: [check-linux]
+    if: ${{ !cancelled() && needs.check-linux.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: every part of make check passed
         env:
-          PARTS: ${{ needs.check-linux.result }} ${{ needs.check-macos.result }}
+          PARTS: ${{ needs.check-linux.result }}
         run: |
           echo "the parts: $PARTS"
-          test "$PARTS" = "success success"
+          test "$PARTS" = "success"
 
   # The device files the suite never compiles: the launcher's for the
   # GKD Pixel 2 and the TrimUI Brick with their profiles, and Diatom's ports,
   # syntax only against Ubuntu's headers (make check-device-compile), so a
   # device nobody is holding still fails here when it stops building.
   devices:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     # The compile itself takes under a minute; apt-get alone took over ten
     # on some runners (2026-11-19), and the job was cancelled before it began

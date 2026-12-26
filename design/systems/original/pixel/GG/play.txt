@@ -1,0 +1,5 @@
+# the player waits for the SEGA logo, presses START, then button 1 to go past it; no power light is drawn
+cap start 201 106 214 115
+cap one 193 134 209 150
+at sega 1 1100 start 150
+at sega 2 120 one 140

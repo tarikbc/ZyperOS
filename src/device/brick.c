@@ -29,6 +29,8 @@
 #include "thermal.h"
 #include "wdog.h"
 #include "keymap.h"
+#include "keytext.h"  /* keymap_text_button: the keys while a keyboard types */
+#include "kbtype.h"   /* plat_text: a keyboard's text, kept for the on-screen keyboard */
 #include "spawn.h"     /* plat_wifi_radio_on: the Wi-Fi script */
 #include "stickcal.h"  /* plat_stick_gains: the host's stand-in reader */
 #ifdef ZYPEROS_DESK
@@ -777,7 +779,8 @@ void plat_input_flush(void)
 		fds[0] = fd_power; fds[1] = fd_keys; fds[2] = fd_pad;
 		for (i = 0; i < 3; i++)
 			while (fds[i] >= 0 &&
-			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev) { }
+			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev)
+				if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
 	}
 #endif
 	plat_menu_forget();
@@ -1022,6 +1025,38 @@ static void poll_fd(int fd, in_state *st)
  * (docs/building.md lists them) */
 static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
 
+/* A keyboard's text while the on-screen keyboard is open (plat_text): SDL's
+ * text events from a keyboard plugged into the handheld, kept here until
+ * src/keyboard.c takes them. In desk mode the computer's keyboard is the
+ * handheld's buttons, so text comes from tools/desk's `type` alone
+ * (src/device/desk.c), and SDL's text input stays off. */
+static bool g_text_on;
+static char g_typed[64];
+static int g_typed_n;
+
+void plat_text(bool on)
+{
+	g_text_on = on;
+	g_typed_n = 0;
+	kbtype_wipe(g_typed, sizeof g_typed);
+#ifdef ZYPEROS_DESK
+	if (desk_on()) {
+		desk_text(on);
+		return;
+	}
+#endif
+	if (on) SDL_StartTextInput();
+	else SDL_StopTextInput();
+}
+
+int plat_text_take(char *out, int cap)
+{
+#ifdef ZYPEROS_DESK
+	if (desk_on()) return desk_text_take(out, cap);
+#endif
+	return kbtype_take(g_typed, &g_typed_n, out, cap);
+}
+
 void plat_input_wait(unsigned ms)
 {
 	struct pollfd p[3];
@@ -1092,10 +1127,22 @@ void plat_input_poll(in_state *st)
 		case SDL_QUIT:
 			st->quit_requested = true;
 			break;
+		case SDL_TEXTINPUT:
+			if (g_text_on) kbtype_add(g_typed, (int)sizeof g_typed, &g_typed_n, e.text.text);
+			break;
 		case SDL_KEYDOWN:
 		case SDL_KEYUP:
 			if (e.key.repeat) break;
-			plat_key(st, map_key(e.key.keysym.scancode), e.type == SDL_KEYDOWN);
+			if (e.type == SDL_KEYUP) {
+				/* Both ways let go: a key that went down as a button
+				 * before the keyboard opened (X as A) comes up as
+				 * text, and would stay held */
+				plat_key(st, map_key(e.key.keysym.scancode), false);
+				plat_key(st, keymap_text_button(e.key.keysym.scancode), false);
+			} else {
+				plat_key(st, g_text_on ? keymap_text_button(e.key.keysym.scancode)
+				                       : map_key(e.key.keysym.scancode), true);
+			}
 			break;
 		}
 	}
@@ -2358,7 +2405,12 @@ void plat_brightness_set(int level)
  * takes the chip's driver out (plastron's init.d/wpa_supplicant stop), and
  * wlan0 goes with it, so here no wlan0 is only the radio off - and MENU >
  * Wi-Fi, where the player turns it on, shows only where there is Wi-Fi. */
+#ifdef ZYPEROS_DESK
+/* Desk mode's stand-in cable can be one with no adapter in it */
+bool plat_has_wifi(void)      { return !(deskcable_on() && deskcable_no_radio()); }
+#else
 bool plat_has_wifi(void)      { return true; }
+#endif
 
 /* The hotspot's radio: with the supplicant stopped (wifi_down) the chip is
  * off and wlan0 gone, so on is plastron's init.d/wpa_supplicant radio, the
@@ -2497,11 +2549,14 @@ void plat_sound_clocks(bool playing) { (void)playing; }
 /* ---- the chip's temperature ---- */
 
 /* The A133's CPU and GPU sensors, the zones its profile names. Its device
- * tree's passive trips, where the kernel slows the CPU, are at 58 and 63 C,
- * and its critical trip, a power-off, at 90 C, so "Getting hot" (src/heat.h)
- * at 85 C comes a little before that. A number in the test file comes
- * first, as on the Pixel 2 (src/device/pixel2.c), so a host shot or a check
- * can ask for the warning; the host has no zones. */
+ * tree's passive trips, where the kernel slows the CPU, are at 58 and 63 C
+ * on the Brick and the Brick Pro and 70 and 80 C on the Smart Pro, and its
+ * critical trip, a power-off, at 90 and 110 C; "Getting hot" (src/heat.h)
+ * stays at 85 C whatever Slow Down At gives the kernel (the profile's
+ * throttle.warn_c), as the trips are crossed in normal play. A
+ * number in the test file comes first, as on the Pixel 2
+ * (src/device/pixel2.c), so a host shot or a check can ask for the
+ * warning; the host has no zones. */
 bool plat_chip_temp(int *mc)
 {
 	FILE *f = fopen("/tmp/zyperos_fake_temp", "r");
@@ -2520,6 +2575,26 @@ bool plat_chip_temp(int *mc)
 	*mc = v * 1000;
 	return true;
 #else
+	return false;
+#endif
+}
+
+/* The slow-down trip (the profile's throttle: trip 1 of cpu_thermal_zone,
+ * the one its cooling map hangs on, 63 or 80 C in the tree), moved by MENU >
+ * System > Slow Down At (src/throttle.h), never over the tree's own: the
+ * kernel takes it in trip_point_1_temp and forgets it at a power-off. As
+ * the Pixel 2's (src/device/pixel2.c) */
+bool plat_throttle_set(int c)
+{
+#ifdef BRICK_HW
+	const device_profile *p = plat_profile();
+	int w, n = thermal_trip_set(dev_throttle_zones(p), p->throttle.trip, c * 1000, NULL, &w);
+
+	if (n < 0) fprintf(stderr, "heat: trip %d of the chip's zones not set to %d C\n", p->throttle.trip, c);
+	else if (w) fprintf(stderr, "heat: trip %d of %d of the chip's zones written: %d C\n", p->throttle.trip, w, c);
+	return n > 0;
+#else
+	(void)c;
 	return false;
 #endif
 }
@@ -2617,7 +2692,7 @@ void plat_charge_limit_set(int pct)
  * shot or a check can draw the screen; the host has no gauge. */
 bool plat_charge_read(ch_reading *r)
 {
-	FILE *f = fopen("/tmp/zyperos_fake_charge", "r");
+	FILE *f = fopen(plat_flag("/tmp/zyperos_fake_charge"), "r");
 	char line[64] = "";
 
 	if (f) {

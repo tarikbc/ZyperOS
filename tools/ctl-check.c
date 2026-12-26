@@ -10,9 +10,13 @@
  * its disc folder; a core named by its name or by what the Core row says; and
  * the socket itself in a folder in /tmp: closed to others, a command in and
  * an answer out, the port record read back, and a client that connects the
- * moment ctl.sock is there never refused.
+ * moment ctl.sock is there never refused; and px2-open itself (its path the
+ * argument) against a launcher that takes no connection, as the home dark on
+ * the charger does not: it gives up, and says busy once the socket's queue
+ * is full.
  */
 #include <errno.h>
+#include <fcntl.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdio.h>
@@ -22,6 +26,7 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "../src/ctl.h"
@@ -45,6 +50,8 @@ static void check_parse(void)
 
 	printf("  the command lines:\n");
 	CHECK(ctl_parse("status", &c, err, sizeof err) && c.verb == CTL_STATUS, "status");
+	CHECK(ctl_parse("menu-select\n", &c, err, sizeof err) && c.verb == CTL_MENU_SELECT, "menu-select");
+	CHECK(!ctl_parse("menu-select\tpath=/x", &c, err, sizeof err), "menu-select with a field is refused");
 	CHECK(ctl_parse("quit\n", &c, err, sizeof err) && c.verb == CTL_QUIT, "quit with its newline");
 	CHECK(ctl_parse("open\tpath=/mnt/SDCARD/Roms/NES/A b.nes\r\n", &c, err, sizeof err) &&
 	      c.verb == CTL_OPEN && !strcmp(c.path, "/mnt/SDCARD/Roms/NES/A b.nes") &&
@@ -379,7 +386,107 @@ static void check_never_refused(void)
 	rmdir(root);
 }
 
-int main(void)
+/* px2-open --status at a launcher that never accepts. Its own limit is 5 s and
+ * an answer's wait; a run still there after STUCK_S is ended and is -1. */
+#define STUCK_S 12
+
+typedef struct {
+	char  root[32], dir[64], out[80];
+	int   lfd;
+	pid_t pid;
+} deaf;
+
+static bool deaf_start(deaf *d, const char *tool, bool full)
+{
+	struct sockaddr_un sa = { .sun_family = AF_UNIX };
+	int fd, n = 0;
+
+	snprintf(d->root, sizeof d->root, "/tmp/ctl-deaf-XXXXXX");
+	d->pid = -1;
+	if (!mkdtemp(d->root)) return false;
+	snprintf(d->dir, sizeof d->dir, "%s/zyperos", d->root);
+	snprintf(d->out, sizeof d->out, "%s/said", d->root);
+	if ((d->lfd = ctl_listen(d->dir)) < 0) return false;
+	/* The queue filled: clients until one would have to wait */
+	snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s", d->dir, CTL_SOCK_NAME);
+	while (full && n < 64) {
+		if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) return false;
+		fcntl(fd, F_SETFD, FD_CLOEXEC);
+		fcntl(fd, F_SETFL, O_NONBLOCK);
+		if (connect(fd, (struct sockaddr *)&sa, sizeof sa) != 0) {
+			full = errno != EAGAIN;
+			close(fd);
+			break;
+		}
+		n++;   /* left open: it waits in the queue */
+	}
+	if (full) return false;
+	if ((d->pid = fork()) == 0) {
+		int o = open(d->out, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+
+		dup2(o, 1);
+		dup2(o, 2);
+		setenv("ZYPEROS_CTL_DIR", d->dir, 1);
+		execl(tool, "px2-open", "--status", (char *)NULL);
+		_exit(127);
+	}
+	return d->pid > 0;
+}
+
+static int deaf_end(deaf *d, time_t until, char *said, size_t n)
+{
+	struct timespec ts = { 0, 50 * 1000000L };
+	int st = 0, rc = -1;
+	FILE *f;
+
+	said[0] = '\0';
+	if (d->pid > 0) {
+		while (waitpid(d->pid, &st, WNOHANG) == 0) {
+			if (time(NULL) > until) {
+				kill(d->pid, SIGKILL);
+				waitpid(d->pid, &st, 0);
+				break;
+			}
+			nanosleep(&ts, NULL);
+		}
+		if (WIFEXITED(st)) rc = WEXITSTATUS(st);
+	}
+	if ((f = fopen(d->out, "r"))) {
+		said[fread(said, 1, n - 1, f)] = '\0';
+		fclose(f);
+	}
+	unlink(d->out);
+	if (d->lfd >= 0) ctl_shut(d->lfd, d->dir);
+	rmdir(d->dir);
+	rmdir(d->root);
+	return rc;
+}
+
+static void check_deaf(const char *tool)
+{
+	deaf quiet = { .lfd = -1 }, full = { .lfd = -1 };
+	time_t until = time(NULL) + STUCK_S;
+	char said[400];
+	int rc;
+
+	printf("  px2-open and a launcher that takes no connection:\n");
+	CHECK(deaf_start(&quiet, tool, false), "not started");
+#ifdef __linux__   /* elsewhere a full queue refuses, and nothing waits */
+	CHECK(deaf_start(&full, tool, true), "not started at a full queue");
+#endif
+	rc = deaf_end(&quiet, until, said, sizeof said);
+	CHECK(rc == 2 && strstr(said, "did not answer"), "no answer is 2, not %d: %s", rc, said);
+#ifdef __linux__
+	rc = deaf_end(&full, until, said, sizeof said);
+	CHECK(rc == 3 && strstr(said, "busy"), "a full queue is 3, not %d%s: %s", rc,
+	      rc < 0 ? " (it never gave up)" : "", said);
+#else
+	(void)full;
+	printf("    (the full queue: on Linux only)\n");
+#endif
+}
+
+int main(int argc, char **argv)
 {
 	printf("ctl-check:\n");
 	check_parse();
@@ -388,6 +495,7 @@ int main(void)
 	check_find();
 	check_socket();
 	check_never_refused();
+	if (argc > 1) check_deaf(argv[1]);
 	if (failures) {
 		printf("ctl-check: %d failed\n", failures);
 		return 1;

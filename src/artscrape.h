@@ -45,7 +45,7 @@
  */
 
 /* One index fetch per system, then one download per game that has no art. Art
- * that is already there is never replaced by a bulk run. With a ScreenScraper
+ * that is already there is never replaced. With a ScreenScraper
  * account, a game with existing art but no stored title gets a metadata-only
  * request. A game with both keeps the no-request skip.
  *
@@ -58,18 +58,17 @@
  * scraper no check can hand a fixture to.
  *
  * `only` is NULL for the ordinary run. Given a ROM's name without its
- * extension, the run is that one game and nothing else, fetched whether or not
- * it already has a cover. It never deletes: a download lands beside the old
- * cover and is renamed over it only once it has arrived whole, so a game
- * libretro has no art for - a translation, homebrew, a cover added by hand -
- * keeps the one it had. Replace used to delete first and fetch after, and lost
- * exactly those. */
+ * extension, the run is that one game and nothing else.
+ *
+ * No run replaces a cover, one game's or all's, nor one that comes while its
+ * own is on the way (mf_file_landed): a game's Cover and Video page does that,
+ * and keeps the one there was. */
 void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only);
 /* The second card for the next art_begin alone (src/dlcard2.h; NULL for
  * none): after `sys`'s consoles on the system card, the same consoles'
  * games on the second card, each cover and video in .media beside the game
  * on its card, its names under its own folder; a game the system card has
- * too left out. A replace (`only`) is the system card's game. Once the
+ * too left out. A run for one game (`only`) is the system card's. Once the
  * card's `there` says no, its part of the run ends: what was on its way for
  * it is dropped and nothing more is written there. */
 void art_card2(const dl_card2 *c);
@@ -139,8 +138,8 @@ void art_status(art_progress *out);
 
 /* Which systems get covers (MENU > Scraper's Systems): NULL, the default,
  * is every one. A system with covers off gets no cover pass and no names;
- * its videos, if it wants them, still come (ss_run_videos). A replace (one
- * game, art_begin's `only`) wants its cover whatever the rule says. */
+ * its videos, if it wants them, still come (ss_run_videos). A run for
+ * one game (art_begin's `only`) wants its cover whatever the rule says. */
 void art_covers_rule(bool (*on)(const char *folder));
 /* Whether the details part asks names (and years, synopses) for covered
  * games with none: MENU > Scraper > Settings > Names and Details, on unless
@@ -162,16 +161,22 @@ int art_count_missing(const systems_cfg *sys, const char *roms_dir);
 /* EmulationStation's cover and video for a game in Roms/<folder>, `dir`
  * that folder's path (src/esmedia.h): a game with one counts as having a
  * cover, or a video, in the count above and in every pass of a run, so Box
- * Art fetches only for games with neither. A replace (one game, by Cover
- * and Video) fetches whatever the game has. Set once by the launcher;
- * unset, a game has only its own. */
+ * Art fetches only for games with neither. The game's Cover and Video page
+ * fetches whatever the game has. Set once by the launcher; unset, a game has
+ * only its own. */
 void art_es_media(bool (*cover)(const char *dir, const char *file, const char *stem),
                   bool (*video)(const char *dir, const char *file, const char *stem));
 
-/* Whether there is a cover at `path`: a file that starts as a PNG or a JPEG
- * does, not merely one that is there. For the runs here and SteamGridDB's
- * (src/sgdbrun.c). */
+/* Whether what was fetched to `path` is a cover: a file that starts as a PNG or
+ * a JPEG does. For the runs here and SteamGridDB's (src/sgdbrun.c). */
 bool art_is_cover(const char *path);
+
+/* Whether the shelf has a cover for the game now, its own
+ * (<dir>/.media/<stem>.png, mf_file_there) or EmulationStation's: `dir` is
+ * Roms/<folder>, `file` the game in it. Asked of the card each time, so the
+ * card says what a name in capitals is, and no list that was read before.
+ * What has one is not missing, and no run fetches one for it. */
+bool art_has_cover(const char *dir, const char *file, const char *stem);
 
 /* How the request that just finished went, for a log line: "HTTP 404,
  * 312 ms", or "no answer (curl 28), 60004 ms" when it never reached a server.
@@ -231,10 +236,10 @@ const char *art_collection(const char *folder, int n);
  * Art run is going: it reads the folder into the same list a run uses. */
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx);
-/* The same for a second card's folder (src/dlcard2.h): a game also in
- * `twin`, the system card's folder for its system, is that card's copy's
- * and not this folder's (NULL or "": none is) */
-int art_missing_apart(const char *dir, const char *exts, const char *twin,
+/* The same for one of a system's folders on either card, less the games that
+ * are another folder's on the shelf (src/dlcard2.h; NULL: none is) */
+struct dl_apart;
+int art_missing_apart(const char *dir, const char *exts, const struct dl_apart *apart,
                       void (*fn)(const char *stem, void *ctx), void *ctx);
 
 /* Whether a run looks for a shelf's missing covers at all: libretro has a

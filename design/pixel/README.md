@@ -32,6 +32,7 @@ Zyper's own, from `design/tools/zyperdef.py`, so the things beside him match him
 | `toys/` | the pack's toys and marks: bone, ball, frisbee, lock... | the Board's pack page |
 | `stations/` | the marks of the Control Room's eleven stations, one color with a shaded tone, their outline drawn in the file | the Board's `station()` |
 | `things/` | colored things: a laptop, the five steps of a Board item | `design/tools/board-art.py` scenes |
+| `pad/` | the Player 2 page's controller: the d-pad, its held arms and their light, B and A, SELECT and START, the wells, the bar's switch and dot, in two sets (beard, ink). Written by `design/tools/genpad.py`, never by hand | the play page's canvas, from `res/web/play/art.js` |
 
 Zyper himself is not here. His head is a shape that the launcher poses (the
 tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, and
@@ -48,6 +49,11 @@ tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, 
 - **The site, the blog and the README**: `design/tools/export.py` draws every
   sprite at 1x, 2x and 3x into `design/export/web/` (the five steps of an
   item are `things/step-*.png` there).
+- **zyperos.com's Player 2 demo**: `design/tools/genfetch.py` writes the art of its
+  game, Fetch, as palette indices (`site/player-two-art.js`): `toys/` in this
+  palette's colors, Zyper from `src/zyperbody.c`, his friend Shurastey from
+  `design/tools/shurasteydef.py` (a golden retriever's definition, as
+  `zyperdef.py` is Zyper's, with his Fusca), and a meadow drawn by the tool. `--check` fails when it is stale.
 - **The launcher**: `design/tools/pixelart.py c NAMES...` writes a C header of the
   sprites and the palette, `PIXEL_<FOLDER>_<NAME>` with its `_W` and `_H`:
 

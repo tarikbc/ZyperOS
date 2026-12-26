@@ -1,0 +1,81 @@
+{
+  "key": "ALLGAMES",
+  "name": "All Games",
+  "description": "In a crate of games the disc turns half a turn while the tall cartridge comes up, falls back and settles",
+  "cell": 256,
+  "cols": 6,
+  "rows": 1,
+  "unique": 6,
+  "duration_ms": 1700,
+  "kind": "system",
+  "static": false,
+  "expected_poses": 6,
+  "pixel": true,
+  "grid": 256,
+  "motion_bounds": [
+    48,
+    52,
+    182,
+    92
+  ],
+  "frames": [
+    {
+      "tile": 0,
+      "ms": 1300
+    },
+    {
+      "tile": 1,
+      "ms": 70
+    },
+    {
+      "tile": 2,
+      "ms": 80
+    },
+    {
+      "tile": 3,
+      "ms": 100
+    },
+    {
+      "tile": 4,
+      "ms": 70
+    },
+    {
+      "tile": 5,
+      "ms": 80
+    }
+  ],
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 1572864,
+  "inputs": [
+    "pixel/ALLGAMES/palette.txt",
+    "pixel/ALLGAMES/case.txt",
+    "pixel/ALLGAMES/scene.json",
+    "pixel/ALLGAMES/poses/a.txt",
+    "pixel/ALLGAMES/poses/b.txt",
+    "pixel/ALLGAMES/poses/c.txt",
+    "pixel/ALLGAMES/poses/land.txt",
+    "pixel/ALLGAMES/poses/rest.txt",
+    "pixel/ALLGAMES/poses/top.txt"
+  ],
+  "renderers": [
+    "../../tools/systemart-pixel.py"
+  ],
+  "input_sha256": {
+    "pixel/ALLGAMES/palette.txt": "241ae7161352982f467b5818e88afb112a71dc0e4d559b0b93e3e45d03cd746c",
+    "pixel/ALLGAMES/case.txt": "a01cdf7e84bc9b0c821abf82b74602492f0e30d7f23a8689a3668aaef3ea7b47",
+    "pixel/ALLGAMES/scene.json": "d56be2b7d3a52f1f7f16784fe968dd41634eab192fe60d6c7c6642f89937fa6c",
+    "pixel/ALLGAMES/poses/a.txt": "c413b023b543740ba05871e27a5a7cd0a2a570376f9dfea1c1ec15eeabe6525a",
+    "pixel/ALLGAMES/poses/b.txt": "dec7c69c63ad58b29ced0bb23bac1e7d1817213d6647f03b68fd3d6f77cafc25",
+    "pixel/ALLGAMES/poses/c.txt": "6ace1688f683f489b39746d14bb5efa84de6e4b5b1cc2f909a826083d29255f8",
+    "pixel/ALLGAMES/poses/land.txt": "89e1ea4b653364ab1e27cbb6c4f5a5e296a813dabfcc7910a3887ded6f6868a1",
+    "pixel/ALLGAMES/poses/rest.txt": "7be3f21b990e1425f574e1479a2a9e765738bdd4ae4eb71bc6e89a7ee9b506ba",
+    "pixel/ALLGAMES/poses/top.txt": "747416a5c9151ff1527e8fc817a86ca0d93d8bd5568ca739899d03c942e72ac6"
+  },
+  "renderer_sha256": {
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
+  },
+  "atlas": "ALLGAMES.png",
+  "still": "ALLGAMES-still.png",
+  "atlas_sha256": "31b41157c1da7fe5c210d0e6c339090e2622aa4b49ea855228d9b0261022ba90",
+  "still_sha256": "5a9d79462ce44140efc69dc9a910c139c5d7f628bfb61b5174bfb2bb1fa1ac9d"
+}

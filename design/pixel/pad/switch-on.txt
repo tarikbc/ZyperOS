@@ -1,0 +1,12 @@
+...LLLLLLLLLLLLLLLL...
+..LlllllllllllWWWwlL..
+.LllllllllllWWwwwwWwL.
+LlllllllllllWwwwwwgglL
+LllllllllllWwwwwwwwgwL
+LllllllllllWwwwwwwwggL
+LllllllllllWwwwwwwwggL
+LllllllllllwwwwwwwwggL
+LlllllllllllWgwwwwgglL
+.LllllllllllwgggggggL.
+..LlllllllllllwggglL..
+...LLLLLLLLLLLLLLLL...

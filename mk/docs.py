@@ -2,13 +2,24 @@
 """The developer docs, zyperos.com/docs/: the pages docs/nav.txt lists, made
 from the Markdown files it names, with python3's standard library alone.
 
-    python3 mk/docs.py --out OUT [--live]    the pages into OUT/docs/
+    python3 mk/docs.py --out OUT             the pages into OUT/docs/
     python3 mk/docs.py --check               what `make check-docs` holds
 
 mk/site.sh runs it before the shared header is put in (mk/site_header.py),
-so a page here has the site's own header. Until the docs are announced a
-page opens by its address alone: it is in no menu, sitemap or llms.txt, and a
-page built without --live asks search engines not to list it.
+so a page here has the site's own header, with its Developers entry as the
+current one, and after mk/blog.py, whose sitemap.xml it adds its pages to. A
+book that docs/nav.txt calls unannounced is built and opens by its address,
+but its pages ask search engines not to list them (noindex) and stay out of
+the sitemap: pages for something no release has yet.
+
+Each page is text too, at its address with .md at its end: the file, or the
+part of it, with whole addresses for its links. The site's llms.txt gets a
+line for every announced page, from docs/nav.txt and the page's own title and
+lead, so a page is never missing there.
+
+Each page is built in every language of the site too, /<language>/docs/...,
+from the tables of site/i18n/docs/ (mk/site_docs_i18n.py): a text with a
+translation is put in its place, and one with none shows in English.
 
 One text, one place. A page is a Markdown file of the repository, the same
 file GitHub shows: its first heading is its title and its first paragraph
@@ -17,8 +28,16 @@ page's facts row is there too, so a Markdown file carries nothing GitHub
 would show as clutter. A link between pages is written as a link between
 the files, and becomes the page's address here.
 
-What Markdown is read: headings, paragraphs, lists of one level, tables,
-fenced code with a language and an optional title="...", pictures, notes
+A long file can be several pages. docs/nav.txt names it once for each, with
+the headings a page begins at (`from`), and the file stays whole: a link to a
+part of it leads to the page that has the part, and a heading no page names
+stays on the page of the heading before it. A page that begins at one heading
+is that part: the heading's text becomes the page's, its first paragraph the
+lead, and the headings under it move up one level.
+
+What Markdown is read: headings, paragraphs, lists (an item can have
+paragraphs and a list of its own), tables, fenced code with a language and an
+optional title="...", commands written four spaces in, pictures, notes
 (a quote that starts with [!NOTE], [!IMPORTANT] or [!WARNING], as GitHub
 has them), and HTML as it is. A button's name in bold (**A**, **MENU**) is
 drawn as the launcher draws a key. Three comments mean something here and
@@ -31,17 +50,24 @@ The look is site/docs.css. Its colors are the site's, value for value:
 blog.css does not have, not design/tools/designdef.py's.
 """
 import argparse
+import datetime
 import hashlib
 import html
 import json
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
+import textwrap
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'mk'))
+import site_share  # noqa: E402 (which share picture each page has)
+import site_docs_i18n as i18n  # noqa: E402 (beside this file; each page in each language)
 SITE = 'https://zyperos.com'
 SOURCE = 'https://github.com/tarikbc/ZyperOS/blob/main/'
 NAV = ROOT / 'docs/nav.txt'
@@ -64,7 +90,9 @@ class Fault(Exception):
 
 def read_nav():
     """docs/nav.txt as books of groups of pages. A page is a dict: slug, kind,
-    file (a path in the repository), facts, and its book's id."""
+    file (a path in the repository), facts, its book's id, and its key: the
+    file, or for a file of several pages the file and the slug. title, lead and
+    from are there when docs/nav.txt says them."""
     books, book, group, page = [], None, None, None
     home = None
     OUTSIDE.clear()
@@ -79,8 +107,8 @@ def read_nav():
         if word == 'home' and len(rest) == 1:
             home = {'slug': '', 'kind': 'home', 'file': rest[0], 'facts': [], 'book': None}
             page = home
-        elif word == 'book' and len(rest) == 3:
-            book = {'id': rest[0], 'tab': rest[1], 'title': rest[2], 'groups': []}
+        elif word == 'book' and (len(rest) == 3 or rest[3:] == ['unannounced']):
+            book = {'id': rest[0], 'tab': rest[1], 'title': rest[2], 'groups': [], 'announced': len(rest) == 3}
             books.append(book)
         elif word == 'group' and len(rest) == 1 and book:
             group = (rest[0], [])
@@ -88,8 +116,12 @@ def read_nav():
         elif word == 'page' and len(rest) == 3 and group:
             if rest[1] not in KINDS:
                 raise Fault(f'docs/nav.txt:{n}: "{rest[1]}" is no kind of page: ' + ', '.join(k for k in KINDS if k != 'home'))
-            page = {'slug': rest[0], 'kind': rest[1], 'file': rest[2], 'facts': [], 'book': book['id']}
+            page = {'slug': rest[0], 'kind': rest[1], 'file': rest[2], 'facts': [], 'book': book['id'], 'from': []}
             group[1].append(page)
+        elif word in ('title', 'lead') and len(rest) == 1 and page is not None and page is not home and word not in page:
+            page[word] = rest[0]
+        elif word == 'from' and len(rest) == 1 and page is not None and page is not home:
+            page['from'].append(rest[0])
         elif word == 'outside' and rest:
             OUTSIDE.update(rest)
         elif word == 'fact' and page is not None and '=' in line:
@@ -99,6 +131,10 @@ def read_nav():
             raise Fault(f'docs/nav.txt:{n}: not a line of this file: {line}')
     if not home:
         raise Fault('docs/nav.txt: no "home FILE" line')
+    entries = [home] + pages_of(books)
+    files = [e['file'] for e in entries]
+    for e in entries:
+        e['key'] = e['file'] if files.count(e['file']) == 1 else f'{e["file"]} ({e["slug"]})'
     return home, books
 
 
@@ -195,19 +231,89 @@ def slug(text):
     return re.sub(r'[^\w\- ]', '', text).replace(' ', '-')
 
 
+def headings(text):
+    """A Markdown text's headings, those in fenced code left out: (where its
+    line begins, where it ends, its level, its words)"""
+    out, at, fenced = [], 0, False
+    for line in text.splitlines(keepends=True):
+        if line.startswith('```'):
+            fenced = not fenced
+        m = None if fenced else re.match(r'^(#{2,4}) (.+)$', line.rstrip('\n'))
+        if m:
+            out.append((at, at + len(line), len(m.group(1)), m.group(2).strip()))
+        at += len(line)
+    return out
+
+
+def anchor(heading):
+    return slug(re.sub(r'[`*]', '', heading))
+
+
+def split(file, entries):
+    """A file of several pages, cut at the headings docs/nav.txt says each
+    begins at. Each entry gets its `text`, a Markdown page of its own, and its
+    `top`, the anchor of the one heading that became the page. Returns
+    {anchor: the entry whose page has it}."""
+    path = ROOT / file
+    if not path.is_file():
+        raise Fault(f'docs/nav.txt names {file}, and there is no such file')
+    source = path.read_text(encoding='utf-8')
+    m = re.match(r'# (.+)\n', source)
+    if not m:
+        raise Fault(f'{file}: its first line is not its title ("# Title")')
+    parts = [h for h in headings(source) if h[2] == 2]
+    names = [h[3] for h in parts]
+    begins = {}
+    for e in entries:
+        for name in e['from']:
+            if names.count(name) != 1:
+                raise Fault(f'docs/nav.txt: {file} has no one heading "{name}" for the page {e["slug"]} to begin at')
+            if name in begins:
+                raise Fault(f'docs/nav.txt: two pages begin at "{name}" of {file}')
+            begins[name] = e
+    whole = [e for e in entries if not e['from'] or e is entries[0]]
+    if len(whole) != 1:
+        raise Fault(f'docs/nav.txt: {file} is several pages, so each after the first says where it begins (from "Heading")')
+    here, cuts = entries[0], [(entries[0], None, source[m.end():parts[0][0]] if parts else source[m.end():])]
+    for k, (at, _, _, name) in enumerate(parts):
+        here = begins.get(name, here)
+        cuts.append((here, name, source[at:parts[k + 1][0] if k + 1 < len(parts) else len(source)]))
+    held = {}
+    for e in entries:
+        mine = [(name, text) for owner, name, text in cuts if owner is e]
+        for _, text in mine:
+            for h in headings(text):
+                held[anchor(h[3])] = e
+        first = e is entries[0]
+        title = e.get('title') or (m.group(1).strip() if first else None)
+        if not title:
+            raise Fault(f'docs/nav.txt: the page {e["slug"]} of {file} has no title')
+        if not first and len(e['from']) == 1:
+            # the part is the page: its heading goes, the ones under it go up
+            name, text = mine[0]
+            e['top'] = anchor(name)
+            for at, _, level, _ in reversed(headings(text)):
+                text = text[:at] + text[at + 1:] if level > 2 else text
+            mine[0] = (name, text.split('\n', 1)[1])
+        body = ''.join(text for _, text in mine).strip('\n')
+        e['text'] = f'# {title}\n\n' + (e['lead'] + '\n\n' if 'lead' in e else '') + body + '\n'
+    return held
+
+
 class Page:
-    """One Markdown file as a page: its title, its lead, its body as HTML,
+    """One Markdown file as a page, or a part of one: its title, its lead, its body as HTML,
     its h2 headings, and what it links to and names (for --check)."""
 
-    def __init__(self, entry, by_file):
+    def __init__(self, entry, by_file, parts):
         self.entry = entry
         self.file = entry['file']
-        self.by_file = by_file
+        self.by_file, self.parts = by_file, parts
+        self.top = entry.get('top')
         self.links, self.named = [], []
         path = ROOT / self.file
         if not path.is_file():
             raise Fault(f'docs/nav.txt names {self.file}, and there is no such file')
-        self.source = path.read_text(encoding='utf-8')
+        self.source = entry.get('text') or path.read_text(encoding='utf-8')
         text = re.sub(r'\A(\s*<!--.*?-->\s*)+', '', self.source, flags=re.S)
         m = re.match(r'# (.+)\n', text)
         if not m:
@@ -215,7 +321,9 @@ class Page:
         self.title = m.group(1).strip()
         rest = text[m.end():].lstrip('\n')
         first, _, more = rest.partition('\n\n')
-        if entry['kind'] != 'home' and not first.startswith(('#', '|', '```', '<', '-', '>')):
+        if 'lead' in entry and 'text' not in entry:
+            self.lead_md = entry['lead']
+        elif entry['kind'] != 'home' and not first.startswith(('#', '|', '```', '<', '-', '>')):
             self.lead_md, rest = ' '.join(first.split('\n')), more
         else:
             self.lead_md = ''
@@ -225,9 +333,10 @@ class Page:
 
     # a link as written between files, as the site has it
     def href(self, target):
-        if re.match(r'(https?:|mailto:|#|/)', target):
+        if re.match(r'(https?:|mailto:|/)', target) or target.startswith('#') and self.file not in self.parts:
             return target
         path, _, frag = target.partition('#')
+        path = path or Path(self.file).name
         here = (ROOT / self.file).parent
         full = (here / path).resolve()
         try:
@@ -236,8 +345,27 @@ class Page:
             raise Fault(f'{self.file}: the link {target} leaves the repository')
         self.links.append((rel, frag))
         if rel in self.by_file:
-            return address(self.by_file[rel]) + (f'#{frag}' if frag else '')
+            return address(self.parts.get(rel, {}).get(frag, self.by_file[rel])) + (f'#{frag}' if frag else '')
         return SOURCE + rel + (f'#{frag}' if frag else '')
+
+    def text(self):
+        """The page's own text, for its .md address: the file's, with whole
+        addresses for links. A link between files leads nowhere from there,
+        and a link to a page leads to that page's text."""
+        def whole(target):
+            got = self.href(target)
+            if got.startswith('/docs/'):
+                page, mark, frag = got.partition('#')
+                got = page.rstrip('/') + '.md' + mark + frag
+            return SITE + got if got.startswith('/') else got
+
+        def link(m):
+            if m.group(1):
+                return f'{m.group(1)}({whole(m.group(2))})'
+            if m.group(3):
+                return m.group(3) + esc(whole(html.unescape(m.group(4)))) + '"'
+            return m.group(0)
+        return re.sub(r'^```.*?^```|(\[(?:[^\]`]|`[^`]*`)+\])\(([^)\s]+)\)|`[^`]+`|(<a [^>]*?href=")([^"]+)"', link, self.source, flags=re.S | re.M)
 
     def inline(self, text):
         held = []
@@ -246,27 +374,38 @@ class Page:
             held.append(f'<a href="{esc(self.href(m.group(2)))}">{self.inline(m.group(1))}</a>')
             return f'\x00{len(held) - 1}\x00'
         text = re.sub(r'\[((?:[^\]`]|`[^`]*`)+)\]\(([^)\s]+)\)', link, text)
-        out = []
-        for part in re.split(r'(`[^`]+`)', text):
-            if len(part) > 2 and part.startswith('`') and part.endswith('`'):
-                self.named.append(part[1:-1])
-                keep = ' class="nb"' if len(part) <= 30 else ''
-                out.append(f'<code{keep}>{esc(part[1:-1])}</code>')
-                continue
-            s = esc(part, quote=False)
-            s = re.sub(r'&lt;(/?kbd)&gt;', r'<\1>', s)
 
-            def bold(m):
-                word = m.group(1)
-                if word in ROUND:
-                    return f'<kbd class="key round">{word}</kbd>'
-                if word in PILL:
-                    return f'<kbd class="key">{word}</kbd>'
-                return f'<strong>{word}</strong>'
-            s = re.sub(r'\*\*([^*]+)\*\*', bold, s)
-            s = re.sub(r'(?<![\w*])\*([^*\s][^*]*)\*(?!\w)', r'<em>\1</em>', s)
-            out.append(s)
-        return re.sub(r'\x00(\d+)\x00', lambda m: held[int(m.group(1))], ''.join(out))
+        # code is held as a link is, so that bold words around it are found
+        # in the whole line (a line cut at its code had no bold across it)
+        def code(m):
+            self.named.append(m.group(1))
+            keep = ' class="nb"' if len(m.group(0)) <= 30 else ''
+            held.append(f'<code{keep}>{esc(m.group(1))}</code>')
+            return f'\x00{len(held) - 1}\x00'
+        text = re.sub(r'`([^`]+)`', code, text)
+        s = esc(text, quote=False)
+        s = re.sub(r'&lt;(/?kbd)&gt;', r'<\1>', s)
+
+        def bold(m):
+            word = m.group(1)
+            if word in ROUND:
+                return f'<kbd class="key round">{word}</kbd>'
+            if word in PILL:
+                return f'<kbd class="key">{word}</kbd>'
+            return f'<strong>{word}</strong>'
+        s = re.sub(r'\*\*([^*]+)\*\*', bold, s)
+        s = re.sub(r'(?<![\w*])\*([^*\s][^*]*)\*(?!\w)', r'<em>\1</em>', s)
+        return re.sub(r'\x00(\d+)\x00', lambda m: held[int(m.group(1))], s)
+
+    def item(self, lines):
+        """A list item: its words, and after them what else it has, a list or
+        more paragraphs"""
+        cut = next((k for k, x in enumerate(lines) if k and (not x or re.match(r'\s+([-*]|\d+\.) ', x))), len(lines))
+        words = self.inline(' '.join(x.strip() for x in lines[:cut]))
+        rest = textwrap.dedent('\n'.join(lines[cut:])).strip('\n')
+        # in a paragraph beside other blocks: one text to a translator, not
+        # the loose runs between its codes
+        return f'<p>{words}</p>\n{self.blocks(rest)}' if rest else words
 
     def blocks(self, src):
         lines = src.split('\n')
@@ -352,12 +491,21 @@ class Page:
                     if m:
                         items.append([m.group(2)])
                     elif lines[i].startswith('  ') and lines[i].strip() and items:
-                        items[-1].append(lines[i].strip())
+                        items[-1].append(lines[i])
+                    elif not lines[i].strip() and i + 1 < len(lines) and re.match(r'  +\S', lines[i + 1]):
+                        items[-1].append('')
                     else:
                         break
                     i += 1
                 tag = 'ol' if ordered else 'ul'
-                out.append(f'<{tag}>' + ''.join('<li>' + self.inline(' '.join(it)) + '</li>' for it in items) + f'</{tag}>')
+                out.append(f'<{tag}>' + ''.join('<li>' + self.item(it) + '</li>' for it in items) + f'</{tag}>')
+                continue
+            if line.startswith('    ') and not para:
+                j = i
+                while j < len(lines) and (lines[j].startswith('    ') or not lines[j].strip()):
+                    j += 1
+                out.append(code_block('sh', None, '\n'.join(x[4:] for x in lines[i:j]).rstrip('\n')))
+                i = j
                 continue
             m = re.match(r'^!\[([^\]]*)\]\((\S+)(?: "([^"]*)")?\)$', line)
             if m:
@@ -370,7 +518,7 @@ class Page:
                 out.append(fig + (f'<figcaption>{self.inline(cap)}</figcaption>' if cap else '') + '</figure>')
                 i += 1
                 continue
-            if line.startswith('<') and not line.startswith('<!--'):
+            if line.startswith('<') and not line.startswith('<!--') and not para:
                 flush()
                 block = []
                 while i < len(lines) and lines[i].strip():
@@ -428,10 +576,10 @@ def checks_table(page):
         raise Fault('docs/building.md: the table of the checks has no row')
     page.checks = rows
     out = ['<p class="filter"><input type="search" placeholder="Filter the checks" aria-label="Filter the checks" data-filter>'
-           f'<span data-filter-count>{len(rows)} checks</span></p>',
-           '<div class="table-wrap checks"><table><thead><tr><th>Check</th><th>What it holds</th></tr></thead><tbody data-filter-rows>']
+           f'<span data-filter-count translate="no">{len(rows)} checks</span></p>',
+           '<div class="table-wrap checks"><table><thead><tr><th>Check</th><th>What it holds</th></tr></thead><tbody data-filter-rows translate="no">']
     plain = Page.__new__(Page)
-    plain.file, plain.by_file, plain.links, plain.named = 'docs/building.md', page.by_file, [], []
+    plain.file, plain.by_file, plain.parts, plain.links, plain.named = 'docs/building.md', page.by_file, page.parts, [], []
     for name, what in rows:
         out.append(f'<tr id="{name}"><th scope="row"><code>{esc(name)}</code></th><td>{plain.inline(what)}</td></tr>')
     return '\n'.join(out) + '</tbody></table></div>'
@@ -440,6 +588,7 @@ def checks_table(page):
 # --------------------------------------------------------------------- layout
 
 DESC_MAX = 155  # as mk/blog.py holds every page of the site to
+HOME_DESC = 'The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.'
 
 
 def describe(lead):
@@ -459,9 +608,11 @@ def describe(lead):
 
 
 def head(page, title, lead, live, assets):
+    """live: the page may be listed by search engines"""
     url = SITE + address(page.entry)
     robots = '' if live else '<meta name="robots" content="noindex">\n'
-    desc = describe(re.sub(r'<[^>]+>', '', lead)) or 'The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.'
+    share = site_share.page_row(address(page.entry))
+    desc = describe(re.sub(r'<[^>]+>', '', lead)) or HOME_DESC
     ld = {"@context": "https://schema.org", "@type": "TechArticle", "headline": title, "description": desc,
           "url": url, "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "ZyperOS", "url": SITE + "/"}}
     return f'''<!doctype html>
@@ -473,15 +624,17 @@ def head(page, title, lead, live, assets):
 <title>{esc(title)} | ZyperOS Docs</title>
 <meta name="description" content="{esc(desc)}">
 {robots}<link rel="canonical" href="{url}">
+{i18n.alternates(i18n.table_name(page.entry), address(page.entry))}
 <link rel="alternate" type="text/markdown" href="{SITE}{text_copy(page.entry)}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="ZyperOS">
-<meta property="og:image" content="{SITE}/og/en/home.jpg">
+<meta property="og:image" content="{SITE}/og/en/{share.name if share else "home"}.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(site_share.plain(share.headline) if share else "ZyperOS")}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e6e4da" media="(prefers-color-scheme: light)">
@@ -499,7 +652,7 @@ def head(page, title, lead, live, assets):
 </head>
 <body>
 <a class="skip" href="#content">Skip to the page</a>
-<!-- site-header active="" current="page" -->
+<!-- site-header active="Developers" current="{'page' if page.entry['kind'] == 'home' else 'true'}" -->
 '''
 
 
@@ -521,13 +674,13 @@ def docs_bar(books, current, first):
 def side_nav(book, built, current):
     out = [f'<nav class="side" aria-label="{esc(book["title"])}" data-nav><p class="side-book">{esc(book["title"])}</p>']
     for group, pages in book['groups']:
-        rows = [p for p in pages if p['file'] in built]
+        rows = [p for p in pages if p['key'] in built]
         if not rows:
             continue
         out.append(f'<p class="side-group">{esc(group)}</p><ul>')
         for p in rows:
             cur = ' aria-current="page"' if p is current else ''
-            out.append(f'<li><a href="{address(p)}"{cur}>{esc(built[p["file"]].title)}</a></li>')
+            out.append(f'<li><a href="{address(p)}"{cur}>{esc(built[p["key"]].title)}</a></li>')
         out.append('</ul>')
     return '\n'.join(out) + '</nav>'
 
@@ -550,8 +703,8 @@ FOOT = ('<footer class="foot"><div class="foot-in"><p>Every page here is a file 
 
 def render(page, books, built, order, live, assets):
     e = page.entry
-    first = {b['id']: address(next(p for p in pages_of([b]) if p['file'] in built))
-             for b in books if any(p['file'] in built for p in pages_of([b]))}
+    first = {b['id']: address(next(p for p in pages_of([b]) if p['key'] in built))
+             for b in books if any(p['key'] in built for p in pages_of([b]))}
     top = head(page, page.title, page.lead, live, assets) + docs_bar(books, e['book'], first)
     if e['kind'] == 'home':
         return top + f'<div id="content"><main class="home">\n{page.body}\n</main></div>\n' + FOOT + SEARCH + '</body>\n</html>\n'
@@ -566,9 +719,9 @@ def render(page, books, built, order, live, assets):
     k = order.index(e)
     prev = order[k - 1] if k > 0 and order[k - 1]['book'] == e['book'] else None
     nxt = order[k + 1] if k + 1 < len(order) and order[k + 1]['book'] == e['book'] else None
-    a = (f'<a class="legend-prev" href="{address(prev)}" rel="prev" data-prev><kbd class="key round">&larr;</kbd><span><small>Previous</small>{esc(built[prev["file"]].title)}</span></a>'
+    a = (f'<a class="legend-prev" href="{address(prev)}" rel="prev" data-prev><kbd class="key round">&larr;</kbd><span><small>Previous</small>{esc(built[prev["key"]].title)}</span></a>'
          if prev else '<span></span>')
-    b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small>{esc(built[nxt["file"]].title)}</span><kbd class="key round">&rarr;</kbd></a>'
+    b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small>{esc(built[nxt["key"]].title)}</span><kbd class="key round">&rarr;</kbd></a>'
          if nxt else '<span></span>')
     lead = f'<p class="lead">{page.lead}</p>' if page.lead else ''
     twin = text_copy(e)
@@ -580,7 +733,7 @@ def render(page, books, built, order, live, assets):
 <nav class="crumbs" aria-label="Where you are"><ol>{crumbs}</ol></nav>
 <header class="page-head">
 <p class="kinds"><span class="chip kind">{KINDS[e["kind"]]}</span></p>
-<h1>{esc(page.title).replace('-', NBHY)}</h1>
+<h1{f' id="{page.top}"' if page.top else ''}>{esc(page.title).replace('-', NBHY)}</h1>
 {lead}
 {facts}
 </header>
@@ -588,7 +741,7 @@ def render(page, books, built, order, live, assets):
 <div class="prose">
 {page.body}
 </div>
-<p class="page-source"><span>This page is <code>{esc(page.file)}</code></span><a href="{SOURCE}{esc(page.file)}">Change this page</a><a href="{twin}">Read it as text</a></p>
+<p class="page-source"><span><span>This page is</span> <code>{esc(page.file)}</code></span><a href="{SOURCE}{esc(page.file)}{f'#{page.top}' if page.top else ''}">Change this page</a><a href="{twin}">Read it as text</a></p>
 <nav class="legend" aria-label="Pages">{a}{b}</nav>
 </article>
 </main>
@@ -602,12 +755,14 @@ def text_of(htm):
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', htm))).strip()
 
 
-def search_entries(page, book_title):
+def search_entries(page, book_title, kind=None, base=''):
+    """kind and base: a language's word for the page's kind, and the folder
+    its pages are under"""
     body = re.sub(r'<div class="code[^"]*">.*?</pre></div>', ' ', page.body, flags=re.S)
     body = re.sub(r'<div class="(cardstrip|table-wrap checks)".*?</div>\n?</div>', ' ', body, flags=re.S)
     body = re.sub(r'<p class="(step-time|where|filter)">.*?</p>', ' ', body, flags=re.S)
     cut = re.split(r'<h2[^>]*id="([^"]+)"[^>]*>(.*?)</h2>', body, flags=re.S)
-    kind, url = KINDS[page.entry['kind']], address(page.entry)
+    kind, url = kind or KINDS[page.entry['kind']], base + address(page.entry)
     out = [{'k': kind, 't': page.title, 'p': book_title, 'u': url, 'x': (text_of(page.lead) + ' ' + text_of(cut[0]))[:400], 'w': 3}]
     for k in range(1, len(cut), 3):
         out.append({'k': kind, 't': text_of(cut[k + 1]), 'p': page.title, 'u': f'{url}#{cut[k]}', 'x': text_of(cut[k + 2])[:400], 'w': 2})
@@ -621,39 +776,118 @@ def load():
     entries = [home] + pages_of(books)
     by_file = {}
     for e in entries:
-        if e['file'] in by_file:
-            raise Fault(f'docs/nav.txt names {e["file"]} two times')
-        by_file[e['file']] = e
-    built = {e['file']: Page(e, by_file) for e in entries}
+        by_file.setdefault(e['file'], []).append(e)
+    parts = {file: split(file, own) for file, own in by_file.items() if len(own) > 1}
+    for e in entries:
+        if e.get('from') and e['file'] not in parts:
+            raise Fault(f'docs/nav.txt: {e["file"]} is one page, so it has no "from" line')
+        if 'title' in e and e['file'] not in parts:
+            raise Fault(f'docs/nav.txt: {e["file"]} is one page, so its title is its first heading, not a "title" line')
+    first = {file: own[0] for file, own in by_file.items()}
+    built = {e['key']: Page(e, first, parts) for e in entries}
     return home, books, built
 
 
-def build(out, live):
+def announced(entry, books):
+    """Whether a page may be listed: the first page, and a page of a book
+    that docs/nav.txt does not call unannounced"""
+    return entry['kind'] == 'home' or next(b for b in books if b['id'] == entry['book'])['announced']
+
+
+def day_of(file):
+    """The day a page's file last changed, as git has it, for the sitemap;
+    today for a file git does not know yet or a clone with no history"""
+    got = subprocess.run(['git', '-C', str(ROOT), 'log', '-1', '--format=%cs', '--', file], capture_output=True, text=True)
+    return got.stdout.strip() if got.returncode == 0 and got.stdout.strip() else datetime.date.today().isoformat()
+
+
+def into_sitemap(out, pages):
+    """The announced pages as lines of the site's sitemap, which mk/blog.py
+    wrote before; a build of the docs alone has none, and gets none"""
+    sitemap = out / 'sitemap.xml'
+    if not sitemap.is_file():
+        return
+    text = sitemap.read_text(encoding='utf-8')
+    lines = ''.join(f'  <url><loc>{SITE}{i18n.address(L, address(e))}</loc><lastmod>{day_of(e["file"])}</lastmod></url>\n'
+                    for e in pages for L in i18n.site().LANGS if i18n.written(i18n.table_name(e), L))
+    if text.count('</urlset>') != 1:
+        raise Fault('sitemap.xml has no one </urlset> to put the docs\' pages before')
+    sitemap.write_text(text.replace('</urlset>', lines + '</urlset>'), encoding='utf-8')
+
+
+def into_llms(out, pages, books):
+    """The announced pages at the end of the site's llms.txt, after what
+    mk/blog.py wrote there: each with its first line and the address of its
+    text. A build of the docs alone has no llms.txt, and gets none."""
+    llms = out / 'llms.txt'
+    if not llms.is_file():
+        return
+    names = {b['id']: b['title'] for b in books}
+    lines, book = [], ''
+    for page in pages:
+        name = names.get(page.entry.get('book'), '')
+        if name != book or not lines:
+            lines += ['', '## Developer docs' + (f': {name}' if name else '')]
+            book = name
+        lines.append(f'- [{page.title}]({SITE}{text_copy(page.entry)}): {describe(re.sub(r'<[^>]+>', '', page.lead)) or HOME_DESC}')
+    llms.write_text(llms.read_text(encoding='utf-8').rstrip('\n') + '\n' + '\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def asset_versions():
+    return {kind: hashlib.sha256((ROOT / f'site/docs.{kind}').read_bytes()).hexdigest()[:12] for kind in ('css', 'js')}
+
+
+def english_pages(loaded=None):
+    """Every page as it is built in English: {its table's name: (its address,
+    its HTML)}. mk/site_docs_i18n.py reads the texts to translate from these."""
+    home, books, built = loaded or load()
+    order, assets = pages_of(books), asset_versions()
+    return {i18n.table_name(page.entry): (address(page.entry), render(page, books, built, order, announced(page.entry, books), assets))
+            for page in built.values()}
+
+
+def build(out):
     home, books, built = load()
-    order = pages_of(books)
     docs = out / 'docs'
     if docs.exists():
         shutil.rmtree(docs)
     (docs / 'img').mkdir(parents=True)
-    assets = {}
     for kind in ('css', 'js'):
         src = ROOT / f'site/docs.{kind}'
         shutil.copyfile(src, out / src.name)
-        assets[kind] = hashlib.sha256(src.read_bytes()).hexdigest()[:12]
+    pages = english_pages((home, books, built))
     index = []
     titles = {b['id']: b['title'] for b in books}
     for page in built.values():
         e = page.entry
         where = docs if e['kind'] == 'home' else docs / e['book'] / e['slug']
         where.mkdir(parents=True, exist_ok=True)
-        (where / 'index.html').write_text(render(page, books, built, order, live, assets), encoding='utf-8')
-        (out / text_copy(e).lstrip('/')).write_text(page.source, encoding='utf-8')
+        (where / 'index.html').write_text(pages[i18n.table_name(e)][1], encoding='utf-8')
+        (out / text_copy(e).lstrip('/')).write_text(page.text(), encoding='utf-8')
         for rel in getattr(page, 'pictures', []):
             shutil.copyfile(ROOT / rel, docs / 'img' / Path(rel).name)
         if e['kind'] != 'home':
             index += search_entries(page, titles[e['book']])
     (docs / 'search.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    return len(built), len(index)
+
+    def index_for(fragment, word, L):
+        """The search rows in a language: each page's texts as its tables say them"""
+        rows = []
+        for page in built.values():
+            e = page.entry
+            if e['kind'] == 'home':
+                continue
+            name = i18n.table_name(e)
+            lead = fragment(name, f'<p>{page.lead}</p>')[3:-4] if page.lead else ''
+            said = types.SimpleNamespace(body=fragment(name, page.body), title=word(name, page.title), lead=lead, entry=e,
+                                         checks=getattr(page, 'checks', []))
+            rows += search_entries(said, word(name, titles[e['book']]), word(name, KINDS[e['kind']]), '/' + L['dir'])
+        return rows
+    left = i18n.build(out, pages, index_for)
+    listed = [page for page in built.values() if announced(page.entry, books)]
+    into_sitemap(out, [page.entry for page in listed])
+    into_llms(out, listed, books)
+    return len(built), len(index), len(built) - len(listed), left
 
 
 # ---------------------------------------------------------------------- check
@@ -667,15 +901,40 @@ def tokens(css, dark):
     return dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6})', m.group(1))) if m else {}
 
 
+def repository():
+    """Every file of the repository and every folder with one, as git has them:
+    the committed ones, and a new one git does not ignore. Not what lies in the
+    checkout: what a build left there is gone in the next checkout, and a page
+    that names it would pass in the one and fail in the other."""
+    got = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z'],
+                         stdout=subprocess.PIPE, check=True).stdout.decode()
+    have = {'.'}
+    for name in filter(None, got.split('\0')):
+        if (ROOT / name).exists():
+            have.add(name)
+            have.update(str(folder) for folder in Path(name).parents)
+    return have
+
+
 def check():
     problems = []
+    have = repository()
     try:
         home, books, built = load()
     except Fault as e:
         return [str(e)]
-    targets = set(re.findall(r'^([A-Za-z0-9_.-]+):', (ROOT / 'Makefile').read_text(encoding='utf-8'), re.M))
-    for mk in (ROOT / 'mk/checks').glob('*.mk'):
-        targets.add(mk.stem)
+    # the targets make knows: the Makefile's, and the ones its mk/ files define,
+    # and the files a rule of theirs makes (src/i18n_tables.c), which no checkout has before its build
+    targets, makes = set(), set()
+    for mk in [ROOT / 'Makefile', *sorted((ROOT / 'mk').glob('*.mk')), *sorted((ROOT / 'mk/checks').glob('*.mk'))]:
+        rules = mk.read_text(encoding='utf-8')
+        targets.update(re.findall(r'^([A-Za-z0-9_.-]+):', rules, re.M))
+        makes.update(re.findall(r'^((?:[\w.-]+/)+[\w.-]+):(?!=)', rules, re.M))
+    # plastron's own Makefile: a target of it is right only where the text says plastron
+    plastron = set(re.findall(r'^([A-Za-z0-9_.-]+):', (ROOT / 'plastron/Makefile').read_text(encoding='utf-8'), re.M))
+    anchors = {}    # each file's anchors, over all its pages
+    for page in built.values():
+        anchors.setdefault(page.file, set()).update({page.top} | set(re.findall(r'\bid="([^"]+)"', page.body)))
     for file, page in built.items():
         text = page.source
         if '\u2014' in text:
@@ -687,20 +946,22 @@ def check():
         if not text.endswith('\n'):
             problems.append(f'{file}: no line end at its end')
         for rel, frag in page.links:
-            if not (ROOT / rel).exists():
+            if str(Path(rel)) not in have:
                 problems.append(f'{file}: it links to {rel}, and there is no such file')
-            elif frag and rel in built and frag not in {i for i, _ in built[rel].toc} and f'id="{frag}"' not in built[rel].body:
+            elif frag and rel in anchors and frag not in anchors[rel]:
                 problems.append(f'{file}: it links to {rel}#{frag}, and that page has no such part')
         for name in page.named:
             m = re.fullmatch(r'make ((?:[A-Za-z0-9_.-]+ ?)+)', name)
             if m and ' -' not in name:
                 for t in m.group(1).split():
+                    if t in plastron and all('plastron' in part for part in text.split('\n\n') if f'`{name}`' in part):
+                        continue
                     if t not in targets and '=' not in t:
                         problems.append(f'{file}: it names `make {t}`, and the Makefile has no such target')
             elif re.fullmatch(r'(?:[\w.-]+/)+[\w.-]+', name) and not re.search(r'[<>*$]', name):
                 top = name.split('/')[0]
-                made = any(part.startswith('build') for part in name.split('/'))    # what a build writes
-                if (ROOT / top).is_dir() and not (ROOT / name).exists() and not made and name not in OUTSIDE:
+                made = name in makes or name.startswith('plastron/out/') or any(part.startswith('build') for part in name.split('/'))    # what a build writes
+                if top in have and str(Path(name)) not in have and not made and name not in OUTSIDE:
                     problems.append(f'{file}: it names `{name}`, and the repository has no such file')
     # the look's colors are the site's and the design's, value for value
     css = (ROOT / 'site/docs.css').read_text(encoding='utf-8')
@@ -732,25 +993,61 @@ def check():
     # (`make check-blog`, mk/blog.py)
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
+        shutil.copyfile(ROOT / 'site/llms.txt', out / 'llms.txt')
         try:
-            build(out, False)
+            build(out)
         except Fault as e:
             problems.append(str(e))
         else:
-            problems += dead_links(out)
+            problems += dead_links(out) + loose_marks(out) + unlisted(out)
+    # the translations: what is wrong, never what is missing
+    names = {'frame'} | {i18n.table_name(page.entry) for page in built.values()}
+    for b in books:
+        if b['id'] in ('frame', 'home'):
+            problems.append(f'docs/nav.txt: a book cannot be called {b["id"]}: that is a table of site/i18n/docs/')
+    problems += i18n.faults(names)
+    return problems
+
+
+def loose_marks(out):
+    """A built page that still shows the marks of bold: a ** that made no
+    bold word, which a reader would see as two stars"""
+    problems = []
+    for page in sorted(out.rglob('*.html')):
+        text = page.read_text(encoding='utf-8')
+        m = re.search(r'<article.*?</article>', text, re.S)
+        body = re.sub(r'<(pre|code)\b.*?</\1>', '', m.group(0) if m else text, flags=re.S)
+        for hit in re.findall(r'[^<>\n]{0,40}\*\*[^<>\n]{0,20}', body):
+            problems.append(f'{page.relative_to(out).as_posix()}: two stars show in the page, a bold that did not form: "{html.unescape(hit).strip()}"')
+    return problems
+
+
+def unlisted(out):
+    """Each page of docs/nav.txt that the made llms.txt has no line for, and
+    each link of a page's own text that is not a whole address"""
+    problems = []
+    lines = (out / 'llms.txt').read_text(encoding='utf-8').split('\n')
+    home, books = read_nav()
+    for e in [home] + pages_of(books):
+        if announced(e, books) and not any(re.fullmatch(r'- \[.+\]\(' + re.escape(SITE + text_copy(e)) + r'\): .+', line) for line in lines):
+            problems.append(f'llms.txt has no line for {address(e)} ({e["file"]})')
+        copy = out / text_copy(e).lstrip('/')
+        for target in re.findall(r'\]\(([^)\s]+)\)', re.sub(r'^```.*?^```|`[^`]+`', '', copy.read_text(encoding='utf-8'), flags=re.S | re.M)):
+            if not re.match(r'https?:|mailto:|#', target):
+                problems.append(f'{text_copy(e)}: its link to {target} is not a whole address')
     return problems
 
 
 def dead_links(out):
-    """Each link of a built page to an address of the docs that no file of
-    the build answers"""
+    """Each link of a built page to an address of the docs, in any language,
+    that no file of the build answers"""
     problems = []
     for page in sorted(out.rglob('*.html')):
         rel = page.relative_to(out).as_posix()
         for href in sorted(set(re.findall(r'\b(?:href|src)="([^"]+)"', page.read_text(encoding='utf-8')))):
             path = href[len(SITE):] if href.startswith(SITE + '/') else href
             path = path.partition('#')[0].partition('?')[0]
-            if not re.match(r'/docs(?:[/.]|$)', path):
+            if not re.match(r'(?:/[a-z]{2}(?:-[a-z]+)?)?/docs(?:[/.]|$)', path):
                 continue
             file = out / path.lstrip('/')
             if path.endswith('/') or file.is_dir():
@@ -763,7 +1060,6 @@ def dead_links(out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--out', type=Path)
-    ap.add_argument('--live', action='store_true', help='the pages may be listed by search engines')
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
     if args.check:
@@ -777,8 +1073,11 @@ def main():
     if not args.out:
         ap.error('--out OUT, or --check')
     try:
-        n, rows = build(args.out, args.live)
-        print(f'docs: {n} pages, {rows} search entries' + ('' if args.live else ' (not announced: each page says noindex)'))
+        n, rows, quiet, left = build(args.out)
+        print(f'docs: {n} pages, {rows} search entries' + (f' ({quiet} pages not announced: noindex, not in the sitemap)' if quiet else ''))
+        if any(left.values()):
+            print('docs: texts shown in English: ' + ', '.join(f'{code} {n}' for code, n in left.items() if n)
+                  + ' (python3 mk/site_docs_i18n.py --todo)')
     except Fault as e:
         print(f'docs: {e}', file=sys.stderr)
         return 1

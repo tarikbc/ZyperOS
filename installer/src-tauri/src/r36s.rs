@@ -44,9 +44,9 @@ pub const PANELS: [&str; 11] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 20] = [
+pub const CLONES: [&str; 22] = [
     "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "ultrav1",
-    "ultrav2", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548",
+    "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -55,7 +55,7 @@ pub const CLONES: [&str; 20] = [
 /// Plus's own panel names it), or whose panel another handheld has too (the
 /// R46H's V20 panel, which the R40XX Pro Max's stock tree has). The only
 /// values zy_handheld= is given here.
-pub const HANDHELDS: [&str; 2] = ["r36h", "r46h"];
+pub const HANDHELDS: [&str; 3] = ["r36h", "r46h", "r36hpromax"];
 
 /// The genuine boards' own parts a board's zy_board= line names: each one's
 /// overlay, overlays/board-ID.dtbo (plastron's board/r36s/overlays/), laid on
@@ -199,7 +199,8 @@ pub const NOT_SURE: &str = "not-sure";
 /// 640x480, overlays made from their stock trees) and a motor on a line the
 /// R36S has none on: their lines name the panel, the handheld (zy_handheld=
 /// r46h) and the board's parts (zy_board=r46h or r46hv22). HL-R45H-V22
-/// uses the R46H software profile with its own panel and board overlays.
+/// is the R36H Pro Max, a landscape case of its own with an FN key on its
+/// top edge, a 1024x768 panel and its board's parts (zy_board=r45hv22).
 /// Other revisions of HL-R45H and HL-R40PRO-MAX, HL-R50H, HL-R50S remain unlisted.
 ///
 /// The Powkiddy RGB20S is the R36S's board design with a panel of its own
@@ -220,11 +221,12 @@ pub const NOT_SURE: &str = "not-sure";
 /// out for now: its G80D-MB, GR36S-MB, R36 MAX and R36S-V20 2025-05-18
 /// clones.
 ///
-/// And two handhelds on the same clone board, from their own stock trees
+/// And three handhelds on the same clone tree, from their own stock trees
 /// (their vendors', rk3326-evb-lp3-v12-linux.dtb): the K36, one row for each
 /// of its two panels (its Panel 1 trees, plain, "V2" and "2TF", give the
 /// same overlay), and the R36 Ultra, one row for each of its two stock trees
-/// (the same 720x720 panel at 50 and 45 MHz). And the R36S EE clones on the
+/// (the same 720x720 panel at 50 and 45 MHz), and the R36 Ultra X, a
+/// 1024x768 one on a board of its own, GRC802-MB V1.1-20260305. And the R36S EE clones on the
 /// K36's board, a row for each of the same two panels, their right stick
 /// not turned round as the K36's is (the board comes both ways): the Panel 4
 /// one's stock tree came on a board printed R36S-V20 2025-05-18.
@@ -244,9 +246,9 @@ pub const NOT_SURE: &str = "not-sure";
 /// each with a panel of its own (its Panel 3 and Panel 5), and a row for
 /// each of the Y3506's other three panels (1, 2 and 4), from device trees
 /// made for them, for a board whose screen stays black with its mark's; and
-/// board Y3506_V04_20250529 marked 2548, from its own tree: Panel 2's panel,
-/// its own sound and battery.
-pub const BOARDS: [Board; 48] = [
+/// boards Y3506_V04_20250529 marked 2548 and Y3506_V06_20260120, each from
+/// its own tree: Panel 2's panel, their own sound and battery.
+pub const BOARDS: [Board; 50] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false, handheld: None, parts: None, light: None },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -278,8 +280,8 @@ pub const BOARDS: [Board; 48] = [
     // HL-R36H-V21 2024-11-18: the R36H, panel 4v22 (its tree is R36S-V21
     // 2544's but for its name and one line of the BSP charger's)
     carried("hl-r36h-v21", "HL-R36H-V21", "4v22", "r36h"),
-    // HL-R45H-V22: tested with its 1024x768 panel and board overlays and the R46H profile.
-    carried_parts("hl-r45h-v22", "HL-R45H-V22 (R36H Pro Max)", "r45hv22", "r46h", "r45hv22"),
+    // HL-R45H-V22: the R36H Pro Max, its 1024x768 panel and its board's parts
+    carried_parts("hl-r45h-v22", "HL-R45H-V22 (R36H Pro Max)", "r45hv22", "r36hpromax", "r45hv22"),
     // HL-R46H-V20 2025-09-09: the R46H, its 1024x768 panel (its tree is
     // R36S-V21 2544's but for its name, its panel, its backlight and a
     // motor on GPIO2_C5)
@@ -321,6 +323,9 @@ pub const BOARDS: [Board; 48] = [
     clone("k36p4", "K36 · Panel 4", false),
     clone("ultrav1", "R36 Ultra · V1", false),
     clone("ultrav2", "R36 Ultra · V2", false),
+    // GRC802-MB V1.1-20260305: its 1024x768 panel, FN, L2 and R2 on lines of
+    // their own, the R36 Ultra's Wi-Fi
+    clone("ultrax", "R36 Ultra X", false),
     // Y3506_V05_20251215, its two marks: the same board, each its own panel;
     // then the Y3506's other panels
     clone("ss2551", "Y3506_V05_20251215 · 2551 (Panel 3)", false),
@@ -330,6 +335,8 @@ pub const BOARDS: [Board; 48] = [
     clone("ssp4", "Y3506 · Panel 4", false),
     // Y3506_V04_20250529 marked 2548: Panel 2's panel, its own sound
     clone("ss2548", "Y3506_V04_20250529 · 2548 (Panel 2)", false),
+    // Y3506_V06_20260120, from its own tree: the 2548's panel and sound
+    clone("ssv06", "Y3506_V06_20260120 (Panel 2)", false),
     // Each overlay by its own name, for a player who knows the panel, or is
     // trying them in r36s-boot.txt's order (0, 4v22, 2, 3, 1). Where each
     // one's init sequence comes from: overlays/README (lcdyk0517/arkos4clone
@@ -812,7 +819,7 @@ pub(crate) mod tests {
         let tail = include_str!("../../../plastron/buildroot/board/r36s/boot-slots.cmd");
         let board = tail.find("/overlays/board-${zy_board}.dtbo").expect("zy_board's overlay");
         let light = tail.find("/overlays/light-${zy_light}.dtbo").expect("zy_light's overlay");
-        assert!(board < light && light < tail.find("\nbooti ").unwrap());
+        assert!(board < light && light < tail.find("\n\tbooti ").unwrap());
         let word = "if test -n \"${zy_handheld}\"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi";
         assert!(tail.lines().any(|l| l.trim_end() == word));
         assert!(tail.lines().any(|l| l.starts_with("setenv bootargs ") && l.contains(" ${zy_handheld_arg}")));
@@ -1169,7 +1176,7 @@ pub(crate) mod tests {
             [
                 ("hl-r36h-v20", Some("4"), Some("r36h")),
                 ("hl-r36h-v21", Some("4v22"), Some("r36h")),
-                ("hl-r45h-v22", Some("r45hv22"), Some("r46h")),
+                ("hl-r45h-v22", Some("r45hv22"), Some("r36hpromax")),
                 ("hl-r46h-v20", Some("r46h"), Some("r46h")),
                 ("hl-r46h-v22", Some("r46hv22"), Some("r46h")),
             ]
@@ -1363,11 +1370,11 @@ pub(crate) mod tests {
         let out = into_boot(r36s_boot(&PANELS), "hl-r45h-v22").unwrap();
         let text = boot_txt(&out).unwrap();
         assert_eq!((panel_in(&text), handheld_in(&text), parts_in(&text), board_id_in(&text)),
-                   (Some("r45hv22"), Some("r46h"), Some("r45hv22"), Some("hl-r45h-v22")));
-        for existing in [text.as_str(), "zy_panel=r45hv22\nzy_handheld=r46h\nzy_board=r45hv22\n"] {
+                   (Some("r45hv22"), Some("r36hpromax"), Some("r45hv22"), Some("hl-r45h-v22")));
+        for existing in [text.as_str(), "zy_panel=r45hv22\nzy_handheld=r36hpromax\nzy_board=r45hv22\n"] {
             let kept = boot_txt(&keep_into_boot(r36s_boot(&PANELS), existing).unwrap()).unwrap();
             assert_eq!((panel_in(&kept), handheld_in(&kept), parts_in(&kept), board_id_in(&kept)),
-                       (Some("r45hv22"), Some("r46h"), Some("r45hv22"), board_id_in(existing)));
+                       (Some("r45hv22"), Some("r36hpromax"), Some("r45hv22"), board_id_in(existing)));
         }
         let other = boot_txt(&into_boot(out, "v12-panel4").unwrap()).unwrap();
         assert_eq!((panel_in(&other), handheld_in(&other), parts_in(&other), board_id_in(&other)),

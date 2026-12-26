@@ -1202,6 +1202,25 @@ void power_follow(void)
 			redraw_now();
 		}
 		g_usb_wait = 0;
+		/* The accessory powered when the handheld turned off, powered
+		 * again: a Wi-Fi adapter left in is On at the next start too */
+		{
+			static usbpower_kept kept;
+			static bool begun;
+
+			if (!begun) { begun = true; kept.kept = g_usb_kept; g_usb_kept = false; }
+			switch (usbpower_kept_step(&kept, &p, kept.asked && !usbport_free(), now - t_boot0)) {
+			case USBPOWER_KEPT_ON:
+				fprintf(stderr, "usb: an accessory was powered at the last power-off: powered again\n");
+				plat_usb_host_demand(true);
+				break;
+			case USBPOWER_KEPT_OFF:
+				fprintf(stderr, "usb: nothing on the port: its power off again\n");
+				plat_usb_host_demand(false);
+				break;
+			default: break;
+			}
+		}
 		return;
 	}
 	{

@@ -1,0 +1,43 @@
+a #0d101d
+b #141626
+c #292a3c
+d #313243
+e #3b3a4e
+f #403f52
+g #544a4b
+h #464c69
+i #525163
+j #636077
+k #6d6d80
+l #81726b
+m #908ea2
+n #b29f8f
+o #b5b0be
+p #c5bcc8
+q #d0ccd7
+r #dedbe2
+s #f0e0c7
+t #f7f6f8
+A #f3d3af
+B #fc4d3f
+C #fedd2b
+D #273464
+E #8ee570
+F #6dcdfa
+G #1b80fb
+H #c8e449
+I #f88a1d
+J #48b8fc
+K #eeb279
+L #b01323
+M #83634a
+N #540e1d
+0 #bdb6c3  silver band, one tone
+1 #fdc729  the first yellow of the rainbow
+O #1666c9  a key that is down
+P #212230  a key that is down
+Q #ca3e32  a key that is down
+R #ff4a44  power light, on
+S #858388  a key that is down
+T #97101e  a key that is down
+U #cd9968  a key that is down

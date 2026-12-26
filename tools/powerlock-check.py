@@ -172,6 +172,14 @@ class Launcher:
     def drawn(self, text):
         return text in walk.drawn_lines(self.log())
 
+    def afresh(self):
+        """What is drawn from here on is said again (deskwalk's afresh)"""
+        walk.afresh(self.sock)
+
+    def drawn_afresh(self, text):
+        """`text` drawn since the last afresh()"""
+        return text in walk.drawn_lines(walk.fresh(self.log()))
+
     def count(self, line):
         return self.log().count(line)
 
@@ -296,8 +304,12 @@ def home_press(binary, desk, tmp):
     try:
         if not (home(L) and lg.to_now_playing(L)):
             return
+        # SELECT closes Now Playing back to the album's page it was opened
+        # from; B from there is the shelf, the Library and the home
         L.key('select')
-        if not L.waited(lambda: L.state().get('screen') == 'systems', 'SELECT: MP4 closed, the home back'):
+        for _ in range(3):
+            L.key('b')
+        if not L.waited(lambda: L.state().get('screen') == 'systems', 'SELECT, then B: MP4 closed, the home back'):
             return
         mark, n = len(L.daemon.got), L.count(LOCKED)
         L.click()
@@ -337,18 +349,34 @@ def now_playing_hold(binary, desk, tmp):
         L.end()
 
 
+def to_shelf(L):
+    """SELECT opens MP4 on its Library; Albums, its third row with nothing
+    playing (Playlists, Artists, Albums), is the shelf, whose START word only
+    it draws"""
+    L.key('select')
+    ok = L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
+    if ok:
+        L.key('down')
+        L.key('down')
+        L.key('a')
+        ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
+    return ok
+
+
 def to_video(L):
     """The stand-in daemon says its file has a picture (META's video=), so
     A on the first song opens the video player (VIDEO show=1)"""
     L.daemon.video = '640x360'
-    L.key('select')
-    ok = L.waited(lambda: L.drawn('MP4 / All'), 'SELECT: MP4\'s shelf drawn')
+    ok = to_shelf(L)
     if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn')
     if ok:
         L.key('a')
-        ok = L.waited(lambda: 'VIDEO\tshow=1' in L.daemon.got, 'A on it: the video player up (VIDEO show=1)')
+        # and its key Pause: the launcher has heard that it plays, so the
+        # next A pauses it
+        ok = (L.waited(lambda: 'VIDEO\tshow=1' in L.daemon.got, 'A on it: the video player up (VIDEO show=1)') and
+              L.waited(lambda: L.drawn('Pause'), 'the video playing drawn'))
     return ok
 
 
@@ -386,10 +414,13 @@ def video_paused_press(binary, desk, tmp):
     try:
         if not (home(L) and to_video(L)):
             return
+        L.afresh()
         L.key('a')
         if not L.waited(lambda: L.daemon.state == 'paused', 'A: the video paused'):
             return
-        if not L.waited(lambda: L.drawn('Play'), 'the video paused drawn'):
+        # as in paused_press: Play said since the press, not the one drawn
+        # before the daemon said it plays
+        if not L.waited(lambda: L.drawn_afresh('Play'), 'the video paused drawn'):
             return
         L.click()
         off = L.waited(lambda: OFF in L.log(), 'a click of POWER: the power-off')
@@ -516,11 +547,14 @@ def paused_press(binary, desk, tmp):
     try:
         if not (home(L) and lg.to_now_playing(L)):
             return
+        L.afresh()
         L.key('a')
         if not L.waited(lambda: L.daemon.state == 'paused', 'A: the song paused'):
             return
-        # the launcher has heard it once it has drawn the paused song's key
-        if not L.waited(lambda: L.drawn('Play'), 'Now Playing drawn paused'):
+        # the launcher has heard it once it has drawn the paused song's key,
+        # Play, which it also draws as the page opens, before the daemon says
+        # that it plays: so since the press
+        if not L.waited(lambda: L.drawn_afresh('Play'), 'Now Playing drawn paused'):
             return
         L.click()
         off = L.waited(lambda: OFF in L.log(), 'a click of POWER: the power-off')

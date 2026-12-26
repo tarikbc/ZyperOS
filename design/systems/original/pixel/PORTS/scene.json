@@ -1,0 +1,22 @@
+{
+ "key": "PORTS",
+ "name": "Ports",
+ "description": "The two arrows move along, one to each side",
+ "region": [
+  65,
+  37,
+  121,
+  191
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   400
+  ],
+  [
+   "move",
+   400
+  ]
+ ]
+}
