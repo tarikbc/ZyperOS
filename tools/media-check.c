@@ -55,6 +55,7 @@
 extern int media_cut, media_full, media_refused;      /* tools/media-cut.c */
 extern bool media_full_once;
 extern const char *media_meanwhile;
+extern bool media_list_full, media_unsynced;
 static char root[] = "/tmp/zyperos-media-check-XXXXXX";
 static int failures;
 
@@ -561,6 +562,35 @@ static void full_card(void)
 	      "leaves both as they were");
 }
 
+/* A refusal and a change not written out are each told apart from "nothing
+ * changed" */
+static void said_why(void)
+{
+	covers c;
+	char got[700];
+
+	printf("why a cover did not say done:\n");
+	lay(&c, "Said", REAL, "from the version before", NULL);
+	media_list_full = true;
+	CHECK(!pick(&c, "Said", "the new one", &ONE) && mf_card_full() && !mf_in_place() && holds(c.dest, REAL),
+	      "a full system card refuses a pick, and says it is full");
+	snprintf(got, sizeof got, "%s/offer.img", root);
+	put(got, "\x89PNG fetched");
+	lay(&c, "Said", NULL, NULL, NULL);
+	CHECK(mf_file_landed(got, c.dest) == -1 && mf_card_full(), "and so for a cover that was fetched");
+	media_list_full = false;
+	lay(&c, "Said", REAL, "from the version before", NULL);
+	mf_notes_clear();
+	CHECK(!mf_card_full(), "the next one starts clean");
+	media_unsynced = true;
+	CHECK(!mf_file_put_back(c.roms, "SNES", "Said") && mf_in_place() && holds(c.dest, "from the version before"),
+	      "Put Back not written out: changed, and known to be");
+	CHECK(!pick(&c, "Said", "the new one", &ONE) && mf_in_place() && holds(c.dest, "the new one"),
+	      "a pick not written out: the same");
+	media_unsynced = false;
+	CHECK(pick(&c, "Said", "one more", &ONE) && !mf_in_place(), "written out again");
+}
+
 /* Another thread's transaction on the library, as a gamelist's import has */
 static void beside_another(void)
 {
@@ -946,6 +976,7 @@ int main(int argc, char **argv)
 	power_cuts();
 	records_first();
 	full_card();
+	said_why();
 	beside_another();
 	fetched();
 	lengths();

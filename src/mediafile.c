@@ -68,6 +68,27 @@ static void media_dirs(const char *roms, const char *folder)
 /* A cover and its record change together: held by whoever renames one, the
  * page on the main thread and art_shrink on its own */
 static pthread_mutex_t g_files = PTHREAD_MUTEX_INITIALIZER;
+/* mf_card_full's and mf_in_place's answers: the runs land on their own thread */
+static _Atomic bool g_full, g_in_place;
+
+bool mf_card_full(void) { return g_full; }
+bool mf_in_place(void) { return g_in_place; }
+void mf_notes_clear(void) { g_full = g_in_place = false; }
+
+/* Where this thread's last rename was refused for want of room */
+static void note_full(void)
+{
+	if (card2io_list_full()) g_full = true;
+}
+
+/* card2io_rename, with note_full */
+static int renamed(const char *from, const char *to)
+{
+	int r = card2io_rename(from, to);
+
+	if (r < 0) note_full();
+	return r;
+}
 
 /* A file, 0 for none */
 static long long size_of(const char *path)
@@ -203,6 +224,7 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 	bool moved, sure;
 	int r, unsynced = 0;
 
+	mf_notes_clear();
 	if (!from || !mf_media_path(roms, folder, stem, ".png", dest, destn) ||
 	    !mf_media_path(roms, folder, stem, ".png.pick", pick, sizeof pick) ||
 	    !mf_before_path(roms, folder, stem, before, sizeof before))
@@ -235,7 +257,7 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 	/* The records go as the files will: the shelf's to Before's */
 	if (!artsrc_records(folder, stem, &rec, moved ? &now : &was)) goto no;
 	if (!sure) {
-		if ((r = card2io_rename(gone, kept)) < 0) goto no;
+		if ((r = renamed(gone, kept)) < 0) goto no;
 		unsynced |= r;
 		keep_folder_of(kept);
 	} else if (gone && card2io_spare(gone, moved ? dest : before) < 0) {
@@ -245,19 +267,20 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 	/* The two can be on one data after a cut rename: the one about to be
 	 * written over goes to a kept name first */
 	if (moved) {
-		if (card2io_spare(before, dest) < 0 || (r = card2io_rename(dest, before)) < 0) goto unkeep;
+		if (card2io_spare(before, dest) < 0 || (r = renamed(dest, before)) < 0) goto unkeep;
 		unsynced |= r;
 		keep_folder_of(before);
 	} else if (card2io_spare(dest, before) < 0) {
 		goto unkeep;
 	}
-	if ((r = card2io_rename(pick, dest)) < 0) {
+	if ((r = renamed(pick, dest)) < 0) {
 		if (moved && card2io_rename(before, dest) < 0) goto as_is;
 		goto unkeep;
 	}
 	unsynced |= r;
 	pthread_mutex_unlock(&g_files);
 	/* In place; not said done before the card has it */
+	g_in_place = unsynced;
 	return !unsynced;
 unkeep:
 	if (!sure) card2io_rename(kept, gone);
@@ -442,6 +465,7 @@ static int land(const char *got, const char *dest, bool (*is)(const char *), boo
 		if (!r && !there(dest)) r = land_instead(got, part, dest, there);
 		pthread_mutex_unlock(&g_files);
 	}
+	if (r < 0) note_full();
 	/* Its writes wait for the card in the run's own step: the log has how long */
 	if (r == 1) fprintf(stderr, "cover or video: on the card in %ld ms\n", now_ms() - t0);
 	else card2io_unlink(got);
@@ -465,8 +489,8 @@ static int turn(const char *dest, const char *before, const char *swap)
 {
 	int aside, back, kept;
 
-	if ((aside = card2io_rename(dest, swap)) < 0) return -1;
-	if ((back = card2io_rename(before, dest)) >= 0) {
+	if ((aside = renamed(dest, swap)) < 0) return -1;
+	if ((back = renamed(before, dest)) >= 0) {
 		if ((kept = card2io_rename(swap, before)) >= 0) return aside || back || kept;
 		if (card2io_rename(dest, before) < 0) return -1;
 	}
@@ -490,11 +514,14 @@ static bool put_back(const char *roms, const char *folder, const char *stem)
 	two = size_of(dest) > 0;
 	/* Never over a cover that has a name between already */
 	if (two && !free_name(roms, folder, stem, BETWEEN, BETWEENS, swap, sizeof swap)) return false;
-	if ((r = two ? turn(dest, before, swap) : card2io_rename(before, dest)) < 0) return false;
+	if ((r = two ? turn(dest, before, swap) : renamed(before, dest)) < 0) return false;
 	keep_folder_of(before);
 	keep_folder_of(dest);
 	/* After a power cut before this one, settle() puts them right */
-	if (artsrc_records(folder, stem, &was, &now)) return !r;
+	if (artsrc_records(folder, stem, &was, &now)) {
+		g_in_place = r;
+		return !r;
+	}
 	if (two) turn(dest, before, swap);
 	else card2io_rename(dest, before);
 	return false;
@@ -504,6 +531,7 @@ bool mf_file_put_back(const char *roms, const char *folder, const char *stem)
 {
 	bool ok;
 
+	mf_notes_clear();
 	pthread_mutex_lock(&g_files);
 	ok = put_back(roms, folder, stem);
 	pthread_mutex_unlock(&g_files);
