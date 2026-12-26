@@ -83,6 +83,9 @@ static size_t      g_tail_size;
  * runs. */
 static bool        g_unread;
 static uint64_t    g_last_write;
+/* The longest a save of this game took in play, of those the log has. The
+ * writer's */
+static uint64_t    g_slowest;
 /* g_sram_path is this game's: set as its save is read in, kept past its
  * shutdown for the state written after it (the save mark, state_build) */
 static bool        g_sram_named;
@@ -593,6 +596,22 @@ const char *diatom_save_failed(void)
 	return __atomic_exchange_n(&g_failed, 0, __ATOMIC_ACQ_REL) ? g_sram_path : NULL;
 }
 
+/* The same, and how long it took: the write, its fsyncs and the rename. In
+ * play the log has a game's first and one that took twice the longest before
+ * it, not each: a NES game saves every second, and the log is on the card
+ * too. No name in the line, only how slow the card is */
+static bool srm_write_play(const void *data, bool say)
+{
+	uint64_t took = now_us();
+
+	if (!srm_write(data, say)) return false;
+	took = now_us() - took;
+	if (g_slowest && took < g_slowest * 2) return true;
+	g_slowest = took ? took : 1;
+	logf_(DIATOM_LOG_INFO, "save: %zu bytes written in %.1f ms", g_sram_size + g_tail_size, took / 1000.0);
+	return true;
+}
+
 static void *writer(void *arg)
 {
 	pthread_mutex_lock(&g_mx);
@@ -614,7 +633,7 @@ static void *writer(void *arg)
 
 		/* A full card's refusal said once, not at every try after it */
 		say = !__atomic_load_n(&g_refused, __ATOMIC_ACQUIRE);
-		ok = srm_write(g_writing, say);
+		ok = srm_write_play(g_writing, say);
 		if (ok && !say) logf_(DIATOM_LOG_INFO, "save: the card takes it again: %s", g_sram_path);
 		__atomic_store_n(&g_refused, !ok, __ATOMIC_RELEASE);
 		if (ok) g_told = false;
@@ -875,6 +894,7 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	g_sram_named = false;
 	g_told = false;
 	g_failed = 0;
+	g_slowest = 0;
 	g_late_file = false;
 	/* Its core loads the game between the two: a card that answers by now
 	 * says what there is, a save with its name still to come among it */
@@ -1081,17 +1101,21 @@ void diatom_save_tick(void)
 /* False for a save the card did not take */
 static bool srm_flush(void)
 {
+	uint64_t t0;
+
 	if (!g_sram_size) return true;
 	if (!ram_differs() &&
 	    !__atomic_load_n(&g_refused, __ATOMIC_ACQUIRE)) return true;
 
 	/* Synchronous on purpose. This runs on the exit and signal paths, where a
 	 * stall costs nothing and a missed write costs the player's progress. */
+	t0 = now_us();
 	if (!srm_write(g_sram, true)) return false;
+	t0 = now_us() - t0;
 	if (g_shadow) memcpy(g_shadow, g_sram, g_sram_size);
 	__atomic_store_n(&g_refused, 0, __ATOMIC_RELEASE);
-	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes to %s",
-	      g_sram_size, g_sram_path);
+	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes in %.1f ms to %s",
+	      g_sram_size, t0 / 1000.0, g_sram_path);
 	return true;
 }
 

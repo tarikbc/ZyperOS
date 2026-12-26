@@ -1,0 +1,587 @@
+color u #f2b42c yellow stripe of the label
+color v #35507a sky of the label
+color w #22304f night sky of the label
+# nothing of the sampled cartridge stays
+row 42 114 159 .
+row 43 114 159 .
+row 44 114 159 .
+row 45 114 159 .
+row 46 114 159 .
+row 47 114 159 .
+row 48 114 159 .
+row 49 114 159 .
+row 50 114 159 .
+row 51 114 159 .
+row 52 114 159 .
+row 53 114 159 .
+row 54 114 159 .
+row 55 114 159 .
+row 56 114 159 .
+row 57 114 159 .
+row 58 114 159 .
+row 59 114 159 .
+row 60 114 159 .
+row 61 114 159 .
+row 62 114 159 .
+row 63 114 159 .
+row 64 114 159 .
+row 65 114 159 .
+row 66 114 159 .
+row 67 114 159 .
+row 68 114 159 .
+row 69 114 159 .
+row 70 114 159 .
+row 71 114 159 .
+row 72 114 159 .
+row 73 114 159 .
+row 74 114 159 .
+row 75 114 159 .
+row 76 114 159 .
+row 77 114 159 .
+row 78 114 159 .
+row 79 114 159 .
+row 80 114 159 .
+row 81 114 159 .
+row 82 114 159 .
+row 83 114 159 .
+row 84 114 159 .
+row 85 114 159 .
+row 86 114 159 .
+row 87 114 159 .
+row 88 114 159 .
+row 89 114 159 .
+row 90 114 159 .
+# body: one closed outline, a lit left edge, a dark right edge
+row 43 123 150 a
+row 44 121 123 a
+row 44 150 152 a
+cell 120 45 a
+cell 152 45 a
+cell 119 46 a
+cell 153 46 a
+cell 118 47 a
+cell 119 47 E
+row 47 120 153 h
+cell 153 47 g
+cell 154 47 a
+cell 118 48 a
+cell 119 48 E
+row 48 120 153 h
+cell 153 48 g
+cell 154 48 a
+cell 118 49 a
+cell 119 49 E
+row 49 120 153 h
+cell 153 49 g
+cell 154 49 a
+cell 118 50 a
+cell 119 50 E
+row 50 120 153 h
+cell 153 50 g
+cell 154 50 a
+cell 118 51 a
+cell 119 51 E
+row 51 120 153 h
+cell 153 51 g
+cell 154 51 a
+cell 118 52 a
+cell 119 52 E
+cell 120 52 k
+row 52 121 152 h
+cell 152 52 k
+cell 153 52 g
+cell 154 52 a
+cell 118 53 a
+cell 119 53 n
+cell 120 53 k
+row 53 121 152 h
+cell 152 53 k
+cell 153 53 g
+cell 154 53 a
+cell 118 54 a
+cell 119 54 n
+cell 120 54 k
+row 54 121 152 h
+cell 152 54 k
+cell 153 54 g
+cell 154 54 a
+cell 118 55 a
+cell 119 55 n
+cell 120 55 k
+row 55 121 152 h
+cell 152 55 k
+cell 153 55 g
+cell 154 55 a
+cell 118 56 a
+cell 119 56 n
+cell 120 56 k
+row 56 121 152 h
+cell 152 56 k
+cell 153 56 g
+cell 154 56 a
+cell 118 57 a
+cell 119 57 n
+cell 120 57 k
+row 57 121 152 h
+cell 152 57 k
+cell 153 57 g
+cell 154 57 a
+cell 118 58 a
+cell 119 58 n
+cell 120 58 k
+row 58 121 152 h
+cell 152 58 k
+cell 153 58 g
+cell 154 58 a
+cell 118 59 a
+cell 119 59 n
+cell 120 59 k
+row 59 121 152 h
+cell 152 59 k
+cell 153 59 g
+cell 154 59 a
+cell 118 60 a
+cell 119 60 n
+cell 120 60 k
+row 60 121 152 h
+cell 152 60 k
+cell 153 60 g
+cell 154 60 a
+cell 118 61 a
+cell 119 61 n
+cell 120 61 k
+row 61 121 152 h
+cell 152 61 k
+cell 153 61 g
+cell 154 61 a
+cell 118 62 a
+cell 119 62 n
+cell 120 62 k
+row 62 121 152 h
+cell 152 62 k
+cell 153 62 g
+cell 154 62 a
+cell 118 63 a
+cell 119 63 n
+cell 120 63 k
+row 63 121 152 h
+cell 152 63 k
+cell 153 63 g
+cell 154 63 a
+cell 118 64 a
+cell 119 64 n
+cell 120 64 k
+row 64 121 152 h
+cell 152 64 k
+cell 153 64 g
+cell 154 64 a
+cell 118 65 a
+cell 119 65 n
+cell 120 65 k
+row 65 121 152 h
+cell 152 65 k
+cell 153 65 g
+cell 154 65 a
+cell 118 66 a
+cell 119 66 n
+cell 120 66 k
+row 66 121 152 h
+cell 152 66 k
+cell 153 66 g
+cell 154 66 a
+cell 118 67 a
+cell 119 67 n
+cell 120 67 k
+row 67 121 152 h
+cell 152 67 k
+cell 153 67 g
+cell 154 67 a
+cell 118 68 a
+cell 119 68 n
+cell 120 68 k
+row 68 121 152 h
+cell 152 68 k
+cell 153 68 g
+cell 154 68 a
+cell 118 69 a
+cell 119 69 n
+cell 120 69 k
+row 69 121 152 h
+cell 152 69 k
+cell 153 69 g
+cell 154 69 a
+cell 118 70 a
+cell 119 70 n
+cell 120 70 k
+row 70 121 152 h
+cell 152 70 k
+cell 153 70 g
+cell 154 70 a
+cell 118 71 a
+cell 119 71 n
+cell 120 71 k
+row 71 121 152 h
+cell 152 71 k
+cell 153 71 g
+cell 154 71 a
+cell 118 72 a
+cell 119 72 n
+cell 120 72 k
+row 72 121 152 h
+cell 152 72 k
+cell 153 72 g
+cell 154 72 a
+cell 118 73 a
+cell 119 73 n
+cell 120 73 k
+row 73 121 152 h
+cell 152 73 k
+cell 153 73 g
+cell 154 73 a
+cell 118 74 a
+cell 119 74 n
+cell 120 74 k
+row 74 121 152 h
+cell 152 74 k
+cell 153 74 g
+cell 154 74 a
+cell 118 75 a
+cell 119 75 n
+cell 120 75 k
+row 75 121 152 h
+cell 152 75 k
+cell 153 75 g
+cell 154 75 a
+cell 118 76 a
+cell 119 76 n
+cell 120 76 k
+row 76 121 152 h
+cell 152 76 k
+cell 153 76 g
+cell 154 76 a
+cell 118 77 a
+cell 119 77 n
+cell 120 77 k
+row 77 121 152 h
+cell 152 77 k
+cell 153 77 g
+cell 154 77 a
+cell 118 78 a
+cell 119 78 n
+cell 120 78 k
+row 78 121 152 h
+cell 152 78 k
+cell 153 78 g
+cell 154 78 a
+cell 118 79 a
+cell 119 79 n
+cell 120 79 k
+row 79 121 152 h
+cell 152 79 k
+cell 153 79 g
+cell 154 79 a
+cell 118 80 a
+cell 119 80 n
+cell 120 80 k
+row 80 121 152 h
+cell 152 80 k
+cell 153 80 g
+cell 154 80 a
+cell 118 81 a
+cell 119 81 n
+cell 120 81 k
+row 81 121 152 h
+cell 152 81 k
+cell 153 81 g
+cell 154 81 a
+cell 118 82 a
+cell 119 82 n
+cell 120 82 k
+row 82 121 152 h
+cell 152 82 k
+cell 153 82 g
+cell 154 82 a
+cell 118 83 a
+cell 119 83 n
+cell 120 83 k
+row 83 121 152 h
+cell 152 83 k
+cell 153 83 g
+cell 154 83 a
+cell 118 84 a
+row 84 119 154 h
+cell 154 84 a
+cell 118 85 a
+row 85 119 154 h
+cell 154 85 a
+row 86 119 121 a
+row 86 121 152 h
+row 86 152 154 a
+row 87 121 152 a
+# the end label: ATARI between its stripes, in a cream frame
+row 44 123 150 s
+row 45 121 123 s
+row 45 123 150 c
+row 45 150 152 s
+cell 120 46 s
+row 46 121 127 u
+row 46 127 129 c
+cell 129 46 t
+row 46 130 132 c
+row 46 132 135 t
+row 46 135 137 c
+cell 137 46 t
+row 46 138 140 c
+row 46 140 142 t
+row 46 142 144 c
+cell 144 46 t
+cell 145 46 c
+row 46 146 152 u
+cell 152 46 s
+cell 120 47 s
+row 47 121 128 c
+cell 128 47 t
+cell 129 47 c
+cell 130 47 t
+row 47 131 133 c
+cell 133 47 t
+row 47 134 136 c
+cell 136 47 t
+cell 137 47 c
+cell 138 47 t
+cell 139 47 c
+cell 140 47 t
+cell 141 47 c
+cell 142 47 t
+cell 143 47 c
+cell 144 47 t
+row 47 145 152 c
+cell 152 47 s
+cell 120 48 s
+row 48 121 127 N
+cell 127 48 c
+row 48 128 131 t
+row 48 131 133 c
+cell 133 48 t
+row 48 134 136 c
+row 48 136 139 t
+cell 139 48 c
+row 48 140 142 t
+row 48 142 144 c
+cell 144 48 t
+cell 145 48 c
+row 48 146 152 N
+cell 152 48 s
+cell 120 49 s
+row 49 121 128 c
+cell 128 49 t
+cell 129 49 c
+cell 130 49 t
+row 49 131 133 c
+cell 133 49 t
+row 49 134 136 c
+cell 136 49 t
+cell 137 49 c
+cell 138 49 t
+cell 139 49 c
+cell 140 49 t
+cell 141 49 c
+cell 142 49 t
+cell 143 49 c
+cell 144 49 t
+row 49 145 152 c
+cell 152 49 s
+cell 120 50 s
+row 50 121 127 H
+cell 127 50 c
+cell 128 50 t
+cell 129 50 c
+cell 130 50 t
+row 50 131 133 c
+cell 133 50 t
+row 50 134 136 c
+cell 136 50 t
+cell 137 50 c
+cell 138 50 t
+cell 139 50 c
+cell 140 50 t
+cell 141 50 c
+cell 142 50 t
+cell 143 50 c
+cell 144 50 t
+cell 145 50 c
+row 50 146 152 H
+cell 152 50 s
+row 51 119 154 s
+# grips: bands inside the outline
+row 59 119 122 p
+row 59 151 154 p
+row 60 119 122 a
+row 60 151 154 a
+row 62 119 122 p
+row 62 151 154 p
+row 63 119 122 a
+row 63 151 154 a
+row 65 119 122 p
+row 65 151 154 p
+row 66 119 122 a
+row 66 151 154 a
+row 68 119 122 p
+row 68 151 154 p
+row 69 119 122 a
+row 69 151 154 a
+row 71 119 122 p
+row 71 151 154 p
+row 72 119 122 a
+row 72 151 154 a
+# the picture label: a sun that sets behind hills
+row 52 121 152 a
+row 54 123 150 a
+cell 123 55 a
+row 55 124 149 w
+cell 149 55 a
+cell 123 56 a
+row 56 124 146 w
+cell 146 56 s
+row 56 147 149 w
+cell 149 56 a
+cell 123 57 a
+row 57 124 126 w
+cell 126 57 s
+row 57 127 132 w
+row 57 132 141 u
+row 57 141 149 w
+cell 149 57 a
+cell 123 58 a
+row 58 124 130 w
+row 58 130 143 u
+row 58 143 149 w
+cell 149 58 a
+cell 123 59 a
+row 59 124 129 w
+row 59 129 144 u
+row 59 144 149 w
+cell 149 59 a
+cell 123 60 a
+cell 124 60 w
+cell 125 60 s
+row 60 126 128 w
+row 60 128 145 u
+row 60 145 149 w
+cell 149 60 a
+cell 123 61 a
+row 61 124 128 v
+row 61 128 145 u
+row 61 145 149 v
+cell 149 61 a
+cell 123 62 a
+row 62 124 127 v
+row 62 127 146 N
+cell 146 62 v
+cell 147 62 s
+cell 148 62 v
+cell 149 62 a
+cell 123 63 a
+row 63 124 127 v
+row 63 127 146 N
+row 63 146 149 v
+cell 149 63 a
+cell 123 64 a
+row 64 124 149 v
+cell 149 64 a
+cell 123 65 a
+row 65 124 127 v
+row 65 127 138 N
+cell 138 65 a
+row 65 139 146 N
+row 65 146 149 v
+cell 149 65 a
+cell 123 66 a
+row 66 124 127 v
+row 66 127 137 H
+row 66 137 140 a
+row 66 140 146 H
+row 66 146 149 v
+cell 149 66 a
+cell 123 67 a
+row 67 124 128 w
+row 67 128 130 a
+row 67 130 136 w
+row 67 136 141 a
+row 67 141 146 w
+cell 146 67 a
+row 67 147 149 w
+cell 149 67 a
+cell 123 68 a
+row 68 124 126 w
+row 68 126 132 a
+row 68 132 135 H
+row 68 135 142 a
+row 68 142 144 H
+row 68 144 148 a
+cell 148 68 w
+cell 149 68 a
+row 69 123 150 a
+row 70 123 150 a
+row 71 123 150 a
+cell 123 72 a
+row 72 124 149 s
+cell 149 72 a
+cell 123 73 a
+cell 124 73 s
+row 73 125 131 H
+cell 131 73 s
+row 73 132 142 c
+cell 142 73 s
+row 73 143 148 c
+cell 148 73 s
+cell 149 73 a
+cell 123 74 a
+row 74 124 149 s
+cell 149 74 a
+row 75 123 150 a
+# foot: a recess with the contacts
+row 82 120 153 n
+row 83 120 153 h
+row 84 120 122 a
+row 84 122 124 B
+cell 124 84 a
+row 84 125 127 B
+cell 127 84 a
+row 84 128 130 B
+cell 130 84 a
+row 84 131 133 B
+cell 133 84 a
+row 84 134 136 B
+cell 136 84 a
+row 84 137 139 B
+cell 139 84 a
+row 84 140 142 B
+cell 142 84 a
+row 84 143 145 B
+cell 145 84 a
+row 84 146 148 B
+cell 148 84 a
+row 84 149 151 B
+row 84 151 153 a
+row 85 120 122 a
+row 85 122 124 D
+cell 124 85 a
+row 85 125 127 D
+cell 127 85 a
+row 85 128 130 D
+cell 130 85 a
+row 85 131 133 D
+cell 133 85 a
+row 85 134 136 D
+cell 136 85 a
+row 85 137 139 D
+cell 139 85 a
+row 85 140 142 D
+cell 142 85 a
+row 85 143 145 D
+cell 145 85 a
+row 85 146 148 D
+cell 148 85 a
+row 85 149 151 D
+row 85 151 153 a

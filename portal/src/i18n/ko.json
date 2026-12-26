@@ -1137,7 +1137,6 @@
  "{ok} OK": "정상 {ok}",
  "{page} lists every tool you connected, with Cancel.": "{page}에서 연결한 모든 도구를 보고 취소할 수 있어요.",
  "{percent}% like yours": "유사도 {percent}%",
- "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report}에서 로그를 카드의 맨 위 폴더에 {file} 파일로 저장해요. 그 파일을 여기에 추가하세요.",
  "{set} have a Discord account set; {given} got their bones.": "{set}명이 Discord 계정을 설정했고, {given}명이 뼈다귀를 받았어요.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "{v} 릴리스 노트",

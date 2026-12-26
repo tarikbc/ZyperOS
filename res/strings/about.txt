@@ -276,7 +276,7 @@ vi = ZyperOS mang tên Zyper, chú chó của tôi, giờ đã ra đi. Zyper nha
 ko = ZyperOS는 세상을 떠난 제 반려견 Zyper의 이름을 따왔습니다. 빠르고 발걸음이 가벼우며 활기찼던 그 아이처럼, 이 시스템도 그런 모습을 지향합니다.\n\n이 이름에는 zippy와 hyper라는 두 단어도 담겨 있습니다. A를 누르는 순간 게임이 시작되고 메뉴에서도 기다릴 필요가 없습니다.\n\nTarik
 
 [about.thanks]
-note = The heading of About's last page, which scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who help with other handhelds.
+note = The heading of About's last page, which scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who wrote code for it, translated it and tested it, and the ones who left a tip.
 en = Thanks
 zh-Hans = 致谢
 es = Agradecimientos
@@ -288,18 +288,70 @@ it = Ringraziamenti
 vi = Lời cảm ơn
 ko = 도움 주신 분들
 
-[about.thanks_handhelds]
-note = Thanks: a small heading over the people who help with the other handhelds ZyperOS runs on (testing it on them), each a name and the handheld. Short, one line, centered. "Handhelds" as in portmaster.point_store.
-en = Help with other handhelds
-zh-Hans = 其他掌机上的协助
-es = Ayuda con otras portátiles
-pt-BR = Ajuda com outros portáteis
-fr = Aide sur d'autres consoles portables
-de = Hilfe mit anderen Handhelds
-ja = ほかの携帯ゲーム機での協力
-it = Aiuto con altre console portatili
-vi = Hỗ trợ các máy khác
-ko = 다른 기기 지원
+[about.thanks_code]
+note = Thanks: a small heading over the people who wrote code for ZyperOS, each a name and the part they made. Short, one line, centered.
+en = Code
+zh-Hans = 代码
+es = Código
+pt-BR = Código
+fr = Code
+de = Code
+ja = コード
+it = Codice
+vi = Mã nguồn
+ko = 코드
+
+[about.thanks_translations]
+note = Thanks: a small heading over the people who translated ZyperOS, each a name and the language. Short, one line, centered.
+en = Translations
+zh-Hans = 翻译
+es = Traducciones
+pt-BR = Traduções
+fr = Traductions
+de = Übersetzungen
+ja = 翻訳
+it = Traduzioni
+vi = Bản dịch
+ko = 번역
+
+[about.thanks_testing]
+note = Thanks: a small heading over the people who tested ZyperOS, each row a handheld and its testers. Short, one line, centered.
+en = Testing
+zh-Hans = 测试
+es = Pruebas
+pt-BR = Testes
+fr = Tests
+de = Tests
+ja = テスト
+it = Test
+vi = Thử nghiệm
+ko = 테스트
+
+[about.thanks_tips]
+note = Thanks: a small heading at the page's end, over the row with the tip page's address. To the people who gave money, one time (about.support_tip_note), in my voice, warm. No name follows: the list is on that page. One line of a 4:3 panel, 30 characters at most, no colon.
+en = Thank you for every tip
+zh-Hans = 感谢每一份打赏
+es = Gracias por cada propina
+pt-BR = Obrigado por cada contribuição
+fr = Merci pour chaque pourboire
+de = Danke für jedes Trinkgeld
+ja = すべてのチップに感謝します
+it = Grazie per ogni mancia
+vi = Cảm ơn mọi sự ủng hộ
+ko = 모든 후원에 감사합니다
+
+[about.thanks_tips_list]
+note = Thanks: the row under about.thanks_tips, "zyperos.com/tip" at its right: the list of the latest tips is on that page. tight: beside the address.
+en = The list
+zh-Hans = 名单
+es = La lista
+pt-BR = A lista
+fr = La liste
+de = Die Liste
+ja = 一覧
+it = L'elenco
+vi = Danh sách
+ko = 목록
 
 [about.thanks_plastron]
 note = Thanks: beside "plastron", Eric Reinsmidt's system ZyperOS builds on.

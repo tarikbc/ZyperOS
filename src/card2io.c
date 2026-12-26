@@ -68,6 +68,20 @@ int card2io_open(const char *path, int flags, mode_t mode)
 	return done(root, at_open(root, rel, flags, mode));
 }
 
+FILE *card2io_fopen_new(const char *path)
+{
+	int fd = card2io_open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666), err;
+	FILE *f;
+
+	if (fd < 0) return NULL;
+	if (!(f = fdopen(fd, "wb"))) {
+		err = errno;
+		close(fd);
+		errno = err;
+	}
+	return f;
+}
+
 FILE *card2io_fopen(const char *path, const char *mode)
 {
 	int flags, fd;
@@ -224,7 +238,7 @@ int card2io_rename(const char *from, const char *to)
 }
 
 /* As card2io_rename, but never over a taken name (EEXIST) */
-static int rename_new(const char *from, const char *to)
+int card2io_rename_new(const char *from, const char *to)
 {
 	const char *rf = card2io_rel(from), *rt = card2io_rel(to), *lf, *lt;
 	int df, dt, root, r = -1, err;
@@ -379,7 +393,7 @@ static bool back_stays(const char *line, bool finish)
 	/* The rename was made, or a file made since has the name */
 	if (!card2io_lstat(name, &st)) return false;
 	if (errno != ENOENT || !finish) return true;
-	return is_like(&k, size, mtime) && rename_new(kept, name) < 0;
+	return is_like(&k, size, mtime) && card2io_rename_new(kept, name) < 0;
 }
 
 /* Whether `a` in `da` and `b` in `db` are one file (capitals the card takes
@@ -549,7 +563,7 @@ static bool recase_stays(const char *via, bool finish)
 	if (card2io_lstat(via, &st)) return errno != ENOENT;
 	if (!finish) return true;
 	snprintf(name, sizeof name, "%.*s", (int)(n - s), via);
-	if (rename_new(via, name) >= 0) return false;
+	if (card2io_rename_new(via, name) >= 0) return false;
 	if (errno != EEXIST) return true;
 	/* Taken: by a file made since, and both stay, or by the same data after a
 	 * cut inside one of the two renames. Then the second name is kept aside
@@ -672,7 +686,7 @@ static int replace_locked(int fdir, const char *from, int dir, const char *name,
 	r = SAFEMOVE_NOT;
 	/* Written down before the move, for a cut from here to the rename */
 	if (!list_note(line) && (moved = leftover_apart_at(dir, name)) >= 0)
-		r = safemove_at(fdir, from, dir, name);
+		r = moved ? safemove_new_at(fdir, from, dir, name) : safemove_at(fdir, from, dir, name);
 	err = errno;
 	/* The rename failed: the old file takes its name back. Where that fails
 	 * too, the name stays free and the line has the next start do it */
@@ -922,20 +936,24 @@ static int parent_fd(const char *path, const char **leaf)
 	return at_root(dir);
 }
 
-int card2io_spare(const char *left, const char *name)
+/* One of src/leftover.h's answers for `left` beside `name`, each in its folder */
+static int beside(int (*ask)(int, const char *, int, const char *), const char *left, const char *name)
 {
 	const char *leaf, *other;
 	int dir, ndir, r, err;
 
 	if ((dir = parent_fd(left, &leaf)) < 0) return errno == ENOENT ? 0 : -1;
 	if ((ndir = parent_fd(name, &other)) < 0) return done(dir, -1);
-	r = leftover_spare_at(dir, leaf, ndir, other);
+	r = ask(dir, leaf, ndir, other);
 	err = errno;
 	close(ndir);
 	close(dir);
 	errno = err;
 	return r;
 }
+
+int card2io_spare(const char *left, const char *name) { return beside(leftover_spare_at, left, name); }
+int card2io_drop(const char *left, const char *name) { return beside(leftover_drop_at, left, name); }
 
 int card2io_apart(const char *path)
 {
@@ -944,12 +962,6 @@ int card2io_apart(const char *path)
 
 	if (dir < 0) return errno == ENOENT ? 0 : -1;
 	return done(dir, leftover_apart_at(dir, leaf));
-}
-
-int card2io_drop(const char *left, const char *name)
-{
-	if (card2io_spare(left, name) < 0) return -1;
-	return card2io_unlink(left) && errno != ENOENT ? -1 : 0;
 }
 
 /* One folder for card2io_give_back, its descriptor closed here. No link is
@@ -1069,4 +1081,50 @@ bool card2io_place(const char *got, const char *part, const char *dest)
 const char *card2io_landing(const char *dest, const char *ram)
 {
 	return card2io_rel(dest) ? ram : dest;
+}
+
+int card2io_rename_out(const char *from, const char *to)
+{
+	const char *rf = card2io_rel(from), *rt = card2io_rel(to);
+
+	if (!rf != !rt) {
+		errno = EXDEV;
+		return -1;
+	}
+	if (in_folder(from) && in_folder(to)) return move_paths(from, to, true);
+	return card2io_rename(from, to);
+}
+
+int card2io_place_new(const char *got, const char *part, const char *dest)
+{
+	bool over = card2io_rel(dest) && !card2io_rel(got);
+	int r;
+
+	if (over && (card2io_drop(part, dest) || !card2io_copy(got, part))) return -1;
+	r = card2io_rename_new(over ? part : got, dest);
+	if (r == SAFEMOVE_NOT) {
+		r = errno == EEXIST ? 0 : -1;
+		if (over) card2io_unlink(part);
+		return r;
+	}
+	if (over) unlink(got);
+	return r == SAFEMOVE_DONE ? 1 : -1;
+}
+
+int card2io_aside(const char *path, char *out, size_t n)
+{
+	const char *leaf;
+	char kept[NAME_MAX + 1];
+	int dir = parent_fd(path, &leaf);
+
+	if (dir < 0) return -1;
+	/* src/leftover.h's names for what no sweep looks at */
+	if (!leftover_free_name(dir, leaf, kept, sizeof kept) &&
+	    (errno != ENAMETOOLONG || !leftover_free_name(dir, NULL, kept, sizeof kept)))
+		return done(dir, -1);
+	if (snprintf(out, n, "%.*s%s", (int)(strlen(path) - strlen(leaf)), path, kept) >= (int)n) {
+		errno = ENAMETOOLONG;
+		return done(dir, -1);
+	}
+	return done(dir, safemove_new_at(dir, leaf, dir, kept) < 0 ? -1 : 0);
 }

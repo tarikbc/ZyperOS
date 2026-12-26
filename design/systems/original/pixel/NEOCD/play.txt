@@ -1,0 +1,11 @@
+# a shooter: fly up and down with the gun held, sweep forward and back with short shots, drop a bomb, then the two-key special
+nudge up 37 199 54 216 0 -3
+nudge down 37 199 54 216 0 3
+nudge left 37 199 54 216 -3 0
+nudge right 37 199 54 216 3 0
+cap fire 102 210 114 222 spread=75
+cap bomb 119 203 131 215 spread=95
+cap wing 96 194 108 206 spread=75
+cap opt 111 187 123 199 spread=75
+phrase up+fire 240 down+fire 180 fire 80 right 120 right+fire 80 right 80 right+fire 80 left 150
+phrase bomb 80 rest 90 wing+opt 110

@@ -41,6 +41,11 @@
  * about forty (saves, states, media, the set) */
 #define GD_MAX  192
 
+/* What Sync shares, in gd_card.keep_saves */
+#define GD_SYNC_SAVES  1u
+#define GD_SYNC_STATES 2u
+#define GD_SYNC_CHEATS 4u
+
 /* The card's three roots */
 typedef struct {
 	const char *roms;     /* Roms/ */
@@ -50,8 +55,11 @@ typedef struct {
 	 * cheat files where they are */
 	const char *cheats;
 	/* Sync on (DESIGN.md 11.83, my pick: Only the Game): its saves and
-	 * states stay, here and on the other devices, for when it comes back */
-	bool keep_saves;
+	 * states stay, here and on the other devices, for when it comes back.
+	 * Delete Game asks whether it is 0; Rename which of them Sync shares
+	 * (GD_SYNC_*, gr_synced in src/gamern.h): those stay under the old name
+	 * too, and the new one gets copies */
+	unsigned keep_saves;
 	/* The installer's backups of its saves and states too (gd_backups): one
 	 * look into Saves/, the console's folder of it and its states folder.
 	 * Rename asks for them. Delete Game will once an installer that writes them

@@ -6,4 +6,6 @@ CHECKS += check-accounts-redirect
 #| menu (A on NES, MENU, Downloads), the ZyperOS menu over the home, B onto the systems row with NES
 #| under the cursor; the Achievements page's A: Connections at RetroAchievements, whose A opens its
 #| page and B there goes back; A on its Account opens the sign-in's keyboard (the user name, Done, the
-#| password next) and MENU leaves it with nothing asked
+#| password next) and MENU leaves it with nothing asked; and a keyboard's text there (`tools/desk
+#| type`): refused with no keyboard open, typed at the cursor in both fields, a character of two bytes
+#| dropped whole

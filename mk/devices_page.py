@@ -7,6 +7,7 @@ search is site/devices.js over the list in the page."""
 import html
 import json
 import re
+import struct
 from pathlib import Path
 
 import board_art
@@ -60,9 +61,39 @@ def cell(feats, page, row):
     if differs == "?":
         return None, None
     if differs:
-        return (differs, None) if differs in ("cant", "not") else ("works", differs)
+        return (differs, None) if differs in ("cant", "not", "untried") else ("works", differs)
     c = next(r for r in feats["rows"] if r["id"] == row)["cells"][page["wears"]]
     return c[0], c[1] if len(c) > 1 else None
+
+
+# The table's sections and the site's pixel icon of each (design/tools/site-pixel-icons.py), at the size the front page
+# shows them: 2 pixels a cell, half of the file. A section with none stays a name
+GROUP_ART = {"Connections": "wifi", "Controls": "pad", "Display": "handheld", "Sound": "cassette", "Power and lights": "battery",
+             "Storage": "sd", "Games and ports": "cart"}
+
+
+def group_art(group):
+    if group not in GROUP_ART:
+        return ""
+    w, h = struct.unpack(">II", (ROOT / "site" / "pixel" / "icons" / (GROUP_ART[group] + ".png")).read_bytes()[16:24])
+    return '<img src="/pixel/icons/%s.png" width="%d" height="%d" alt="" loading="lazy">' % (GROUP_ART[group], w // 2, h // 2)
+
+
+def marks(I):
+    """The four states, in the legend's order"""
+    return {"works": I.tr("Works"), "untried": I.tr("Not tested"), "not": I.tr("Not yet"), "cant": I.tr("This hardware can't")}
+
+
+def asks(inner, own="", look=' class="dv-untried"'):
+    """The mark of Not tested outside the table: a button, whose note asks whoever has one, that handheld where it
+    is one's (devices.js)"""
+    return '<button type="button"%s data-ask="%s">%s</button>' % (look, own, inner)
+
+
+def on_board():
+    """The handhelds the Board's form knows by their id, so a link to it can fill one in (portal/tools/gen-header.mjs
+    makes its list from the same file)"""
+    return [d["id"] for d in json.loads((ROOT / "site" / "devices.json").read_text(encoding="utf-8"))["devices"] if d.get("name")]
 
 
 def facts(feats, page, I):
@@ -70,7 +101,7 @@ def facts(feats, page, I):
     A mark says the state; its words are there for who cannot see it."""
     label = {"wi-fi": I.tr("Wi-Fi"), "bluetooth": I.tr("Bluetooth"), "second-card-slot": I.tr("Second card"),
              "rumble": I.tr("Rumble"), "portmaster-ports": I.tr("Ports")}
-    say = {"works": I.tr("Works"), "not": I.tr("Not yet"), "cant": I.tr("This hardware can't")}
+    say = marks(I)
     out = []
     for f in FACTS:
         state, words = cell(feats, page, f)
@@ -82,7 +113,9 @@ def facts(feats, page, I):
         elif words:
             out.append('<div><dt>%s</dt><dd class="dv-%s dv-val">%s</dd></div>' % (esc(label[f]), state, esc(I.tr(words))))
         else:
-            out.append('<div><dt>%s</dt><dd class="dv-%s"><span class="dv-w">%s</span></dd></div>' % (esc(label[f]), state, esc(say[state])))
+            word = '<span class="dv-w">%s</span>' % esc(say[state])
+            out.append('<div><dt>%s</dt>%s</div>' % (esc(label[f]), "<dd>%s</dd>" % asks(word, page["own"]) if state == "untried" else
+                                                     '<dd class="dv-%s">%s</dd>' % (state, word)))
     return "".join(out)
 
 
@@ -90,7 +123,7 @@ def does(feats, page, I):
     """The same five in a sentence a state, for the answer"""
     word = {"wi-fi": I.tr("Wi-Fi"), "bluetooth": I.tr("Bluetooth"), "second-card-slot": I.tr("second card"),
             "rumble": I.tr("rumble"), "portmaster-ports": I.tr("ports")}
-    out = {"works": [], "not": [], "cant": []}
+    out = {"works": [], "untried": [], "not": [], "cant": []}
     for f in FACTS:
         state, words = cell(feats, page, f)
         if state == "works" and f == "wi-fi":
@@ -99,9 +132,10 @@ def does(feats, page, I):
             out[state].append(I.tr("rumble with a motor you add"))
         elif state:
             out[state].append(word[f])
-    lead = {"works": I.tr("Works:"), "not": I.tr("Not yet:"), "cant": I.tr("This hardware can't:")}
+    lead = {"works": I.tr("Works:"), "untried": I.tr("Not tested:"), "not": I.tr("Not yet:"), "cant": I.tr("This hardware can't:")}
     return '<ul class="dv-does" hidden>%s</ul>' % "".join(
-        '<li class="dv-%s"><span><b>%s</b> %s</span></li>' % (s, esc(lead[s]), esc(I.tr(", ").join(v))) for s, v in out.items() if v)
+        '<li class="dv-%s"><span><b>%s</b> %s</span></li>' % (s, asks(esc(lead[s]), page["own"], "") if s == "untried" else esc(lead[s]),
+                                                              esc(I.tr(", ").join(v))) for s, v in out.items() if v)
 
 
 def is_clone(page, feats):
@@ -127,13 +161,14 @@ def claims(pages, feats):
     their ids there: <tr data-feature="rumble">, more than one with spaces, or
     "-" for a row that is no feature of the table (the screen's size, the
     battery's capacity). A tick stands only where the release's own table says
-    Works for every one of them, and a cross never where it says Works. A page
+    Works for every one of them, and a cross never where it says Works or Not
+    tested (a dash is for that: nobody has said). A page
     of a handheld the release does not run on yet is read for its rows' ids
     alone. The problems found, a line each"""
     shown = {p["slug"]: p for p in listed(pages, feats)}
     ids = {r["id"] for r in feats["rows"]}
     name = {r["id"]: r["name"] for r in feats["rows"]}
-    say = {"works": "Works", "not": "Not yet", "cant": "This hardware can't"}
+    say = {"works": "Works", "untried": "Not tested", "not": "Not yet", "cant": "This hardware can't"}
     bad = []
     for p in pages:
         where = "site/handhelds/%s.html" % p["slug"]
@@ -158,7 +193,7 @@ def claims(pages, feats):
                 state, _ = cell(feats, shown[p["slug"]], f)
                 if state is None:
                     continue  # it depends on the unit (config/handheld-names): the page says which
-                if (mark[1] == "yes" and state != "works") or (mark[1] == "no" and state == "works"):
+                if (mark[1] == "yes" and state != "works") or (mark[1] == "no" and state in ("works", "untried")):
                     bad.append('%s: the row "%s" has a %s, and ZyperOS %s\'s table says %s for "%s" on it: change the row, or the table (site/features.json)'
                                % (where, title, {"yes": "tick", "no": "cross"}[mark[1]], feats["version"], say[state], name[f]))
     return bad
@@ -274,7 +309,7 @@ def site_claims(pages, feats, everything=False):
     ones the table says Works for are counted, and listed with --all"""
     shown = listed(pages, feats)
     names = sorted(((n, p) for p in shown for n in {p["name"], p["short"]}), key=lambda x: -len(x[0]))
-    state = {"works": "Works", "not": "Not yet", "cant": "This hardware can't"}
+    state = {"works": "Works", "untried": "Not tested", "not": "Not yet", "cant": "This hardware can't"}
     row = {r["id"]: r["name"] for r in feats["rows"]}
     files = [(ROOT / "README.md", None)] + [(f, None) for f in sorted((ROOT / "site" / "blog").glob("*.html"))]
     files += [(ROOT / "site" / "handhelds" / (p["slug"] + ".html"), p) for p in shown]
@@ -363,8 +398,8 @@ def render(pages, feats, I, art, families, shelf):
     shelf is the handhelds' shelf in pixel art, (src, width, height)"""
     shown = listed(pages, feats)
     ver = feats["version"]
-    say = {"works": I.tr("Works"), "not": I.tr("Not yet"), "cant": I.tr("This hardware can't")}
-    legend = "".join('<span class="dv-%s">%s</span>' % (k, esc(v)) for k, v in say.items())
+    say = marks(I)
+    legend = "".join(asks(esc(v)) if k == "untried" else '<span class="dv-%s">%s</span>' % (k, esc(v)) for k, v in say.items())
     own_row = {h["id"] for h in feats["installer"]} - {"r36s"}
     prints = []
     for p in shown:
@@ -429,7 +464,7 @@ def render(pages, feats, I, art, families, shelf):
     for r in feats["rows"]:
         if r["group"] != group:
             group = r["group"]
-            body.append('<tr class="dv-group"><th scope="colgroup" colspan="%d">%s</th></tr>' % (len(cols) + 1, esc(I.tr(group))))
+            body.append('<tr class="dv-group"><th scope="colgroup" colspan="%d">%s%s</th></tr>' % (len(cols) + 1, group_art(group), esc(I.tr(group))))
         tds = []
         for p in cols:
             state, own = cell(feats, p, r["id"])
@@ -477,6 +512,10 @@ def render(pages, feats, I, art, families, shelf):
         cmp_all=written("Every handheld ZyperOS {version} runs on. An R36S clone does what the R36S does.", version=ver),
         diff=written("Only what differs"), whole=written("Show every handheld"), few=written("Back to my pick"),
         means=written("Works: ZyperOS {version} has it, and no fault is known.", version=ver),
+        means_untried=written("Not tested: ZyperOS {version} has it, and nobody has told us yet that it works there.", version=ver),
+        on_board=" ".join(on_board()),
+        note=written("Nobody has tried this one yet. Did it work on yours? {link}Tell us on the Board{end}: your handheld, what you did, and the file from Download logs in File Transfer.",
+                     link='<a href="%s/new?kind=idea">' % BOARD, end="</a>"),
         add=written("Add a handheld"), all_same=written("They do the same."), sep=esc(I.tr(", ")),
         yes=written("Yes, it runs on the {name}.", name="<b data-n></b>"),
         two=written("Yes. Which of these is yours?"),
@@ -553,7 +592,7 @@ TEMPLATE = """<main class="dv">
   <button type="button" class="dv-whole" id="dv-whole" data-few="{few}">{whole}</button></div>
   <p class="dv-legend dv-legend-table">{legend}</p>
   <div class="dv-table" data-sep="{sep}"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>
-  <p class="soft dv-means">{means}</p>
+  <p class="soft dv-means">{means}<br>{means_untried}</p>
   <p class="dv-same" id="dv-same" hidden>{all_same}</p>
 </section>
 <template id="dv-t-runs"><h2>{yes}</h2><i data-does></i>
@@ -569,6 +608,7 @@ TEMPLATE = """<main class="dv">
 <template id="dv-t-none"><h2>{none}</h2><p>{none_body}</p><p class="dv-go"><a class="btn go" data-search>{none_go}</a></p></template>
 <template id="dv-t-more"><h3 data-close>{close}</h3><h3 data-also>{also}</h3><ul class="dv-more"></ul></template>
 {drawings}
+<template id="dv-t-note" data-known="{on_board}">{note}</template>
 <template id="dv-t-states"><i data-k="runs">{s_runs}</i><i data-k="work">{s_work}</i><i data-k="ask">{s_not}</i><i data-k="no">{s_not}</i></template>
 <script type="application/json" id="dv-names">{listing}</script>
 </main>

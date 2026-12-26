@@ -41,6 +41,11 @@ int card2io_open(const char *path, int flags, mode_t mode);
 /* fopen(3) the same way, for "r", "w" and "a", each with "+" and "b" */
 FILE *card2io_fopen(const char *path, const char *mode);
 
+/* A new file to write, on either card: NULL (EEXIST) where anything has the
+ * name, a link or a FIFO too. For a temporary name, once card2io_drop has
+ * freed it. */
+FILE *card2io_fopen_new(const char *path);
+
 /* opendir(3); on the second card at_dir: no link on the way, the folder
  * itself none either */
 DIR *card2io_opendir(const char *path);
@@ -75,7 +80,11 @@ int card2io_rename(const char *from, const char *to);
  * removed, or kept aside when it may be `name`'s own data. 0: `left` is
  * free. -1: it stays, and is not to be written.
  * card2io_spare, before a rename onto a `left` that is kept otherwise: only a
- * `name`'s twin is moved aside (leftover_spare_at: 1, 0 or -1). */
+ * `name`'s twin is moved aside (leftover_spare_at: 1, 0 or -1).
+ * card2io_apart, before `path` itself is replaced or removed: 1 where it may
+ * share its data with a kept name of its own and has moved aside, so that the
+ * name is free; 0 as it was; -1 not known, and not to be replaced. card2io's
+ * renames and unlink ask it themselves */
 int card2io_drop(const char *left, const char *name);
 int card2io_spare(const char *left, const char *name);
 /* card2io_apart, before `path` itself is replaced or removed: 1 where it may
@@ -152,5 +161,19 @@ void card2io_recase_forget(void);
 /* At a start, and when the second card comes in: each second name still there
  * takes its new name if that is free. A card that is not in keeps its lines. */
 void card2io_recase_run(void);
+
+/* For a name nobody's file may be lost from. On either card, and each written
+ * out before it answers (src/safemove.h):
+ * card2io_rename_new: card2io_rename for a `to` that must be free, -1 with
+ * EEXIST where something has it. 0 done, 1 renamed and not written out.
+ * card2io_rename_out: the same over what `to` has, for a caller that knows it.
+ * card2io_place_new: card2io_place for the same. 1 done, 0 where something
+ * has the name, -1 not done or not written out.
+ * card2io_aside: `path` renamed to a hidden .<name>.zyperos-kept beside it,
+ * that path in `out`. 0, or -1 with `path` as it was. */
+int card2io_rename_new(const char *from, const char *to);
+int card2io_rename_out(const char *from, const char *to);
+int card2io_place_new(const char *got, const char *part, const char *dest);
+int card2io_aside(const char *path, char *out, size_t n);
 
 #endif

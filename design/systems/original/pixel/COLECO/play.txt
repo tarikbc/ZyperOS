@@ -1,0 +1,8 @@
+# the knob is a disc on a short post: its face moves, its foot stays
+lean knob-l 33 145 60 165 -3
+lean knob-r 33 145 60 165 3
+cap one 36 179 47 188 wide=1
+cap fire 25 165 33 176 spread=60
+cap fire2 63 164 70 174 spread=60
+# "1" picks the game; then a run to the right, a jump on the way, a turn, two quick shots
+phrase one 170 rest 260 knob-r 300 knob-r+fire 130 knob-r 180 rest 70 knob-l 240 rest 60 fire2 90 rest 80 fire2 90 rest 100 knob-r 160

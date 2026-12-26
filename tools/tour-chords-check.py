@@ -27,7 +27,7 @@ import sys
 import tempfile
 import time
 from contextlib import closing
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,18 +44,36 @@ CEILING = 30
 DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000 + 0.01
 
 
-def ask(sock, line, timeout=10):
+def send(sock, line, timeout=10):
+    """`line` sent; the socket its answer comes on"""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     s.connect(str(sock))
     s.sendall((line + '\n').encode())
+    return s
+
+
+def answer(s):
     out = b''
     while True:
         b = s.recv(4096)
         if not b:
             break
         out += b
+    s.close()
     return json.loads(out.decode() or '{}')
+
+
+def ask(sock, line, timeout=10):
+    return answer(send(sock, line, timeout))
+
+
+def ask_all(sock, *lines):
+    """`lines` sent one behind the other, and only then their answers read:
+    the launcher takes them in this order, with no frame of it spent on an
+    answer between two of them"""
+    for s in [send(sock, line) for line in lines]:
+        answer(s)
 
 
 def until(get, ok, secs=CEILING):
@@ -76,6 +94,16 @@ def acted(sock):
 
 def tap(sock, key):
     ask(sock, f'tap {key} 40')
+    acted(sock)
+
+
+def leave_game(sock, *menu):
+    """Leave a Game: MENU, then X. MENU counts as it is let go, and its menu
+    closes by itself 3 s later (TOUR_QUIT_WAIT_MS), so X goes right behind the
+    let-go. With questions between the two, each a frame of the launcher, a
+    busy computer spent those 3 s, X was a wrong press and the lesson stayed.
+    `menu` is what lets MENU go where another button is MENU."""
+    ask_all(sock, *(menu or ('press menu', 'release menu')), 'tap x 40')
     acted(sock)
 
 
@@ -150,15 +178,13 @@ def no_menu_key(check, sock, said, now, to, base, stick):
     # Said as the frame begins: two on, the other button is MENU
     ask(sock, 'wait-frames 2', CEILING)
 
-    def menu():
-        if stick:
-            tap(sock, 'r3')
-        else:
+    button = 'r3' if stick else 'select'
+
+    def hold():
+        ask(sock, f'press {button}')
+        if not stick:
             # Held until the pill says it is MENU, as a player does
-            ask(sock, 'press select')
             until(lambda: ask(sock, 'state').get('osd_done'), bool)
-            ask(sock, 'release select')
-            acted(sock)
 
     if not stick:
         tap(sock, 'select')
@@ -167,25 +193,31 @@ def no_menu_key(check, sock, said, now, to, base, stick):
         check(now() == 'menu' and kept(base, 'menubutton') is None and
               said('menu: SELECT held as MENU, its pill up'),
               'SELECT let go too soon: its pill, and Settings still waiting')
-    menu()
+    hold()
+    ask(sock, f'release {button}')
+    acted(sock)
     how = 'R3' if stick else 'SELECT held'
-    word = 'r3' if stick else 'select'
-    check(to('quit') == 'quit', f'{how} lands Settings')
-    check(until(lambda: kept(base, 'menubutton'), lambda v: v == word) == word and
+    if not check(to('quit') == 'quit', f'{how} lands Settings'):
+        return
+    check(until(lambda: kept(base, 'menubutton'), lambda v: v == button) == button and
           kept(base, 'menubutton.nokey') == '1', f'and is kept as the MENU Button of a unit with no MENU key '
           f'({kept(base, "menubutton")}, {kept(base, "menubutton.nokey")})')
-    menu()
-    tap(sock, 'x')
-    check(to('shot') == 'shot', f'Leave a Game: {how}, then X')
+    hold()
+    leave_game(sock, f'release {button}')
+    if not check(to('shot') == 'shot', f'Leave a Game: {how}, then X'):
+        return
     tap(sock, 'menu')
     check(until(lambda: kept(base, 'menubutton.nokey'), lambda v: v is None) is None and
-          kept(base, 'menubutton') == word, f'its MENU key pressed after all: the fact goes, {how} stays')
+          kept(base, 'menubutton') == button, f'its MENU key pressed after all: the fact goes, {how} stays')
 
 
 def run(device, tmp, how):
     """The tutorial on `device` from its start to Select, its results as
-    (ok, what) pairs. `how` Settings is landed: 'chord', its screenshot's;
-    'menu', MENU alone; 'stick' or 'select', as on a unit with no MENU key."""
+    (ok, what) pairs. A lesson that does not come ends it: every one after it
+    would wait out CEILING too, and four of those, two minutes, hid which was
+    the first behind the check's time limit. `how` Settings is landed:
+    'chord', its screenshot's; 'menu', MENU alone; 'stick' or 'select', as on
+    a unit with no MENU key."""
     res = []
 
     def check(ok, what):
@@ -222,9 +254,10 @@ def run(device, tmp, how):
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
                           ('b', 'x'), ('x', 'y'), ('y', 'menu')):
             tap(sock, key)
-            if then:
-                to(then)
-        check(step() == 'menu', f'pressed through to Settings ({step()})')
+            if then and to(then) != then:
+                break
+        if not check(step() == 'menu', f'pressed through to Settings ({step()})'):
+            return res, logfile.read_text()
         if how in ('stick', 'select'):
             no_menu_key(check, sock, lambda w: w in logfile.read_text(), step, to, base, how == 'stick')
             return res, logfile.read_text()
@@ -236,20 +269,19 @@ def run(device, tmp, how):
         chord(sock, 'l1')
         got = until(lambda: sorted(shots.glob('ZyperOS *.png')) if shots.is_dir() else [], lambda l: l)
         check(len(got) == 1, f'MENU+L1 in Settings saves the screenshot ({[g.name for g in got]})')
-        check(to('quit') == 'quit', f'and lands Settings, as MENU is pressed with it ({step()})')
-        if step() == 'menu':
-            # on to the lock's lesson all the same, to see it
-            tap(sock, 'menu')
-            to('quit')
-        tap(sock, 'menu')
-        tap(sock, 'x')
-        check(to('shot') == 'shot', f'Leave a Game, MENU and X, then Take a Screenshot ({step()})')
+        if not check(to('quit') == 'quit', f'and lands Settings, as MENU is pressed with it ({step()})'):
+            return res, logfile.read_text()
+        leave_game(sock)
+        if not check(to('shot') == 'shot', f'Leave a Game, MENU and X, then Take a Screenshot ({step()})'):
+            return res, logfile.read_text()
         chord(sock, 'l1')
-        check(to('lock') == 'lock', f'MENU+L1 is its press, then Lock the Screen ({step()})')
+        if not check(to('lock') == 'lock', f'MENU+L1 is its press, then Lock the Screen ({step()})'):
+            return res, logfile.read_text()
         got = until(lambda: sorted(shots.glob('ZyperOS *.png')), lambda l: len(l) == 2)
         check(len(got) == 2, f'and it saves a second screenshot ({[g.name for g in got]})')
         chord(sock, 'l2')
-        check(to('unlock') == 'unlock', f'MENU+L2 is Lock the Screen\'s press ({step()})')
+        if not check(to('unlock') == 'unlock', f'MENU+L2 is Lock the Screen\'s press ({step()})'):
+            return res, logfile.read_text()
         check(not any(l.startswith('lock: ') for l in logfile.read_text().splitlines()),
               'and locks only the stage: the launcher\'s lock never comes')
         # Held until Select comes, then let go, as a player watching the bar
@@ -288,14 +320,16 @@ def main():
     fails = 0
     try:
         with ThreadPoolExecutor(max_workers=len(runs)) as ex:
-            done = list(ex.map(lambda r: run(r[0], tmp, r[1]), runs))
-        for res, log in done:
-            bad = [w for ok, w in res if not ok]
-            for ok, what in res:
-                print(f'  {"ok  " if ok else "FAIL"} {what}')
-            if bad:
-                fails += len(bad)
-                print(log[-2000:])
+            # Each said as it ends, so a check that is stopped has said them
+            for f in as_completed([ex.submit(run, d, tmp, how) for d, how in runs]):
+                res, log = f.result()
+                bad = [w for ok, w in res if not ok]
+                for ok, what in res:
+                    print(f'  {"ok  " if ok else "FAIL"} {what}')
+                if bad:
+                    fails += len(bad)
+                    print(log[-2000:])
+                sys.stdout.flush()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'tour-chords: {"all passed" if not fails else f"{fails} failed"}')

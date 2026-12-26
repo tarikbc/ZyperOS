@@ -1,0 +1,12 @@
+# the empty slot: a dark hole, its far wall one tone up, a lit near lip
+row 67 114 171 c
+row 68 114 171 b
+row 69 113 171 a
+row 70 113 170 a
+row 71 113 170 a
+row 72 113 170 a
+row 73 113 169 a
+row 74 113 169 a
+row 75 113 169 a
+row 76 113 169 k
+row 77 101 171 a

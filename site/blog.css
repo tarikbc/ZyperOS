@@ -93,7 +93,7 @@ p { margin: 0; }
 /* A handheld's page: its name beside its poster; the hub's cards show each
  * poster whole, on the raised ground */
 .handheld-head { grid-template-columns: minmax(0, 1fr) 168px; align-items: center; gap: 28px; }
-.handheld-head > div { display: grid; gap: 14px; }
+.handheld-head > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } /* a long phrase breaks in its column, never under the poster (Japanese) */
 .handheld-poster { display: block; width: 100%; height: auto; filter: drop-shadow(0 12px 22px rgb(17 19 16 / .18)); }
 .handheld-nopic { display: grid; place-content: center; aspect-ratio: 1; margin: 0; padding: 12px; border-radius: 18px; background: var(--raised); color: var(--text-dim); font-size: 15px; text-align: center; text-wrap: balance; }
 .handheld-cards .card img { object-fit: contain; background: var(--raised); padding: 16px; }

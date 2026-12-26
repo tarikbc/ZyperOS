@@ -1,0 +1,10 @@
+# a fighting input: charge left, snap right with a punch; then the four keys rolled; two keys at once
+lean l1 53 160 74 198 -2
+lean left 53 160 74 198 -6
+lean r1 53 160 74 198 2
+lean right 53 159 74 198 6
+cap a 92 194 106 205 spread=45
+cap b 102 185 116 196 spread=45
+cap c 115 178 129 189 spread=45
+cap d 128 172 143 184 spread=45
+phrase l1 50 left 540 right+a 150 right 90 r1 50 rest 210 a 80 b 80 c 80 d 130 rest 190 l1+c+d 180 l1 50

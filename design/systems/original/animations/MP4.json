@@ -1,55 +1,87 @@
 {
   "key": "MP4",
   "name": "MP4",
-  "description": "Video and audio playback",
+  "description": "The film runs, its holes going down, and the note hops on it: it bends, goes up fast, hangs, comes down, lands a cell too low and settles",
   "cell": 256,
-  "cols": 2,
+  "cols": 7,
   "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "unique": 7,
+  "duration_ms": 1640,
   "kind": "system",
   "static": false,
-  "expected_poses": 2,
+  "expected_poses": 7,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    162,
-    77,
-    84,
-    119
+    24,
+    80,
+    219,
+    111
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1200
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 80
+    },
+    {
+      "tile": 2,
+      "ms": 60
+    },
+    {
+      "tile": 3,
+      "ms": 60
+    },
+    {
+      "tile": 4,
+      "ms": 100
+    },
+    {
+      "tile": 5,
+      "ms": 60
+    },
+    {
+      "tile": 6,
+      "ms": 80
     }
   ],
-  "still_time_ms": 700,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 1835008,
   "inputs": [
-    "source/MP4.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/MP4/palette.txt",
+    "pixel/MP4/case.txt",
+    "pixel/MP4/scene.json",
+    "pixel/MP4/poses/bend.txt",
+    "pixel/MP4/poses/down.txt",
+    "pixel/MP4/poses/hang.txt",
+    "pixel/MP4/poses/land.txt",
+    "pixel/MP4/poses/rest.txt",
+    "pixel/MP4/poses/up1.txt",
+    "pixel/MP4/poses/up2.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/MP4.png": "dc13cd075b53d9da375419926ee0048ff33873e931000a9f7b78a01ba174156e",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/MP4/palette.txt": "88ff6b98529a415c72e10dac198886d6b262cc44dd774190b666829633212a7f",
+    "pixel/MP4/case.txt": "939ddde2594ce22966c11ab7eb9e83fd349afbbf7d65a4fe57b0159b1a611307",
+    "pixel/MP4/scene.json": "3b502d3ba48c1282e8de7d6aa48fb04431ec763a3d030a1c597272fb0a812da7",
+    "pixel/MP4/poses/bend.txt": "37dfd364d8e696cb6ce649a31a2b5086b0af2be4d2d101f0853cb3d62415a353",
+    "pixel/MP4/poses/down.txt": "181c1758f5b4cdcec017d43a50c99556d51ea29dbe8099ac80e841253707ddcf",
+    "pixel/MP4/poses/hang.txt": "805a5cd2f8c4542e0e696c4b610661e0f366ded1b98a85145212ef9a383ed0d8",
+    "pixel/MP4/poses/land.txt": "f68724b5f026c3a3e5a036d56014892e15d0e585ab0b1b84a1f6984029a8b530",
+    "pixel/MP4/poses/rest.txt": "a879a1d8519e96abc85f722c3237c375686c7d19cae87f6f07bdc271a51c0f8a",
+    "pixel/MP4/poses/up1.txt": "6818c7f3998c683872caafec93ab6e676699a29882b631ca0aaf9e633e1ab1a3",
+    "pixel/MP4/poses/up2.txt": "aff8b83977e746e7e33944b5119df9273869b29460ad801afebe4be89a98b555"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "MP4.png",
   "still": "MP4-still.png",
-  "atlas_sha256": "c9024eb9b48f7829c98d7fe45d0430b5129ca3aeb45e92d221c6a31bd29f8df5",
-  "still_sha256": "b48c764c44b08ead136bb4a4880fbc292224ba7d5f28afb298137df5c65124bf"
+  "atlas_sha256": "7a74bcfe9053e9af46c4f2cbb6dc1da02b67263bc2b2952857ba4bae9ed5f641",
+  "still_sha256": "04a52061cb69d9ea7933c7cf8fb0a321686cf9af407db8bf740391f04c2e5210"
 }
