@@ -139,10 +139,10 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		}
 		if (gr_plan_make(&card, &gg, others, no, typed, plan)) {
 			/* A game at that name in another folder of its shelf
-			 * (src/library.h) is the same game to the shelf, which would
-			 * then list one of the two */
+			 * (src/library.h), on either card, is the same game to the
+			 * shelf, which would then list one of the two */
 			if (!strcasecmp(plan->new_file, file) ||
-			    !card2_game_twice(s, P_ROMS, roms, folder, plan->new_file)) break;
+			    !card2_game_taken(s, P_ROMS, roms, folder, plan->new_file)) break;
 			plan->why = GR_TAKEN;
 			snprintf(plan->bad, sizeof plan->bad, "%s", plan->new_file);
 		}

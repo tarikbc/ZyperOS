@@ -779,6 +779,20 @@ bool card2_game_twice(const system_cfg *s, const char *sys_roms, const char *roo
 	return false;
 }
 
+bool card2_game_taken(const system_cfg *s, const char *sys_roms, const char *root,
+                      const char *folder, const char *file)
+{
+	char path[LIB_PATH * 3];
+	const char *f, *r;
+
+	for (int k = 0; (f = card2_system_folder(s, sys_roms, k, &r)); k++) {
+		if (!strcmp(r, root) && !strcmp(f, folder)) continue;
+		snprintf(path, sizeof path, "%s/%s/%s", r, f, file);
+		if (card2io_access(path, F_OK) == 0) return true;
+	}
+	return false;
+}
+
 static card2_state g_now;
 static unsigned g_gen;
 static bool g_read;
