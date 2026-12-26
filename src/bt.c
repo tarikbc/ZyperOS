@@ -793,18 +793,13 @@ bool bt_connect(const char *mac, char *err, size_t n)
 	if (err && n) err[0] = '\0';
 	if (!bt_mac_valid(mac)) { if (err) snprintf(err, n, "%s", T(S_BTLINK_NOT_ADDRESS)); return false; }
 	btctl(out, sizeof out, BT_ACT_S, "connect", mac);
-	if (bt_usb_enabled()) {
-		/* BlueZ's device state is authoritative even if one of its
-		 * profiles failed. Only BlueALSA decides whether to route audio. */
-		if (info_says(mac, "Connected: yes")) return true;
-		log_failed("connect", mac, out);
-		if (err) snprintf(err, n, "%s", T(S_BTLINK_NO_CONNECT));
-		return false;
-	}
 	/* And for a few seconds after: `connect` can come back, with Failed or
 	 * with nothing, before BlueZ says Connected: yes, and "It did not
 	 * connect" then showed over a headset that played a moment later
-	 * (1.1.1-rc.1, a Brick). Half a second apart, five seconds at most. */
+	 * (1.1.1-rc.1, a Brick). Half a second apart, five seconds at most.
+	 * On a USB adapter too: BlueZ's device state is authoritative even if
+	 * one of its profiles failed, and only BlueALSA decides whether to
+	 * route audio. */
 	for (int i = 0; i <= BT_SETTLE_TRIES; i++) {
 		if (i) usleep(500 * 1000);
 		if (!info_says(mac, "Connected: yes")) continue;

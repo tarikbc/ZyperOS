@@ -215,7 +215,7 @@ def check_audio(root):
     probe = root / "resume.c"
     probe.write_text(r'''#include "bt.c"
 #include <assert.h>
-static int calls;
+static int calls, late;
 static const char *peer = "40:41:42:43:44:45";
 long spawn_child(char *const argv[]) {
     assert(!strcmp(argv[0], BLUETOOTHCTL) && !strcmp(argv[1], "connect"));
@@ -228,7 +228,9 @@ bool spawn_ended(long pid, int *status) {
     return true;
 }
 int spawn_capture(char *const argv[], char *out, size_t cap, int timeout) {
-    snprintf(out, cap, "Connected: no\nPaired: no\n");
+    bool info = false;
+    for (int i = 0; argv[i]; i++) if (!strcmp(argv[i], "info")) info = true;
+    snprintf(out, cap, "Connected: %s\nPaired: no\n", late && info && !--late ? "yes" : "no");
     return 0;
 }
 static void write_text(const char *path, const char *text) {
@@ -267,6 +269,9 @@ int main(void) {
     assert(calls == 1 && access(path, F_OK) != 0);
     bt_usb_follow(sink);
     assert(bt_forget(peer) && access(path, F_OK) != 0);
+    /* BlueZ says so a moment after bluetoothctl's connect came back */
+    late = 3;
+    assert(bt_connect(peer, NULL, 0) && !late);
     write_text(path, "40:41:42:43:44:45x");
     assert(!unlink(USB_CONTROLLER));
     bt_usb_follow("");
@@ -289,7 +294,7 @@ int main(void) {
         (peer / "info").write_text("[General]\nTrusted=true\n[LinkKey]\n")
     subprocess.run(["cc", "-std=gnu11", "-D_GNU_SOURCE", "-Isrc", "-ffunction-sections",
                     '-DUSB_CONTROLLER="controller"', '-DBONDS="bonds"', "-fdata-sections",
-                    "-Wl,--gc-sections", probe, "src/atomic.c", "-o", exe], check=True)
+                    "-Wl,--gc-sections", probe, "src/atomic.c", "src/i18n.c", "src/i18n_tables.c", "-o", exe], check=True)
     subprocess.run([exe], cwd=root, check=True)
     print("ok: USB audio selection, one connect, adapter swap, disconnect, forget and trust")
 
