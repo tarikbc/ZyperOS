@@ -26,7 +26,7 @@ It writes the values to every part that draws:
 |---|---|
 | `src/design.h` and `src/ds/layout.h` | The launcher, in C |
 | `diatom/port/design.h` | Diatom, a copy of the launcher's |
-| `res/web/app.css` and `res/web/play/frame.css` | The File Transfer page and the page of NES Player 2 |
+| `res/web/app.css` and `res/web/play/frame.css` | The File Transfer page and the page of Player 2 on a phone |
 | `portal/public/board/board.css` | The Board |
 | `installer/ui/style.css` | ZyperOS Installer for a computer |
 | `design/mock/tokens.js` | The mock kit |
@@ -50,7 +50,8 @@ Console sprites and game covers are never recolored for a theme.
 
 | Font | Files | Where it comes from |
 |---|---|---|
-| Lexend, for every Latin text and Vietnamese | `design/fonts/menu.ttf` and `design/fonts/title.ttf`, and the site's in `design/fonts/web/` | As its makers give it |
+| Lexend, for Latin text and Vietnamese | `design/fonts/menu.ttf` and `design/fonts/title.ttf`, and the site's in `design/fonts/web/` | As its makers give it |
+| Caveat, for the handwriting on MP4's tape labels | `design/fonts/hand.ttf` | As its makers give it |
 | Chinese and Japanese | Cuts of Noto Sans with only the characters the strings use | `design/tools/cjkfont.py`, with `make cjk-font` |
 | Korean | A cut of Noto Sans KR | `design/tools/korean-font.py`; `design/fonts/KOREAN.md` says how |
 
@@ -88,5 +89,5 @@ How a thing looks is agreed before it is code. On the Board, an item with the ma
 
 - **A color, a size or a duration:** change it in `design/tools/designdef.py`, run `make design`, and commit everything it wrote. Then run `make check-design`.
 - **A new sprite:** add its text file to `design/pixel/`, run `make design`, and commit the pictures it wrote. Then run `make check-design-export`.
-- **A new screen:** build it from the tokens of `src/design.h`, the places of `src/ds/layout.h` and the parts in `src/ds/`. A part that is missing goes into `src/ds/` first. Section 13 of [design/DESIGN.md](../../design/DESIGN.md) is the list a new screen is checked against: both themes, no text cut to fit, every word from `res/strings/`.
+- **A new screen:** build it from the tokens of `src/design.h`, the places of `src/ds/layout.h` and the parts in `src/ds/`. A part that is missing goes into `src/ds/` first. Section 15 of [design/DESIGN.md](../../design/DESIGN.md) lists the parts, and `make check-ds` fails when a screen types the place of its key hints, or of Zyper beside a heading, as a number of its own. Section 13 is the list a new screen is checked against: both themes, no text cut to fit, every word from `res/strings/`.
 - **A new font file, model or sound:** it goes into `design/` and nowhere else. `make check-design-files` fails on a second copy.

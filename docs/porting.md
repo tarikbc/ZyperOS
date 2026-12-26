@@ -812,7 +812,10 @@ on the stage. `video/device/render-device.py` renders it for the videos.
 
 ## 6. Controls, tutorial chords, glyphs
 
-Nothing here is written per handheld: the screens draw from the profile.
+Nothing here is written per handheld: the screens draw from the profile. If
+your handheld needs a new glyph, or a screen does not fit its panel, read
+[The design system](system/design.md) first: the change goes there, for every
+handheld.
 
 - **Glyphs** (DESIGN.md 11.9): a screen names a button by its id's name
   ("A", "SELECT", "L1") and the glyph is the one this handheld prints, from

@@ -22,6 +22,8 @@ Fixes zyperos.com/board/
 
 <!-- The make check-* targets you ran, and what you tried on a real handheld. For a new device (https://zyperos.com/docs/porting/before-you-start/): the test card, who ran it on which board, and what worked. -->
 
+<!-- Only if it changes what a screen shows: a picture in each theme, light and dark, plus make check-design and make check-ds. See https://zyperos.com/docs/system/design/ -->
+
 ## A new handheld
 
 <!-- A handheld, or a board of one, that isn't here yet? Keep this list and tick what is in; delete the section for anything else. docs/porting.md, "What a complete port has", says what each part is, and `python3 tools/port-complete.py` says what is missing. A draft with parts missing is welcome: say which, and we'll help, with the 3D model and the page most of all. -->

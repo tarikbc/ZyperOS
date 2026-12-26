@@ -11,7 +11,8 @@ For the launcher's menus alone, desk mode is quicker: `make desk` runs the
 launcher itself in a window as the Pixel 2, at 60 frames a second, a game and
 its in-game menu included ([building.md](building.md), "Work on the UI without
 a device"). The simulator is for the whole system: the boot, the setup, the
-battery and the charger, the side lights.
+battery and the charger, the side lights. Before you change how a screen looks,
+read [The design system](system/design.md).
 
 ## Building and opening it
 

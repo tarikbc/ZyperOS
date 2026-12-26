@@ -22,7 +22,7 @@ Each item says where it stands:
 | Ready to test | Its fix is merged, and a test build has it. |
 | Released | A release has it. |
 
-An Accepted item with the mark **Needs design** is not ready for code yet: how it looks or works is not agreed.
+An Accepted item with the mark **Needs design** is not ready for code yet: how it looks or works is not agreed. To help agree it, read [The design system](../system/design.md), and put a picture or a sketch in a comment on the item.
 
 Not ready to start, but you want an item? Press **I'm interested**. Others see your name on it, and the Board keeps a list of what you marked. It does not take the item.
 
