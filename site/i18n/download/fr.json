@@ -47,6 +47,7 @@
  "The first time you open ZyperOS Installer": "La première fois que vous ouvrez ZyperOS Installer",
  "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows :</strong> si Windows indique qu'il a protégé votre PC, choisissez <strong>More info</strong>, puis <strong>Run anyway</strong>. L'installateur demande à être exécuté en tant qu'administrateur, ce qui est nécessaire pour écrire une carte.",
  "<strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.": "<strong>macOS :</strong> décompressez le fichier et ouvrez ZyperOS Installer. macOS demande une fois s'il faut l'ouvrir.",
+ "<strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.": "<strong>Linux :</strong> installez le paquet DEB ou RPM. Ouvrez ZyperOS Installer depuis vos applications.",
  "<strong>Android:</strong> Open the APK on your phone and allow the install.": "<strong>Android :</strong> ouvrez le fichier APK sur votre téléphone et autorisez l'installation.",
  "Before you write the card": "Avant d'écrire la carte",
  "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "Sauvegardez les fichiers que vous voulez garder. <strong>« Erase and install » efface la carte choisie.</strong>",

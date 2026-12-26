@@ -47,6 +47,7 @@
  "The first time you open ZyperOS Installer": "Lần đầu bạn mở ZyperOS Installer",
  "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows:</strong> Nếu Windows báo đã bảo vệ PC của bạn, chọn <strong>More info</strong>, rồi <strong>Run anyway</strong>. Trình cài đặt yêu cầu chạy với quyền quản trị, điều cần có để ghi thẻ.",
  "<strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.": "<strong>macOS:</strong> Giải nén tệp và mở ZyperOS Installer. macOS hỏi một lần xem có mở nó không.",
+ "<strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.": "<strong>Linux:</strong> Cài gói DEB hoặc RPM. Mở ZyperOS Installer từ danh sách ứng dụng.",
  "<strong>Android:</strong> Open the APK on your phone and allow the install.": "<strong>Android:</strong> Mở tệp APK trên điện thoại và cho phép cài đặt.",
  "Before you write the card": "Trước khi ghi thẻ",
  "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "Sao lưu các tệp bạn muốn giữ. <strong>“Erase and install” sẽ xoá thẻ đã chọn.</strong>",
