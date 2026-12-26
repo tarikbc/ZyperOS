@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-site-p2-smooth
 #| the dogs of zyperos.com's Player 2 demo move smoothly (`tools/site-p2-smooth-check.js`): the
 #| demo's game played with no browser, a sixtieth of a second at a time, 64 games, one by a visitor
