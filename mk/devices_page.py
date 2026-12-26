@@ -38,14 +38,16 @@ def data():
 
 def listed(pages, feats):
     """The pages of the handhelds the release runs on (one with `work:` stands in In work), each with its line of
-    names and its profile's id: its own, or the R36S's for a board of its"""
+    names and its profile's id: its own, or the R36S's for a board of its (one the table has no column for,
+    with a row in site/devices.json or not)"""
     lines = {e["of"]: e for e in handheld_names.read() if e["kind"] == "runs"}
     byname = {h["name"]: h["id"] for h in feats["handhelds"]}
+    columns = set(byname.values())
     out = []
     for p in pages:
         if vkey(p["since"]) > vkey(feats["version"]) or p.get("work"):
             continue
-        own = p.get("device") or byname.get(p["name"])
+        own = p.get("device") if p.get("device") in columns else byname.get(p["name"])
         out.append(dict(p, line=lines[p["slug"]], own=own, wears=own or "r36s"))
     return out
 
@@ -229,9 +231,13 @@ def gives(text, lang, n):
 
 def numbers(pages, feats):
     """The texts and pictures that give the number of handhelds, held to count(): README.md, the home page, its nine
-    languages and the README's numbers picture. The problems found, a line each"""
+    languages, the ones its hero counts and the README's numbers picture. The problems found, a line each"""
     total, new = count(pages, feats)
     bad = []
+    hero = [d["name"] for d in json.loads((ROOT / "site" / "devices.json").read_text(encoding="utf-8"))["devices"] if not d.get("test")]
+    if len(hero) != total:
+        bad.append("site/devices.json has %d handhelds for the home page's hero to count, and ZyperOS %s runs on %d: a row missing, or its test wrong"
+                   % (len(hero), feats["version"], total))
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     home = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
     number = r"(\d+|[A-Z][a-z]+)"

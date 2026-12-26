@@ -131,7 +131,7 @@
       "page": "r36s",
       "name": "R36S",
       "short": "R36S",
-      "home": {"title": "R36S and its family", "line": "R36XX, R36 Ultra and the clone boards", "order": 1},
+      "home": {"title": "R36S and its family", "line": "Genuine boards and clone boards", "order": 1},
       "size_mm": [80, 119],
       "color": { "hex": "#ecece8", "of": "white", "source": "the white R36S of the maker's product photos (tools/build-r36s-model.py)" },
       "model": {
@@ -363,6 +363,66 @@
       "lines": {
         "p2-adapter": "NES Player 2 is not on the RG35XX SP yet.",
         "wifi-faq": "No: the Anbernic RG35XX SP has Wi-Fi built in."
+      }
+    },
+    {
+      "id": "r36ultra",
+      "page": "r36-ultra",
+      "name": "R36 Ultra",
+      "short": "R36 Ultra",
+      "home": {"title": "R36 Ultra", "line": "Wi-Fi built in · leaves its own storage alone", "order": 14},
+      "size_mm": [81.3, 145],
+      "color": { "hex": "#e8e2d8", "of": "white", "source": "the white R36 Ultra of the maker's product pictures (tools/build-r36ultra-model.py)" },
+      "model": {
+        "glb": "models/r36ultra.glb",
+        "poster": "models/r36ultra-poster.webp",
+        "thumb": "models/r36ultra-thumb.png",
+        "music": "models/r36ultra-music.png",
+        "poster_px": [880, 1430],
+        "screen_px": [[107, 120], [724, 98], [725, 755], [107, 754]],
+        "frame_mm": 162.36,
+        "label": "White R36 Ultra",
+        "studio": { "env": 0.97, "tone": 0.58, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "r36splus",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and an R36S drawing that highlights the selected buttons."
+      },
+      "hidden_systems": [],
+      "missing": {},
+      "lines": {
+        "p2-adapter": "Phone play uses the R36 Ultra's own Wi-Fi.",
+        "wifi-faq": "No: the R36 Ultra has Wi-Fi built in."
+      }
+    },
+    {
+      "id": "r36xx",
+      "page": "r36xx",
+      "name": "R36XX",
+      "short": "R36XX",
+      "home": {"title": "R36XX", "line": "Wi-Fi built in · runs the R36S's card", "order": 15},
+      "size_mm": [79.5, 125.3],
+      "color": { "hex": "#e6e4df", "of": "white", "source": "the white R36XX of the maker's product pictures (tools/build-r36xx-model.py)" },
+      "model": {
+        "glb": "models/r36xx.glb",
+        "poster": "models/r36xx-poster.webp",
+        "thumb": "models/r36xx-thumb.png",
+        "music": "models/r36xx-music.png",
+        "poster_px": [880, 1250],
+        "screen_px": [[112, 116], [724, 93], [725, 581], [112, 583]],
+        "frame_mm": 141.93,
+        "label": "White R36XX",
+        "studio": { "env": 0.97, "tone": 0.58, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "r36s",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and an R36S drawing that highlights the selected buttons."
+      },
+      "hidden_systems": [],
+      "missing": {},
+      "lines": {
+        "p2-adapter": "Phone play uses the R36XX's own Wi-Fi.",
+        "wifi-faq": "No: the R36XX has Wi-Fi built in."
       }
     }
   ]

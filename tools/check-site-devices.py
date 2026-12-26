@@ -18,7 +18,9 @@ page has them (no element or mark for another handheld shown), and its id in
 the address (?device=, none for the first); and ?device=<id> must open the
 page on it, in the middle of the fan. The Board's live picture and its
 community numbers are served by the check (the Board is another program); the
-numbers must fill the buttons under the title. --shots keeps a picture of
+numbers must fill the buttons under the title. The place under the hero's
+handheld must count the ones a release runs on, and a test handheld has none.
+--shots keeps a picture of
 each hero. The made-up handhelds reuse the Brick's model and captures (one of
 them a test handheld): they test the page, not a device.
 """
@@ -69,6 +71,7 @@ CHECK = r"""(async () => {
   const cards = [...document.querySelectorAll('.hh-grid .hh-card')];
   if (cards.length !== data.length) P.push(`${cards.length} cards in Made for yours for ${data.length} handhelds`);
   const order = items.map(el => data.find(d => d.id === el.dataset.model));
+  const released = order.filter(d => !d.test);
   if (!shown(document.querySelector('.hero-flow .legend'))) P.push("the hero's legend is not shown");
   const copyBox = document.querySelector('.hero-copy').getBoundingClientRect();
   const product = document.querySelector('.hero-fan').getBoundingClientRect();
@@ -101,6 +104,8 @@ CHECK = r"""(async () => {
     const name = document.querySelector('.hero-name b');
     if (name.textContent !== d.title) P.push(`${d.id}: the hero names ${name.textContent}`);
     if (name.scrollWidth > name.clientWidth + 1) P.push(`${d.id}: its name does not fit under the hero`);
+    const place = document.querySelector('.hero-count').textContent.trim();
+    if (place !== (d.test ? '' : `${released.indexOf(d) + 1} / ${released.length}`)) P.push(`${d.id}: the hero says its place is ${place || 'none'}`);
     if (Boolean(document.querySelector('.hero-test')) !== Boolean(d.test)) P.push(`${d.id}: the hero ${d.test ? 'does not say' : 'says'} In testing`);
     const tour = document.querySelector('#tour-image').getAttribute('src');
     if (d.captures && !tour.startsWith(`img/${d.captures}/`)) P.push(`${d.id}: the tour shows ${tour}`);
