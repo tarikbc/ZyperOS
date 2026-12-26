@@ -34,5 +34,7 @@ tell me privately.
 
 ## Helping out
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and
-[the porting guide](docs/porting.md) how a new handheld does.
+[Start here](https://zyperos.com/docs/contributing/start-here/) gets ZyperOS
+running on your computer, [Contributing to ZyperOS](https://zyperos.com/docs/contributing/pull-requests/)
+says how a change gets in, and [the porting pages](https://zyperos.com/docs/porting/before-you-start/)
+how a new handheld does.

@@ -1261,6 +1261,7 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.developer  = dev_row_on();
 	u.dev_switch = usblink_dev_image();
 	u.hotspot = hotspot_available();     /* two stats, no fork */
+	u.via_phone = net_via_phone();
 	/* File Transfer behind the shelf: its row says so, under its name */
 	u.xfer = xs_row_value();
 	u.no_sync = !sync_row_here();

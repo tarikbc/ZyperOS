@@ -92,7 +92,9 @@ be read on a computer. After a panic, the next first start also copies in
 what pstore kept across the reboot (`ramoops@110000` in `rk3326.dtsi`,
 where the device's own firmware keeps it): the panic's dump and the end of
 the kernel log before it. While it runs, an RCU stall panics, so a CPU stuck
-in the kernel reboots with a report instead of hanging.
+in the kernel reboots with a report instead of hanging. When there is no
+boot partition to write it on, or not the one with this handheld's label, one
+line in the kernel's log (`setuplog: no zyperos-setup.txt: ...`) says why.
 
 ## Building
 
@@ -105,7 +107,7 @@ Makefile).
 make                # out/sdcard.img: ZyperOS on the Pixel 2's base system (DEV=1: a development build; CLEAN=1: from empty)
 make base           # out/sdcard-base.img: the Pixel 2's base system alone
 make qemu           # out/qemu/: ZyperOS on QEMU's virt machine, standing in for the Pixel 2
-make linux-rebuild  # just the Pixel 2's kernel, after changing its config or patches (DEV=1 finds that anyway)
+make linux-rebuild  # the Pixel 2's kernel built again whatever changed (make finds a change to it itself)
 make kernel-config  # buildroot/board/px2/linux.config made again, after a change to linux-px2.config (kernel-config-check: compare only)
 make bootloader     # U-Boot -> buildroot/board/px2/bootloader/u-boot-px2.bin
 make brick-kernel   # the Brick's kernel and modules, from all its patches
@@ -123,8 +125,10 @@ Buildroot only rebuilds what changed. Buildroot alone never notices a change
 to a local package (the launcher and Diatom from the ZyperOS checkout, and the
 gauge, splash, powerkey, usbrole and jackswitch here), so `scripts/build.sh`
 fingerprints each one's source before every build and builds again any whose
-source changed since the last one. A dirclean by hand is only for a kernel
-config or patch change (`make linux-rebuild`).
+source changed since the last one. The kernel's too, where Buildroot builds
+it: its patches, config and device trees go into one sum by their contents,
+and a change to one builds the kernel again, and the Wi-Fi drivers built
+against it. An output with no such record builds its kernel once more.
 
 `DEV=1` (`make DEV=1`, `make brick DEV=1`, ...) makes an output a development
 output, for work that builds the system again and again. Off unless asked
@@ -140,8 +144,7 @@ keeps it (its compiler wrapper goes through ccache) and leaves it only clean,
   build: a local package's source (the same source from another worktree is
   not built twice); every package of this tree (`buildroot/package/<name>/`:
   its `.mk`, patches and files) and every package's patches in the global
-  patch folders; the kernel's patches, config and device trees, and
-  busybox's config; and the `.config`, where a package's own option
+  patch folders; busybox's config; and the `.config`, where a package's own option
   rebuilds that package and a change to the toolchain or the architecture
   stops the build and asks for `CLEAN=1`;
 - ends by saying what it built again and how many packages it took from the

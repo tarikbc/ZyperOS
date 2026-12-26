@@ -720,10 +720,22 @@ const char *xfer_logs_name(const xfer_logs_kit *k)
 bool xfer_logs_build(xfer_logs_kit *k, const char *out)
 {
 	char err[128];
+	logpack_setup setup;
+	boot_read boot;
+	int record;
+	bool ok;
 
 	if (!k) return false;
-	if (!logpack_build(k->logs, k->update, k->ports, k->about, k->slog, k->secrets, k->n, k->folder, out,
-	                   err, sizeof err)) {
+	/* The setup record, read and the boot partition let go before the pack
+	 * is made: a writer of it waits no longer than the read */
+	if ((record = plat_boot_read_open(&boot))) {
+		logpack_setup_read(record > 0 ? boot.dir : "", &setup);
+		if (record > 0) plat_boot_read_close(&boot);
+	}
+	ok = logpack_build(k->logs, k->update, k->ports, record ? &setup : NULL, k->about, k->slog,
+	                   k->secrets, k->n, k->folder, out, err, sizeof err);
+	if (record) logpack_setup_free(&setup);
+	if (!ok) {
 		fprintf(stderr, "logs: could not pack them: %s\n", err);
 		return false;
 	}

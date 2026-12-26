@@ -327,20 +327,19 @@ try:
     ck(w.up('systems') and w.step('a', 'games'), 'All Games open in desk mode')
     w.press('right')
     ck(dw.until(lambda: w.state().get('focus', '').startswith('Golden')), f'Right jumps a letter ({w.state()})')
-    # Right held: one slab whose letter changes, at full strength, never one
-    # coming in again at each repeat (a repeat is 90 ms, its coming in 120)
+    # Right held: a letter a repeat, for as long as it is down. That the slab
+    # stays whole meanwhile is check-jumppop's, on a clock of its own: a
+    # picture taken here is of whenever this computer had time for it
     dw.ask(w.sock, 'press right')
-    held = []
-    for i in range(4):
-        dw.until(lambda: False, 0.45 if i == 0 else 0.07)
-        png = OUT / f'letter-held-{i}.png'
-        dw.ask(w.sock, f'shot {png}')
-        with Image.open(png) as im:
-            k = im.width / 1024         # the panel's own pixels, the canvas's units scaled
-            box = (int(SLAB[0] * k) + 2, int(SLAB[1] * k) + 2, int(SLAB[2] * k) - 2, int(SLAB[3] * k) - 2)
-            held.append(len(im.convert('RGB').crop(box).getcolors(1 << 16) or []))
+    seen = []
+
+    def on():
+        f = (w.state().get('focus') or '')[:1]
+        if f and f not in seen:
+            seen.append(f)
+        return len(seen) >= 3
+    ck(dw.until(on), f'held, it goes on through the letters ({"".join(seen)})')
     dw.ask(w.sock, 'release right')
-    ck(held == [1, 1, 1, 1], f'held, the slab stays whole as its letter changes ({held} colors a frame)')
 finally:
     if w.proc.poll() is None:
         w.proc.kill()
