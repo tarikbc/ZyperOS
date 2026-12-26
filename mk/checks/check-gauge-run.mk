@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-gauge-run
 #| plastron's gauge built as it runs on the R36S, against stand-in files: the R36S's own board file
 #| with each path moved under the run's folder, its light a plain file for `red:status`'s

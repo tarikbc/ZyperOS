@@ -141,7 +141,7 @@ mb_parse
 mdns_use_own
 memset
 mesh_shot_set a picture's argument (--mesh): not in a normal start
-mesh_start the network services' set-up: the handheld's name, and one look at the system's file and the card for each service; the program itself starts from mesh_tick, which must wait for late_work_start_over()
+mesh_start a cut sign-out ends before anything of it is shown or run; one look at the card with no sign-in, its program waits for late_work_start_over()
 mk_init
 mk_wear_menu_button
 mkdir

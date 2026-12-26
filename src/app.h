@@ -527,6 +527,8 @@ void premap_home_changed(void);
 void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
 void gm_quit(void);
+/* Whether the game that just ended left a save the card did not take, once */
+bool srm_lost_take(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */
 void popup_say(const char *head, const char *body);
