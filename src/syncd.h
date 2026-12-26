@@ -133,6 +133,9 @@ typedef struct {
 	 * still go to it and the ones that still come here */
 	bool known;
 	int to_send, to_get;
+	/* Not connected, and a save is held here until its list is in
+	 * (src/synchold.h) */
+	bool save_waits;
 } syncd_device;
 
 int  syncd_devices(syncd_device *out, int max);
@@ -318,10 +321,19 @@ void syncd_bios_sizes(const cfg_firmware *fw, int n);
  * at Bios/ again before Syncthing scans it (src/syncbios.h) */
 void syncd_bios_look(void);
 
+/* A game is about to start: what it writes noted on the card (src/synchold.h),
+ * on a thread of its own, which syncd_game_begin waits for (half a second at
+ * most when nothing has to be held first); nothing with Sync
+ * off. `folder` its system's, `stem` its save's name, `state_base` its
+ * states' path in the states' folder less ".auto.state" */
+void syncd_game_note(const char *folder, const char *stem, const char *state_base);
 /* The game runs: the process stopped. Ends: it goes on, and the game's
  * files are scanned at once (`folder` its system's, `state_base` its states'
  * names' start) */
 void syncd_game_begin(void);
+/* The same, `ms` of its wait at a time: false when it is not over, and the
+ * start says so and asks again */
+bool syncd_game_begin_in(unsigned ms);
 void syncd_game_end(const char *folder);
 /* The shelf's own pass: a game that ended by a way that did not say so
  * (it never started) ended */

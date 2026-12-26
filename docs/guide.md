@@ -2568,13 +2568,17 @@ while they could not reach each other, the next start asks which save to
 play: both, newer first, with where and how long each was played. The other
 one is kept for 30 days.
 
-**Older copies.** A save that is replaced or deleted on one device is kept
-on the others for 30 days, in the folder's `.stversions`. The save you did not
-pick is there too, with its time in the name twice: give it the game's own
-name to play it again. Look there too when
-a game starts with **The game's save failed**: the file the game had stays
-on that card beside the save, its name ending in `.srm.unread`, and what you
-save from then on is sent as always.
+**Older copies.** A save that is replaced or deleted on one device goes to
+the folder's `.stversions` on the others. No copy stays there longer than 30
+days. Of copies made close together only one stays, the older: one each 30
+seconds for the first hour, one an hour for the first day, then one a day.
+The save you did not pick is there too, for all of the 30 days, with its time
+in the name twice: give it the game's own name to play it again. Look there
+too when a game starts with **The game's save failed**: the file the game had
+stays on that card beside the save, its name ending in `.srm.unread`, and
+what you save from then on is sent as always.
+
+Remove a handheld that you no longer use from Sync.
 
 **Where the files are**, as your computer sees them: a folder for each
 system's saves (**Game Boy Advance**, on the card `Saves/Game Boy

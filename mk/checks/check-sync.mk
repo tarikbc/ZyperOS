@@ -47,19 +47,27 @@ CHECKS += check-sync
 #| are not shared with holding nothing; a newer save on the confirmed device, an index the folder's
 #| summary has not counted, a summary begun before the index came, and a device just connected
 #| still holding it; a newer save waited for that turned out made apart from this one's own, held
-#| until its conflict copy is on the card, and not held with its device gone; and Syncthing in every image a release builds
+#| until its conflict copy is on the card, and not held with its device gone; after a game that did not end as usual (`tools/synchold-check.c`):
+#| the open game's save, clock and states held from Syncthing's first look by the note its start
+#| wrote (`src/synchold.c`), back from the other device or kept beside its copy, with that one off,
+#| with one of two others off, with no copy anywhere, with an empty save or a note that says
+#| no game, after games played before Sync started again, in another device's spelling, never
+#| moved under a game that runs, the file the card check named left alone in a folder Sync had
+#| before, with Sync turned off meanwhile, two writers of one hold, a file
+#| empty in a core's own folder, and a save the player deleted still a delete; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it
 
-check-sync: build-native/sync-check build-native/syncd-check build-native/synclaunch-check
+check-sync: build-native/sync-check build-native/syncd-check build-native/synclaunch-check build-native/synchold-check
 	@./build-native/sync-check
 	@./build-native/syncd-check tools/sync-fake.py
 	@./build-native/synclaunch-check tools/sync-fake.py
+	@./build-native/synchold-check tools/sync-fake.py
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
@@ -86,3 +94,11 @@ build-native/synclaunch-check: tools/synclaunch-check.c tools/sync-fake.py $(SYN
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(shell sdl2-config --cflags 2>/dev/null) \
 	      -o $@ tools/synclaunch-check.c $(SYNCD_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread
+
+# Sync after a game that did not end as usual, the stand-in looking at the
+# folders as Syncthing does when it starts: its save held, there from the
+# other device, or kept beside it
+build-native/synchold-check: tools/synchold-check.c tools/sync-fake.py $(SYNCD_CHECK_SRC) src/syncd.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -DSYNCHOLD_CHECK_SLOW $(shell sdl2-config --cflags 2>/dev/null) \
+	      -o $@ tools/synchold-check.c $(SYNCD_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread

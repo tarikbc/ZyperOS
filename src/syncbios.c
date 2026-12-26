@@ -3,6 +3,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stdint.h>
+#include <fnmatch.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,6 +58,8 @@ static bool skipped(const char *name, int depth)
 	if (!depth && (!strcmp(name, ".stfolder") || !strcmp(name, ".stversions") || !strcmp(name, ".stignore")))
 		return true;
 	if (l > 12 && !strcmp(name + l - 12, ".zyperos-new")) return true;
+	/* what the card check named: no other device's by that name is the same */
+	if (!fnmatch(SYNCFOLDERS_IGNORE_CHK, name, 0)) return true;
 	if (!strncmp(name, SYNCFOLDERS_FILES_PART, sizeof SYNCFOLDERS_FILES_PART - 1)) return true;
 	/* a kept leftover (src/leftover.h) */
 	{
@@ -173,6 +176,7 @@ size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nhe
 	PUT("*.zyperos-new");
 	PUT(SYNCFOLDERS_IGNORE_KEPT);
 	PUT(SYNCFOLDERS_IGNORE_PART);
+	PUT(SYNCFOLDERS_IGNORE_CHK);
 	if (nheld) PUT(HELD_MARK);
 	for (i = 0; i < nheld; i++) {
 		if (!one_line(held[i])) continue;

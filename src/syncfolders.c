@@ -161,8 +161,7 @@ bool syncfolders_json(const sync_folder *f, const char *self, const char *const 
 	return w >= 0 && (size_t)w < n - k;
 }
 
-/* The group's ignore lines, NULL after the last; NULL for the BIOS folder */
-static const char *const *ignore_lines(sync_group group)
+const char *const *syncfolders_ignore_lines(sync_group group)
 {
 	/* The library is a live database of this card's (Favorites and
 	 * Play Time go apart, src/synclists.h); the undo slot is the state
@@ -170,21 +169,21 @@ static const char *const *ignore_lines(sync_group group)
 	static const char *const STATES[] = { "/library.db", "/library.db-*", "*.undo.state", "*.undo.bmp",
 	                                      "*.state.tmp", "*.bmp.tmp",
 	                                      SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
-	                                      NULL };
+	                                      SYNCFOLDERS_IGNORE_CHK, NULL };
 	/* A file beside a save, moved aside by Diatom
 	 * (diatom/src/save.c, set_aside) is this card's own, and so is one it is
 	 * still writing, or that has no name yet */
 	static const char *const SAVES[] = { SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp",
-	                                     SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, NULL };
+	                                     SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, SYNCFOLDERS_IGNORE_CHK, NULL };
 	static const char *const REST[] = { SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
-	                                      NULL };
+	                                      SYNCFOLDERS_IGNORE_CHK, NULL };
 
 	return group == SG_BIOS ? NULL : group == SG_STATES ? STATES : group == SG_SAVES ? SAVES : REST;
 }
 
 bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n)
 {
-	const char *const *l = ignore_lines(f->group);
+	const char *const *l = syncfolders_ignore_lines(f->group);
 	size_t k = 0;
 	int w = 0;
 
@@ -198,7 +197,7 @@ bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n)
 
 bool syncfolders_ignored(sync_group group, const char *text)
 {
-	const char *const *l = ignore_lines(group);
+	const char *const *l = syncfolders_ignore_lines(group);
 
 	for (; l && *l; l++) {
 		const char *p = text;

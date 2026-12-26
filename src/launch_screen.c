@@ -1653,6 +1653,10 @@ static void launch_on_run(app *a)
 		nq_push(&g_nq, &it);
 	}
 
+	/* What this game writes, noted by Sync while the rest of the start goes
+	 * on (src/synchold.h); syncd_game_begin waits for it. No way back to the
+	 * shelf from here but through syncd_game_end, which shuts it. */
+	sync_game_note(a, a->sys_cursor, v->cursor);
 	remember_place(a);
 	/* Before the launch, not after: a device that loses power during the load
 	 * was still playing this game. */
@@ -1704,7 +1708,7 @@ static void launch_on_run(app *a)
 		aout_before_launch();
 		/* Sync's engine and Private Network's stopped for the game: no CPU at
 		 * all while it runs */
-		syncd_game_begin();
+		sync_game_begin(a);
 		meshd_game_begin();
 		/* Beside the RUN they go with, so what is on now is what is sent */
 		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,

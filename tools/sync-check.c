@@ -623,9 +623,10 @@ static void check_folders(void)
 		      strstr(json, "{\"deviceID\":\"P56IOI7"), "Staggered for 30 days, exFAT's rules, shared: %s", json);
 		CHECK(syncfolders_ignores_json(&f[0], json, sizeof json) && strstr(json, "\"/library.db\"") &&
 		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
-		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\""), "the states' ignores: %s", json);
+		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\"") &&
+		      strstr(json, "\"FILE*.CHK\""), "the states' ignores: %s", json);
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, json, sizeof json) &&
-		      strstr(json, "\".files-part-*\""), "the cheats' ignores: %s", json);
+		      strstr(json, "\".files-part-*\"") && strstr(json, "\"FILE*.CHK\""), "the cheats' ignores: %s", json);
 		/* A kept name (src/leftover.h) stays on its own card: a delete sent
 		 * back for it would be the delete of one of two names on one data */
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, json, sizeof json) &&
@@ -635,13 +636,13 @@ static void check_folders(void)
 		sync_folder q = { "zyperos-saves-x", "Saves \"A\"\\B", "/x", SG_SAVES };
 
 		CHECK(syncfolders_ignores_json(&q, json, sizeof json) &&
-		      !strcmp(json, "{\"ignore\":[\"" SYNCFOLDERS_IGNORE_TMP "\",\"*.srm.unread*\",\"*.srm.tmp\",\"*.rtc.tmp\",\".*.zyperos-kept*\",\".files-part-*\"]}"),
+		      !strcmp(json, "{\"ignore\":[\"" SYNCFOLDERS_IGNORE_TMP "\",\"*.srm.unread*\",\"*.srm.tmp\",\"*.rtc.tmp\",\".*.zyperos-kept*\",\".files-part-*\",\"FILE*.CHK\"]}"),
 		      "a system's saves leave out what Diatom keeps beside one: %s", json);
-		CHECK(syncfolders_ignored(SG_SAVES, "*.srm.unread*\n// mine\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n" SYNCFOLDERS_IGNORE_TMP "\n") &&
-		      syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\r\n.*.zyperos-kept*\r\n.files-part-*\r\n*.rtc.tmp\r\n*.srm.tmp\r\n*.srm.unread*"),
+		CHECK(syncfolders_ignored(SG_SAVES, "*.srm.unread*\n// mine\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\nFILE*.CHK\n" SYNCFOLDERS_IGNORE_TMP "\n") &&
+		      syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\r\n.*.zyperos-kept*\r\n.files-part-*\r\nFILE*.CHK\r\n*.rtc.tmp\r\n*.srm.tmp\r\n*.srm.unread*"),
 		      "all its lines there, in any order, others beside them");
 		CHECK(!syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n") &&
-		      !syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n// *.srm.unread*\n*.srm.unread*x\n") &&
+		      !syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\nFILE*.CHK\n// *.srm.unread*\n*.srm.unread*x\n") &&
 		      !syncfolders_ignored(SG_SAVES, "") && !syncfolders_ignored(SG_SAVES, NULL),
 		      "one missing, or only in a remark or a longer line");
 		CHECK(syncfolders_json(&q, "S", NULL, 0, json, sizeof json) && strstr(json, "Saves \\\"A\\\"\\\\B"),
@@ -730,7 +731,8 @@ static void check_bios(void)
 	snprintf(bad[0], SYNCBIOS_REL, "firmware.bin");
 	snprintf(bad[1], SYNCBIOS_REL, "bios7.bin");
 	syncbios_ignores(text, sizeof text, held, 3, bad, 2);
-	CHECK(strstr(text, ".*.zyperos-kept*\n") && strstr(text, ".files-part-*\n") && strstr(text, "*.zyperos-new\n") && strstr(text, "\n/bios9.bin\n") && strstr(text, "\n/dc/a\\[1\\]\\*.bin\n") &&
+	CHECK(strstr(text, ".*.zyperos-kept*\n") && strstr(text, ".files-part-*\n") && strstr(text, "\nFILE*.CHK\n") &&
+	      strstr(text, "*.zyperos-new\n") && strstr(text, "\n/bios9.bin\n") && strstr(text, "\n/dc/a\\[1\\]\\*.bin\n") &&
 	      strstr(text, "\n/bios7.bin\n") && strstr(text, "/firmware.bin") &&
 	      !strstr(strstr(text, "/firmware.bin") + 1, "/firmware.bin"),
 	      "held and wrong sizes, a name once, escaped: %s", text);
@@ -781,6 +783,11 @@ static void check_bios(void)
 	write_bytes(p, 1, 1, 1797000000);
 	/* a BIOS file being copied to the card */
 	snprintf(p, sizeof p, "%s/.zyperos-bios.zyperos-new", root);
+	write_bytes(p, 1, 1, 1797000000);
+	/* what the card check named, at the root and in a folder */
+	snprintf(p, sizeof p, "%s/FILE0000000.CHK", root);
+	write_bytes(p, 1, 1, 1797000000);
+	snprintf(p, sizeof p, "%s/dc/FILE0000001.CHK", root);
 	write_bytes(p, 1, 1, 1797000000);
 	/* one of Files' on the way: a file, and a folder with files in it */
 	snprintf(p, sizeof p, "%s/.files-part-abc", root);

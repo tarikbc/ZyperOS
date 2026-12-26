@@ -78,7 +78,8 @@ typedef struct {
 } syncbios_file;
 
 /* The files in `root` (its folders too, four deep), not Syncthing's own
- * (.stfolder, .stversions, .stignore) nor Sync's (*.zyperos-new); how many */
+ * (.stfolder, .stversions, .stignore), Sync's (*.zyperos-new) or the card
+ * check's (FILE*.CHK); how many */
 int syncbios_list(const char *root, syncbios_file *out, int max);
 
 /* A conflict copy's name without its mark: "firmware.sync-conflict-

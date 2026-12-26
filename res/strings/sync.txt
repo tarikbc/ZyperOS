@@ -1091,6 +1091,19 @@ it = Aggiornato
 vi = Đã mới nhất
 ko = 최신 상태
 
+[sync.save_waits]
+note = A device's row value on the Devices page when it is not connected and this handheld holds a save back until that device was seen: the row's name is that device. Short: it shares the row with the name.
+en = A save waits for it
+zh-Hans = 有存档在等它
+es = Una partida lo espera
+pt-BR = Um save esperando
+fr = Sauvegarde retenue
+de = Ein Spielstand wartet
+ja = セーブが接続待ち
+it = Salvataggio in attesa
+vi = Có bản lưu đang chờ
+ko = 세이브가 기다리는 중
+
 [sync.seen_now]
 note = A device's row value on the Devices page when it is not connected: this handheld last saw it under a minute ago. Short.
 en = Seen just now

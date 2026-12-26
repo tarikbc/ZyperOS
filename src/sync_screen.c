@@ -778,7 +778,8 @@ typedef struct {
 
 /* A device's row value: Removing while it is taken out; connected, what
  * Syncthing says is left (Scanning, files to send or to get, Up to Date);
- * else when this one last saw it (Syncthing's lastSeen: Seen 3 h ago), or
+ * else that a save waits for it, when this one last saw it (Syncthing's
+ * lastSeen: Seen 3 h ago), or
  * the computer it came through */
 static const char *device_value(devices_page *pg, int i)
 {
@@ -793,6 +794,7 @@ static const char *device_value(devices_page *pg, int i)
 		else return T(S_SYNC_UP_TO_DATE);
 		return pg->via[i];
 	}
+	if (d->save_waits) return T(S_SYNC_SAVE_WAITS);
 	if (d->seen > 0) {
 		syncstat_seen(d->seen, (long long)time(NULL), pg->via[i], sizeof pg->via[i]);
 		return pg->via[i];
@@ -1032,6 +1034,21 @@ void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n)
 	syncd_save_dir(game_folder(s, ge), stem, out, n);
 }
 
+void sync_game_note(app *a, int sys, int cursor)
+{
+	static const char END[] = ".auto.state";
+	const system_cfg *s;
+	const game_entry *ge;
+	char stem[512], rel[1024];
+	size_t l;
+
+	if (!game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return;
+	l = strlen(rel);
+	if (l > sizeof END - 1 && !strcmp(rel + l - (sizeof END - 1), END)) rel[l - (sizeof END - 1)] = '\0';
+	else rel[0] = '\0';
+	syncd_game_note(game_folder(s, ge), stem, rel);
+}
+
 /* Two Saves (DESIGN.md 11.83): each version by the handheld that played
  * it, when it was left, and what it holds, its picture above the rows (the
  * cursor's lifted) and what A on it does under them */
@@ -1230,6 +1247,26 @@ static bool rejoin_now(void)
 	return was;
 }
 
+static void begin_draw(app *a, unsigned ms)
+{
+	loadstate_draw_waiting(a, T(S_SYNC_NOW_RUNNING), -1.0f, "", ms);
+}
+
+void sync_game_begin(app *a)
+{
+	unsigned t0 = plat_now_ms();
+	bool said = false;
+
+	/* Nearly always at once. After a second the loading picture says that
+	 * Sync is at it; it moves on ten times a second, no key gives up on it */
+	while (!syncd_game_begin_in(said ? 100 : 1000)) {
+		said = true;
+		begin_draw(a, plat_now_ms() - t0);
+		plat_present();
+	}
+	if (said) fprintf(stderr, "sync: the start waited %u ms for what had to be held first\n", plat_now_ms() - t0);
+}
+
 bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
@@ -1407,7 +1444,8 @@ bool sync_shot(app *a, const char *k)
 		return true;
 	}
 	if (!strcmp(k, "devices") || !strcmp(k, "devices-up-to-date") || !strcmp(k, "devices-one") ||
-	    !strcmp(k, "devices-busy") || !strcmp(k, "devices-away") || !strcmp(k, "devices-seen-now")) {
+	    !strcmp(k, "devices-busy") || !strcmp(k, "devices-away") || !strcmp(k, "devices-seen-now") ||
+	    !strcmp(k, "devices-save-waits")) {
 		static devices_page pg;
 
 		memset(&pg, 0, sizeof pg);
@@ -1492,6 +1530,10 @@ bool sync_shot(app *a, const char *k)
 			menu_draw_styled(a, &st, heading, rows, n, pg.sel);
 		}
 		conflict_free(&pg);
+		return true;
+	}
+	if (!strcmp(k, "loading-begin")) {
+		begin_draw(a, 0);
 		return true;
 	}
 	if (!strcmp(k, "loading-getting") || !strcmp(k, "loading-wifi") || !strcmp(k, "loading-getting-zima") ||

@@ -40,15 +40,21 @@ bool sync_before_game(app *a, int sys, int cursor);
 bool sync_state_from(app *a, int sys, int cursor, char *name, size_t n);
 /* The folder its battery save is in (syncd_save_dir) for RUN's saves= */
 void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n);
+/* The game about to start, noted by Sync (syncd_game_note) */
+void sync_game_note(app *a, int sys, int cursor);
+/* Syncthing stopped for it, and what had to be done first is (syncd_game_begin):
+ * over a second of it the loading picture says that Sync is checking */
+void sync_game_begin(app *a);
 
 /* Shots (--sync KIND): a made-up engine (syncd_shot), set before the start,
  * and the page KIND names drawn over the shelf, for tools/i18n-shots.py:
  * page, off, page-up-to-date, page-now (Sync Now running), page-away,
- * devices, devices-away and devices-seen-now (when each was last seen), what,
+ * devices, devices-away and devices-seen-now (when each was last seen),
+ * devices-save-waits (a save here waits for the ones away), what,
  * handheld-looking, -list, -code, -waiting,
  * -paired, -no, incoming, incoming-waiting, computer-looking, -list, -on,
  * -linked, away-qr, away-text, away-asks, conflict, loading-getting,
- * loading-wifi, loading-bios, what-bios, needs-net, turn-on; value-* only the state, for MENU's row
+ * loading-begin, loading-wifi, loading-bios, what-bios, needs-net, turn-on; value-* only the state, for MENU's row
  * (--menu Sync) */
 void sync_shot_set(const char *kind);
 bool sync_shot(app *a, const char *kind);

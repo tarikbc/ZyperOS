@@ -137,3 +137,18 @@ bool synccase_rename(const char *root, const char *local, const char *remote)
 	}
 	return true;
 }
+
+bool synccase_end(const char *root, const char *local, const char *remote)
+{
+	char from[1600], mid[1700], to[1600];
+	struct stat st;
+
+	if (!root || !rel_ok(local) || !rel_ok(remote) || strcasecmp(local, remote)) return false;
+	if (snprintf(from, sizeof from, "%s/%s", root, local) >= (int)sizeof from ||
+	    snprintf(mid, sizeof mid, "%s/%s" TMP_MARK, root, remote) >= (int)sizeof mid ||
+	    snprintf(to, sizeof to, "%s/%s", root, remote) >= (int)sizeof to)
+		return false;
+	if (!lstat(to, &st) || !lstat(from, &st)) return true;
+	if (!parents_plain(root, remote) || lstat(mid, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) return false;
+	return !rename(mid, to);
+}

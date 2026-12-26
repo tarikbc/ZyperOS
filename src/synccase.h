@@ -34,8 +34,9 @@
  * keeps the names it renamed (sync/case-names.txt) and puts each back as a
  * game ends, and as Syncthing starts, before Syncthing looks at the folder:
  * Syncthing never sees the other spelling, and the two never take turns.
- * Such a rename goes through a temporary name for an instant; a power cut
- * in that instant leaves the file under it, whole.
+ * Such a rename goes through a temporary name for an instant, and Sync's
+ * note of it (src/synchold.h) lets the next start do what is left of it
+ * (synccase_end).
  *
  * A path comes from Syncthing, another device's name, and is not trusted to
  * stay inside the folder: a part that is empty, "." or "..", an absolute
@@ -67,5 +68,9 @@ bool synccase_keep_remote(long long local_time, long long remote_time, const cha
  * ignore; false when it could not be (nothing is lost: a step that fails
  * puts the name back) */
 bool synccase_rename(const char *root, const char *local, const char *remote);
+/* What is left of such a rename, done: true when the file has one of its two
+ * names now, false when it has neither and nothing is under the temporary
+ * one */
+bool synccase_end(const char *root, const char *local, const char *remote);
 
 #endif

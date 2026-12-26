@@ -69,6 +69,10 @@
  * its name once it is whole, and one without it is the card's own */
 #define SYNCFOLDERS_FILES_PART ".files-part-"
 #define SYNCFOLDERS_IGNORE_PART SYNCFOLDERS_FILES_PART "*"
+/* What fsck.exfat calls the second of two files with one name
+ * (FILE0000000.CHK, counted up on each card alone): two devices' are not the
+ * same file. It stays where it is, on the card it was found on. */
+#define SYNCFOLDERS_IGNORE_CHK "FILE*.CHK"
 
 typedef struct {
 	char id[SYNCFOLDERS_ID];        /* "zyperos-saves-game-boy-advance" */
@@ -105,6 +109,10 @@ sync_group syncfolders_group_of(const char *id);
  * false when it does not fit */
 bool syncfolders_json(const sync_folder *f, const char *self, const char *const *peers, int npeers,
                       char *out, size_t n);
+
+/* A group's ignore lines, NULL after the last; NULL for the BIOS folder,
+ * whose lines Sync writes itself (src/syncbios.h) */
+const char *const *syncfolders_ignore_lines(sync_group group);
 
 /* The folder's ignore lines (POST /rest/db/ignores), as JSON's
  * {"ignore": [...]} into `out`; false for the BIOS folder, whose lines Sync
