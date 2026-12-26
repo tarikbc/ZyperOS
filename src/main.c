@@ -111,6 +111,7 @@
 #include "saver.h"
 #include "osdbar.h"
 #include "rafetch.h"
+#include "hometoast.h"
 #include "noticeq.h"
 #include "rabadge.h"
 #include "rahash.h"
@@ -3940,6 +3941,7 @@ notice notice_of(const nq_item *it)
 	/* The achievement's name is the news, over what it was worth */
 	if (it->kind == NQ_UNLOCK && it->body[0]) { n.head = it->body; n.body = it->head; }
 	n.zyper = it->kind == NQ_UNLOCK && !look_zyper_off();
+	n.won = it->kind == NQ_UNLOCK;
 	n.gray = it->kind == NQ_PROGRESS;
 	return n;
 }
@@ -3955,6 +3957,7 @@ static void notice_pump(void)
 	n = notice_of(&it);
 	if (notice_render_game(&n, NOTICE_FILE, theme_index()))
 		plat_resident_line("OVERLAY\tpath=%s\tms=%d", NOTICE_FILE, it.ms);
+	toast_sound(&n, true);
 }
 
 /* "Getting hot" over a game (DESIGN.md 11.23): the notice with a thermometer
@@ -4091,6 +4094,7 @@ static void popup_show(const notice *n)
 {
 	if (notice_render_game(n, NOTICE_FILE, theme_index()))
 		plat_resident_line("OVERLAY\tpath=%s\tms=1500", NOTICE_FILE);
+	toast_sound(n, true);
 	nq_hold(&g_nq, plat_now_ms(), 1500);
 }
 

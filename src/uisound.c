@@ -71,6 +71,24 @@ uis_cue uisound_shot(int setting)
 	return c;
 }
 
+uis_cue uisound_toast(uis_toasts *last, int setting, uis_toast what, bool in_game, bool media,
+                      unsigned now)
+{
+	static const ds_sound SOUND[] = {
+		[UIS_TOAST_NEWS] = DS_SOUND_TOAST, [UIS_TOAST_FAILED] = DS_SOUND_TOAST_FAILED,
+		[UIS_TOAST_WARNING] = DS_SOUND_TOAST_WARNING, [UIS_TOAST_ACHIEVEMENT] = DS_SOUND_ACHIEVEMENT };
+	uis_cue c = { SOUND[what], 1.0f };
+
+	if (setting < 0 || setting >= DS_VOICES || media ||
+	    (in_game && what != UIS_TOAST_FAILED && what != UIS_TOAST_ACHIEVEMENT) ||
+	    (last->any && last->sound == c.sound && now - last->at < UIS_TOAST_AGAIN_MS)) {
+		c.level = 0.0f;
+		return c;
+	}
+	*last = (uis_toasts){ true, c.sound, now };
+	return c;
+}
+
 /* ---- where ------------------------------------------------------------------- */
 
 const char *uisound_device(const aout_state *s, bool headset_ours)

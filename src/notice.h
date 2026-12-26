@@ -39,6 +39,8 @@ typedef struct {
 	                          * there, where this process cannot draw
 	                          * (src/portmenu.h, PORT_SHOT_LIGHT) */
 	bool zyper;              /* Zyper at the right end */
+	bool won;                /* an achievement earned: its own sound */
+	bool quiet;              /* no sound: it answers a press that had one */
 	int value, target;       /* progress, a strip at the foot; target 0 none */
 } notice;
 

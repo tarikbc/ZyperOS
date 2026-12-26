@@ -803,6 +803,147 @@ window.ZYPER_TOKENS = {
               "at": 30
             }
           ],
+          "toast": [
+            {
+              "wave": "sine",
+              "hz": [
+                823.2,
+                784.0
+              ],
+              "ms": 110,
+              "peak": 0.04,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 3136.0,
+              "ms": 6,
+              "peak": 0.007,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1098.825,
+                1046.5
+              ],
+              "ms": 190,
+              "peak": 0.04,
+              "at": 75
+            },
+            {
+              "wave": "sine",
+              "hz": 4186.0,
+              "ms": 6,
+              "peak": 0.007,
+              "at": 75
+            }
+          ],
+          "toast-failed": [
+            {
+              "wave": "triangle",
+              "hz": 466.2,
+              "ms": 90,
+              "peak": 0.052,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 349.2,
+              "ms": 170,
+              "peak": 0.052,
+              "at": 110
+            }
+          ],
+          "toast-warning": [
+            {
+              "wave": "triangle",
+              "hz": 698.5,
+              "ms": 70,
+              "peak": 0.044,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 698.5,
+              "ms": 150,
+              "peak": 0.044,
+              "at": 130
+            }
+          ],
+          "achievement": [
+            {
+              "wave": "sine",
+              "hz": [
+                1098.825,
+                1046.5
+              ],
+              "ms": 180,
+              "peak": 0.05,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 4186.0,
+              "ms": 8,
+              "peak": 0.01,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1384.0,
+                1318.5
+              ],
+              "ms": 180,
+              "peak": 0.05,
+              "at": 95
+            },
+            {
+              "wave": "sine",
+              "hz": 5274.0,
+              "ms": 8,
+              "peak": 0.009,
+              "at": 95
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1646.4,
+                1568.0
+              ],
+              "ms": 200,
+              "peak": 0.05,
+              "at": 190
+            },
+            {
+              "wave": "sine",
+              "hz": 6272.0,
+              "ms": 8,
+              "peak": 0.009,
+              "at": 190
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                2197.6,
+                2093.0
+              ],
+              "ms": 470,
+              "peak": 0.05,
+              "at": 300
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1098.825,
+                1046.5
+              ],
+              "ms": 470,
+              "peak": 0.022,
+              "at": 300
+            }
+          ],
           "snore": [
             {
               "wave": "square",
@@ -999,6 +1140,84 @@ window.ZYPER_TOKENS = {
               "ms": 60,
               "peak": 0.06,
               "at": 30
+            }
+          ],
+          "toast": [
+            {
+              "wave": "triangle",
+              "hz": 1318.5,
+              "ms": 90,
+              "peak": 0.04,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 1760.0,
+              "ms": 190,
+              "peak": 0.04,
+              "at": 75
+            }
+          ],
+          "toast-failed": [
+            {
+              "wave": "square",
+              "hz": 392.0,
+              "ms": 80,
+              "peak": 0.026,
+              "at": 0
+            },
+            {
+              "wave": "square",
+              "hz": 294.0,
+              "ms": 160,
+              "peak": 0.026,
+              "at": 110
+            }
+          ],
+          "toast-warning": [
+            {
+              "wave": "triangle",
+              "hz": 988.0,
+              "ms": 60,
+              "peak": 0.044,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 988.0,
+              "ms": 140,
+              "peak": 0.044,
+              "at": 130
+            }
+          ],
+          "achievement": [
+            {
+              "wave": "triangle",
+              "hz": 1046.5,
+              "ms": 160,
+              "peak": 0.05,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 1318.5,
+              "ms": 160,
+              "peak": 0.05,
+              "at": 95
+            },
+            {
+              "wave": "triangle",
+              "hz": 1568.0,
+              "ms": 180,
+              "peak": 0.05,
+              "at": 190
+            },
+            {
+              "wave": "triangle",
+              "hz": 2093.0,
+              "ms": 470,
+              "peak": 0.05,
+              "at": 300
             }
           ],
           "snore": [
@@ -1221,6 +1440,114 @@ window.ZYPER_TOKENS = {
               "ms": 60,
               "peak": 0.06,
               "at": 30
+            }
+          ],
+          "toast": [
+            {
+              "wave": "sine",
+              "hz": [
+                600,
+                880
+              ],
+              "ms": 90,
+              "peak": 0.04,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                880,
+                1318.5
+              ],
+              "ms": 170,
+              "peak": 0.04,
+              "at": 80
+            }
+          ],
+          "toast-failed": [
+            {
+              "wave": "triangle",
+              "hz": [
+                520,
+                400
+              ],
+              "ms": 90,
+              "peak": 0.052,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": [
+                400,
+                290
+              ],
+              "ms": 160,
+              "peak": 0.052,
+              "at": 115
+            }
+          ],
+          "toast-warning": [
+            {
+              "wave": "sine",
+              "hz": [
+                640,
+                880
+              ],
+              "ms": 70,
+              "peak": 0.044,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                640,
+                880
+              ],
+              "ms": 130,
+              "peak": 0.044,
+              "at": 130
+            }
+          ],
+          "achievement": [
+            {
+              "wave": "sine",
+              "hz": [
+                760,
+                1046.5
+              ],
+              "ms": 150,
+              "peak": 0.05,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                960,
+                1318.5
+              ],
+              "ms": 150,
+              "peak": 0.05,
+              "at": 95
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1140,
+                1568
+              ],
+              "ms": 170,
+              "peak": 0.05,
+              "at": 190
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1500,
+                2093
+              ],
+              "ms": 440,
+              "peak": 0.05,
+              "at": 300
             }
           ],
           "snore": [

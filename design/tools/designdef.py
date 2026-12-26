@@ -558,6 +558,10 @@ SOUNDS = [
     ("shutter", "the Screenshot hotkey's shot, over a game or your PICO-8"),
     ("tape-key", "MP4's tape, A pressed: its mechanism's click (the Cassette look)"),
     ("tape-wind", "MP4's tape, a new song: the click as it winds (the Cassette look)"),
+    ("toast",  "a toast that comes by itself, on the launcher's screens"),
+    ("toast-failed", "a toast that says something failed, over a game too"),
+    ("toast-warning", "a toast that warns, on the launcher's screens"),
+    ("achievement", "an achievement earned, over the game"),
     ("snore",  "Zyper asleep in the stick calibration's Try It, once a breath"),
     ("whoosh", "Zyper flying off in his cape in Try It (and softer as he comes back)"),
 ]
@@ -592,6 +596,36 @@ TAPE_WIND = [("noise", 1600, 40, 0.16, 0), ("sine", 210, 60, 0.06, 30)]
 SNORE = [("square", (64, 56), 900, 0.012, 0, 360), ("noise", (700, 320), 900, 0.03, 0, 360)]
 WHOOSH = [("noise", (700, 2600), 420, 0.06, 0, 170)]
 
+# The toast's (11.7): quieter than a press's, as nobody asked for them, and
+# under 0.3 s, the achievement's under 0.8. Two notes up for news, two down
+# for a failure, one struck twice for a warning, and a chord climbed, C E G C,
+# for an achievement. Each voice says the same figures in its own way.
+TOAST_WOOD = {
+    "toast":  [("sine", (823.2, 784.0), 110, 0.040, 0), ("sine", 3136.0, 6, 0.007, 0),
+               ("sine", (1098.825, 1046.5), 190, 0.040, 75), ("sine", 4186.0, 6, 0.007, 75)],
+    "toast-failed": [("triangle", 466.2, 90, 0.052, 0), ("triangle", 349.2, 170, 0.052, 110)],
+    "toast-warning": [("triangle", 698.5, 70, 0.044, 0), ("triangle", 698.5, 150, 0.044, 130)],
+    "achievement": [("sine", (1098.825, 1046.5), 180, 0.050, 0), ("sine", 4186.0, 8, 0.010, 0),
+                    ("sine", (1384.0, 1318.5), 180, 0.050, 95), ("sine", 5274.0, 8, 0.009, 95),
+                    ("sine", (1646.4, 1568.0), 200, 0.050, 190), ("sine", 6272.0, 8, 0.009, 190),
+                    ("sine", (2197.6, 2093.0), 470, 0.050, 300),
+                    ("sine", (1098.825, 1046.5), 470, 0.022, 300)],
+}
+TOAST_GLASS = {
+    "toast":  [("triangle", 1318.5, 90, 0.040, 0), ("triangle", 1760.0, 190, 0.040, 75)],
+    "toast-failed": [("square", 392.0, 80, 0.026, 0), ("square", 294.0, 160, 0.026, 110)],
+    "toast-warning": [("triangle", 988.0, 60, 0.044, 0), ("triangle", 988.0, 140, 0.044, 130)],
+    "achievement": [("triangle", 1046.5, 160, 0.050, 0), ("triangle", 1318.5, 160, 0.050, 95),
+                    ("triangle", 1568.0, 180, 0.050, 190), ("triangle", 2093.0, 470, 0.050, 300)],
+}
+TOAST_BUBBLE = {
+    "toast":  [("sine", (600, 880), 90, 0.040, 0), ("sine", (880, 1318.5), 170, 0.040, 80)],
+    "toast-failed": [("triangle", (520, 400), 90, 0.052, 0), ("triangle", (400, 290), 160, 0.052, 115)],
+    "toast-warning": [("sine", (640, 880), 70, 0.044, 0), ("sine", (640, 880), 130, 0.044, 130)],
+    "achievement": [("sine", (760, 1046.5), 150, 0.050, 0), ("sine", (960, 1318.5), 150, 0.050, 95),
+                    ("sine", (1140, 1568), 170, 0.050, 190), ("sine", (1500, 2093), 440, 0.050, 300)],
+}
+
 VOICES = [
     # A soft mallet on a wooden bar. Each note settles from 5% sharp as it is
     # struck, and a quiet partial four times up is the strike, gone in 6 ms.
@@ -606,6 +640,7 @@ VOICES = [
         "deny":   [("triangle", 466.2, 50, 0.080, 0), ("triangle", 440.0, 60, 0.080, 85)],
         "reward": [("sine", (1098.825, 1046.5), 220, 0.080, 0), ("sine", 4186.0, 8, 0.015, 0),
                    ("sine", (1646.4, 1568.0), 380, 0.070, 100), ("sine", 6272.0, 8, 0.012, 100)],
+        **TOAST_WOOD,
         "shutter": SHUTTER,
         "tape-key": TAPE_KEY,
         "tape-wind": TAPE_WIND,
@@ -621,6 +656,7 @@ VOICES = [
         "back":   [("triangle", 820, 50, 0.08, 0)],
         "deny":   [("square", 330, 40, 0.04, 0), ("square", 330, 40, 0.04, 70)],
         "reward": [("triangle", 1318.5, 160, 0.08, 0), ("triangle", 1975.5, 260, 0.07, 90)],
+        **TOAST_GLASS,
         "shutter": SHUTTER,
         "tape-key": TAPE_KEY,
         "tape-wind": TAPE_WIND,
@@ -636,6 +672,7 @@ VOICES = [
         "back":   [("sine", (1300, 650), 50, 0.070, 0)],
         "deny":   [("triangle", (520, 400), 45, 0.070, 0), ("triangle", (520, 400), 45, 0.070, 80)],
         "reward": [("sine", (900, 1318.5), 160, 0.075, 0), ("sine", (1300, 1975.5), 280, 0.065, 90)],
+        **TOAST_BUBBLE,
         "shutter": SHUTTER,
         "tape-key": TAPE_KEY,
         "tape-wind": TAPE_WIND,

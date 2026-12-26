@@ -9,9 +9,11 @@
 
 #include "app.h"
 #include "look.h"
+#include "mp4c.h"
 #include "platform.h"
 #include "songpop.h"
 #include "ui.h"
+#include "uisound.h"
 
 /* The key's glyph, a foot hint's */
 #define KEY_SIZE 36
@@ -19,7 +21,7 @@
 typedef struct {
 	toastart_id art;
 	toast_tone tone;
-	bool gray, square;
+	bool gray, square, quiet;
 	char head[128], body[160], picture[CFG_STR * 2], key[12], word[48];
 	unsigned hold;
 } item;
@@ -60,7 +62,8 @@ void hometoast_clear(void)
 
 void hometoast_show(const notice *n, const char *key, const char *word, unsigned hold_ms)
 {
-	item it = { .art = n->art, .tone = n->tone, .gray = n->gray, .square = n->square, .hold = hold_ms };
+	item it = { .art = n->art, .tone = n->tone, .gray = n->gray, .square = n->square,
+	            .quiet = n->quiet, .hold = hold_ms };
 	int i;
 
 	snprintf(it.head, sizeof it.head, "%s", n->head ? n->head : "");
@@ -123,6 +126,21 @@ static void bake(SDL_Renderer *r, int k, int w, int h)
 	          (int)lroundf(g_box.key_cy / u), KEY_SIZE, UI_BUTTON_PLAIN);
 }
 
+void toast_sound(const notice *n, bool in_game)
+{
+	static uis_toasts last;
+	const uis_toast what = n->won ? UIS_TOAST_ACHIEVEMENT : n->tone == TOAST_FAILED ? UIS_TOAST_FAILED
+	                     : n->tone == TOAST_WARNING ? UIS_TOAST_WARNING : UIS_TOAST_NEWS;
+	uis_cue c;
+
+	if (n->quiet) return;
+	c = uisound_toast(&last, uisound_setting(), what, in_game, mp4c_heard(), plat_now_ms());
+	if (c.level <= 0.0f) return;
+	uisound_cue(c);
+	/* The output let go as it ends, not kept the usual quiet spell */
+	if (in_game) uisound_release();
+}
+
 /* The first one, `rise` units above its place at `alpha` of its opacity */
 static void draw_first(SDL_Renderer *r, float alpha, float rise)
 {
@@ -156,6 +174,7 @@ void hometoast_draw(SDL_Renderer *r)
 		}
 		songpop_show(&g_life, NULL, NULL, g_q[0].hold, now);
 		g_said = true;
+		toast_sound(&(notice){ .tone = g_q[0].tone, .quiet = g_q[0].quiet }, false);
 	}
 	if (!songpop_at(&g_life, now, &alpha, &rise)) {
 		first_gone();

@@ -28,6 +28,12 @@
  * hint only: the screen under it reads the press. */
 void hometoast_show(const notice *n, const char *key, const char *word, unsigned hold_ms);
 
+/* A toast's sound, as it comes up: on the launcher's own screens played here,
+ * for one over a game asked for as Diatom is handed it, beside the game's own
+ * sound as the shutter is. src/uisound.h's uisound_toast says when there is
+ * none. */
+void toast_sound(const notice *n, bool in_game);
+
 /* Whether one is up, or waits to be */
 bool hometoast_on(void);
 

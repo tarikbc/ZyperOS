@@ -904,12 +904,13 @@ goes on to the end of its beat, so a held key that changes a setting every
 ## 9. Sound
 
 **Soft UI.** Short synthesized sounds, quiet, from the launcher only: never
-over a game or a port. Three exceptions. The sound of the press that starts or
+over a game or a port. Four exceptions. The sound of the press that starts or
 resumes a game, A's accept or Continue's back, is let finish, at most about
 100 ms over the game's first frames; cut, every launch's tick would be
 clipped. The Screenshot hotkey's **shutter** (11.61), heard over the game
 or your PICO-8 as the shot is taken. And a volume step's **pop** (11.6), in
-a game and over a port, mixed into the game's own sound. They play through
+a game and over a port, mixed into the game's own sound. And a toast's
+**toast-failed** and **achievement** (11.7), over the game. They play through
 the system volume, so the volume keys and the mute switch set them too.
 
 They play on the speaker, the headphone jack and a USB-C DAC, through the
@@ -969,6 +970,10 @@ audio rows.)*
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
+| **toast** | a toast that comes by itself, on the launcher's screens | sine 823.2-784 Hz 110 ms 0.04 at 0; sine 3136 Hz 6 ms 0.007 at 0; sine 1098.83-1046.5 Hz 190 ms 0.04 at 75; sine 4186 Hz 6 ms 0.007 at 75 | triangle 1318.5 Hz 90 ms 0.04 at 0; triangle 1760 Hz 190 ms 0.04 at 75 | sine 600-880 Hz 90 ms 0.04 at 0; sine 880-1318.5 Hz 170 ms 0.04 at 80 |
+| **toast-failed** | a toast that says something failed, over a game too | triangle 466.2 Hz 90 ms 0.052 at 0; triangle 349.2 Hz 170 ms 0.052 at 110 | square 392 Hz 80 ms 0.026 at 0; square 294 Hz 160 ms 0.026 at 110 | triangle 520-400 Hz 90 ms 0.052 at 0; triangle 400-290 Hz 160 ms 0.052 at 115 |
+| **toast-warning** | a toast that warns, on the launcher's screens | triangle 698.5 Hz 70 ms 0.044 at 0; triangle 698.5 Hz 150 ms 0.044 at 130 | triangle 988 Hz 60 ms 0.044 at 0; triangle 988 Hz 140 ms 0.044 at 130 | sine 640-880 Hz 70 ms 0.044 at 0; sine 640-880 Hz 130 ms 0.044 at 130 |
+| **achievement** | an achievement earned, over the game | sine 1098.83-1046.5 Hz 180 ms 0.05 at 0; sine 4186 Hz 8 ms 0.01 at 0; sine 1384-1318.5 Hz 180 ms 0.05 at 95; sine 5274 Hz 8 ms 0.009 at 95; sine 1646.4-1568 Hz 200 ms 0.05 at 190; sine 6272 Hz 8 ms 0.009 at 190; sine 2197.6-2093 Hz 470 ms 0.05 at 300; sine 1098.83-1046.5 Hz 470 ms 0.022 at 300 | triangle 1046.5 Hz 160 ms 0.05 at 0; triangle 1318.5 Hz 160 ms 0.05 at 95; triangle 1568 Hz 180 ms 0.05 at 190; triangle 2093 Hz 470 ms 0.05 at 300 | sine 760-1046.5 Hz 150 ms 0.05 at 0; sine 960-1318.5 Hz 150 ms 0.05 at 95; sine 1140-1568 Hz 170 ms 0.05 at 190; sine 1500-2093 Hz 440 ms 0.05 at 300 |
 | **snore** | Zyper asleep in the stick calibration's Try It, once a breath | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms |
 | **whoosh** | Zyper flying off in his cape in Try It (and softer as he comes back) | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms |
 <!-- /generated:sound -->
@@ -1004,8 +1009,15 @@ audio rows.)*
 - On the keyboard A types and plays **accept**, B deletes and plays
   **back**; the grid wraps at every edge, and its wrap plays **move**.
 - The Screenshot hotkey plays **shutter** as the shot is taken, in a game and
-  over your PICO-8 (11.61), and nothing under UI Sounds Off. It is the one
-  sound that plays beside a running game.
+  over your PICO-8 (11.61), and nothing under UI Sounds Off. It and a
+  toast's two are the sounds that play beside a running game.
+- A toast that comes by itself (11.7) plays **toast** as it comes up, or
+  **toast-failed** or **toast-warning** by what it says; an achievement earned
+  plays **achievement**. Over a game only a failure and an achievement are
+  heard, and over a port none. One that answers a press that had a sound (the
+  shutter, the MENU Button's) has none; nor has any while MP4 is heard, or
+  under UI Sounds Off. The same sound does not come again within 6 s, so
+  toasts one after another are heard once.
 - A step of the volume plays **move**, its **pop** (11.6), at the level it
   reached, at full level on every step, a held key's repeats too (the pop
   says how loud it is, so it is never softer), with the boost's gain where

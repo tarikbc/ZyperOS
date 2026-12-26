@@ -315,7 +315,7 @@ static void note_saved(void)
 
 	snprintf(body, sizeof body, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
 	hometoast_show(&(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
-	                          .picture = g_saved_path }, NULL, NULL, MK_NOTICE_MS);
+	                          .picture = g_saved_path, .quiet = true }, NULL, NULL, MK_NOTICE_MS);
 }
 
 void mk_rescue(bool game)
@@ -341,7 +341,8 @@ void mk_rescue(bool game)
 		return;
 	}
 	if (!g_app) return;
-	hometoast_show(&(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD },
+	hometoast_show(&(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD,
+	                          .quiet = true },
 	               NULL, NULL, DS_MS_HOLD_LONG);
 }
 

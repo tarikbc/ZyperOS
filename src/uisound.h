@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The interface sounds, DESIGN.md 9: seven short sounds in three voices,
- * played by the launcher on a press and never over a game, but for one: the
- * Screenshot hotkey's shutter (uisound_shot).
+ * played by the launcher on a press and never over a game, but for the
+ * Screenshot hotkey's shutter (uisound_shot) and two of a toast's
+ * (uisound_toast).
  *
  * Two halves. src/uisound.c is the rule and the arithmetic - which press plays
  * what, where it may be heard, the WAV files, the mix - with no SDL, no ALSA
@@ -75,6 +76,19 @@ uis_cue uisound_shot(int setting);
  * plays (uisound_pop), Diatom mixes it into a game's own sound (its SETPOP,
  * src/resident.c), portkeys into a port's (tools/pkkeys.h's pk_pop). */
 uis_cue uisound_level_pop(int setting);
+
+/* A toast's sound (DESIGN.md 9 and 11.7): what it is about, and the last one
+ * heard. On the launcher's screens every toast that comes by itself has one;
+ * over a game only a failure, as a save that did not work must be heard, and
+ * an achievement. Nothing under UI Sounds Off, nor while MP4 is heard
+ * (`media`). The same sound again within UIS_TOAST_AGAIN_MS is not played:
+ * toasts one after another are heard once. A toast that answers a press with
+ * a sound of its own asks for none at all. */
+typedef enum { UIS_TOAST_NEWS, UIS_TOAST_FAILED, UIS_TOAST_WARNING, UIS_TOAST_ACHIEVEMENT } uis_toast;
+#define UIS_TOAST_AGAIN_MS 6000
+typedef struct { bool any; ds_sound sound; unsigned at; } uis_toasts;
+uis_cue uisound_toast(uis_toasts *last, int setting, uis_toast what, bool in_game, bool media,
+                      unsigned now);
 
 /* What one list or shelf remembers between steps: whether the last one was
  * held against the end. One per screen, put down when the screen opens. */
