@@ -1,0 +1,240 @@
+#!/bin/sh
+# boardreport: what this R36S's board says about itself, in one short text.
+#
+# The R36S is sold with many boards and panels under one name, and a card
+# has to be told which one it is in (docs/devices/r36s.md, "Which board").
+# These are the values a unit can say about itself without anything being
+# driven: two inputs of the RK3326's ADC, the memory's type and size, and
+# the parts on its MMC buses. Not its panel's ID: a panel that does not
+# answer that read leaves the screen dark ("Which board", way 3). Nothing
+# here picks a board: the player's pick stays as it is.
+#
+# It does say which picks were tried, in their order: an owner with a black
+# screen edits r36s-boot.txt and starts again, and a report with the first pick
+# alone would tie the values to a board the unit is not.
+#
+#   boardreport                 the report, on stdout
+#   boardreport save DIR [LOG]  as DIR/zyperos-board.txt, for a computer:
+#                               setuplog's, on R36SBOOT at the first start
+#                               and at an update. DIR has r36s-boot.txt too.
+#                               LOG is setuplog's, which has the memory's lines
+#   boardreport start           each start's, once the home has stood for ten
+#                               seconds (device_late, sd/r36s/device.sh): on
+#                               stdout for the card's log, and on R36SBOOT when
+#                               the pick or the version is not the file's
+#
+# A pick with which Linux or the card's games partition did not start is not
+# in it: U-Boot writes nothing.
+#
+# A value that cannot be read says so ("-"), and never stops the start.
+#
+# People put this file on a public page, so it says nothing of its owner:
+# no serial number, no Wi-Fi name or address, no name of a file on the card.
+# Each line is one of report()'s own, never a log's or a folder's as it is. What
+# an owner can type, a zy_ line's value and the picks and memory lines of this
+# file itself, is kept to plain letters.
+# make check-r36s-boardreport holds the whole text.
+
+SYS=${BOARDREPORT_ROOT:-}
+FILE=zyperos-board.txt
+# How many picks the file keeps, the last ones
+KEEP=30
+# For the check on a computer
+MNT=${BOARDREPORT_MNT:-/run/boardreport}
+LOCK=${BOARDREPORT_LOCK:-/run/zyperos-boot.lock}
+TRIES=${BOARDREPORT_TRIES:-50}
+
+# One ADC input, read five times. What is on it differs by board: nothing (it
+# drifts), a resistor, the volume keys, a stick
+adc() {
+	local d f v n=0 all=
+	for d in "$SYS"/sys/bus/iio/devices/iio:device*; do
+		f=$d/in_voltage$1_raw
+		[ -r "$f" ] || continue
+		while [ $n -lt 5 ]; do
+			v=
+			read -r v < "$f"
+			all="$all ${v:--}"
+			n=$((n + 1))
+		done 2> /dev/null
+		break
+	done
+	echo "${all# }"
+}
+
+# The word after KEY= on the kernel's command line
+arg() {
+	local w
+	for w in $(cat "$SYS/proc/cmdline" 2> /dev/null); do
+		case $w in
+		"$1"=*) echo "${w#*=}"; return ;;
+		esac
+	done
+}
+
+# Every part on the MMC buses, its kind and its name: "SD SC32G", "MMC
+# AJTD4R" (an eMMC), "SDIO 5347:3e" (a Wi-Fi chip's vendor and device).
+# No serial number.
+parts() {
+	local d type name f
+	for d in "$SYS"/sys/bus/mmc/devices/*; do
+		[ -r "$d/type" ] || continue
+		type=
+		name=
+		read -r type < "$d/type"
+		[ -r "$d/name" ] && read -r name < "$d/name"
+		for f in "$d"/*:*/vendor; do
+			[ -z "$name" ] && [ -r "$f" ] || continue
+			name=$(cat "$f"):$(cat "${f%/vendor}/device" 2> /dev/null)
+		done
+		d=${d##*/}
+		# A card says its own name, and a poor one can say any bytes
+		name=$(echo "$name" | LC_ALL=C tr -cd 'A-Za-z0-9:._ -')
+		echo "${d%%:*}: $type ${name:--}"
+	done
+}
+
+# The pick in use: r36s-boot.txt's lines that choose a board's parts, as
+# U-Boot's env import -t takes them (spaces before a name passed over, the last
+# of two wins, an empty one is none; a Windows line end stays in the value,
+# which then names no file: "+CR"). A file the owner names is not named here: an
+# overlay, and a tree without the name ZyperOS's own have.
+picks() {
+	local v
+	v=$(LC_ALL=C awk '
+		BEGIN { n = split("zy_panel zy_clone zy_board zy_board_id zy_handheld zy_dtb zy_overlay", k, " ") }
+		{ sub(/^[ \t]+/, "") }
+		/^#/ { next }
+		(i = index($0, "=")) {
+			name = substr($0, 1, i - 1)
+			x = substr($0, i + 1)
+			cr = sub(/\r$/, "", x) ? "+CR" : ""
+			gsub(/[^A-Za-z0-9._-]/, "", x)
+			x = substr(x, 1, 48)
+			if (name == "zy_overlay" && x != "" || name == "zy_dtb" && x != "" && x !~ /^rk3326-[a-z0-9-]+\.dtb$/) x = "(a file)"
+			val[name] = x == "" && cr == "" ? "" : x cr
+		}
+		END { for (i = 1; i <= n; i++) if (val[k[i]] != "") printf "%s%s=%s", c++ ? " " : "", k[i], val[k[i]] }
+	' "$1/r36s-boot.txt")
+	case " $v" in
+	*" zy_panel="* | *" zy_clone="* | *" zy_overlay="*) ;;
+	*) [ -f "$1/overlays/mipi-panel.dtbo" ] && v="$v${v:+ }overlays/mipi-panel.dtbo" ;;
+	esac
+	echo "${v:-none}"
+}
+
+# The picks ZyperOS started with, each with its number: the file's, kept to
+# plain letters and to lines that are a pick, and the one in use when it is not
+# the last of them
+tried() {
+	LC_ALL=C awk -v now="$2" -v keep=$KEEP '
+		/^ *[0-9]+\. (zy_|none$|overlays\/mipi-panel\.dtbo$)/ {
+			gsub(/[^A-Za-z0-9._+=()\/ -]/, "")
+			n = $1 + 0
+			sub(/^ *[0-9]+\. /, "")
+			l[++c] = $0
+			num[c] = n
+		}
+		END {
+			if (!c || l[c] != now) { l[c + 1] = now; num[c + 1] = num[c] + 1; c++ }
+			for (i = c > keep ? c - keep + 1 : 1; i <= c; i++) printf "%3d. %s\n", num[i], l[i]
+		}' "$1"
+}
+
+# The report, with LOG's memory lines, else the ones the file has, and the
+# picks of DIR's r36s-boot.txt
+report() {
+	local v now log=$1 dir=$2 old=/dev/null
+	echo "ZyperOS board report"
+	echo "This file does not identify the board. It has the picks made on the card, and values read from the unit."
+	v=
+	read -r v < "$SYS/usr/share/zyperos/card/ZyperOS/VERSION"
+	echo "ZyperOS: ${v:--}"
+	if [ -n "$dir" ]; then
+		[ -f "$dir/$FILE" ] && old=$dir/$FILE
+		now=$(picks "$dir")
+		echo "in use now: $now"
+		echo "picks ZyperOS started with, the oldest first:"
+		tried "$old" "$now"
+	fi
+	v=$(arg zyperos.board | LC_ALL=C tr -cd 'A-Za-z0-9:._-')
+	echo "started as: ${v:-none}"
+	echo "tree started, from the pick: $(LC_ALL=C tr -cd 'A-Za-z0-9 ()._,/+-' < "$SYS/proc/device-tree/model")"
+	v=$(adc 0)
+	echo "adc 0: ${v:--}"
+	v=$(adc 2)
+	echo "adc 2: ${v:--}"
+	awk '/^=== ZyperOS / { m = d = "" } /^memory: / { m = $0 } /^DDR: / { d = $0 }
+		END { if (m) print m; if (d) print d }' "${log:-$old}" |
+		LC_ALL=C tr -cd 'A-Za-z0-9 ():._,\n-'
+	parts
+}
+
+# The report's lines that are a reason to write it again: an ADC input drifts,
+# and a second card comes and goes
+steady() { grep -Ev '^(adc |mmc[0-9]+: )'; }
+
+# Whether NEW says something that DIR's file does not: the boot partition is
+# not written for nothing
+differs() {
+	[ "$(echo "$2" | steady)" != "$(steady < "$1/$FILE")" ]
+} 2> /dev/null
+
+# Whole under another name, on the card, and renamed over. This file alone, as
+# setuplog writes its own: a sync would wait for all the card has to write. Once
+# more under its own name, which is not on the card before that; and a full
+# partition gets nothing, not the half that fitted
+put() {
+	if echo "$2" | dd of="$1/$FILE.new" conv=fsync && mv "$1/$FILE.new" "$1/$FILE"; then
+		dd if=/dev/null of="$1/$FILE" conv=notrunc,fsync
+	else
+		rm -f "$1/$FILE.new"
+	fi
+} 2> /dev/null
+
+# Each start: the boot partition read-only, made writable for the write alone,
+# under the lock its other writers take (src/bootlock.h). Where it is not to be
+# had, the log still gets the unit's values
+start() {
+	local n=0 new=
+	CARD=/dev/mmcblk0
+	BOOT_LABEL=R36SBOOT
+	[ -r /etc/default/datapart ] && . /etc/default/datapart
+	case $CARD in
+	*[0-9]) CARD=${CARD}p1 ;;
+	*) CARD=${CARD}1 ;;
+	esac
+	if blkid "$CARD" | grep -q "LABEL=\"$BOOT_LABEL\"" && { exec 9> "$LOCK"; }; then
+		while ! flock -n 9; do
+			n=$((n + 1))
+			[ $n -lt "$TRIES" ] || break
+			sleep 0.1
+		done
+		if [ $n -lt "$TRIES" ] && mkdir -p "$MNT" &&
+			mount -t vfat -o ro,noatime,nosuid,nodev,noexec "$CARD" "$MNT"; then
+			# Stopped (USB Drive, a power-off): never a half file,
+			# nor the partition left writable
+			trap 'rm -f "$MNT/$FILE.new" 2> /dev/null; umount "$MNT"; exit 1' HUP INT TERM
+			new=$(report "" "$MNT")
+			if differs "$MNT" "$new" && mount -o remount,rw "$MNT"; then
+				put "$MNT" "$new"
+				mount -o remount,ro "$MNT"
+			fi
+			umount "$MNT"
+			trap - HUP INT TERM
+		fi
+		exec 9>&-
+	fi
+	[ -n "$new" ] && echo "$new" || report
+}
+
+case "$1" in
+save)
+	[ -d "$2" ] || exit 0
+	new=$(report "$3" "$2" 2> /dev/null)
+	differs "$2" "$new" && put "$2" "$new"
+	;;
+start) start 2> /dev/null ;;
+*) report 2> /dev/null ;;
+esac
+exit 0

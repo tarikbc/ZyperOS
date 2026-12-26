@@ -289,7 +289,8 @@
    "id": "hotspot",
    "group": "Connections",
    "name": "Wi-Fi File Transfer with no network around",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["untried"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"rg35xxsp": "hostapd with nl80211 is in its image (board/rg35xxsp/rg35xxsp.config)"}
   },
   {
    "id": "bluetooth",
@@ -301,19 +302,22 @@
    "id": "nes-player-2",
    "group": "Connections",
    "name": "NES Player 2 on a phone",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["not"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["untried"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"g350": "player2 is on in g350_profile.c, and hostapd is in its image"}
   },
   {
    "id": "link-cable-over-wi-fi",
    "group": "Connections",
    "name": "Link Cable over Wi-Fi",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["not"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["untried"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"g350": "link_wifi is on in g350_profile.c"}
   },
   {
    "id": "link-cable-over-one-usb-c-cable",
    "group": "Connections",
    "name": "Link Cable over one USB-C cable",
-   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["not"],"smartpros": ["not"],"r36splus": ["not"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["not"]}
+   "cells": {"pixel2": ["works"],"brick": ["untried"],"smartpro": ["not"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["untried"],"smartpros": ["not"],"r36splus": ["untried"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["untried"]},
+   "untried": {"brick": "link_cable is on in brick_profile.c, and usbrole makes its port a host","g350": "link_cable is on in g350_profile.c, and usbrole makes its port a host (ROLE=demand)","r36splus": "link_cable is on in r36splus_profile.c, and its port is a host (ROLE=host, the R36S's image)","brickpro": "link_cable is on in brickpro_profile.c, and usbrole makes its port a host"}
   },
   {
    "id": "sync",
@@ -325,25 +329,29 @@
    "id": "flash-drive",
    "group": "Connections",
    "name": "Flash Drive: its card as a USB drive on a computer",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["not"],"r36splus": ["not"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["not"],"r36splus": ["untried"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"r36splus": "usbdrive is in the R36S's image, which it runs (board/r36s/usbdrive.h, HAS_USBDRIVE=1)"}
   },
   {
    "id": "a-phones-internet-over-usb",
    "group": "Connections",
    "name": "A phone's internet over USB",
-   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["not"],"smartpros": ["not"],"r36splus": ["not"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["not"]}
+   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["untried"],"smartpros": ["not"],"r36splus": ["untried"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["not"]},
+   "untried": {"g350": "CONFIG_USB_NET_RNDIS_HOST=m in board/px2/linux-px2.config, and usbrole makes its port a host (ROLE=demand)","r36splus": "CONFIG_USB_NET_RNDIS_HOST=m in board/px2/linux-px2.config, and its port is a host (ROLE=host, the R36S's image)"}
   },
   {
    "id": "sound-on-a-usb-c-dac",
    "group": "Connections",
    "name": "Sound on a USB-C headphone adapter",
-   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["not"],"rg35xxsp": ["not"],"g350": ["not"],"smartpros": ["not"],"r36splus": ["not"],"r36h": ["not"],"rgb20s": ["not"],"brickpro": ["not"]}
+   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["untried"],"rg35xxsp": ["not"],"g350": ["untried"],"smartpros": ["not"],"r36splus": ["untried"],"r36h": ["untried"],"rgb20s": ["untried"],"brickpro": ["not"]},
+   "untried": {"r36s": "CONFIG_SND_USB_AUDIO=y in board/px2/linux-px2.config, and its port is a host (ROLE=host, board/r36s)","g350": "CONFIG_SND_USB_AUDIO=y in board/px2/linux-px2.config, and usbrole makes its port a host (ROLE=demand)","r36splus": "CONFIG_SND_USB_AUDIO=y in board/px2/linux-px2.config, and its port is a host (ROLE=host, board/r36s)","r36h": "CONFIG_SND_USB_AUDIO=y in board/px2/linux-px2.config, and its port is a host (ROLE=host, board/r36s)","rgb20s": "CONFIG_SND_USB_AUDIO=y in board/px2/linux-px2.config, and its port is a host (ROLE=host, board/r36s)"}
   },
   {
    "id": "file-transfer-over-the-cable",
    "group": "Connections",
    "name": "File Transfer over a USB cable",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["not"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["untried"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"r36splus": "the R36S's image, which it runs, gives the cable its network (S40usbgadget)"}
   },
   {
    "id": "battery-on-the-lights",
@@ -403,7 +411,8 @@
    "id": "headphones-noticed-when-they-go-in",
    "group": "Sound",
    "name": "Headphones noticed when they go in",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["cant"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["not"],"r36splus": ["not"],"r36h": ["not"],"rgb20s": ["not"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["cant"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["untried"],"r36splus": ["not"],"r36h": ["not"],"rgb20s": ["not"],"brickpro": ["works"]},
+   "untried": {"smartpros": "smartpros.c reads the jack (RK_JACK 1)"}
   },
   {
    "id": "volume-boost",
@@ -421,7 +430,8 @@
    "id": "charge-limit",
    "group": "Power and lights",
    "name": "Charge Limit",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["not"],"r36s": ["cant"],"rg35xxsp": ["not"],"g350": ["cant"],"smartpros": ["not"],"r36splus": ["cant"],"r36h": ["cant"],"rgb20s": ["cant"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["untried"],"r36s": ["cant"],"rg35xxsp": ["not"],"g350": ["cant"],"smartpros": ["not"],"r36splus": ["cant"],"r36h": ["cant"],"rgb20s": ["cant"],"brickpro": ["works"]},
+   "untried": {"smartpro": "its kernel has the Brick's charge limit (0047-AXP2202-a-charge-limit.patch)"}
   },
   {
    "id": "saves-before-the-battery-cuts-out",
@@ -433,19 +443,22 @@
    "id": "led-lights",
    "group": "Power and lights",
    "name": "LED Lights",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["cant"],"g350": ["cant"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["not"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["cant"],"g350": ["cant"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["untried"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"r36h": "side_lights in r36h_profile.c"}
   },
   {
    "id": "led-lights-color",
    "group": "Power and lights",
    "name": "LED Lights' Color",
-   "cells": {"pixel2": ["cant"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["cant"],"g350": ["cant"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["not"],"rgb20s": ["works"],"brickpro": ["works"]}
+   "cells": {"pixel2": ["cant"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["cant"],"g350": ["cant"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["untried"],"rgb20s": ["works"],"brickpro": ["works"]},
+   "untried": {"r36h": "one_light in r36h_profile.c"}
   },
   {
    "id": "second-card-slot",
    "group": "Storage",
    "name": "Second card slot",
-   "cells": {"pixel2": ["cant"],"brick": ["cant"],"smartpro": ["cant"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["cant"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["not"],"brickpro": ["cant"]}
+   "cells": {"pixel2": ["cant"],"brick": ["cant"],"smartpro": ["cant"],"r36s": ["works"],"rg35xxsp": ["not"],"g350": ["works"],"smartpros": ["cant"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["untried"],"brickpro": ["cant"]},
+   "untried": {"rgb20s": "card_slots is 2 in rgb20s_profile.c, and cardslot is in the R36S's image, which it runs"}
   },
   {
    "id": "portmaster-ports",
@@ -457,7 +470,8 @@
    "id": "rumble-in-ports",
    "group": "Games and ports",
    "name": "Rumble in ports",
-   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["not"],"rg35xxsp": ["not"],"g350": ["not"],"smartpros": ["not"],"r36splus": ["not"],"r36h": ["cant"],"rgb20s": ["not"],"brickpro": ["not"]}
+   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["untried"],"rg35xxsp": ["not"],"g350": ["untried"],"smartpros": ["not"],"r36splus": ["untried"],"r36h": ["cant"],"rgb20s": ["untried"],"brickpro": ["not"]},
+   "untried": {"r36s": "the pad's driver offers rumble to a port (FF_RUMBLE, 5-rocknix-joypad.patch), on the motor of board-motor.dts","g350": "the pad's driver offers rumble to a port (FF_RUMBLE, 5-rocknix-joypad.patch), on the motor its tree names","r36splus": "the pad's driver offers rumble to a port (FF_RUMBLE, 5-rocknix-joypad.patch), on the motor of board-motor.dts","rgb20s": "the pad's driver offers rumble to a port (FF_RUMBLE, 5-rocknix-joypad.patch), on the motor of board-rgb20s.dts"}
   },
   {
    "id": "32-bit-ports",

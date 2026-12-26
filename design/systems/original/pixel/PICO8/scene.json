@@ -1,0 +1,22 @@
+{
+ "key": "PICO8",
+ "name": "PICO-8",
+ "description": "The flower hops",
+ "region": [
+  153,
+  92,
+  42,
+  44
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   400
+  ],
+  [
+   "move",
+   400
+  ]
+ ]
+}

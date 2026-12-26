@@ -1,0 +1,54 @@
+{
+ "key": "PORTMASTER",
+ "name": "PortMaster",
+ "description": "A harbor crane lowers its box onto the upper container: it lands a cell too deep, comes up and stays; then it is lifted a cell past its place and settles",
+ "region": [
+  124,
+  90,
+  57,
+  69
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1200
+  ],
+  [
+   "d1",
+   80
+  ],
+  [
+   "d2",
+   70
+  ],
+  [
+   "d3",
+   60
+  ],
+  [
+   "land",
+   80
+  ],
+  [
+   "down",
+   420
+  ],
+  [
+   "d3",
+   90
+  ],
+  [
+   "d2",
+   90
+  ],
+  [
+   "d1",
+   90
+  ],
+  [
+   "over",
+   110
+  ]
+ ]
+}

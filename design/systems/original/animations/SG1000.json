@@ -1,56 +1,133 @@
 {
   "key": "SG1000",
   "name": "SG-1000",
-  "description": "Placeholder drawn by script: dark angular console with a red stripe and a cartridge in the top slot; its joystick rocks and its buttons press",
+  "description": "The hold key goes down, the lever goes left and right with a side key each time, and the cartridge is pulled and pushed home; the power light follows it",
   "cell": 256,
-  "cols": 3,
-  "rows": 1,
-  "unique": 3,
-  "duration_ms": 2200,
+  "cols": 8,
+  "rows": 2,
+  "unique": 10,
+  "duration_ms": 3510,
   "kind": "system",
   "static": false,
-  "placeholder": true,
-  "expected_poses": 3,
+  "expected_poses": 10,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    26,
-    154,
-    90,
-    56
+    4,
+    12,
+    244,
+    242
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 1400
+      "ms": 1300
     },
     {
       "tile": 1,
-      "ms": 300
+      "ms": 160
     },
     {
       "tile": 0,
-      "ms": 200
+      "ms": 260
     },
     {
       "tile": 2,
-      "ms": 300
+      "ms": 60
+    },
+    {
+      "tile": 3,
+      "ms": 240
+    },
+    {
+      "tile": 2,
+      "ms": 50
+    },
+    {
+      "tile": 4,
+      "ms": 60
+    },
+    {
+      "tile": 5,
+      "ms": 240
+    },
+    {
+      "tile": 4,
+      "ms": 60
+    },
+    {
+      "tile": 2,
+      "ms": 70
+    },
+    {
+      "tile": 0,
+      "ms": 320
+    },
+    {
+      "tile": 6,
+      "ms": 80
+    },
+    {
+      "tile": 7,
+      "ms": 110
+    },
+    {
+      "tile": 8,
+      "ms": 260
+    },
+    {
+      "tile": 7,
+      "ms": 70
+    },
+    {
+      "tile": 6,
+      "ms": 60
+    },
+    {
+      "tile": 9,
+      "ms": 110
     }
   ],
   "still_time_ms": 0,
-  "decoded_atlas_bytes": 786432,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "source/SG1000.png"
+    "pixel/SG1000/palette.txt",
+    "pixel/SG1000/case.txt",
+    "pixel/SG1000/scene.json",
+    "pixel/SG1000/poses/hold.txt",
+    "pixel/SG1000/poses/home.txt",
+    "pixel/SG1000/poses/l1.txt",
+    "pixel/SG1000/poses/left.txt",
+    "pixel/SG1000/poses/over.txt",
+    "pixel/SG1000/poses/rest.txt",
+    "pixel/SG1000/poses/right.txt",
+    "pixel/SG1000/poses/u1.txt",
+    "pixel/SG1000/poses/u2.txt",
+    "pixel/SG1000/poses/u3.txt"
   ],
   "renderers": [
-    "placeholders/sg1000.py"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/SG1000.png": "3353b0c784bdc2c5f7b0d15d00cf7f248dad01d2c28ada9a92b8194336469782"
+    "pixel/SG1000/palette.txt": "4dc2bdef2349aa078b7da06505108f6318bc3b25b006a03cc25c9f33dcda542e",
+    "pixel/SG1000/case.txt": "5bdaffa89f1636bbaad81d7cc9556ad2112daf8e6efe87c46cee1948472e8649",
+    "pixel/SG1000/scene.json": "cc669b2b4bc360c767ae7862c5ce97d6206d8dd030cb3273b3d13ee575623af4",
+    "pixel/SG1000/poses/hold.txt": "30d74465da27a0ca39752a1bd4acd87e162576be09cc2e4f1aa4be4fee82bc8f",
+    "pixel/SG1000/poses/home.txt": "bde05775d871bedad92e88d3c7b61286172f999894fb8f40fadf9cf160383e8f",
+    "pixel/SG1000/poses/l1.txt": "459204e6cb6b496ffb7c404088b4e175e6b3abfff0ea446459939bf97685d956",
+    "pixel/SG1000/poses/left.txt": "63ddf16adbdb018c52155ac5c757dc3b70edfd56c8a601be5765ec25fcad24c8",
+    "pixel/SG1000/poses/over.txt": "cc27451a7028c12f6fd22856e1fa2ee087ffbf7d30bda6f1623fb8dda42ec5a5",
+    "pixel/SG1000/poses/rest.txt": "360acad87046277ffd8bab70d6463365818f1000944790883e28fe7e6dbdf6f6",
+    "pixel/SG1000/poses/right.txt": "07c9916e6431a54bd07e4effe30813d00b74ec9d396abe54b8fe076897bd3600",
+    "pixel/SG1000/poses/u1.txt": "b28bff992d8945b23061712b21371bff08a218c689f2d470477f26bb388abf5a",
+    "pixel/SG1000/poses/u2.txt": "511186a310566f8a6386748aaea83eb512f0d6700c5fc3b0084e0fceb1eea10e",
+    "pixel/SG1000/poses/u3.txt": "23f6809db250b81279fcbf9b21e4da4f8aead9faa72cb38d1e6cc9e774d20fd5"
   },
   "renderer_sha256": {
-    "placeholders/sg1000.py": "916f6049748f77fcb257c14d7ba5ca5181714645eb4873f310fa0e5dce8883a9"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "SG1000.png",
   "still": "SG1000-still.png",
-  "atlas_sha256": "f738af7cd55e0d051fb5e8c471f6372ae1ac313319a082a0cee68cc4f577498f",
-  "still_sha256": "a10646458526b1ec419a89e640278efffff48771552f5cab3d104c2a722fe5e6"
+  "atlas_sha256": "4f610bff699fde540490c192db4482b772ebac2d9b0f83d41e15fcb6610e13bb",
+  "still_sha256": "5f7f31a0e18f8a6b438dc850b548a84d65261bf29501fa29feb8f47e0db8f966"
 }

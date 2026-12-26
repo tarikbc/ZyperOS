@@ -5,8 +5,9 @@
 /* MENU > About (DESIGN.md 11.10): its pages - the system, its details, the
  * name's story and the thanks - and MENU > Controls, the handheld's own
  * buttons. The screens are src/about_screen.c; About's rows are
- * src/about.c's. */
+ * src/about.c's and the Thanks page's src/about_thanks.c's. */
 #include "about.h"
+#include "about_thanks.h"
 #include "app.h"
 #include "devmode.h"
 #include "panel.h"
@@ -32,11 +33,6 @@
 #define ABOUT_SYSTEM_FIT 5
 #define ABOUT_SYSTEM_ROWS (ABOUT_SYSTEM_FIT + 4)
 
-/* the credits, the handhelds' heading and names, and the footer */
-#define ABOUT_THANKS_ROWS 32
-/* the handhelds' lines, a helper's going on under their name (handheld_rows) */
-#define ABOUT_HAND_LINES 16
-
 typedef struct {
 	char ver[48], addr[80], batt[32], up[48];
 	char restart[96];        /* the Last Restart row's value: "K1W · 0.6 s" */
@@ -52,11 +48,10 @@ typedef struct {
 	char panel[48];          /* its name, "" where the kernel could not tell */
 	devmode_hold hold;       /* L2 + R2, five seconds: Developer Mode's unlock */
 	char story_lines[SYN_WRAP_LINES][CHV_WRAP_COLS];
-	menu_row story[SYN_ROWS], thanks[ABOUT_THANKS_ROWS];
-	int nstory, story_loop, nthanks;
+	menu_row story[SYN_ROWS];
+	int nstory, story_loop;
+	about_thanks_page thanks;   /* the fourth page's rows (src/about_thanks.h) */
 	int scroll[ABOUT_WALKED];   /* pixels each page is scrolled by, by hand */
-	char hand[ABOUT_HAND_LINES][96];
-	int nhand;
 	SDL_Texture *photo;
 	about_info info;
 	about_values values;

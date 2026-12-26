@@ -1,0 +1,7 @@
+# the player opens the game with the middle key; in the snake game key 6 turns right and key 2 turns up
+cap ok 122 150 134 163
+cap six 144 197 168 210 spread=60
+cap two 116 186 141 199 spread=60
+at menu3 1 320 ok 140
+at snake1 1 240 six 120
+at snake3 1 240 two 120

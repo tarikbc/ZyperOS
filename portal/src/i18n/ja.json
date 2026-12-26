@@ -1137,7 +1137,6 @@
  "{ok} OK": "OK {ok}",
  "{page} lists every tool you connected, with Cancel.": "{page}に、接続したツールがすべて表示されます。取り消すこともできます。",
  "{percent}% like yours": "類似度 {percent}%",
- "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} はログをカードの一番上のフォルダに {file} として保存します。そのファイルをここに追加してください。",
  "{set} have a Discord account set; {given} got their bones.": "{set} 人が Discord アカウントを設定済み、{given} 人がホネを受け取りました。",
  "{status}: {reason}": "{status}：{reason}",
  "{v} release notes": "{v} リリースノート",

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Your PICO-8's buttons as SDL's mapping line: see p8pad.h. */
 #include "p8pad.h"
+#include "textadd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -41,20 +42,21 @@ static const struct { const char *name; int target, own; } OUT[] = {
 static bool line(const rm_table *t, const char *guid, const char *name, int dpad, int a, const char *tail,
                  char *out, size_t n)
 {
-	size_t at, i;
+	size_t at = 0, i;
+	bool fits;
 	int b;
 
 	if (!n) return false;
-	at = (size_t)snprintf(out, n, "%s,%s,", guid, name);
-	for (i = 0; i < sizeof OUT / sizeof OUT[0] && at < n; i++) {
+	fits = text_addf(out, n, &at, "%s,%s,", guid, name);
+	for (i = 0; i < sizeof OUT / sizeof OUT[0] && fits; i++) {
 		if (OUT[i].own >= 0)
-			at += (size_t)snprintf(out + at, n - at, "%s:b%d,", OUT[i].name, dpad + OUT[i].own);
-		for (b = 0; b < RM_BUTTONS && at < n; b++)
+			fits = text_addf(out, n, &at, "%s:b%d,", OUT[i].name, dpad + OUT[i].own);
+		for (b = 0; b < RM_BUTTONS && fits; b++)
 			if (t->b[b].to == OUT[i].target)
-				at += (size_t)snprintf(out + at, n - at, "%s:b%d,", OUT[i].name, sdl_button(b, a));
+				fits = text_addf(out, n, &at, "%s:b%d,", OUT[i].name, sdl_button(b, a));
 	}
-	if (at < n) at += (size_t)snprintf(out + at, n - at, "%s", tail);
-	if (at >= n) {
+	if (fits) fits = text_addf(out, n, &at, "%s", tail);
+	if (!fits) {
 		out[0] = '\0';
 		return false;
 	}

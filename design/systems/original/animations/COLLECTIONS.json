@@ -1,48 +1,93 @@
 {
   "key": "COLLECTIONS",
   "name": "Collections",
-  "description": "Top cartridge lifts off the stack (a placeholder drawn by script)",
+  "description": "Three cartridges in a stack lift one after the other, fall and settle",
   "cell": 256,
-  "cols": 2,
+  "cols": 8,
   "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "unique": 8,
+  "duration_ms": 2040,
   "kind": "system",
   "static": false,
-  "placeholder": true,
-  "expected_poses": 2,
+  "expected_poses": 8,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    56,
-    56,
-    160,
-    72
+    40,
+    34,
+    172,
+    176
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1500
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 60
+    },
+    {
+      "tile": 2,
+      "ms": 80
+    },
+    {
+      "tile": 3,
+      "ms": 90
+    },
+    {
+      "tile": 4,
+      "ms": 80
+    },
+    {
+      "tile": 5,
+      "ms": 80
+    },
+    {
+      "tile": 6,
+      "ms": 70
+    },
+    {
+      "tile": 7,
+      "ms": 80
     }
   ],
   "still_time_ms": 0,
-  "decoded_atlas_bytes": 524288,
+  "decoded_atlas_bytes": 2097152,
   "inputs": [
-    "placeholders/collections-card.py"
+    "pixel/COLLECTIONS/palette.txt",
+    "pixel/COLLECTIONS/case.txt",
+    "pixel/COLLECTIONS/scene.json",
+    "pixel/COLLECTIONS/poses/a1.txt",
+    "pixel/COLLECTIONS/poses/a2.txt",
+    "pixel/COLLECTIONS/poses/a3.txt",
+    "pixel/COLLECTIONS/poses/b1.txt",
+    "pixel/COLLECTIONS/poses/b2.txt",
+    "pixel/COLLECTIONS/poses/c1.txt",
+    "pixel/COLLECTIONS/poses/c2.txt",
+    "pixel/COLLECTIONS/poses/rest.txt"
   ],
   "renderers": [
-    "placeholders/collections-card.py"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "placeholders/collections-card.py": "d40ae9213cdb2adaa9d14dc9d086c1d2fc7cc5b5db0af11b66460d2f3dd2185b"
+    "pixel/COLLECTIONS/palette.txt": "a55ade552d23a2a68841922ef30ebceef7cf7aa8b7b0ac9f3c14edf4def42635",
+    "pixel/COLLECTIONS/case.txt": "b03c07b201c495bb03ca18c564f256fe944bfc8c58036cbf8c7074fe6b712ef8",
+    "pixel/COLLECTIONS/scene.json": "4614fe1aa914316dd6fc4c52ca37bbe793ed0c119eea88a519f208a20b52d11d",
+    "pixel/COLLECTIONS/poses/a1.txt": "16e3f8f0e209ac407032e84bca96f50afeb53e8b5c8500bbe3fd2650bda4f997",
+    "pixel/COLLECTIONS/poses/a2.txt": "fd33cc484288b86f20338ef0378a3e1a01630dae6519c773086c96ef840dfff4",
+    "pixel/COLLECTIONS/poses/a3.txt": "0544257a722fb1af6c2fa55fac3eb8131a83b7c45ca49d651dae179228a4af53",
+    "pixel/COLLECTIONS/poses/b1.txt": "82d02f530e111e8c6fe976387b8378ac558f608ab8d23d097c7f4506b244537b",
+    "pixel/COLLECTIONS/poses/b2.txt": "b7fbe007d6ef7ce8f678d931d82f2d151033b9afcf41f44a3058f22c37b00d5e",
+    "pixel/COLLECTIONS/poses/c1.txt": "ee38d4e10120d2278d873965cd8ae3823b409d29700b473f61aa7d00f450d1c1",
+    "pixel/COLLECTIONS/poses/c2.txt": "61564db58e46e02d69f7b20182e835f4aa456f299dd386e28031e2cca5d6d817",
+    "pixel/COLLECTIONS/poses/rest.txt": "405641fa5ebfdde83d2b6a94265dfcec741dd23b78bdb1dc6c8a5d6020235986"
   },
   "renderer_sha256": {
-    "placeholders/collections-card.py": "d40ae9213cdb2adaa9d14dc9d086c1d2fc7cc5b5db0af11b66460d2f3dd2185b"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "COLLECTIONS.png",
   "still": "COLLECTIONS-still.png",
-  "atlas_sha256": "a6a896f381bdbd2af14fb3bf5ebfb35938de46a2d5ddae4b0c08ed41660c32c8",
-  "still_sha256": "3921aa7e2a4f1aa985c7954a4d9fdb9aeec527eda8e0e9e65634ae972c276eb3"
+  "atlas_sha256": "5152c19207add485cc64c739c3d83f306fec69444b0e2b99bad91a3be440ec93",
+  "still_sha256": "cd80ed05d5cb8edf0abcba7c39a18bb858428446335639a8ce4088b473b907af"
 }

@@ -47,110 +47,6 @@
 #define ABOUT_PHOTO_W 300
 #define ABOUT_PHOTO_H 400
 #define ABOUT_PHOTO_GAP 40
-/* The README's Credits, one row each: who, and what of theirs ZyperOS runs
- * on, short enough that no row has to scroll; then the people who help with
- * the other handhelds, and the note that every license itself is in
- * Licenses/ on the card. A name is the same in every language and is written
- * here; a word is an ID, its name NULL, read through T() as About opens
- * (about_pages). */
-typedef struct {
-	const char *who;
-	str_id      who_s;
-	const char *what;
-	str_id      what_s;
-} about_thanks;
-static const about_thanks ABOUT_THANKS[] = {
-	{ "Eric Reinsmidt", 0, "TortOS, Diatom", 0 },
-	{ "plastron", 0, NULL, S_ABOUT_THANKS_PLASTRON },
-	{ NULL, 0, NULL, S_ABOUT_THANKS_KERNEL },   /* the handheld's (about_pages) */
-	{ "Buildroot", 0, NULL, S_ABOUT_THANKS_BUILDROOT },
-	{ "libretro", 0, NULL, S_ABOUT_THANKS_LIBRETRO },
-	{ "PortMaster", 0, NULL, S_ABOUT_THANKS_PORTMASTER },
-	{ "plorpOS", 0, "DSperate, FAKE-08", 0 },
-	{ "OpenBOR Team", 0, "OpenBOR", 0 },
-	{ NULL, S_ABOUT_THANKS_MENU_MUSIC, "OpenGameArt", 0 },
-	{ "Lexend", 0, NULL, S_ABOUT_THANKS_LEXEND },
-	{ "SDL, Mesa", 0, NULL, S_ABOUT_THANKS_SDL },
-	{ "FFmpeg, SQLite", 0, NULL, S_ABOUT_THANKS_FFMPEG },
-	{ "minimp3, stb_vorbis", 0, NULL, S_ABOUT_THANKS_MINIMP3 },
-	{ "Linux, U-Boot", 0, NULL, S_ABOUT_THANKS_LINUX },
-	{ "Temurin, DejaVu", 0, NULL, S_ABOUT_THANKS_TEMURIN },
-};
-
-/* The people who help with the other handhelds ZyperOS runs on: a name and
- * the handheld, both written as they are in every language. One row a
- * person, in the order they are thanked, above the { NULL, NULL } that ends
- * it, as
- *
- *	{ "Their name", "TrimUI Brick" },
- *
- * Under its own heading, Help with other handhelds, which is there only
- * while this has a row. A handheld too long for its row beside the name
- * goes on under it (handheld_rows). */
-static const struct { const char *who, *handheld; } ABOUT_HANDHELD_THANKS[] = {
-	{ "autobiogphnation", "TrimUI Brick" },   /* kit 2's first tester, all 12 steps */
-	{ "moroboshi69", "TrimUI Brick, Smart Pro, R36S" },
-	        /* the upside-down shaders (#419), the rc.1 Brick report with the
-	         * first rumble, the Smart Pro boot report, the R36S model tips */
-	{ "Sylver", "R36S" },                     /* every R36S card, darkOSRE side by side; the splash (#461), the rtw8822BU Wi-Fi (#457) */
-	{ "Ben-Igel", "TrimUI Smart Pro" },       /* the first Smart Pro tester */
-	{ "vibeveloper", "BatleXP G350" },        /* the G350 port, tried on their unit (#695) */
-	{ "nbsimmons", "BatleXP G350" },          /* the G350's rumble pin and speaker findings (#693, #694) */
-	{ "fededonna", "TrimUI Smart Pro S, Brick" },
-	        /* the Smart Pro S from a dark screen to the menu, one test card
-	         * after another, each with its logs; Brick and Brick Pro tests */
-	{ "Joshua", "TrimUI Brick" },             /* the rc.1 and rc.2 Brick Hammer reports, Stardew's cut, the new GPU driver's first test */
-	{ "MiSTer Fox", "Powkiddy RGB20S" },      /* the RGB20S port (#800) */
-	{ NULL, NULL }
-};
-
-#define ARRAY_N(x) ((int)(sizeof (x) / sizeof (x)[0]))
-
-/* A helper's row, and under it the rest of their handhelds when they do not
- * fit beside the name at the panel's widest: no text is cut, the layout
- * changes (DESIGN.md 12; 2026-11-28, "TrimUI Brick, Smart Pro, R36S"
- * on a 4:3 panel). A line breaks after a comma, else at a space, as many
- * handhelds on it as fit with a row's height of air beside the name; the
- * rest goes right-aligned on a row with no name, as many rows as it takes.
- * The lines are kept in v->hand. Returns the rows added. */
-static int handheld_rows(about_view *v, menu_row *out, int room_rows, const char *who, const char *hh)
-{
-	TTF_Font *fm = ui_font(UI_F_MENU);
-	int most = menu_most_w(), air = menu_row_h(), n = 0;
-	const char *rest = hh;
-
-	while (*rest && n < room_rows && v->nhand < ABOUT_HAND_LINES) {
-		int room = most - (n ? 0 : ui_text_width(fm, who)) - air, cut = -1, k;
-		char *line = v->hand[v->nhand];
-		size_t len = strlen(rest);
-
-		if (len >= sizeof v->hand[0]) len = sizeof v->hand[0] - 1;
-		memcpy(line, rest, len);
-		line[len] = '\0';
-		if (ui_text_width(fm, line) > room) {
-			/* the longest start that fits, after a comma, else at a space */
-			for (int pass = 0; pass < 2 && cut < 0; pass++)
-				for (k = (int)len - 1; k > 0 && cut < 0; k--) {
-					char was;
-
-					if (pass == 0 ? !(line[k] == ',' && line[k + 1] == ' ') : line[k] != ' ') continue;
-					was = line[k + (pass == 0)];
-					line[k + (pass == 0)] = '\0';
-					if (ui_text_width(fm, line) <= room) cut = k + (pass == 0);
-					else line[k + (pass == 0)] = was;
-				}
-			if (cut < 0) cut = (int)len;   /* one word wider than the row: it is the line */
-			line[cut] = '\0';
-		}
-		out[n] = (menu_row){ n ? "" : who, line, false };
-		n++;
-		v->nhand++;
-		rest += strlen(line);
-		while (*rest == ' ') rest++;
-	}
-	return n;
-}
-
 /* ---- the last two pages: a thank-you and the Discord, and the tip ----
  *
  * 2026-11-28: a warm thank-you to everyone who supports ZyperOS, the
@@ -170,7 +66,7 @@ static int handheld_rows(about_view *v, menu_row *out, int room_rows, const char
 #define SUPPORT_DISCORD_QR   "https://discord.gg/Ust8sE22Tm"
 #define SUPPORT_DISCORD      "discord.gg/Ust8sE22Tm"
 #define SUPPORT_TIP_QR       "https://zyperos.com/tip/"
-#define SUPPORT_TIP          "zyperos.com/tip"
+#define SUPPORT_TIP          ABOUT_TIP_ADDRESS
 #define SUPPORT_LINES        10
 #define SUPPORT_GAP          (4 * DS_GRID)   /* the tile to its column */
 #define SUPPORT_NAME_GAP     DS_SECTION      /* the words to the name, at least */
@@ -237,12 +133,15 @@ static void support_header(app *a, const SDL_Rect *r)
 	        UI_TEXT_SOFT);
 }
 
-/* The story laid out for the panel, and the thanks with their note; once,
- * when About opens: neither changes while it is open */
+static int thanks_width(const char *text) { return ui_text_width(ui_font(UI_F_MENU), text); }
+
+/* The story laid out for the panel, and the thanks (src/about_thanks.c);
+ * once, when About opens: neither changes while it is open */
 void about_pages(app *a, about_view *v)
 {
+	const device_profile *d = plat_profile();
 	char path[CFG_STR * 2];
-	int i, n = 0, wrap = menu_std_width(a);
+	int wrap = menu_std_width(a);
 
 	/* No photo (a host shot's card, say) is the story at the full width */
 	snprintf(path, sizeof path, "%s/zyper.png", P_ROOT);
@@ -253,37 +152,11 @@ void about_pages(app *a, about_view *v)
 	v->nstory = syn_layout(T(S_ABOUT_STORY), wrap, v->story_lines, v->story, &v->story_loop);
 	if (v->story_loop > 0) v->nstory = v->story_loop - SYN_LOOP_GAP;
 	v->story_loop = 0;
-	for (i = 0; i < ARRAY_N(ABOUT_THANKS); i++) {
-		const about_thanks *t = &ABOUT_THANKS[i];
-
-		/* Its kernel is the handheld's: ROCKNIX's for the Pixel 2,
-		 * Allwinner's for the Brick (the profile's `kernel`), named by
-		 * its short name, which fits beside it in every language */
-		if (t->what_s == S_ABOUT_THANKS_KERNEL) {
-			const device_profile *d = plat_profile();
-
-			snprintf(v->kernel, sizeof v->kernel, T(S_ABOUT_THANKS_KERNEL), d->short_name);
-			v->thanks[n++] = (menu_row){ d->kernel, v->kernel, false };
-			continue;
-		}
-		v->thanks[n++] = (menu_row){ t->who ? t->who : T(t->who_s),
-		                             t->what ? t->what : T(t->what_s), false };
-	}
-	/* The people who help with the other handhelds, under a heading of
-	 * their own (2026-11-16: so I can thank those who help me with
-	 * other devices on that page) */
-	if (ABOUT_HANDHELD_THANKS[0].who) {
-		v->thanks[n++] = MENU_HR;
-		v->thanks[n++] = MENU_NOTE(T(S_ABOUT_THANKS_HANDHELDS));
-		v->nhand = 0;
-		for (i = 0; ABOUT_HANDHELD_THANKS[i].who && n < ABOUT_THANKS_ROWS - 2; i++)
-			n += handheld_rows(v, &v->thanks[n], ABOUT_THANKS_ROWS - 2 - n, ABOUT_HANDHELD_THANKS[i].who,
-			                   ABOUT_HANDHELD_THANKS[i].handheld);
-	}
-	/* Under the rule, held at the foot while the rest is walked */
-	v->thanks[n++] = MENU_RULE;
-	v->thanks[n++] = MENU_NOTE(T(S_ABOUT_LICENSES));
-	v->nthanks = n;
+	/* The Thanks page, whose kernel row is the handheld's (the profile's
+	 * `kernel`, beside its short name) */
+	snprintf(v->kernel, sizeof v->kernel, T(S_ABOUT_THANKS_KERNEL), d->short_name);
+	about_thanks_build(&v->thanks, d->kernel, v->kernel, menu_std_width(a), menu_most_w(), menu_row_h(),
+	                   thanks_width);
 }
 
 /* One width for every page, grown only if a value needs it */
@@ -293,7 +166,7 @@ int about_width(app *a, const about_view *v)
 
 	if ((m = menu_measure(v->details, v->ndetails, T(S_ABOUT_HEADING))) > w) w = m;
 	if ((m = menu_measure(v->system, v->nsystem, T(S_ABOUT_HEADING))) > w) w = m;
-	if ((m = menu_measure(v->thanks, v->nthanks, T(S_ABOUT_THANKS))) > w) w = m;
+	if ((m = menu_measure(v->thanks.rows, v->thanks.n, T(S_ABOUT_THANKS))) > w) w = m;
 	return w;
 }
 
@@ -387,7 +260,7 @@ void about_draw(app *a, const about_view *v, int page)
 		rows = v->story; n = v->nstory; loop_at = v->story_loop;
 		heading = T(S_ABOUT_THE_NAME);
 		break;
-	case 3: rows = v->thanks; n = v->nthanks; heading = T(S_ABOUT_THANKS); break;
+	case 3: rows = v->thanks.rows; n = v->thanks.n; heading = T(S_ABOUT_THANKS); break;
 	case 4: rows = NULL; n = 0; heading = T(S_ABOUT_SUPPORT); break;
 	case 5: rows = NULL; n = 0; heading = T(S_ABOUT_SUPPORT_TIP_HEADING); break;
 	}
@@ -559,6 +432,7 @@ void about_screen(app *a)
 	}
 	panel_close(a, lv, false);
 	if (v.photo) SDL_DestroyTexture(v.photo);
+	about_thanks_free(&v.thanks);
 }
 
 /* MENU > Controls: what every button does, a page per place. Read-only like

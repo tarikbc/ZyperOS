@@ -385,10 +385,12 @@ def build(out, pages, index_for):
 def marks(text):
     """What a translation must keep of its English text: each code and key as
     it is, each tag whole (so each link's address and each picture), each
-    place for a value"""
+    place for a value, and each line a reader copies into a pull request,
+    which the check on it reads in English"""
     return sorted(re.findall(r'<code\b[^>]*>(.*?)</code>', text, flags=re.S)
                   + ['kbd:' + k for k in re.findall(r'<kbd\b[^>]*>(.*?)</kbd>', text, flags=re.S)]
                   + ['tag:' + t for t in re.findall(r'<[a-zA-Z][^<>]*>', text)]
+                  + re.findall(r'(?:Fixes|Part of) zyperos\.com/board/\d+', text)
                   + re.findall(r'\{[a-z_]+\}', text))
 
 

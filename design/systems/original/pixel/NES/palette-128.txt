@@ -1,0 +1,21 @@
+# NES: the case's own colors, one letter a color
+j #0d0e19  black
+k #14172c  outline
+n #282937  dark band, pad face
+d #303147  dark, lit
+e #3f4055  dark line
+f #4a4961  inner line
+g #595670  shade 4
+m #6e6982  shade 3
+r #766e81  lower front
+s #867f93  side face
+v #9a93a8  side, lit
+w #bcb2b8  door and upper front
+A #c8c0c5  top face
+h #dfcec4  soft highlight
+c #fce1c0  highlight
+R #ae292b  red
+L #f2503f  power light, on
+l #5c2733  power light, off
+I #761c1d  a key that is down
+J #ab9983  a key that is down

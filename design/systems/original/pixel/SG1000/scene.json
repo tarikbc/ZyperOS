@@ -1,0 +1,82 @@
+{
+ "key": "SG1000",
+ "name": "SG-1000",
+ "description": "The hold key goes down, the lever goes left and right with a side key each time, and the cartridge is pulled and pushed home; the power light follows it",
+ "region": [
+  4,
+  12,
+  244,
+  242
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "hold",
+   160
+  ],
+  [
+   "rest",
+   260
+  ],
+  [
+   "l1",
+   60
+  ],
+  [
+   "left",
+   240
+  ],
+  [
+   "l1",
+   50
+  ],
+  [
+   "over",
+   60
+  ],
+  [
+   "right",
+   240
+  ],
+  [
+   "over",
+   60
+  ],
+  [
+   "l1",
+   70
+  ],
+  [
+   "rest",
+   320
+  ],
+  [
+   "u1",
+   80
+  ],
+  [
+   "u2",
+   110
+  ],
+  [
+   "u3",
+   260
+  ],
+  [
+   "u2",
+   70
+  ],
+  [
+   "u1",
+   60
+  ],
+  [
+   "home",
+   110
+  ]
+ ]
+}

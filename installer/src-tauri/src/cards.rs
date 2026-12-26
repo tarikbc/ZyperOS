@@ -364,6 +364,12 @@ pub struct Card {
     /// ZYPEROS partition of the card in it, not the card. Shown, never
     /// chosen, never written (writable)
     pub flash_drive: bool,
+    /// A disk that looks fixed (Linux): a USB one that says its medium doesn't
+    /// come out, or one that says it does on a hard drive's own bus. A hard
+    /// drive or an SSD, or a card in a reader that looks like one. Nothing
+    /// tells the two apart, so it is listed for the page to say why, never
+    /// read, mounted, chosen or written
+    pub fixed: bool,
     /// False for a card with ZyperOS's own system that has never been
     /// started: its games partition is made by its first start, and until
     /// then there is no ZyperOS/ and no version to read
@@ -618,6 +624,7 @@ mod system {
             // An SD card's lock switch, down
             locked: info.get("WritableMedia").and_then(Value::as_boolean) == Some(false),
             flash_drive: false,
+            fixed: false,
             device: None,
             os: None,
             version: None,
@@ -696,7 +703,7 @@ mod system {
 
     pub(super) fn lsblk() -> Option<String> {
         let out = Command::new("lsblk")
-            .args(["-J", "-b", "-o", "NAME,PATH,SIZE,RM,HOTPLUG,RO,TYPE,VENDOR,MODEL,LABEL,FSTYPE,MOUNTPOINT"])
+            .args(["-J", "-b", "-o", "NAME,PATH,SIZE,RM,TRAN,RO,TYPE,VENDOR,MODEL,LABEL,FSTYPE,MOUNTPOINT,MOUNTPOINTS"])
             .output()
             .ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
@@ -740,7 +747,7 @@ mod system {
     /// mount point: (the card, the partition)
     pub(super) fn unmounted(json: &str) -> Vec<(String, String)> {
         let Ok(root) = serde_json::from_str::<Value>(json) else { return Vec::new() };
-        let ids: Vec<String> = parse(json).into_iter().map(|c| c.id).collect();
+        let ids: Vec<String> = parse(json).into_iter().filter(|c| !c.fixed).map(|c| c.id).collect();
         let mut out = Vec::new();
         for d in root.get("blockdevices").and_then(Value::as_array).into_iter().flatten() {
             let path = text(d, "path");
@@ -781,17 +788,36 @@ mod system {
 
     /// The running system's own disk is never a card: on a Raspberry Pi it is
     /// an SD card too, and a live USB stick's (Ubuntu's, 2026-10-24) is
-    /// removable and mounted at /cdrom and under /var. A disk with any
-    /// partition mounted outside where desktops put removable drives is the
-    /// system's.
-    fn holds_the_system(parts: &[Value]) -> bool {
-        parts.iter().any(|p| {
-            let m = text(p, "mountpoint");
-            !m.is_empty() && !["/media/", "/run/media/", "/mnt/"].iter().any(|r| m.starts_with(r))
-        })
+    /// removable and mounted at /cdrom and under /var. A disk with anything
+    /// mounted outside where desktops put removable drives is the system's:
+    /// a partition, the whole disk, or what is inside a partition (an
+    /// encrypted one, LVM's volumes), which lsblk has as its children.
+    fn holds_the_system(d: &Value) -> bool {
+        // MOUNTPOINT is one mount of a partition's, MOUNTPOINTS all of them: a
+        // system on btrfs can have its root's disk at a folder in /mnt too
+        let all = d.get("mountpoints").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
+        all.chain([text(d, "mountpoint")]).any(|m| {
+            !m.is_empty() && m != "/mnt" && !["/media/", "/run/media/", "/mnt/"].iter().any(|r| m.starts_with(r))
+        }) || d.get("children").and_then(Value::as_array).into_iter().flatten().any(holds_the_system)
+    }
+
+    /// An SD card in a slot of the computer's own. The other mmcblk disks are
+    /// eMMC, soldered in: a fixed disk, and often the system's
+    fn is_sd(name: &str) -> bool {
+        fs::read_to_string(format!("/sys/block/{name}/device/type")).is_ok_and(|t| t.trim() == "SD")
     }
 
     pub(super) fn parse(json: &str) -> Vec<Card> {
+        cards_in(json, &is_sd)
+    }
+
+    /// The cards in lsblk's JSON, by what each disk says of itself: RM, its
+    /// medium comes out (a card in a reader, a flash drive), or an SD card in
+    /// the computer's own slot, which has no RM. Not by HOTPLUG: that is the
+    /// USB port's word, and a backup drive is on a USB port too. Nor by RM on
+    /// a hard drive's own bus: some kernels give it to an internal disk on a
+    /// SATA port that takes a disk while the computer runs
+    pub(super) fn cards_in(json: &str, is_sd: &dyn Fn(&str) -> bool) -> Vec<Card> {
         let Ok(root) = serde_json::from_str::<Value>(json) else { return Vec::new() };
         let Some(devices) = root.get("blockdevices").and_then(Value::as_array) else {
             return Vec::new();
@@ -799,13 +825,16 @@ mod system {
         let mut cards = Vec::new();
         for d in devices {
             let name = text(d, "name");
-            let removable = truthy(d.get("rm")) || truthy(d.get("hotplug")) || name.starts_with("mmcblk");
+            let (rm, tran) = (truthy(d.get("rm")), text(d, "tran"));
+            let internal = matches!(tran, "sata" | "ata" | "sas" | "nvme");
+            let removable = (rm && !internal) || (name.starts_with("mmcblk") && is_sd(name));
+            let fixed = !removable && (rm || tran == "usb");
             let size = number(d.get("size"));
-            if text(d, "type") != "disk" || !removable || size == 0 {
+            if text(d, "type") != "disk" || !(removable || fixed) || size == 0 {
                 continue;
             }
             let parts: Vec<Value> = d.get("children").and_then(Value::as_array).cloned().unwrap_or_default();
-            if holds_the_system(&parts) {
+            if holds_the_system(d) {
                 continue;
             }
             let system = parts.iter().find_map(|p| system_of(text(p, "label")));
@@ -818,6 +847,7 @@ mod system {
                 reader: model.to_string(),
                 locked: truthy(d.get("ro")),
                 flash_drive: false,
+                fixed: false,
                 device: None,
                 os: None,
                 version: None,
@@ -843,6 +873,11 @@ mod system {
                 if let Some(m) = Some(text(d, "mountpoint")).filter(|m| !m.is_empty()) {
                     read_flash_drive(&mut card, m);
                 }
+                cards.push(card);
+                continue;
+            }
+            if fixed {
+                card.fixed = true;
                 cards.push(card);
                 continue;
             }
@@ -1089,6 +1124,7 @@ mod system {
                 reader,
                 locked: false,
                 flash_drive,
+                fixed: false,
                 device: None,
                 os: None,
                 version: None,
@@ -1192,10 +1228,14 @@ pub fn writable(id: &str, size: u64) -> Result<(), String> {
 fn writable_in(cards: &[Card], id: &str, size: u64) -> Result<(), String> {
     match cards.iter().find(|c| c.id == id && c.size_bytes == size) {
         Some(c) if c.flash_drive => Err(flash_drive_refused()),
+        Some(c) if c.fixed => Err(FIXED_REFUSED.into()),
         Some(c) if !c.locked => Ok(()),
         _ => Err("That card isn't there anymore, or it changed. Choose it again.".into()),
     }
 }
+
+/// What a write asked of a fixed disk says
+pub const FIXED_REFUSED: &str = "This looks like a fixed disk, as a hard drive is. Put the card in another card reader. Nothing was written.";
 
 /// What a write asked of a handheld's Flash Drive says
 pub fn flash_drive_refused() -> String {
@@ -1209,7 +1249,7 @@ mod tests {
 
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, reader: String::new(), locked: false,
-               flash_drive: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
+               flash_drive: false, fixed: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
                pico8: None, portmaster: false, handheld: None, board: None }
     }
 
@@ -1356,6 +1396,101 @@ mod tests {
                        {"name":"sdb4","path":"/dev/sdb4","size":126084972544,"rm":true,"hotplug":true,"type":"part","model":null,"label":"TORTOS","fstype":"exfat","mountpoint":null}]}
         ]}"#;
         assert_eq!(system::unmounted(json), vec![("/dev/sdb".to_string(), "/dev/sdb4".to_string())]);
+    }
+
+    /// Every kind of disk at once, as util-linux 2.41.5's lsblk printed them
+    /// on Linux 6.12 with each one on QEMU's USB, SD and eMMC controllers and
+    /// a two-slot reader from Linux's own mass storage gadget
+    #[cfg(target_os = "linux")]
+    const EVERY_KIND: &str = include_str!("../testdata/lsblk/every-kind.json");
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_fixed_disk_is_never_a_card() {
+        let disks = |json: &str| {
+            let cards = system::cards_in(json, &|name| name == "mmcblk0");
+            for c in &cards {
+                assert_eq!(writable_in(&cards, &c.id, c.size_bytes).is_ok(), !c.fixed, "{c:?}");
+            }
+            let ids = |fixed| cards.iter().filter(|c| c.fixed == fixed).map(|c| c.id.clone()).collect::<Vec<_>>();
+            (ids(false), ids(true))
+        };
+        let (cards, fixed) = disks(EVERY_KIND);
+        assert_eq!(cards, ["/dev/sdb", "/dev/sdc", "/dev/sde", "/dev/mmcblk0"],
+                   "a stick, a card in a reader, the full slot of two, a card in the computer's own slot");
+        assert_eq!(fixed, ["/dev/sda", "/dev/sdd"], "a USB SSD and a USB hard drive, said so and never written");
+        // Not there at all: the soldered eMMC (mmcblk1), the reader's empty
+        // slot (sdf) and the system's own disk (vda)
+
+        // On a USB port the computer marks as one things come out of, HOTPLUG
+        // is 1 for all that is on it
+        let hot = EVERY_KIND.replace(r#""hotplug": false"#, r#""hotplug": true"#);
+        assert_eq!(disks(&hot), (cards.clone(), fixed.clone()));
+        // The strings lsblk printed before util-linux 2.33
+        let old = EVERY_KIND.replace(": true", r#": "1""#).replace(": false", r#": "0""#);
+        let mut old: serde_json::Value = serde_json::from_str(&old).unwrap();
+        for d in old["blockdevices"].as_array_mut().unwrap() {
+            d["size"] = d["size"].to_string().into();
+        }
+        assert_eq!(disks(&old.to_string()), (cards, fixed));
+    }
+
+    /// A fixed USB disk is listed for the page to say why, and nothing of it
+    /// is mounted
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn mounts_nothing_of_a_fixed_disk() {
+        let json = r#"{"blockdevices": [
+          {"name":"sdb","path":"/dev/sdb","size":2000398934016,"rm":false,"tran":"usb","ro":false,"type":"disk","vendor":"WD","model":"Elements","label":null,"fstype":null,"mountpoint":null,
+           "children":[{"name":"sdb1","path":"/dev/sdb1","size":2000397868544,"rm":false,"tran":null,"ro":false,"type":"part","vendor":null,"model":null,"label":"BACKUP","fstype":"exfat","mountpoint":null}]}
+        ]}"#;
+        let cards = system::parse(json);
+        assert_eq!((cards.len(), cards[0].fixed, cards[0].volume.as_deref()), (1, true, None));
+        assert_eq!(writable_in(&cards, "/dev/sdb", 2000398934016), Err(FIXED_REFUSED.into()));
+        assert!(system::unmounted(json).is_empty());
+    }
+
+    /// An internal disk on a SATA port that takes a disk while the computer
+    /// runs, which some kernels call removable
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_internal_disk_called_removable_is_no_card() {
+        let json = r#"{"blockdevices": [
+          {"name":"sdb","path":"/dev/sdb","size":250059350016,"rm":true,"tran":"BUS","ro":false,"type":"disk","vendor":"ATA","model":"Samsung SSD 860","label":null,"fstype":null,"mountpoint":null,"mountpoints":[null]}
+        ]}"#;
+        for bus in ["sata", "ata", "sas", "nvme"] {
+            let cards = system::parse(&json.replace("BUS", bus));
+            assert_eq!(writable_in(&cards, "/dev/sdb", 250059350016), Err(FIXED_REFUSED.into()), "{bus}");
+        }
+        let usb = system::parse(&json.replace("BUS", "usb"));
+        assert_eq!(writable_in(&usb, "/dev/sdb", 250059350016), Ok(()));
+    }
+
+    /// A system on btrfs whose whole disk is at a folder in /mnt too, the one
+    /// mount lsblk's MOUNTPOINT names; and a card mounted at /mnt by hand
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn knows_the_system_by_any_of_its_mounts() {
+        let json = r#"{"blockdevices": [
+          {"name":"sdb","path":"/dev/sdb","size":62534975488,"rm":true,"tran":"usb","ro":false,"type":"disk","vendor":"SanDisk","model":"Ultra","label":null,"fstype":null,"mountpoint":null,"mountpoints":[null],
+           "children":[{"name":"sdb1","path":"/dev/sdb1","size":62533926912,"rm":true,"tran":null,"ro":false,"type":"part","vendor":null,"model":null,"label":null,"fstype":"btrfs","mountpoint":"/mnt/whole","mountpoints":["/mnt/whole","ALSO"]}]}
+        ]}"#;
+        assert!(system::parse(&json.replace("ALSO", "/")).is_empty());
+        assert_eq!(system::parse(&json.replace("ALSO", "/mnt")).len(), 1);
+    }
+
+    /// A USB stick with an encrypted Linux the computer runs from: its root is
+    /// inside a partition, not on it
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn never_offers_an_encrypted_system_stick() {
+        let json = r#"{"blockdevices": [
+          {"name":"sdb","path":"/dev/sdb","size":62534975488,"rm":true,"tran":"usb","ro":false,"type":"disk","vendor":"SanDisk","model":"Ultra","label":null,"fstype":null,"mountpoint":null,
+           "children":[{"name":"sdb1","path":"/dev/sdb1","size":62533926912,"rm":true,"tran":null,"ro":false,"type":"part","vendor":null,"model":null,"label":null,"fstype":"crypto_LUKS","mountpoint":null,
+            "children":[{"name":"root","path":"/dev/mapper/root","size":62517149696,"rm":false,"tran":null,"ro":false,"type":"crypt","vendor":null,"model":null,"label":null,"fstype":"ext4","mountpoint":"MOUNT"}]}]}
+        ]}"#;
+        assert!(system::parse(&json.replace("MOUNT", "/")).is_empty());
+        assert_eq!(system::parse(&json.replace("MOUNT", "/media/user/private")).len(), 1);
     }
 
     /// A live USB stick the system runs from is never offered, removable as
