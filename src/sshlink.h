@@ -104,6 +104,12 @@ void sshlink_poll(void);
  * left behind. */
 void sshlink_stop(void);
 
+/* A line of /proc/PID/mountinfo that only a process of ours has: the PIN's
+ * shadow, bound over /etc/shadow in dropbear's namespace. The namespace's
+ * number alone does not say so: the kernel gives the number of one that ended
+ * to the next one made, which over a port is the port's own (portroot). */
+bool sshlink_own_mount(const char *line);
+
 /* Somebody signed in right now, which holds Auto Off off as a connected
  * browser does. */
 int sshlink_sessions(void);

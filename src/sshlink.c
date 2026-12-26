@@ -171,6 +171,20 @@ int sshlink_argv(sshlink_mode mode, const char *listen, const char *key, const c
 	return n;
 }
 
+bool sshlink_own_mount(const char *line)
+{
+	static const char own[] = "/zyperos-ssh/shadow", gone[] = "//deleted";
+	char root[256], at[256];
+	size_t n;
+
+	/* its id, its parent's, the device, what of it, and where */
+	if (sscanf(line, "%*d %*d %*s %255s %255s", root, at) != 2 || strcmp(at, "/etc/shadow")) return false;
+	/* The kernel's word for a bound file that has been removed since */
+	n = strlen(root);
+	if (n > sizeof gone - 1 && !strcmp(root + n - (sizeof gone - 1), gone)) root[n -= sizeof gone - 1] = '\0';
+	return n >= sizeof own - 1 && !strcmp(root + n - (sizeof own - 1), own);
+}
+
 int sshlink_key_lines(const char *text)
 {
 	int n = 0;
@@ -569,10 +583,32 @@ bool sshlink_radio(char *ifname, size_t in, char *addr, size_t an)
 	return true;
 }
 
+/* In a namespace that has the PIN's shadow bound (sshlink_own_mount) */
+static bool ns_ours(const char *pid)
+{
+	char path[300], *line = NULL;
+	size_t cap = 0;
+	bool ours = false;
+	FILE *f;
+
+	snprintf(path, sizeof path, "/proc/%s/mountinfo", pid);
+	f = fopen(path, "re");
+	if (!f) return false;
+	while (!ours && getline(&line, &cap, f) > 0) ours = sshlink_own_mount(line);
+	free(line);
+	fclose(f);
+	return ours;
+}
+
 /* Every process in dropbear's mount namespace: the master, each connection
  * (each its own session, setsid by dropbear, so not in any one group) and
  * every shell they started. The kernel here has mount namespaces and no PID
- * ones, so this walk, not an init dying, is what ends them all. */
+ * ones, so this walk, not an init dying, is what ends them all.
+ *
+ * By its number and by what is mounted in it. dropbear dies with its
+ * launcher, and the kernel gives a number that came free to the next
+ * namespace made: as a port starts, the port's own. The number alone then
+ * said that the port was a session the launcher had left, and it was ended. */
 static int kill_ns(int sig)
 {
 	DIR *d = opendir("/proc");
@@ -589,7 +625,7 @@ static int kill_ns(int sig)
 		len = readlink(path, ns, sizeof ns - 1);
 		if (len <= 0) continue;
 		ns[len] = '\0';
-		if (!strcmp(ns, g_ns)) {
+		if (!strcmp(ns, g_ns) && ns_ours(e->d_name)) {
 			kill((pid_t)atoi(e->d_name), sig);
 			n++;
 		}

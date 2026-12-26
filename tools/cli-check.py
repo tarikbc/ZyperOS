@@ -10,10 +10,13 @@ build does not have, or one with its value missing, starts nothing and exits
 with 2, where it used to start a second launcher over the one running.
 
 The SSH half needs Linux, where the launcher has an SSH: a stand-in for a
-session, a process in a mount namespace of its own with that namespace's name
-in the file src/sshlink.c keeps it in, is alive after each option and gone
-after a launcher really starts. The file is this check's own
-(ZYPEROS_DESK_SSH_NS), so no launcher of another check ends it.
+session, a process in a mount namespace of its own with a shadow of ours bound
+over /etc/shadow and that namespace's name in the file src/sshlink.c keeps it
+in, is alive after each option and gone after a launcher really starts. One
+with the same name in that file and no shadow of ours is a port, whose
+namespace got the number of a session's that had ended: it goes on. The file is
+this check's own (ZYPEROS_DESK_SSH_NS), so no launcher of another check ends
+either.
 """
 import os
 import shutil
@@ -73,18 +76,27 @@ def options(env):
         check(rc == 2 and name in err, '%s: says so and exits with 2 (%s)' % (' '.join(args), rc))
 
 
-def session(at):
-    """A stand-in for a session: asleep in a mount namespace of its own, its name left where sshlink.c does"""
-    p = subprocess.Popen(OWN_NS + ['sleep', '300'])
-    own = os.readlink('/proc/self/ns/mnt')
+def asleep(at, *first):
+    """A process asleep in a mount namespace of its own, whose name is left where sshlink.c leaves one"""
+    p = subprocess.Popen(OWN_NS + ['sh', '-c', first[0] + ' && exec sleep 300' if first else 'exec sleep 300',
+                                   'sh', *first[1:]])
     for _ in range(100):
-        ns = os.readlink('/proc/%d/ns/mnt' % p.pid)
-        if ns != own:
+        if Path('/proc/%d/comm' % p.pid).read_text() == 'sleep\n':
             break
         time.sleep(0.05)
-    assert ns != own, 'the stand-in has no namespace of its own'
-    at.write_text(ns)
+    else:
+        p.kill()
+        raise AssertionError('the stand-in did not come up')
+    at.write_text(os.readlink('/proc/%d/ns/mnt' % p.pid))
     return p
+
+
+def session(at):
+    """A stand-in for a session: the PIN's shadow is bound in its namespace, as src/sshlink.c's spawn binds it"""
+    shadow = at.parent / 'zyperos-ssh/shadow'
+    shadow.parent.mkdir(exist_ok=True)
+    shadow.write_text('root:*:0:0:99999:7:::\n')
+    return asleep(at, 'mount --bind "$1" /etc/shadow', str(shadow))
 
 
 def ssh(base, env):
@@ -103,24 +115,35 @@ def ssh(base, env):
             p.wait()
             p = session(at)
     print('a launcher that starts, a session left by one before it:')
+    gone, forgot = started(env, at, p)
+    check(gone, 'it ends that session')
+    check(forgot, 'and forgets it')
+    print("a launcher that starts, a port in the namespace with an ended session's number:")
+    gone, forgot = started(env, at, asleep(at))
+    check(forgot, 'it looks, and forgets the number')
+    check(not gone, 'the port goes on')
+
+
+def started(env, at, p):
+    """A launcher starts beside `p`: whether `p` was ended, and the name in `at` with it"""
     q = subprocess.Popen([str(BIN)], env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
-    try:
-        p.wait(20)
-        gone = True
-    except subprocess.TimeoutExpired:
-        gone = False
-    # The file goes a moment after the session does
-    for _ in range(100):
+    # The file goes after the session does, so what it is to end is ended by then
+    for _ in range(400):
         if not at.exists():
             break
         time.sleep(0.05)
-    check(gone, 'it ends that session')
-    check(not at.exists(), 'and forgets it')
+    forgot = not at.exists()
+    try:
+        p.wait(0.5)
+        gone = True
+    except subprocess.TimeoutExpired:
+        gone = False
     for x in (q, p):
         if x.poll() is None:
             x.kill()
         x.wait()
+    return gone, forgot
 
 
 def main():

@@ -444,6 +444,43 @@ int main(void)
 		CHECK(at_cable, "over a port the cable's SSH is not on its address alone");
 	}
 
+	printf("  whose a namespace is (sshlink_own_mount):\n");
+	{
+		/* /proc/PID/mountinfo on an R36S: dropbear's, then a port's
+		 * (portroot), whose namespace had the number of a dropbear that had
+		 * just ended */
+		static const char *const dropbear[] = {
+			"59 39 179:4 / / ro,relatime - squashfs /dev/root ro,errors=continue\n",
+			"67 59 0:23 / /tmp rw,relatime - tmpfs tmpfs rw\n",
+			"80 59 0:23 /zyperos-ssh/shadow /etc/shadow rw,relatime - tmpfs tmpfs rw\n",
+			"81 59 0:23 /zyperos-ssh/home /root rw,relatime - tmpfs tmpfs rw\n",
+		};
+		static const char *const port[] = {
+			"92 60 0:45 / / rw,relatime - overlay overlay rw,lowerdir=/old,upperdir=/upper,workdir=/work\n",
+			"67 92 0:23 / /tmp rw,relatime - tmpfs tmpfs rw\n",
+			"73 92 179:3 / /mnt/SDCARD rw,noatime - exfat /dev/mmcblk0p3 rw,iocharset=utf8\n",
+			/* a port's own, and a file of ours elsewhere */
+			"94 92 0:23 /port/shadow /etc/shadow rw,relatime - tmpfs tmpfs rw\n",
+			"95 92 0:23 /my/zyperos-ssh/shadow.old /etc/shadow rw,relatime - tmpfs tmpfs rw\n",
+			"96 92 0:23 /zyperos-ssh/shadow /mnt/shadow rw,relatime - tmpfs tmpfs rw\n",
+			"97 92 0:23 / /etc/shadow rw,relatime - tmpfs /zyperos-ssh/shadow rw\n",
+			"", "\n", "80 59", "80 59 0:23 /zyperos-ssh/shadow",
+		};
+		size_t k;
+		int ours = 0;
+
+		for (k = 0; k < sizeof dropbear / sizeof dropbear[0]; k++) ours += sshlink_own_mount(dropbear[k]);
+		CHECK(ours == 1, "dropbear's namespace: %d lines are its mark, not 1", ours);
+		for (k = 0; k < sizeof port / sizeof port[0]; k++)
+			CHECK(!sshlink_own_mount(port[k]), "a port would be ended as SSH's: %s", port[k]);
+		/* Its file gone: the run folder is cleaned at every start */
+		CHECK(sshlink_own_mount("80 59 0:23 /zyperos-ssh/shadow//deleted /etc/shadow rw,relatime - tmpfs tmpfs rw\n"),
+		      "a launcher's SSH whose folder was cleaned is not ended");
+		/* /tmp in the root's own filesystem */
+		CHECK(sshlink_own_mount("80 59 8:1 /tmp/zyperos-ssh/shadow /etc/shadow rw - ext4 /dev/sda1 rw\n"),
+		      "with no tmpfs on /tmp SSH is not ended");
+	}
+
 	printf("  a development image's name over Wi-Fi (sshlink_dev_image_name):\n");
 	CHECK(sshlink_dev_image_name(true, false, "192.168.1.23"), "a development image with a Wi-Fi address has no zyperos.local");
 	CHECK(!sshlink_dev_image_name(false, false, "192.168.1.23"), "a release image answers the name with Developer Mode's SSH off");
