@@ -84,7 +84,6 @@
  "0.05 s": "0.05 秒",
  "The times are from the logs of 8 starts on a Pixel 2 and 12 on an R36S. Other handhelds and other panels were not measured.": "这些时间来自 Pixel 2 上 8 次启动和 R36S 上 12 次启动的日志。其他掌机和其他屏幕面板没有测量过。",
  "So a logo in the kernel would not come sooner in a way you can see: about 0.04 s at the most, which is an estimate. A logo in the loader would need a driver there for every panel of every handheld, and the kernel's driver would power the panel on again after it. One program that draws through the kernel's screen driver works on all of them. It is the first line of the list that init runs:": "所以，放在内核里的开机标志并不会明显更早出现：最多约 0.04 秒，而且这只是估计值。放在引导加载程序里的开机标志，需要在那里为每款掌机的每种屏幕面板准备驱动，之后内核的驱动还会再给面板通一次电。一个通过内核屏幕驱动绘图的程序在所有掌机上都能工作。它是 init 所运行清单的第一行：",
- "A logo in the loader or in the kernel would come sooner. It would also need a screen driver in each of them, for every panel of every handheld. One program that draws through the kernel's screen driver works on all of them. It is the first line of the list that init runs:": "放在引导加载程序或内核里的开机标志会出现得更早。但那样两者都需要屏幕驱动，并覆盖每款掌机的每种屏幕面板。一个通过内核屏幕驱动绘图的程序在所有掌机上都能工作。它是 init 所运行清单的第一行：",
  "/etc/inittab": "/etc/inittab",
  "<code class=\"nb\">splash</code> also shows progress when a start has work to do: the first start of a new card copies ZyperOS onto the games partition, and that takes about a minute.": "当启动过程中有工作要做时，<code class=\"nb\">splash</code> 还会显示进度：新卡第一次启动时把 ZyperOS 复制到游戏分区，大约需要一分钟。",
  "Why Diatom starts before the launcher": "为什么 Diatom 在启动器之前启动",

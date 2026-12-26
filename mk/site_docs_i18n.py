@@ -48,7 +48,8 @@ unused rows out; that pass is a step of a release (docs/releases/README.md).
 `make check-docs` fails on what is wrong and not on what is missing: a table
 that is not a list of texts, a translation whose code, key, link or place
 for a value is not the English text's, a tag that does not close, a name
-that must stay and is gone (NAMES).
+that must stay and is gone (NAMES), and a translation in another page's table
+than its text's (misplaced).
 """
 import argparse
 import html
@@ -466,6 +467,23 @@ def faults(names):
                 out.append(f'{rel}: not JSON ({e})')
                 continue
             out += table_faults(name, code, rows)
+    return out
+
+
+def misplaced(pages):
+    """A text whose table lacks it while another table of the same language
+    has its translation: a row that did not move when its text became the
+    frame's, or a page's. --prune would throw it away."""
+    src = sources(pages)
+    out = []
+    for L in langs():
+        rows = {name: table(name, L['code']) for name in src}
+        for name, want in src.items():
+            for k in want:
+                other = next((n for n in rows if n != name and rows[n].get(k)), None) if not rows[name].get(k) else None
+                if other:
+                    out.append(f'site/i18n/docs/{name}/{L["code"]}.json lacks "{k[:60]}", and site/i18n/docs/{other}/{L["code"]}.json '
+                               f'has its translation: move the row there')
     return out
 
 

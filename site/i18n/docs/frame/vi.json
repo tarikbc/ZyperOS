@@ -91,5 +91,6 @@
  "Release and checks": "Phát hành và kiểm tra",
  "With no handheld": "Khi không có máy cầm tay",
  "ZyperOS Simulator": "ZyperOS Simulator",
- "ZyperOS in QEMU": "ZyperOS trong QEMU"
+ "ZyperOS in QEMU": "ZyperOS trong QEMU",
+ "Build for ZyperOS": "Phát triển cho ZyperOS"
 }

@@ -9,7 +9,8 @@ CHECKS += check-docs
 #| ones blog.css lacks are design/tools/designdef.py's, and no color stands outside the two token
 #| blocks; each table of the pages' translations (site/i18n/docs/) is a list of texts for a page
 #| and a language there are, and a translation keeps its English text's code, links, tags and
-#| names (a text with no translation shows in English, and fails nothing)
+#| names (a text with no translation shows in English, and fails nothing), and no text lacks a
+#| translation that another page's table has
 
 check-docs:
 	@python3 mk/docs.py --check
