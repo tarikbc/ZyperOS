@@ -1,0 +1,11 @@
+# run and jump: right, then right with the run key held; a short hop, a long jump; a look back; a spin
+cap right 43 212 53 221
+cap left 31 212 40 221
+cap run 91 212 100 221 color=60
+cap jump 102 220 112 229 color=60
+cap spin 114 212 123 221 color=60
+phrase right 180 right+run 380 right+run+jump 90 right+run 170 right+run+jump 290 right+run 130 rest 190
+phrase left 130 rest 90 left+spin 170 rest 120
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip right 31 212 40 221
+tip left 43 212 53 221

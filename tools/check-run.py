@@ -122,7 +122,12 @@ times.tsv), and this user's record of the last RECORD passing runs of each
 check on this computer, in any worktree (check-times.tsv in the same cache
 folder as the slots; CHECK_TIMES_FILE moves it); on CI, CI's table. A check's
 usual time is the middle of its record, else its last run's, else CI's.
-tools/merge-train.py gives its Docker half a record of its own, as a check
+A check that says "#@ short: FLAG" does a part of its work with that make
+variable set (check-i18n-shots with SHOTS_ENGLISH, a tenth of it). The other
+checks of the run do not see that variable: it is not theirs, and a check that
+tries the tool behind it (check-mergetrain) would fail of it. Such a run's time
+is kept nowhere, or five of them would put the limit of a whole
+run under what it takes. tools/merge-train.py gives its Docker half a record of its own, as a check
 in Ubuntu on this Mac's Docker takes longer than here.
 
 --preflight [S] (make preflight) runs only the checks whose usual time is
@@ -156,6 +161,24 @@ put desk mode's window on the Mac's desktop. One that says "#@ headless: no"
 runs without it. The Makefile exports the same to a check run alone (make
 check-NAME).
 
+A run that goes on from one that stopped (CHECK_GO_ON=LOG in the environment,
+or --go-on LOG; LOG is what the stopped run printed): the checks that passed
+there are not run again, the ones with no verdict are. A run says what it is on
+a line of its own as it starts ("check-run: this run: {...}": the tree, the
+computer, the system and its compiler, this file's sum, the list it was given
+and what make was told), and each check's verdict as that check ends, so a run
+that was killed, or whose computer went off, left a true record up to its last
+whole line. It goes on only when all of that is the same as now, to the letter:
+another tree or one with changes not committed, another computer, another
+image or compiler, another runner, refuse it (exit 2) before anything runs.
+A check counts as passed there only by its own "ok" line in the run of this
+very list; one that was stopped at its time limit, never started or has no
+whole line runs now. One that FAILED there of itself refuses the whole thing:
+its cause comes first, a second try is no repair. A run that went on once is
+not gone on from again, and a release's gate (CHECK_RELEASE_GATE set) never
+goes on: there the whole run is made again. The train holds the two logs
+together to the tree's list (tools/merge-train.py).
+
 A check that passed but said it skipped (a line with "skipped" in its log, as
 "check-gblink: skipped, no Gambatte built for this computer" or "skipped: no
 SDL2"; an "ok" line's own words aside) is named at the end, a "skip" line
@@ -171,8 +194,11 @@ import argparse
 import contextlib
 import ctypes
 import fcntl
+import hashlib
+import json
 import os
 from pathlib import Path
+import platform
 import re
 import signal
 import stat
@@ -238,6 +264,180 @@ SAMPLES = 4
 SKIPPED = re.compile(r'^(?!\s*(?:ok|PASS|FAIL|pass|fail)\b)(?!.*\becho\b).*\bskipped\b.*$', re.M)
 # How a check is run (tools/check-run-check.py runs a stand-in)
 MAKE = ['make', '--no-print-directory']
+
+
+# ---- a run that goes on from one that stopped -----------------------------------------
+# The line a run says of itself as it starts, and what must be the same, to
+# the letter, for another run to go on from it
+THIS_RUN = 'check-run: this run: '
+SAME = (('tree', 'the tree'), ('computer', 'the computer'), ('image', 'the system, its compiler or its Python'),
+        ('tool', 'tools/check-run.py'))
+# The log to go on from, and what a release's gate sets: there no run goes on
+GO_ON = 'CHECK_GO_ON'
+# Where that run's checks' logs are, when not in this folder (a gate that
+# goes on in a worktree of its own)
+GO_ON_LOGS = 'CHECK_GO_ON_LOGS'
+RELEASE = 'CHECK_RELEASE_GATE'
+# What a launcher of a container says of the computer and the image it runs
+# in: the container's own name is another one every run
+COMPUTER = 'CHECK_RUN_COMPUTER'
+IMAGE = 'CHECK_RUN_IMAGE'
+# A check's verdict as the run says it, a whole line
+VERDICT = re.compile(r'^(ok  |FAIL) (\S+) +[\d.]+ s(?:  \(waited [^)]*\))?(?:  \((.*)\))?$')
+# A failed check's line that says it has no verdict of its own: it runs again
+NO_VERDICT = ('timed out after ', 'never ran', 'not run to its end', 'its heavy slot')
+# Where a run's verdicts end: its failed checks' logs come next, whose own
+# lines may look like a verdict (check-checkrun's stand-ins)
+VERDICTS_END = re.compile(r'^=== \S+ \(.*\) ===$|^\d+ checks in [\d.]+ s with ')
+RAN_SAID = re.compile(r'^ran: \d+ of \d+ checks$')
+SKIP_SAID = re.compile(r'^skip (\S+)\s+(.*)$')
+WENT_ON = 'check-run: going on from '
+TAKEN = 'check-run: passed there, not run again: '
+
+
+def tree_now():
+    """The tree's name in git, and '' when it has changes that are not
+    committed or is no repository: such a tree has no name to hold a run to.
+    git status reads a file again when it is as new as git's own index (it
+    cannot trust the times then), so in a tree made and committed this
+    second the run's start reads files; a gate's tree is minutes old"""
+    def git(*args):
+        try:
+            r = subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+    tree, changed = git('rev-parse', 'HEAD^{tree}'), git('--no-optional-locks', 'status', '--porcelain', '--untracked-files=no')
+    return tree if tree and changed == '' else ''
+
+
+def computer_now():
+    """This computer, as a sum of its name, system and processor (its name
+    is nobody's to read in a log); '' in a container whose launcher did not
+    say which computer it is on"""
+    name = os.environ.get(COMPUTER) or ('' if os.path.exists('/.dockerenv') else platform.node())
+    if not name:
+        return ''
+    return hashlib.sha256('\n'.join((name, platform.system(), platform.machine())).encode()).hexdigest()[:16]
+
+
+def image_now():
+    """The system the checks run on: its version, the compiler's and
+    Python's own first words, and the image's tag where a launcher gave it"""
+    def first(*cmd):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            return (r.stdout or r.stderr).strip().splitlines()[0].strip()
+        except (OSError, subprocess.TimeoutExpired, IndexError):
+            return 'none'
+    if sys.platform == 'darwin':
+        system = 'macOS ' + platform.mac_ver()[0]
+    else:
+        try:
+            system = re.search(r'^PRETTY_NAME="?([^"\n]*)', Path('/etc/os-release').read_text(), re.M).group(1)
+        except (OSError, AttributeError):
+            system = platform.system() + ' ' + platform.release()
+    return ' | '.join(filter(None, (os.environ.get(IMAGE, ''), system, first('cc', '--version'),
+                                    'Python ' + platform.python_version())))
+
+
+def tool_now():
+    """This file, by its sum"""
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+
+
+def make_said(env):
+    """What make was told on its command line (SHOTS_PART=2/2), from
+    MAKEFLAGS, in order of name: a run with another part of the pictures, or
+    another flag, is another run"""
+    # An older make gives the variables alone, with no "--" before them
+    words = re.split(r'(?:^|\s)--(?:\s|$)', env.get('MAKEFLAGS') or '', maxsplit=1)
+    return sorted(w for w in words[-1].split() if re.match(r'[A-Za-z_][A-Za-z0-9_]*=', w))
+
+
+def this_run(checks, env):
+    """What a run is, for the line it says as it starts"""
+    return {'v': 1, 'tree': tree_now(), 'computer': computer_now(), 'image': image_now(),
+            'tool': tool_now(),
+            'list': hashlib.sha256('\n'.join(checks).encode()).hexdigest()[:16], 'n': len(checks),
+            'flags': make_said(env) + sorted(f'{k}={env[k]}' for k in ('CHECK_SHARD', 'SHOTS_PART', 'SHOTS_ENGLISH')
+                                             if env.get(k)),
+            'went_on': False}
+
+
+def read_run(path, mine, checks):
+    """A stopped run's log, read for a run that goes on from it: (passed,
+    why, ended, skips). passed: the checks of this run's list with their own
+    "ok" line in that log's run of this list. why: '' or the reason nothing
+    may go on from it, said before anything runs. ended: that run came to
+    its own end (its count is there), so what it said after it is whole.
+    skips: the checks it said skipped, each with what it said.
+
+    Only whole lines count: one cut in half (the run was killed as it wrote,
+    the computer went off) is no line, so its check has no verdict and runs
+    now. Verdicts are read up to where the run's failed checks' logs begin."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as e:
+        return set(), f'it cannot be read ({e})', False, {}
+    text = data.decode(errors='replace')
+    lines = text.split('\n')[:-1]    # what follows the last newline is no whole line
+    for key, what in SAME:
+        if not mine.get(key):
+            return set(), {'tree': 'this tree has changes that are not committed, or is no git repository',
+                           'computer': f'this run does not know which computer it is on ({COMPUTER} is not set '
+                                       'in its container)'}.get(key, f'this run cannot say {what}'), False, {}
+    heads, ours, passed, failed, cur, at = 0, 0, set(), [], None, ''
+    ended, skips = False, {}
+    names = set(checks)
+    for line in lines:
+        if line.startswith(THIS_RUN):
+            try:
+                cur = json.loads(line[len(THIS_RUN):])
+                if not isinstance(cur, dict):
+                    raise ValueError('not a record')
+            except ValueError:
+                return set(), 'a line of it that says what a run is cannot be read', False, {}
+            heads += 1
+            for key, what in SAME:
+                if cur.get(key) != mine[key]:
+                    return set(), f'{what} is another one: there {cur.get(key) or "none"!r}, here {mine[key]!r}', False, {}
+            at = 'verdicts' if cur.get('list') == mine['list'] and cur.get('flags') == mine['flags'] else ''
+            if at:
+                if cur.get('went_on'):
+                    return set(), 'that run went on once already: the whole run is made again', False, {}
+                ours += 1
+            continue
+        if not at:
+            continue
+        end = VERDICTS_END.match(line)
+        if end:
+            at = 'logs' if line.startswith('===') else 'end'
+            continue
+        if at == 'end':
+            # What the run said once its checks were over: its count, then
+            # the checks that skipped
+            m = SKIP_SAID.match(line)
+            if RAN_SAID.match(line):
+                ended = True
+            elif m and m.group(1) in names:
+                skips[m.group(1)] = m.group(2)
+        if at != 'verdicts':
+            continue
+        m = VERDICT.match(line)
+        if not m or m.group(2) not in names:
+            continue
+        if m.group(1) == 'ok  ':
+            passed.add(m.group(2))
+        elif not (m.group(3) or '').startswith(NO_VERDICT):
+            failed.append(m.group(2))
+    if not heads:
+        return set(), 'no line of it says what the run was (a run of an older tools/check-run.py)', False, {}
+    if ours > 1:
+        return set(), 'this list ran more than once in it', False, {}
+    if failed:
+        return set(), 'failed there of itself, its cause comes first: ' + ' '.join(dict.fromkeys(failed)), False, {}
+    return passed - set(failed), '', ended, skips
 
 
 def read_times(path):
@@ -315,6 +515,14 @@ def flag_set(name):
     return bool(re.search(r'(^|\s)%s=\S' % name, os.environ.get('MAKEFLAGS', '')))
 
 
+def without(env, flag):
+    """The environment with that make variable in neither place flag_set looks"""
+    env = {k: v for k, v in env.items() if k != flag}
+    if 'MAKEFLAGS' in env:
+        env['MAKEFLAGS'] = re.sub(r'(^|\s)%s=(\\.|\S)*' % flag, '', env['MAKEFLAGS'])
+    return env
+
+
 def declared(check):
     """What mk/checks/CHECK.mk says of CHECK: {word: value}, a word with no
     value True"""
@@ -345,6 +553,9 @@ def declaration_problems(check, decl):
                     raise ValueError
             except ValueError:
                 bad.append(f'{where}: "#@ limit: {value}" is not a number of seconds')
+        elif word == 'short':
+            if value is True or not re.fullmatch(r'[A-Z][A-Z0-9_]*', value):
+                bad.append(f'{where}: "#@ short: {value}" is not a make variable')
         elif word == 'handhelds':
             if value is not True:
                 bad.append(f'{where}: "#@ handhelds" takes no value')
@@ -359,7 +570,7 @@ def declaration_problems(check, decl):
                 bad.append(f'{where}: "#@ skips: {value}" is not "mac", "linux" or "mac linux"')
         else:
             bad.append(f'{where}: "#@ {word}" is not something a check says of itself '
-                       f'(slots, limit, handhelds, headless, quiet, skips)')
+                       f'(slots, limit, short, handhelds, headless, quiet, skips)')
     return bad
 
 
@@ -717,6 +928,18 @@ def skipped(checks, failed):
     return got
 
 
+def first_said(check):
+    """Why a check failed, a line: its log's first with FAIL in it, else its
+    last that is not make's own"""
+    try:
+        lines = [l.strip() for l in (LOGS / f'{check}.log').read_text(errors='replace').splitlines() if l.strip()]
+    except OSError:
+        return ''
+    line = next((l for l in lines if 'FAIL' in l), None) or \
+        next((l for l in reversed(lines) if not re.match(r'make(\[\d+\])?: ', l)), '')
+    return line[:300]
+
+
 def times_from(logs):
     """CI's per-check times from its job logs into tools/check-times.tsv; a
     check in more than one log (a SPLIT one) at its longest"""
@@ -745,6 +968,8 @@ def main(argv=None):
                     help='with --preflight: and every check the changes since BASE touch, however long')
     ap.add_argument('--declared', metavar='WHAT', help='only the checks that say "#@ WHAT"')
     ap.add_argument('--times-from', nargs='+', metavar='LOG', help="write tools/check-times.tsv from CI's logs")
+    ap.add_argument('--go-on', metavar='LOG',
+                    help=f'go on from the run that printed LOG and stopped: its passed checks are not run again ({GO_ON})')
     ap.add_argument('checks', nargs='*')
     a = ap.parse_args(argv)
     if a.times_from:
@@ -764,6 +989,10 @@ def main(argv=None):
     checks = a.checks
     env = dict(os.environ)
     env.pop(calm.BOX, None)     # this run's own, not a stand-in run's in a check
+    # This run's own too: a check that runs the runner itself goes on from nothing
+    go_on = a.go_on or env.pop(GO_ON, None) or None
+    env.pop(GO_ON, None)
+    env.pop(GO_ON_LOGS, None)
     if a.declared:
         checks = [c for c in checks if decl[c].get(a.declared) is True]
         print(f'check-run: the {len(checks)} checks that say "#@ {a.declared}"', flush=True)
@@ -803,9 +1032,64 @@ def main(argv=None):
         print(f'check-run: part {i} of {n}: {len(checks)} of {len(whole)} checks'
               + (f' ({", ".join(split)} its own part {i}/{n})' if split else ''), flush=True)
 
+    # A "#@ short" flag is for the check that says it, not for those beside it
+    own_env = {c: env for c in checks}
+    for flag in {decl[c]['short'] for c in checks if 'short' in decl[c]}:
+        for c in checks:
+            if decl[c].get('short') != flag:
+                own_env[c] = without(own_env[c], flag)
+
+    # What this run is, said first; and the run it goes on from, held to it
+    mine, whole, before_ok, before_skips = this_run(checks, env), list(checks), set(), {}
+    if go_on:
+        if os.environ.get(RELEASE):
+            print(f"check-run: not going on from {go_on}: this is a release's gate ({RELEASE} is set), "
+                  'where the whole run is made again', file=sys.stderr)
+            return 2
+        before_ok, why, ended, before_skips = read_run(go_on, mine, checks)
+        if why:
+            print(f'check-run: not going on from {go_on}: {why}', file=sys.stderr)
+            return 2
+        # What a check that passed there said of a skip: in its own log, if
+        # that is still here, or in what that run said at its end. With
+        # neither (the run was killed, and its logs are not here: another
+        # folder, a new container) nobody could say whether it skipped, so
+        # it runs now
+        # A log counts as that run's own only when it is no newer than
+        # what the run printed: another run wrote it since otherwise
+        if ended:
+            before_skips = {c: said for c, said in before_skips.items() if c in before_ok}
+        else:
+            there, at = Path(os.environ.get(GO_ON_LOGS) or LOGS), Path(go_on).stat().st_mtime
+            own = {}
+            for c in before_ok:
+                with contextlib.suppress(OSError):
+                    if (there / f'{c}.log').stat().st_mtime <= at:
+                        own[c] = SKIPPED.search((there / f'{c}.log').read_text(errors='replace'))
+            before_ok = set(own)
+            before_skips = {c: m.group(0).strip() for c, m in own.items() if m}
+        mine['went_on'] = True
+    print(THIS_RUN + json.dumps(mine, sort_keys=True), flush=True)
+    if go_on:
+        checks = [c for c in whole if c not in before_ok]
+        sha = hashlib.sha256(Path(go_on).read_bytes()).hexdigest()
+        print(f'{WENT_ON}{go_on} (sha256 {sha}): {len(before_ok)} of {len(whole)} checks passed there; '
+              f'{len(checks)} run now', flush=True)
+        print(TAKEN + ' '.join(c for c in whole if c in before_ok), flush=True)
+        if not checks:
+            print('\n0 checks in 0.0 s: every check of the list passed there')
+            print('ran: 0 of 0 checks')
+            for c, said_it in sorted(before_skips.items(), key=lambda s: whole.index(s[0])):
+                print(f'skip {c}  {said_it}')
+            print('ok: every check passed')
+            return 0
+
     LOGS.mkdir(parents=True, exist_ok=True)
+    # The logs of the checks that passed there stay: what they said is read
+    # at the end (the skips), and by whoever looks
     for old in LOGS.glob('*.log'):
-        old.unlink()
+        if old.stem not in before_ok:
+            old.unlink()
     before = read_times(TIMES)
     # Unknown checks first (a new one may be slow), then the slowest usually
     pending = sorted(checks, key=lambda c: -(known.usual(c) if known.usual(c) is not None else float('inf')))
@@ -887,7 +1171,7 @@ def main(argv=None):
             began = fullness()
             t0 = time.monotonic()
             with open(LOGS / f'{check}.log', 'wb') as log:
-                p = subprocess.Popen(MAKE + [check], cwd=ROOT, env=check_env(env, decl[check]),
+                p = subprocess.Popen(MAKE + [check], cwd=ROOT, env=check_env(own_env[check], decl[check]),
                                      stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                      start_new_session=True)
                 with lock:
@@ -923,8 +1207,11 @@ def main(argv=None):
             wait = f'  (waited {wait:.0f} s for a slot)' if wait >= 1 else ''
             why = f'  ({timed_out[check]})' if late else f'  ({beside})' if beside else ''
             if not stopping[0]:
-                print(f'{"FAIL" if rc or late or beside else "ok  "} {check:<{width}} {dt:6.1f} s{wait}{why}',
-                      flush=True)
+                # A failure with its reason as it comes, not at the run's end
+                # alone; the train says both on (tools/merge-train.py)
+                reason = first_said(check) if rc and not late else ''
+                print(f'{"FAIL" if rc or late or beside else "ok  "} {check:<{width}} {dt:6.1f} s{wait}{why}'
+                      + (f'\n     {check}: {reason}' if reason else ''), flush=True)
                 if rc or late or beside:
                     print(f'     {check}: the computer as it began: {began}; as it ended: {fullness()}', flush=True)
 
@@ -1003,10 +1290,12 @@ def main(argv=None):
     # This run's times over the last ones: a run of a few checks keeps the
     # rest's. A timed-out check's last time stays: its limit is no time of
     # its own. The record keeps only passing runs
-    before.update(took)
+    # and a run of a part of a check's work ("#@ short") is no time of it
+    kept = {c: t for c, t in took.items() if not (decl[c].get('short') and flag_set(decl[c]['short']))}
+    before.update(kept)
     try:
         TIMES.write_text(''.join(f'{c}\t{before[c]:.2f}\n' for c in sorted(before)))
-        add_to_record(RECORD_FILE, {c: t for c, t in took.items() if c not in failed})
+        add_to_record(RECORD_FILE, {c: t for c, t in kept.items() if c not in failed})
     except OSError as e:
         print(f'check-run: the times of this run not kept: {e}', flush=True)
     for check in sorted(failed, key=checks.index):
@@ -1023,7 +1312,9 @@ def main(argv=None):
         print('longest with nothing written: ' + ', '.join(f'{c} {still[c]:.0f} s' for c in mute))
     # Read by the merge train, which holds both numbers to its own list
     print(f'ran: {sum(1 for c in checks if c not in why_not)} of {len(checks)} checks')
-    skips = skipped(checks, failed)
+    # Of the whole list: a check that passed in the run this one goes on
+    # from said its skip there, in a log that is still here
+    skips = sorted(skipped(checks, failed) + list(before_skips.items()), key=lambda s: whole.index(s[0]))
     if skips:
         print(f'{len(skips)} passed but said they skipped (all or a part), so checked less here:')
         for c, said_it in skips:

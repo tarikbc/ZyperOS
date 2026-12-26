@@ -1,0 +1,11 @@
+# a shooter: the ship moves left, up and down, rapid fire on II, then one bomb on I
+cap left 26 206 35 213 wide=1
+cap up 35 198 41 206 wide=1
+cap down 35 213 41 221 wide=1
+cap two 100 207 109 216 color=60
+cap one 116 207 125 216 color=60
+phrase left 320 left+two 90 left 80 left+two 90 left 80 left+two 150 up 320 up+two 480 down 190 down+two 120 down 150 rest 190 one 270
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip left 41 206 50 213
+tip up 35 213 41 221
+tip down 35 198 41 206

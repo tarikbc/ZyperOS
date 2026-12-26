@@ -1,7 +1,7 @@
 {
   "key": "TIC80",
   "name": "TIC-80",
-  "description": "Code brackets open",
+  "description": "The brackets open and the star lifts",
   "cell": 256,
   "cols": 2,
   "rows": 1,
@@ -10,11 +10,13 @@
   "kind": "system",
   "static": false,
   "expected_poses": 2,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    53,
-    63,
-    150,
-    75
+    59,
+    72,
+    138,
+    62
   ],
   "frames": [
     {
@@ -26,30 +28,30 @@
       "ms": 400
     }
   ],
-  "still_time_ms": 700,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 524288,
   "inputs": [
-    "source/TIC80.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/TIC80/palette.txt",
+    "pixel/TIC80/case.txt",
+    "pixel/TIC80/scene.json",
+    "pixel/TIC80/poses/move.txt",
+    "pixel/TIC80/poses/rest.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/TIC80.png": "56b92ce73301516ce4d1bb5625bc4b9f1dfbaefcb726df2ac16137ea84966f4d",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/TIC80/palette.txt": "d9d29b88d4cabfecdc85f41eaa0093092e442c429f321986ef917914bc5a315b",
+    "pixel/TIC80/case.txt": "a1ab976ead8162f0df0182926c40118e25201693393f9326c553fa8256dd9655",
+    "pixel/TIC80/scene.json": "503edf1e25761a77c3daa6b63154018da2af488aa4c5a9416b707f1a2ebe7552",
+    "pixel/TIC80/poses/move.txt": "f69e2ab534ef8980d7d5c317c61d8912237225497c7d6a069171dac52f4f20e2",
+    "pixel/TIC80/poses/rest.txt": "4291b2cee67317f17bfd73e91c2291beecbcd5dfdfcad1e522971683ae1f8590"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "TIC80.png",
   "still": "TIC80-still.png",
-  "atlas_sha256": "60ad384aefb550200aacd4d2e87ee8d28cb06c889051636180408ccc4b982bee",
-  "still_sha256": "63f46fb1fc720b9d2b8ee4680e1c58e280ca0eb859803676f4d1a7f0249e72cf"
+  "atlas_sha256": "4aa8a10152d887bca617d6b329ad056950efce22f77fb0da29a411e9216a1ac2",
+  "still_sha256": "c39903283abc473f35de921db0e1a2402e63668ed91d2d8651c4ee3b974bc8b2"
 }

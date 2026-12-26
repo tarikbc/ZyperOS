@@ -46,6 +46,7 @@
 #include "device/desk.h"
 #endif
 #include "zyperdraw.h"
+#include "textadd.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -1549,18 +1550,18 @@ static void game_facts(const dl_game *g, char *l1, size_t n1, char *l2, size_t n
 	size_t o = 0, m = 0;
 	int k;
 
-	if (g->st[DLK_COVERS] == GS_HAVE) o += (size_t)snprintf(have + o, sizeof have - o, "%s", T(S_DOWNLOADS_HAS_COVER));
-	if (g->st[DLK_VIDEOS] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_VIDEO));
-	if (g->st[DLK_NAMES] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_NAMES));
-	if (g->st[DLK_ACH] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_ACHIEVEMENTS));
-	if (g->st[DLK_CHEATS] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_KIND_CHEATS));
+	if (g->st[DLK_COVERS] == GS_HAVE) text_addf(have, sizeof have, &o, "%s", T(S_DOWNLOADS_HAS_COVER));
+	if (g->st[DLK_VIDEOS] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_VIDEO));
+	if (g->st[DLK_NAMES] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_NAMES));
+	if (g->st[DLK_ACH] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_ACHIEVEMENTS));
+	if (g->st[DLK_CHEATS] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_KIND_CHEATS));
 	for (k = 0; k < DLK_KINDS; k++)
-		if (g->st[k] == GS_MISS && m < sizeof miss)
-			m += (size_t)snprintf(miss + m, sizeof miss - m, "%s%s", m ? ", " : "", T(MISS[k]));
+		if (g->st[k] == GS_MISS)
+			text_addf(miss, sizeof miss, &m, "%s%s", m ? ", " : "", T(MISS[k]));
 	snprintf(l1, n1, "%s", o ? have : T(S_DOWNLOADS_NOTHING_YET));
 	/* lists of facts: each part said drawn, for the shots' check */
 	for (k = 0; k < DLK_KINDS; k++) if (g->st[k] == GS_MISS) ui_fit_drawn(T(MISS[k]));
@@ -2867,10 +2868,12 @@ static bool video_there(const system_cfg *sc, const dl_game *g)
 	       es_art_video(dir, g->file, g->name);
 }
 
-/* What the card has for the game now, after a file landed or its Cover and
- * Video page closed. Its video as the list reads it (sysgames_load): on the
- * card, else missing, or off for a system that gets none; one deleted on
- * the Cover and Video page is missing again. */
+/* What the card has for the game now: as its panel opens, and after a file
+ * landed or its Cover and Video page closed. Its cover as a run asks for it
+ * (art_has_cover), which the list, one listing of .media, does not know when
+ * the file's name has other capitals or it is empty. Its video as the list
+ * reads it (sysgames_load): on the card, else missing, or off for a system
+ * that gets none; one deleted on the Cover and Video page is missing again. */
 static void one_look(game_ctx *x)
 {
 	dl_game *g = x->g;
@@ -2878,7 +2881,7 @@ static void one_look(game_ctx *x)
 	const char *root = dg_root(g), *folder = dg_folder(x->sc, g);
 
 	snprintf(dir, sizeof dir, "%s/%s", root, folder);
-	if (has_box_art(root, folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
+	g->st[DLK_COVERS] = art_has_cover(dir, g->file, g->name) ? GS_HAVE : GS_MISS;
 	g->st[DLK_VIDEOS] = video_there(x->sc, g) ? GS_HAVE : dl_sys_on(DLK_VIDEOS, x->sc->folder) ? GS_MISS : GS_OFF;
 	if (db_game_title(db_lib(), folder, g->file, t, sizeof t) && t[0]) g->st[DLK_NAMES] = GS_HAVE;
 	chv_path(root, folder, g->name, p, sizeof p);
@@ -2929,9 +2932,9 @@ static void one_next(game_ctx *x)
 				ss_run_videos(one_wants_video);
 				x->video_asked = true;
 			}
-			ok = k == DLK_NAMES && x->g->st[DLK_COVERS] == GS_HAVE
-			   ? ss_run_begin_metadata(folder, x->g->file, x->g->name, dir, x->sc->exts)
-			   : ss_run_begin(folder, x->g->file, x->g->name, dir, x->sc->exts);
+			/* a game that has its cover keeps it, whichever row asked: the
+			 * run looks at the card itself (ssrun.c) */
+			ok = ss_run_begin(folder, x->g->file, x->g->name, dir, x->sc->exts);
 			if (ok) { x->phase = ONE_SS; return; }
 			if (x->video_asked) ss_run_videos_default();
 			x->video_asked = false;
@@ -3112,6 +3115,7 @@ static void game_panel(dl_view *v, dl_game *g, const system_cfg *sc)
 	x.v = v;
 	x.g = g;
 	x.sc = sc;
+	one_look(&x);
 	g_one = &x;
 	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a) }, game_build, game_key, &x);
 	/* closed with a fetch going: let it go */
@@ -3609,7 +3613,8 @@ static void test_look(dl_view *v, const char *what)
 		one_look(&x);
 		for (k = 0; k < DLK_KINDS; k++)
 			snprintf(now + strlen(now), sizeof now - strlen(now), " %d=%s", k, ST[v->games[i].st[k] & 3]);
-		fprintf(stderr, "downloads-test: look %s videos=%d was%s now%s\n", what, DLK_VIDEOS, was, now);
+		fprintf(stderr, "downloads-test: look %s covers=%d videos=%d was%s now%s\n", what, DLK_COVERS, DLK_VIDEOS, was,
+		        now);
 		return;
 	}
 	fprintf(stderr, "downloads-test: look %s not found\n", what);

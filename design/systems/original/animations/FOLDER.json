@@ -10,6 +10,8 @@
   "kind": "utility",
   "static": true,
   "expected_poses": 1,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
     0,
     0,
@@ -22,26 +24,26 @@
       "ms": 1000
     }
   ],
-  "still_time_ms": 900,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 262144,
   "inputs": [
-    "source/FOLDER.png"
+    "pixel/FOLDER/palette.txt",
+    "pixel/FOLDER/case.txt",
+    "pixel/FOLDER/scene.json"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/utility.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/FOLDER.png": "588ac24d893fabed9a94266a7acd32b1dafbac62e487f70a3266f29f13635960"
+    "pixel/FOLDER/palette.txt": "527517f1d359247fa6deaedc66ab16e2c2a2d7b6fa03584d02cf3fc81157b3c7",
+    "pixel/FOLDER/case.txt": "f6f19b40e614491d642d2a570fc8b7a7e0cf000d350250577a6f953cb570273f",
+    "pixel/FOLDER/scene.json": "15b4ecccebd0b1076d89fa4948346d6866e98fc6f8b636ab5ca90c7a62b461da"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/utility.js": "3e9f4302dffce99a22937b88c966df4deea66095873b9c6de0b48194573eaba2"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "FOLDER.png",
   "still": "FOLDER-still.png",
-  "atlas_sha256": "0197179a530d029855eb6766cb2c6e61a8963ef6706471db65df04959d29703e",
-  "still_sha256": "bb91a00548fe4616a566b8c4bc526969d0aac14167229e2ba1fc69ff7dd7a8e1"
+  "atlas_sha256": "98232e4c892837d9831e1d92587c8a3ebbaef2cab394d34e9fd048e65a9e01ec",
+  "still_sha256": "98232e4c892837d9831e1d92587c8a3ebbaef2cab394d34e9fd048e65a9e01ec"
 }

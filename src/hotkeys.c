@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "inmodel.h"   /* each key's name and word, the logical button's */
+#include "textadd.h"
 
 /* The logical button each key is (src/inmodel.h): its name as printed and
  * its word for Diatom are that button's, one copy for the capture screens,
@@ -131,21 +132,21 @@ static int key_by_word(const char *s, size_t n)
 void hk_store(const hk_table *t, char *out, size_t n)
 {
 	hk_table def;
-	size_t at;
+	size_t at = 0;
 	int i;
 
 	if (!n) return;
 	out[0] = '\0';
 	hk_default(&def);
 	if (hk_equal(&def, t)) return;
-	at = (size_t)snprintf(out, n, "1;");
-	for (i = 0; i < HK_ACTS && at < n; i++) {
+	if (!text_addf(out, n, &at, "1;")) return;
+	for (i = 0; i < HK_ACTS; i++) {
 		if (t->key[i] == def.key[i]) continue;
-		at += (size_t)snprintf(out + at, n - at, "%s%s:%s", out[at - 1] == ';' ? "" : ",",
-		                       ACT_NAME[i], t->key[i] >= 0 ? hk_key_map(t->key[i]) : "none");
+		text_addf(out, n, &at, "%s%s:%s", out[at - 1] == ';' ? "" : ",",
+		          ACT_NAME[i], t->key[i] >= 0 ? hk_key_map(t->key[i]) : "none");
 	}
-	if (t->ff != def.ff && at < n)
-		snprintf(out + at, n - at, "%s%s:%s", out[at - 1] == ';' ? "" : ",", FF_PAIR, hk_ff_word(t->ff));
+	if (t->ff != def.ff)
+		text_addf(out, n, &at, "%s%s:%s", out[at - 1] == ';' ? "" : ",", FF_PAIR, hk_ff_word(t->ff));
 }
 
 bool hk_load(const char *stored, hk_table *out)
@@ -229,10 +230,9 @@ void hk_run(const hk_table *t, char *out, size_t n)
 
 	if (!n) return;
 	out[0] = '\0';
-	for (i = 0; i < HK_ACTS && at < n; i++)
+	for (i = 0; i < HK_ACTS; i++)
 		if (t->key[i] >= 0)
-			at += (size_t)snprintf(out + at, n - at, "%s%s:%s", at ? "," : "", ACT_NAME[i],
-			                       hk_key_map(t->key[i]));
+			text_addf(out, n, &at, "%s%s:%s", at ? "," : "", ACT_NAME[i], hk_key_map(t->key[i]));
 	if (!out[0]) snprintf(out, n, "none");
 }
 

@@ -37,6 +37,8 @@
  *   - a whole save that has not got its name, and no file
  *     under the name: the next start has it; a short one, or beside a file
  *     that is there, is not taken;
+ *   - how long a save took, in the log: the first in play, one far slower than
+ *     those before it, and the one on the way out, not every one of them;
  *   - what is left beside a save: a start removes nothing of it, it never
  *     is the save, and never stops a save from having data of its own;
  *   - stopped at any step: the old file whole, or the new one whole,
@@ -64,6 +66,8 @@ static int renames, fulls;   /* saves in place; writes a full card refused */
 static bool nosync;          /* the card fails as it writes a file out... */
 static int syncs;            /* ...after this many more that go well */
 static int nosyncs;
+static int slow;             /* a save's rename takes this many ms... */
+static int gone;             /* ...and all of them so far, on the card's clock */
 static bool norename;        /* it renames nothing */
 static time_t later;
 static long bad = -1;        /* the byte of a file the card can't read (-1: none) */
@@ -122,6 +126,9 @@ static int card_renameat(int da, const char *a, int db, const char *b)
 	if (norename) { errno = EIO; return -1; }
 	r = renameat(da, a, db, b);
 	power();
+	/* Before it is counted: a test that saw the rename may change `slow`,
+	 * and this save has had its own */
+	__atomic_add_fetch(&gone, __atomic_load_n(&slow, __ATOMIC_SEQ_CST), __ATOMIC_SEQ_CST);
 	__atomic_add_fetch(&renames, 1, __ATOMIC_SEQ_CST);
 	return r;
 }
@@ -180,7 +187,9 @@ static int card_clock(clockid_t c, struct timespec *t)
 {
 	int r = clock_gettime(c, t);
 
-	t->tv_sec += later;
+	t->tv_nsec += __atomic_load_n(&gone, __ATOMIC_SEQ_CST) % 1000 * 1000000L;
+	t->tv_sec += later + __atomic_load_n(&gone, __ATOMIC_SEQ_CST) / 1000 + t->tv_nsec / 1000000000L;
+	t->tv_nsec %= 1000000000L;
 	return r;
 }
 
@@ -1592,6 +1601,56 @@ static void power_cut(size_t n, size_t file_n, long at)
 	check(after, "and the next game saves over what it left");
 }
 
+/* How long saves take, in the log: a game's first in play, then only one that
+ * took twice the longest before it, and the one on the way out */
+static bool save_takes(int ms, uint8_t v)
+{
+	__atomic_store_n(&slow, ms, __ATOMIC_SEQ_CST);
+	game_saves(v);
+	return play_on();
+}
+
+/* The line comes after the rename: waited for, and it is the only one since
+ * there were `was`, of a save of at least `ms`. A line of an earlier save is
+ * there before it, as the writer does one save at a time */
+static bool one_line(int was, int ms)
+{
+	const char *in;
+	int i;
+
+	for (i = 0; i < 2000 && __atomic_load_n(&timed, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
+	if (__atomic_load_n(&timed, __ATOMIC_SEQ_CST) != was + 1) return false;
+	in = strstr(last_timed, "save: 8192 bytes written in ");
+	return in && atof(strstr(in, " in ") + 4) >= ms;
+}
+
+static void how_long(size_t n)
+{
+	int i, k, was;
+	bool all = true;
+
+	for (i = 0; i < 2; i++) {
+		put(n);
+		start(n);
+		was = timed;
+		check(save_takes(400, 0x31) && one_line(was, 400),
+		      "game %d: its first save in play says the bytes and the card's time: %s", i + 1, last_timed);
+		check(!strstr(last_timed, "Game"), "and not the game's name");
+		was = timed;
+		for (k = 0; k < 5; k++) all = save_takes(400, (uint8_t)(0x40 + k)) && all;
+		check(save_takes(3000, 0x51) && all && one_line(was, 3000),
+		      "five more as long say nothing, and one that took far longer does: %s", last_timed);
+		was = timed;
+		all = save_takes(400, 0x52);
+		game_saves(0x53);
+		/* The writer is done with it once it is stopped */
+		diatom_save_shutdown();
+		check(all && timed == was + 1 && strstr(last_timed, "save: flushed 8192 bytes in "),
+		      "a quick one after it does not, and the way out does: %s", last_timed);
+	}
+	__atomic_store_n(&slow, 0, __ATOMIC_SEQ_CST);
+}
+
 int main(void)
 {
 	setvbuf(stdout, NULL, _IOLBF, 0);
@@ -1650,6 +1709,7 @@ int main(void)
 	busy_full(0x2000);
 	menu_opens(0x2000, 0x2000);
 	menu_opens(0x2000, 0x12000);
+	how_long(0x2000);
 	power_cut(0x2000, 0x2000, -1);
 	power_cut(0x2000, 0x12000, -1);
 	power_cut(0x2000, 0x2000, 0x100);

@@ -1,0 +1,7 @@
+# a stick and two red keys
+lean l 60 162 80 181 -4
+lean r 60 162 80 181 4
+cap a 83 193 99 206 spread=90
+cap b 101 202 118 214 spread=90
+# a fight: step in, one key, the other, back, then in again with both keys held
+phrase r 200 r+a 100 r 90 r+b 100 rest 130 l 280 rest 60 r 110 r+a+b 340 rest 220 b 80 rest 90 a 80

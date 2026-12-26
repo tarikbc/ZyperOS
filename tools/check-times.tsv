@@ -83,7 +83,7 @@ check-corner	18.2
 check-covercolor	0.9
 check-crashlog	5.1
 check-crashrec	0.9
-check-ctl	1.5
+check-ctl	8.0
 check-datapart	0.9
 check-db	3.0
 check-db-close	0.9

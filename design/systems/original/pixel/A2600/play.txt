@@ -1,0 +1,8 @@
+# one stick and one red key; the stick leans half way before it is at its end
+lean l1 60 146 79 191 -4
+lean l2 60 146 79 191 -8
+lean r1 60 146 79 191 4
+lean r2 60 146 79 191 8
+cap fire 39 181 53 192 spread=60
+# a gunner: slides left under fire, waits, runs to the right, and fires fast at the end
+phrase l1 60 l2 260 l2+fire 90 l2 120 l2+fire 90 l2 150 l1 60 rest 240 r1 60 r2 420 r1 60 rest 90 fire 80 rest 80 fire 80 rest 80 fire 80 rest 80 fire 160

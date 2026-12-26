@@ -11,7 +11,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILE = ROOT / "config" / "handheld-names"
 PAGES = ROOT / "site" / "handhelds"
+FEATURES = ROOT / "site" / "features.json"
 INSTALLER = ROOT / "android" / "app" / "src" / "main" / "assets" / "installer-data.json"
+# A cell's states: Works, Not tested (the image has it, and nobody has said it works there), Not yet, This hardware can't
+STATES = ("works", "untried", "not", "cant")
 KINDS = ("runs", "work", "ask", "no", "same")
 SHAPES = {"runs": (3, 5), "work": (3, 3), "ask": (3, 3), "no": (4, 4), "same": (4, 4)}
 
@@ -41,10 +44,12 @@ def read(path=FILE):
         if e["kind"] == "runs":
             e["boards"] = parts[3].split() if len(parts) > 3 else []
             # A board's own word for a feature, `board.feature=words`, beside the line's
-            e["differs"], e["board_differs"] = {}, {}
+            e["differs"], e["board_differs"], e["untried"] = {}, {}, {}
             for x in (parts[4].split(";") if len(parts) > 4 else []):
                 k, v = x.strip().split("=", 1)
                 board, _, row = k.rpartition(".")
+                if v.startswith("untried"):  # and why it may work there
+                    v, _, e["untried"][k] = v.partition(":")
                 if board:
                     e["board_differs"].setdefault(board, {})[row] = v
                 else:
@@ -53,6 +58,22 @@ def read(path=FILE):
             e["why"] = parts[3]
         out.append(e)
     return out
+
+
+def table_problems(feats):
+    """site/features.json's cells: each in a state the page knows, and Not tested never without its reason"""
+    bad = []
+    for r in feats["rows"]:
+        why = r.get("untried", {})
+        for h, c in r["cells"].items():
+            if c[0] not in STATES:
+                bad.append("site/features.json: %s on %s is %s, and the page knows %s" % (r["id"], h, c[0], ", ".join(STATES)))
+            if c[0] == "untried" and not why.get(h, "").strip():
+                bad.append("site/features.json: %s on %s is Not tested with no reason beside it (the row's `untried`): the file "
+                           "or driver in its image that makes it possible, or it is Not yet" % (r["id"], h))
+        bad += ["site/features.json: %s has a reason why %s is Not tested, and its cell does not say so" % (r["id"], h)
+                for h in why if r["cells"].get(h, [""])[0] != "untried"]
+    return bad
 
 
 def problems():
@@ -75,6 +96,9 @@ def problems():
     bad += ["config/handheld-names has the board %s twice" % b for b in sorted({b for b in said if said.count(b) > 1})]
     bad += ["config/handheld-names:%d says what differs on the board %s, which is not on that line" % (e["line"], b)
             for e in runs for b in e["board_differs"] if b not in e["boards"]]
+    bad += ["config/handheld-names:%d says untried of %s and not why: `%s=untried: ` and the file or driver in the image "
+            "that makes it possible" % (e["line"], k, k) for e in runs for k, why in e["untried"].items() if not why.strip()]
+    bad += table_problems(json.loads(FEATURES.read_text(encoding="utf-8")))
     same = {key(n) for e in lines if e["kind"] == "same" for n in e["names"]}
     seen = {}
     for e in lines:
@@ -95,5 +119,6 @@ if __name__ == "__main__":
     for f in found:
         print("FAIL", f)
     if not found:
-        print("ok: every handheld page and every board of the installer has its names in config/handheld-names")
+        print("ok: every handheld page and every board of the installer has its names in config/handheld-names, and every "
+              "Not tested of the table its reason")
     sys.exit(1 if found else 0)

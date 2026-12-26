@@ -134,6 +134,13 @@ describe("each language's file", () => {
     }
     expect(bad).toEqual([]);
   });
+  it("keeps the line a person copies into a pull request in English", () => {
+    const lines = s => String(s).match(/(?:Fixes|Part of) zyperos\.com\/board\/(?:\d+|\{\w+\})/g) || [];
+    for (const [code, catalog] of Object.entries(CATALOGS))
+      for (const [key, value] of Object.entries(catalog))
+        if (lines(key).length) expect(lines(JSON.stringify(value)), `${code}: ${key}`).toEqual(lines(key));
+  });
+
   it("gives a count its forms where English has two", () => {
     const bad = [];
     for (const [k, v] of Object.entries(CATALOGS.en)) {
