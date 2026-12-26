@@ -50,6 +50,7 @@
  "The first time you open ZyperOS Installer": "第一次打开 ZyperOS Installer 时",
  "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows：</strong>如果 Windows 提示已保护你的电脑，请选择 <strong>More info</strong>，再选择 <strong>Run anyway</strong>。安装器会请求以管理员身份运行，写入卡需要这一权限。",
  "<strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.": "<strong>macOS：</strong>解压文件，打开 ZyperOS Installer。macOS 会询问一次是否打开它。",
+ "<strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.": "<strong>Linux：</strong>安装 DEB 或 RPM 包，从你的应用里打开 ZyperOS Installer。",
  "<strong>Android:</strong> Open the APK on your phone and allow the install.": "<strong>Android：</strong>在手机上打开 APK，并允许安装。",
  "Before you write the card": "写卡之前",
  "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "请备份你想保留的文件。 <strong>“Erase and install”会清空所选的卡。</strong>",
