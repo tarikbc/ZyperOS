@@ -30,6 +30,8 @@
  "[yes] On the Panel1 2TF board, which has one": "[yes] 在有这个卡槽的 Panel1 2TF 主板上",
  "Speaker": "扬声器",
  "[yes] On the power chip's output with its amplifier line, where its stock system plays it; headphones when they are in": "[yes] 走电源芯片的输出和它的功放线路，和原厂系统播放的方式一样；插上耳机时用耳机",
+ "USB-C headphones": "USB-C 耳机",
+ "[yes] On a tester's unit they play, and the sound changes over to them by itself": "[yes] 在一位测试者的机器上可以出声，声音会自动切换到耳机",
  "Panel 4": "Panel 4",
  "[yes] From its stock tree": "[yes] 来自它的原厂设备树",
  "Battery": "电池",

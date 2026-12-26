@@ -30,6 +30,8 @@
  "[yes] On the Panel1 2TF board, which has one": "[yes] Sur la carte Panel1 2TF, qui en a un",
  "Speaker": "Haut-parleur",
  "[yes] On the power chip's output with its amplifier line, where its stock system plays it; headphones when they are in": "[yes] Sur la sortie de la puce d'alimentation avec sa ligne d'amplificateur, là où son système d'origine la joue ; au casque quand il est branché",
+ "USB-C headphones": "Casque USB-C",
+ "[yes] On a tester's unit they play, and the sound changes over to them by itself": "[yes] Sur l'exemplaire d'un testeur, il fonctionne, et le son y bascule tout seul",
  "Panel 4": "Panel 4",
  "[yes] From its stock tree": "[yes] À partir de son arbre d'origine",
  "Battery": "Batterie",
