@@ -2554,6 +2554,11 @@ kept with the older copies. A BIOS file you delete on one handheld stays on
 the others. If a DS game's resume still cannot load, the game starts from
 its own save and says so: **Made on ... with other BIOS files**.
 
+A memory card that all of a system's games share is in this folder too: Neo
+Geo CD's is one file, `Bios/neocd/neocd.srm`. It goes to your other handhelds,
+and Sync does not ask about it: if two handhelds each wrote theirs, one stays
+and the other is kept for 30 days in `Bios/.stversions/neocd`.
+
 **Status** on the Sync page (and Sync's row in MENU) says **Up to date**
 when every device you sync with was reached and has everything. If one was
 not reached, it says when it last synced, and after a few minutes it names
