@@ -197,15 +197,17 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
         return listOf(d.vidpid, u.version, u.manufacturerName, u.productName, d.usbInterface?.id).joinToString("|")
     }
 
-    /** A reader chosen: Android is asked again for it if it said no before */
+    /**
+     * A reader chosen: Android is asked again for it if it said no before. The stock card read in
+     * it stays refused (Pages.stockInPlace) while it is the card there: chosen by hand too, it is
+     * never the card written
+     */
     fun chooseCard(key: String) {
         val swapped = pages.stockInPlace(_state.value)
         set { s ->
             val t = s.copy(
                 cardKey = key,
                 readers = s.readers.map { if (it.key == key && !it.allowed) it.copy(asked = false) else it },
-                // Chosen by hand, whichever card it is
-                stock = s.stock?.copy(inPlace = null),
             )
             pages.cardChanged(t)
         }

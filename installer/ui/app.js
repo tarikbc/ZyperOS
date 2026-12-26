@@ -234,8 +234,13 @@ const state = {
 	// being read
 	stock: null,
 	stockReading: false,
-	// The card chosen has been out of the computer since, so what is in its
-	// place now may be another
+	// Every card read as the stock card, by its key ({id, key}; by its id
+	// while it is in, for one with no key): never chosen by the page, and
+	// written only once the player said so (stockOk, its key or id)
+	stocks: [],
+	stockOk: null,
+	// The card chosen has been out of the computer since, or another was seen
+	// in its place, so what is there now may be another: chosen again by hand
 	cardLeft: false,
 	// The review's box, ticked for this card ("id size key"), for an erase
 	eraseFor: null,
@@ -334,12 +339,14 @@ const driveKey = (h) => h.device + " " + channel(h);
 // A card that can be chosen: not locked, not a fixed disk, and no handheld's
 // Flash Drive but one that can take an update
 function choosable(c) {
-	return !c.locked && !c.fixed && (!c.flash_drive || updatable(c));
+	return !c.locked && !c.fixed && !c.unread && (!c.flash_drive || updatable(c)) && (!isStock(c) || stockAgreed(c));
 }
 
 // One line for a card's row: what is on it, and the reader it is in
 function describe(c) {
 	const parts = [];
+	if (c.unread) return ["Couldn't read this card. Take it out, and put it in again.", true];
+	if (isStock(c) && !stockAgreed(c)) return ["The card your R36S came with, read for its board", true];
 	if (c.flash_drive && !c.handheld) return [FLASH_DRIVE, true];
 	if (c.flash_drive && c.handheld.off) return [c.handheld.off, true];
 	if (c.flash_drive)
@@ -376,15 +383,24 @@ function inPlace() {
 	return state.cards.find((c) => c.id === state.cardId) || null;
 }
 
-// Whether that is another card than the one chosen: other ids on it, or, once
-// the chosen one was out, a card with none to tell by (a blank one) or the
-// stock card just read. It is chosen again by hand, never written as it is
+// Whether that may be another card than the one chosen: other ids on it, ids
+// that couldn't be read, the chosen one out (or another seen in its place,
+// left) since it was chosen, or a card read as the stock card the player
+// didn't say to write. It is chosen again by hand, never written as it is
 function another(c) {
-	return (c.key || "") !== state.cardKey || (state.cardLeft && (!c.key || isStock(c)));
+	return !!c.unread || state.cardLeft || (c.key || "") !== state.cardKey || (isStock(c) && !stockAgreed(c));
 }
 
+// A card read as the stock card in this window: by its key, so it is known
+// again once it was out, even in another reader
 function isStock(c) {
-	return !!state.stock && state.stock.card === c.id && (state.stock.key == null || state.stock.key === c.key);
+	return state.stocks.some((s) => (s.key ? s.key === c.key : s.id === c.id));
+}
+
+// The player said the stock card is the one to write: its own question, under
+// the Card step's list
+function stockAgreed(c) {
+	return state.stockOk !== null && state.stockOk === (c.key || c.id);
 }
 
 // The board picked, while the device is one whose board is picked (the
@@ -627,9 +643,10 @@ function problem(step, card) {
 	case "device":
 		return state.device ? null : { text: "Choose the handheld." };
 	case "card":
-		if (!card && inPlace()) return { text: isStock(inPlace())
-			? "This is your stock card. Put the card for ZyperOS back in, or choose again on the Card step."
-			: "The card in that reader changed. Put the one you chose back in, or choose again on the Card step.", warn: true };
+		if (!card && inPlace()) return { text: isStock(inPlace()) && !stockAgreed(inPlace())
+			? "This is the card your R36S came with, which is only read. Take it out, and put in the card for ZyperOS."
+			: state.cardLeft ? "The card was out of this computer, or another was in its place. Choose it again on the Card step."
+			: "The card in that reader changed. Choose the card again on the Card step.", warn: true };
 		if (!card && state.cardId) return { text: "The card isn't there anymore. Put it back in, or choose another.", warn: true };
 		if (state.cards.every((c) => c.fixed)) return { text: state.listed ? "Put a card in this computer." : "Looking for cards." };
 		// A handheld's Flash Drive and no card that can be chosen: the card
@@ -916,7 +933,7 @@ function renderDevice(card) {
 function renderCards() {
 	const list = $("cards");
 	const chosen = selected();
-	const key = JSON.stringify([state.cards, chosen && chosen.id]);
+	const key = JSON.stringify([state.cards, chosen && chosen.id, state.stocks, state.stockOk]);
 	if (list.dataset.key !== key) list.replaceChildren(...state.cards.map((c) => {
 		const b = document.createElement("button");
 		b.className = "row";
@@ -937,6 +954,13 @@ function renderCards() {
 	}));
 	list.dataset.key = key;
 	list.hidden = !state.cards.length;
+	// The stock card is written only once the player says so, here
+	const stock = state.cards.find(isStock);
+	$("stock-ok-row").hidden = !stock;
+	if (stock) {
+		$("stock-ok").checked = stockAgreed(stock);
+		$("stock-ok-text").textContent = "Use the card my R36S came with (" + cardName(stock) + ", " + size(stock.size_bytes) + ") for ZyperOS";
+	}
 	$("no-card").hidden = !!state.cards.length;
 	$("no-card-title").textContent = state.listed ? "Put a microSD card in this computer" : "Looking for cards";
 	$("no-card-what").textContent = state.listed
@@ -1412,6 +1436,7 @@ function setDevice(id, byHand) {
 function cardChanged() {
 	state.cardLeft = false;
 	state.cardKey = (inPlace() || {}).key || "";
+	state.cardSize = (inPlace() || {}).size_bytes;
 	const card = selected();
 	// GitHub asked again for a Flash Drive's update, once it couldn't answer
 	for (const k of Object.keys(state.drive)) if (state.drive[k].error) delete state.drive[k];
@@ -1423,18 +1448,38 @@ function cardChanged() {
 
 async function refresh() {
 	// One look at a time: a look that takes longer than the two seconds
-	// between them is waited for, not piled on
-	if (state.screen !== "main" || state.looking) return;
+	// between them is waited for, not piled on. The finished screen looks
+	// too, for a card taken out there
+	const looks = () => state.screen === "main" || state.screen === "finished";
+	if (!looks() || state.looking) return;
 	state.looking = true;
 	let cards;
 	try { cards = await invoke("list_cards"); } catch (_) { return; } finally { state.looking = false; }
 	state.listed = true;
-	if (state.screen !== "main") return;
+	if (!looks()) return;
+	if (state.screen === "finished") return left(cards);
+	if (looked(cards)) cardChanged(); else render();
+}
+
+// The card chosen out of the computer, or another seen in its place (other
+// ids, another size, ids that couldn't be read), since it was chosen: it is
+// chosen again by hand, even if it comes back, and the review's box is
+// unticked
+function left(cards) {
+	const c = cards.find((x) => x.id === state.cardId);
+	if (state.cardId && (!c || c.unread || (c.key || "") !== state.cardKey || c.size_bytes !== state.cardSize)) {
+		state.cardLeft = true;
+		state.eraseFor = null;
+	}
+}
+
+// The cards listed now, taken in: whether the card chosen changed with them
+function looked(cards) {
 	const before = state.cardId;
 	state.cards = cards;
-	if (!cards.some((c) => c.id === state.cardId)) state.cardLeft = true;
-	// The stock card read, taken out again
-	if (state.stock && !cards.some((c) => c.id === state.stock.card)) state.stock.card = null;
+	left(cards);
+	// A stock card known only by its id, taken out again
+	state.stocks = state.stocks.filter((s) => s.key || cards.some((c) => c.id === s.id));
 	const [only, more] = cards.filter((c) => !c.fixed);
 	// Up to the Card step, the only card is chosen, unless it is a large disk
 	// with no ZyperOS on it, which may be no card; with several, none until
@@ -1442,11 +1487,13 @@ async function refresh() {
 	// until a later step was seen: from then on it is clicked. Past it, the
 	// card chosen stays chosen while it is out, and nothing else is chosen in
 	// its place
+	// The stock card is never chosen by the page (choosable): by hand, once
+	// the player said it is to be written
 	const was = inPlace();
 	const swapped = !!was && another(was) && state.reached <= FLOW.indexOf("card");
 	if ((!was || was.fixed || swapped) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
 		state.cardId = only && choosable(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more ? only.id : null;
-	if (state.cardId !== before || swapped) cardChanged(); else render();
+	return state.cardId !== before || swapped;
 }
 
 // A zip chosen or dropped: checked (check_pico8), "Checking the zip"
@@ -1504,6 +1551,15 @@ $("cards").addEventListener("click", (e) => {
 	state.cardId = b.dataset.id;
 	cardChanged();
 });
+// The stock card's own question: ticked, it is the card chosen
+$("stock-ok").addEventListener("change", (e) => {
+	const c = state.cards.find(isStock);
+	if (!c) return;
+	state.stockOk = e.target.checked ? c.key || c.id : null;
+	if (!e.target.checked) return render();
+	state.cardId = c.id;
+	cardChanged();
+});
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
@@ -1524,6 +1580,7 @@ async function readStock(command) {
 		const s = await invoke(command);
 		if (s) {
 			state.stock = s;
+			if (s.card) state.stocks.push({ id: s.card, key: s.key || "" });
 			// The only board it fits is picked. Of several none is, and one
 			// picked before that is not among them is picked again; an update
 			// keeps what it had
@@ -1886,7 +1943,9 @@ $("cancel").addEventListener("click", () => {
 // Done: the next card, for the same handheld. Back (a stop, a problem): the
 // review again, every choice as it was, but once the write had begun: the
 // card is no longer the one it was, so it is chosen again
-$("finished-back").addEventListener("click", () => {
+// A blank card is chosen again too: nothing tells it from another, and the
+// page didn't look at the reader while the write was under way
+function finishedBack() {
 	if (state.finishedOk || state.finishedWrote) {
 		state.cardId = null;
 		state.action = null;
@@ -1894,12 +1953,14 @@ $("finished-back").addEventListener("click", () => {
 		state.reached = FLOW.indexOf("card");
 	} else {
 		state.step = "review";
+		if (!state.cardKey) state.cardLeft = true;
 	}
 	state.eraseFor = null;
 	show("main");
 	render();
 	refresh();
-});
+}
+$("finished-back").addEventListener("click", finishedBack);
 
 // ---- an image or a PICO-8 zip dropped on the window ----------------------
 
