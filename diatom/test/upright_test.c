@@ -50,6 +50,10 @@
  *                     image runs it) on its 1024x768 panel, landscape as it
  *                     scans, whose 64.0 mm of glass makes its canvas
  *                     1256 x 944: the launcher's scale 768 / 944.
+ *   -DUPRIGHT_R36ULTRAX the R36 Ultra X's: the R36S's port (the R36S's
+ *                     image runs it) on its 1024x768 panel, landscape as it
+ *                     scans, whose 68.6 mm of glass makes its canvas
+ *                     1344 x 1008: the launcher's scale 768 / 1008.
  *   -DUPRIGHT_RG35XXSP the Anbernic RG35XX SP's: the Pixel 2's port
  *                     (port/rg35xxsp.c is port/pixel2.c with its keys) on its
  *                     640x480 panel, landscape as it scans.
@@ -97,12 +101,13 @@
 #define UPRIGHT_BRICK
 #endif
 #if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_RG35XXSP) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
-	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_SMARTPROS) || defined(UPRIGHT_R46H) || defined(UPRIGHT_R36HPROMAX)
+	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_SMARTPROS) || defined(UPRIGHT_R46H) || defined(UPRIGHT_R36HPROMAX) || \
+	defined(UPRIGHT_R36ULTRAX)
 #define UPRIGHT_PIXEL2
 #endif
 
 #if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
-#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_RG35XXSP, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_R46H, -DUPRIGHT_R36HPROMAX, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
+#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_RG35XXSP, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_R46H, -DUPRIGHT_R36HPROMAX, -DUPRIGHT_R36ULTRAX, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
 #endif
 
 /* Each one's panel and surface, its glass's lit height in micrometres as
@@ -907,7 +912,7 @@ int main(int argc, char **argv)
 #ifdef UPRIGHT_BRICK
 	       "a page of fb0, read from its start",
 #elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_RG35XXSP) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
-	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_R46H) || defined(UPRIGHT_R36HPROMAX)
+	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_R46H) || defined(UPRIGHT_R36HPROMAX) || defined(UPRIGHT_R36ULTRAX)
 	       "the window surface, the panel as it scans",
 #else
 	       "the window surface, the portrait panel turned",

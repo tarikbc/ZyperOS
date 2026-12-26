@@ -488,9 +488,11 @@ static void r36ultrax(void)
 		/* The pills lie level, so across they need more room than up */
 		for (k = 0; k < i; k++) {
 			const td_part *q = &m->parts[k];
+			const float dx = p->x - q->x, dz = p->z - q->z;
+			const float room = p->r + q->r - (p == fn || q == fn ? R36ULTRAX_PILL_R : 0.0f);
 
 			if (q->face == TD_FACE_FRONT)
-				ck(hypotf(p->x - q->x, p->z - q->z) > p->r + q->r - (p == fn || q == fn ? R36ULTRAX_PILL_R : 0.0f),
+				ck(dx * dx + dz * dz > room * room,
 				   "r36ultrax: no two front keys over each other");
 		}
 	}
