@@ -57,7 +57,7 @@ def function(name):
 # The planned source guard holds coverage of all 23 sites. The C harness below
 # then executes the actual loop, with the real timer, motion and snapshots.
 sites = {
-    "wifi_key": (0, 3), "ra_signin_screen": (2, 0), "ss_signin_screen": (2, 0),
+    "wifi_key": (0, 4), "ra_signin_screen": (2, 0), "ss_signin_screen": (2, 0),
     # File Transfer's session (main.c, xs_*): could not start and the hotspot's could
     # not start (xs_open), the hotspot stopped (xs_stop), and closed for a game
     # (xs_before_game)
