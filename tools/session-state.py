@@ -449,9 +449,8 @@ def run(ev):
 
 
 def self_test():
-    import tempfile
-
-    base = tempfile.mkdtemp(prefix="session-state-")
+    import scratch
+    base = scratch.folder("session-state-")
     repo = os.path.join(base, "repo")
     wt = os.path.join(base, "wt")
     os.makedirs(os.path.join(repo, ".git", "worktrees", "wt"))

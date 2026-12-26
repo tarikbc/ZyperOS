@@ -53,8 +53,11 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import zipfile
+
+# python3 -I leaves this folder out of the path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scratch  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPER = os.path.join(HERE, "..", "res", "portmaster", "pm-install.py")
@@ -136,7 +139,7 @@ def nothing_installed(ports):
 
 
 def case(name):
-    root = tempfile.mkdtemp(prefix="pmhelper-")
+    root = scratch.folder("pmhelper-")
     return root
 
 

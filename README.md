@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-handhelds">Handhelds</a> &nbsp;·&nbsp; <a href="#install-in-three-steps">Install</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp; <a href="#bugs-ideas-and-whats-next">Board</a> &nbsp;·&nbsp; <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp; <a href="https://zyperos.com">zyperos.com</a>
+  <a href="#the-handhelds">Handhelds</a> &nbsp;·&nbsp; <a href="#install-in-three-steps">Install</a> &nbsp;·&nbsp; <a href="#features">Features</a> &nbsp;·&nbsp; <a href="#bugs-ideas-and-whats-next">Board</a> &nbsp;·&nbsp; <a href="docs/guide.md">Guide</a> &nbsp;·&nbsp; <a href="https://zyperos.com/docs/">Developers</a> &nbsp;·&nbsp; <a href="https://zyperos.com">zyperos.com</a>
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 
 Everything is in [the 1.1.2 release notes](https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2), and the Board lists [each bug and idea that 1.1.2 closed](https://zyperos.com/board/v/1.1.2).
 
-- **Nine more handhelds:** the TrimUI Brick Pro and Smart Pro S, the R36S Plus, R36XX, R36H and R46H, the BatleXP G350, the Powkiddy RGB20S and the Anbernic RG35XX SP, and the R36S's clone boards.
+- **Nine more handhelds:** the TrimUI Brick Pro and Smart Pro S, the R36S Plus, R36XX, R36H and R36 Ultra, the BatleXP G350, the Powkiddy RGB20S and the Anbernic RG35XX SP, and the R36S's clone boards.
 - **Sync:** your saves, save states and settings stay the same on your handhelds, your phone and your computer. **Two Saves** shows both when two handhelds played the same game apart.
 - **A second card for games** on a handheld with two slots, such as the R36S and the G350, read as it is.
 - **Same Buttons:** player 2 on the handheld's own buttons, in 22 systems.
@@ -66,7 +66,7 @@ ZyperOS runs from a microSD card, with the same menus on each handheld, drawn fo
 <tr>
 <td align="center"><a href="https://zyperos.com/handhelds/trimui-smart-pro/"><img src="design/handhelds/models/smartpro-thumb.png" height="140" alt="A TrimUI Smart Pro showing the ZyperOS home"><br><b>TrimUI Smart Pro</b></a><br><sub>Its 16:9 screen, both sticks</sub></td>
 <td align="center"><a href="https://zyperos.com/handhelds/trimui-smart-pro-s/"><img src="design/handhelds/models/smartpros-thumb.png" height="140" alt="A TrimUI Smart Pro S showing the ZyperOS home"><br><b>TrimUI Smart Pro S</b></a><br><sub>Allwinner A523 · Bluetooth and rumble</sub></td>
-<td align="center"><a href="https://zyperos.com/handhelds/r36s/"><img src="design/handhelds/models/r36s-thumb.png" height="140" alt="A white R36S showing the ZyperOS home"><br><b>R36S and its family</b></a><br><sub>R36S Plus, R36XX, R36H, R46H and the clone boards</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/r36s/"><img src="design/handhelds/models/r36s-thumb.png" height="140" alt="A white R36S showing the ZyperOS home"><br><b>R36S and its family</b></a><br><sub>R36S Plus, R36XX, R36H, R36 Ultra and the clone boards</sub></td>
 </tr>
 <tr>
 <td align="center"><a href="https://zyperos.com/handhelds/batlexp-g350/"><img src="design/handhelds/models/g350-thumb.png" height="140" alt="A BatleXP G350 showing the ZyperOS home"><br><b>BatleXP G350</b></a><br><sub>Two sticks and rumble</sub></td>
@@ -80,7 +80,7 @@ ZyperOS runs from a microSD card, with the same menus on each handheld, drawn fo
 ## <img src="site/pixel/icons/sd.png" height="20" alt="">&nbsp;Install in three steps
 
 1. **Download ZyperOS Installer** for macOS, Windows or Linux from [zyperos.com/download](https://zyperos.com/download/).
-2. **Write the card.** Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then **Erase and install**. **Update card** moves a card to another handheld and keeps your games and saves.
+2. **Write the card.** Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then **Erase and install**. It erases the card, so copy your games and saves to your computer first (on a ZyperOS card, the `Roms`, `Saves`, `Bios` and `Music` folders) and back after the card's first start. Save states don't come along. **Update card** keeps everything, for the same handheld or one that shares its card: the R36S, R36S Plus, R36H and RGB20S, or a Brick's card for a Brick Pro.
 3. **Play.** Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.
 
 No computer? [ZyperOS Installer for Android](android/README.md), by [Jason3x](https://github.com/Jason3x), writes the card from a phone with a USB card reader. Then add games over Wi-Fi, the USB cable or the card itself ([the guide](docs/guide.md#installing)).
@@ -142,13 +142,14 @@ On the handheld, **MENU > About > Report a Bug** opens the Board on your phone w
 </p>
 <p align="center"><sub>Back in your game: turned off mid-game, my GKD Pixel 2 is back in it about 2 seconds after the power button, where its stock firmware takes 30 to 40 to start.</sub></p>
 
-Each line has its details in [the guide](docs/guide.md).
+Each line has its details in [the guide](docs/guide.md), and [the Devices page](https://zyperos.com/handhelds/) says which handheld has what.
 
 ### Your library
 
 - **Box art, names and video snaps** that the handheld finds itself, from libretro, ScreenScraper and SteamGridDB, with **Cover and Video** to pick a cover ([Scraper](docs/guide.md#where-covers-names-and-videos-come-from)).
 - **A home in pixel art:** Spotlight, Gallery or Grid, and each system's games as covers, a grid, a list or the **Video view** ([the shelf](docs/guide.md#the-shelf)).
 - **Collections, Favorites First, Search and Random Game,** and Recents with each game's last screen ([collections](docs/guide.md#collections)).
+- **All Games,** when you turn it on: every game on the card in one list, A to Z, each with its system on its cover ([all games](docs/guide.md#all-games)).
 - **Your folders as they are:** a second card for games, `.m3u` discs, and the `roms` folders of Knulli, ROCKNIX, ArkOS or ROGUE OS with their art ([what ZyperOS reads](docs/guide.md#coming-from-emulationstation)).
 - **New games show up as you play:** what File Transfer or Rescan Folder adds joins its shelf, and a game with no cover still shows a card with its name ([the system menu](docs/guide.md#the-system-menu)).
 - **Storage, as a phone shows it,** with three ways to clear room ([Storage](docs/guide.md#storage)).
@@ -171,7 +172,7 @@ Each line has its details in [the guide](docs/guide.md).
 ### Files and updates
 
 - **File Transfer** from any browser over Wi-Fi or the USB cable, behind a PIN; with no Wi-Fi around, the handheld makes its own ([how](docs/guide.md#file-transfer)).
-- **Flash Drive:** the card shows as a USB drive on your computer, with no app ([plugging in](docs/guide.md#plugging-into-a-computer)).
+- **Flash Drive:** the card shows as a USB drive on your computer, with no app, on all but the Smart Pro S and the RG35XX SP ([plugging in](docs/guide.md#plugging-into-a-computer)).
 - **System Update** over Wi-Fi or the cable: only what changed, signed, with roll back, and an Update Channel for the release candidates ([how](docs/guide.md#system-update)).
 - **Nearly every USB Wi-Fi adapter,** and an Android phone's USB tethering ([plugging in](docs/guide.md#plugging-something-in)).
 - **Developer Mode:** SSH over the cable or Wi-Fi, and Developer Tools to look inside the handheld ([SSH](docs/guide.md#ssh-over-the-cable)).
@@ -208,7 +209,8 @@ Each system's games go in its folder under `Roms/`, and EmulationStation's folde
 
 ZyperOS is C and SDL2: the launcher and the card's scripts here, [`diatom/`](diatom/), the libretro frontend that starts once at boot (its own Makefile, under the Mozilla Public License 2.0), [`installer/`](installer/), ZyperOS Installer (Rust and Tauri), and [`plastron/`](plastron/), the Linux under it, built with Buildroot in Docker, under the GNU GPL version 3. [Building](docs/building.md) covers the toolchain, the card, QEMU, the simulator, releasing, developer mode and the checks.
 
-- **Every change starts on the Board.** Pick an item or post one, and put `Fixes zyperos.com/board/123` in your pull request: the item moves when it is merged. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+- **New here?** [Start here](https://zyperos.com/docs/contributing/start-here/) gets the launcher running in a window on your computer. You need no handheld.
+- **Every change starts on the Board.** Pick an item or post one, and put `Fixes zyperos.com/board/123` in your pull request: the item moves when it is merged. [Contributing to ZyperOS](https://zyperos.com/docs/contributing/pull-requests/) has the rest.
 - **Help test:** items [Ready to test](https://zyperos.com/board?f=ready) wait for someone with that handheld to say Works for me or Still broken.
 
 ### Work on it with your coding tool
@@ -236,7 +238,7 @@ make desk          # the GKD Pixel 2; make desk-brick or make desk-r36s for the 
 
 The first run builds the launcher, Diatom and a NES core, and makes a sample card with a game on each system. The arrows are the d-pad, X Z S A are A B X Y, Q W E R are L1 R1 L2 R2, Return is START, Right Shift SELECT and Esc MENU; Option shows each key's letter, and F1 lists the rest. Linux works too ([Building](docs/building.md#work-on-the-ui-without-a-device)).
 
-**The [ZyperOS Simulator](docs/simulator.md)** is the whole system in QEMU on a Mac with Apple silicon: the boot, the first start, the battery, the charger and the side lights. `tools/qemu-run.sh fetch` downloads the latest release's image and checks it against the release's `SHA256SUMS`, or plastron builds it in Docker (`make -C plastron qemu`, [how](docs/qemu.md#setting-it-up)).
+**The [ZyperOS Simulator](https://zyperos.com/docs/contributing/simulator/)** is the whole system in QEMU on a Mac with Apple silicon: the boot, the first start, the battery, the charger and the side lights. `tools/qemu-run.sh fetch` downloads the latest release's image and checks it against the release's `SHA256SUMS`, or plastron builds it in Docker (`make -C plastron qemu`, [how](https://zyperos.com/docs/contributing/qemu/#setting-it-up)).
 
 ```sh
 brew install qemu

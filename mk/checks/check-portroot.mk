@@ -1,3 +1,4 @@
+#@ skips: mac linux
 CHECKS += check-portroot
 #| a port's own root (`tools/portroot.c`, `src/portroot.h`): its / the image's squashfs under a
 #| 256 MB tmpfs, an overlay in the port's mount namespace alone, so a game that asks / for room

@@ -90,6 +90,10 @@ bool card2_shelf_dl_in(void);
  * its paths from these. */
 const char *game_roms_root(const system_cfg *s, const game_entry *g);
 const char *game_folder(const system_cfg *s, const game_entry *g);
+/* And the folder of the system card that what is kept there alone for a game
+ * of either card goes by, its cheats (src/cheats.h, src/dlcard2.h) and its
+ * numbers in Storage: its own, and for a second card's game its system's */
+const char *game_system_folder(const system_cfg *s, const game_entry *g);
 
 /* The line of a pop-up that names the folders the card could not read
  * (card2_listing.unread), three at most: "2 folders on it cannot be read:

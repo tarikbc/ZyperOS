@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-diatom
 #@ slots: 1
 #| Diatom's own suite (diatom/Makefile's check) on its desktop port with the stub core: the port
@@ -14,7 +15,9 @@ CHECKS += check-diatom
 #| tap as a step lands on the top and as the boost opens, each volume step's pop mixed into the
 #| game's own sound at the level reached, 3 dB a cell, none at 0, none for the brightness, on the
 #| sides Audio Channels gives, none with UI Sounds Off, SETPOP's file read or refused), the Microphone hotkey held a blow a core with a microphone open reads every frame
-#| and silence otherwise, SELECT+Y the game's before it listens (test/mic.py), a game that starts
+#| and silence otherwise, SELECT+Y the game's before it listens (test/mic.py), game after
+#| game in one Diatom with each one's battery save on the card and no other's touched (test/savegames_test.c), a battery save
+#| written back as the core's bytes, with the end of a longer file kept, the old file or the new one whole at every step, a save the card did not take written again (a full card tried every ten seconds), one with no name yet taken at the next start before the core loads the game, and never written over while it is the only one, one beside a save kept under a hidden name when it may be newer or the save's own data, a file not read whole moved aside, every byte of it, a game with no memory or thread for the writer saved as it ends, the player told of a save not written, once, a battery that comes late saved with the file there from before kept beside it, and a save made just before MENU written as the menu opens (test/savetail_test.c), a game that starts
 #| paused (RUN paused=1, test/startpaused.py: the launcher's lines with it all taken, then PAUSED
 #| with one frame on the panel, the one it is paused at, and none of its sound; RESUME and it goes
 #| on; STOP before the PAUSE ends it unseen, its state written); then the launcher's own Diatom link against it (tools/gamezone-check.c): the zone

@@ -414,6 +414,7 @@ static bool (*g_menu_take)(in_button b);
 static void (*g_menu_run)(in_state *st, in_button b);
 static inengine g_in;
 static void (*g_battery)(void);
+static void (*g_own_menu)(void);
 /* MENU's stand-in (plat_menu_as), kept for an engine made again */
 static in_button g_menu_as = IN_NONE;
 
@@ -430,6 +431,12 @@ void plat_in_battery(void (*fn)(void))
 	g_in.battery = fn;
 }
 
+void plat_in_own_menu(void (*fn)(void))
+{
+	g_own_menu = fn;
+	g_in.own = fn;
+}
+
 /* The engine for the profile in force: the host build's can change with
  * --device before the first poll */
 static inengine *engine(void)
@@ -437,6 +444,7 @@ static inengine *engine(void)
 	if (g_in.p != plat_profile()) {
 		g_in.take = g_menu_take;
 		g_in.battery = g_battery;
+		g_in.own = g_own_menu;
 		ie_init(&g_in, plat_profile());
 		g_in.menu_as = g_menu_as;
 	}
@@ -788,14 +796,6 @@ static char **child_environ(const char *const envkv[])
 	return out;
 }
 
-/* The launcher's slice of a game run the slow way (plat_run_on_tick), and
- * a stop asked of it (plat_run_stop) */
-static void (*run_tick)(void);
-static volatile bool run_stop;
-
-void plat_run_on_tick(void (*fn)(void)) { run_tick = fn; }
-void plat_run_stop(void) { run_stop = true; }
-
 int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 {
 	pid_t pid;
@@ -804,7 +804,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 
 	if (!env) return -1;
 	run_power_pressed = false;
-	run_stop = false;
 	pid = fork();
 	if (pid < 0) { free(env); return -1; }
 	if (pid == 0) {
@@ -835,7 +834,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		if (r == pid) break;
 		if (r < 0) return -1;
 		usleep(100 * 1000);
-		if (run_tick) run_tick();
 		if (device_power_pressed() && ms_since_term < 0) {
 			run_power_pressed = true;
 			kill(pid, SIGTERM);
@@ -845,13 +843,6 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		 * the screen and nothing stops it for a lock. Taken, so it is not
 		 * a lock on the screen after it (a hold still turns it off) */
 		(void)plat_power_clicked();
-		/* A quit asked from the launcher's own channel (px2-open): ended as
-		 * a power press ends it, TERM and its state written, but not taken
-		 * for one */
-		if (run_stop && ms_since_term < 0) {
-			kill(pid, SIGTERM);
-			ms_since_term = 0;
-		}
 		if (ms_since_term >= 0) {
 			ms_since_term += 100;
 			if (ms_since_term > 3000) {

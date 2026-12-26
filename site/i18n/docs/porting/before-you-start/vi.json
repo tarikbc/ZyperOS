@@ -19,7 +19,7 @@
  "The TrimUI Smart Pro S": "TrimUI Smart Pro S",
  "Another chip that mainline Linux runs, with DRM/KMS and Panfrost": "Một chip khác mà Linux mainline chạy được, có DRM/KMS và Panfrost",
  "A new board, laid out as the RG35XX SP's": "Một board mới, bố trí như board của RG35XX SP",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Chọn thiết bị để chép</a> có bảng đầy đủ.",
+ "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Chọn thiết bị để chép</a> có bảng đầy đủ.",
  "<strong>A sibling is the short path.</strong> A handheld that is the board of one ZyperOS already runs on, with another panel or in another case, gets no image of its own. It is one line in <code class=\"nb\">config/handhelds</code> that names the image which carries it, and a profile.": "<strong>Máy cùng họ là đường ngắn nhất.</strong> Một máy cầm tay dùng đúng board của một máy mà ZyperOS đã chạy, chỉ khác màn hình hoặc vỏ, thì không có image riêng. Nó là một dòng trong <code class=\"nb\">config/handhelds</code> ghi tên image chứa nó, và một profile.",
  "<strong>One name can hide two boards.</strong> The label on the back or the name printed on the board says which one you have, and sometimes even that does not settle it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">The R36S's page</a> shows how far that goes.": "<strong>Một cái tên có thể che hai board khác nhau.</strong> Nhãn ở mặt sau hoặc tên in trên board cho biết bạn có loại nào, và đôi khi cả hai cũng không đủ để kết luận. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">Trang của R36S</a> cho thấy chuyện đó phức tạp đến mức nào.",
  "Four things need a decision before any code, so put them in your Board item:": "Có bốn điều cần được quyết định trước khi viết mã, vì vậy hãy ghi chúng vào mục của bạn trên Board:",
@@ -27,7 +27,7 @@
  "a lid,": "có nắp gập,",
  "a body with a shape that no handheld here has,": "thân máy có hình dáng mà chưa máy nào ở đây có,",
  "a closed library that the image would need.": "một thư viện mã đóng mà image sẽ cần.",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Known gaps</a> says why for each.": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Những khoảng trống đã biết</a> giải thích lý do của từng điều.",
+ "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Known gaps</a> says why for each.": "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Những khoảng trống đã biết</a> giải thích lý do của từng điều.",
  "Collect these from the handheld as it is, on its stock firmware. Nothing here writes to it.": "Hãy thu thập những thứ này từ máy cầm tay ở nguyên trạng, trên firmware gốc. Không bước nào ở đây ghi gì vào máy.",
  "What": "Cái gì",
  "Why": "Vì sao",
@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "Image hệ thống cũ nhất mà thư mục ZyperOS mới vẫn chạy được trên đó.",
  "which of the four decisions above it needs.": "máy cần quyết định nào trong bốn điều ở trên.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Thêm tệp <code class=\"nb\">.dtb</code> vào mục: Board nhận nó dưới dạng tệp. Người khác có cùng máy sẽ tìm thấy mục, bình chọn cho nó, và có thể gửi những gì bạn còn thiếu.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "Sau đó hãy đến <a href=\"/docs/contributing/ask/\">Discord của ZyperOS</a>. Máy cầm tay đang được thử sẽ có kênh riêng.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "Sau đó hãy đến <a href=\"/docs/contributing/ask/\">Discord của ZyperOS</a>. Máy cầm tay đang được thử dùng kênh của dòng máy đó tại đây.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">Thứ tự khi port</a>: từng bước, và điều gì chứng minh bước đó.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Một máy cầm tay, từng tệp một</a>: một bản port hoàn chỉnh trông như thế nào trong kho mã."
 }

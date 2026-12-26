@@ -35,7 +35,7 @@ ROLE=host
 #   the RK817's boost; and otg_switch, the RK817's switch out of its charger
 #   input, the controller's vbus-supply until test.6, which on the R36S feeds
 #   the DC side and not this port (the device tree,
-#   rk3326-gameconsole-r36s-zyperos.dts, says why), now off as unused;
+#   rk3326-gameconsole-r36s-zyperos.dts, says why), now off from the start;
 #   vcc_wifi, the RK817's LDO9 that zy_board=r36xx names, the R36XX's own
 #   Wi-Fi chip on the port's lines, and LDO_REG9, its name on other boards;
 #   vbus_otg, the fixed 5 V that zy_board=rgb20s gives the controller in

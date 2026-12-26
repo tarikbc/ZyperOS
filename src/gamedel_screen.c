@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "card2_shelf.h"
+#include "card2lib.h"
 #include "artsrc.h"
 #include "collect.h"
 #include "gamedel.h"
@@ -13,6 +14,7 @@
 #include "shelfbuild.h"
 #include "sys_menu.h"
 #include "ui.h"
+#include "xfer_screen.h"      /* lib_read_again */
 
 #include <stdio.h>
 #include <string.h>
@@ -36,7 +38,7 @@ void delete_ask_preview(app *a)
 	char q[LIB_NAME + 512];
 
 	if (v->list.count == 0) return;
-	cq_text(CQ_GAME_DELETE, q, sizeof q, v->list.items[v->cursor].title);
+	cq_text(CQ_GAME_DELETE, q, sizeof q, sv_game(v, v->cursor)->title);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	confirm_preview(a, CQ_GAME_DELETE, q);
@@ -59,6 +61,8 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	gd_plan *plan;
 	gd_done done;
 	int no = 0, cap = 0, i, k;
+	const bool on_card2 = g->card != 0;
+	bool twice;
 
 	/* Copies: the shelf's entries move once the game is off it */
 	snprintf(tag, sizeof tag, "%s", s->tag);
@@ -100,7 +104,10 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
 	/* Sync on: only the game goes; its saves and states stay, here and on
 	 * the other devices (DESIGN.md 11.83) */
-	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on() };
+	/* No backups: ZyperOS deletes no file it did not write, and nothing out
+	 * writes them yet, so a .bak there now is one the player made. The change
+	 * that has the installer write them turns this on, and none before it */
+	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on(), false };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
 		free(others);
@@ -131,7 +138,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	for (i = 0; i < plan->n; i++)
 		if (done.went[i] != GD_NOT_THERE)
 			fprintf(stderr, "delete: %s %s %s\n", done.went[i] == GD_WENT ? "deleted" : "KEPT, would not go:",
-			        plan->kind[i] == GD_FILE ? "file" : "folder", plan->path[i]);
+			        plan->kind[i] == GD_FILE || plan->kind[i] == GD_BESIDE ? "file" : "folder", plan->path[i]);
 	fprintf(stderr, "delete: %s %s: %d files and %d folders, %llu bytes, %d still there, "
 	        "%d shared and kept\n", tag, file, done.files, done.folders, done.bytes,
 	        done.failed, plan->kept);
@@ -147,7 +154,13 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	fprintf(stderr, "delete: %d collection%s\n", coll_forget(folder, file), "s followed");
 	/* and where its cover and Before's came from (src/artsrc.h) */
 	artsrc_forget(folder, name);
+	/* The same game in another folder of its shelf (src/library.h), left
+	 * out while this one was on it, takes its place: the card is read again
+	 * behind the shelf, as when a game is copied on. Not in a shot, which
+	 * has no loop to put it there. */
+	twice = wait && !on_card2 && card2_game_twice(s, P_ROMS, roms, folder, file);
 	shelf_drop_game(a, tag, file);
+	if (twice) lib_read_again(a, false);
 	if (done.failed) {
 		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_PARTLY));
 	} else {

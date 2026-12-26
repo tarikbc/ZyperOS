@@ -106,6 +106,9 @@ typedef struct {
 	 * this game paused (true) or going on (false), said to the other
 	 * handheld's core. NULL for every other core. */
 	void   (*link_pause)(bool);
+	/* The last start was refused because the game's zip is damaged, for the
+	 * launcher's ERROR line (main.c) */
+	bool     zip_damaged;
 } diatom_core;
 
 /* zip.c - launcher libraries arrive zipped, one ROM per archive */
@@ -117,6 +120,10 @@ bool diatom_zip_is(const char *path);
 void diatom_zip_on_progress(void (*fn)(double frac));
 bool diatom_zip_load(const char *path, void **out, size_t *out_len,
                      char *name, size_t name_n);
+/* After a diatom_zip_load that refused its file: whether the file is damaged,
+ * cut short or changed since it was made (its CRC-32), rather than one of a
+ * method this cannot read, or gone */
+bool diatom_zip_damaged(void);
 
 /* core.c */
 bool diatom_core_open(diatom_core *c, const char *path);
@@ -346,6 +353,8 @@ typedef enum {
 	DIATOM_MSG_SETSCREENS, /* set it: `layout`, `swap` = 1 | 0 */
 	DIATOM_MSG_STYLUS,     /* report whether stylus mode is on */
 	DIATOM_MSG_SETSTYLUS,  /* turn it on or off: `on` = 1 | 0 */
+	DIATOM_MSG_SETMENU,    /* RUN's menu= for the game running: `menu`, with
+	                        * no answer */
 	DIATOM_MSG_SETHOTKEYS, /* SELECT's hotkeys: `hotkeys` (sent as `keys=`),
 	 * chord.h's chord_keys_parse form, and `ffspeed`; answered HOTKEYS ok=1|0 */
 	DIATOM_MSG_SETSTICK,   /* the d-pad as the stick: `dmode` (sent as `mode=`)
@@ -683,8 +692,14 @@ void diatom_proto_emit_fatal(const char *line);
  * slot, a game or a system, and the launcher owns all three. */
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path);
 void diatom_save_tick(void);       /* once per frame; may schedule a write */
-void diatom_save_flush(void);      /* synchronous; exit and signal paths */
-void diatom_save_shutdown(void);
+/* Before the core loads the game: a save that had not got its name gets it */
+void diatom_save_find(const char *save_dir, const char *rom_path);
+void diatom_save_pause(void);      /* the frames stop for a while: write now, on its thread */
+void diatom_save_shutdown(void);   /* writes what is not written yet, and waits for it */
+/* The path of a game's save the card did not take or give whole,
+ * for the player to hear of: once, and again only after one it took; and
+ * after diatom_save_shutdown, for one that was never written. NULL else. */
+const char *diatom_save_failed(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 bool diatom_state_load(diatom_core *c, const char *path);
 

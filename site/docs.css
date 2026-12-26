@@ -136,6 +136,8 @@ h1 { margin: 0; font: 600 40px/1.12 var(--font); text-wrap: balance; }
 .prose h4 { margin: 26px 0 0; font: 600 17px/1.4 var(--font); }
 .prose h2 + *, .prose h3 + *, .prose h4 + * { margin-top: 12px; }
 .prose p, .prose li { max-width: 70ch; text-wrap: pretty; }
+/* An item with more than its words: paragraphs, a list */
+.prose li > p + * { margin-top: 8px; }
 .prose ul, .prose ol { margin-bottom: 0; padding-left: 1.3em; display: grid; gap: 8px; }
 .prose a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .prose a:hover { text-decoration-thickness: 2px; }

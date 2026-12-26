@@ -2,7 +2,6 @@
  "Download ZyperOS for Retro Handhelds": "ZyperOS für Retro-Handhelds herunterladen",
  "Download ZyperOS Installer for macOS, Windows, Linux or Android, and write ZyperOS to a microSD card for your retro handheld.": "Lade ZyperOS Installer für macOS, Windows, Linux oder Android herunter und schreib ZyperOS auf eine microSD-Karte für deinen Retro-Handheld.",
  "Choose your computer or phone, download ZyperOS Installer and prepare your next microSD card.": "Wähle deinen Computer oder dein Handy, lade ZyperOS Installer herunter und bereite deine nächste microSD-Karte vor.",
- "ZyperOS. Custom firmware for retro handhelds. Free and open source.": "ZyperOS. Custom-Firmware für Retro-Handhelds. Kostenlos und Open Source.",
  "Skip to content": "Zum Inhalt springen",
  "Site": "Website",
  "ZyperOS home": "ZyperOS-Startseite",
@@ -11,7 +10,6 @@
  "<span data-site-menu-label>Menu</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>": "<span data-site-menu-label>Menü</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>",
  "Explore": "Entdecken",
  "Guide": "Anleitung",
- "Handhelds": "Handhelds",
  "Blog": "Blog",
  "Developers": "Entwickler",
  "Board": "Board",
@@ -64,5 +62,6 @@
  "Could not check for a newer release. These buttons still download {version}.": "Nach einer neueren Version konnte nicht gesucht werden. Diese Buttons laden weiter {version} herunter.",
  "Close": "Schließen",
  "Menu": "Menü",
- "Your tip arrived. Show your name?": "Deine Unterstützung ist da. Deinen Namen zeigen?"
+ "Your tip arrived. Show your name?": "Deine Unterstützung ist da. Deinen Namen zeigen?",
+ "Devices": "Geräte"
 }

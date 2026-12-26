@@ -5,8 +5,10 @@
 #include "db.h"
 #include "dscache.h"
 #include "favorites.h"
+#include "leftover.h"
 #include "library.h"
 #include "titletext.h"
+#include "../diatom/include/diatom_save.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -187,6 +189,43 @@ static bool fmt(char *out, size_t n, const char *f, ...)
 	return w >= 0 && (size_t)w < n;
 }
 
+/* A cache file's move: no refusal, the caller has looked */
+static void cache_pair(gr_plan *p, const char *from, const char *to)
+{
+	snprintf(p->from[p->n], GD_PATH, "%s", from);
+	snprintf(p->to[p->n], GD_PATH, "%s", to);
+	p->copy[p->n] = false;
+	p->n++;
+}
+
+static void too_long(gr_plan *p)
+{
+	if (p->why == GR_OK) p->why = GR_TOO_MANY;
+}
+
+/* What is kept beside `from` as maybe its own data (src/leftover.h) is named by
+ * it, and goes along: under the old name nothing would know the two belong
+ * together when either is removed */
+static void kept_along(gr_plan *p, const char *from, const char *to)
+{
+	const char *lf = strrchr(from, '/'), *lt = strrchr(to, '/');
+	char name[NAME_MAX + 1], a[GD_PATH], b[GD_PATH];
+	int i, j = 1, own = p->n - 1;
+
+	if (!lf || !lt) return;
+	for (i = 1; leftover_kept_name(name, sizeof name, lf + 1, i); i++, j++) {
+		if (!fmt(a, sizeof a, "%.*s/%s", (int)(lf - from), from, name)) { too_long(p); return; }
+		if (!exists(a)) return;
+		do {
+			if (!leftover_kept_name(name, sizeof name, lt + 1, j) ||
+			    !fmt(b, sizeof b, "%.*s/%s", (int)(lt - to), to, name)) { too_long(p); return; }
+		} while (exists(b) && !same_file(a, b) && ++j);
+		if (p->n >= GR_MAX) { p->why = GR_TOO_MANY; return; }
+		cache_pair(p, a, b);
+		p->after[p->n - 1] = (unsigned char)own;
+	}
+}
+
 static void pair(gr_plan *p, const char *from, const char *to, bool copy, bool must)
 {
 	if (p->why != GR_OK) return;
@@ -206,20 +245,78 @@ static void pair(gr_plan *p, const char *from, const char *to, bool copy, bool m
 	snprintf(p->to[p->n], GD_PATH, "%s", to);
 	p->copy[p->n] = copy;
 	p->n++;
+	if (!copy) kept_along(p, from, to);
 }
 
-/* A cache file's move: no refusal, the caller has looked */
-static void cache_pair(gr_plan *p, const char *from, const char *to)
+/* The plan's steps from `n` on stay when step `after` does; 0 for none */
+static void tie(gr_plan *p, int n, int after)
 {
-	snprintf(p->from[p->n], GD_PATH, "%s", from);
-	snprintf(p->to[p->n], GD_PATH, "%s", to);
-	p->copy[p->n] = false;
-	p->n++;
+	for (; n < p->n; n++)
+		if (!p->after[n]) p->after[n] = (unsigned char)after;
 }
 
-static void too_long(gr_plan *p)
+/* The battery save `from`, and then what Diatom keeps beside it: the files it
+ * moved aside (diatom_save_aside), and its save that has no name yet, or that
+ * it put under a hidden one for that. None of those is ever alone under the
+ * new name. The step that moves the save, 0 when there is none */
+static int save_pair(gr_plan *p, const char *from, const char *to, bool copy, int after)
 {
-	if (p->why == GR_OK) p->why = GR_TOO_MANY;
+	char a[GD_PATH], b[GD_PATH];
+	int n = p->n, srm, beside, tmp;
+
+	pair(p, from, to, copy, false);
+	srm = p->n > n ? n : 0;
+	tie(p, n, after);
+	beside = p->n;
+	for (int i = 1; i < DIATOM_SAVE_ASIDE_MAX; i++) {
+		if (!diatom_save_aside(a, sizeof a, from, i) || !diatom_save_aside(b, sizeof b, to, i)) {
+			too_long(p);
+			return 0;
+		}
+		if (exists(a)) pair(p, a, b, copy, false);
+	}
+	if (!diatom_save_newer(a, sizeof a, from) || !diatom_save_newer(b, sizeof b, to)) { too_long(p); return 0; }
+	pair(p, a, b, copy, false);
+	if (!fmt(a, sizeof a, "%s.tmp", from) || !fmt(b, sizeof b, "%s.tmp", to)) { too_long(p); return 0; }
+	tmp = p->n;
+	pair(p, a, b, copy, false);
+	if (p->n == tmp) tmp = 0;
+	tie(p, beside, srm ? srm : after);
+	return srm ? srm : tmp;
+}
+
+/* The installer's backups of files of one folder (gd_backups), each to its
+ * file's new name with its ending */
+typedef struct {
+	gr_plan           *p;
+	const char        *dir;
+	const char *const *from, *const *to;
+	const bool        *shared;
+} bak_mv;
+
+static void bak_pair(void *ctx, int which, const char *entry)
+{
+	const bak_mv *b = ctx;
+	char a[GD_PATH], t[GD_PATH];
+
+	if (!fmt(a, sizeof a, "%s/%s", b->dir, entry) ||
+	    !fmt(t, sizeof t, "%s/%s%s", b->dir, b->to[which], entry + strlen(b->from[which]))) {
+		too_long(b->p);
+		return;
+	}
+	pair(b->p, a, t, b->shared[which], false);
+}
+
+static void backups_pair(gr_plan *p, bool on, const char *dir, const char *const *from,
+                         const char *const *to, const bool *shared, int n)
+{
+	bak_mv b = { p, dir, from, to, shared };
+
+	if (p->why != GR_OK || !on) return;
+	if (gd_backups(dir, from, n, bak_pair, &b) < 0 && p->why == GR_OK) {
+		p->why = GR_TOO_MANY;
+		snprintf(p->bad, sizeof p->bad, "%s", dir);
+	}
 }
 
 /* What the other games share with this one, as Delete Game holds them */
@@ -275,7 +372,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
                   const char *typed, gr_plan *p)
 {
 	static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
-	static const char *const MEDIA[] = { "png", "mp4" };
+	static const char *const MEDIA[] = { "png", "mp4", "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	char to[LIB_NAME], romdir[GD_PATH], stem[LIB_NAME], ob[LIB_PATH], nb[LIB_PATH], a[GD_PATH], b[GD_PATH];
 	char pre[LIB_PATH];
 	const char *own, *slash, *core = g->core ? g->core : "";
@@ -339,8 +436,16 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 			{ "ccd", { "img", "sub" } }, { "mds", { "mdf", NULL } },
 			{ "mdf", { "mds", NULL } },  { "cue", { "sbi", NULL } },
 		};
-		static const char *const FLAT[] = { "srm", "sav", "dsv" };
+		/* and a cartridge's clock beside its save, in both places, which
+		 * Diatom keeps there too (src/syncd.c's syncd_save_dir reads both) */
+		static const char *const FLAT[] = { "srm", "sav", "dsv", "rtc" };
+		static const char *const SYS[] = { "srm", "rtc" };
 		bool shared = shares_stem(others, nothers, stem);
+		bool shared_in = shares_stem_in(others, nothers, g->folder, stem);
+		char of[4][LIB_NAME + 8], nf[4][LIB_NAME + 8], dir[GD_PATH];
+		const char *ofp[4], *nfp[4];
+		bool sh[4];
+		int read_first = 0, top = 0;
 
 		for (i = 0; i < sizeof SIDE / sizeof SIDE[0]; i++) {
 			if (!ext_is(g->file, SIDE[i].ext)) continue;
@@ -353,11 +458,48 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 				pair(p, a, b, shares_file(others, nothers, g->folder, rel), false);
 			}
 		}
+		/* Its saves in its system's folder of Saves/, where Sync keeps them
+		 * and the handheld reads first (src/syncd.h's syncd_save_dir): a game
+		 * of the same stem on this shelf alone shares them. Before the ones at
+		 * the top of Saves/, which stay when it does: so the new name has the
+		 * save the handheld reads first, or none, and never an older one alone */
+		if (!fmt(dir, sizeof dir, "%s/%s", card->saves, g->folder)) { too_long(p); return false; }
+		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++) {
+			if (!fmt(a, sizeof a, "%s/%s.%s", dir, stem, SYS[i]) ||
+			    !fmt(b, sizeof b, "%s/%s.%s", dir, to, SYS[i])) { too_long(p); return false; }
+			if (!i) read_first = save_pair(p, a, b, shared_in, 0);
+			else {
+				int n = p->n;
+
+				pair(p, a, b, shared_in, false);
+				tie(p, n, read_first);
+			}
+			snprintf(of[i], sizeof of[i], "%s.%s", stem, SYS[i]);
+			snprintf(nf[i], sizeof nf[i], "%s.%s", to, SYS[i]);
+			ofp[i] = of[i];
+			nfp[i] = nf[i];
+			sh[i] = shared_in;
+		}
+		backups_pair(p, card->backups, dir, ofp, nfp, sh, (int)(sizeof SYS / sizeof SYS[0]));
 		for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++) {
 			if (!fmt(a, sizeof a, "%s/%s.%s", card->saves, stem, FLAT[i]) ||
 			    !fmt(b, sizeof b, "%s/%s.%s", card->saves, to, FLAT[i])) { too_long(p); return false; }
-			pair(p, a, b, shared, false);
+			if (!i) top = save_pair(p, a, b, shared, read_first);
+			else {
+				int n = p->n;
+
+				pair(p, a, b, shared, false);
+				/* Its clock goes where the save does */
+				if (!strcmp(FLAT[i], "rtc")) tie(p, n, top ? top : read_first);
+			}
+			snprintf(of[i], sizeof of[i], "%s.%s", stem, FLAT[i]);
+			snprintf(nf[i], sizeof nf[i], "%s.%s", to, FLAT[i]);
+			ofp[i] = of[i];
+			nfp[i] = nf[i];
+			sh[i] = shared;
 		}
+		/* and the installer's backups of each (gd_backups) */
+		backups_pair(p, card->backups, card->saves, ofp, nfp, sh, (int)(sizeof FLAT / sizeof FLAT[0]));
 		if (ext_is(g->file, "pak") && strstr(core, "OpenBOR")) {
 			static const char *const OB[] = { "sav", "hi", "scr", "cfg", "inp", "controls" };
 
@@ -416,6 +558,25 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		if (!fmt(a, sizeof a, "%s/%s/%s.auto.lang", card->states, g->folder, ob) ||
 		    !fmt(b, sizeof b, "%s/%s/%s.auto.lang", card->states, g->folder, nb)) { too_long(p); return false; }
 		pair(p, a, b, shared, false);
+		/* and the installer's backups of each state and picture */
+		{
+			enum { NS = 2 * (sizeof SLOTS / sizeof SLOTS[0]) };
+			char os_[NS][LIB_PATH + 16], ns_[NS][LIB_PATH + 16], dir[GD_PATH];
+			const char *osp[NS], *nsp[NS];
+			bool sh[NS];
+
+			for (i = 0; i < NS; i++) {
+				const char *x = i % 2 ? "bmp" : "state";
+
+				if (!fmt(os_[i], sizeof os_[i], "%s.%s.%s", ob, SLOTS[i / 2], x) ||
+				    !fmt(ns_[i], sizeof ns_[i], "%s.%s.%s", nb, SLOTS[i / 2], x)) { too_long(p); return false; }
+				osp[i] = os_[i];
+				nsp[i] = ns_[i];
+				sh[i] = shared;
+			}
+			if (!fmt(dir, sizeof dir, "%s/%s", card->states, g->folder)) { too_long(p); return false; }
+			backups_pair(p, card->backups, dir, osp, nsp, sh, NS);
+		}
 	}
 
 	/* 4. Its cover and video snap, Before's cover, and its cached
@@ -556,6 +717,8 @@ static void retag(const char *tag, const char *zip)
 
 void gr_plan_run(const gr_plan *p, gr_done *d)
 {
+	bool stayed[GR_MAX] = { false };
+
 	memset(d, 0, sizeof *d);
 	if (p->why != GR_OK || p->n <= 0) return;
 	d->game_moved = move(p->from[0], p->to[0]);
@@ -563,8 +726,10 @@ void gr_plan_run(const gr_plan *p, gr_done *d)
 	for (int i = 1; i < p->n; i++) {
 		bool ok;
 
+		if (p->after[i] && stayed[p->after[i]]) { stayed[i] = true; d->failed++; continue; }
 		mkdir_for(p->to[i]);
 		ok = p->copy[i] ? copy_file(p->from[i], p->to[i]) : move(p->from[i], p->to[i]);
+		stayed[i] = !ok;
 		if (!ok) d->failed++;
 		else if (p->copy[i]) d->copied++;
 		else d->moved++;

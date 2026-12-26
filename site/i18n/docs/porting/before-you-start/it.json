@@ -19,7 +19,7 @@
  "The TrimUI Smart Pro S": "La TrimUI Smart Pro S",
  "Another chip that mainline Linux runs, with DRM/KMS and Panfrost": "Un altro chip supportato da Linux mainline, con DRM/KMS e Panfrost",
  "A new board, laid out as the RG35XX SP's": "Una nuova board, strutturata come quella della RG35XX SP",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Scegli il device da copiare</a> contiene la tabella completa.",
+ "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Scegli il device da copiare</a> contiene la tabella completa.",
  "<strong>A sibling is the short path.</strong> A handheld that is the board of one ZyperOS already runs on, with another panel or in another case, gets no image of its own. It is one line in <code class=\"nb\">config/handhelds</code> that names the image which carries it, and a profile.": "<strong>La via più breve è una console gemella.</strong> Una console che ha la board di una su cui ZyperOS gira già, con un altro pannello o in un'altra scocca, non riceve un'immagine propria. È una riga in <code class=\"nb\">config/handhelds</code> che indica l'immagine che la contiene, più un profilo.",
  "<strong>One name can hide two boards.</strong> The label on the back or the name printed on the board says which one you have, and sometimes even that does not settle it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">The R36S's page</a> shows how far that goes.": "<strong>Un nome può nascondere due board.</strong> L'etichetta sul retro o il nome stampato sulla board dicono quale hai, e a volte nemmeno questo basta a chiarirlo. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">La pagina della R36S</a> mostra fin dove può arrivare la cosa.",
  "Four things need a decision before any code, so put them in your Board item:": "Quattro cose richiedono una decisione prima di scrivere codice, quindi indicale nella tua voce sul Board:",
@@ -27,7 +27,7 @@
  "a lid,": "un coperchio,",
  "a body with a shape that no handheld here has,": "una scocca con una forma che nessuna console qui ha,",
  "a closed library that the image would need.": "una libreria chiusa di cui l'immagine avrebbe bisogno.",
- "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Known gaps</a> says why for each.": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Lacune note</a> spiega il perché di ognuna.",
+ "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Known gaps</a> says why for each.": "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Lacune note</a> spiega il perché di ognuna.",
  "Collect these from the handheld as it is, on its stock firmware. Nothing here writes to it.": "Raccogli queste cose dalla console così com'è, con il suo firmware originale. Niente di ciò che segue ci scrive sopra.",
  "What": "Cosa",
  "Why": "Perché",
@@ -57,7 +57,7 @@
  "what already works on a real unit, if you have started,": "cosa funziona già su un esemplare reale, se hai già iniziato,",
  "which of the four decisions above it needs.": "quali delle quattro decisioni qui sopra richiede.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Aggiungi il file <code class=\"nb\">.dtb</code> alla voce: il Board lo accetta come file. Altre persone con la stessa console trovano la voce, la votano e possono inviare ciò che ti manca.",
- "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing gets a channel of its own.": "Poi vieni sul <a href=\"/docs/contributing/ask/\">Discord di ZyperOS</a>. Una console in fase di prova ha un canale tutto suo.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "Poi vieni sul <a href=\"/docs/contributing/ask/\">Discord di ZyperOS</a>. Una console in fase di prova ha lì il canale della sua famiglia.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">L'ordine di un porting</a>: ogni passo e cosa lo dimostra.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Una console, file per file</a>: che aspetto ha un porting finito nel repository."
 }

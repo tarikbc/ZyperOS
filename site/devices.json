@@ -131,7 +131,7 @@
       "page": "r36s",
       "name": "R36S",
       "short": "R36S",
-      "home": {"title": "R36S and its family", "line": "R36S Plus, R36XX, R36H, R46H and the clone boards", "order": 1},
+      "home": {"title": "R36S and its family", "line": "R36S Plus, R36XX, R36H, R36 Ultra and the clone boards", "order": 1},
       "size_mm": [80, 119],
       "color": { "hex": "#ecece8", "of": "white", "source": "the white R36S of the maker's product photos (tools/build-r36s-model.py)" },
       "model": {

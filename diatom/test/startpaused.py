@@ -26,16 +26,18 @@ ends at its event, under a ceiling only a broken Diatom reaches.
 
     python3 test/startpaused.py [diatom stubcore.so]
 """
-import os, socket, struct, subprocess, sys, tempfile, time
+import os, socket, struct, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = sys.argv[1] if len(sys.argv) > 2 else f"{ROOT}/build/desktop/diatom"
 STUB = sys.argv[2] if len(sys.argv) > 2 else f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-startpaused-")
+TMP = scratch.folder("diatom-startpaused-")
 W, H = 640, 480
 ROM = f"{TMP}/A Game.stub"
 with open(ROM, "wb") as f:

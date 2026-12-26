@@ -25,6 +25,14 @@ int dev_rows(menu_row rows[DEV_ROWS], char lines[DEV_LINES][DEV_LINE], bool over
              const char *ssh);
 int dev_wifi_lines(app *a, char lines[4][LB_LINE], menu_row rows[5]);
 int dev_usb_lines(app *a, char lines[4][LB_LINE], menu_row rows[5]);
+/* No Wi-Fi radio seen while SSH over USB is on: the port is a computer's and
+ * gives an adapter no 5 V, so one in it cannot show, and turning the switch
+ * off is the way to it. False on a port that is no host by default, and where
+ * a radio is (of the board's own, say). MENU's Wi-Fi row and the empty home
+ * say it. */
+bool dev_usb_keeps_wifi_off(void);
+/* --port-kept: true for a shot */
+extern bool g_dev_port_kept_shot;
 /* The cable's address while Developer Mode's SSH runs on the cable, for
  * Computer Connected's line and its Flash Drive question; NULL otherwise */
 const char *dev_ssh_cable_ip(void);

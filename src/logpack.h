@@ -23,7 +23,8 @@
  * knows (every saved network, every paired headset, both account names) and
  * each is cut to its first and last character, "ReinFi" to "R...i". Bluetooth
  * addresses are found by their shape instead, since a log can name a device
- * nobody paired, and keep only their last byte. The files on the card are
+ * nobody paired, and keep only their last byte. So are the serial numbers in
+ * the kernel's lines, the chip's own and a USB device's. The files on the card are
  * copied, not touched: they are what the device's owner reads.
  *
  * No SDL, so tools/logpack-check.c can hand it a folder and look. */
@@ -36,11 +37,13 @@ void logpack_mask_word(const char *word, char *out, size_t n);
  * every Bluetooth address, AA:BB:CC:DD:EE:FF or AA_BB_CC_DD_EE_FF as BlueZ's
  * object paths write them. A secret shorter than three characters is left
  * alone - masking every "TV" in a log would hide more than it protects.
+ * And a serial number in a kernel line, the chip's ("cpuinfo: Serial : ")
+ * and a USB device's ("SerialNumber: "), by where it stands.
  * And the name in a Wi-Fi supplicant line (`SSID 'name'`, `SSID='name'`,
  * `ssid="name"`), whatever it is, by where it stands: a forgotten network is
  * no longer a saved one, and the supplicant escapes some characters.
  * `cap` is the buffer's size; a line that would outgrow it is cut. */
-#define LOGPACK_SECRETS_MAX 128   /* the most names a caller hands over, every one used */
+#define LOGPACK_SECRETS_MAX 288   /* the most names a caller hands over, every one used */
 void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n);
 /* One line of Syncthing's log (syncthing.log), masked in place after
  * logpack_mask_line: it names the devices it knows and the ones that offered
@@ -104,29 +107,58 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
 #define LOGPACK_PORT_LOGS 10
 
 /* The logs a port's first-time setup writes beside its log.txt, which its
- * log.txt does not hold: the step that failed is only there. TMNT:
- * Shredder's Revenge's texture repack writes repack.log; the GameMaker
- * ports' patcher (Shovel Knight Pocket Dungeon, Dokimon) patchlog.txt and,
- * on an error, patcherr.txt. A failed setup says only "Fatal error
- * performing first time setup" on screen and in log.txt (2026-12-17, a
- * Brick after an update: no log of the step was left). Each goes in as
- * log.txt does, only where it is a file in the folder of a port whose
- * log.txt went in, its last LOGPACK_SETUP_TAIL: at most 11 ports x 3 x
- * 64 KB more before gzip. */
-#define LOGPACK_SETUP_LOGS "repack.log", "patchlog.txt", "patcherr.txt"
+ * log.txt does not hold: the step that failed is only there. A texture
+ * repack writes repack.log (TMNT: Shredder's Revenge) or textures.log (Scott
+ * Pilgrim EX), SuperXYX asset_install.log, and the GameMaker ports' patcher
+ * patchlog.txt (Shovel Knight Pocket Dungeon, Dokimon). On an error a patch
+ * script moves its log to another name, so patchlog.txt is gone just when it
+ * is asked for: patchlog_error.txt in 60 ports (Hotline Sanzu), patcherr.txt
+ * in 22 and patch_error.txt in 18, over PortMaster's two repositories
+ * (2026-12-24). A failed setup says only "Fatal error performing first time
+ * setup" on screen and in log.txt (2026-12-17, a Brick after an update: no
+ * log of the step was left), or that it worked (Hotline Sanzu, a runtime it
+ * needs not on the card). Each goes in as log.txt does, only where it is a
+ * file in the folder of a port whose log.txt went in, its last
+ * LOGPACK_SETUP_TAIL: a port has one or two of them, and at most 11 ports x
+ * 7 x 64 KB more before gzip. */
+#define LOGPACK_SETUP_LOGS \
+	"repack.log", "textures.log", "asset_install.log", "patchlog.txt", \
+	"patchlog_error.txt", "patch_error.txt", "patcherr.txt"
 #define LOGPACK_SETUP_TAIL (64L * 1024)
+
+/* The record a first start and a System Update's keep on the card's boot
+ * partition (plastron's /usr/sbin/setuplog): the memory's type and rate, the
+ * card and its bus, the supplies, and each kernel line as the copy ran. In
+ * the pack masked as the rest, without the empty lines that fill it up to
+ * its size, and one line in about.txt that says it is there, or why it is
+ * not: a pack without it is still a pack. The most of it read is
+ * LOGPACK_SETUP_MAX, twice what setuplog makes it (SIZE). */
+#define LOGPACK_SETUP "zyperos-setup.txt"
+#define LOGPACK_SETUP_MAX ((size_t)512 * 1024)
+typedef struct {
+	char  *text;      /* its text, not masked yet; NULL without one */
+	size_t len;
+	char   say[80];   /* about.txt's word on it */
+} logpack_setup;
+
+/* The record from `boot`, the folder the boot partition is at, "" when it
+ * could not be had. Read apart from the pack, so the partition is let go
+ * before the pack is made (src/device/bootread.h). Then logpack_setup_free. */
+void logpack_setup_read(const char *boot, logpack_setup *out);
+void logpack_setup_free(logpack_setup *s);
 
 /* Pack `logs_dir`'s zyperos.log files and `about` into `out` (a .tar.gz), with
  * everything inside one folder named `folder`, and `syslog` (logread's text,
  * NULL for none) as system.log, through logpack_syslog, when a line of it is
  * kept, System Update's log from `update_dir` (the card's .userdata/<device>/
  * update; NULL for none): its log and log.1 as update.log and update.log.1,
- * and the ports' logs from `ports_dir` (the Ports shelf's folder, NULL or one
- * that is not there for none). The staging happens under /tmp and is removed
+ * the ports' logs from `ports_dir` (the Ports shelf's folder, NULL or one
+ * that is not there for none), and the setup record, `setup` (NULL
+ * on a handheld that keeps none). The staging happens under /tmp and is removed
  * again. False with a reason in `err` when it could not. Any thread, one
  * pack at a time: a second waits for the first (MENU > About > Report a
  * Bug packs on a thread of its own). */
-bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
                    const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en);
 
