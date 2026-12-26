@@ -1,99 +1,103 @@
 {
   "key": "PKMINI",
-  "name": "Pok\u00e9mon mini",
-  "description": "Original startup \u00b7 monochrome LCD",
+  "name": "Pokemon Mini",
+  "description": "The name shows row by row in the panel's one ink, then the mini mark under it",
   "cell": 256,
-  "cols": 8,
-  "rows": 2,
-  "unique": 11,
+  "cols": 7,
+  "rows": 1,
+  "unique": 7,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 7,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    85,
-    82,
-    85,
-    54
+    101,
+    94,
+    55,
+    110
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 563
+      "ms": 300
     },
     {
       "tile": 1,
-      "ms": 94
-    },
-    {
-      "tile": 2,
-      "ms": 93
-    },
-    {
-      "tile": 3,
-      "ms": 94
-    },
-    {
-      "tile": 4,
-      "ms": 94
-    },
-    {
-      "tile": 5,
-      "ms": 1969
-    },
-    {
-      "tile": 5,
-      "ms": 1968
-    },
-    {
-      "tile": 5,
-      "ms": 375
-    },
-    {
-      "tile": 6,
-      "ms": 94
-    },
-    {
-      "tile": 7,
-      "ms": 94
-    },
-    {
-      "tile": 8,
-      "ms": 94
-    },
-    {
-      "tile": 9,
-      "ms": 93
-    },
-    {
-      "tile": 10,
-      "ms": 94
+      "ms": 150
     },
     {
       "tile": 0,
-      "ms": 281
+      "ms": 50
+    },
+    {
+      "tile": 2,
+      "ms": 120
+    },
+    {
+      "tile": 3,
+      "ms": 120
+    },
+    {
+      "tile": 4,
+      "ms": 300
+    },
+    {
+      "tile": 5,
+      "ms": 2000
+    },
+    {
+      "tile": 5,
+      "ms": 1500
+    },
+    {
+      "tile": 6,
+      "ms": 150
+    },
+    {
+      "tile": 5,
+      "ms": 110
+    },
+    {
+      "tile": 0,
+      "ms": 1200
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 4194304,
+  "still_time_ms": 1040,
+  "decoded_atlas_bytes": 1835008,
   "inputs": [
-    "source/PKMINI.png"
+    "pixel/PKMINI/palette.txt",
+    "pixel/PKMINI/case.txt",
+    "pixel/PKMINI/scene.json",
+    "pixel/PKMINI/poses/blank.txt",
+    "pixel/PKMINI/poses/blank+power.txt",
+    "pixel/PKMINI/poses/full.txt",
+    "pixel/PKMINI/poses/full+power.txt",
+    "pixel/PKMINI/poses/r1.txt",
+    "pixel/PKMINI/poses/r2.txt",
+    "pixel/PKMINI/poses/word.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/handhelds.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/PKMINI.png": "422f5430cc6a416fc8ea712fefe7678bf41c60eeefc4c7189a2b6ba95e4d46c5"
+    "pixel/PKMINI/palette.txt": "f2175dc7f7b3941fbd721da5a3f390898f2e4f305186aa4011ecf7fff8d8b5c6",
+    "pixel/PKMINI/case.txt": "e2ad538eefdac9fbdd98b1c1899db604d43e08cef85f2c6a4e95757349c90273",
+    "pixel/PKMINI/scene.json": "29ff8c6fab1ed26870be2aea24829423082a0d2ab8562d5707c66d1843b5e51d",
+    "pixel/PKMINI/poses/blank.txt": "01382d937be15a3b334d2ab287736614cd5f242fec5ab0cb2b536cca3958ab3b",
+    "pixel/PKMINI/poses/blank+power.txt": "5e3e58a724c2e8aa0ce6cb604792a94b4ae8e23c740bf9bb64728b7fe2416fc7",
+    "pixel/PKMINI/poses/full.txt": "ca685ab934762aa32e8dcedaf6a345a0e22a01eeb51023e3e4885286a035029d",
+    "pixel/PKMINI/poses/full+power.txt": "114e53b5cd82e290bfcc33aecd1faa0137998f7e364f171125331c4602a1369f",
+    "pixel/PKMINI/poses/r1.txt": "9ec1b06f53b17f710b81051a05486926b06920b5f7a3a5874d67554c99644898",
+    "pixel/PKMINI/poses/r2.txt": "a97e98a92cdaf686a6c6e821a297e8c1e2783d4a90171e6426665e1df6cbd624",
+    "pixel/PKMINI/poses/word.txt": "a795a39fe7c30a394e6902812e69eced3af382635d2a6ce152abe3fc7009465c"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/handhelds.js": "722a144f4b739ce9a1b150640c84dea288f0bf44adc16ff4e852af45d04541ab"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "PKMINI.png",
   "still": "PKMINI-still.png",
-  "atlas_sha256": "c1e97ede56b302d8b42a717287383906ef4adb5591bff18659efad91a97e7dd5",
-  "still_sha256": "91d54fcece2d03ca7669109a1bc170569af5a91b3e094cdf62b8dca73c1d662e"
+  "atlas_sha256": "b1a823231ab42c695754ea377071993be6f18522fc5ead71d28d7418de0c603a",
+  "still_sha256": "ef460189ef1fe784686e3c5920e6acb80c2f538dc2688625f18021bb35968350"
 }

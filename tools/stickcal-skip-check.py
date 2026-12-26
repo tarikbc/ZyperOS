@@ -206,8 +206,7 @@ def tutorial(binary, desk, tmp, base, both):
             tap(key)
             if then:
                 to(then)
-        tap('menu')
-        tap('x')
+        tour.leave_game(s.sock)
         to('shot')
         # Take a Screenshot, then Lock the Screen: MENU held, and its button
         for key, then in (('l1', 'lock'), ('l2', 'unlock')):

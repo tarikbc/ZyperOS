@@ -1,63 +1,105 @@
 {
   "key": "GG",
-  "name": "Game Gear",
-  "description": "Launch-model display \u00b7 backlight power",
+  "name": "Sega Game Gear",
+  "description": "The tube flickers and lights, brighter than the lens; a game's first word shows; the light goes off",
   "cell": 256,
-  "cols": 2,
+  "cols": 6,
   "rows": 1,
-  "unique": 2,
+  "unique": 6,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 6,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    93,
-    100,
-    70,
-    54
+    96,
+    102,
+    117,
+    49
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 563
+      "ms": 900
     },
     {
       "tile": 1,
-      "ms": 1969
-    },
-    {
-      "tile": 1,
-      "ms": 1968
-    },
-    {
-      "tile": 1,
-      "ms": 657
+      "ms": 80
     },
     {
       "tile": 0,
-      "ms": 843
+      "ms": 70
+    },
+    {
+      "tile": 1,
+      "ms": 90
+    },
+    {
+      "tile": 2,
+      "ms": 460
+    },
+    {
+      "tile": 3,
+      "ms": 1100
+    },
+    {
+      "tile": 4,
+      "ms": 150
+    },
+    {
+      "tile": 3,
+      "ms": 870
+    },
+    {
+      "tile": 5,
+      "ms": 140
+    },
+    {
+      "tile": 3,
+      "ms": 140
+    },
+    {
+      "tile": 2,
+      "ms": 300
+    },
+    {
+      "tile": 0,
+      "ms": 1700
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 1600,
+  "decoded_atlas_bytes": 1572864,
   "inputs": [
-    "source/GG.png"
+    "pixel/GG/palette.txt",
+    "pixel/GG/case.txt",
+    "pixel/GG/scene.json",
+    "pixel/GG/poses/flick.txt",
+    "pixel/GG/poses/glow.txt",
+    "pixel/GG/poses/off.txt",
+    "pixel/GG/poses/sega.txt",
+    "pixel/GG/poses/sega+one.txt",
+    "pixel/GG/poses/sega+start.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/handhelds.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/GG.png": "66e52c5f0ec6a782ea3fbc20115ebc0654967e035549394815488657689ccf2c"
+    "pixel/GG/palette.txt": "ae095bc45756f37c388c7ec3ea20b7a58dc259fabca10051c9fdff78f5d1a6fc",
+    "pixel/GG/case.txt": "1d2e3ec73e157aa777226c1eff95a8a0540cfad435130d26dce8aaa78ed994bf",
+    "pixel/GG/scene.json": "e784afd34200026d7261e741c7c961bb17f0a3c04bfeb9c5d569bc5d1639b9eb",
+    "pixel/GG/poses/flick.txt": "3bdddc95d9b9d8511d97a4052c10ce762c8e17234c84642c239828415f66ea54",
+    "pixel/GG/poses/glow.txt": "f849f08b036701321309977bdd987f0785e98cbb6b4979ecfd07dcc1109c4433",
+    "pixel/GG/poses/off.txt": "f7ae2266d5c7efa3951e7578e2f13b2dbe95ca932fa3bcfad938d9982bdf5520",
+    "pixel/GG/poses/sega.txt": "6a73af02bc506ad7bdf26e5c72a669bf0ae3e85672e295a94d0df4862d931b93",
+    "pixel/GG/poses/sega+one.txt": "a7bc7e492d3f86344ae3c1bcf78444f80807594e6bca88c4310cc1ae7dfde73a",
+    "pixel/GG/poses/sega+start.txt": "f88c57c679d0bbabafab5b1c936c2af3551bf5b73efb9cda8397aee21cd262e6"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/handhelds.js": "722a144f4b739ce9a1b150640c84dea288f0bf44adc16ff4e852af45d04541ab"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "GG.png",
   "still": "GG-still.png",
-  "atlas_sha256": "6b045fc359c0e0adad36d34336b4fd40eda9c656fa0660ddae874f01885fda2e",
-  "still_sha256": "467a43bab3b87e5607df6e2fc43a449c2d8f646db1b9c88d8a8db07556d40b6a"
+  "atlas_sha256": "8f852e46b9496e155187d8fafd781c5ee7702f59c305eb244e1605c2acafe88a",
+  "still_sha256": "b14963dd3e79b1938e70b411714915273123ec9dc1b41e5614fabbfdb47da05e"
 }

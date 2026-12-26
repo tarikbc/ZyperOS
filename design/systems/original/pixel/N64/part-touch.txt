@@ -1,0 +1,82 @@
+# the Game Pak in its pulled place (seated = 28 rows lower)
+# plain plastic between the grooves, grooves of one tone
+rect 126 29 162 51 j
+rect 115 29 125 51 j
+rect 163 30 175 51 j
+col 125 28 51 f
+col 162 28 52 f
+col 111 28 36 k
+col 112 27 47 A
+rect 113 30 115 53 m
+col 175 29 52 h
+col 176 28 53 h
+# grips: three equal ribs a side
+row 37 113 120 e
+row 38 113 120 o
+row 37 168 175 e
+row 38 168 175 m
+row 40 113 120 e
+row 41 113 120 o
+row 40 168 175 e
+row 41 168 175 m
+row 43 113 120 e
+row 44 113 120 o
+row 43 168 175 e
+row 44 168 175 m
+# label: frame, cream strip with the name, the red field with its hill
+row 30 128 160 a
+col 127 31 48 a
+col 160 31 48 a
+row 48 128 160 a
+row 49 128 161 m
+rect 128 31 160 38 r
+rect 128 38 160 48 B
+row 38 156 160 C
+row 39 152 160 C
+row 40 148 160 C
+row 41 143 160 C
+row 42 140 160 C
+row 43 137 160 C
+row 44 134 160 C
+row 45 132 160 C
+row 46 131 160 C
+row 47 130 160 C
+# NINTENDO, letters 3 x 5, the I one cell
+col 130 32 37 a
+col 132 32 37 a
+cell 131 32 a
+col 134 32 37 a
+col 136 32 37 a
+col 138 32 37 a
+cell 137 32 a
+text 140 32 a TE
+col 148 32 37 a
+col 150 32 37 a
+cell 149 32 a
+col 152 32 37 a
+col 154 33 36 a
+cell 153 32 a
+cell 153 36 a
+rect 156 32 159 37 a
+col 157 33 36 r
+text 149 39 r 64 font=4
+# contacts: equal ticks in the mouth
+row 54 126 162 a
+row 55 126 162 c
+cell 128 54 H
+cell 130 54 H
+cell 132 54 H
+cell 134 54 H
+cell 136 54 H
+cell 138 54 H
+cell 140 54 H
+cell 142 54 H
+cell 144 54 H
+cell 146 54 H
+cell 148 54 H
+cell 150 54 H
+cell 152 54 H
+cell 154 54 H
+cell 156 54 H
+cell 158 54 H
+cell 160 54 H

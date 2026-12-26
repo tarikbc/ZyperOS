@@ -1,0 +1,55 @@
+a #15162a
+b #0f2f2e
+c #313344
+d #4a454c
+e #4b455d
+f #716361
+g #6d6479
+h #8f7e7a
+i #8c8090
+j #a592a2
+k #b8a096
+l #b7a4b0
+m #98c29a
+n #d9c3b2
+o #c4d9b5
+p #ead5c2
+q #ebe3df
+r #fce9cf
+s #faf4de
+t #fdf6d2
+A #fce8ca
+B #17713d
+C #ecd1ba
+D #0f4633
+E #296bd5
+F #f6da95
+G #163d88
+H #8cc594
+I #559e6a
+J #5fa2f6
+K #caac8f
+L #9f7a60
+M #f95e2f
+N #11224e
+0 #e6a83c  orange switches of the front board
+O #c3bead  a key that is down
+P #0c2524  a key that is down
+Q #125830  a key that is down
+R #7c5f4b  a key that is down
+S #584d4c  a key that is down
+T #9e8670  a key that is down
+U #dcd7c3  a key that is down
+V #0d3e2d  a key that is down
+W #413d43  a key that is down
+X #a28d84  a key that is down
+Y #b2977e  a key that is down
+Z #2b2d3c  a key that is down
+1 #86ab88  a key that is down
+2 #60586a  a key that is down
+3 #423d52  a key that is down
+4 #acbf9f  a key that is down
+5 #4b8b5d  a key that is down
+6 #ca9435  a key that is down
+7 #d8c083  a key that is down
+8 #0d0d19  a key that is down

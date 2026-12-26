@@ -1,0 +1,5 @@
+# the player presses ON while the screen is dark, and OFF after INSERT GAME (no card in); the POWER square is drawn grey, so no lamp
+cap on 63 111 70 122
+cap off 63 128 70 139
+at off 1 520 on 160
+at text 2 1400 off 160

@@ -1,0 +1,8 @@
+# a flight: the stick is pulled back and held; two shots and a long charge; a bomb; the other view
+nudge half 64 183 82 200 0 1
+nudge pull 64 183 82 200 -1 2
+cap fire 88 169 98 180 color=75
+cap bomb 69 169 79 180 color=95
+cap view 99 166 108 175 color=75
+phrase half 50 pull 460 pull+fire 80 pull 90 pull+fire 80 pull 170 pull+fire 430 pull 110 half 50 rest 210
+phrase bomb 160 rest 130 view 100

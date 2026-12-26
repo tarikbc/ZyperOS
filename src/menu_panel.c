@@ -78,11 +78,11 @@ static void menu_pass_end(void *ctx, const SDL_Rect *panel, mm_pose pose) { pane
  * reads as one that cannot be chosen (the Hotkeys list's Home) */
 #define MENU_DEAD_KEYS_OP 0.5f
 
-/* A row whose value is a scale's (src/ds/scale.h): a note's, a body's and a
- * rule's value is a mark, not text */
+/* A row whose value is a scale's (src/ds/scale.h): a note's, a body's, a
+ * rule's and a gap's value is a mark, not text */
 static bool row_is_scale(menu_row r)
 {
-	return !ROW_IS_NOTE(r) && r.value != MENU_HR_MARK && ds_scale_is(r.value);
+	return !MENU_IS_MARK(r.value) && ds_scale_is(r.value);
 }
 
 /* What a row's value takes at the right of the rows, for the measures:
@@ -1133,6 +1133,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		/* The same bar as the heading's, in the same color and width. If
 		 * one is ever retuned the other follows, which is the point. */
 		if (!rows[i].label) {
+			if (ROW_IS_GAP(rows[i])) continue;
 			SDL_SetRenderDrawColor(a->r, rule.r, rule.g, rule.b, 255);
 			SDL_RenderFillRect(a->r, &(SDL_Rect){ content_x,
 			                                      y + rule_h - DS_RULE,

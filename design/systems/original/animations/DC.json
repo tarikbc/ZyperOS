@@ -1,163 +1,211 @@
 {
   "key": "DC",
   "name": "Sega Dreamcast",
-  "description": "Disc lid opens and closes",
+  "description": "The lid springs up on its back hinge, the disc runs down; the lid is pushed shut",
   "cell": 256,
   "cols": 8,
-  "rows": 4,
-  "unique": 26,
+  "rows": 3,
+  "unique": 23,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 23,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    87,
-    4,
-    123,
-    130
+    50,
+    14,
+    146,
+    195
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 640
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 150
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 130
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 70
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 90
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 100
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 120
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 170
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 1900
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 120
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 90
     },
     {
       "tile": 15,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 16,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 17,
-      "ms": 94
+      "ms": 60
+    },
+    {
+      "tile": 2,
+      "ms": 150
     },
     {
       "tile": 18,
-      "ms": 93
+      "ms": 110
     },
     {
       "tile": 19,
-      "ms": 94
+      "ms": 200
     },
     {
       "tile": 20,
-      "ms": 94
+      "ms": 240
+    },
+    {
+      "tile": 19,
+      "ms": 90
     },
     {
       "tile": 21,
-      "ms": 94
+      "ms": 110
+    },
+    {
+      "tile": 19,
+      "ms": 80
+    },
+    {
+      "tile": 21,
+      "ms": 110
+    },
+    {
+      "tile": 19,
+      "ms": 140
     },
     {
       "tile": 22,
-      "ms": 93
+      "ms": 220
     },
     {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "tile": 19,
+      "ms": 160
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 310
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 8388608,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 6291456,
   "inputs": [
-    "source/DC.png",
-    "source/SATURN-bay.png",
-    "source/DC-bay.png",
-    "source/NEOCD-bay.png",
-    "source/SEGACD-tray.png",
-    "source/NES-cartridge.png"
+    "pixel/DC/palette.txt",
+    "pixel/DC/case.txt",
+    "pixel/DC/scene.json",
+    "pixel/DC/poses/back+.txt",
+    "pixel/DC/poses/closed.txt",
+    "pixel/DC/poses/down1+.txt",
+    "pixel/DC/poses/down2+.txt",
+    "pixel/DC/poses/down3+.txt",
+    "pixel/DC/poses/down4+.txt",
+    "pixel/DC/poses/down5+.txt",
+    "pixel/DC/poses/first-open.txt",
+    "pixel/DC/poses/off.txt",
+    "pixel/DC/poses/on.txt",
+    "pixel/DC/poses/on-a.txt",
+    "pixel/DC/poses/on-b.txt",
+    "pixel/DC/poses/on-c.txt",
+    "pixel/DC/poses/open+.txt",
+    "pixel/DC/poses/open-a+.txt",
+    "pixel/DC/poses/open-b+.txt",
+    "pixel/DC/poses/over+.txt",
+    "pixel/DC/poses/pk.txt",
+    "pixel/DC/poses/pk2.txt",
+    "pixel/DC/poses/pop+.txt",
+    "pixel/DC/poses/up1+.txt",
+    "pixel/DC/poses/up2+.txt",
+    "pixel/DC/poses/up3+.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/consoles.js",
-    "groups/console-lids.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/DC.png": "3d85f18d39d73a60211332e164b925c40ca7ae805cc397f3a25313c66e6eb65c",
-    "source/SATURN-bay.png": "2a6465b81ae1730012707cca1dc3b4e3e308a9120908f5f050021396442de94a",
-    "source/DC-bay.png": "a9562b6ffff2652fd9fda44da80ce6fd69b8b6ef546ab6f9b457beb5483526e1",
-    "source/NEOCD-bay.png": "b2942cdb6b006a4dad87a167537c8cd9b2d06dc9eb979ed25acd75886ca84411",
-    "source/SEGACD-tray.png": "7fba4659a2c7388d8928e42564eaeeafe2ef7418b0760578f2b204b0472dee11",
-    "source/NES-cartridge.png": "e33bd3fccf2c111fc4ed121f7e689dbb3f5b476d82bbd92977bef3abeb7bf6a5"
+    "pixel/DC/palette.txt": "31e90daee24691a53882d80ac286d3866329453a64ccb88c84a37316f7477f21",
+    "pixel/DC/case.txt": "be9670044fbc1a174a7b0662debad62bb58d5f4b59b2523e5d40042ade69e8aa",
+    "pixel/DC/scene.json": "eb2112bc75ff1bdfb5bc06b983484b2ea621d74f5ac642df353876df5baa0ead",
+    "pixel/DC/poses/back+.txt": "773709535fa4455a5061c27717e23712bc5bf7f90d0db43d234fcb2cbaddba11",
+    "pixel/DC/poses/closed.txt": "693af7e1ed8e9e1564664e647ee1f129058709115f1cad1b0dab3b10cb7d2977",
+    "pixel/DC/poses/down1+.txt": "c777c1d0e5ca346b438e60e1601ef26e6882ed4dd711834d4421aa3ba38904bb",
+    "pixel/DC/poses/down2+.txt": "f118e5f1950cf0a8fe7f42c6580eb4ac91aecf9e32e6b770d11cf4161485c6d3",
+    "pixel/DC/poses/down3+.txt": "8e99c20aa9ffc76708cad9b4ae387decdb0e703ab528e6ebc0378ce4d4645263",
+    "pixel/DC/poses/down4+.txt": "42d6761f28480e058516bbec6acd4fb845018457d573ad66bd9d65c9aaaf777f",
+    "pixel/DC/poses/down5+.txt": "672cec7fa3946de6ac6f51ac69bee262a58aa31771e8edb9139026aa4fc791f7",
+    "pixel/DC/poses/first-open.txt": "f2c35d6a37d10bb399853ca26cf974fa338e9a3a33baa68a2f52ff55ead15c6a",
+    "pixel/DC/poses/off.txt": "1f3429444a9220e57e167f62761bdd0ae3d876f98b0534b9baf655a13f3b2909",
+    "pixel/DC/poses/on.txt": "55465d46273c8c4d74a208b7cb0714e53e8b67cdc4ed0d3e5bd2a1b139d61a82",
+    "pixel/DC/poses/on-a.txt": "3f03a70224f663f2a8e0102608ed468409c9d5402d63bf9cf339d79eb86b114b",
+    "pixel/DC/poses/on-b.txt": "2a0ed92c808b6ab70bd560e85ab7f429dd08a2e00ead3469c4ff7d23db73ce7b",
+    "pixel/DC/poses/on-c.txt": "7e08b5a56c86304f3f0434c2970f3926cd1f02aa7d10786032b4556ee1189c0d",
+    "pixel/DC/poses/open+.txt": "b17069f4cbdc8820f4699c04928338926f7c60784ea7890f98e7303ccdd71887",
+    "pixel/DC/poses/open-a+.txt": "a5c396a68aacf8440ba9c8d01655e919bbb9a56ec04de67b8d53f64336e9d206",
+    "pixel/DC/poses/open-b+.txt": "7522512eb6b6031727af91c3f1af9857521b117280980aa2ff04efc015ef6b39",
+    "pixel/DC/poses/over+.txt": "cc01450796f2b130554a77bdf6dc4c74f5988c58b5e9fb78f078bcd7c4cbb6c7",
+    "pixel/DC/poses/pk.txt": "64b87e21bfd56fce199e2dc41d65b4db470d54750b5b1fe723b86496a82f0678",
+    "pixel/DC/poses/pk2.txt": "7d8b1cc47baff533f0e25485dfa6228bf014906bb35c0e94c400b567627ed602",
+    "pixel/DC/poses/pop+.txt": "bb21da8b8711e0dc3745609d4efb82c62e47ca2439213649c1661067d444ac99",
+    "pixel/DC/poses/up1+.txt": "370569863ab4f2ebe6a2cd8f75912b4944ffcf1e1e24c3ad10e93c7c54ba5f48",
+    "pixel/DC/poses/up2+.txt": "fc07f83d32426465a61b6f45868cceb854811e9bf169702bfcd1c0e7e7b6c24e",
+    "pixel/DC/poses/up3+.txt": "f077acdbce438e5882d800f4eeab00a0351c9f4905ece98a51e99eaefcff73a8"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/consoles.js": "a103191b346682f962f9fb7031856ce9ba78f60ae750ad6e13d517fd813c4a4c",
-    "groups/console-lids.js": "9e61b415cb76dd0086560189e4f777c6115165d1a62a34331277cf211e8727d9"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "DC.png",
   "still": "DC-still.png",
-  "atlas_sha256": "878b39022f4f9216f2ff029d42332833898fded268e200ae77564a56957229d2",
-  "still_sha256": "c6496fca9c62d7c9defe79f1d207317b9c6b62ce63a95e8d2c39b06bfe1db4db"
+  "atlas_sha256": "1f1c6ecd813d6ee7f2e3f411f2fde99734073c3e84196cc33d2ed0314a555b81",
+  "still_sha256": "6532441eacec0d6bb621c9987a6ff377da06b341c72272239a8f7cfc01459592"
 }

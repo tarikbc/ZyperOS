@@ -1,0 +1,93 @@
+{
+  "key": "APPS",
+  "name": "Apps",
+  "description": "Four keys: the arrow drops and presses its key, the key springs back, and the other three go down in turn",
+  "cell": 256,
+  "cols": 8,
+  "rows": 1,
+  "unique": 8,
+  "duration_ms": 1890,
+  "kind": "system",
+  "static": false,
+  "expected_poses": 8,
+  "pixel": true,
+  "grid": 256,
+  "motion_bounds": [
+    40,
+    42,
+    176,
+    178
+  ],
+  "frames": [
+    {
+      "tile": 0,
+      "ms": 1300
+    },
+    {
+      "tile": 1,
+      "ms": 110
+    },
+    {
+      "tile": 2,
+      "ms": 90
+    },
+    {
+      "tile": 3,
+      "ms": 70
+    },
+    {
+      "tile": 4,
+      "ms": 80
+    },
+    {
+      "tile": 5,
+      "ms": 80
+    },
+    {
+      "tile": 6,
+      "ms": 80
+    },
+    {
+      "tile": 7,
+      "ms": 80
+    }
+  ],
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 2097152,
+  "inputs": [
+    "pixel/APPS/palette.txt",
+    "pixel/APPS/case.txt",
+    "pixel/APPS/scene.json",
+    "pixel/APPS/poses/back.txt",
+    "pixel/APPS/poses/disc.txt",
+    "pixel/APPS/poses/hit.txt",
+    "pixel/APPS/poses/list.txt",
+    "pixel/APPS/poses/over.txt",
+    "pixel/APPS/poses/plus.txt",
+    "pixel/APPS/poses/rest.txt",
+    "pixel/APPS/poses/up.txt"
+  ],
+  "renderers": [
+    "../../tools/systemart-pixel.py"
+  ],
+  "input_sha256": {
+    "pixel/APPS/palette.txt": "251fcbbe7499a8558dcf9275909ba3a9d8f670aad0838c8cf1445b2b506ee260",
+    "pixel/APPS/case.txt": "3b421a6812b221c581f69eca509b9b7174dd91cd00d7aea6174cbd28e6336b81",
+    "pixel/APPS/scene.json": "3cb7e49f800c3d7ef203c0ac1997e97009f0f23aed29c180d60f62c519b5a7cd",
+    "pixel/APPS/poses/back.txt": "8e0f7ed3096ed6002ae3871268828e45a84380888a9a724e47e7c597024edb36",
+    "pixel/APPS/poses/disc.txt": "5bf16fbfbd539d4ed81f923c10b12e92c3f4e0ff2a458e2b0e93a91e3fa60bdc",
+    "pixel/APPS/poses/hit.txt": "f867567ee1c73a0039bd29e5129cce7f2ec67ea310b50c725c899d8104e25ba9",
+    "pixel/APPS/poses/list.txt": "5cf4328b0850a4d1dda002bd10008f601ee2b6aac7ee5fc92a617751e7c8a6c5",
+    "pixel/APPS/poses/over.txt": "1203fff1b9c40f000bd98bb704645bc781d77beeee7381b33afb87f18640adb1",
+    "pixel/APPS/poses/plus.txt": "1f3cc3aeda436b5c9fa9c8011e85a517c2af09cc731ff44d2e5dd6a2fb341934",
+    "pixel/APPS/poses/rest.txt": "42e087ee92f0e8dad5dc368b6d7e6f5fded230c1cf327805dfa6dc18dd62c467",
+    "pixel/APPS/poses/up.txt": "44a5c911426ff1c2e250f71bd92a480ed9243445897b3173ec69528be421ec49"
+  },
+  "renderer_sha256": {
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
+  },
+  "atlas": "APPS.png",
+  "still": "APPS-still.png",
+  "atlas_sha256": "abe298f5394572b3a4c67238dd6f33719fa31f0347c691703d0704ac620d1ef7",
+  "still_sha256": "59f294f038535bdf321ff5098bcf3fa3a2a102cc2a2e961374a99a55ffd4ec69"
+}
