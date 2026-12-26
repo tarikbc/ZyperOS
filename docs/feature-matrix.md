@@ -1084,7 +1084,7 @@ What a unit's kernel saw, to the gigabyte: its `memory` line in `config/handheld
 - TrimUI Smart Pro S: its kernel saw 990 MB: a unit said it (Board item 325)
 - R36S Plus, Powkiddy RGB20S: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
 - R36H: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
-- TrimUI Brick Pro: it has 1024 MB: its page says it (`docs/devices/brickpro.md`)
+- TrimUI Brick Pro: it has 1024 MB: from our own page of it, not read from a unit (`docs/devices/brickpro.md`)
 - R36H Pro Max: no line of `config/handheld-facts` says how much memory its kernel sees: no log pack of one was read for it
 
 </details>

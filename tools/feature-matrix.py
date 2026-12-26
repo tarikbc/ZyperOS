@@ -1331,7 +1331,7 @@ def unit_said(h, fact, own=False):
     facts = measured()[0]
     if (h.id, fact) in facts:
         value, at = facts[(h.id, fact)]
-        return value, f"{'its page says it' if at.startswith('docs/') else 'a unit said it'} ({log_of(at)})"
+        return value, f"{'from our own page of it, not read from a unit' if at.startswith('docs/') else 'a unit said it'} ({log_of(at)})"
     if not own and h.carried and (h.image_id, fact) in facts:
         value, at = facts[(h.image_id, fact)]
         other = h.profiles.get(h.image_id)
