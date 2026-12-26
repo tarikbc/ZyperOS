@@ -1659,17 +1659,21 @@ def i18n_passes():
     root, env0, argv0, check0 = s.ROOT, dict(os.environ), sys.argv, s.check
     signals = {n: signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGHUP)}
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-checkrun-passes-'))
+    # The played tree's files, each name written with spaces: tools/checkdeps.py reads this file for the paths it
+    # names, and would take a played source or the played launcher for an input of check-checkrun itself
+    def at(name):
+        return name.replace(' ', '/')
     try:
         tree = tmp / 'tree'
-        files = {'res/strings/en.txt': 'a string\n', 'design/fonts/one.ttf': 'a font\n', 'tools/fixtures/game.rom': 'a fixture\n',
-                 'tools/i18n-shots.py': 'the tool\n', 'tools/readme-shots.py': 'the cards\n', 'tools/i18n.py': 'the strings\n',
-                 'tools/i18n-unshot.txt': 'none\n', 'config/systems.cfg': 'systems\n', 'design/brand/mark.png': 'a mark\n',
-                 'design/illustrations/one.png': 'one\n', 'design/systems/gb.png': 'gb\n', 'src/main.c': 'int main;\n',
-                 'docs/a.md': 'a document\n'}
+        files = {at('res strings en.txt'): 'a string\n', at('design fonts one.ttf'): 'a font\n', at('tools fixtures game.rom'): 'a fixture\n',
+                 at('tools i18n-shots.py'): 'the tool\n', at('tools readme-shots.py'): 'the cards\n', at('tools i18n.py'): 'the strings\n',
+                 at('tools i18n-unshot.txt'): 'none\n', at('config systems.cfg'): 'systems\n', at('design brand mark.png'): 'a mark\n',
+                 at('design illustrations one.png'): 'one\n', at('design systems gb.png'): 'gb\n', at('src main.c'): 'int main;\n',
+                 at('docs a.md'): 'a document\n'}
         for name, text in files.items():
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
             (tree / name).write_text(text)
-        binary = tree / 'build-native' / 'zyperos'
+        binary = tree / at('build-native zyperos')
         binary.parent.mkdir()
         binary.write_text('the launcher of int main;\n')
         (tree / '.gitignore').write_text('build-native/\n')
@@ -1700,24 +1704,24 @@ def i18n_passes():
             os.environ.update(SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software')
             check(bool(key) and key != first, f'i18n, passes: {what} changed, another key')
 
-        changed('a font', tree / 'design/fonts/one.ttf', 'another font\n')
-        changed('a string', tree / 'res/strings/en.txt', 'a longer string\n')
-        changed('a fixture', tree / 'tools/fixtures/game.rom', 'another fixture\n')
-        changed('the tool', tree / 'tools/i18n-shots.py', 'the tool, changed\n')
-        changed('the cards\' tool', tree / 'tools/readme-shots.py', 'the cards, changed\n')
-        changed('the list of strings no shot draws', tree / 'tools/i18n-unshot.txt', 'one\n')
-        changed('the systems', tree / 'config/systems.cfg', 'systems, one more\n')
-        changed('a picture of the design', tree / 'design/systems/gb.png', 'gb, drawn again\n')
+        changed('a font', tree / at('design fonts one.ttf'), 'another font\n')
+        changed('a string', tree / at('res strings en.txt'), 'a longer string\n')
+        changed('a fixture', tree / at('tools fixtures game.rom'), 'another fixture\n')
+        changed('the tool', tree / at('tools i18n-shots.py'), 'the tool, changed\n')
+        changed('the cards\' tool', tree / at('tools readme-shots.py'), 'the cards, changed\n')
+        changed('the list of strings no shot draws', tree / at('tools i18n-unshot.txt'), 'one\n')
+        changed('the systems', tree / at('config systems.cfg'), 'systems, one more\n')
+        changed('a picture of the design', tree / at('design systems gb.png'), 'gb, drawn again\n')
         changed('SDL', tmp / 'sdl', '2.32.0\n2.8.2\n2.22.0\n')
         changed('the driver the pictures are drawn with', None, env={'SDL_RENDER_DRIVER': 'opengl'})
         changed('an argument (the part)', None, args=['--part', '2/6', '--jobs', '6'])
         changed('an argument (a language)', None, args=argv + ['--lang', 'de'])
         changed('a source file, so the launcher built from it', binary, 'the launcher of int main; int more;\n')
-        (tree / 'res/strings/new.txt').write_text('a new file\n')
+        (tree / at('res strings new.txt')).write_text('a new file\n')
         key = s.verdict_key(binary, argv)
-        (tree / 'res/strings/new.txt').unlink()
+        (tree / at('res strings new.txt')).unlink()
         check(key != first, 'i18n, passes: a new file among the inputs, not committed, another key')
-        (tree / 'docs/a.md').write_text('a document, changed\n')
+        (tree / at('docs a.md')).write_text('a document, changed\n')
         check(s.verdict_key(binary, argv) == first, 'i18n, passes: a document changed, the same key')
 
         # main(), the run itself a stand-in that says what a part says
@@ -1759,10 +1763,10 @@ def i18n_passes():
         check((rc, n) == (0, 1) and "a release's gate draws every picture" in said and 'passed before' not in said,
               'i18n, passes: a release\'s gate draws anyway')
         check(kept[0].stat().st_mtime_ns == stamp and len(list(passes.glob('*'))) == 1, 'i18n, passes: and writes none')
-        (tree / 'res/strings/en.txt').write_text('a longer string\n')
+        (tree / at('res strings en.txt')).write_text('a longer string\n')
         rc, n, said = main(**{s.PASSES: str(passes)})
         check((rc, n) == (0, 1) and len(list(passes.glob('*.json'))) == 2, 'i18n, passes: a string changed, drawn again')
-        (tree / 'res/strings/en.txt').write_text('a string\n')
+        (tree / at('res strings en.txt')).write_text('a string\n')
         whole = json.loads(kept[0].read_text())
         for what, change in (('not green', {'green': False}), ('green said in a word', {'green': 'true'}),
                              ('another key\'s', {'key': 'f' * 64}), ('with a word changed', {'words': whole['words'] + 'ok\n'}),
