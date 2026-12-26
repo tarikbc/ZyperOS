@@ -46,13 +46,24 @@ def store(card):
     atomic(card, json.dumps(records, sort_keys=True).encode())
 
 
-def restore(card):
+def saved(card):
     records = json.loads(card.read_bytes()) if card.exists() else {}
     decoded = {}
     for key, content in records.items():
         if not ENTRY.fullmatch(key):
             raise ValueError("invalid Bluetooth state path")
         decoded[key] = base64.b64decode(content, validate=True)
+    return decoded
+
+
+def restore(card):
+    try:
+        decoded = saved(card)
+    except (ValueError, TypeError, AttributeError) as error:
+        # Damaged, it would keep Bluetooth off at every start. Set it aside.
+        print(f"bluetooth: pairings not read ({error}), kept as {card.name}.bad", file=sys.stderr)
+        card.replace(card.with_suffix(".json.bad"))
+        decoded = {}
     # A new session can follow a Flash Drive export. Never merge a previous
     # card's state into the current one.
     import shutil

@@ -40,13 +40,18 @@ def check_bonds(root):
     for invalid in ({"../info": "YQ=="}, {f"{second.name}/{peer}/info": "!"}):
         card.write_text(json.dumps(invalid))
         try:
-            restore(card)
+            service["saved"](card)
         except ValueError:
             pass
         else:
             raise AssertionError("invalid pairing data accepted")
         assert (second / peer / "info").is_file() and not (root / "info").exists()
-    card.unlink()
+    # Damaged in any way, it is set aside and Bluetooth starts without pairings
+    for damaged in (json.dumps(invalid), "{", "[]", '{"a": 1}', "\xff"):
+        card.write_text(damaged, encoding="latin-1")
+        restore(card)
+        assert not card.exists() and not list(bonds.iterdir())
+        assert (root / "bluetooth.json.bad").read_text(encoding="latin-1") == damaged
     restore(card)
     assert not list(bonds.iterdir())
     print("ok: separate USB controller bonds, forget, cache exclusion, invalid and replaced card")
