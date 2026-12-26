@@ -217,7 +217,7 @@ From 1.1.2, ZyperOS runs on the TrimUI Smart Pro S (TG5050): the Smart Pro's bod
 - **Wi-Fi and Bluetooth** on its own chip: Wi-Fi File Transfer, box art and System Update, NES Player 2 and the [Link Cable](#link-cable) over Wi-Fi, and Bluetooth headsets and pads.
 - **Also:** [PortMaster's ports](#portmaster), and [Screen Colors and Night Mode](#screen-colors-and-night-mode).
 - **The USB cable.** A computer's cable opens USB File Transfer, also when the cable goes in after the page is open, and a charger only charges, whether its cable goes in before or after. Developer Mode's SSH works on the cable.
-- **Not on it yet:** the Link Cable over a USB cable, Flash Drive, and its USB-C port as a USB host: the port is always the computer's, so there is no phone's USB tethering, and nothing plugged into it gets power.
+- **Not on it yet:** the Link Cable over a USB cable, Flash Drive, the [Charge Limit](#battery-care), and its USB-C port as a USB host: the port is always the computer's, so there is no phone's USB tethering, and nothing plugged into it gets power.
 
 Its folder on the card is `.userdata/smartpros`. I don't have a Smart Pro S myself: a player on [the ZyperOS Discord](https://discord.gg/Ust8sE22Tm) tested every step for me. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/smartpros/logs`). [Its notes for developers](devices/smartpros.md) have what is known about its hardware.
 
@@ -230,7 +230,7 @@ Its folder on the card is `.userdata/smartpros`. I don't have a Smart Pro S myse
 
 From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two sticks and the Pixel 2's chip, the RK3326. It has no storage of its own: it starts from the card in its slot, so the card it came with stays as it is, and putting that card back brings its own system back.
 
-- **Install it with ZyperOS Installer.** Pick **R36S**, then, on the **Board** step, the name printed on its board under the back cover (R36S-V12, V21, V22, V30 and their kin), or **Not sure**. The same step lists the boards of the R36H and the R46H, the R36S's board in landscape cases of their own ([the R36H](devices/r36s.md#the-r36h), [the R46H](devices/r36s.md#the-r46h)). Boards differ, and with them the screen: the board sets it. It needs no closed files. Put the card in the slot marked **TF1-OS**. A second card with games can go in **TF2-GAME**: put it in with the handheld off (the two slots share their power, and a card going in while it runs makes the system card start over), and its games join the library ([Storage](#storage)). Clone boards sold as the R36S have rows of their own, under the step's **Clone boards** ([the clones](devices/r36s.md#clones)), and the R36S Plus, its square 720x720 screen laid out for it, is **R36S Plus-V20**, with the common boards ([the R36S Plus](devices/r36s.md#the-r36s-plus)). The [R36S post](https://zyperos.com/blog/install-custom-firmware-r36s/) has the steps.
+- **Install it with ZyperOS Installer.** Pick **R36S**, then, on the **Board** step, the name printed on its board under the back cover (R36S-V12, V21, V22, V30 and their kin), or **Not sure**. The same step lists the boards of the R36H and the R46H, the R36S's board in landscape cases of their own ([the R36H](devices/r36s.md#the-r36h), [the R46H](devices/r36s.md#the-r46h)). On the R46H, 1.1.2 starts and the screen stays dark: [its page](https://zyperos.com/handhelds/r46h/) says what is known. Boards differ, and with them the screen: the board sets it. It needs no closed files. Put the card in the slot marked **TF1-OS**. A second card with games can go in **TF2-GAME**: put it in with the handheld off (the two slots share their power, and a card going in while it runs makes the system card start over), and its games join the library ([Storage](#storage)). Clone boards sold as the R36S have rows of their own, under the step's **Clone boards** ([the clones](devices/r36s.md#clones)), and the R36S Plus, its square 720x720 screen laid out for it, is **R36S Plus-V20**, with the common boards ([the R36S Plus](devices/r36s.md#the-r36s-plus)). The [R36S post](https://zyperos.com/blog/install-custom-firmware-r36s/) has the steps.
 - **Its keys and sticks.** FN is ZyperOS's **MENU**, and FN with VOL+ or VOL- sets the brightness. Both sticks reach your games, with L3 and R3, and the left one moves through the menus. [Sticks](#controls-and-menus) measures each stick so a full push reaches the end both ways, and Left Stick as D-pad is on, as on the Smart Pro.
 - **Sound and charging.** Headphones play, but the R36S cannot tell when they are in, so no headphone mark shows. The speaker's volume stops before it distorts, with a boost above the top. It charges from its DC port, not its OTG port: the top bar shows it, and POWER or Auto Off with a charger in shows the charging screen. Once the battery has been full for about ten minutes, that screen, dark by then, turns the R36S off, so it does not stay warm on the charger; POWER starts it. Left on its home with a charger in, it does the same once Auto Off has turned the screen off and nothing runs in the background.
 - **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the line `zy_board=r36xx` in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it: ZyperOS Installer's **R36XX-V21** row writes it. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2), with Wi-Fi File Transfer while it is on a network.
@@ -291,8 +291,8 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 - **Install it with ZyperOS Installer.** Pick **Anbernic RG35XX SP**, then, on the **Panel** step, its screen panel: **Plus panel**, the card's own default and the panel most units have, or **V2 panel**. If the screen stays black, install again and pick the other one; **Update card** keeps the panel the card has. It needs no closed files. Put the card in **TF1/INT**.
 - **Its screen, keys and speaker.** Its 640x480 screen on either panel, its keys as printed (the d-pad, A, B, X, Y, L1, L2, R1, R2, SELECT, START and **MENU**), and its speaker. It has no sticks and no brightness keys: **MENU** with **VOL+** or **VOL-** sets the brightness, as on the Pixel 2. The tutorial and the Controls tab draw it open flat.
 - **Wi-Fi is built in,** for Wi-Fi File Transfer, box art and System Update, with no adapter.
-- **The USB-C port** follows what goes in: a computer's cable opens USB File Transfer, and a charger only charges.
-- **Not on it yet:** PortMaster's ports, NES Player 2 on a phone, the Link Cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
+- **The USB-C port** charges it. File Transfer over the cable does not work in 1.1.2 ([Board 257](https://zyperos.com/board/257)): use Wi-Fi File Transfer.
+- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, NES Player 2 on a phone, the Link Cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
 
@@ -385,7 +385,7 @@ J2ME games are the `.jar` files of the Java phones. They run on FreeJ2ME-Plus, w
 
 <img align="right" width="320" src="../res/readme/openbor.png" alt="The in-game menu over a paused OpenBOR game: the Game tab, with Continue and Quit">
 
-OpenBOR games are modules, one `.pak` file each, run by OpenBOR itself rather than a libretro core. A module that came as a folder has to be packed into a `.pak` first. On the Pixel 2, the TrimUI Brick, the TrimUI Smart Pro and the R36S. Its buttons, and the in-game menu over it, are under [Controls and menus](#controls-and-menus).
+OpenBOR games are modules, one `.pak` file each, run by OpenBOR itself rather than a libretro core. A module that came as a folder has to be packed into a `.pak` first. On every handheld but the Anbernic RG35XX SP. Its buttons, and the in-game menu over it, are under [Controls and menus](#controls-and-menus).
 
 <br clear="right">
 
@@ -399,7 +399,7 @@ The Saturn pad has six face buttons, A, B and C in a row with X, Y and Z over th
 
 PICO-8 carts are `.p8` files or `.p8.png` images. Copy them into `Roms/PICO-8`. They run on FAKE-08, an open reimplementation, so you don't need Lexaloffle's PICO-8.
 
-**Your own PICO-8.** On the GKD Pixel 2, ZyperOS can also run the PICO-8 you bought from Lexaloffle. It plays every cart as PICO-8 does, and it adds **Splore**, PICO-8's online cart browser. ZyperOS never comes with PICO-8 and never downloads it: it is Lexaloffle's to sell, and you add your own copy. Every PICO-8 purchase includes the **PICO-8 for Raspberry Pi** download, `pico-8_<version>_raspi.zip` (0.2.7 is the newest). Only that zip has `pico8_64`, the build the handheld runs.
+**Your own PICO-8.** On every handheld but the Anbernic RG35XX SP, ZyperOS can also run the PICO-8 you bought from Lexaloffle. It plays every cart as PICO-8 does, and it adds **Splore**, PICO-8's online cart browser. ZyperOS never comes with PICO-8 and never downloads it: it is Lexaloffle's to sell, and you add your own copy. Every PICO-8 purchase includes the **PICO-8 for Raspberry Pi** download, `pico-8_<version>_raspi.zip` (0.2.7 is the newest). Only that zip has `pico8_64`, the build the handheld runs.
 
 There are two ways to add it:
 
@@ -822,7 +822,7 @@ than any one console:
 | **Audio Channels** | `Auto`, `Stereo`, `Mono`, `Mono left` or `Mono right` - see **Audio** below. `Auto` on a new device and after an upgrade |
 | **Equalizer** | the preset of the output in use, `Off` on a new card; **A** opens its page: the speaker's or the headphones' preset and five bands - see [Equalizer](#equalizer) |
 | **Rumble** | `Off`, `Low`, `Medium` or `Full` for every game, each step felt as you choose it - see [Rumble](#rumble). `Full` on a new card |
-| **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro and the Smart Pro) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
+| **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Date & Time** | the clock and the time zone, set with left and right - see below |
 | **Clock** | `12-hour` or `24-hour`, for the clock on the shelf and here. `12-hour` on a new device |
 | **Power Button** | **A** opens its page. **Turn On** is how long POWER is held to start the handheld: `Press`, the shortest and what a new card has, or `Hold 0.5 s`, and `Hold 1 s` or `Hold 2 s` too on the TrimUI handhelds and the RG35XX SP, whose power chip has them. The handheld's power chip keeps the time, so it holds while the handheld is off; a battery run flat puts the chip's own back for one start. **Turn Off** is `Press`, what a new card has, or `Hold`, POWER held for a second - see [POWER](#controls-and-menus) |
@@ -1674,7 +1674,7 @@ ZyperOS has two themes, Beard in light and Salt & Pepper in dark. **MENU > Displ
 
 ## Screen Colors and Night Mode
 
-On every handheld ZyperOS runs on: the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro and the R36S.
+On every handheld but the Anbernic RG35XX SP, whose kernel cannot set the screen's colors yet.
 
 ### Screen Colors
 
@@ -1786,8 +1786,17 @@ download over it as over Wi-Fi. The one thing held back, since the phone may
 be on mobile data, is System Update's download: one cut short waits for **A**
 rather than starting again by itself. A phone's or a handheld's Wi-Fi
 hotspot, joined with a USB Wi-Fi adapter, is Wi-Fi like any other and holds
-nothing back. An iPhone shares its network over USB only with a
-computer it trusts, which the handheld cannot be, so use Wi-Fi File Transfer
+nothing back.
+
+With Wi-Fi joined as well, the phone goes first: you plugged it in for its
+internet. **USB File Transfer** in MENU then says **Online**, and the Wi-Fi
+page **Online through your phone**, as this may be mobile data. A download
+that began on Wi-Fi ends on Wi-Fi, and Wi-Fi takes over when the phone goes.
+If the phone and your Wi-Fi use the same addresses (both `192.168.1.x`, for
+example), the handheld cannot tell their devices apart: Sync may then not
+reach your other device until you unplug the phone.
+
+An iPhone shares its network over USB only with a computer it trusts, which the handheld cannot be, so use Wi-Fi File Transfer
 with an iPhone. Some Android devices have no USB tethering at all (the AYN
 Thor, an Android gaming handheld, offers it neither in Settings nor in its
 USB notification): with one of those, use Wi-Fi File Transfer too, or
@@ -1967,7 +1976,7 @@ Only):
 |---|---|
 | **Charge Only** | nothing more; B, or no answer, means the same |
 | **Web Portal** | opens USB File Transfer, the page in the computer's browser, with the link to the computer for as long as that screen is open |
-| **Flash Drive** | the card's ZYPEROS drive becomes a USB drive the computer opens like any other, with no driver (Windows 10 too). It is ZYPEROS alone (games, music, saves), not the whole card: the computer sees "ZyperOS Games partition", and ZyperOS Installer lists it and never writes a system there: to install or erase, put the card in a card reader. It can put an update on it for [System Update](#system-update) to install, though: **Update over Flash Drive**, as the screen says under the eject line. ZyperOS steps aside: the screen says "Connected as a flash drive", with two tiles under it, Download (to the card) and Upload (from the card): each says, once a second, how fast it moves that way (its mark lit while it moves) and how much moved since the start (the handheld sees blocks, not files, so there is no time left). "Eject it on the computer to finish." When you eject it on the computer, or pull the cable, the card comes back (checked first if the computer left it unfinished) and ZyperOS starts again where it was. POWER meanwhile stops it and turns the handheld off safely, and B ejects it from the handheld (both hints at the foot); if the computer wrote to the card in the last few seconds, B asks first, since it may still be copying. Ejecting on the computer is still the best way. MENU and a volume key change the brightness there too, with the level on the side lights as on the shelf. If something still uses the card, nothing is shared and ZyperOS comes back. With a second card in ([Storage](#storage)), the computer gets both cards, as two drives, and the screen says so: "The computer sees two drives: ZYPEROS and the second card." (or the card's own name) |
+| **Flash Drive** | the card's ZYPEROS drive becomes a USB drive the computer opens like any other, with no driver (Windows 10 too). Not on the Smart Pro S and the RG35XX SP yet. It is ZYPEROS alone (games, music, saves), not the whole card: the computer sees "ZyperOS Games partition", and ZyperOS Installer lists it and never writes a system there: to install or erase, put the card in a card reader. It can put an update on it for [System Update](#system-update) to install, though: **Update over Flash Drive**, as the screen says under the eject line. ZyperOS steps aside: the screen says "Connected as a flash drive", with two tiles under it, Download (to the card) and Upload (from the card): each says, once a second, how fast it moves that way (its mark lit while it moves) and how much moved since the start (the handheld sees blocks, not files, so there is no time left). "Eject it on the computer to finish." When you eject it on the computer, or pull the cable, the card comes back (checked first if the computer left it unfinished) and ZyperOS starts again where it was. POWER meanwhile stops it and turns the handheld off safely, and B ejects it from the handheld (both hints at the foot); if the computer wrote to the card in the last few seconds, B asks first, since it may still be copying. Ejecting on the computer is still the best way. MENU and a volume key change the brightness there too, with the level on the side lights as on the shelf. If something still uses the card, nothing is shared and ZyperOS comes back. With a second card in ([Storage](#storage)), the computer gets both cards, as two drives, and the screen says so: "The computer sees two drives: ZYPEROS and the second card." (or the card's own name) |
 | **Developer (SSH)** | development images only, beside Flash Drive: the link stays on until the cable comes out, for the image's own SSH |
 
 A wall charger is never asked about, and unplugging always goes back to
@@ -2560,7 +2569,10 @@ play: both, newer first, with where and how long each was played. The other
 one is kept for 30 days.
 
 **Older copies.** A save that is replaced or deleted on one device is kept
-on the others for 30 days, in the folder's `.stversions`.
+on the others for 30 days, in the folder's `.stversions`. Look there too when
+a game starts with **The game's save failed**: the file the game had stays
+on that card beside the save, its name ending in `.srm.unread`, and what you
+save from then on is sent as always.
 
 **Where the files are**, as your computer sees them: a folder for each
 system's saves (**Game Boy Advance**, on the card `Saves/Game Boy
@@ -2640,9 +2652,9 @@ Sound can come out of four places, and ZyperOS picks in a fixed order:
 speaker.**
 
 The adapter is the Pixel 2's, whose USB-C port powers one once you choose
-**USB Accessory** (see **Plugging something in** below); ZyperOS does not
-power anything from the Brick's port yet. Bluetooth is the Brick's; the Pixel 2
-has none.
+**USB Accessory** (see **Plugging something in** below); the TrimUI handhelds
+take none yet. Bluetooth is on the TrimUI Brick, Brick Pro, Smart Pro and Smart
+Pro S; the Pixel 2 has none.
 
 A cable wins outright, in every setting. Someone who physically plugged
 something in has said what they want more plainly than any menu can, and a
@@ -3399,7 +3411,7 @@ A game whose battery save you put in or changed after you left it starts from th
 
 ### Sending the logs
 
-Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written, and beside it the log a port's first-time setup wrote, such as `repack.log` or `patchlog.txt`, its last 64 KB), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), on the Brick, the Brick Pro and the Smart Pro the battery's level and voltage at each start, at each jump of the level and at each power-off, with the power chip's own word on it (`battery.log`, which shows whether the battery really runs down while the handheld is off), on the Pixel 2, the R36S, the G350 and the RG35XX SP the record the first start keeps on the card's boot partition (`zyperos-setup.txt`: the memory's type, the card, and each message from the system as the copy ran), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses and the serial numbers of the handheld's chip and of USB devices, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
+Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written, and beside it the log a port's first-time setup wrote, such as `repack.log`, `patchlog.txt` or, when it failed, `patchlog_error.txt`, its last 64 KB), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), on the Brick, the Brick Pro and the Smart Pro the battery's level and voltage at each start, at each jump of the level and at each power-off, with the power chip's own word on it (`battery.log`, which shows whether the battery really runs down while the handheld is off), on the Pixel 2, the R36S, the G350 and the RG35XX SP the record the first start keeps on the card's boot partition (`zyperos-setup.txt`: the memory's type, the card, and each message from the system as the copy ran), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses and the serial numbers of the handheld's chip and of USB devices, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
 
 ### A start that takes too long, or a restart
 

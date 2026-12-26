@@ -386,8 +386,9 @@ bool plat_resident_ready(void);   /* shared: resident.c */
  * the shelf; not while a game is in plat_resident_wait. */
 void plat_resident_restart(void);   /* shared: resident.c */
 /* plat_resident_ready, waiting up to max_ms for a Diatom that is running but
- * not answering yet, and for one this process started as long as its start
- * may take; false at once when none is running. */
+ * not answering yet, and for one that is still starting, this process's or
+ * launch.sh's, as long as its start may take; false at once when none is
+ * running. */
 bool plat_resident_await(unsigned max_ms, unsigned *waited_ms);   /* shared: resident.c */
 /* plat_resident_restart, and the new one waited for: true when a game can be
  * sent to it; false at once when it did not stay up. */
@@ -453,11 +454,14 @@ bool plat_resident_set_stick(const char *mode);   /* shared: resident.c */
  * and SELECT+L1 (PLAT_QUICK_ASK_*, no path), and the answers to a SAVE or
  * LOAD sent while the game runs, with the state's path: SAVED and LOADED, or
  * their ERRORs. The menu's own SAVE and LOAD are answered the same way, so a
- * callback acts on a path it asked for. NULL to stop. */
+ * callback acts on a path it asked for. The last two nobody asks for: the
+ * game's own save (its .srm, the path) that the card did not take, in play
+ * (Diatom tries it again) and as the game ended. NULL to stop. */
 enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
-	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED
+	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED,
+	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the

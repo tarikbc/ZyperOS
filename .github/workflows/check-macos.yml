@@ -1,0 +1,39 @@
+# The checks that only a Mac can run, on every pull request and on main. A
+# workflow of its own: GitHub can go hours with no Mac to give (five on
+# 2026-12-23), and a run ends with its last job, so in check.yml main's next
+# run would wait for that Mac too.
+name: Check on a Mac
+
+on:
+  # closed runs no job: it stops the pull request's run (concurrency)
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As check.yml's: a pull request keeps its newest run, a run of main ends and
+# the newest merge waits for it, and a run by hand is in neither's way
+concurrency:
+  group: check-macos-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # What only a Mac can check, and nothing else: the simulator's Swift
+  # tests (SimCore draws with CoreGraphics) and tools/qemu-run.sh start's
+  # key (the script is a Mac's: hvf, hdiutil), which say they skipped on
+  # Linux; and check-libco, which runs aarch64 code and so needs this
+  # runner's Apple silicon (on the Ubuntu parts it says it skipped). A few
+  # minutes on one runner.
+  check-macos:
+    if: github.event.action != 'closed'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: make check-simulator check-qemu-image check-libco
+        run: make check-simulator check-qemu-image check-libco

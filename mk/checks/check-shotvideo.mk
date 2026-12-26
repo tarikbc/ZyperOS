@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-shotvideo
 #@ handhelds
 #| a screenshot over MP4's video (MENU+L1, and any frame read back through `plat_grab_next`): the
