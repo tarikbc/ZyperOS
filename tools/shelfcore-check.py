@@ -304,7 +304,7 @@ def crash(tmp):
     path = Path('/tmp') / f'zyshc-{os.getpid()}.res'
     srv = Crash(path)
     try:
-        with Up(base, env | {'ZYPEROS_DIATOM_SOCKET': str(path)}) as up:
+        with Up(base, env | {'ZYPEROS_DIATOM_SOCKET': str(path), 'ZYPEROS_DIATOM_PIDFILE': f'{path}.pid'}) as up:
             up.tap('a')
             up.screen('games')
             tap(up.sock, 'a')
