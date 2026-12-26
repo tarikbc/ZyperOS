@@ -59,6 +59,13 @@ fi
 echo "post-image-slots: rootfs.squashfs $(( ROOT_BYTES / 1048576 )) MB of the $SLOT slot" \
 	"($(( ROOT_BYTES * 100 / SLOT_BYTES ))%)"
 
+# Every driver this kernel has as a module, and every one a program or a start
+# script loads by name, is in the root, and the kernel is the one they were
+# built with (scripts/image-modules-check.py): a root without one says nothing
+# until a player plugs the adapter or the headphones in
+python3 -I "$COMMON/../../../scripts/image-modules-check.py" --target "$TARGET_DIR" --build "$BUILD_DIR" \
+	--images "$BINARIES_DIR" --br-config "$BR2_CONFIG"
+
 VERSION=$(sed -n 's/^version //p' "$TARGET_DIR/etc/zyperos/system" 2>/dev/null || true)
 printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=%s\nb=-\n' "${VERSION:--}" > "$BINARIES_DIR/bootstate.txt"
 

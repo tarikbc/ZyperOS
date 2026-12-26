@@ -350,7 +350,9 @@ and the log come back (step 10).
   `linux-px2.config` (or `linux.config.rocknix`) and run `make kernel-config`
   in `plastron/` (`make check-kernel-config` fails a hand edit). An RK3326
   board lays `linux-<id>.fragment` over it, as `r36s` and `g350` do; a board
-  of another chip brings its own config, as `rg35xxsp` does.
+  of another chip brings its own config, as `rg35xxsp` does. A driver may be a
+  module: an image is not made without each one its kernel's build made
+  (`scripts/image-modules-check.py`).
 - **Patches** go in `board/<board>/patches/linux/` for a mainline kernel, and
   in `board/<board>/linux/patches/` for Allwinner's.
 - **Device tree.** A mainline kernel builds a board's `dts/` only once
@@ -990,6 +992,7 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-model`, `check-simhandhelds` | the drawing and the Simulator's copy |
 | `check-hwdog-devices` | its image pets the chip's watchdog with `hwdog`, and the kernel and device tree have the watchdog on |
 | `check-kernel-config` | the Pixel 2's kernel config, the RK3326 boards' too, is what its sources make |
+| `check-image-modules` | each driver a program or a start script loads by name is built into its kernel or gets into its root |
 | `check-splash-panel`, `check-splashbright` | the splash's pictures for each panel the image runs, and its first backlight |
 | `check-rgb-lights` | an RGB handheld's frame, levels and zones on its board |
 | `check-third-party-rows` | its package list has a row for each package its defconfig turns on that another board's list names |
