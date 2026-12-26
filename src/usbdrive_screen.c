@@ -124,8 +124,8 @@ int usb_ask_tiles(menu_row tiles[4], int what[4], int marks[4], bool dev)
 #define UD_SPEED_H   80          /* the speed's slot: the title face's line */
 #define UD_TOTAL_CY  488
 #define UD_TOTAL_H   48          /* the total's: the meta face's */
-/* The saved pictures (usbdrive_screen.h's UD_SAVE_W and UD_SAVE_H): the
- * canvas at 480 rows, 640 x 480 on a 4:3 one; a place on them in units
+/* The saved pictures (usbdrive_pics.h's UD_SAVE_W and UD_SAVE_H): the
+ * canvas at 480 rows, 640 x 480 on a 4:3 one, or the panel's own; a place on them in units
  * (UD_PX) and a length up to the pixel it ends in (UD_PX_UP) */
 
 /* The tokens of a number, as plastron's usbdrive makes them (its
@@ -378,6 +378,19 @@ void usb_drive_start(void)
 		fprintf(stderr, "usb: the second card is still held from Flash Drive, and no cardslot reads its requests\n");
 }
 
+/* "Eject it on the computer to finish." on the news line in **meta**
+ * **text-soft**, one line or two; how many */
+static int ud_eject_line(SDL_Renderer *r, TTF_Font *f, int y)
+{
+	char lines[2][LB_LINE];
+	int n = ui_balance_lines(f, T(S_USBDRIVE_EJECT), ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines), k;
+
+	if (n > 1) ui_fit_drawn(T(S_USBDRIVE_EJECT));
+	for (k = 0; k < n; k++)
+		ui_text(r, f, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(f, y + k * DS_LINE_META), 0, UI_TEXT_SOFT);
+	return n;
+}
+
 /* One of the pages: Zyper beside the heading, as on the empty home, unless
  * the look has him off.
  * Connected: two **raised** tiles (**radius-card**) side by side, to the
@@ -409,8 +422,11 @@ void usb_drive_draw(app *a, int which)
 		for (k = 0; k < n; k++)
 			ui_text(a->r, fm, lines[k], ZYPEROS_SCREEN_W / 2,
 			        ui_cap_y(fm, q.y + q.h / 2 + (2 * k - (n - 1)) * 26), 0, UI_TEXT_SOFT);
-		if (which == UD_CONFIRM)
+		if (which == UD_CONFIRM) {
+			/* The safe way out under the question, where the page had it */
+			ud_eject_line(a->r, fs, pf.news_y);
 			ud_foot(a->r, "A", T(S_USBDRIVE_EJECT_KEY), "B", T(S_USBDRIVE_KEEP));
+		}
 		return;
 	}
 	{
@@ -457,11 +473,7 @@ void usb_drive_draw(app *a, int which)
 		ui_balance_lines(fs, T(S_USBDRIVE_EJECT), ZYPEROS_SCREEN_W - 2 * DS_INSET, 1, lines);
 		ui_text(a->r, fs, lines[0], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, eject_y), 0, UI_TEXT_DIM);
 	} else {
-		n = ui_balance_lines(fs, T(S_USBDRIVE_EJECT), ZYPEROS_SCREEN_W - 2 * DS_INSET, 2, lines);
-		if (n > 1) ui_fit_drawn(T(S_USBDRIVE_EJECT));
-		for (k = 0; k < n; k++)
-			ui_text(a->r, fs, lines[k], ZYPEROS_SCREEN_W / 2, ui_cap_y(fs, pf.news_y + k * DS_LINE_META), 0,
-			        UI_TEXT_SOFT);
+		n = ud_eject_line(a->r, fs, pf.news_y);
 		/* Under it, quieter: ZyperOS Installer on the computer puts an update
 		 * on the card from here (docs/updates.md, "Over Flash Drive"). Another
 		 * line of words under the tiles, so the page's step to it, as File
@@ -501,7 +513,7 @@ void usb_drive_draw(app *a, int which)
  * the speeds' face and in the totals', and each way's mark moving and idle,
  * on the tiles' color, each from an edge that is a multiple of 8, saved as
  * atlas.raw beside the pages, and atlas.txt saying where they and the
- * page's slots are in the saved 640 x 480. A shot (`shot`, --usb-drive 3)
+ * page's slots are in the saved picture. A shot (`shot`, --usb-drive 3)
  * prints atlas.txt there and saves nothing. */
 bool usb_drive_atlas(app *a, const char *raw, const char *txt, FILE *shot)
 {
@@ -570,28 +582,29 @@ bool usb_drive_atlas(app *a, const char *raw, const char *txt, FILE *shot)
 #define UD_BAR_Y UD_PX(OSDBAR_Y)
 #define UD_BAR_W UD_PX_UP(OSDBAR_W)
 #define UD_BAR_H UD_PX_UP(OSDBAR_H)
-/* The bar's pixels a unit there, and the most it is: 0.625 a unit, a
- * canvas being 768 high at the least */
+/* The bar's pixels a unit there */
 #define UD_BAR_K ((float)UD_SAVE_H / (float)ZYPEROS_SCREEN_H)
-#define UD_BAR_MOST (((OSDBAR_W * 5 + 7) / 8) * ((OSDBAR_H * 5 + 7) / 8))
 
 static bool usb_drive_bright(const char *txt, const char *raw)
 {
-	static uint32_t px[UD_BAR_MOST];
+	const int bw = UD_BAR_W, bh = UD_BAR_H;
 	const ds_theme *t = theme();
+	uint32_t *px;
 	FILE *f;
 	int k, i;
+	bool ok = true;
 
 	if (plat_brightness_raw(0) < 0 || !(f = fopen(txt, "w"))) return false;
 	fprintf(f, "zyperos-drive-bright 1\nlevel %d\nladder", plat_brightness_get());
 	for (k = 0; k <= PLAT_BRIGHT_MAX; k++) fprintf(f, " %d", plat_brightness_raw(k));
-	fprintf(f, "\nbar %d %d %d %d\n", UD_BAR_X, UD_BAR_Y, UD_BAR_W, UD_BAR_H);
+	fprintf(f, "\nbar %d %d %d %d\n", UD_BAR_X, UD_BAR_Y, bw, bh);
 	if (fclose(f) != 0 || !(f = fopen(raw, "wb"))) return false;
-	for (k = 0; k <= PLAT_BRIGHT_MAX; k++) {
-		osdbar_render(px, UD_BAR_W, UD_BAR_H, UD_BAR_W, UD_BAR_K, theme_index(), OSDBAR_BRIGHT, k,
+	if (!(px = malloc((size_t)bw * bh * 4))) ok = false;
+	for (k = 0; ok && k <= PLAT_BRIGHT_MAX; k++) {
+		osdbar_render(px, bw, bh, bw, UD_BAR_K, theme_index(), OSDBAR_BRIGHT, k,
 		              PLAT_BRIGHT_MAX, 1.0f, false);
 		/* Over the ground, as the page has it there */
-		for (i = 0; i < UD_BAR_W * UD_BAR_H; i++) {
+		for (i = 0; i < bw * bh; i++) {
 			uint32_t c = px[i], al = c >> 24;
 			uint32_t r = ((c >> 16 & 255) * al + t->ground.r * (255 - al) + 127) / 255;
 			uint32_t g = ((c >> 8 & 255) * al + t->ground.g * (255 - al) + 127) / 255;
@@ -599,12 +612,10 @@ static bool usb_drive_bright(const char *txt, const char *raw)
 
 			px[i] = 0xFF000000u | r << 16 | g << 8 | b;
 		}
-		if (fwrite(px, 4, (size_t)UD_BAR_W * UD_BAR_H, f) != (size_t)UD_BAR_W * UD_BAR_H) {
-			fclose(f);
-			return false;
-		}
+		ok = fwrite(px, 4, (size_t)bw * bh, f) == (size_t)bw * bh;
 	}
-	return fclose(f) == 0;
+	free(px);
+	return fclose(f) == 0 && ok;
 }
 
 void usb_drive(app *a)

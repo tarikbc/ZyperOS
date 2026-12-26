@@ -81,7 +81,7 @@
 #define PART       DEV_PART
 #define GADGET     DEV_GADGET
 #define PART_STAT  DEV_PART_STAT
-#define BACKLIGHT  "/sys/class/backlight/backlight/brightness"
+#define BACKLIGHT  DEV_BACKLIGHT
 #define GAUGE_FIFO "/run/gauge"   /* the side lights' gauge (package/gauge) */
 #define BRIGHT_OUT "/tmp/zyperos_usbdrive_bright"   /* the rung, for ZyperOS to keep */
 #define BAR_MS     1500u                            /* the bar up this long after a press */
@@ -271,7 +271,9 @@ static void bright_start(void)
 	n = fread(text, 1, sizeof text - 1, f);
 	fclose(f);
 	text[n] = '\0';
-	if (!at_parse_bright(text, live.on ? live.l.w : 640, live.on ? live.l.h : 480, &bri.b)) {
+	/* The bar is drawn on the live page alone: without it, no page to hold
+	 * the bar to, and the ladder is what counts */
+	if (!at_parse_bright(text, live.on ? live.l.w : 0, live.on ? live.l.h : 0, &bri.b)) {
 		say("usbdrive: bright.txt is not usable: no brightness\n", NULL);
 		return;
 	}
@@ -587,6 +589,27 @@ static bool dev_mounted(const char *dev)
 	return on;
 }
 
+/* Whether the kernel still has a file system on `dev`. This process's list
+ * of mounts does not say so of one mounted in another mount namespace, nor
+ * of one let go with MNT_DETACH that something still uses; an exclusive open
+ * does: a mount holds its device that way, so the open is refused (EBUSY)
+ * until the last one is gone. Any other error is a device that cannot be
+ * told free: taken, so not exported. */
+static bool dev_taken(const char *dev)
+{
+	int fd = open(dev, O_RDONLY | O_EXCL | O_CLOEXEC);
+
+	if (fd < 0) {
+		char why[96];
+
+		snprintf(why, sizeof why, "%s: %s", dev, strerror(errno));
+		say("usbdrive: not free: %s\n", why);
+		return true;
+	}
+	close(fd);
+	return false;
+}
+
 /* The second card for lun.1, on a handheld with a second card slot: held
  * from cardslot when it can lend it (second.h), unmounted by it, and
  * nothing of it mounted. Nothing to say with no slot (no state file). */
@@ -611,7 +634,7 @@ static void second_hold(void)
 		say("usbdrive: the second card was held with no device to give: the system card alone\n", NULL);
 		return;
 	}
-	if (!drv_may_export(dev_mounted(card2_file), 0)) {
+	if (!drv_may_export(dev_mounted(card2_file), 0, dev_taken(card2_file))) {
 		say("usbdrive: %s is still mounted: the system card alone\n", card2_file);
 		return;
 	}
@@ -783,17 +806,22 @@ static bool power_pressed(int fd)
 
 /* The joypad (A, B, FUNCTION) and the volume keys, read but not grabbed:
  * nothing else reads them while ZyperOS is away */
+static bool input_has(int fd, int code)
+{
+	unsigned char keys[KEY_MAX / 8 + 1] = { 0 };
+
+	return fd >= 0 && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && (keys[code / 8] & (1 << (code % 8)));
+}
+
 static int input_with(int code)
 {
 	for (int i = 0; i < 32; i++) {
 		char path[32];
-		unsigned char keys[KEY_MAX / 8 + 1] = { 0 };
 		int fd;
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && (keys[code / 8] & (1 << (code % 8))))
-			return fd;
+		if (input_has(fd, code)) return fd;
 		close(fd);
 	}
 	return -1;
@@ -883,8 +911,9 @@ int main(int argc, char **argv)
 	show("finishing.raw");
 	port_hold();
 	say("usbdrive: the card for the computer: freeing it\n", NULL);
-	/* Fail closed: not exported unless unmounted and nothing holds it */
-	if (!card_off() || !drv_may_export(mounted(), holders(0))) {
+	/* Fail closed: not exported unless unmounted, nothing holds it and the
+	 * kernel has no file system on it */
+	if (!card_off() || !drv_may_export(mounted(), holders(0), dev_taken(PART))) {
 		say("usbdrive: the card is still in use: not exported\n", NULL);
 		show("failed.raw");
 		sleep(5);
@@ -922,13 +951,10 @@ int main(int argc, char **argv)
 	bright_start();
 	pfd = power_open();
 	pad = input_with(DEV_KEY_A);
-#ifdef USBDRIVE_BRICK
-	/* The Brick's volume keys are its gamepad's (brick-pad): a second
+	/* The volume keys are a device of their own (the Pixel 2's, the Smart
+	 * Pro's LRADC) or the gamepad's (the Brick's brick-pad), where a second
 	 * reader of the same device would see each press twice */
-	vol = -1;
-#else
-	vol = input_with(KEY_VOLUMEUP);
-#endif
+	vol = input_has(pad, KEY_VOLUMEUP) ? -1 : input_with(KEY_VOLUMEUP);
 	keys.level = bri.on ? bri.b.level : 0;
 	keys.max = bri.on ? bri.b.rungs - 1 : 0;
 	while (end == DRV_STAY) {

@@ -31,7 +31,7 @@ run on a tester's unit from 1.1.2's release candidates.
 | Screen Colors, Night Mode (the display's gamma table) | built, never run |
 | NES Player 2 (its hotspot, the USB cable), Link Cable over Wi-Fi | built, never run |
 | Ports (PortMaster), portkeys, your PICO-8's Shader and Border | built, never run |
-| Flash Drive (the card as a USB drive) | not built yet: the USB cable's link has no owner here (its usbgadget leaves it to usbrole, which this image has not) |
+| Flash Drive (the card as a USB drive) | Not tried yet: built, never run |
 | Link Cable on a USB cable, USB host, video out | off, not built for it yet |
 
 ## What is done
@@ -40,9 +40,10 @@ run on a tester's unit from 1.1.2's release candidates.
   the Brick's card layout and post scripts, so System Update, rootswitch and
   ZyperOS Installer treat it as they treat the Brick.
 - **The kernel**: Allwinner's 5.15.147 BSP for the A523, as Radxa publishes
-  it, with three patches: Arm's Mali kbase built into the kernel, the panel
-  driver asking the panel which of TrimUI's nine modules it is, and the LED
-  controller taking every LED in one write (`/sys/class/led/frame`).
+  it, with the patches in `board/smartpros/linux/patches`, among them Arm's
+  Mali kbase built into the kernel, the panel driver asking the panel which
+  of TrimUI's nine modules it is, and the LED controller taking every LED in
+  one write (`/sys/class/led/frame`).
 - **The boot loader**: mainline U-Boot and Jernej Skrabec's A523 BL31, from
   128 KiB into the card, with the DRAM values mainline's A523 boards boot
   with.
