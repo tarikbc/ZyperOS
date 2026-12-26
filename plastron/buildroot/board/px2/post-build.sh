@@ -114,19 +114,5 @@ if [ -d "$SEED_CARD" ]; then
 	ls "$L"
 fi
 
-# System Update's index of the image's ZyperOS folder (ZyperOS's
-# docs/updates.md): every file by SHA-256 and size, which the first update
-# compares against to download only what changed. Written again here, after
-# Buildroot has stripped the programs and the cores: the index the package
-# wrote when it installed them (ZyperOS's mk/payload.sh) is out of date by
-# then, and an update read against it took every core for changed (found on
-# the device, 2026-11-05: 31 files and 65 MB for a 25 MB update).
-SEED_Z=$SEED_CARD/ZyperOS
-if [ -f "$SEED_Z/.files" ]; then
-	( cd "$SEED_Z" && find . -type f ! -path ./.files | sed 's|^\./||' | LC_ALL=C sort |
-	  while IFS= read -r f; do
-		printf '%s %s %s\n' "$(sha256sum "$f" | cut -c1-64)" "$(wc -c < "$f" | tr -d ' ')" "$f"
-	  done ) > "$SEED_Z/.files.new"
-	mv "$SEED_Z/.files.new" "$SEED_Z/.files"
-	echo "post-build: $(wc -l < "$SEED_Z/.files") files in ZyperOS/.files"
-fi
+# The index of the image's ZyperOS folder, after everything that changes it
+sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/files-index.sh" "$SEED_CARD/ZyperOS"

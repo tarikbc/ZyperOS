@@ -110,3 +110,6 @@ if [ -d "$SEED_CARD" ]; then
 	[ -f "$SEED_CARD/ZyperOS/THIRD-PARTY-LICENSES.md" ] && cp "$SEED_CARD/ZyperOS/THIRD-PARTY-LICENSES.md" "$L/ZyperOS.md"
 	ls "$L"
 fi
+
+# The index of the image's ZyperOS folder, after everything that changes it
+sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/files-index.sh" "$SEED_CARD/ZyperOS"
