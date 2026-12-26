@@ -20,6 +20,7 @@
 #define HEAD_UP   6
 #define BODY_DOWN 32
 #define ONE_DOWN  13
+#define HANG       8   /* under a baseline: a g's tail */
 
 /* The cells a corner's rows are cut by, outside in: the edge's, and what is
  * inside it */
@@ -31,7 +32,10 @@ int toast_cell(float scale)
 {
 	int c = (int)(DS_FRAME * scale + 0.5f);
 
-	return c < 1 ? 1 : c;
+	/* Rounded down (the Smart Pro's 0.79 pixels a unit), a slab may be too
+	 * low for its second line and what hangs under it */
+	if (SLAB_H * c / 2 < units(scale, BODY_DOWN + HANG)) c++;
+	return c;
 }
 
 int toast_pic_h(float scale) { return (SLAB_H - 2 - 2 * PIC_PAD) * toast_cell(scale); }

@@ -206,8 +206,8 @@ def footprint(image, plain, floor=24):
     return d.point(lambda v: 255 if v > floor else 0).getbbox()
 def toast_box(b):
     """A toast's place, Zyper mid-hop over its edge or not: its foot, the
-    shadow with it, is 28 cells of 3 under 15"""
-    return b and b[0] >= 64 and b[2] <= 960 and abs(b[0] + b[2] - 1024) <= 8 and b[1] >= 0 and 90 <= b[3] <= 100
+    shadow with it, is 32 cells of 3 under 15"""
+    return b and b[0] >= 64 and b[2] <= 960 and abs(b[0] + b[2] - 1024) <= 8 and b[1] >= 0 and 104 <= b[3] <= 118
 SONG = 'Batman|Stage 1 - Gotham City'
 for layout in ('spotlight','gallery'):
     for theme in ('light','dark'):

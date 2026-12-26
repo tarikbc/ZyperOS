@@ -120,8 +120,8 @@ void hometoast_show(const notice *n, const char *key, const char *word, unsigned
 	g_q[g_n++] = it;
 }
 
-/* The slab and the key on it, once, on a texture of the toast's own size in
- * the panel's pixels, so both fade as one */
+/* The slab with its words, once, on a texture of the toast's own size in the
+ * panel's pixels */
 static const made *g_baking;
 
 static void bake(SDL_Renderer *r, int k, int w, int h)
@@ -129,7 +129,6 @@ static void bake(SDL_Renderer *r, int k, int w, int h)
 	const made *m = g_baking;
 	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(m->px, w, h, 32, w * 4, SDL_PIXELFORMAT_ARGB8888);
 	SDL_Texture *t = s ? SDL_CreateTextureFromSurface(r, s) : NULL;
-	const float u = notice_scale();
 
 	(void)k;
 	if (t) {
@@ -138,11 +137,6 @@ static void bake(SDL_Renderer *r, int k, int w, int h)
 		SDL_DestroyTexture(t);
 	}
 	if (s) SDL_FreeSurface(s);
-	if (!m->key[0]) return;
-	SDL_RenderSetScale(r, u, u);
-	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-	ui_button(r, m->key, (int)lroundf(m->box.key_x / u) + ui_button_width(m->key, KEY_SIZE) / 2,
-	          (int)lroundf(m->box.key_cy / u), KEY_SIZE, UI_BUTTON_PLAIN);
 }
 
 /* `m` at `at`, whose size is its own; `what` is its name among the bakes */
@@ -154,6 +148,14 @@ static bool put(SDL_Renderer *r, const char *what, const made *m, float alpha, c
 	if (!(t = ui_bake(r, what, (int)m->serial, m->box.w, m->box.h, bake))) return false;
 	SDL_SetTextureAlphaMod(t, (Uint8)(255 * alpha + 0.5f));
 	SDL_RenderCopyF(r, t, NULL, at);
+	/* The key as every hint has it, in units on the screen: its rows are a
+	 * unit each, and at under a pixel a unit some would be none on the slab */
+	if (m->key[0]) {
+		const float u = notice_scale();
+
+		ui_button_pressed(r, m->key, (int)lroundf(at->x + m->box.key_x / u) + ui_button_width(m->key, KEY_SIZE) / 2,
+		                  (int)lroundf(at->y + m->box.key_cy / u), KEY_SIZE, UI_BUTTON_PLAIN, 0.0f, 1.0f, alpha);
+	}
 	return true;
 }
 

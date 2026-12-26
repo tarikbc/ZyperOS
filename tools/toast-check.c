@@ -27,9 +27,10 @@ static bool inside(toast_rect r, const toast_box *b)
 
 int main(void)
 {
-	/* 1024x768, 1280x720, 720x720, 640x480, and a scale past 1 */
-	static const float SCALE[] = { 1.0f, 0.9375f, 720 / 1056.0f, 0.625f, 1.25f };
-	static const int SURFACE[] = { 1024, 1280, 720, 640, 1280 };
+	/* 1024x768, 1280x720, 720x720, 640x480, the taller glasses' (the Smart
+	 * Pro's 1280x720 and the Brick Pro's 1024x768), and a scale past 1 */
+	static const float SCALE[] = { 1.0f, 0.9375f, 720 / 1056.0f, 0.625f, 720 / 912.0f, 768 / 888.0f, 1.25f };
+	static const int SURFACE[] = { 1024, 1280, 720, 640, 1280, 1024, 1280 };
 	size_t k;
 	int th, tone, form;
 
