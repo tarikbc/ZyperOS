@@ -14,6 +14,7 @@
 
 #include "syncfile.h"
 #include "syncfolders.h"
+#include "textadd.h"
 
 /* ---- the note ------------------------------------------------------------ */
 
@@ -328,7 +329,7 @@ char *synchold_add(char *held, const char *rel, bool wait)
 	out[0] = '\0';
 	/* Its own line, held or waited for, once; before the ones for a whole
 	 * folder, so none of those lets it through */
-	k += (size_t)snprintf(out, n, "%s%s\n", wait ? WAIT : "", pat);
+	text_addf(out, n, &k, "%s%s\n", wait ? WAIT : "", pat);
 	while (*p) {
 		const char *at = p;
 
@@ -372,7 +373,7 @@ char *synchold_keep(char *now, const char *was, const char *const *done, int n)
 	k = (size_t)snprintf(out, room, "%s", now);
 	for (i = 0; folders && i < n; i++) {
 		if (!synchold_line(done[i], pat, sizeof pat)) continue;
-		k += (size_t)snprintf(out + k, room - k, "!%s\n", pat);
+		text_addf(out, room, &k, "!%s\n", pat);
 	}
 	while (*was) {
 		const char *at = was;
@@ -622,7 +623,7 @@ static void grow_add(grow *g, const char *a, const char *b)
 		g->b = t;
 		g->cap = (g->cap + need) * 2;
 	}
-	g->n += (size_t)snprintf(g->b + g->n, g->cap - g->n, "%s%s\n", a, b);
+	text_addf(g->b, g->cap, &g->n, "%s%s\n", a, b);
 }
 
 /* The ones there let through, in `sub` of `root` */
