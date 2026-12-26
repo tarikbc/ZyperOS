@@ -441,6 +441,12 @@ dialog.search::backdrop { background: var(--scrim); }
   .search-legend span:not(.search-count) { display: none; }
   .search-results .where { display: none; }
 }
+/* The smallest phones: a name, or words with no space between them, can be longer than the whole line of a list, so
+   there it may break in running text too */
+@media (max-width: 374px) {
+  .prose p, .prose li { overflow-wrap: anywhere; }
+  .prose code.nb { white-space: normal; overflow-wrap: anywhere; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; }
