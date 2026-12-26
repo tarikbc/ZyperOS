@@ -46,5 +46,6 @@
  "<a href=\"/docs/system/parts/\">The parts</a> says what each folder of the repository is.": "<a href=\"/docs/system/parts/\">構成</a>では、リポジトリの各フォルダが何なのかを説明します。",
  "<a href=\"/docs/reference/checks/\">The checks</a> lists every check. Run the ones that read what you changed: <code class=\"nb\">make check-strings</code> after a change to a string.": "<a href=\"/docs/reference/checks/\">チェック</a>には、すべてのチェックの一覧があります。変更した内容を読み取るチェックを実行してください。たとえば、文字列を変更したあとは <code class=\"nb\">make check-strings</code> です。",
  "The whole system, with its start, its battery and its lights, runs in the Simulator on a Mac: <a href=\"/docs/contributing/simulator/\">docs/simulator.md</a>.": "起動、バッテリー、LED を含むシステム全体は、Mac の Simulator で動かせます：<a href=\"/docs/contributing/simulator/\">docs/simulator.md</a>。",
- "<a href=\"/docs/contributing/ask/\">Where to ask</a> says where a question goes when you are stuck.": "行き詰まったときの質問先は、<a href=\"/docs/contributing/ask/\">質問する場所</a>で説明しています。"
+ "<a href=\"/docs/contributing/ask/\">Where to ask</a> says where a question goes when you are stuck.": "行き詰まったときの質問先は、<a href=\"/docs/contributing/ask/\">質問する場所</a>で説明しています。",
+ "<a href=\"/docs/system/design/\">The design system</a> says where every color, size and picture comes from. Read it before you change how a screen looks.": "<a href=\"/docs/system/design/\">デザインシステム</a>には、すべての色、サイズ、画像がどこから来るかが書かれています。画面の見た目を変える前に読んでください。"
 }
