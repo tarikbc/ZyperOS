@@ -1,12 +1,15 @@
 # The R36S card's boot settings, read by its boot script before it
 # starts Linux. Edit on any computer; a line starting with # is off.
+# ZyperOS Installer writes the lines for the board you pick on its Board
+# step, and Update card changes the board and keeps your games.
 #
 # BLACK SCREEN? R36S units come with different screens (panels), and the
 # card cannot tell which one yours has. With nothing set here it drives
-# panel 4, the panel of most R36S boards that dArkOSRE has device trees
-# for (R36S-V12, V20, V21, V22). If the screen stays black, take
-# the # off the zy_panel line below, put the next name after the =, save,
-# and start the R36S again. Try them in this order: 0, 4v22, 2, 3, 1.
+# panel 4. An R36S-V12 has panel 4 or 0, an R36S-V21 4v22 (4 when it is
+# marked 2537 or 2547), an R36S-V22 or V30 4v22. If the screen stays black,
+# take the # off the zy_panel line below (or change the one you have), put
+# the next name after the =, save, and start the R36S again. Try them in
+# this order: 0, 4v22, 2, 3, 1.
 #zy_panel=0
 #
 # AN R36S PLUS? Its board says R36S Plus-V20 and its screen is square
@@ -27,8 +30,9 @@
 # the Rockchip chip: a genuine R36S-V12 has two, the V12 clones one. A clone
 # takes its board's line here instead of a zy_panel line, named as the board
 # list of dArkOSen-R36S names it (its SELECT MODEL script), which the
-# installer's Clone boards list writes for you. Try the next if the screen
-# stays black:
+# installer's Clone boards list writes for you. This list only names them:
+# write yours on the zy_clone line under it, that line's # taken off. Try
+# the next if the screen stays black:
 #   R36S-V12 2023-08-18 Variant 1 Panel 3 A    zy_clone=v1p3a
 #   R36S-V12 2023-08-18 Variant 1 Panel 8 A    zy_clone=v1p8a
 #   R36S-V12 2023-08-18 Variant 2 Panel 1      zy_clone=v2p1
@@ -53,8 +57,9 @@
 # k36p1 alone, as the K36 has it; eep4 and k36p4 the same with Panel 4
 # (eep4's stock tree came on a board printed R36S-V20 2025-05-18 too). If
 # the right stick runs the wrong way, take the other one.
-# ZyperOS has not been tried on a clone yet (ZyperOS's docs/devices/r36s.md,
-# "Clones", says what is known).
+# Owners run ZyperOS on several of these clones, but not every line here has
+# been tried on its board yet. https://zyperos.com/handhelds/r36s-clones/
+# says what works.
 #zy_clone=v2p1
 #
 # AN R36XX? It is the R36S's board with a Wi-Fi chip of its own. Take the #
@@ -92,10 +97,12 @@
 #zy_board=r46hv22
 #zy_handheld=r46h
 #
-# An R36H Pro Max with the HL-R45H-V22 board and 1024x768 panel uses
-# these two overlays and the R46H handheld profile (zy_handheld=r46h above).
+# AN R36H PRO MAX? A landscape case with a 4.2 in screen and a round FN key
+# on its top edge; its board says HL-R45H-V22. It takes these three lines,
+# their # taken off.
 #zy_panel=r45hv22
 #zy_board=r45hv22
+#zy_handheld=r36hpromax
 #
 # YOUR R36S'S LIGHT: red, and green or blue when it is not red, by the
 # board. ZyperOS Installer writes the line for a board whose colour is
@@ -106,11 +113,9 @@
 #zy_light=green
 #zy_light=blue
 #
-# The panels' overlays are in overlays/ on this partition (panel-0.dtbo ...
-# panel-4.dtbo, panel-4v22.dtbo, the R36S Plus's panel-plus.dtbo and the
-# RGB20S's panel-rgb20s.dtbo). For
-# a panel none of them lights, make the unit's own from the device tree on
-# the card it came with
+# The panels' overlays are in overlays/ on this partition, panel-NAME.dtbo
+# for each zy_panel=NAME above. For a panel none of them lights, make the
+# unit's own from the device tree on the card it came with
 # (plastron/scripts/r36s-panel.py, ZyperOS's docs/devices/r36s.md,
 # "Panels"), copy it here as overlays/panel-mine.dtbo and write
 # zy_panel=mine. An overlays/mipi-panel.dtbo here is used when no zy_panel

@@ -1,0 +1,9 @@
+# strafe left, right, left, and fire: B stays down while C taps
+cap left 34 205 42 214
+cap right 48 205 57 214
+cap b 97 200 110 213 look=3 spread=70
+cap c 108 193 122 207 look=3 spread=70
+phrase left 180 rest 60 right 180 rest 60 left 260 left+b 160 left+b+c 80 left+b 80 left+b+c 80 b 220 rest 260 right 90 right+c 120
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip left 48 205 57 214
+tip right 34 205 42 214

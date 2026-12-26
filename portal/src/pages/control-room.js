@@ -70,7 +70,7 @@ const ACTS = {
   main: () => [[tk("Open the commits"), GH + "commits/main"], [tk("Open GitHub's checks"), GH + "actions"]],
   tests: () => [[tk("Open the releases"), GH + "releases"]],
   testers: () => [[tk("Open the list"), "/board"], [tk("Ask a reporter"), null]],
-  release: s => [...(s.n ? [[tk("Open the version's page"), `/board/v/${s.n}`]] : []), [tk("Plan an item, or take it out"), null]],
+  release: s => [...(s.f.cut ? [[tk("Open Zyper's Discord page"), "/board/discord"]] : []), ...(s.n ? [[tk("Open the version's page"), `/board/v/${s.n}`]] : []), [tk("Plan an item, or take it out"), null]],
 };
 // The steps that move a station to Auto: [words, it works today]
 const STEPS = {
@@ -88,7 +88,7 @@ const STEPS = {
 };
 export const ALARM = { queue: tk("Build queue is high"), held: tk("A train is held"), gates: tk("Gates fail"), checks: tk("GitHub's checks are red"), conflicts: tk("Conflicts"),
   contributors: tk("Contributors wait"), review: tk("Review waits"), flaky: tk("A check is not steady"), bot: tk("ZyperBot is stopped"), reporter: tk("A reporter is silent"),
-  disk: tk("The disk is low"), machine: tk("A machine is silent"), label: tk("A job's label is wrong"), unplanned: tk("Work has no version"), asks: tk("A session waits for you"), lost: tk("A session is gone"), device: tk("Two sessions on one handheld"), kept: tk("A kept number is wrong"), reads: tk("The day's reads run out") };
+  disk: tk("The disk is low"), machine: tk("A machine is silent"), label: tk("A job's label is wrong"), unplanned: tk("Work has no version"), asks: tk("A session waits for you"), lost: tk("A session is gone"), device: tk("Two sessions on one handheld"), kept: tk("A kept number is wrong"), reads: tk("The day's reads run out"), parts: tk("A release's items stand still") };
 // The alarms that a panel of the page shows, not a station
 const PANEL = { asks: "sessions", lost: "sessions", device: "machines", reads: "reads" };
 // What a job says it is, and the build queue's classes (src/machines.js)
@@ -114,7 +114,7 @@ function lineOf(s, t) {
     case "train": return f.held ? tr("The oldest waits {age}. Gates failed in a row: {n}.", { age: span(t - f.held), n: f.failRun }) : tr("No train waits. Gates failed in a row: {n}.", { n: f.failRun });
     case "tests": return !f.version ? "" : f.rc ? tr("{version} has the test build rc.{n}", { version: f.version, n: f.rc }) : tr("No test build of {version} yet", { version: f.version });
     case "testers": return f.oldAsk ? tr("The oldest ask is {age} old", { age: span(t - f.oldAsk) }) : tr("No ask waits");
-    case "release": return f.finalAt ? tr("{version} is out for {age}", { version: f.final, age: span(t - f.finalAt) }) : f.final ? tr("{version} is the newest release", { version: f.final }) : "";
+    case "release": return f.stopped != null ? tr(STOPPED, { time: utc(f.stopped || null) }) : f.going ? tr("{v} is out. The Board works on its items.", { v: f.out.v }) : f.finalAt ? tr("{version} is out for {age}", { version: f.final, age: span(t - f.finalAt) }) : f.final ? tr("{version} is the newest release", { version: f.final }) : "";
   }
   return "";
 }
@@ -133,11 +133,23 @@ function sayOf(s, room) {
       : tr("A train's gate decides a merge. GitHub's checks are red on {a} of {b} pull requests.", { a: f.red, b: f.open });
     case "tests": return tr("A test card is a build for one bug, for its reporter to try. A test build of the release goes to every tester.");
     case "testers": return tr("Questions to reporters and testers. The Board reminds them after 7 days.");
-    case "release": return tr("Planned items merged: {a} of {b}. With no pull request yet: {n}.", { a: f.done, b: f.total, n: f.nopr });
+    case "release": return [...outSays(f, room), ...(f.version ? [tr("Planned items merged: {a} of {b}. With no pull request yet: {n}.", { a: f.done, b: f.total, n: f.nopr })] : [tr(OFF.release)])].join(" ");
   }
   return "";
 }
-const unitOf = s => (s.id === "release" ? (s.n ? tr("{a} of {b} merged", { a: s.f.done, b: s.f.total }) : "") : tr((s.id === "train" && TRAINS[s.f.byTrain]) || UNIT[s.id], { n: s.n ?? 0 }));
+// The release that is out, while its work goes on in parts (src/release.js)
+const OUT = { items: tk("The Board moves a few of them each 15 minutes."), close: tk("Its last step is next: the season's end."), letters: tk("Its items moved. The messages to their followers go out now.") };
+// After its items a test version has only the messages left: its test run came first
+const outStep = o => OUT[o.pre && o.step === "close" ? "letters" : o.step];
+const STOPPED = tk("The parts of a release are stopped by hand since {time}.");
+function outSays({ out: o, stopped, cut }, room) {
+  const held = stopped != null ? [tr(STOPPED, { time: utc(stopped || null) })] : [], posts = cut ? [tr("Posts to #general that may not have arrived: {n}. Look there, then answer on Zyper's Discord page.", { n: cut })] : [];
+  if (!o) return [...held, ...posts];
+  return [...held, ...posts, ...(o.step === "done" ? [] : [...(o.step === "start" ? [tr("{v} is out. Its items begin to move within 15 minutes.", { v: o.v })] : [tr("{v} is out: {a} of {b} items done.", { v: o.v, a: o.done, b: o.total }), ...(held.length ? [] : [tr(outStep(o))])]), ...(!held.length && room.reads && room.reads.mode ? [tr("This waits until {time}, since the Board saves its database's reads.", { time: utc(midnight(room.now)) })] : [])]),
+    ...(o.failed ? [tr("Its last step failed {n} times.", { n: o.failed })] : []),
+    ...(o.stuck.length ? [tr("The Board could not move these items of {v}: {list}. To try them again, press Redeliver for the release in the webhook's deliveries on GitHub.", { v: o.v, list: o.stuck.map(id => "#" + id).join(", ") })] : [])];
+}
+const unitOf = s => (s.id === "release" ? (s.f.going ? tr("{a} of {b} items done", { a: s.f.out.done, b: s.f.out.total }) : s.n ? tr("{a} of {b} merged", { a: s.f.done, b: s.f.total }) : "") : tr((s.id === "train" && TRAINS[s.f.byTrain]) || UNIT[s.id], { n: s.n ?? 0 }));
 const ageOr = (at, t) => (at ? span(t - at) : null);
 // [label, value]: a value of null shows as "No number yet"
 function readouts(s, room) {
@@ -162,8 +174,8 @@ function readouts(s, room) {
       [tr("Usual time from opened to merged"), f.cycleH == null ? null : tr("{n} hours", { n: f.cycleH })], [tr("Checks that run on GitHub now"), f.running]];
     case "tests": return [[tr("Test cards out"), s.n], [tr("Items merged that wait for a build"), f.wait], ...(f.version ? [[tr("Test build of {v}", { v: f.version }), f.rc ? `rc.${f.rc}` : tr("None yet")]] : [])];
     case "testers": return [[tr("Asks with no answer"), s.n], [tr("The oldest ask"), ageOr(f.oldAsk, t) || tr("None")], [tr("Asked by ZyperBot"), f.onReporter], [tr("Test reports to check"), f.reports]];
-    case "release": return [...STAGES.slice().reverse().filter(st => f.stages[st]).map(st => [tr(STAGE[st]), f.stages[st]]),
-      [tr("At this pace, the rest is merged in"), f.paceDays == null ? null : tr("about {n} days", { n: f.paceDays })]];
+    case "release": return [...(f.out ? [[tr("Items of {v} done", { v: f.out.v }), pair(f.out.done, f.out.total)], [tr("Need a person"), f.out.stuck.length]] : []), ...(f.out && f.out.people ? [[tr("Messages still to go"), f.out.people]] : []), ...(!f.version ? [] : STAGES.slice().reverse().filter(st => f.stages[st]).map(st => [tr(STAGE[st]), f.stages[st]])),
+      ...(!f.version ? [] : [[tr("At this pace, the rest is merged in"), f.paceDays == null ? null : tr("about {n} days", { n: f.paceDays })]])];
   }
   return [];
 }
@@ -216,6 +228,7 @@ export function alarmSays(a, t) {
     case "unplanned": return tr("{n} items in progress", { n: f.n });
     // The first three, with both values; the MCP's tool has them all
     case "kept": return f.wrong.slice(0, 3).map(w => (w.what === "step" ? tr(WRONG.step, { id: w.id, a: utc(w.kept), b: utc(w.counted) }) : tr(WRONG[w.what], { id: w.id, a: w.kept, b: w.counted }))).join("; ") + (f.wrong.length > 3 ? ` +${f.wrong.length - 3}` : "");
+    case "parts": return tr("{v}: {a} of {b} items done, nothing new for {age}", { v: f.v, a: f.done, b: f.total, age: span(t - f.since) });
     case "reads": return tr("{n} million rows read, of {all} million", { n: million(f.rows), all: million(READS.plan) });
     case "label": return tr("{n} jobs of session {id}", { n: f.n, id: shortId(f.session) });
   }
@@ -238,7 +251,7 @@ export function words(room) {
 
 // ---- the page's parts
 function cells(s) {
-  if (s.id === "release") return s.lvl == null ? "" : relCells(s.room);
+  if (s.id === "release") return s.lvl == null ? "" : s.f.going ? relBar(s.f.out.done, s.f.out.total, tr("{a} of {b} items done", { a: s.f.out.done, b: s.f.out.total })) : relCells(s.room);
   if (s.lvl == null) return html`<span class="cells off" aria-hidden="true">${Array.from({ length: 10 }, () => raw("<i></i>"))}</span>`;
   const n = 10, full = Math.max(s.lvl > 0 ? 1 : 0, Math.min(n, Math.round(s.lvl * n))), mark = Math.min(n - 1, Math.round(s.hi * n));
   return html`<span class="cells" role="img" aria-label="${tr("Level: {n}% of its limit", { n: Math.round(Math.min(1, s.lvl) * 100) })}">${Array.from({ length: n }, (_, i) => raw(`<i class="${i < full ? "f" : ""}${i === mark ? " lim" : ""}"></i>`))}</span>`;
@@ -248,7 +261,8 @@ function cells(s) {
 // one block for the first item, and the last one only when all are merged
 const REL_BLOCKS = 20;
 export const relBlocks = (done, all) => (!done || !all ? 0 : done >= all ? REL_BLOCKS : Math.max(1, Math.min(REL_BLOCKS - 1, Math.round(done * REL_BLOCKS / all))));
-const relCells = room => html`<span class="cells rel" role="img" aria-label="${tr("{a} of {b} items merged", { a: room.top.done, b: room.top.rel.length })}">${Array.from({ length: REL_BLOCKS }, (_, i) => raw(`<i class="${i < relBlocks(room.top.done, room.top.rel.length) ? "f" : ""}"></i>`))}</span>`;
+const relBar = (done, all, says) => html`<span class="cells rel" role="img" aria-label="${says}">${Array.from({ length: REL_BLOCKS }, (_, i) => raw(`<i class="${i < relBlocks(done, all) ? "f" : ""}"></i>`))}</span>`;
+const relCells = room => relBar(room.top.done, room.top.rel.length, tr("{a} of {b} items merged", { a: room.top.done, b: room.top.rel.length }));
 const cols = days => { const max = Math.max(1, ...days.map(d => d.n)); return html`<span class="cols" aria-hidden="true">${days.map(d => raw(`<i style="height:${Math.max(8, Math.round(d.n * 100 / max))}%"></i>`))}</span>`; };
 const pipe = (state, cls = "") => raw(`<i class="pipe ${state}${cls ? " " + cls : ""}" aria-hidden="true"></i>`);
 const modeChip = s => html`<span class="${"md " + s.mode}">${tr(MODE[s.mode])}</span>`;
@@ -438,6 +452,8 @@ const titled = (l, names) => { const t = w => (w ? { ...w, title: nameOf(names, 
 export const controlRoomWords = async (env, person) => {
   const room = await controlRoomData(env, person, now());
   return { days: "UTC", ...words(room), for_you: laneWords(room), not_yet: notYet(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString(), ...(w.held ? { not_yet: true } : {}) })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })) } : {}) })),
+    release_out: room.release ? { version: room.release.v, test_version: room.release.pre, step: room.release.step, items_done: room.release.done, items: room.release.total, need_a_person: room.release.stuck, messages_left: room.release.people, last_step_forward: new Date(room.release.went).toISOString(), says: outSays(room.by.release.f, room).join(" ") } : null,
+    posts_not_sure: room.by.release.f.cut || 0, release_stopped_since: room.by.release.f.stopped == null ? null : utc(room.by.release.f.stopped || null),
     reads_today: { day: "UTC", rows: room.reads.rows, of: READS.plan, reads_less_from: READS.careful, stops_at: READS.stop, writes: room.reads.writes, says: readsSay(room, t => utc(t)).join(" ") },
     sources: { board: new Date(room.now).toISOString(), github: room.sources.github ? { read: new Date(room.sources.github.at).toISOString(), answered: !room.sources.github.failed } : null } };
 };

@@ -4,6 +4,8 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
@@ -19,6 +21,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../diatom/include/diatom_save.h"
 #include "db.h"
 #include "device/profile.h"
 #include "i18n.h"
@@ -578,6 +581,25 @@ static void beacon_close(void)
 	g.nnear = 0;
 }
 
+/* `msg` to everyone on each network this one is on, by the network's own
+ * broadcast address. 255.255.255.255 goes out on one link alone, the first
+ * way out, and that is the phone's while one on the cable has the internet
+ * (plastron's default.script): the other handheld is on Wi-Fi. */
+static void beacon_all(const char *msg, size_t n, struct sockaddr_in *a)
+{
+	struct ifaddrs *all, *p;
+
+	if (getifaddrs(&all) != 0) return;
+	for (p = all; p; p = p->ifa_next) {
+		if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET || !(p->ifa_flags & IFF_UP) ||
+		    !(p->ifa_flags & IFF_BROADCAST) || !p->ifa_broadaddr)
+			continue;
+		a->sin_addr = ((struct sockaddr_in *)(void *)p->ifa_broadaddr)->sin_addr;
+		sendto(g.beacon, msg, n, 0, (struct sockaddr *)a, sizeof *a);
+	}
+	freeifaddrs(all);
+}
+
 /* "ZSYNC1<TAB>word<TAB>this one's ID<TAB>its name", to `addr` or to all */
 static void beacon_say(const char *word, const char *addr)
 {
@@ -591,8 +613,11 @@ static void beacon_say(const char *word, const char *addr)
 	memset(&a, 0, sizeof a);
 	a.sin_family = AF_INET;
 	a.sin_port = htons(SYNCD_BEACON_PORT);
-	if (!addr) a.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-	else if (inet_pton(AF_INET, addr, &a.sin_addr) != 1) return;
+	if (!addr) {
+		beacon_all(msg, (size_t)n, &a);
+		return;
+	}
+	if (inet_pton(AF_INET, addr, &a.sin_addr) != 1) return;
 	sendto(g.beacon, msg, (size_t)n, 0, (struct sockaddr *)&a, sizeof a);
 }
 
@@ -1051,7 +1076,7 @@ static bool folders_apply(void)
 {
 	static sync_folder plan[SYNCFOLDERS_MAX], where[SYNCFOLDERS_MAX];
 	static char peers[SYNCD_DEVICES][SYNCD_ID], json[8192];
-	static bool changed[SYNCFOLDERS_MAX], present[SYNCFOLDERS_MAX];
+	static bool changed[SYNCFOLDERS_MAX], present[SYNCFOLDERS_MAX], ignores[SYNCFOLDERS_MAX];
 	const char *dirs[SYNCD_SYSTEMS], *cores[8], *pp[SYNCD_DEVICES];
 	syncfolders_card c = { P_CARD, P_SHARED };
 	char my_id[SYNCD_ID], dropped[SYNCFOLDERS_MAX][SYNCFOLDERS_ID];
@@ -1113,8 +1138,19 @@ static bool folders_apply(void)
 		first = false;
 	}
 	for (i = 0; i < n; i++) {
-		changed[i] = plan[i].id[0] != '\0';
-		if (!changed[i]) continue;
+		ignores[i] = changed[i] = plan[i].id[0] != '\0';
+		if (!changed[i]) {
+			/* Its config as it was, its ignore lines perhaps an earlier
+			 * version's */
+			char p[SYNCFOLDERS_PATH + 16], *t;
+			size_t tn;
+
+			snprintf(p, sizeof p, "%s/.stignore", where[i].path);
+			t = syncfile_read(p, 1 << 20, &tn);
+			ignores[i] = !syncfolders_ignored(where[i].group, t);
+			free(t);
+			continue;
+		}
 		change = true;
 		syncfile_mkdirs(plan[i].path);
 		/* Bios/ going to Syncthing for the first time: every file there held
@@ -1130,13 +1166,14 @@ static bool folders_apply(void)
 	LOCK();
 	if (change && !body.bad) ok = rdo("PUT", "/rest/config/folders", body.b);
 	else if (body.bad) ok = false;
-	/* Each changed folder's ignore lines: a file Syncthing writes in the
-	 * folder (.stignore), no change of its config */
+	/* The ignore lines of each changed folder, and of one that lacks some:
+	 * a file Syncthing writes in the folder (.stignore), no change of its
+	 * config */
 	for (i = 0; ok && i < n; i++) {
 		char path[256];
 
-		if (!changed[i] || !syncfolders_ignores_json(&plan[i], json, sizeof json)) continue;
-		if (rpath(path, sizeof path, "/rest/db/ignores?folder=", plan[i].id, NULL, NULL)) rdo("POST", path, json);
+		if (!ignores[i] || !syncfolders_ignores_json(&where[i], json, sizeof json)) continue;
+		if (rpath(path, sizeof path, "/rest/db/ignores?folder=", where[i].id, NULL, NULL)) rdo("POST", path, json);
 	}
 	if (ok) {
 		bool bios = false;
@@ -2770,7 +2807,8 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 			if (snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]) >= (int)sizeof from ||
 			    snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]) >= (int)sizeof to)
 				continue;
-			if (stat(from, &st) || !S_ISREG(st.st_mode) || (!stat(to, &st) && !srm_in)) continue;
+			if (stat(from, &st) || !S_ISREG(st.st_mode) ||
+			    ((k ? diatom_save_look(to, &st) : diatom_save_there(to, from)) && !srm_in)) continue;
 			if (!made++) syncfile_mkdirs(dir);
 			if (!syncfile_copy(from, to)) fprintf(stderr, "sync: could not copy %s into %s\n", from, dir);
 			else if (k == 0) srm_in = true;
@@ -3471,7 +3509,7 @@ static bool there(const char *path)
 {
 	struct stat st;
 
-	return !stat(path, &st);
+	return diatom_save_look(path, &st) != 0;
 }
 
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
@@ -3492,8 +3530,8 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 	 * folder said nothing of where the save was, and a save put in Saves/
 	 * after it was never read nor copied in. The clock decides only for a
 	 * game with no save anywhere, so a clock kept there stays its own. */
-	in_sys = there(sys_srm);
-	in_flat = !in_sys && there(flat_srm);
+	in_sys = diatom_save_there(sys_srm, flat_srm);
+	in_flat = !in_sys && diatom_save_there(flat_srm, NULL);
 	snprintf(sys_rtc, sizeof sys_rtc, "%s/%s.rtc", sys, stem);
 	if (in_sys || (!in_flat && there(sys_rtc))) {
 		snprintf(out, n, "%s", sys);
@@ -3510,8 +3548,19 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 	 * nothing of the player's is moved). */
 	snprintf(flat_rtc, sizeof flat_rtc, "%s/Saves/%s.rtc", P_CARD, stem);
 	syncfile_mkdirs(sys);
-	if (in_flat && !syncfile_copy(flat_srm, sys_srm))
+	/* one with its name still to come goes as it is: Diatom gives it */
+	if (in_flat && !there(flat_srm)) {
+		snprintf(flat_srm + strlen(flat_srm), sizeof flat_srm - strlen(flat_srm), ".tmp");
+		snprintf(sys_srm + strlen(sys_srm), sizeof sys_srm - strlen(sys_srm), ".tmp");
+	}
+	if (in_flat && !syncfile_copy(flat_srm, sys_srm)) {
 		fprintf(stderr, "sync: could not copy %s into %s\n", flat_srm, sys);
+		/* The game goes on in Saves/, where its save is: started from none
+		 * in the system's folder it would write a new one there, and that is
+		 * its save from then on */
+		snprintf(out, n, "%s/Saves", P_CARD);
+		return;
+	}
 	if (there(flat_rtc) && (in_flat || !there(sys_rtc)) && !syncfile_copy(flat_rtc, sys_rtc))
 		fprintf(stderr, "sync: could not copy %s into %s\n", flat_rtc, sys);
 	LOCK();

@@ -1,0 +1,789 @@
+color 0 #2e2f3f dark strip and d-pad hub
+# stains: one tone per face
+row 90 132 137 r
+row 90 143 145 r
+row 90 154 156 r
+row 90 159 162 r
+row 90 171 173 r
+cell 176 90 r
+row 90 181 183 r
+row 91 128 130 r
+row 91 133 136 r
+row 91 138 140 r
+row 91 143 146 r
+cell 155 91 r
+row 91 160 163 r
+row 91 167 170 r
+row 91 172 175 r
+row 91 180 183 r
+cell 186 91 r
+row 92 128 131 r
+cell 139 92 r
+cell 156 92 r
+cell 172 92 r
+row 92 185 188 r
+cell 126 93 r
+cell 129 93 r
+row 93 134 136 r
+cell 138 93 r
+row 93 146 148 r
+cell 164 93 r
+cell 172 93 r
+cell 185 93 r
+cell 188 93 r
+row 94 146 148 r
+cell 150 94 r
+row 94 163 165 r
+cell 142 95 r
+cell 147 95 r
+row 95 150 152 r
+cell 156 95 r
+cell 160 95 r
+row 95 164 167 r
+row 95 177 181 r
+row 96 151 153 r
+cell 164 96 r
+cell 172 96 r
+row 97 132 134 r
+row 97 136 139 r
+row 97 141 143 r
+row 97 147 149 r
+row 97 152 154 r
+row 97 160 164 r
+row 97 167 170 r
+row 97 172 176 r
+row 97 179 185 r
+cell 187 97 r
+row 98 129 131 r
+row 98 132 135 r
+row 98 137 139 r
+row 98 140 144 r
+row 98 147 150 r
+row 98 153 155 r
+row 98 157 165 r
+row 98 167 170 r
+row 98 173 176 r
+row 98 178 185 r
+cell 186 98 r
+row 122 78 81 h
+row 123 79 81 h
+row 124 79 81 h
+cell 55 126 h
+row 127 54 56 h
+cell 97 127 h
+row 128 54 56 h
+row 128 74 98 h
+row 129 54 56 h
+row 129 72 75 h
+row 129 80 82 h
+cell 87 129 h
+cell 95 129 h
+row 130 53 56 h
+row 130 72 74 h
+cell 81 130 h
+cell 87 130 h
+cell 94 130 h
+row 131 53 55 h
+cell 67 131 h
+cell 74 132 h
+cell 89 132 h
+cell 91 132 h
+cell 91 133 h
+cell 52 135 h
+row 137 92 94 h
+cell 51 143 h
+row 148 76 79 h
+row 148 86 90 h
+cell 92 148 h
+row 149 77 79 h
+cell 86 149 h
+cell 54 150 h
+row 150 60 63 h
+cell 76 150 h
+cell 81 150 h
+row 150 84 86 h
+cell 88 150 h
+cell 91 150 h
+cell 56 151 h
+cell 60 151 h
+cell 91 151 h
+cell 76 152 h
+row 152 81 83 h
+cell 88 152 h
+cell 91 152 h
+cell 82 153 h
+cell 48 154 h
+row 154 83 85 h
+cell 48 155 h
+row 155 53 55 h
+row 155 87 89 h
+cell 99 155 h
+cell 52 114 0
+row 114 104 106 0
+row 115 52 54 0
+row 115 104 106 0
+row 116 50 54 0
+row 116 104 106 0
+row 117 50 53 0
+cell 105 117 0
+row 108 203 206 f
+row 109 203 206 f
+row 110 205 207 f
+row 112 202 204 f
+row 113 202 204 f
+cell 199 114 f
+row 114 202 204 f
+cell 198 115 f
+row 115 202 204 f
+cell 202 116 f
+cell 175 126 f
+row 126 178 182 f
+cell 182 128 f
+row 129 178 180 f
+cell 178 130 f
+cell 178 131 f
+row 132 178 180 f
+cell 178 133 f
+cell 182 133 f
+cell 178 134 f
+row 134 181 184 f
+row 135 177 182 f
+row 136 177 181 f
+cell 171 137 f
+row 137 176 181 f
+row 138 170 172 f
+cell 175 138 f
+row 139 169 176 f
+row 139 137 147 f
+row 139 169 172 f
+row 140 141 144 f
+row 140 148 152 f
+row 140 162 164 f
+row 141 148 151 f
+row 142 147 150 f
+cell 49 190 a
+cell 32 204 a
+cell 70 189 E
+cell 100 189 E
+cell 70 190 E
+cell 46 191 E
+cell 50 191 E
+cell 44 192 E
+cell 46 192 E
+cell 43 195 E
+cell 39 196 E
+cell 43 196 E
+cell 37 198 E
+cell 36 200 E
+cell 38 200 E
+cell 37 201 E
+cell 32 214 E
+cell 100 142 b
+cell 31 221 g
+cell 67 223 g
+cell 93 223 g
+cell 35 224 g
+row 224 64 68 g
+row 224 93 96 g
+cell 35 225 g
+row 225 65 68 g
+row 225 92 95 g
+row 225 98 100 g
+row 226 33 36 g
+row 226 65 67 g
+cell 92 226 g
+cell 34 227 g
+row 227 101 103 g
+cell 38 228 g
+row 228 57 59 g
+row 228 100 103 g
+row 228 126 128 g
+row 229 37 39 g
+cell 54 229 g
+row 229 57 59 g
+row 229 99 103 g
+cell 38 230 g
+cell 54 230 g
+row 230 106 108 g
+row 231 40 42 g
+row 231 54 56 g
+row 231 106 110 g
+cell 41 232 g
+row 232 54 56 g
+row 232 105 108 g
+cell 106 233 g
+row 193 49 51 h
+row 193 56 61 h
+cell 50 194 h
+cell 96 194 h
+cell 49 195 h
+cell 42 197 h
+cell 77 197 h
+cell 39 199 h
+row 199 55 59 h
+cell 43 200 h
+row 200 55 59 h
+cell 42 201 h
+row 201 55 59 h
+row 202 54 59 h
+row 203 54 59 h
+row 204 35 37 h
+row 204 54 59 h
+row 205 35 37 h
+row 206 48 52 h
+cell 60 206 h
+row 206 63 66 h
+cell 38 207 h
+row 207 47 53 h
+row 207 59 67 h
+row 208 46 49 h
+row 208 59 67 h
+row 209 46 48 h
+cell 52 209 h
+row 209 59 67 h
+cell 37 210 h
+row 210 51 53 h
+row 210 59 61 h
+row 210 63 67 h
+cell 36 211 h
+cell 58 211 h
+cell 36 212 h
+row 212 55 59 h
+row 213 35 37 h
+row 213 54 59 h
+row 214 35 37 h
+row 214 54 59 h
+cell 32 215 h
+row 215 54 58 h
+row 186 58 61 a
+row 186 65 68 a
+row 188 71 75 a
+cell 80 188 a
+cell 82 188 a
+row 188 91 95 a
+row 188 98 100 a
+cell 104 188 a
+cell 45 191 a
+row 193 131 133 a
+cell 135 195 a
+cell 36 199 a
+cell 35 200 a
+cell 111 202 a
+cell 77 208 a
+cell 121 209 a
+cell 120 210 a
+cell 119 211 a
+cell 97 214 a
+cell 107 216 a
+cell 67 221 a
+row 221 71 94 a
+row 222 67 85 a
+cell 65 223 a
+row 223 94 96 a
+row 224 59 61 a
+row 225 100 102 a
+cell 91 226 a
+cell 100 226 a
+cell 132 228 a
+cell 37 230 a
+cell 58 230 a
+cell 40 232 a
+cell 126 232 a
+row 234 46 54 a
+# SEGA on the plate
+row 84 149 165 r
+row 85 147 167 r
+row 86 146 168 r
+row 87 145 169 r
+row 88 144 170 r
+row 89 144 170 r
+row 85 149 152 b
+row 85 153 156 b
+row 85 157 160 b
+row 85 163 165 b
+cell 148 86 b
+cell 153 86 b
+cell 157 86 b
+cell 162 86 b
+cell 165 86 b
+row 87 149 151 b
+row 87 153 155 b
+cell 157 87 b
+row 87 159 161 b
+row 87 162 166 b
+cell 151 88 b
+cell 153 88 b
+cell 157 88 b
+cell 160 88 b
+cell 162 88 b
+cell 165 88 b
+row 89 148 151 b
+row 89 153 156 b
+row 89 157 160 b
+cell 162 89 b
+cell 165 89 b
+# GENESIS
+rect 130 90 185 99 r
+row 92 132 139 b
+row 92 140 147 b
+row 92 148 151 b
+row 92 154 156 b
+row 92 157 164 b
+row 92 166 172 b
+row 92 173 175 b
+row 92 177 183 b
+row 93 131 133 b
+row 93 140 142 b
+row 93 148 152 b
+row 93 154 156 b
+row 93 157 159 b
+row 93 165 167 b
+row 93 173 175 b
+row 93 176 178 b
+row 94 131 133 b
+row 94 135 139 b
+row 94 140 146 b
+row 94 148 150 b
+row 94 151 153 b
+row 94 154 156 b
+row 94 157 163 b
+row 94 166 171 b
+row 94 173 175 b
+row 94 177 182 b
+row 95 131 133 b
+row 95 137 139 b
+row 95 140 142 b
+row 95 148 150 b
+row 95 152 156 b
+row 95 157 159 b
+row 95 170 172 b
+row 95 173 175 b
+row 95 181 183 b
+row 96 132 139 b
+row 96 140 147 b
+row 96 148 150 b
+row 96 153 156 b
+row 96 157 164 b
+row 96 165 171 b
+row 96 173 175 b
+row 96 176 182 b
+# 16-BIT
+rect 139 111 174 121 b
+row 113 143 145 t
+row 113 148 151 t
+row 113 157 161 t
+row 113 163 165 t
+row 113 166 172 t
+row 114 142 145 t
+row 114 147 149 t
+row 114 157 159 t
+row 114 160 162 t
+row 114 163 165 t
+row 114 168 170 t
+row 115 143 145 t
+row 115 147 151 t
+row 115 153 156 t
+row 115 157 161 t
+row 115 163 165 t
+row 115 168 170 t
+row 116 143 145 t
+row 116 147 149 t
+row 116 150 152 t
+row 116 153 156 t
+row 116 157 159 t
+row 116 160 162 t
+row 116 163 165 t
+row 116 168 170 t
+row 117 143 145 t
+row 117 147 149 t
+row 117 150 152 t
+row 117 157 159 t
+row 117 160 162 t
+row 117 163 165 t
+row 117 168 170 t
+row 118 142 146 t
+row 118 148 151 t
+row 118 157 161 t
+row 118 163 165 t
+row 118 168 170 t
+# ON, OFF, RESET
+rect 72 128 100 136 h
+rect 72 148 98 156 h
+row 129 75 78 t
+cell 79 129 t
+cell 82 129 t
+cell 75 130 t
+cell 77 130 t
+row 130 79 81 t
+cell 82 130 t
+cell 75 131 t
+cell 77 131 t
+cell 79 131 t
+row 131 81 83 t
+cell 75 132 t
+cell 77 132 t
+cell 79 132 t
+cell 82 132 t
+row 133 75 78 t
+cell 79 133 t
+cell 82 133 t
+row 129 88 91 t
+row 129 92 95 t
+row 129 96 99 t
+cell 88 130 t
+cell 90 130 t
+cell 92 130 t
+cell 96 130 t
+cell 88 131 t
+cell 90 131 t
+row 131 92 94 t
+row 131 96 98 t
+cell 88 132 t
+cell 90 132 t
+cell 92 132 t
+cell 96 132 t
+row 133 88 91 t
+cell 92 133 t
+cell 96 133 t
+row 149 75 77 t
+row 149 79 82 t
+row 149 83 86 t
+row 149 87 90 t
+row 149 91 94 t
+cell 75 150 t
+cell 77 150 t
+cell 79 150 t
+cell 83 150 t
+cell 87 150 t
+cell 92 150 t
+row 151 75 77 t
+row 151 79 81 t
+row 151 83 86 t
+row 151 87 89 t
+cell 92 151 t
+cell 75 152 t
+cell 77 152 t
+cell 79 152 t
+cell 85 152 t
+cell 87 152 t
+cell 92 152 t
+cell 75 153 t
+cell 77 153 t
+row 153 79 82 t
+row 153 83 86 t
+row 153 87 90 t
+cell 92 153 t
+# reset key: even light top edge, two rows of dots
+rect 76 140 92 141 t
+rect 76 141 92 146 q
+row 140 92 93 r
+cell 79 142 o
+cell 79 144 o
+cell 82 142 o
+cell 82 144 o
+cell 85 142 o
+cell 85 144 o
+cell 88 142 o
+cell 88 144 o
+# headphones
+rect 53 150 63 156 h
+row 150 56 59 t
+cell 55 151 t
+cell 59 151 t
+cell 54 152 t
+cell 60 152 t
+row 153 54 56 t
+row 153 59 61 t
+row 154 54 56 t
+row 154 59 61 t
+# volume slider: track with ticks
+rect 59 121 65 135 b
+row 122 60 64 d
+row 125 60 64 d
+row 128 60 64 d
+row 131 59 63 d
+row 134 59 63 d
+rect 57 138 63 141 0
+row 138 57 63 d
+# slider and power switch frames
+rect 74 120 95 121 a
+rect 77 122 88 126 b
+rect 77 122 80 126 j
+rect 80 122 82 126 d
+col 77 122 126 l
+rect 90 122 97 126 a
+col 76 121 127 a
+row 126 76 97 a
+# panel: one tone for the strip under its top line
+row 113 52 102 n
+# vents: eleven equal bars, equal cream teeth
+row 66 62 93 a
+row 66 93 95 d
+row 67 61 93 a
+row 67 93 95 d
+row 68 60 93 a
+row 68 93 95 d
+row 69 59 93 a
+row 69 93 95 d
+row 66 65 68 E
+row 67 64 68 E
+row 68 63 66 E
+row 67 68 91 j
+row 68 66 91 j
+row 70 59 93 a
+row 70 93 95 d
+row 71 59 93 a
+row 71 93 95 d
+row 72 59 93 a
+row 72 93 95 d
+row 73 57 93 a
+row 73 93 95 d
+row 70 63 66 E
+row 71 62 66 E
+row 72 61 64 E
+row 71 66 91 j
+row 72 64 91 j
+row 74 57 92 a
+row 74 92 95 d
+row 75 57 92 a
+row 75 92 95 d
+row 76 57 92 a
+row 76 92 95 d
+row 77 57 92 a
+row 77 92 95 d
+row 74 62 65 E
+row 75 61 65 E
+row 76 60 63 E
+row 75 65 90 j
+row 76 63 90 j
+row 78 57 91 a
+row 78 91 95 d
+row 79 56 91 a
+row 79 91 95 d
+row 80 56 91 a
+row 80 91 95 d
+row 81 56 91 a
+row 81 91 95 d
+row 78 60 63 E
+row 79 59 63 E
+row 80 58 61 E
+row 79 63 89 j
+row 80 61 89 j
+row 82 56 90 a
+row 82 90 95 d
+row 83 55 90 a
+row 83 90 95 d
+row 84 54 90 a
+row 84 90 95 d
+row 85 54 90 a
+row 85 90 95 d
+row 82 59 62 E
+row 83 58 62 E
+row 84 57 60 E
+row 83 62 88 j
+row 84 60 88 j
+row 86 54 89 a
+row 86 89 95 d
+row 87 54 89 a
+row 87 89 95 d
+row 88 53 89 a
+row 88 89 95 d
+row 89 53 89 a
+row 89 89 95 d
+row 86 57 60 E
+row 87 56 60 E
+row 88 55 58 E
+row 87 60 87 j
+row 88 58 87 j
+row 90 53 89 a
+row 90 89 95 d
+row 91 53 89 a
+row 91 89 95 d
+row 92 53 89 a
+row 92 89 95 d
+row 93 52 89 a
+row 93 89 95 d
+row 90 56 59 E
+row 91 55 59 E
+row 92 54 57 E
+row 91 59 87 j
+row 92 57 87 j
+row 94 51 88 a
+row 94 88 95 d
+row 95 51 88 a
+row 95 88 95 d
+row 96 51 88 a
+row 96 88 95 d
+row 97 51 88 a
+row 97 88 95 d
+row 94 54 57 E
+row 95 53 57 E
+row 96 52 55 E
+row 95 57 86 j
+row 96 55 86 j
+row 98 51 87 a
+row 98 87 95 d
+row 99 49 87 a
+row 99 87 95 d
+row 100 49 87 a
+row 100 87 95 d
+row 101 49 87 a
+row 101 87 95 d
+row 98 53 56 E
+row 99 52 56 E
+row 100 51 54 E
+row 99 56 85 j
+row 100 54 85 j
+row 102 49 86 a
+row 102 86 95 d
+row 103 48 86 a
+row 103 86 95 d
+row 104 48 86 a
+row 104 86 95 d
+row 105 48 86 a
+row 105 86 95 d
+row 102 51 54 E
+row 103 50 54 E
+row 104 49 52 E
+row 103 54 84 j
+row 104 52 84 j
+row 106 48 85 a
+row 106 85 95 d
+row 107 48 85 a
+row 107 85 95 d
+row 108 46 85 a
+row 108 85 95 d
+row 109 46 85 a
+row 109 85 95 d
+row 106 50 53 E
+row 107 49 53 E
+row 108 48 51 E
+row 107 53 83 j
+row 108 51 83 j
+row 110 46 85 a
+row 110 48 51 E
+row 110 85 95 d
+row 111 48 51 E
+row 111 51 53 a
+row 111 53 90 d
+row 112 53 102 d
+# headphone jack: a round ring
+rect 46 162 58 171 d
+rect 46 171 58 172 c
+row 162 50 55 a
+row 163 49 51 a
+row 163 51 54 o
+row 163 54 56 a
+row 164 48 50 a
+cell 50 164 o
+row 164 51 54 a
+cell 54 164 o
+row 164 55 57 a
+cell 48 165 a
+cell 49 165 o
+row 165 50 55 a
+cell 55 165 o
+cell 56 165 a
+cell 48 166 a
+cell 49 166 o
+row 166 50 55 a
+cell 55 166 o
+cell 56 166 a
+cell 48 167 a
+cell 49 167 o
+row 167 50 55 a
+cell 55 167 o
+cell 56 167 a
+row 168 48 50 a
+cell 50 168 l
+row 168 51 54 a
+cell 54 168 l
+row 168 55 57 a
+row 169 49 51 a
+row 169 51 54 l
+row 169 54 56 a
+row 170 50 55 a
+# d-pad: even faces, an even outline
+rect 48 195 64 203 d
+rect 47 213 64 221 d
+rect 51 197 61 220 a
+row 196 52 60 a
+row 220 52 60 a
+rect 53 198 59 205 h
+rect 53 211 59 218 h
+rect 45 206 53 211 h
+rect 59 206 67 211 h
+row 198 53 59 l
+col 53 199 205 k
+col 53 211 218 k
+rect 53 205 59 211 0
+row 205 45 53 l
+row 205 59 67 l
+col 45 206 211 k
+# START
+rect 74 200 95 207 d
+row 201 75 78 t
+row 201 79 82 t
+cell 84 201 t
+row 201 87 89 t
+row 201 91 94 t
+cell 75 202 t
+cell 80 202 t
+cell 83 202 t
+cell 85 202 t
+cell 87 202 t
+cell 89 202 t
+cell 92 202 t
+row 203 75 78 t
+cell 80 203 t
+row 203 83 86 t
+row 203 87 89 t
+cell 92 203 t
+cell 77 204 t
+cell 80 204 t
+cell 83 204 t
+cell 85 204 t
+cell 87 204 t
+cell 89 204 t
+cell 92 204 t
+row 205 75 78 t
+cell 80 205 t
+cell 83 205 t
+cell 85 205 t
+cell 87 205 t
+cell 89 205 t
+cell 92 205 t
+# ring: no stains
+row 85 125 147 d
+row 85 167 192 d
+# brown edge cells
+row 140 92 94 r
+# controller ports
+rect 165 162 190 173 k
+row 162 165 190 l
+row 172 166 189 j
+cell 165 172 a
+cell 189 172 a
+col 189 163 172 j
+rect 167 164 188 171 a
+rect 170 166 173 169 k
+row 168 170 173 h
+rect 176 166 179 169 k
+row 168 176 179 h
+rect 182 166 185 169 k
+row 168 182 185 h
+row 163 114 139 k
+rect 138 163 140 173 j
+row 163 139 140 h
+col 139 164 173 h
+rect 136 164 138 166 a
+cell 135 164 a
+# pad: one tone per face
+row 154 160 175 d
+# the power switch: a short knob with travel; at the left over ON, 13 cells to the right over OFF
+rect 74 122 98 126 a
+col 75 122 126 l
+rect 76 122 78 126 j
+rect 78 122 80 126 d
+rect 80 122 82 126 b
+rect 82 122 84 126 K

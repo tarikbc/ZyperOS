@@ -1,0 +1,8 @@
+# run, two jumps, PAUSE on the console, a wait, PAUSE again, and on with a punch
+# the whole plate gives when the thumb is on it
+cap pad 34 197 62 223 look=0 spread=60
+cap jump 115 209 127 219 spread=60
+cap punch 93 209 105 219 spread=60
+cap pause 171 105 207 112 wide=1 dim=0
+phrase pad 280 pad+jump 230 pad 150 pad+jump 110 pad 90 rest 130 pause 130 rest 480 pause 130 rest 170
+phrase punch 90 rest 80 punch 90

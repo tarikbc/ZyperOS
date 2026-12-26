@@ -1,0 +1,321 @@
+# labels, key letters, Atari mark, LYNX cuts, screen edge specks set by hand
+row 107 100 140 a
+rect 60 88 84 95 g
+text 65 89 A POWER font=3
+rect 60 102 75 108 g
+text 64 103 A ON font=3
+rect 72 107 78 120 g
+row 108 72 76 t
+col 75 108 119 t
+row 118 71 76 t
+rect 71 132 78 147 g
+rect 61 142 76 147 g
+text 63 142 A OFF font=3
+row 134 71 76 t
+col 75 134 144 t
+row 143 74 76 t
+rect 71 153 78 163 g
+row 155 71 76 t
+col 75 155 162 t
+rect 59 162 78 175 g
+text 61 163 A BACK font=3
+text 60 169 A LIGHT font=3
+rect 176 161 196 163 g
+row 161 193 196 t
+col 195 159 162 t
+rect 176 100 196 109 g
+rect 176 163 196 169 g
+row 96 174 175 A
+row 97 173 174 A
+row 97 175 176 A
+row 98 173 174 A
+row 98 175 176 A
+row 99 173 174 A
+row 99 175 176 A
+row 100 174 175 A
+row 96 177 179 A
+row 97 177 178 A
+row 97 179 180 A
+row 98 177 179 A
+row 99 177 178 A
+row 100 177 178 A
+row 96 180 183 A
+row 97 181 182 A
+row 98 181 182 A
+row 99 181 182 A
+row 100 181 182 A
+row 96 184 185 A
+row 97 184 185 A
+row 98 184 185 A
+row 99 184 185 A
+row 100 184 185 A
+row 96 187 188 A
+row 97 186 187 A
+row 97 188 189 A
+row 98 186 187 A
+row 98 188 189 A
+row 99 186 187 A
+row 99 188 189 A
+row 100 187 188 A
+row 96 190 191 A
+row 96 193 194 A
+row 97 190 192 A
+row 97 193 194 A
+row 98 190 191 A
+row 98 192 194 A
+row 99 190 191 A
+row 99 193 194 A
+row 100 190 191 A
+row 100 193 194 A
+text 183 102 A 1 font=3
+row 169 174 175 A
+row 170 173 174 A
+row 170 175 176 A
+row 171 173 174 A
+row 171 175 176 A
+row 172 173 174 A
+row 172 175 176 A
+row 173 174 175 A
+row 169 177 179 A
+row 170 177 178 A
+row 170 179 180 A
+row 171 177 179 A
+row 172 177 178 A
+row 173 177 178 A
+row 169 180 183 A
+row 170 181 182 A
+row 171 181 182 A
+row 172 181 182 A
+row 173 181 182 A
+row 169 184 185 A
+row 170 184 185 A
+row 171 184 185 A
+row 172 184 185 A
+row 173 184 185 A
+row 169 187 188 A
+row 170 186 187 A
+row 170 188 189 A
+row 171 186 187 A
+row 171 188 189 A
+row 172 186 187 A
+row 172 188 189 A
+row 173 187 188 A
+row 169 190 191 A
+row 169 193 194 A
+row 170 190 192 A
+row 170 193 194 A
+row 171 190 191 A
+row 171 192 194 A
+row 172 190 191 A
+row 172 193 194 A
+row 173 190 191 A
+row 173 193 194 A
+text 183 175 A 2 font=3
+rect 193 108 197 120 g
+row 109 193 196 t
+col 195 109 118 t
+row 117 193 196 t
+rect 193 152 197 162 g
+row 153 193 196 t
+col 195 153 162 t
+row 161 193 196 t
+rect 192 131 197 139 g
+col 192 132 138 A
+col 195 132 138 A
+rect 199 81 207 88 k
+rect 218 76 227 82 k
+rect 200 183 208 189 k
+rect 218 186 228 193 k
+row 82 201 204 t
+row 83 201 202 t
+row 83 204 205 t
+row 84 201 204 t
+row 85 201 202 t
+row 85 204 205 t
+row 86 201 202 t
+row 86 204 205 t
+row 87 201 204 t
+row 76 222 224 t
+row 77 221 222 t
+row 77 224 225 t
+row 78 221 222 t
+row 78 224 225 t
+row 79 221 225 t
+row 80 221 222 t
+row 80 224 225 t
+row 81 221 222 t
+row 81 224 225 t
+row 183 202 205 t
+row 184 202 203 t
+row 184 205 206 t
+row 185 202 205 t
+row 186 202 203 t
+row 186 205 206 t
+row 187 202 203 t
+row 187 205 206 t
+row 188 202 205 t
+row 186 223 225 t
+row 187 222 223 t
+row 187 225 226 t
+row 188 222 223 t
+row 188 225 226 t
+row 189 222 226 t
+row 190 222 223 t
+row 190 225 226 t
+row 191 222 223 t
+row 191 225 226 t
+rect 110 176 145 184 g
+row 177 114 115 t
+row 177 116 117 t
+row 177 118 119 t
+row 178 114 115 t
+row 178 116 117 t
+row 178 118 119 t
+row 179 114 115 t
+row 179 116 117 t
+row 179 118 119 t
+row 180 113 115 t
+row 180 116 117 t
+row 180 118 120 t
+row 181 112 114 t
+row 181 116 117 t
+row 181 119 121 t
+row 182 112 113 t
+row 182 116 117 t
+row 182 120 121 t
+row 177 124 126 t
+row 178 123 124 t
+row 178 126 127 t
+row 179 123 124 t
+row 179 126 127 t
+row 180 123 127 t
+row 181 123 124 t
+row 181 126 127 t
+row 182 123 124 t
+row 182 126 127 t
+row 177 128 131 t
+row 178 129 130 t
+row 179 129 130 t
+row 180 129 130 t
+row 181 129 130 t
+row 182 129 130 t
+row 177 133 135 t
+row 178 132 133 t
+row 178 135 136 t
+row 179 132 133 t
+row 179 135 136 t
+row 180 132 136 t
+row 181 132 133 t
+row 181 135 136 t
+row 182 132 133 t
+row 182 135 136 t
+row 177 137 140 t
+row 178 137 138 t
+row 178 140 141 t
+row 179 137 140 t
+row 180 137 139 t
+row 181 137 138 t
+row 181 139 140 t
+row 182 137 138 t
+row 182 140 141 t
+row 177 142 143 t
+row 178 142 143 t
+row 179 142 143 t
+row 180 142 143 t
+row 181 142 143 t
+row 182 142 143 t
+rect 127 85 141 92 g
+row 85 128 133 A
+row 85 137 141 A
+row 86 128 134 A
+row 86 137 141 A
+row 87 129 135 A
+row 87 137 141 A
+row 88 128 129 A
+row 88 131 136 A
+row 88 137 141 A
+row 89 128 130 A
+row 89 132 141 A
+row 90 128 132 A
+row 90 134 141 A
+row 91 128 133 A
+row 91 135 141 A
+rect 142 85 160 92 g
+row 85 143 149 A
+row 85 153 159 A
+row 86 144 150 A
+row 87 146 152 A
+row 88 148 154 A
+row 89 150 156 A
+row 90 152 158 A
+row 91 153 159 A
+row 86 153 158 A
+row 87 153 156 A
+row 89 146 148 A
+row 90 144 149 A
+row 91 143 149 A
+# each OPTION bracket is one line from the number to the far end of its key
+rect 193 109 195 110 g
+rect 189 104 196 105 t
+rect 195 104 196 118 t
+rect 193 161 195 162 g
+rect 189 177 196 178 t
+rect 195 153 196 178 t
+# the screen at power-on, as the real device shows it
+color u #08080a  the lit screen: black
+color w #f2d024  INSERT GAME, yellow
+# the screen is dark while the device is off
+color U #2f3240  the screen, off
+row 108 88 166 U
+row 109 88 166 U
+row 110 88 166 U
+row 111 88 166 U
+row 112 88 166 U
+row 113 88 166 U
+row 114 88 166 U
+row 115 88 166 U
+row 116 88 166 U
+row 117 88 166 U
+row 118 88 166 U
+row 119 88 166 U
+row 120 88 166 U
+row 121 88 166 U
+row 122 88 166 U
+row 123 88 166 U
+row 124 88 166 U
+row 125 88 166 U
+row 126 88 166 U
+row 127 88 166 U
+row 128 88 166 U
+row 129 88 166 U
+row 130 88 166 U
+row 131 88 166 U
+row 132 88 166 U
+row 133 88 166 U
+row 134 88 166 U
+row 135 88 166 U
+row 136 88 166 U
+row 137 88 166 U
+row 138 88 166 U
+row 139 88 166 U
+row 140 88 166 U
+row 141 88 166 U
+row 142 88 166 U
+row 143 88 166 U
+row 144 88 166 U
+row 145 88 166 U
+row 146 88 166 U
+row 147 88 166 U
+row 148 88 166 U
+row 149 88 166 U
+row 150 88 166 U
+row 151 88 166 U
+row 152 88 166 U
+row 153 88 166 U
+row 154 88 166 U
+row 155 88 166 U
+row 156 88 166 U
+row 157 88 166 U
+row 158 88 166 U
+row 159 88 166 U
+row 160 88 166 U

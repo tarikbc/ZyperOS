@@ -231,6 +231,39 @@ static void wifi_footer_is_a_legend(void)
 	ck(legends == 2, "both footers after a scan name buttons");
 }
 
+/* The internet through a phone on the USB cable: the Wi-Fi page says so in
+ * every state, over its own footer, and never when it is not so */
+static bool has_label(const menu_row *rows, int n, const char *label);
+static bool phone_yes(void) { return true; }
+static bool phone_no(void) { return false; }
+
+static void wifi_via_phone(void)
+{
+	int k;
+
+	printf("the Wi-Fi page with a phone's internet:\n");
+	for (k = 0; k < 4; k++) {
+		wifi_ui w;
+		menu_row rows[64];
+		const char *heading;
+		int n, was;
+
+		memset(&w, 0, sizeof w);
+		w.on = k > 0;
+		w.scanned = w.connected = true;
+		w.n = k > 1 ? 2 : 0;
+		w.nets[0].known = k == 3;
+		w.via_phone = phone_no;
+		was = wifi_build(&w, rows, 64, &heading);
+		ck(!has_label(rows, was, T(S_XFER_PHONE_ONLINE)), "no phone: no line");
+		w.via_phone = phone_yes;
+		n = wifi_build(&w, rows, 64, &heading);
+		ck(n == was + 1 && ROW_IS_NOTE(rows[n - 2]) && !strcmp(rows[n - 2].label, T(S_XFER_PHONE_ONLINE)),
+		   "a phone: one line more, over the footer");
+		ck(ROW_IS_NOTE(rows[n - 1]), "the footer still last");
+	}
+}
+
 /* The bands are a judgment on a measured number and the boundary is not
  * validated. Pinned here so it cannot move by accident. */
 static void strength_words(void)
@@ -1969,6 +2002,11 @@ static void radio_less(void)
 	   "as USB File Transfer, where the list says it is");
 	ck(i < k && rows[i].live && !rows[i].value, "live, and not asking for Wi-Fi");
 	ck(!has_label(rows, n, "Wi-Fi File Transfer"), "never under its Wi-Fi name");
+	u.via_phone = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(i < n && rows[i].live && rows[i].value && !strcmp(rows[i].value, T(S_XFER_PHONE_ON)),
+	   "and Online while a phone's internet is the way out");
+	u.via_phone = false;
 
 	/* The Pixel 2 with a phone's USB tethering on its port: no radio, but a
 	 * way out to the internet (2026-11-13), so what fetches comes back */
@@ -4771,6 +4809,7 @@ int main(void)
 	scan_under_the_cursor();
 	wifi_footer_is_a_legend();
 	strength_words();
+	wifi_via_phone();
 	respects_max();
 	zyperos_menu_offline();
 	sync_row();

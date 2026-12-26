@@ -494,6 +494,10 @@ typedef struct {
 	 * way it runs, `xfer_cable` saying which; NULL when it is off */
 	const char *xfer;
 	bool        xfer_cable;
+	/* The internet comes through a phone on the USB cable (net_via_phone):
+	 * USB File Transfer's row, which is that phone's, says so. The Wi-Fi
+	 * page has the room to say it whole */
+	bool        via_phone;
 	/* No lights of its own that Side Lights sets (plat_side_light_parts),
 	 * so no Side Lights row. False means present like the two above, so a check that
 	 * says nothing gets every row in the enum's order - on a Brick the

@@ -7,14 +7,12 @@
  * device and no download, for the two things its passes can get silently
  * wrong.
  *
- * REPLACE. It used to delete the cover and then run the scrape to fill the gap.
- * For a game libretro has no art for - a translation, homebrew, a cover added
- * by hand - there was nothing to fill it with, and the cover was simply gone.
- * Now it runs over that one game without deleting anything, and a download is
- * renamed over the old cover only once it has arrived. Pinned: a cover libretro
- * has replaces the old one, one it has not leaves the old one exactly as it was,
- * and a one-game run neither touches another game nor turns an over-long name
- * into a whole-system scrape.
+ * THE COVER THAT IS THERE. It may be the player's own, which nobody can fetch
+ * again. Pinned: no run, one game's or a shelf's, writes over a cover or puts
+ * one before EmulationStation's, whatever kind of file it is, on either card,
+ * and not over one that comes while its own is on the way; an empty file and
+ * a link's text are no covers; and a one-game run neither touches another game
+ * nor turns an over-long name into a whole-system scrape.
  *
  * THE CHECKSUM PASS. For a game no name matched, the CRC in its zip names it
  * through No-Intro's list, and that name is matched against the catalog. A
@@ -84,6 +82,8 @@ static const char *strnstr_(const char *s, const char *w, size_t n)
 	return NULL;
 }
 static bool g_net_down;              /* nothing answers at all */
+static bool g_serve_page;            /* the image is a page, with a 200 */
+static const char *g_meanwhile;      /* a cover put here by hand while one is on its way */
 static const char *g_serve_link;     /* "Link%20Game": a link's text on the mirror */
 static const char *g_link_text;      /* what that link says */
 static const char *g_tree;
@@ -177,7 +177,9 @@ int net_async_poll(void)
 	}
 	if (!body) { g_http = 404; return -1; }
 
+	if (image && g_meanwhile) write_cover(g_meanwhile, "MINE");
 	snprintf(part, sizeof part, "%s.part", g_pend_path);
+	if (image && g_serve_page) return write_file(g_pend_path, "<html>Sign in</html>") ? 1 : -1;
 	if (!(image ? write_cover(part, body) : write_file(part, body))) return -1;
 	return rename(part, g_pend_path) == 0 ? 1 : -1;
 }
@@ -331,8 +333,18 @@ static void set_cover(const char *text)
 {
 	char p[512];
 
+	/* A run takes an empty .media away as it ends */
+	mkdir(g_media, 0755);
 	snprintf(p, sizeof p, "%s/Hit Game.png", g_media);
 	write_cover(p, text);
+}
+
+static void uncover(void)
+{
+	char p[512];
+
+	snprintf(p, sizeof p, "%s/Hit Game.png", g_media);
+	remove(p);
 }
 
 static const char *cover(void)
@@ -438,8 +450,24 @@ static bool part_left(void)
 	char p[512];
 	struct stat st;
 
-	snprintf(p, sizeof p, "%s/Hit Game.png.part", g_media);
-	return stat(p, &st) == 0;
+	for (int i = 0; i < 3; i++) {
+		static const char *const END[] = { "part", "new", "new.part" };
+
+		snprintf(p, sizeof p, "%s/Hit Game.png.%s", g_media, END[i]);
+		if (stat(p, &st) == 0) return true;
+	}
+	return false;
+}
+
+/* EmulationStation's cover, as the launcher looks for it: here only
+ * images/<name>-image.jpg */
+static bool es_cover(const char *dir, const char *file, const char *stem)
+{
+	char p[700];
+
+	(void)file;
+	snprintf(p, sizeof p, "%s/images/%s-image.jpg", dir, stem);
+	return access(p, F_OK) == 0;
 }
 
 /* A whole run, to the end. Bounded, so a step machine that never finishes is a
@@ -555,22 +583,27 @@ int main(void)
 	printf("artrun: whole scraper runs, against a stubbed network\n");
 	make_card();
 
-	printf("  a cover libretro has replaces the old one:\n");
+	printf("  a run for one game leaves the cover it has:\n");
 	set_cover("OLD");
 	g_serve_image = "Hit%20Game";
+	CHECK(run("Hit Game", &st) == 0, "the run did not finish");
+	CHECK(!strcmp(cover(), "OLD"), "the cover reads \"%s\", wanted OLD", cover());
+	CHECK(st.found == 0 && st.missing == 0 && !g_nreq, "found %d, missing %d, asked:\n%s", st.found, st.missing, g_urls);
+
+	printf("  and gets one for a game with none:\n");
+	uncover();
 	CHECK(run("Hit Game", &st) == 0, "the run did not finish");
 	CHECK(!strcmp(cover(), "NEW"), "the cover reads \"%s\", wanted NEW", cover());
 	CHECK(st.found == 1, "found %d, wanted 1", st.found);
 	CHECK(!strstr(g_urls, "Other%20Game"),
-	      "a one-game replace asked about another game:\n%s", g_urls);
+	      "a one-game run asked about another game:\n%s", g_urls);
 	CHECK(!part_left(), "a part-file was left beside the cover");
 
-	printf("  a cover libretro has not got leaves the old one alone:\n");
-	set_cover("OLD");
+	printf("  a cover libretro has not got leaves nothing:\n");
+	uncover();
 	g_serve_image = NULL;
 	CHECK(run("Hit Game", &st) == 0, "the run did not finish");
-	CHECK(!strcmp(cover(), "OLD"),
-	      "the cover reads \"%s\" - a miss must keep the one it had", cover());
+	CHECK(!strcmp(cover(), "(gone)"), "the cover reads \"%s\", wanted none", cover());
 	CHECK(st.found == 0, "found %d on a miss", st.found);
 	CHECK(strstr(g_urls, "Hit%20Game.png") != NULL,
 	      "the game was never asked for, so the miss proves nothing:\n%s", g_urls);
@@ -601,6 +634,99 @@ int main(void)
 	CHECK(strstr(g_urls, "Hit%20Game") != NULL,
 	      "a link's text passed for a cover and was skipped:\n%s", g_urls);
 	CHECK(!strcmp(cover(), "NEW"), "the cover reads \"%s\", wanted NEW", cover());
+
+	/* What is there is the player's, whatever it is and however it came */
+	printf("  a cover that comes while one is on its way stays:\n");
+	{
+		char mine[512], p[512];
+
+		uncover();
+		snprintf(mine, sizeof mine, "%s/Hit Game.png", g_media);
+		snprintf(p, sizeof p, "%s/Other Game.png", g_media);
+		write_cover(p, "OLD");
+		g_meanwhile = mine;
+		CHECK(run(NULL, &st) == 0, "the run did not finish");
+		CHECK(strstr(g_urls, "Hit%20Game.png") != NULL, "it was never asked for, so this proves nothing:\n%s", g_urls);
+		CHECK(!strcmp(cover(), "MINE"), "the cover reads \"%s\", wanted MINE", cover());
+		CHECK(st.found == 0 && st.missing == 0, "found %d, missing %d", st.found, st.missing);
+		CHECK(!part_left(), "the one that came late was left beside it");
+
+		printf("  and by the catalog's name:\n");
+		uncover();
+		g_serve_image = "Hit%20Game%20%28USA%29";
+		g_index = "<a href=\"Hit%20Game%20%28USA%29.png\">x</a>\n";
+		CHECK(run(NULL, &st) == 0, "the run did not finish");
+		CHECK(strstr(g_urls, "Hit%20Game%20%28USA%29.png") != NULL, "the catalog's name was never asked for:\n%s", g_urls);
+		CHECK(!strcmp(cover(), "MINE"), "the cover reads \"%s\", wanted MINE", cover());
+		CHECK(st.found == 0 && st.missing == 0 && !part_left(), "found %d, missing %d", st.found, st.missing);
+		g_meanwhile = NULL;
+		g_index = NULL;
+		remove(p);
+	}
+
+	printf("  a page served as the cover lands nothing, and the next run asks again:\n");
+	uncover();
+	g_serve_image = "Hit%20Game";
+	g_serve_page = true;
+	CHECK(run(NULL, &st) == 0, "the run did not finish");
+	CHECK(strstr(g_urls, "Hit%20Game.png") != NULL, "it was never asked for, so this proves nothing:\n%s", g_urls);
+	CHECK(!strcmp(cover(), "(gone)") && !part_left(), "the page became the cover: \"%s\"", cover());
+	CHECK(st.found == 0, "found %d", st.found);
+	g_serve_page = false;
+	CHECK(run(NULL, &st) == 0, "the run did not finish");
+	CHECK(!strcmp(cover(), "NEW"), "the next run left it: \"%s\"", cover());
+
+	printf("  a file no run can draw is a cover too, and an empty one is none:\n");
+	{
+		char p[512];
+
+		g_serve_image = "Hit%20Game";
+		snprintf(p, sizeof p, "%s/Hit Game.png", g_media);
+		write_file(p, "RIFF0000WEBPVP8 ");
+		CHECK(run(NULL, &st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover(), "RIFF0000WEBPVP8 "), "the player's WebP now reads \"%s\"", cover());
+		write_file(p, "");
+		CHECK(run(NULL, &st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover(), "NEW"), "an empty file stayed the cover: \"%s\"", cover());
+	}
+
+	printf("  EmulationStation's JPEG is a cover, with nothing put before it:\n");
+	{
+		char d[512], p[600];
+
+		uncover();
+		snprintf(d, sizeof d, "%s/images", g_shelf);
+		mkdir(d, 0755);
+		snprintf(p, sizeof p, "%s/Hit Game-image.jpg", d);
+		write_file(p, "\xFF\xD8jpeg");
+		art_es_media(es_cover, NULL);
+		CHECK(run(NULL, &st) == 0, "the run did not finish");
+		CHECK(!strstr(g_urls, "Hit%20Game"), "it was asked for:\n%s", g_urls);
+		CHECK(run("Hit Game", &st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover(), "(gone)"), "a PNG that hides it was put there: \"%s\"", cover());
+		art_es_media(NULL, NULL);
+		remove(p);
+		rmdir(d);
+	}
+
+	/* FAT and exFAT: one file under every spelling. The card's own answer,
+	 * so this is only asked on a disk that does the same (a Mac's). */
+	{
+		char big_name[512], p[512];
+
+		uncover();
+		snprintf(big_name, sizeof big_name, "%s/HIT GAME.PNG", g_media);
+		snprintf(p, sizeof p, "%s/Hit Game.png", g_media);
+		write_cover(big_name, "OLD");
+		if (access(p, F_OK) == 0) {
+			printf("  a cover in capitals is the game's:\n");
+			CHECK(run(NULL, &st) == 0, "the run did not finish");
+			CHECK(!strcmp(cover(), "OLD"), "the cover reads \"%s\", wanted OLD", cover());
+		} else {
+			printf("  (a cover in capitals: not asked, this disk tells capitals apart)\n");
+		}
+		remove(big_name);
+	}
 
 	printf("  a name too long to hold is refused, not widened to the shelf:\n");
 	memset(big, 'x', sizeof big - 1);
@@ -914,9 +1040,9 @@ int main(void)
 		CHECK(g_ss_asked == 0 && !strstr(g_urls, "Named_Boxarts"),
 		      "asked about a system with covers off: %d lookups, urls:\n%s", g_ss_asked, g_urls);
 		CHECK(!strcmp(cover_of("Hit Game"), "(none)"), "a cover came for a system with covers off");
-		printf("  and a replace of one of its games still is:\n");
-		CHECK(run("Hit Game", &st) == 0, "the replace did not finish");
-		CHECK(!strcmp(cover_of("Hit Game"), "NEW"), "the replace got no cover: \"%s\"", cover_of("Hit Game"));
+		printf("  and a run for one of its games still is:\n");
+		CHECK(run("Hit Game", &st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover_of("Hit Game"), "NEW"), "the run got no cover: \"%s\"", cover_of("Hit Game"));
 		art_covers_rule(NULL);
 		g_ss_on = false;
 		g_serve_image = NULL;
@@ -999,23 +1125,23 @@ int main(void)
 		CHECK(strstr(st.problem, "SteamGridDB: no answer") != NULL,
 		      "the run did not say nothing answered: \"%s\"", st.problem);
 
-		printf("  a replace takes SteamGridDB's cover when libretro has none:\n");
+		printf("  a run for one game takes SteamGridDB's cover when libretro has none:\n");
 		sg_reset();
-		set_cover("OLD");
+		uncover();
 		g_serve_image = NULL;
 		g_sg_has = "Hit Game";
 		CHECK(run("Hit Game", &st) == 0, "the run did not finish");
 		CHECK(!strcmp(cover(), "SG"), "the cover reads \"%s\", wanted SG", cover());
 		CHECK(!strstr(g_sg_stems, "Other Game"),
-		      "a one-game replace asked about another game:\n%s", g_sg_stems);
+		      "a one-game run asked about another game:\n%s", g_sg_stems);
 
-		printf("  and a miss there keeps the cover it had:\n");
+		printf("  and is not asked about a game with a cover:\n");
 		sg_reset();
 		set_cover("OLD");
+		g_sg_has = "Hit Game";
 		CHECK(run("Hit Game", &st) == 0, "the run did not finish");
-		CHECK(!strcmp(cover(), "OLD"),
-		      "the cover reads \"%s\" - a miss must keep the one it had", cover());
-		CHECK(g_sg_asked == 1, "the game was not asked about, so the miss proves nothing");
+		CHECK(!strcmp(cover(), "OLD"), "the cover reads \"%s\", wanted OLD", cover());
+		CHECK(g_sg_asked == 0, "asked %d times", g_sg_asked);
 
 		/* A shelf libretro files nothing under: it used to end at "not in
 		 * the table", and with a key it is SteamGridDB's to answer. */
@@ -1120,18 +1246,21 @@ int main(void)
 		CHECK(strstr(g_urls, "api.github.com/repos/libretro-thumbnails/Nintendo_-_Game_Boy_Advance/"
 		                     "git/trees/master:Named_Boxarts") != NULL, "no tree asked for:\n%s", g_urls);
 		CHECK(!strstr(g_urls, "Fuzzy%20Game%20%28Japan%29"), "a link in the tree was asked for:\n%s", g_urls);
-		snprintf(p, sizeof p, "%s/.media/A Game.png.mirror", gba);
+		snprintf(p, sizeof p, "%s/.media/A Game.png.new", gba);
 		CHECK(access(p, F_OK) != 0, "a mirror file was left beside the cover");
 
-		printf("  a link's text never lands over a cover:\n");
+		printf("  a link's text never lands as a cover:\n");
 		g_serve_image = NULL;
 		g_serve_also = NULL;
 		g_link_text = "not a name";
 		snprintf(p, sizeof p, "%s/.media/Link Game.png", gba);
-		write_cover(p, "OLD");
+		remove(p);
 		CHECK(run_on("Game Boy Advance", "Link Game", &st) == 0, "the run did not finish");
-		CHECK(!strcmp(cover_of_in(gba, "Link Game"), "OLD"), "the cover reads \"%s\"",
+		CHECK(strstr(g_urls, "Link%20Game.png") != NULL, "it was never asked for, so this proves nothing:\n%s", g_urls);
+		CHECK(!strcmp(cover_of_in(gba, "Link Game"), "(none)"), "the cover reads \"%s\"",
 		      cover_of_in(gba, "Link Game"));
+		CHECK(!strcmp(cover_of_in(gba, "Link Game.png.new"), "(none)"), "the text was left beside its place");
+		write_cover(p, "OLD");
 
 		printf("  an index refused says so, and nothing answering says that:\n");
 		snprintf(p, sizeof p, "%s/.media/Fuzzy Game (Europe).png", gba);
@@ -1221,6 +1350,26 @@ int main(void)
 		CHECK(stat(ART_RAM, &sb) != 0, "the cover's way through RAM (%s) was left behind", ART_RAM);
 		snprintf(p, sizeof p, "%s/.media/Card Two A.png.part", g_c2gbc);
 		CHECK(stat(p, &sb) != 0, "a part-file was left beside the second card's cover");
+
+		printf("  a cover on the second card stays, there before the run or come during it:\n");
+		{
+			char mine[600];
+
+			snprintf(p, sizeof p, "%s/.media/Card Two A.png", g_c2gbc);
+			write_cover(p, "OLD");
+			snprintf(mine, sizeof mine, "%s/.media/Card Two B.png", g_c2gbc);
+			g_serve_image = "Card%20Two%20A";
+			g_serve_also = "Card%20Two%20B";
+			g_meanwhile = mine;
+			CHECK(run_card2(&st) == 0, "the run did not finish");
+			g_meanwhile = g_serve_also = NULL;
+			CHECK(!asked_for("Card%20Two%20A"), "the game with a cover was asked for:\n%s", g_urls);
+			CHECK(!strcmp(cover_of_in(g_c2gbc, "Card Two A"), "OLD"), "it reads \"%s\"", cover_of_in(g_c2gbc, "Card Two A"));
+			CHECK(asked_for("Card%20Two%20B.png") >= 1, "the other was never asked for, so this proves nothing:\n%s", g_urls);
+			CHECK(!strcmp(cover_of_in(g_c2gbc, "Card Two B"), "MINE"), "it reads \"%s\"", cover_of_in(g_c2gbc, "Card Two B"));
+			CHECK(stat(ART_RAM, &sb) != 0, "the one that came late was left in RAM (%s)", ART_RAM);
+			remove(mine);
+		}
 
 		printf("  a second card's game behind a link gets no cover through it:\n");
 		{

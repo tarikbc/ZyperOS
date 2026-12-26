@@ -1,0 +1,103 @@
+# the cartridge in its pulled place (seated = 30 rows lower)
+# shell: an unbroken lit edge, plain faces
+rect 129 30 138 57 f
+rect 177 30 185 57 f
+rect 131 27 183 29 h
+rect 130 29 138 31 h
+rect 177 29 184 31 h
+col 128 30 55 A
+cell 128 55 p
+cell 128 56 l
+cell 129 28 A
+cell 129 29 A
+cell 130 27 A
+cell 130 28 A
+cell 131 27 A
+col 127 31 58 a
+cell 128 29 a
+cell 127 30 a
+row 26 131 173 A
+row 26 173 183 n
+col 185 30 57 l
+col 186 29 57 g
+col 187 30 57 a
+rect 129 54 185 57 f
+# grips: eight ribs a side, two cells in from the edge
+rect 130 34 137 51 a
+rect 178 34 185 51 a
+row 35 131 136 k
+row 35 179 184 j
+row 37 131 136 k
+row 37 179 184 j
+row 39 131 136 k
+row 39 179 184 j
+row 41 131 136 k
+row 41 179 184 j
+row 43 131 136 k
+row 43 179 184 j
+row 45 131 136 k
+row 45 179 184 j
+row 47 131 136 k
+row 47 179 184 j
+row 49 131 136 k
+row 49 179 184 j
+# label: frame, edge light, the two arcs stay, the word again
+row 28 139 177 a
+row 29 139 177 n
+col 138 29 53 a
+col 177 29 53 a
+row 53 139 177 a
+col 139 30 53 F
+col 176 30 53 F
+row 52 139 177 H
+row 52 151 163 L
+rect 140 30 158 37 B
+cell 164 33 B
+cell 175 30 B
+cell 175 51 B
+cell 146 43 B
+cell 148 42 D
+text 142 31 t SEGA
+# the foot: a dark mouth in the shell, contacts of one size, a closed lip
+row 57 129 186 c
+rect 129 58 186 60 c
+rect 136 58 179 60 a
+row 60 130 186 a
+row 60 137 178 j
+row 61 137 178 a
+cell 140 58 e
+cell 140 59 I
+cell 142 58 e
+cell 142 59 I
+cell 144 58 e
+cell 144 59 I
+cell 146 58 e
+cell 146 59 I
+cell 148 58 e
+cell 148 59 I
+cell 150 58 e
+cell 150 59 I
+cell 152 58 e
+cell 152 59 I
+cell 154 58 e
+cell 154 59 I
+cell 156 58 e
+cell 156 59 I
+cell 158 58 e
+cell 158 59 I
+cell 160 58 e
+cell 160 59 I
+cell 162 58 e
+cell 162 59 I
+cell 164 58 e
+cell 164 59 I
+cell 166 58 e
+cell 166 59 I
+cell 168 58 e
+cell 168 59 I
+cell 170 58 e
+cell 170 59 I
+cell 172 58 e
+cell 172 59 I
+cell 174 58 e
+cell 174 59 I

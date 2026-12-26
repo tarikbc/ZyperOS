@@ -1,0 +1,46 @@
+{
+ "key": "APPS",
+ "name": "Apps",
+ "description": "Four keys: the arrow drops and presses its key, the key springs back, and the other three go down in turn",
+ "region": [
+  40,
+  42,
+  176,
+  178
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "up",
+   110
+  ],
+  [
+   "hit",
+   90
+  ],
+  [
+   "back",
+   70
+  ],
+  [
+   "over",
+   80
+  ],
+  [
+   "plus",
+   80
+  ],
+  [
+   "disc",
+   80
+  ],
+  [
+   "list",
+   80
+  ]
+ ]
+}

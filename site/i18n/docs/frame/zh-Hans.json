@@ -28,6 +28,8 @@
  "How a game starts": "游戏如何启动",
  "Saves and save states": "游戏存档与即时存档",
  "Ports": "移植游戏",
+ "The design system": "设计系统",
+ "Translations": "翻译",
  "Where you are": "当前位置",
  "How it works": "工作原理",
  "This page is": "本页文件",
@@ -78,5 +80,16 @@
  "start": "启动",
  "slot": "槽位",
  "pull request": "pull request",
- "card": "存储卡"
+ "card": "存储卡",
+ "Each step in detail": "逐步详解",
+ "Adding a handheld": "添加掌机",
+ "Boot, display and input": "启动、显示与输入",
+ "The device profile": "设备配置档案",
+ "Games, sound and power": "游戏、声音与电源",
+ "The drawing, the controls and the words": "图示、按键与文字",
+ "The installer and the site": "安装器与网站",
+ "Release and checks": "发布与检查",
+ "With no handheld": "没有掌机时",
+ "ZyperOS Simulator": "ZyperOS Simulator",
+ "ZyperOS in QEMU": "QEMU 中的 ZyperOS"
 }

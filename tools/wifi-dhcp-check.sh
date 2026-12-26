@@ -15,8 +15,13 @@ fails=0
 mkdir -p "$T/bin" "$T/run" "$T/names"
 
 cleanup() {
+	# Only what is still one of this check's: a client that ended long
+	# ago left its number here, and the system may have given it again
 	for f in "$T"/names/*; do
-		[ -f "$f" ] && kill -9 "${f##*/}" 2> /dev/null
+		[ -f "$f" ] || continue
+		case $(ps -ww -o command= -p "${f##*/}" 2> /dev/null) in
+		*"$T/"*) kill -9 "${f##*/}" 2> /dev/null ;;
+		esac
 	done
 	rm -rf "$T"
 }

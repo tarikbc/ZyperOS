@@ -1,0 +1,18 @@
+# a fighting match: a quarter circle into a punch, a held charge snapped forward with a heavy kick, three quick kicks, then a crouching strong punch
+cap up 42 188 48 195 wide=1
+cap down 42 203 48 210 wide=1
+cap left 34 196 42 202 wide=1
+cap right 48 196 56 202 wide=1
+cap ka 91 205 98 212 spread=60
+cap kb 102 201 109 208 spread=60
+cap kc 113 197 120 204 spread=60
+cap px 88 194 95 201 spread=60
+cap py 98 189 105 196 spread=60
+cap pz 109 185 116 192 spread=60
+phrase down 90 down+right 80 right+px 130 rest 90 left 260 right+kc 130 rest 60
+phrase ka 80 kb 80 kc 80 rest 100 down+py 130
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip up 42 203 48 210
+tip down 42 188 48 195
+tip left 48 196 56 202
+tip right 34 196 42 202

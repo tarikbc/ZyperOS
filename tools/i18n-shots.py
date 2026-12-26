@@ -13,7 +13,17 @@
     python3 tools/i18n-shots.py --part 2/10     the second of ten parts of the
                                                 screens, each in every language
                                                 on every handheld (CI's Linux
-                                                job, one part a runner)
+                                                job, one part a runner; a merge
+                                                train, half in Ubuntu and half
+                                                on the Mac)
+    python3 tools/i18n-shots.py --english       every screen in English alone, a
+                                                tenth of the shots: what does
+                                                not fit in it, and the strings
+                                                no shot draws
+    python3 tools/i18n-shots.py --parts 2       what each of two parts shoots,
+                                                a line each, and that together
+                                                they are every screen; shoots
+                                                nothing
 
 Every screen is shot as each handheld ZyperOS runs on (DEVICES, from
 config/handhelds: the Pixel 2, the README's, first, then the Brick, the
@@ -41,8 +51,10 @@ and English's frames are held by the other shot checks. Each language has its
 own scratch cards, cloned from one set made once a run, so they run at once:
 a pool of processes, one a core (--jobs says otherwise), each shooting one
 language on one handheld at a time, the longest first; what each says is read
-in the handhelds' and languages' order, whichever ended first. A frame nothing
+in the handhelds' and languages' order, whichever ended first. English is
+judged first, in the first minutes, and a run it fails stops there. A frame nothing
 reads (no --keep, and not one room_check measures) is drawn and not written.
+Each run says on stderr that it goes on, a minute apart at most (Going).
 Stopped (Ctrl-C, SIGTERM, a closed terminal), each language ends after
 its shot and every scratch card goes. A pass is kept by the launcher's bytes and the
 inputs its verdict is made of, and the same again prints it and passes at
@@ -52,6 +64,7 @@ skips cleanly without SDL2.
 import argparse
 import concurrent.futures
 import fcntl
+import hashlib
 import importlib.util
 import multiprocessing
 import os
@@ -766,6 +779,8 @@ for _page in (3, 4, 5):
 for _scroll in ("0.5", "1"):
     EXTRA.setdefault("about-2-scroll-" + _scroll, ("demo", "PS1", ["--about", "2", "--about-scroll", _scroll]))
     EXTRA.setdefault("about-3-scroll-" + _scroll, ("demo", "PS1", ["--about", "3", "--about-scroll", _scroll]))
+# the thanks, four groups long: the first of them under the credits
+EXTRA.setdefault("about-3-scroll-0.25", ("demo", "PS1", ["--about", "3", "--about-scroll", "0.25"]))
 # The Scraper page's run saying what it is doing past a game's name (the
 # catalog, a game with no art, the checksums), and done with the reason it
 # passed a system over or stopped a source (art_status's lines), and three
@@ -829,6 +844,11 @@ EXTRA.setdefault("hotspot-in", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7
 # messages after Computer, after Phone and for an iPhone
 for _k in ("0", "1", "2", "said", "phone", "iphone"):
     EXTRA.setdefault("usb-power-" + _k, ("demo", "PS1", ["--usb-power", _k]))
+# The internet through a phone on the USB cable: its row in MENU, and the line
+# on the Wi-Fi page, with a network joined beside it
+_PHONE_ONLINE = ["--phone-online", "--status", "10:08 24h wifi=3 batt=82 tether=on"]
+EXTRA.setdefault("phone-online-menu", ("demo", "PS1", ["--menu", "USB File Transfer", *_PHONE_ONLINE]))
+EXTRA.setdefault("phone-online-wifi", ("demo", "PS1", ["--wifi-page", *_PHONE_ONLINE]))
 # MENU's USB rows (DESIGN.md 11.36): USB Device while a plug waits, with
 # the corner's USB mark; USB Accessories on Ask and on Automatic, and the
 # message Automatic says as it is chosen
@@ -2078,7 +2098,7 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 # files (with the device that made it, and without); "Battery almost empty",
 # which portkeys shows over a port (DESIGN.md 11.78); and NES Player 2's, a
 # friend's browser joining and leaving
-for _kind in ("saved", "loaded", "save_failed", "load_failed", "slot_empty", "no_states", "dslang",
+for _kind in ("saved", "loaded", "save_failed", "srm_failed", "load_failed", "slot_empty", "no_states", "dslang",
               "corestate", "savechanged", "bios", "bios_from", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
               "player2_stopped", "player2_same", "player2_off", "player2_same_off",
               "player2_waiting", "player2_cable", "shot", "shader", "display", "cheats", "cheats_one",
@@ -2765,7 +2785,7 @@ def clone_card(src, dst):
     system clones (APFS) that cost nothing, but where it cannot (ext4 and
     overlayfs, as in Docker and on GitHub's runners) it was 316 MB a run,
     49 MB of each card the same res/ folders, and every handheld and
-    language at once (72 runs in tools/merge-train.py's Linux half) ran the disk
+    language at once (72 runs in the merge train's Linux half) ran the disk
     out: ENOSPC under /tmp/zyperos-i18n-en-.../demo, more with each
     handheld added. What a run copies now is what its shots may write, about
     3 MB, whatever the file system."""
@@ -2902,12 +2922,44 @@ def room_check(runs):
     return bad
 
 
+# How often a run says that it goes on, in seconds
+GOING_EVERY = 60.0
+
+
+class Going:
+    """A run's line on stderr, GOING_EVERY s apart at most, that it goes on
+    and how far it is: "shots: going: pixel2/de, 300 of 841". make check's
+    runner takes a check past its limit that wrote nothing for two minutes
+    for one that hangs (tools/check-run.py), and this check wrote nothing
+    from its start to its end: a half of the pictures that took over an hour
+    on a slower computer was stopped at 3600 s with no wrong picture (train
+    7c, 2026-12-26). A shot that hangs still stops its own run's lines; the
+    other runs end, and the silence after them is the hang's. On stderr: a
+    pass kept for the same launcher (main) keeps what stdout said, and these
+    are no part of a verdict"""
+
+    def __init__(self, who, of, every=None, clock=time.monotonic, out=None):
+        self.who, self.of, self.clock, self.out = who, of, clock, out
+        self.every = GOING_EVERY if every is None else every
+        self.said = clock()
+
+    def at(self, n):
+        """Said if it is time: whether it was"""
+        now = self.clock()
+        if now - self.said < self.every:
+            return False
+        self.said = now
+        print("shots: going: %s, %d of %d" % (self.who, n, self.of), file=self.out or sys.stderr, flush=True)
+        return True
+
+
 def run_language(code, shots, binary, keep, theme="light", device="pixel2", first=True, template=None):
     """One language's shots as one handheld: (device, code, notes, failures,
-    data, drawn, said, room), said the lines to print (a flaky shot, a row
-    this handheld has not) and room its English shots' ROOM_SEEN, for
-    check() to print and join, as it runs in a process of its own"""
-    notes, failures, data, drawn, said, room = [], [], {}, set(), [], {}
+    data, drawn, said, room, taken), said the lines to print (a flaky shot,
+    a row this handheld has not), room its English shots' ROOM_SEEN and
+    taken the shots it took, for check() to print and join, as it runs in a
+    process of its own"""
+    notes, failures, data, drawn, said, room, taken = [], [], {}, set(), [], {}, []
     small_said = set()      # a value said once a language, on the first screen it is on
     with tempfile.TemporaryDirectory(prefix="zyperos-i18n-%s-" % code) as tmp:
         SCRATCH.append(tmp)
@@ -2918,9 +2970,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             cards = clone_cards(template, tmp)
         out = keep if keep else Path(tmp) / "out"
         out.mkdir(parents=True, exist_ok=True)
+        going = Going("%s/%s" % (device, code), len(shots))
         for name, (card_name, tag, flags) in shots.items():
             if STOP.is_set():
                 break
+            going.at(len(taken))
             card = cards[card_name]
             reset_state(template if template is not None else Path(tmp) / "template", card)
             focus = PORT_FOCUS.get(name) or CTL_FOCUS.get(name) or R.SHOT_FOCUS.get(name) or \
@@ -3063,6 +3117,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 if not failed(r):
                     said.append("flaky %s:%s/%s: failed once (exit %d), passed again: %s" % (
                         device, code, name, once.returncode, last_words(once)))
+            taken.append(name)
             for line in r.stdout.splitlines():
                 if line.startswith(("i18n: cut data: ", "i18n: slides data: ", "i18n: tight data: ")):
                     data.setdefault(name, []).append(line[6:])
@@ -3098,7 +3153,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 edges = room_edges(target)
                 if edges:
                     room[(device, name)] = edges
-    return device, code, notes, failures, data, drawn, said, room
+    return device, code, notes, failures, data, drawn, said, room, taken
 
 
 def shot_list(only=()):
@@ -3203,6 +3258,36 @@ def part_of(names, i, n, runs, english):
     return rest, rest
 
 
+def part_takes(names, i, n, runs):
+    """What the I-th of N parts shoots: {(handheld, language, shot)}, runs
+    being every (handheld, language)"""
+    mine, whole = part_of(names, i, n, len(runs), sum(c == "en" for _, c in runs))
+    return {(d, c, s) for d, c in runs for s in (whole if c == "en" else mine)}
+
+
+def part_says(i, n, names, takes):
+    """The line a part says of what it shot (takes, from the runs
+    themselves), and --parts of what it is to shoot: the counts, and a sum
+    over each handheld, language and shot, so the same line is the same
+    shots. The merge train holds the one to the other."""
+    other = {s for _, c, s in takes if c != "en"}
+    english = {s for _, c, s in takes if c == "en"}
+    total = hashlib.sha256("\n".join(sorted("%s %s %s" % t for t in takes)).encode()).hexdigest()[:16]
+    return "shots: part %d/%d: %d of %d screens in every language and %d in English, as %d handhelds: " \
+        "%d shots, sum %s" % (i, n, len(other), len(names), len(english), len({d for d, _, _ in takes}),
+                              len(takes), total)
+
+
+def parts_problems(names, runs, parts):
+    """What N parts (part_takes of each) leave out of the whole list, a line
+    each: a shot of a language on a handheld in none of them, or, in the
+    first, an English one (the strings no shot draws and the room on a
+    taller canvas are read there)"""
+    whole = {(d, c, s) for d, c in runs for s in names}
+    bad = ["%s:%s/%s is in no part" % t for t in sorted(whole - set().union(*parts))]
+    return bad + ["%s:%s/%s is not in the first part" % t for t in sorted(whole - parts[0]) if t[1] == "en"]
+
+
 # What every run of a process of check()'s pool is shot with: (the shots,
 # English's shots, the launcher, the theme, the cards' template), set once a
 # process
@@ -3237,14 +3322,14 @@ def main():
     i18n-shots on a Mac), and the same launcher and inputs again print it
     and pass at once (make check run again after a change to a document,
     a check or the device's system). ZYPEROS_SHOTS_CACHE=0 shoots anyway.
-    Kept only for a run that writes nothing (no --keep, --coverage or
-    --write-unshot)."""
+    Kept only for a run that shoots and writes nothing (no --keep,
+    --coverage, --write-unshot or --parts)."""
     def stop(signum, frame):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGHUP, stop)
     argv = sys.argv[1:]
-    writes = any(a.startswith(("--keep", "--coverage", "--write-unshot")) for a in argv)
+    writes = any(a.startswith(("--keep", "--coverage", "--write-unshot", "--parts")) for a in argv)
     key = kept = None
     binary = ROOT / "build-native" / "zyperos"
     for i, a in enumerate(argv):
@@ -3290,6 +3375,8 @@ def check():
     ap.add_argument("--keep", type=Path, help="keep the frames in DIR/<code>/, or DIR/<device>/<code>/ "
                     "for more than one handheld")
     ap.add_argument("--lang", action="append", help="this language only (more than once for more)")
+    ap.add_argument("--english", action="store_true", help="every screen in English alone, judged as the whole run "
+                    "judges English: the strings no shot draws too (make check-i18n-shots SHOTS_ENGLISH=1)")
     ap.add_argument("--strict", action="store_true", help="fail on the pseudo-locale's too")
     ap.add_argument("--coverage", action="store_true", help="list the strings no shot draws")
     ap.add_argument("--write-unshot", action="store_true",
@@ -3302,11 +3389,28 @@ def check():
     ap.add_argument("--device", action="append",
                     help="as this handheld only (more than once for more; all of DEVICES by default)")
     ap.add_argument("--part", type=part_arg, help="I/N: the I-th of N parts of the screens "
-                    "(make check CHECK_SHARD=I/N; CI's parts)")
+                    "(make check CHECK_SHARD=I/N, CI's parts; SHOTS_PART=I/N, a merge train's halves)")
+    ap.add_argument("--parts", type=int, metavar="N", help="say what each of N parts shoots, fail if together "
+                    "they are not every screen, and shoot nothing")
     ap.add_argument("--cards", type=Path, help="clone the cards from DIR, which make_cards made (tools/pixel-gate.py "
                     "makes them once a gate), and leave it")
     ap.add_argument("only", nargs="*", help="shot names (default: all)")
     args = ap.parse_args()
+    if args.english and (args.lang or args.part or args.only):
+        ap.error("--english is every screen in English: no --lang, --part or shot names with it")
+    if args.parts is not None:
+        if args.parts < 1:
+            ap.error("--parts takes a number of parts, 1 or more")
+        names, runs = list(shot_list()), [(d, c) for d in DEVICES for c in i18n.CODES + [i18n.PSEUDO]]
+        parts = [part_takes(names, i, args.parts, runs) for i in range(1, args.parts + 1)]
+        for i, takes in enumerate(parts, 1):
+            print(part_says(i, args.parts, names, takes))
+        problems = parts_problems(names, runs, parts)
+        for p in problems[:20]:
+            print("FAIL " + p)
+        if len(problems) > 20:
+            print("FAIL and %d more" % (len(problems) - 20))
+        return 1 if problems else 0
     if subprocess.call(["pkg-config", "--exists", "sdl2", "SDL2_image", "SDL2_ttf"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
         print("skipped: no SDL2 here to build the launcher with")
@@ -3317,7 +3421,7 @@ def check():
         print("FAIL no build-native/zyperos: make native first", file=sys.stderr)
         return 1
     shots = shot_list(args.only)
-    langs = args.lang or (i18n.CODES + [i18n.PSEUDO])
+    langs = ["en"] if args.english else args.lang or (i18n.CODES + [i18n.PSEUDO])
     # English is shot too whatever --lang asks: a language's cuts are read
     # against English's on the same handheld, and with no English run to
     # read them against they went unsaid (--lang vi --lang ko passed where
@@ -3327,9 +3431,9 @@ def check():
         print("i18n-shots: English shot too, to read the others against")
     keep = args.keep.resolve() if args.keep else None
     runs = [(d, c) for d in devices for c in langs]
-    english = shots
+    names, english = list(shots), shots
     if args.part:
-        mine, whole = part_of(list(shots), *args.part, len(runs), len(devices))
+        mine, whole = part_of(names, *args.part, len(runs), len(devices))
         shots, english = {s: shots[s] for s in mine}, {s: shots[s] for s in whole}
 
     # A process a core, each shooting one language as one handheld at a time,
@@ -3342,7 +3446,7 @@ def check():
     # it (2270 s of a 2428 s make check in a merge train). Each process has
     # its own.
     jobs = max(1, min(args.jobs or os.cpu_count() or 1, len(runs)))
-    results = {}
+    results, takes = {}, set()
     if args.cards:
         template = args.cards.resolve()
     else:
@@ -3350,34 +3454,87 @@ def check():
         SCRATCH.append(str(template))
         make_cards(template)
 
+    every = not args.only and not args.lang
+    # Every string is looked for when each handheld's English is here whole
+    full = every and sorted(devices) == sorted(DEVICES) and (not args.part or args.part[0] == 1)
+
+    def undrawn():
+        """The strings, and those no English shot draws on any handheld"""
+        st, seen = strings_of("en"), set()
+        for d in devices:
+            for text in results[(d, "en")][3]:
+                seen.update(st.ids(text))
+        return st, [n for n in st.names if n not in seen]
+
+    def known_of(code, notes):
+        """The notes that are said, not failed: a screen whose words met a
+        key or a mark before the check was there, until its own fix
+        (DESIGN.md section 14)"""
+        known = [n for n in notes if " into a key or a more mark " in n and
+                 n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
+        return known + [n for n in notes if ": slides: " in n and n not in known and
+                        KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
+
+    def english_fails():
+        """Whether English alone fails already"""
+        for d in devices:
+            notes, failures = results[(d, "en")][:2]
+            if failures or set(notes) - set(known_of("en", notes)):
+                return True
+        return bool(full and set(undrawn()[1]) - read_unshot()) or bool(room_check([(d, "en") for d in devices]))
+
     def out(d, c):
         return None if not keep else keep / c if len(devices) == 1 else keep / d / c
     global STOP
     ctx = multiprocessing.get_context()
     STOP = Stop(ctx)
     longest = sorted(runs, key=lambda r: r[1] != "en")
-    told = {}
+    told, stopped = {}, False
+
+    def take(r):
+        device, code, notes, failures, data, drawn, told[r], room, taken = got[r].result()
+        results[r] = (notes, failures, data, drawn)
+        ROOM_SEEN.update(room)
+        takes.update((device, code, s) for s in taken)
     with concurrent.futures.ProcessPoolExecutor(max_workers=jobs, mp_context=ctx, initializer=pool_start,
                                                 initargs=(STOP, shots, english, binary, args.theme, template)) as pool:
         try:
             got = {(d, c): pool.submit(pool_run, (d, c, out(d, c), d == devices[0])) for d, c in longest}
-            for r in runs:
-                device, code, notes, failures, data, drawn, told[r], room = got[r].result()
-                results[r] = (notes, failures, data, drawn)
-                ROOM_SEEN.update(room)
+            # English first, which is a tenth of the shots and starts before
+            # the rest: a string no shot draws, or a screen English does not
+            # fit, fails in minutes, and the other languages are not shot to
+            # say so at the end. A run asked for its frames, its list or a
+            # language goes on
+            for d in devices:
+                take((d, "en"))
+            rest = [r for r in runs if r[1] != "en"]
+            if rest and every and not (keep or args.coverage or args.write_unshot or STOP.is_set()):
+                stopped = english_fails()
+            if stopped:
+                STOP.set()
+                pool.shutdown(wait=True, cancel_futures=True)
+                runs = [(d, "en") for d in devices]
+            else:
+                for r in rest:
+                    take(r)
         except BaseException:
             # Stopped, or a process that failed: each run ends after its
             # shot, its cards going with it, and the rest are not started
             STOP.set()
             pool.shutdown(wait=True, cancel_futures=True)
             raise
-    if STOP.is_set():
+    if STOP.is_set() and not stopped:
         # A process of the pool was stopped: its runs ended early
         raise KeyboardInterrupt
     # What the runs said as they went, in the runs' order
     for r in runs:
         for line in told[r]:
             print(line)
+    if stopped:
+        print("i18n-shots: English fails, so the other languages were not shot: make check-i18n-shots "
+              "SHOTS_ENGLISH=1 shoots it alone")
+    elif args.part:
+        print(part_says(*args.part, names, takes))
 
     def texts(said):
         # the data each line names, whether it was cut or slides: a name
@@ -3397,17 +3554,7 @@ def check():
                     code, name, d, len(english.get(name, []))) for d in said)
     # Every string a shot draws on any handheld, or says why it is none of
     # the shots'
-    english_runs = [results[(d, "en")] for d in devices if (d, "en") in results]
-    full = (not args.only and not args.lang and len(english_runs) == len(devices)
-            and sorted(devices) == sorted(DEVICES) and (not args.part or args.part[0] == 1))
-    gone = []
-    if english_runs:
-        st = strings_of("en")
-        seen = set()
-        for run_en in english_runs:
-            for text in run_en[3]:
-                seen.update(st.ids(text))
-        gone = [n for n in st.names if n not in seen]
+    st, gone = undrawn()
     if args.coverage:
         for name in gone:
             print("undrawn " + name)
@@ -3436,12 +3583,7 @@ def check():
         # Which handheld, where there is more than one
         on = device + ":" if len(devices) > 1 else ""
         notes, failures = [on + n for n in notes], [on + f for f in failures]
-        # A screen whose words met a key or a mark before the check was there:
-        # said, not failed, until its own fix (DESIGN.md section 14)
-        known = [n for n in notes if " into a key or a more mark " in n and
-                 n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
-        known += [n for n in notes if ": slides: " in n and n not in known and
-                  KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
+        known = known_of(code, notes)
         for n in known:
             print("known " + n)
         notes = [n for n in notes if n not in known]

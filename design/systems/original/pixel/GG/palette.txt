@@ -1,0 +1,41 @@
+a #0b0c15
+b #0e101c
+c #0f1121
+d #131423
+e #171824
+f #1c1d2c
+g #292836
+h #363644
+i #444557
+j #4b4b5d
+k #545363
+l #5b5a6a
+m #626170
+n #79778a
+o #868496
+p #9b97a9
+q #aea9ba
+r #cdcdd4
+s #f5eee1
+t #f6f3ec
+A #1777f4
+B #0a5bc4
+C #92c2fc
+D #0752b7
+E #e13d40
+F #0b9455
+G #0e73f3
+H #308cf9
+I #2380f8
+J #0b8c52
+K #0d61d3
+L #9fcafc
+M #126de4
+N #0a4ca4
+u #6c7896  the screen
+v #c7d4e6  the screen
+w #2f55c8  the screen
+U #333747  the screen, off
+O #2978d6  a key that is down
+P #0e4792  a key that is down
+Q #7ea7d9  a key that is down

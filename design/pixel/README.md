@@ -49,6 +49,11 @@ tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, 
 - **The site, the blog and the README**: `design/tools/export.py` draws every
   sprite at 1x, 2x and 3x into `design/export/web/` (the five steps of an
   item are `things/step-*.png` there).
+- **zyperos.com's Player 2 demo**: `design/tools/genfetch.py` writes the art of its
+  game, Fetch, as palette indices (`site/player-two-art.js`): `toys/` in this
+  palette's colors, Zyper from `src/zyperbody.c`, his friend Shurastey from
+  `design/tools/shurasteydef.py` (a golden retriever's definition, as
+  `zyperdef.py` is Zyper's, with his Fusca), and a meadow drawn by the tool. `--check` fails when it is stale.
 - **The launcher**: `design/tools/pixelart.py c NAMES...` writes a C header of the
   sprites and the palette, `PIXEL_<FOLDER>_<NAME>` with its `_W` and `_H`:
 

@@ -356,11 +356,19 @@ grid's names; `ui_face_at`), looks the same way among the Chinese and
 Japanese cuts of its size and weight, opened the first time a line needs one:
 `ui_face_open` keeps each face's size and cut for it. Until 2026-11-23 it
 drew such a line in Lexend, and a Japanese song title in the top bar was
-all boxes (Discord; `make check-cjkface`). The button letters
+all boxes (Discord; `make check-cjkface`). A line with none of those scripts
+whose letters the set that is on lacks (the Noto cuts end at U+017F, so
+a Vietnamese name) is drawn in Lexend at the same size. The button letters
 and the cards the launcher draws stay Lexend in every language: they are
 marks. Measured on an M3 against Lexend (2026-11-07): 1 ms to open the eight
 sizes, 0.5 MB more memory, and a new line of Chinese about six times
 Lexend's time the first time it is drawn, then cached like any line.
+
+Lexend has no Korean either. **한국어** is drawn in **Noto Sans KR**:
+`ko-menu.ttf` (Regular) and `ko-title.ttf` (Bold) beside `menu.ttf`,
+`design/tools/korean-font.py`'s cuts with every modern Hangul syllable and
+the Korean characters ZyperOS writes, about 3 MB a weight
+(`design/fonts/KOREAN.md`, `design/fonts/OFL-NotoSansKR.txt`).
 
 Four characters no face here has are drawn as shapes, wherever they come
 from: the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
@@ -1140,7 +1148,9 @@ The home uses pixel console sprites on **ground**, without slabs,
 perspective cards, reflections, decorative frames, or overlays. The sprites
 are ZyperOS's own system art (`design/systems/original`, 2026-11-12): every
 console and handheld drawn for ZyperOS, 256 units square, with a motion of
-its own. *(2026-11-13: no trace of the old art left behind.)*
+its own; all but the Game Boy, Game Boy Color and Game Boy Advance are cells
+on one grid of 256, written as text in `pixel/`. *(2026-11-13: no
+trace of the old art left behind.)*
 
 MENU > Home Screen offers **Spotlight** (default), **Gallery** and **Grid**
 (below); Right steps on, Left back, and A opens the three as a list (11.3's option rows). Old `cards` and `cards_dir` settings have no effect. Fancy Pants,
@@ -1267,14 +1277,15 @@ while MP4 plays behind the shelf, MP4's track before and the next instead
 (11.14). *(2026-11-06.)*
 
 Only the focused sprite animates, in the motion drawn for it: a handheld its
-startup, a console its cartridge going in or its lid or tray, a symbol its two
-poses of 400 ms each (Favorites' heart beats, MP4's note moves beside its
-video). Each frame keeps its timing, colors and transparency. The asset
+startup, a console its cartridge or its lid or tray, with its keys, lights and
+pad, a symbol a loop of its own (Favorites' heart beats twice, MP4's film runs
+while its note hops). Ports, Doom, PICO-8 and TIC-80 have two poses.
+Each frame keeps its timing, colors and transparency. The asset
 compiler (design/tools/systemart.py) writes, for each design, its first pose whole
 and the moving region of every pose packed under it, and a still 128 units
 square; the renderer keeps the focused design's first pose as a texture and
 writes the region of the pose due into it, and only the focus's atlas and its
-two neighbors' are decoded, at most 2.1 MiB each. The row and every other
+two neighbors' are decoded, at most 4 MiB each. The row and every other
 place draw the stills. Movement uses **ms.move** and **out**, including
 interrupted reversals.
 
@@ -3267,16 +3278,26 @@ still turn the page. The last, headed **Thanks**, is one page walked by hand
 as The name is (**Up**/**Down** a line at a time, held they repeat, stopping
 at the top and the bottom, the same soft edges): the README's Credits as
 rows, who on the left and what of theirs on the right, short enough that no
-row scrolls sideways, Eric Reinsmidt first; then, under a rule and the
-heading **Help with other handhelds**, the people who help with the other
-handhelds ZyperOS runs on, a name and the handheld each (src/about_screen.c's
-`ABOUT_HANDHELD_THANKS`, shown only while it has a row), names and handhelds
-written as they are in every language; a helper's handhelds too long to sit
-beside the name with a row's height of air go on under it, right-aligned on
-a row of their own, broken after a comma (`TrimUI Brick,` then `Smart Pro,
-R36S`), never cut; and held at the foot, under the footer's rule, the note
-"All licenses are in Licenses/". The last two have a QR code each, one a
-page so a phone's scanner never picks the wrong one, since a handheld cannot
+row scrolls sideways, Eric Reinsmidt first; then everyone who wrote code for
+ZyperOS, translated it or tested it, each group under a rule and a heading of
+its own, **Code**, **Translations** and **Testing**. Under Code a row is a
+name and the part: a part with a name in ZyperOS is that name in its language
+(**Core Settings**), a handheld is written as it is in every language, and a
+person's next part is a row under the first with no name. Under Translations
+it is a name and the language in its own words (`한국어`). A text too long to
+sit beside its name with a row's height of air goes on under it, right-aligned
+on rows of their own, never cut. Under Testing a handheld's name has a row of
+its own, and under it are its testers' names from the same left edge, a comma
+between two, as wide as the page's other rows so a long list does not widen
+the panel, and no name in two lines; over each handheld but the first is the
+air of a rule with none in it (`MENU_GAP`), so a name belongs to the list
+under it. The page is as long as its lists, so no name is left out:
+the tables are src/about_thanks.c's, the only place a name is written, and
+`check-about-thanks` reads every one of them back from the page. After them,
+under a rule, **Thank you for every tip** over the row **The list**,
+`zyperos.com/tip`, with no name of theirs here; and held at the foot,
+under the footer's rule, the note "All licenses are in Licenses/". The last
+two have a QR code each, one a page so a phone's scanner never picks the wrong one, since a handheld cannot
 open a link. The fifth, headed **Thank You**, says "Thank you for playing,
 testing and sharing ZyperOS." beside the Discord's code, named **Join the
 Discord** over `discord.gg/Ust8sE22Tm`. The sixth, headed **Support
@@ -8203,7 +8224,7 @@ for the program, the images' parts), `check-menus` (the row), and
       which is part of the mark and is sized from the glyph; nothing
       truncated.
 - [ ] A host shot of it in each theme (`--shot ... --theme light|dark`).
-- [ ] Every word from `res/strings`, in all five languages, and its shot in
+- [ ] Every word from `res/strings`, in all ten languages, and its shot in
       `check-i18n-shots` (`--lang CODE`), the pseudo-locale's (`--lang xx`)
       looked at.
 - [ ] If it adds a pattern, the pattern is added here.
@@ -8265,8 +8286,12 @@ when its change lands.
   in when Auto passes 7:00 or 19:00: the launcher waits for the fallback
   without asking the clock, so `/tmp/zyperos-theme` is not written again
   until it is back.
-- The loading loop's frames (design/tools/genloading.py, tarikbc/ZyperOS#6) are
-  drawn for a dark ground; Beard needs them with Zyper's shadow (section 10).
+- The loading loop has a set of frames for each theme (design/tools/genloading.py,
+  tarikbc/ZyperOS#6): Salt & Pepper's, and Beard's with Zyper's shadow
+  (section 10) in `design/illustrations/loading/light/`. Only Salt & Pepper's
+  is on the card: the loop over a paused game is drawn in it in either theme
+  (mk/payload.sh says why). Beard's set is for the loop on a port's loading
+  screen, which is the point on Zyper's loop below.
 - The keyboard's press pop of 11.5 is not built; it comes with motion. Its
   sounds are (section 9).
 - The shelf's menus draw about 849 wide in Lexend, not 5's 800: "Audio
@@ -8419,7 +8444,7 @@ The art, where it comes from and what holds it:
 |---|---|---|---|---|
 | `design/systems/system-icons` | `design/systems/original/animations` | `make system-art` (`design/tools/systemart.py`, which writes `src/systemart_data.h` too) | `src/home.c`, Storage, File Transfer's page | `check-systemart` |
 | Zyper's pictures | `design/tools/zyperdef.py` | `design/tools/genzyper.py`: `src/zypermark.h`, `design/brand/`, `res/web/*.svg`; `installer/tools/icons.sh`, `design/tools/site-art.sh` | `src/zyperhead.c`, `src/zyperdraw.c`, `src/noticeart.c` | `checkmark`, `check-zyperhead`, `check-zyper` |
-| `design/fonts` | Lexend; Noto Sans SC and JP | as they come; `make cjk-font` | `ui_init`, `ui_fonts_for` (`DS_FONT_*`) | |
+| `design/fonts` | Lexend; Noto Sans SC, JP and KR | as they come; `make cjk-font`; `design/tools/korean-font.py` | `ui_init`, `ui_fonts_for` (`DS_FONT_*`) | |
 | `design/sounds` | `design/tools/designdef.py`'s voices | `make sounds` | `src/uisound_out.c` | `check-sounds` |
 | `design/illustrations/loading` | `design/tools/zyperdef.py` | `design/tools/genloading.py` | plastron's splash, once Zyper's loop lands (14) | `check-genloading`, by hand |
 | `design/illustrations/boot/first-start` | `design/tools/zyperdef.py`, `res/strings` | `design/tools/genfirststart.py` | plastron's splash | `check-genfirststart`, by hand (its text needs Pillow with Raqm) |
@@ -8515,9 +8540,9 @@ page of switches in MENU, and a new group, Recents, beside Favorites.)*
 play time's sessions (src/stats.h, `stats_recent`), newest first, from every
 system with games, on the home or turned off it. It sits right after Favorites, first when there is
 none, and is named **Recents** in the language that is on. Its card is a
-placeholder until a real design comes: a pixel-art clock with ZyperOS's lime
-rim, its minute hand stepping between twelve and one in two poses of 400 ms,
-as Favorites' heart beats (design/systems/original/placeholders/recents.py).
+pixel-art desk clock with ZyperOS's lime rim: its hands wind back an hour,
+pass their stop and settle, then run forward again
+(design/systems/original/pixel/RECENTS).
 Its shelf's order is **Last Played** as it ships, so the game just played is
 first; it is built again when a game ends, and MENU > Sort By sorts it
 otherwise, kept by its tag as Favorites' is. Its MENU is Favorites': Games,
@@ -9031,7 +9056,8 @@ Cover or Video opens its Cover and Video page (11.34); A on Names or
 Achievements gets them, and Get What's Missing everything it lacks, in the
 panel, each value `Getting…` until its file lands: names with the cover and
 the video in one ScreenScraper request, the set by the game's hash as a
-first play gets it.
+first play gets it. A cover that is there, under any name or kind the shelf
+shows, stays: no run writes over one, and only Cover and Video changes it.
 
 **Settings** (START), a panel: **SteamGridDB** with its key, **Video
 Snaps** (11.19's page), **Videos For** (All Games, Favorites or Played: Left
@@ -9510,10 +9536,10 @@ the keyboard comes back on what was typed, as Rename's (11.41).
 (first when there are neither), once a collection has a game on the
 shelves: a collection whose games are all off the card is not there, as a
 folder with no game is left out (11.39). A game of a system turned off the
-home stays in its collections, as it stays on Favorites and Recents (11.48). Its card is a placeholder until a real design comes: a stack of
-three cartridges, the top one's label lime, lifted off the stack and put
-back in two poses of 400 ms each, as Favorites' heart beats
-(`design/systems/original/placeholders/collections-card.py`). Under its
+home stays in its collections, as it stays on Favorites and Recents (11.48). Its card is a stack of
+three cartridges, each with its own label: a night sky, a list and a
+landscape. One after the other lifts, falls and settles
+(`design/systems/original/pixel/COLLECTIONS`). Under its
 name, its games, each once however many lists name it. Home Systems (11.48)
 can hide it, its row there once the card has a collection; it is On as it
 ships.
@@ -10486,9 +10512,11 @@ memory map, its save RAM and its states. The rest as the Game Boys':
 
 - **A resume point is one core's own:** "mGBA" or "gpSP" (src/corestate.c).
 - **The battery save is one file**, `<rom>.srm`. gpSP writes its whole save
-  memory, 128 KB, mGBA the save's own size, and the layouts are the same
-  (SRAM and flash byte for byte, EEPROM in 8-byte blocks); Diatom loads the
-  part that fits (diatom/src/save.c).
+  memory, 128 KB, and mGBA gives as much when Diatom asks, before the game
+  runs and shows its save's own size. The layouts are the same (SRAM and
+  flash byte for byte, EEPROM in 8-byte blocks). A file longer than a core's
+  save RAM, any core's, is loaded as far as it fits, and its end stays in
+  the file as it was (diatom/src/save.c, diatom/test/savetail_test.c).
 - **The same clock:** gpSP's cartridge clock is the time of day, as mGBA's
   is, where its own default counts emulated frames (src/coreopts.c), and its
   fast forward skips drawing as mGBA's does.
@@ -11132,9 +11160,9 @@ src/shots_screen.h's list.)*
 (first when there are none of the three), once the card has a shot: no shot,
 no card, as an empty Favorites shows none. Named **Screenshots** in the
 language that is on, "5 screenshots" under its name, A's hint **Open**. Its
-card is a placeholder until a real design comes: a pixel camera, its lens
-ringed in lime, its flash firing, two poses of 400 ms each as Favorites'
-heart beats (`design/systems/original/placeholders/screenshots-card.py`).
+card is two prints, a picture and a video: the front one is pulled out and
+goes behind, the other comes forward, and they change back
+(`design/systems/original/pixel/SCREENSHOTS`).
 Home Systems (11.48) has its row once the card has a shot, On as it ships;
 its tag is SHOT.
 
@@ -13890,9 +13918,12 @@ Wi-Fi. It turns Wi-Fi on and joins the saved network as Splore's question
 does (`wifi_join_saved`, 15 s at most), or with none saved opens MENU >
 Wi-Fi's list; online, the logs go as above. Not Now, no network joined, the
 phone's data declined, or no radio at all: the same pack is saved on the
-card, `zyperos-logs.tar.gz` in its top folder, one file replaced each time,
-and beside it in the handheld's folder `report-logs.txt`, the code's link
-(src/reportsend.h's `reportsend_save`). It is made on the pack's thread and
+card, `zyperos-logs.tar.gz` in the folder `ZyperOS/logs`, one file replaced
+each time, and in the handheld's folder `report-logs.txt`, the code's link
+(src/reportcard.h). One an older version left at the card's top moves there
+ten seconds into a start, as does one in the ZyperOS folder a System Update
+set aside; the newest is kept, and half of one from a power cut at the top
+goes. It is made on the pack's thread and
 copied to the card there, a temporary renamed into place (src/atomic.h);
 leaving the screen does not stop it. A pack made now keeps the bug's logs
 however often the handheld restarts before they reach the Board. Then **X**
@@ -13903,8 +13934,9 @@ radio **USB File Transfer** while File Transfer has its way over the cable
 through the computer and opens the form with its ticket; once the Board has
 it the page asks the handheld to remove its copy, and back on this screen
 the line is **Logs sent**. **What It Sends** says **Logs**
-`zyperos-logs.tar.gz`, the file to find on the card (a row: the panel holds
-five and no more on an R36S family card with a Last Restart code).
+`ZyperOS/logs`, the folder to find them in on the card (a row: the panel
+holds five and no more on an R36S family card with a Last Restart code; the
+folder alone, as with the file's name it is wider than the panel).
 
 **What It Sends** (X): a panel of rows, read-only as About's pages, no
 legend: **Handheld** (the profile's name), **Board** (where the kernel names
@@ -13916,8 +13948,10 @@ B or X goes back; the logs go on meanwhile.
 on Y, **back** on B, **reward** when the Board has the logs.
 
 **Checks.** `check-reportlink`: the link, its values, the code's size, the
-kernel line's board, the Board's ticket. `check-menus`: the row, after
-About ZyperOS, live, plain. The i18n shots `report-off`, `report-sending`,
+kernel line's board, the Board's ticket. `check-reportcard`: the logs on
+the card, on a full one and one taken out, and an older copy moved.
+`check-menus`: the row, after About ZyperOS, live, plain. The i18n shots
+`report-off`, `report-sending`,
 `report-sent`, `report-failed`, `report-limit`, `report-what`,
 `report-saving`, `report-saved`, `report-saved-wifi`, `report-not-saved`,
 `report-what-card` and the questions `ask-report-metered` and
@@ -14076,10 +14110,10 @@ Screenshots, **after them** and before the first system (first when there
 is none of them): the last of the groups, where the games of many systems
 end and one system's begin. Favorites stays first. Named **All Games** in
 the language that is on, its count under it ("10312 games"), A's hint
-**Open games**. Its card is a placeholder until a real design comes, made
-as Collections' is: a crate of games, a cartridge in ZyperOS's lime popping
-up out of it and back, two poses of 400 ms each, as Favorites' heart beats
-(`design/systems/original/placeholders/allgames-card.py`). On the Grid it
+**Open games**. Its card is a crate of games, two cartridges, a game card
+and a disc: the disc turns half a turn while the tall cartridge, its label
+in ZyperOS's lime, comes up out of the crate, falls back and settles
+(`design/systems/original/pixel/ALLGAMES`). On the Grid it
 is a tile like any other, and its tile glides in and out as Home Systems
 turns it on and off (11.1).
 

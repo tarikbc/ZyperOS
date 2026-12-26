@@ -26,6 +26,7 @@
 #include "usbdrive_screen.h"
 #include "zyperdraw.h"
 #include "levels.h"
+#include "textadd.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -1056,19 +1057,20 @@ static void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now 
 	char ff[16], name[24], head[96], lines[2][LB_LINE];
 	const char *body, *nl;
 	unsigned milli = 0;
+	size_t at = 0;
 	int trouble = mp4v_trouble(ff, sizeof ff, &milli), n, i, tw, w, h, x, y;
 
 	if (trouble == MPF_FINE || !fh || !fb) return;
 	if (trouble == MPF_NO_PICTURE) al = 255;
 	if (al == 0) return;
 	np_format_name(ff[0] ? ff : "?", name, sizeof name);
-	n = snprintf(head, sizeof head, "%s", name);
-	if (mn->vw > 0 && mn->vh > 0 && n > 0 && (size_t)n < sizeof head)
-		n += snprintf(head + n, sizeof head - (size_t)n, " · %dx%d", mn->vw, mn->vh);
-	if (milli > 0 && milli < 1000000 && n > 0 && (size_t)n < sizeof head) {
+	text_addf(head, sizeof head, &at, "%s", name);
+	if (mn->vw > 0 && mn->vh > 0)
+		text_addf(head, sizeof head, &at, " · %dx%d", mn->vw, mn->vh);
+	if (milli > 0 && milli < 1000000) {
 		double fps = milli / 1000.0;
 
-		snprintf(head + n, sizeof head - (size_t)n, fabs(fps - round(fps)) < 0.01 ? " · %.0f fps" : " · %.2f fps", fps);
+		text_addf(head, sizeof head, &at, fabs(fps - round(fps)) < 0.01 ? " · %.0f fps" : " · %.2f fps", fps);
 	}
 	body = trouble == MPF_TOO_BIG ? T(S_MP4_TOO_BIG) : T(S_MP4_NO_PICTURE);
 	ui_fit_drawn(body);

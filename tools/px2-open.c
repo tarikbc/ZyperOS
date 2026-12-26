@@ -25,7 +25,9 @@
  * and up (seconds).
  *
  * Exit status: 0 done, 1 refused (the launcher's error is printed), 2 no
- * launcher answered or the wait ran out, 64 a wrong command line.
+ * launcher answered or the wait ran out, 3 busy (the launcher has taken no
+ * connection for a while and its queue is full: the home dark on the charger,
+ * until a button), 64 a wrong command line.
  *
  * For a debugging session over SSH with nobody at the device, beside px2-shot
  * and px2-input; never a player's way in. The socket is root's alone.
@@ -45,7 +47,7 @@
 
 #include "../src/ctl.h"
 
-enum { ASK_OK = 0, ASK_NONE = -2, ASK_SLOW = -3 };
+enum { ASK_OK = 0, ASK_NONE = -2, ASK_SLOW = -3, ASK_BUSY = -4 };
 
 static void nap(unsigned ms)
 {
@@ -64,7 +66,10 @@ static long now_ms(void)
 
 /* One command, its answer in `ans`: ASK_NONE when no launcher listens,
  * ASK_SLOW when it does not answer within `ms` (busy drawing a screen that
- * does not read the channel, or blocked in a launch) */
+ * does not read the channel, or blocked in a launch), ASK_BUSY when its queue
+ * of connections stayed full for that long. The limits are set before the
+ * connect, which waits for a place in a full queue as long as SO_SNDTIMEO
+ * says: with none, for good. */
 static int ask(const char *line, char *ans, size_t an, unsigned ms)
 {
 	struct sockaddr_un sa;
@@ -76,6 +81,8 @@ static int ask(const char *line, char *ans, size_t an, unsigned ms)
 	sa.sun_family = AF_UNIX;
 	snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s", ctl_dir(), CTL_SOCK_NAME);
 	if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) return ASK_NONE;
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 	if (connect(fd, (struct sockaddr *)&sa, sizeof sa) != 0) {
 		int e = errno;
 
@@ -84,10 +91,8 @@ static int ask(const char *line, char *ans, size_t an, unsigned ms)
 			fprintf(stderr, "px2-open: %s: only root can use it\n", sa.sun_path);
 			exit(1);
 		}
-		return ASK_NONE;
+		return e == EAGAIN ? ASK_BUSY : ASK_NONE;
 	}
-	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 	if (write(fd, line, strlen(line)) < 0 || write(fd, "\n", 1) < 0) {
 		close(fd);
 		return ASK_SLOW;
@@ -115,9 +120,16 @@ static int ask_again(const char *line, char *ans, size_t an, unsigned total_ms)
 	long until = now_ms() + total_ms;
 	int r;
 
-	while ((r = ask(line, ans, an, 1500)) == ASK_SLOW && now_ms() < until)
+	while (((r = ask(line, ans, an, 1500)) == ASK_SLOW || r == ASK_BUSY) && now_ms() < until)
 		nap(200);
 	return r;
+}
+
+static int busy(void)
+{
+	fprintf(stderr, "px2-open: the launcher is busy: it takes no connection (its screen "
+	                "dark on the charger? px2-input b lights it)\n");
+	return 3;
 }
 
 /* A field of an answer, "" when it has none */
@@ -282,6 +294,7 @@ static int do_quit(void)
 		fprintf(stderr, "px2-open: no launcher answers (is ZyperOS running?)\n");
 		return 2;
 	}
+	if (r == ASK_BUSY) return busy();
 	if (r == ASK_SLOW) {
 		fprintf(stderr, "px2-open: the launcher did not answer\n");
 		return 2;
@@ -303,6 +316,7 @@ static int do_status(void)
 		fprintf(stderr, "px2-open: no launcher answers (is ZyperOS running?)\n");
 		return 2;
 	}
+	if (r == ASK_BUSY) return busy();
 	if (r == ASK_SLOW) {
 		fprintf(stderr, "px2-open: the launcher did not answer (a screen that does not "
 		                "read the channel, or a game started without the resident emulator)\n");
@@ -385,6 +399,7 @@ static int do_open(const char *arg, bool fresh, const char *core, int wait)
 		fprintf(stderr, "px2-open: no launcher answers (is ZyperOS running?)\n");
 		return 2;
 	}
+	if (r == ASK_BUSY) return busy();
 	if (r == ASK_SLOW) {
 		fprintf(stderr, "px2-open: the launcher did not answer\n");
 		return 2;

@@ -69,6 +69,10 @@ bool syncconfl_resolve_into(const char *dir, const char *vdir, const char *file,
  * the state Diatom writes as the game ends would go over it) */
 bool syncconfl_set_aside(const char *dir, const char *vdir, const char *file);
 
+/* `name`, a file already in the older copies' folder `vdir`, becomes one of
+ * `file`'s there, under a version name nothing has, written out on the card */
+bool syncconfl_older(const char *vdir, const char *name, const char *file);
+
 /* Two times of one moment on two cards: FAT keeps even seconds; the window
  * ZyperOS's Syncthing folders use (modTimeWindowS) */
 #define SYNCCONFL_WINDOW_S 2

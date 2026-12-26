@@ -29,6 +29,8 @@
 #include "thermal.h"
 #include "wdog.h"
 #include "keymap.h"
+#include "keytext.h"  /* keymap_text_button: the keys while a keyboard types */
+#include "kbtype.h"   /* plat_text: a keyboard's text, kept for the on-screen keyboard */
 #include "spawn.h"     /* plat_wifi_radio_on: the Wi-Fi script */
 #include "stickcal.h"  /* plat_stick_gains: the host's stand-in reader */
 #ifdef ZYPEROS_DESK
@@ -1023,6 +1025,38 @@ static void poll_fd(int fd, in_state *st)
  * (docs/building.md lists them) */
 static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
 
+/* A keyboard's text while the on-screen keyboard is open (plat_text): SDL's
+ * text events from a keyboard plugged into the handheld, kept here until
+ * src/keyboard.c takes them. In desk mode the computer's keyboard is the
+ * handheld's buttons, so text comes from tools/desk's `type` alone
+ * (src/device/desk.c), and SDL's text input stays off. */
+static bool g_text_on;
+static char g_typed[64];
+static int g_typed_n;
+
+void plat_text(bool on)
+{
+	g_text_on = on;
+	g_typed_n = 0;
+	kbtype_wipe(g_typed, sizeof g_typed);
+#ifdef ZYPEROS_DESK
+	if (desk_on()) {
+		desk_text(on);
+		return;
+	}
+#endif
+	if (on) SDL_StartTextInput();
+	else SDL_StopTextInput();
+}
+
+int plat_text_take(char *out, int cap)
+{
+#ifdef ZYPEROS_DESK
+	if (desk_on()) return desk_text_take(out, cap);
+#endif
+	return kbtype_take(g_typed, &g_typed_n, out, cap);
+}
+
 void plat_input_wait(unsigned ms)
 {
 	struct pollfd p[3];
@@ -1093,10 +1127,22 @@ void plat_input_poll(in_state *st)
 		case SDL_QUIT:
 			st->quit_requested = true;
 			break;
+		case SDL_TEXTINPUT:
+			if (g_text_on) kbtype_add(g_typed, (int)sizeof g_typed, &g_typed_n, e.text.text);
+			break;
 		case SDL_KEYDOWN:
 		case SDL_KEYUP:
 			if (e.key.repeat) break;
-			plat_key(st, map_key(e.key.keysym.scancode), e.type == SDL_KEYDOWN);
+			if (e.type == SDL_KEYUP) {
+				/* Both ways let go: a key that went down as a button
+				 * before the keyboard opened (X as A) comes up as
+				 * text, and would stay held */
+				plat_key(st, map_key(e.key.keysym.scancode), false);
+				plat_key(st, keymap_text_button(e.key.keysym.scancode), false);
+			} else {
+				plat_key(st, g_text_on ? keymap_text_button(e.key.keysym.scancode)
+				                       : map_key(e.key.keysym.scancode), true);
+			}
 			break;
 		}
 	}

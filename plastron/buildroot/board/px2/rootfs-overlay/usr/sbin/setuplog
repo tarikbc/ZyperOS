@@ -46,6 +46,9 @@ LOG=$RUN/log
 SIZE=262144
 PSTORE=/sys/fs/pstore
 RCU_PANIC=/proc/sys/kernel/panic_on_rcu_stall
+# What tells a unit's board from its look-alikes, on a handheld sold with
+# several under one name (the R36S's boardreport); no such program elsewhere
+BOARDREPORT=${BOARDREPORT:-/usr/sbin/boardreport}
 
 # Seconds since the kernel started, as the kernel's own lines count them
 stamp() {
@@ -60,6 +63,12 @@ say() { echo "$(stamp) $*" >> $LOG; }
 running() {
 	local pid
 	[ -r $RUN/pid ] && read -r pid < $RUN/pid && kill -0 "$pid" 2> /dev/null
+}
+
+# No record this time, and why, in the kernel's log, which the launcher's log
+# takes in: a file that is missing then says what it was missing for
+no_record() {
+	echo "setuplog: no zyperos-setup.txt: $*" 2> /dev/null > "${KMSG:-/dev/kmsg}"
 }
 
 # Its folder gone, with nothing that was on the boot partition: never rm -r
@@ -291,10 +300,17 @@ start() {
 		return 0
 	fi
 	clean
-	[ -b "$BOOT" ] || return 0
-	blkid "$BOOT" | grep -q "LABEL=\"$BOOT_LABEL\"" || return 0
+	if ! [ -b "$BOOT" ]; then
+		no_record "there is no $BOOT"
+		return 0
+	fi
+	if ! blkid "$BOOT" | grep -q "LABEL=\"$BOOT_LABEL\""; then
+		no_record "$BOOT is not $BOOT_LABEL ($(blkid "$BOOT"))"
+		return 0
+	fi
 	mkdir -p $MNT
 	if ! mount -t vfat -o noatime,nosuid,nodev,noexec "$BOOT" $MNT; then
+		no_record "$BOOT does not mount"
 		clean
 		return 0
 	fi
@@ -314,6 +330,9 @@ start() {
 	read -r _ _ _ _ _ _ WR0 _ < /sys/block/$DISK/stat
 	device "$1" >> $LOG 2> /dev/null
 	kept >> $LOG 2> /dev/null
+	# Before the copy, as the file above is made: a cluster added after it
+	# would be written while the card is busiest
+	[ -x "$BOARDREPORT" ] && "$BOARDREPORT" save "$MNT" $LOG
 	# A CPU stuck in the kernel for 21 s (an RCU stall, which the kernel
 	# reports by itself) panics instead while this runs: a hang that would
 	# have stayed on screen until the battery ran out then reboots 30 s
