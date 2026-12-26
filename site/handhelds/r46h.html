@@ -1,43 +1,44 @@
-title: R46H Custom Firmware: ZyperOS on the 4-Inch R36S Family
-description: ZyperOS 1.1.2 runs on the R46H, the R36S's board in a landscape case with a 4.0 in screen: its two boards, how to install it, and what it has.
-summary: The R46H on the R36S's card: its two boards, their screens and its motor.
+title: R46H and ZyperOS 1.1.2: The Screen Stays Dark for Now
+description: ZyperOS 1.1.2 starts on the R46H, but its screen stays dark. What is known about its two boards and the repair, and how owners can test it.
+summary: ZyperOS 1.1.2 starts on it, but its screen stays dark. A repair is written.
 name: R46H
 short: R46H
 crumb: R46H
 weight: 12
 family: More
+work: 229
 since: 1.1.2
 version: 1.1.2
 published: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-25
 image: R36S
 guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 ---
-<p>The R46H is the R36S's board in a landscape case with a 4.0 in 4:3 screen and no FN key. From 1.1.2 the R36S's card runs it as a handheld of its own: its two boards' screens, its motor, its own drawing in the tutorial and the Controls tab, and MENU on R3. In ZyperOS Installer pick R36S, then <strong>HL-R46H-V20</strong> or <strong>HL-R46H-V22</strong> at the Board step.</p>
+<p>The R46H is the R36S's board in a landscape case with a 4.0 in 4:3 screen and no FN key. <strong>ZyperOS 1.1.2 starts on it, but its screen stays dark.</strong> Three owners reported it, and two of them hear the menu when they press the d-pad. A repair is written, and it comes with a test version. If you have an R46H and can test it, see <a href="https://zyperos.com/board/229">its post on the ZyperOS Board</a>.</p>
 
 <div class="table-wrap">
 <table>
   <tbody>
-    <tr><th scope="row">First release</th><td>ZyperOS 1.1.2</td></tr>
-    <tr><th scope="row">Boards</th><td>HL-R46H-V20 2025-09-09, a 1024x768 panel; HL-R46H-V22 2026-03-12, a 640x480 panel</td></tr>
+    <tr><th scope="row">ZyperOS 1.1.2</th><td>It starts, and the screen stays dark</td></tr>
+    <tr><th scope="row">Boards</th><td>HL-R46H-V20 2025-09-09 and HL-R46H-V22 2026-03-12</td></tr>
     <tr><th scope="row">Install</th><td>ZyperOS Installer: R36S, then Board &gt; HL-R46H-V20 or HL-R46H-V22</td></tr>
-    <tr><th scope="row">MENU</th><td>R3 from the start; or L3, or SELECT held, in <strong>MENU &gt; System &gt; Hotkeys &gt; MENU Button</strong></td></tr>
     <tr><th scope="row">Closed files</th><td>None</td></tr>
   </tbody>
 </table>
 </div>
 
-<h2>What the R46H has</h2>
-<p>Its boards' trees are the R36S's but for these, and ZyperOS's card has each one:</p>
+<h2>What ZyperOS has for the R46H</h2>
+<p>These parts of the R46H are not the R36S's, and ZyperOS's card has each one. With the screen dark, nobody has seen them work on an R46H yet:</p>
 <ul>
-  <li><strong>The screens:</strong> the V20's 1024x768 and the V22's 640x480, each from its board's own tree. Both are 4:3, so every screen lays out the same, and the start animation has its own 1024x768 pictures.</li>
+  <li><strong>The screens:</strong> one of 1024x768 and one of 640x480, each from a board's own tree.</li>
   <li><strong>The motor:</strong> on a line of its own on each board, for rumble in games. Owners say not every unit has one fitted.</li>
   <li><strong>Its battery:</strong> the V22's capacity and curve from its tree; the label on the back says 3000 mAh.</li>
   <li><strong>No FN key:</strong> MENU is R3, as on the <a href="/handhelds/r36h/">R36H</a>.</li>
 </ul>
-<p>Keys, sticks, sound, both card slots, DC and OTG are the R36S's, pin for pin, so it has what the <a href="/handhelds/r36s/">R36S</a> has: Wi-Fi from a USB adapter in OTG, ports, Sync, the old-screen shaders.</p>
+<p>Keys, sticks, sound, both card slots, DC and OTG are the <a href="/handhelds/r36s/">R36S</a>'s, pin for pin.</p>
 
 <h2>Install ZyperOS on the R46H</h2>
+<p>With ZyperOS 1.1.2, the screen stays dark after these steps. To test the repair, read <a href="https://zyperos.com/board/229">the post on the Board</a> first.</p>
 <ol class="steps">
   <li>Read the board's name under the back cover: HL-R46H-V20 or HL-R46H-V22.</li>
   <li>Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.</li>
@@ -47,8 +48,8 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 
 <h2 id="questions">Questions</h2>
 <h3>Does ZyperOS run on the R46H?</h3>
-<p>Yes, from ZyperOS 1.1.2, on the R36S's card, with a row for each of its two boards in ZyperOS Installer.</p>
+<p>Not in a way that you can use yet. ZyperOS 1.1.2 starts on it, but the screen stays dark. A repair is written, and nobody has seen it work on an R46H yet.</p>
+<h3>I installed ZyperOS and the screen stays dark. What do I do?</h3>
+<p>Turn the R46H off and put the card it came with back in the TF1-OS slot: its own system starts from that card as before.</p>
 <h3>Which screen does my R46H have?</h3>
-<p>The board says: a V20 has the 1024x768 panel, a V22 the 640x480 one, as their trees have them. Pick the row with your board's name.</p>
-<h3>How do I open MENU without an FN key?</h3>
-<p>Press R3. MENU &gt; System &gt; Hotkeys &gt; MENU Button can move it to L3, or to SELECT held.</p>
+<p>A V20 has the 1024x768 panel. A V22 can have either one: one owner's V22 has the 1024x768 panel.</p>

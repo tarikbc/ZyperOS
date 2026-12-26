@@ -30,6 +30,7 @@ import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
 import { updatesPage, mailUpdates } from "./notify.js";
+import { releasePart } from "./release.js";
 import * as media from "./media.js";
 import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
@@ -140,6 +141,8 @@ export const ROUTES = [
   ["POST", /^\/board\/inbox\/(\d+)\/zyperbot\/undo$/, (req, env, ctx, m) => zyperbot.undoRoute(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/urgent$/, (req, env, ctx, m) => setUrgent(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/pr$/, (req, env, ctx, m) => maint.itemLink(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/pr\/remove$/, (req, env, ctx, m) => maint.itemUnlink(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
@@ -149,6 +152,7 @@ export const ROUTES = [
   ["POST", /^\/board\/founding$/, (req, env) => founding.setFounding(req, env)],
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
   ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
+  ["POST", /^\/board\/discord\/shout$/, (req, env) => discord.shoutRoute(req, env)],
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
   ["GET", /^\/board\/inbox\/sessions$/, (req, env) => drafts.draftsPage(req, env)],
   ["GET", /^\/board\/inbox\/sessions\/(\d+)\/approve$/, (req, env, ctx, m) => drafts.approvePage(req, env, Number(m[0]))],
@@ -358,7 +362,7 @@ const board = {
 
   // Daily: claims that ran out, and the 3-day warnings
   // One timer, every 15 minutes (the account's plan limits how many): each
-  // tick lets ZyperBot read what is new, tells #mod-log what it could not
+  // tick does a part of a release that is out, lets ZyperBot read what is new, tells #mod-log what it could not
   // decide, and asks for the README's numbers when they are an hour old; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
     try { await this.tick(event, env, ctx); } finally { await writeReads(env); }
@@ -380,19 +384,24 @@ const board = {
     // The rest can wait a day, and does when the day's reads are saved: nobody
     // waits for it now, and each job takes up what is due when it runs again
     if (await saving(env)) return;
+    const at = new Date(event.scheduledTime || Date.now()), daily = at.getUTCHours() === 9 && at.getUTCMinutes() < 15;
+    // A release's work, a part at each tick (src/release.js). Not with the daily
+    // jobs, which have enough requests of their own
+    const part = !daily && await releasePart(env).catch(e => { console.error("release", e.message); return true; });
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     // What it could not decide, in the staff channel
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));
-    const at = new Date(event.scheduledTime || Date.now());
-    await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
+    // Up to 33 requests, and long answers to read: not in a release's tick
+    if (!part) await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     // The votes that begin to count with time (src/trust.js)
     await countSeasoned(env.DB).catch(e => console.error("votes", e.message));
     // Once a day, whether the numbers kept on some of the items are right (src/kept.js)
-    const daily = at.getUTCHours() === 9 && at.getUTCMinutes() < 15;
     if (daily) await checkKept(env.DB).catch(e => console.error("kept numbers", e.message));
+    // What may not have reached #general, for the Control Room
+    await discord.countCutShouts(env).catch(e => console.error("shout-outs", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
     // from tables read in the last 5 minutes when a page or a report did
     await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));

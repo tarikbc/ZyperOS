@@ -57,6 +57,11 @@ says what is missing, part by part. It takes a second:
 | `installer` | its button in ZyperOS Installer, or its boards in the Board list (step 8) | `installer/src-tauri/src/cards.rs` and `installer/ui/app.js`, or `installer/src-tauri/src/r36s.rs` | every handheld |
 | `android` | the same in the Android app (`make installer-data` writes it) | `android/app/src/main/assets/installer-data.json` | every handheld |
 
+**Not running right yet?** Its page says so with a `work:` line, the number
+of its item on the Board. Until that line is out, `place` and `readme` are
+asked for the other way round: the list of the site and the README's table
+name the handhelds ZyperOS runs on, so it is on neither.
+
 **A board or a handheld?** A panel, a revision or a clone board of a
 handheld already here is a row of the installer's and nothing more. A
 handheld with a case and a name of its own is a new handheld, even when it

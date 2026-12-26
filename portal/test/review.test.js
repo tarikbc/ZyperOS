@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import worker from "../src/index.js";
-import { wipe, call, sessionOf, mailbox, signedIn, request, person } from "./helpers.js";
+import { wipe, call, sessionOf, mailbox, signedIn, request, person, releaseTicks } from "./helpers.js";
 import { cutTitle } from "../src/requests.js";
 import { deliver } from "../src/notify.js";
 
@@ -15,7 +15,7 @@ beforeEach(async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     const u = String(url);
     if (u.includes("challenges.cloudflare.com/turnstile")) return Response.json({ success: true });
-    let m = u.match(/\/compare\/(\w+)\.\.\.(.+)$/);
+    let m = u.match(/\/compare\/(\w+)\.\.\.([^?]+)\?per_page=1&page=2$/);
     if (m) { compares++; return Response.json({ status: (contains[decodeURIComponent(m[2])] || []).includes(m[1]) ? "ahead" : "diverged" }); }
     if (u.includes("/releases")) return Response.json(releases);
     if (u === "https://discord.com/api/v10/users/@me/channels") return Response.json({ id: "dm" });
@@ -69,6 +69,7 @@ async function hook(event, payload) {
     headers: { "X-GitHub-Event": event, "X-GitHub-Delivery": "r" + (++delivery), "X-Hub-Signature-256": await sign(body) } }),
     { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" }, { waitUntil: p => waits.push(p) });
   await Promise.all(waits);
+  if (event === "release") await releaseTicks({ ...env, ORIGIN: "https://zyperos.com", GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" });
   return r;
 }
 const T0 = Date.parse("2026-12-10T00:00:00Z");

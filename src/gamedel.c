@@ -21,6 +21,8 @@
 #include "library.h"
 #include "sheet.h"
 #include "stats.h"
+#include "leftover.h"
+#include "../diatom/include/diatom_save.h"
 
 /* ---- BIOS sets ----------------------------------------------------------
  *
@@ -153,11 +155,98 @@ static bool plan_add(gd_plan *p, gd_kind kind, const char *fmt, ...)
 	return true;
 }
 
+/* What Diatom keeps beside a battery save: the files it moved aside
+ * (diatom_save_aside), those that are there, and a save that has not got its
+ * name. Before the save itself: whether one of them is the save's own data is
+ * asked while it is there (leftover.h) */
+static void add_beside_save(gd_plan *p, const char *srm)
+{
+	char at[GD_PATH];
+	struct stat st;
+
+	for (int i = 1; i < DIATOM_SAVE_ASIDE_MAX; i++) {
+		if (!diatom_save_aside(at, sizeof at, srm, i)) break;
+		if (card2io_lstat(at, &st) == 0) plan_add(p, GD_BESIDE, "%s", at);
+	}
+	plan_add(p, GD_BESIDE, "%s.tmp", srm);
+	if (diatom_save_newer(at, sizeof at, srm)) plan_add(p, GD_BESIDE, "%s", at);
+}
+
 static void outside(gd_plan *p, const char *what)
 {
 	if (p->why != GD_OK) return;
 	p->why = GD_OUTSIDE;
 	snprintf(p->bad, sizeof p->bad, "%s", what);
+}
+
+/* A backup's ending after the file's own name: .bak, or .bak and a number
+ * from 2 written plainly, as the installer counts them (cardsaves.rs) */
+static bool bak_end(const char *e)
+{
+	if (strncmp(e, ".bak", 4)) return false;
+	e += 4;
+	if (!*e) return true;
+	if (*e == '0' || !strcmp(e, "1")) return false;
+	for (; *e; e++)
+		if (*e < '0' || *e > '9') return false;
+	return true;
+}
+
+int gd_backups(const char *dir, const char *const *names, int n,
+               void (*got)(void *ctx, int which, const char *entry), void *ctx)
+{
+	DIR *dh = card2io_opendir(dir);
+	struct dirent *e;
+	int found = 0, i;
+
+	if (!dh) return errno == ENOENT ? 0 : -1;
+	for (;;) {
+		errno = 0;
+		if (!(e = readdir(dh))) break;
+		for (i = 0; i < n; i++) {
+			size_t l = strlen(names[i]);
+
+			if (strncasecmp(e->d_name, names[i], l) || !bak_end(e->d_name + l)) continue;
+			got(ctx, i, e->d_name);
+			found++;
+			break;
+		}
+	}
+	if (errno) found = -1;
+	closedir(dh);
+	return found;
+}
+
+static void too_long_dir(gd_plan *p, const char *dir)
+{
+	if (p->why != GD_OK) return;
+	p->why = GD_TOO_MANY;
+	snprintf(p->bad, sizeof p->bad, "%.*s", GD_PATH - 1, dir);
+}
+
+/* Delete's: each backup a path of the plan */
+typedef struct {
+	gd_plan    *p;
+	const char *dir;
+} bak_del;
+
+static void bak_add(void *ctx, int which, const char *entry)
+{
+	bak_del *b = ctx;
+
+	(void)which;
+	plan_add(b->p, GD_FILE, "%s/%s", b->dir, entry);
+}
+
+static void backups_add(gd_plan *p, const char *dir, const char *const *names, int n)
+{
+	bak_del b = { p, dir };
+
+	if (p->why != GD_OK) return;
+	if (gd_backups(dir, names, n, bak_add, &b) < 0 && p->why == GD_OK) {
+		p->why = GD_TOO_MANY;
+		snprintf(p->bad, sizeof p->bad, "%s", dir);
+	}
 }
 
 /* What the states folder calls a game: its launch file's base, or on a
@@ -520,22 +609,50 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	if (p->why != GD_OK) return false;
 
 	/* 2. Its saves, flat in Saves/ by the ROM's stem (diatom/src/save.c):
-	 * the .srm Diatom keeps, a .sav, and DraStic's .dsv; and the ones the
+	 * the .srm Diatom keeps and what it has beside it, a .sav, and DraStic's .dsv; and the ones the
 	 * cores keep in folders of their own, by the set's name */
 	if (card->keep_saves) {
 		/* Sync on: they stay (and so do its states, below) */
 	} else if (shares_stem(others, nothers, stem)) {
 		p->kept++;
 	} else {
-		static const char *const FLAT[] = { "srm", "sav", "dsv" };
+		/* and a cartridge's clock beside its save, which Diatom keeps
+		 * there too (src/syncd.c's syncd_save_dir reads both places) */
+		static const char *const FLAT[] = { "srm", "sav", "dsv", "rtc" };
 		static const char *const SYS[] = { "srm", "rtc" };
+		char flat[4][LIB_NAME + 8], sys[2][LIB_NAME + 8], dir[GD_PATH];
+		const char *names[4];
 
+		{
+			char srm[GD_PATH];
+
+			if (snprintf(srm, sizeof srm, "%s/%s.srm", card->saves, stem) < (int)sizeof srm)
+				add_beside_save(p, srm);
+			if (snprintf(srm, sizeof srm, "%s/%s/%s.srm", card->saves, g->folder, stem) < (int)sizeof srm)
+				add_beside_save(p, srm);
+		}
 		for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++)
 			plan_add(p, GD_FILE, "%s/%s.%s", card->saves, stem, FLAT[i]);
 		/* and in its system's folder of Saves/, where Sync keeps it
 		 * (src/syncd.h's syncd_save_dir) */
 		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++)
 			plan_add(p, GD_FILE, "%s/%s/%s.%s", card->saves, g->folder, stem, SYS[i]);
+		/* and the installer's backups of each (gd_backups) */
+		if (card->backups) {
+			for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++) {
+				snprintf(flat[i], sizeof flat[i], "%s.%s", stem, FLAT[i]);
+				names[i] = flat[i];
+			}
+			backups_add(p, card->saves, names, (int)(sizeof FLAT / sizeof FLAT[0]));
+			for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++) {
+				snprintf(sys[i], sizeof sys[i], "%s.%s", stem, SYS[i]);
+				names[i] = sys[i];
+			}
+			if (snprintf(dir, sizeof dir, "%s/%s", card->saves, g->folder) >= (int)sizeof dir)
+				too_long_dir(p, dir);
+			else
+				backups_add(p, dir, names, (int)(sizeof SYS / sizeof SYS[0]));
+		}
 		if (!strcmp(core, "fbneo")) {
 			static const char *const FB[] = { "nv", "hi", "fs", "memcard" };
 
@@ -577,6 +694,22 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
 			plan_add(p, GD_FILE, "%s/%s/%s.%s.state", card->states, g->folder, sbase, SLOTS[i]);
 			plan_add(p, GD_FILE, "%s/%s/%s.%s.bmp", card->states, g->folder, sbase, SLOTS[i]);
+		}
+		/* and the installer's backups of each, a state's picture's with it */
+		if (card->backups) {
+			char nm[2 * (sizeof SLOTS / sizeof SLOTS[0])][LIB_PATH + 16], dir[GD_PATH];
+			const char *names[2 * (sizeof SLOTS / sizeof SLOTS[0])];
+
+			for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
+				snprintf(nm[2 * i], sizeof nm[0], "%s.%s.state", sbase, SLOTS[i]);
+				snprintf(nm[2 * i + 1], sizeof nm[0], "%s.%s.bmp", sbase, SLOTS[i]);
+				names[2 * i] = nm[2 * i];
+				names[2 * i + 1] = nm[2 * i + 1];
+			}
+			if (snprintf(dir, sizeof dir, "%s/%s", card->states, g->folder) >= (int)sizeof dir)
+				too_long_dir(p, dir);
+			else
+				backups_add(p, dir, names, (int)(2 * (sizeof SLOTS / sizeof SLOTS[0])));
 		}
 		/* and the language a DS game's Auto was left in (src/dsresume.h) */
 		plan_add(p, GD_FILE, "%s/%s/%s.auto.lang", card->states, g->folder, sbase);
@@ -666,10 +799,70 @@ static bool tree_delete(const char *dir, int depth, gd_done *d)
 	return ok;
 }
 
+/* `left`, one of a battery save's files, asked against another of them: 1 when
+ * it may be that one's own data and is renamed aside, 0 when not, -1 not known */
+static int spare_from(int dir, const char *left, const char *path)
+{
+	const char *leaf = strrchr(path, '/') + 1;
+	struct stat st;
+
+	if (!strcmp(left, leaf) || fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW) || !st.st_size) return 0;
+	return leftover_spare_at(dir, left, dir, leaf);
+}
+
+/* The battery save that `path`, a file beside it, belongs to */
+static bool beside_of(const char *path, char *srm, size_t n)
+{
+	const char *left = strrchr(path, '/') + 1, *end = NULL, *e;
+	char at[GD_PATH];
+
+	for (e = left; (e = strstr(e, ".srm.")); e++) end = e;
+	if (!end) return false;
+	/* The hidden one's name has a dot before the save's */
+	if (left[0] == '.' && snprintf(srm, n, "%.*s%.*s", (int)(left - path), path, (int)(end + 3 - left), left + 1) < (int)n &&
+	    diatom_save_newer(at, sizeof at, srm) && !strcmp(at, path)) return true;
+	return snprintf(srm, n, "%.*s%.*s", (int)(left - path), path, (int)(end + 4 - left), left) < (int)n;
+}
+
+/* What lies beside a battery save, before it is removed: it may have the
+ * save's data, or another of these the same data as it (leftover.h). It is
+ * asked against the save, its .tmp and all that Diatom keeps beside them.
+ * Such a one is renamed aside instead: 1. 0: it can go. -1: it stays */
+static int beside_spare(const char *path)
+{
+	char srm[GD_PATH], at[GD_PATH];
+	const char *left;
+	int dir, i, r;
+
+	if (!beside_of(path, srm, sizeof srm) || (dir = safemove_folder(path, &left)) < 0) return -1;
+	r = spare_from(dir, left, srm);
+	if (!r && snprintf(at, sizeof at, "%s.tmp", srm) < (int)sizeof at) r = spare_from(dir, left, at);
+	if (!r && diatom_save_newer(at, sizeof at, srm)) r = spare_from(dir, left, at);
+	for (i = 1; !r && i < DIATOM_SAVE_ASIDE_MAX && diatom_save_aside(at, sizeof at, srm, i); i++)
+		r = spare_from(dir, left, at);
+	safemove_close(dir);
+	return r;
+}
+
+/* A file whose data one kept beside it may have as well: it goes under a kept
+ * name instead (leftover.h).
+ * 1: gone so. 0: no such one. -1: not known */
+static int apart(const char *path)
+{
+	const char *leaf;
+	int dir = safemove_folder(path, &leaf), r;
+
+	if (dir < 0) return -1;
+	r = leftover_apart_at(dir, leaf);
+	safemove_close(dir);
+	return r;
+}
+
 /* One path: GD_WENT, GD_NOT_THERE, or GD_STAYED when it would not go */
 static int run_one(const char *path, gd_kind kind, gd_done *d)
 {
 	struct stat st;
+	int r;
 
 	if (card2io_lstat(path, &st) != 0) return errno == ENOENT ? GD_NOT_THERE : GD_STAYED;
 	switch (kind) {
@@ -679,12 +872,31 @@ static int run_one(const char *path, gd_kind kind, gd_done *d)
 		/* One with something left in it stays, as it should */
 		if (S_ISDIR(st.st_mode) && card2io_rmdir(path) == 0) { d->folders++; return GD_WENT; }
 		return GD_NOT_THERE;
+	case GD_BESIDE:
+		if ((r = beside_spare(path))) return r < 0 ? GD_STAYED : GD_WENT;
+		/* fall through */
 	default:
-		if (S_ISDIR(st.st_mode) || card2io_unlink(path) != 0) return GD_STAYED;
+		if (S_ISDIR(st.st_mode)) return GD_STAYED;
+		if ((r = apart(path))) return r < 0 ? GD_STAYED : GD_WENT;
+		if (card2io_unlink(path) != 0) return GD_STAYED;
 		d->files++;
 		d->bytes += (unsigned long long)st.st_size;
 		return GD_WENT;
 	}
+}
+
+/* Whether a file beside the save that is the plan's `i`th stayed, not known to
+ * be apart from it: the save stays too,
+ * until that is known */
+static bool beside_stayed(const gd_plan *p, const gd_done *d, int i)
+{
+	char srm[GD_PATH];
+	int j;
+
+	for (j = 1; j < i; j++)
+		if (p->kind[j] == GD_BESIDE && d->went[j] == GD_STAYED &&
+		    beside_of(p->path[j], srm, sizeof srm) && !strcmp(srm, p->path[i])) return true;
+	return false;
 }
 
 void gd_plan_run(const gd_plan *p, gd_done *out)
@@ -698,9 +910,11 @@ void gd_plan_run(const gd_plan *p, gd_done *out)
 	out->went[0] = (unsigned char)run_one(p->path[0], (gd_kind)p->kind[0], out);
 	out->game_gone = out->went[0] != GD_STAYED;
 	if (!out->game_gone) { out->failed = 1; return; }
-	for (i = 1; i < p->n; i++)
-		if ((out->went[i] = (unsigned char)run_one(p->path[i], (gd_kind)p->kind[i], out)) == GD_STAYED)
-			out->failed++;
+	for (i = 1; i < p->n; i++) {
+		out->went[i] = beside_stayed(p, out, i) ? GD_STAYED
+		                                        : (unsigned char)run_one(p->path[i], (gd_kind)p->kind[i], out);
+		if (out->went[i] == GD_STAYED) out->failed++;
+	}
 }
 
 int gd_forget(const char *folder, const char *tag, const char *file)

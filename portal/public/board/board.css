@@ -1279,6 +1279,11 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .manage .pop .mi { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
 .manage .pop .mi:hover, .manage .pop .mi:focus-visible { background: var(--raised); }
 .manage .pop .row2 { padding: 4px 6px; font-size: 14px; }
+/* A pull request's number with its name, then how it is linked with the button: one line
+   of the menu is too narrow for all four */
+.manage .pop .linkpr { flex-wrap: wrap; }
+.linkpr input { flex: 1 0 120px; min-width: 0; }
+.linkpr select { flex: 1 0 124px; }
 .manage .pop hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; width: 100%; }
 .manage .pop .askform { margin: 0 0 4px; }
 /* The work: who, PRs, Done means, Interested, the Fixes line */

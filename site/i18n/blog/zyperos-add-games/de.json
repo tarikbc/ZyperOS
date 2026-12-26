@@ -87,7 +87,7 @@
  "BatleXP G350": "BatleXP G350",
  "Plug the computer in with a USB-A to USB-C cable.": "Steck den Computer mit einem Kabel von USB-A auf USB-C an.",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
- "Plug the computer in.": "Steck den Computer an.",
+ "Not in 1.1.2: use Wi-Fi File Transfer.": "Nicht in 1.1.2: Nutz die WLAN-Dateiübertragung.",
  "Computer Connected: Charge Only, File Transfer or Flash Drive": "Computer verbunden: Nur laden, Dateiübertragung oder USB-Stick",
  "On most handhelds, a computer on the cable gets a question first. A wall charger never does.": "Bei den meisten Handhelds bekommt ein Computer am Kabel zuerst eine Frage. Ein Netzteil nie.",
  "USB File Transfer when the computer takes no address: Address waiting, and a hint to check Network adapters in Device Manager": "USB-Transfer, wenn der Computer keine Adresse vergibt: Adresse wartet, und ein Hinweis, die Netzwerkadapter im Geräte-Manager zu prüfen",

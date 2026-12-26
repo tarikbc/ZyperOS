@@ -574,6 +574,12 @@ static bool has(const char *dir, const char *rel)
  * nothing through a link or that is no log */
 static void ports(void)
 {
+	/* What ports call the log of a first setup that failed (PortMaster's
+	 * two repositories, 2026-12) */
+	static const char *const failed[] = {
+		"patchlog_error.txt", "patch_error.txt", "patcherr.txt", "textures.log", "asset_install.log"
+	};
+	enum { NFAILED = sizeof failed / sizeof failed[0] };
 	char dir[] = "/tmp/logpack-ports.XXXXXX", p[600], q[600], out[600], cmd[1400], line[4096];
 	char err[128], un[64];
 	const time_t base = 1764720000;   /* 2025-12-03, any fixed time */
@@ -666,6 +672,11 @@ static void ports(void)
 	snprintf(q, sizeof q, "%s/outside/log.txt", dir);
 	snprintf(p, sizeof p, "%s/Ports/p06/patcherr.txt", dir);
 	CHECK(symlink(q, p) == 0, "a setup log that is a link to a file outside");
+	/* A setup that failed: its log under the name the port gives it then */
+	for (i = 0; i < NFAILED; i++) {
+		snprintf(p, sizeof p, "%s/Ports/p07/%s", dir, failed[i]);
+		put(p, "This port requires the GMToolkit runtime. Please download it.\n", base + 420);
+	}
 	snprintf(p, sizeof p, "%s/Ports/p00/repack.log", dir);
 	put(p, "an old port's setup\n", base);
 
@@ -694,6 +705,10 @@ static void ports(void)
 	      "no link, no folder for a log, no folder with none, no hidden folder, no stray file");
 	CHECK(has(un, "ports/p05/repack.log") && has(un, "ports/p06/patchlog.txt"),
 	      "the setup's own logs went in beside their ports' log.txt");
+	for (i = 0; i < NFAILED; i++) {
+		snprintf(p, sizeof p, "ports/p07/%s", failed[i]);
+		CHECK(has(un, p), "a failed setup's log went in: %s", failed[i]);
+	}
 	CHECK(!has(un, "ports/p06/patcherr.txt") && !has(un, "ports/p00"),
 	      "no setup log through a link, none of a port whose log.txt stayed out");
 	snprintf(p, sizeof p, "%s/ports/p06/patchlog.txt", un);
