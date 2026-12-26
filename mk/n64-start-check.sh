@@ -23,7 +23,14 @@ command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 docker image inspect $IMAGE >/dev/null 2>&1 ||
 	{ echo "no $IMAGE image: the build scripts of both cores build it" >&2; exit 1; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/n64-start.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 cp "$SO" "$W/core.so"
 python3 "$ROOT/tools/n64-drawtest.py" "$W/draw.z64"
 echo "what $(basename "$SO") leaves each time a game that draws ends"
@@ -32,3 +39,4 @@ gcc -std=gnu11 -O1 -Wall -Wextra -Werror -rdynamic -I/src/diatom/src -o /w/check
 	-Wl,--no-as-needed -lGLESv2 -ldl -lpthread &&
 timeout 120 /w/check /w/core.so /w/draw.z64 > /w/out 2>&1; rc=$?
 grep -a "^  start\|core+\|alive in\|refused\|no retro_" /w/out; exit $rc'
+DONE=1
