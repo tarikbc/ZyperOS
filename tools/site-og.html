@@ -32,6 +32,9 @@
   p { margin: 0; font-size: 25px; line-height: 1.4; color: #3d403e; text-wrap: balance; }
   p i { font-style: normal; white-space: nowrap; }
   .device { position: absolute; transform-origin: 0 0; filter: drop-shadow(0 14px 22px rgb(17 19 16 / .2)); }
+  /* One of the group: what it lies on is close, so a dark line where it touches and a soft shadow round it */
+  .leans { position: absolute; inset: 0; filter: drop-shadow(-1px 3px 6px rgb(17 19 16 / .34)) drop-shadow(-1px 12px 28px rgb(17 19 16 / .26)); }
+  .leans .device { filter: none; }
   .device img { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 </style>
 </head>
@@ -75,8 +78,11 @@ function onto(w, h, [a, b, c, d]) {
     (d[0] - a[0] + k * d[0]) / h, (d[1] - a[1] + k * d[1]) / h, 0, k / h, 0, 0, 1, 0, a[0], a[1], 0, 1]})`;
 }
 for (const d of D.devices) {
-  const [pw, ph] = d.poster_px, box = add('div', document.body, { className: 'device' });
-  box.style.cssText = `left: ${d.x}px; top: ${d.y}px; width: ${pw}px; height: ${ph}px; transform: scale(${d.w / pw})`;
+  const [pw, ph] = d.poster_px, leans = 'turn' in d;
+  const box = add('div', leans ? add('div', document.body, { className: 'leans' }) : document.body, { className: 'device' });
+  box.style.cssText = `width: ${pw}px; height: ${ph}px;` + (leans  // x and y are the middle of its body
+    ? `left: 0; top: 0; transform: translate(${d.x}px, ${d.y}px) rotate(${d.turn}deg) scale(${d.w / pw}) translate(${-d.center[0]}px, ${-d.center[1]}px)`
+    : `left: ${d.x}px; top: ${d.y}px; transform: scale(${d.w / pw})`);
   add('img', box, { src: '../design/handhelds/' + d.poster });
   // Half a pixel past the edge on each side, so none of the poster's own screen shows
   const corners = d.screen_px.map(([x, y], i) => [x + (i === 1 || i === 2 ? 1.5 : -1.5), y + (i > 1 ? 1.5 : -1.5)]);
