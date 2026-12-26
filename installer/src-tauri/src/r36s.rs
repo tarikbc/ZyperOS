@@ -44,9 +44,9 @@ pub const PANELS: [&str; 11] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 22] = [
-    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "ultrav1",
-    "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
+pub const CLONES: [&str; 23] = [
+    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "rx6h",
+    "ultrav1", "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -229,6 +229,7 @@ pub const NOT_SURE: &str = "not-sure";
 /// K36's board, a row for each of the same two panels, their right stick
 /// not turned round as the K36's is (the board comes both ways): the Panel 4
 /// one's stock tree came on a board printed R36S-V20 2025-05-18.
+/// And the RX6H, whose stock trees (rf3700kg3sa_boe.dtb) give one overlay.
 ///
 /// The light's colour with its line low, where it is known: blue for
 /// R36S-V30 (its stock tree, 2603, the only one dArkOSen-R36S has, says
@@ -247,7 +248,7 @@ pub const NOT_SURE: &str = "not-sure";
 /// made for them, for a board whose screen stays black with its mark's; and
 /// boards Y3506_V04_20250529 marked 2548 and Y3506_V06_20260120, each from
 /// its own tree: Panel 2's panel, their own sound and battery.
-pub const BOARDS: [Board; 50] = [
+pub const BOARDS: [Board; 51] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false, handheld: None, parts: None, light: None },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -320,6 +321,9 @@ pub const BOARDS: [Board; 50] = [
     // R36S-V20 2025-05-18 too
     clone("eep4", "R36S EE clone · Panel 4", false),
     clone("k36p4", "K36 · Panel 4", false),
+    // The RX6H: the K36 Panel 4's lines and panel, its right stick alone
+    // turned round, its speaker on an amplifier fed from the headphone output
+    clone("rx6h", "RX6H", false),
     clone("ultrav1", "R36 Ultra · V1", false),
     clone("ultrav2", "R36 Ultra · V2", false),
     // GRC802-MB V1.1-20260305: its 1024x768 panel, FN, L2 and R2 on lines of

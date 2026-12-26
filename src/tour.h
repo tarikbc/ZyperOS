@@ -383,6 +383,7 @@ typedef struct {
 	tour_key  other_stick;
 	in_button other_took;
 	/* A wrong press brought the offer before its time, and when */
+	bool      other_known;   /* tour_set_known */
 	bool      other_early;
 	uint32_t  other_at;
 } tour;
@@ -411,6 +412,11 @@ void tour_menu_held(bool held);
  * it offers with SELECT held, IN_NONE for a handheld with none. Said once as
  * the tutorial starts; off until then */
 void tour_set_other(tour *t, bool offers, in_button stick);
+/* This unit is known to have no MENU key (mb_no_key) and its stick's press is
+ * MENU: the lesson asks for that, and says SELECT held under it from its
+ * start (tour_other_at), no wait and no question. After tour_set_other,
+ * which says the stick */
+void tour_set_known(tour *t);
 /* The handheld's own MENU key was pressed: it has one, and nothing else is
  * offered from here on */
 void tour_own_menu(tour *t);

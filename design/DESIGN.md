@@ -2552,7 +2552,12 @@ FN."):
   as it is the one place that does: "R3 opens settings now." or "Holding
   SELECT opens settings now.", and "MENU > System > Hotkeys changes it."
   under it;
-- MENU's own key pressed takes the offer down and lands the lesson as ever.
+- MENU's own key pressed takes the offer down and lands the lesson as ever;
+- a unit known to have no such key (a clone board whose overlay says so,
+  11.61) asks for its stick's press from the start, "Press R3 for settings,
+  anywhere.", with "Or hold SELECT." as its note and both lit: no wait, no
+  question. R3 has the usual reward, as nothing changed; SELECT held says it
+  is the button now.
 
 `check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
 R3 and with SELECT held.
@@ -10317,7 +10322,9 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   use, and no choice leaves a player with no MENU.
 - **A unit without the key its profile prints** (an R36S clone with no FN)
   is told by the tutorial, where its player answers Settings with another
-  button (11.10). Kept as `menubutton.nokey` in the device's database, it
+  button (11.10), or by the board's device tree (`zyperos,no-menu-key` at its
+  root, which a clone's overlay carries: the RX6H's), so MENU is R3 from the
+  first start. Kept as `menubutton.nokey` in the device's database, it
   makes every answer here that of a handheld that prints no MENU key: its own
   key is no choice, and MENU is drawn and named as the button chosen, which
   is always kept as its word, so portkeys and Diatom need not know. The key

@@ -110,6 +110,11 @@ def jack_proven(model):
     """The overlay's root line for a board in JACK_PROVEN"""
     return ['\tzyperos,jack-proven;'] if model in JACK_PROVEN else []
 
+# Clone boards whose case has no MENU key (the R36S's FN), though their stock
+# trees list its line, by their model or NAME: the overlay says so to the
+# launcher (zyperos,no-menu-key at the root, src/menubutton.h), which reads
+# the kernel's keys and would find one there. The RX6H: zyperos.com/board/139.
+NO_MENU_KEY = ('RX6H',)
 
 # And the clone boards the other way round: the speaker on the RK817's class D
 # (SPKO), though the stock tree names use-ext-amplifier, for the same reason.
@@ -127,7 +132,7 @@ SPEAKER_FROM_SPKO = {
 # row. Two lights: a blue LED beside the red one, each on a line of its own
 # (the BSP battery's charge_blue_gpio and charge_red_gpio), blue at rest. The
 # R36 Ultra's owners see a blue and a red light on their stock cards; the
-# K36's and both EE clones' trees name the same two lines. The
+# K36's, the RX6H's and both EE clones' trees name the same two lines. The
 # V12's Variant 1 Panel 3 A and Variant 3 Panel 3 and the G80C-MB Panel 8 are
 # not here: their trees' two properties point at a UART's pins, not a GPIO
 # bank, so their kernel lights nothing by them.
@@ -139,6 +144,7 @@ CLONE_LIGHTS = {
     'R36 Ultra V2': TWO_LIGHTS,
     'K36 Panel 1': TWO_LIGHTS,
     'K36 Panel 4': TWO_LIGHTS,
+    'RX6H': TWO_LIGHTS,
     'R36S-V12 EE clone Panel 1': TWO_LIGHTS,
     'R36S EE clone Panel 4': TWO_LIGHTS,
     'R36S-V12 2023-08-18 Variant 2 Panel 1': ONE_LIGHT,
@@ -834,6 +840,8 @@ def clone_main(args):
     if link:
         dts.append(LINK_SAID % link[1])
     dts += ['', '&{/} {', '\tmodel = "R36S clone: %s";' % model] + jack_proven(model)
+    if model in NO_MENU_KEY:
+        dts += ['\tzyperos,no-menu-key;\t/* its case has no FN */']
     if rk915:
         # Its RK915's enable line, as the slot's power sequence (its sdio, below)
         dts += ['', '\trk915_pwrseq: rk915-pwrseq {',

@@ -15,7 +15,8 @@ And Settings on a unit without the MENU key its handheld prints (an R36S clone
 with no FN): left waiting five seconds, or at a wrong press before that, it
 offers the stick's press, where the handheld has one, and SELECT held. Either lands it, is kept, and opens MENU in
 the lessons after it; the key itself pressed later takes the fact back and
-leaves the button chosen. build-native/zyperos must be built (make native)."""
+leaves the button chosen. Where the board's device tree says it has none (the
+RX6H's overlay), R3 is MENU from the start and lands Settings at once. build-native/zyperos must be built (make native)."""
 import json
 import os
 import re
@@ -185,7 +186,8 @@ def no_menu_key(check, sock, said, now, to, base, stick):
 def run(device, tmp, how):
     """The tutorial on `device` from its start to Select, its results as
     (ok, what) pairs. `how` Settings is landed: 'chord', its screenshot's;
-    'menu', MENU alone; 'stick' or 'select', as on a unit with no MENU key."""
+    'menu', MENU alone; 'stick' or 'select', as on a unit with no MENU key;
+    'known', on one whose device tree says it has none."""
     res = []
 
     def check(ok, what):
@@ -201,6 +203,8 @@ def run(device, tmp, how):
     if sock.exists():
         sock.unlink()
     (tmp / f'{base.name}-flags').mkdir()
+    if how == 'known':
+        (tmp / f'{base.name}-flags' / 'zyperos,no-menu-key').touch()
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(tmp / f'{base.name}-flags'),
                ZYPEROS_CTL_DIR=str(tmp / f'{base.name}-ctl'))
@@ -227,6 +231,16 @@ def run(device, tmp, how):
         check(step() == 'menu', f'pressed through to Settings ({step()})')
         if how in ('stick', 'select'):
             no_menu_key(check, sock, lambda w: w in logfile.read_text(), step, to, base, how == 'stick')
+            return res, logfile.read_text()
+        if how == 'known':
+            check(kept(base, 'menubutton') == 'r3' and kept(base, 'menubutton.nokey') == '1',
+                  'its device tree says no MENU key: R3 is MENU, kept')
+            ask(sock, 'tap r3 40')
+            check(to('quit') == 'quit', f'R3 lands Settings at once ({step()})')
+            time.sleep(0.4)
+            ask(sock, 'tap menu 40')
+            check(until(lambda: kept(base, 'menubutton.nokey'), lambda v: v == '0') == '0',
+                  'its MENU key pressed after all: the tree is not believed again')
             return res, logfile.read_text()
         if how == 'menu':
             tap(sock, 'menu')
@@ -284,6 +298,7 @@ def main():
     # A handheld with a stick to press and one with none, for a unit with no
     # MENU key: the rule is src/menubutton.h's, on every one in its own check
     runs = [(d, 'chord') for d in DEVICES] + [('brick', 'menu'), ('r36s', 'stick'), ('r36s', 'select'),
+                                              ('r36s', 'known'),
                                               ('pixel2', 'select')]
     fails = 0
     try:

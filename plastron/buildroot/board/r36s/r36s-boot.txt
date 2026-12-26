@@ -41,6 +41,7 @@
 #   K36, Panel 1 (also its V2 and 2TF)         zy_clone=k36p1
 #   R36S EE clone, Panel 4                     zy_clone=eep4
 #   K36, Panel 4                               zy_clone=k36p4
+#   RX6H                                       zy_clone=rx6h
 #   R36 Ultra, its first stock card            zy_clone=ultrav1
 #   R36 Ultra, its V2 stock card               zy_clone=ultrav2
 #   R36 Ultra X (GRC802-MB V1.1-20260305)      zy_clone=ultrax

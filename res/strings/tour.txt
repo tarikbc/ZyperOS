@@ -250,6 +250,19 @@ it = Nessun tasto %s? Tieni SELECT.
 vi = Không có nút %s? Giữ SELECT.
 ko = %s 버튼이 없나요? SELECT 길게.
 
+[tour.menu.or_hold]
+note = The MENU lesson's note on a handheld known to have no MENU key, under "Press R3 for settings, anywhere." (tour.menu.line): SELECT held is the other way. SELECT is as printed.
+en = Or hold SELECT.
+zh-Hans = 或长按 SELECT。
+es = O mantén SELECT.
+pt-BR = Ou segure SELECT.
+fr = Ou maintenez SELECT.
+de = Oder halte SELECT.
+ja = または SELECT 長押し。
+it = Oppure tieni SELECT.
+vi = Hoặc giữ SELECT.
+ko = 또는 SELECT를 길게 누르세요.
+
 [tour.menu.now]
 note = The MENU lesson's line once another button landed it (tour.menu.other): that button is MENU from now on. %s is a stick's press as printed (R3 or L3).
 en = %s opens settings now.
