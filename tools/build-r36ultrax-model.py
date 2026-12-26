@@ -89,8 +89,19 @@ silver = material('Steel port rims', 'b9bfc0', .9, .24)
 label = material('Label', 'e6e6e4', 0, .5)
 screw = material('Screws', '8d8b85', .7, .4)
 glass = material('Black glass', '07080b', .05, .12)
-LETTER = {'X': material('X blue', '1d4fc4', 0, .4), 'Y': material('Y green', '7ac51e', 0, .4),
-          'A': material('A red', 'd3153a', 0, .4), 'B': material('B yellow', 'f2bd0c', 0, .4)}
+# Deeper than the photo's own values: the studio's front light lifts them to it
+LETTER = {'X': material('X blue', '0f3590', 0, .7), 'Y': material('Y green', '568f15', 0, .7),
+          'A': material('A red', '9c0a28', 0, .7), 'B': material('B yellow', 'b88405', 0, .7)}
+for m in LETTER.values(): m.node_tree.nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.15
+# R36ULTRAX_CLEAR=1: a see-through shell, a try. The light goes through it, a
+# little scattered, over a dark board and battery (at the end of the back)
+CLEAR = os.environ.get('R36ULTRAX_CLEAR') == '1'
+if CLEAR:
+    for m,c in ((shell,'0a9a74'),(clear,'18b98c')):
+        q=m.node_tree.nodes.get('Principled BSDF')
+        q.inputs['Base Color'].default_value=(*(linear(int(c[i:i+2],16)/255) for i in (0,2,4)),1)
+        q.inputs['Transmission Weight'].default_value=.85
+        q.inputs['Roughness'].default_value=.3; q.inputs['IOR'].default_value=1.2
 
 # Rounded rectangles in x/z, counterclockwise. Radii: one value or (upper, lower).
 def outline(w,h,r,n=8):
@@ -224,8 +235,9 @@ floor=smoothed([-6.0,2.5],[18.8,THIN],1.2)
 # The floor's half width: 7.9 at the grips' tops, 14.6 at the bottom edge, and
 # wider again over their tops, where the grips' inner corners are cut away
 wall=smoothed([-H/2,.8,4.0],[14.6,7.9,10.5],1.2)
-# How wide the grips' inner sides are, floor to back (GUESS at their tops)
-slope=smoothed([-H/2,0],[13.0,8.0])
+# How wide the grips' inner sides are, floor to back (at their tops by the
+# back's photo, where the light falls across the left one)
+slope=smoothed([-H/2,0],[13.0,12.5])
 # Each grip is a round pod, by its outline in the bottom's photo: it leaves the
 # floor steeply and rounds over into its back (POD_IN: 1 a straight side,
 # more a rounder one), and 15 mm out from the middle it begins to fall away,
@@ -234,12 +246,14 @@ slope=smoothed([-H/2,0],[13.0,8.0])
 # and the two widths taken as one, the outline lies within 1.3 mm of the real
 # one, 0.5 on the average
 POD_IN,POD_X,POD_N=2.6,15.0,4.3
+# Towards their tops the inner sides are gentler, near a plain slope
+pod_in=smoothed([-H/2,-45,-5],[POD_IN,POD_IN,1.5])
 def on_grips(z):
     # 1 on the grips, 0 on the thin part over them
     t=np.clip((9-z)/14,0,1); return t*t*(3-2*t)
 def deep(x,z):
     u=np.clip((np.abs(x)-wall(z))/slope(z),0,1)
-    full=floor(z)+(grip(z)-floor(z))*(1-(1-u)**POD_IN)
+    full=floor(z)+(grip(z)-floor(z))*(1-(1-u)**pod_in(z))
     v=np.clip((np.abs(x)-POD_X)/(W/2-POD_X),0,1)
     side=PARTING+(full-PARTING)*(1-v**POD_N)**(1/POD_N)
     return full+(side-full)*on_grips(z)
@@ -520,7 +534,7 @@ for z,sign in ((42.2,'+'),(24.8,'-')): on_side('Volume mark',sign,3.2,-1,VY,z,mo
 # paddle is that outline as wide as the key, its lip a little nearer the
 # middle on L1 and R1, and a short stem under the lip goes into the body.
 CAP=[(16.3,18.0),(17.9,16.7),(18.6,13.7),(19.5,10.9),(21.2,7.7),(23.7,5.0),(26.3,2.9),(27.7,1.2),(28.0,-.2),(27.5,-1.2),(26.6,-1.4),
-     (24.6,1.0),(21.6,3.9),(18.8,6.6),(16.6,9.7),(14.6,12.5),(14.6,18.0)]
+     (25.2,-1.0),(23.6,.4),(20.7,3.2),(18.0,6.0),(15.8,9.2),(14.0,12.3),(14.0,18.0)]
 def smooth_cap(pts,steps=5):
     """The outside of the outline as a smooth curve through its points"""
     out=[]; k=10
@@ -530,19 +544,36 @@ def smooth_cap(pts,steps=5):
             t=s/steps; out.append(tuple(.5*((2*p1)+(p2-p0)*t+(2*p0-5*p1+4*p2-p3)*t*t+(3*p1-p0-3*p2+p3)*t**3)))
     return out+[tuple(p) for p in pts[k:]]
 PROFILE=smooth_cap(CAP)
+def inset(pts,d):
+    """The closed outline moved in by d, its corners mitred"""
+    p=np.array(pts); a=p-np.roll(p,1,0); b=np.roll(p,-1,0)-p
+    a/=np.linalg.norm(a,axis=1)[:,None]; b/=np.linalg.norm(b,axis=1)[:,None]
+    area=np.sum(p[:,0]*np.roll(p[:,1],-1)-np.roll(p[:,0],-1)*p[:,1]); k=1 if area>0 else -1
+    na=k*np.stack([-a[:,1],a[:,0]],1); nb=k*np.stack([-b[:,1],b[:,0]],1); m=na+nb
+    m/=np.linalg.norm(m,axis=1)[:,None]
+    return p+m*(d/np.clip(np.sum(m*na,axis=1),.6,None))[:,None]
+CAP_EDGE,CAP_CORNER=.8,3.2   # its edges' round and its lip's two corners (the back's photo)
 def paddle(name,x,w,lean):
     n=len(PROFILE)
     # lean: how much nearer the middle the lip is than the top end
     shift=lambda z: -math.copysign(lean*(1-(z+1.4)/19.4),x)
-    v=[(x+s*w/2+shift(z),FRONT+y,z) for s in (-1,1) for y,z in PROFILE]
-    f=[tuple(reversed(range(n))),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    low=min(z for _,z in PROFILE)
+    def half(z):
+        # Waisted a little over the lip, and round at the lip's two corners
+        q=np.clip(CAP_CORNER-(z-low),0,CAP_CORNER)
+        return w/2-.45*math.exp(-((z-9)/4.5)**2)-(CAP_CORNER-math.sqrt(CAP_CORNER**2-q*q))
+    # Slices across the key: each edge's round is the outline moved in
+    v=[]; slices=[]
+    turn=np.radians([0,22.5,45,67.5,90])
+    for t in turn: slices.append((-1,CAP_EDGE*(1-math.sin(t)),CAP_EDGE*(1-math.cos(t))))
+    slices=[(-1,e,d) for _,d,e in slices]+[(1,e,d) for _,d,e in slices[::-1]]
+    for s,e,d in slices:
+        for (y,z),(_,z0) in zip(inset(PROFILE,d),PROFILE): v.append((x+s*(half(z0)-e)+shift(z),FRONT+y,z))
+    k=len(slices)
+    f=[tuple(reversed(range(n))),tuple(range((k-1)*n,k*n))]+[(c*n+i,c*n+(i+1)%n,(c+1)*n+(i+1)%n,(c+1)*n+i) for c in range(k-1) for i in range(n)]
     ob=mesh(name,v,f,plastic); consistent(ob)
-    bpy.context.view_layer.objects.active=ob; ob.select_set(True)
-    mod=ob.modifiers.new('Rounded cap','BEVEL'); mod.width=.7; mod.segments=4
-    mod.limit_method='ANGLE'; mod.angle_limit=math.radians(50)
-    bpy.ops.object.modifier_apply(modifier=mod.name); ob.select_set(False)
     polished(ob,50)
-    rounded(name+' stem',w-2.4,5.2,5.0,1.2,(x+shift(-1.5),FRONT+23.2,-1.2),plastic,.4)
+    rounded(name+' stem',w-2.2,5.2,6.2,2.2,(x+shift(-1.5),FRONT+23.7,-1.6),plastic,.5)
     return ob
 def cap_at(z):
     """The paddle's back at a height, and how far it leans there"""
@@ -595,6 +626,11 @@ for x,z in [(-44.4,65.4),(44.4,65.4),(-44.3,19.8),(44.3,19.8),(-41.9,-62.4),(41.
     cut(body,cylinder('Screw well',2.5 if low else 2.1,2*far,(x,y,z),deepgreen if low else shell,bevel=0))
     cylinder('Screw',1.8,.6,(x,y-far+.3,z),screw,bevel=.15)
     cylinder('Screw socket',.8,.1,(x,y-far+.62,z),black,bevel=0)
+
+if CLEAR:
+    inside=material('Board inside','12382f',0,.6); cell=material('Battery inside','20262a',0,.6)
+    rounded('Board',W-9,H-9,1.4,4,(0,FRONT+10.5,0),inside)
+    rounded('Battery',70,36,5.0,2,(0,FRONT+14.2,-24),cell,.6)
 
 # ---- The bottom edge --------------------------------------------------------------------------
 # DC and OTG (USB-C) about the headphones' jack, a word behind each
