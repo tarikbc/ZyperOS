@@ -193,7 +193,44 @@ SHOULDERS = ("l1", "r1", "l2", "r2")
 LIT_SHOULDERS = {"move": ("l1", "r1"), "select": ("l2", "r2"), "shot": ("l1",), "lock": ("l2",)}
 
 
-def places(name, *args, right=COLUMN_R[2]):
+def key_places(img, color):
+    """Each key's pixels in a --tour-ids picture, wherever in it they are:
+    `color` its keys by their colors. The whole picture is read: a larger
+    handheld or a wider canvas moves its keys, and a box measured off an
+    older one missed them."""
+    bpp, rows = img
+    raw, out = [bytes(c) for c in color], {}
+    for y, row in enumerate(rows):
+        if not any(c in row for c in raw):
+            continue
+        for x in range(len(row) // bpp):
+            key = color.get(zc.px(img, x, y))
+            if key:
+                out.setdefault(key, []).append((x, y))
+    return out
+
+
+def lit_on(img, where, inks):
+    """The keys of `where` lit in `img`, each with its lit pixels."""
+    on = {k: sum(1 for x, y in at if zc.px(img, x, y) in inks) for k, at in where.items() if k != "rest"}
+    return {k: n for k, n in on.items() if n > 5}
+
+
+# The keys on a handheld's front face, which has the body all round them
+FACE_KEYS = ("dpad", "a", "b", "x", "y", "select", "start", "l3", "r3")
+
+
+def cut_keys(where, keys):
+    """Which of `keys` on the front face are cut off: a pixel of theirs with
+    none of the handheld beside it, or none of theirs at all. (A shoulder
+    ends at the handheld's outline by itself: its kept box is measured,
+    handheld_box.)"""
+    body = {at for ats in where.values() for at in ats}
+    return [k for k in keys if k in FACE_KEYS and
+            (k not in where or any((x - 1, y) not in body or (x + 1, y) not in body for x, y in where[k]))]
+
+
+def places(name, *args):
     """Where the drawing puts each key of the handheld in a pose: the same
     shot with --tour-ids, which draws each key's own face in a color of its
     own (said on stderr, "TOUR-ID: l2 047df8"), MENU's dots in one each and
@@ -201,9 +238,7 @@ def places(name, *args, right=COLUMN_R[2]):
     key's pixels are where its face shows in that frame, turned, hidden
     behind the body or under a neighbour's ring as the frame has it, from
     the drawing's own camera: no box measured off an old one. Name: its
-    pixels in the handheld's column (to x `right` on the 4:3 block, wider
-    where a 16:9 canvas widens it), where the block is on the shot's canvas
-    (down)."""
+    pixels in the picture (key_places)."""
     path = os.path.join(D, name + ".png")
     p = subprocess.run([BIN, "--shot", path, "--tour-ids"] + list(args), env=env(), cwd=ROOT,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -219,14 +254,7 @@ def places(name, *args, right=COLUMN_R[2]):
         ck(False, "%s: the shot of the keys' places failed (exit %d), see %s"
            % (name, p.returncode, os.path.join(D, "log")))
         return None
-    img, out = zc.load(path, 1536), {}
-    _, y0, x1, y1 = down((0, COLUMN_L[1], right, COLUMN_L[3]), img)
-    for y in range(y0, y1):
-        for x in range(0, x1):
-            key = color.get(zc.px(img, x, y))
-            if key:
-                out.setdefault(key, []).append((x, y))
-    return out
+    return key_places(zc.load(path, 1536), color)
 
 
 def shifted_same(p2, brick, box):
@@ -758,29 +786,55 @@ R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": (
 ACCENT_INK = {"light": (71, 107, 0), "dark": (190, 242, 60)}    # **accent-ink**
 
 
-def lit_keys(dev, lit, ms="2000", front=True, right=COLUMN_R[2]):
+def lit_keys(dev, lit, ms="2000", front=True):
     """Each lesson's keys on `dev`, by name, lit where the drawing puts them
     `ms` into it (--tour-ids) and no other: **accent** or the ring's
     **accent-ink** on the key's own face. Facing front, the glass shows;
-    turned round to the back (front False), none does. The column to x
-    `right`, wider on a 16:9 canvas."""
-    where = {step: places("%s-%s-%s-ids" % (dev, step, ms), "--device", dev, "--tour", step, ms, right=right)
+    turned round to the back (front False), none does. None of the lesson's
+    keys on the front face is cut off. Its places, by lesson."""
+    where = {step: places("%s-%s-%s-ids" % (dev, step, ms), "--device", dev, "--tour", step, ms)
              for step in lit}
     for th in ("light", "dark"):
         for step, want in lit.items():
             img = shot("%s-own-%s-%s-%s" % (dev, step, ms, th), "--theme", th, "--device", dev, "--tour", step, ms)
             if img is None or where[step] is None:
                 continue
-            on = {k: n for k, n in ((k, sum(1 for x, y in at if zc.px(img, x, y) in (ACCENT, ACCENT_INK[th])))
-                                    for k, at in where[step].items() if k != "rest") if n > 5}
+            on = lit_on(img, where[step], (ACCENT, ACCENT_INK[th]))
             ck(sorted(on) == sorted(want) and all(k in where[step] for k in want),
                "%s %s %s at %s ms: lit %s and no other key (lit pixels %s)"
                % (dev, th, step, ms, "/".join(want).upper(), on))
             if th == "light":
-                glass = count(img, GLASS, down((0, 82, right, 442), img))
+                cut = cut_keys(where[step], want)
+                ck(not cut, "%s %s at %s ms: its keys are whole%s"
+                   % (dev, step, ms, ", cut off: " + "/".join(cut).upper() if cut else ""))
+                if not where[step]:
+                    continue
+                xs, ys = zip(*(at for ats in where[step].values() for at in ats))
+                glass = count(img, GLASS, (min(xs), min(ys), max(xs) + 1, max(ys) + 1))
                 ck((glass >= 400) == front, "%s %s at %s ms: %s (%d glass pixels)"
                    % (dev, step, ms, "facing front, the glass showing" if front else
                       "turned round to its back, no glass", glass))
+    return where
+
+
+def planted(dev, where):
+    """The two faults this has to see, planted in the A lesson's pictures: A
+    in its gray, and all from A's middle on cut away"""
+    img = shot("%s-planted" % dev, "--theme", "light", "--device", dev, "--tour", "a", "2000")
+    if img is None or not where.get("a") or "a" not in where["a"]:
+        ck(False, "%s: no A to plant a fault in" % dev)
+        return
+    at, inks = where["a"]["a"], (ACCENT, ACCENT_INK["light"])
+    bpp, rows = img
+    rows = [bytearray(row) for row in rows]
+    for x, y in at:
+        rows[y][x * bpp:x * bpp + 3] = bytes((160, 160, 152))
+    ck("a" in lit_on(img, where["a"], inks) and "a" not in lit_on((bpp, rows), where["a"], inks),
+       "%s: a dark A is seen as not lit" % dev)
+    middle = (min(x for x, y in at) + max(x for x, y in at)) // 2
+    left = {k: [(x, y) for x, y in ats if x < middle] for k, ats in where["a"].items()}
+    ck(cut_keys(left, ("a",)) == ["a"] and cut_keys({k: v for k, v in left.items() if k != "a"}, ("a",)) == ["a"],
+       "%s: an A cut in its middle, or gone, is seen as cut off" % dev)
 
 
 def r36h():
@@ -798,7 +852,7 @@ def r46h():
     print("on the R46H: its own handheld beside each lesson, each lesson's keys lit where the "
           "drawing puts them, and no other")
     handheld_box("--device", "r46h")
-    lit_keys("r46h", R36H_LIT)
+    planted("r46h", lit_keys("r46h", R36H_LIT))
 
 
 # The TrimUI Brick Pro (--device brickpro, src/device/brickpro_model.c), its
@@ -838,7 +892,7 @@ def smartpros():
     print("on the Smart Pro S: its own handheld in the column a 16:9 canvas widens, every pose in its "
           "kept box, each lesson's keys lit where the drawing puts them, and no other")
     handheld_box("--device", "smartpros")
-    lit_keys("smartpros", SMARTPROS_LIT, right=WIDE_R)
+    lit_keys("smartpros", SMARTPROS_LIT)
 
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
