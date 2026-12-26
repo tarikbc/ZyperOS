@@ -40,6 +40,7 @@ typedef struct {
 	int  signal;              /* dBm, less negative is stronger */
 	int  mhz;                 /* frequency of this BSSID, 0 if unknown */
 	int  bands;               /* bands heard with matching security */
+	int  only;                /* a saved network's band, 0 for any */
 	bool secured;             /* needs a passphrase */
 	bool known;               /* already saved in wpa_supplicant.conf */
 } wifi_net;

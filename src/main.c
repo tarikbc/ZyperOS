@@ -8583,6 +8583,10 @@ int main(int argc, char *argv[])
 		 * for MENU's row; with --wifi-page, for the Wi-Fi page's line */
 		else if (!strcmp(argv[i], "--phone-online")) g_shot_phone_online = true;
 		else if (!strcmp(argv[i], "--wifi-page")) shot_wifi_page = true;
+		else if (!strcmp(argv[i], "--wifi-band") && i + 1 < argc) {
+			shot_wifi_page = true;
+			shot_wifi_band = atoi(argv[++i]);
+		}
 		else if (!strcmp(argv[i], "--usb-menu")) {
 			shot_usb_menu = true;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "auto")) { g_usb_auto = true; i++; }

@@ -54,12 +54,18 @@ void wifi_label(wifi_ui *w)
 			         joined ? T(S_BTLINK_CONNECTED) : T(S_WIFIMENU_SAVED));
 		else {
 			const wifi_net *net = &w->nets[i];
-			int b = joined ? wifi_band(mhz) : net->bands;
+			int b = joined ? wifi_band(mhz) : net->only ? net->only : net->bands;
 			const char *band = b == WIFI_24 ? "2.4 GHz" : b == WIFI_5 ? "5 GHz" :
 			                   b == WIFI_6 ? "6 GHz" : b == (WIFI_24 | WIFI_5) ? "2.4/5 GHz" :
 			                   b == (WIFI_24 | WIFI_5 | WIFI_6) ? "2.4/5/6 GHz" :
 			                   b == (WIFI_5 | WIFI_6) ? "5/6 GHz" : b == (WIFI_24 | WIFI_6) ? "2.4/6 GHz" : "";
-			char label[64];
+			char label[64], kept[32];
+			/* Kept to a band by the picker: the row says so, or a
+			 * network heard on the other looks as if it should join */
+			if (*band && !joined && net->only) {
+				snprintf(kept, sizeof kept, T(S_WIFIMENU_ONLY), band);
+				band = kept;
+			}
 			snprintf(label, sizeof label, fmt, *band ? band : wifi_strength(net->signal));
 			if (*band && !joined && !net->known && net->secured)
 				snprintf(w->vals[i], sizeof w->vals[i], "%s  %s", band, wifi_strength(net->signal));

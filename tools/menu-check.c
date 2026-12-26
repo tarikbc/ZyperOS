@@ -147,6 +147,12 @@ static void scanned_state(void)
 	w.nets[0].bands = WIFI_24 | WIFI_5;
 	wifi_label(&w);
 	ck(!strcmp(w.vals[0], "2.4/5 GHz - saved"), "the network's own value shows the bands heard");
+	/* Kept to 5 GHz by the picker, and only its 2.4 GHz radio in reach: it
+	 * is not joined there, and "2.4 GHz - saved" would not say why */
+	w.nets[0].bands = WIFI_24;
+	w.nets[0].only = WIFI_5;
+	wifi_label(&w);
+	ck(!strcmp(w.vals[0], "5 GHz only - saved"), "a network kept to a band says which");
 }
 
 static void wifi_band_picker(void)

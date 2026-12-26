@@ -362,6 +362,7 @@ int shot_language = -2;
 int shot_music_page = -2, shot_music_steps;
 /* --wifi-page: the Wi-Fi page, on, two networks of its own */
 bool shot_wifi_page;
+int shot_wifi_band;       /* --wifi-page's: 1 on a radio with both bands */
 /* --update: MENU > System Update's page as the status file in
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
@@ -1970,6 +1971,16 @@ static void shot_compose_once(app *a)
 		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "Hare");
 		w.nets[1].secured = true;
 		snprintf(w.vals[1], sizeof w.vals[1], "%s", wifi_strength(-70));
+		if (shot_wifi_band) {
+			w.dual = true;
+			w.connected = false;
+			w.nets[0].signal = -50;
+			w.nets[0].bands = WIFI_24;
+			w.nets[0].only = WIFI_5;
+			w.nets[1].signal = -70;
+			w.nets[1].bands = WIFI_24 | WIFI_5;
+			wifi_label(&w);
+		}
 		n = wifi_build(&w, rows, 8, &heading);
 		ui_scrim(a->r, 0);
 		menu_draw(a, heading, rows, n, 1, menu_std_width(a), MENU_ZYPEROS);

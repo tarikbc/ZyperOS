@@ -502,14 +502,48 @@ int wifi_scan_poll(void)
 	return -1;
 }
 
+/* The id wpa_supplicant already has for this SSID, or -1. */
+static int saved_id(const char *ssid, char *out_id, size_t cap)
+{
+	char out[4096];
+	char *line, *save;
+
+	if (wpa(out, sizeof out, "list_networks", NULL, NULL, NULL) != 0) return -1;
+	for (line = strtok_r(out, "\n", &save); line;
+	     line = strtok_r(NULL, "\n", &save)) {
+		char *tab = strchr(line, '\t'), *end;
+		if (!tab || !strncmp(line, "network id", 10)) continue;
+		*tab = '\0';
+		end = strchr(++tab, '\t');
+		if (end) *end = '\0';
+		if (strcmp(tab, ssid)) continue;
+		snprintf(out_id, cap, "%.15s", line);
+		return 0;
+	}
+	return -1;
+}
+
+/* The bands a saved network is kept to, 0 for any */
+static int saved_limit(const char *id)
+{
+	char out[1024];
+
+	if (wpa(out, sizeof out, "get_network", id, "freq_list", NULL) != 0) return 0;
+	return wifi_list_bands(out);
+}
+
 int wifi_scan_take(wifi_net *out, int max)
 {
 	char known[WIFI_MAX_NETS][WIFI_SSID_MAX];
-	int nknown;
+	char id[16];
+	int nknown, n, i;
 
 	if (!g_scan[0]) return 0;           /* radio up, nothing heard */
 	nknown = known_ssids(known, WIFI_MAX_NETS);
-	return wifi_scan_parse(g_scan, known, nknown, NULL, out, max);
+	n = wifi_scan_parse(g_scan, known, nknown, NULL, out, max);
+	for (i = 0; i < n; i++)
+		if (out[i].known && saved_id(out[i].ssid, id, sizeof id) == 0) out[i].only = saved_limit(id);
+	return n;
 }
 
 int wifi_scan_take_named(const char *prefix, wifi_net *out, int max)
@@ -616,15 +650,6 @@ wifi_state wifi_association(char *ssid, int cap, int *mhz)
 	return status_read(ssid, cap, NULL, 0, mhz, NULL);
 }
 
-/* The bands a saved network is kept to, 0 for any */
-static int saved_limit(const char *id)
-{
-	char out[1024];
-
-	if (wpa(out, sizeof out, "get_network", id, "freq_list", NULL) != 0) return 0;
-	return wifi_list_bands(out);
-}
-
 bool wifi_rejoining(void)
 {
 	char status[2048], scan[8192], nets[4096];
@@ -642,27 +667,6 @@ bool wifi_signal_poll(char *out, int cap)
 	out[0] = '\0';
 	return wpa_running() &&
 	       wpa(out, (size_t)cap, "signal_poll", NULL, NULL, NULL) == 0;
-}
-
-/* The id wpa_supplicant already has for this SSID, or -1. */
-static int saved_id(const char *ssid, char *out_id, size_t cap)
-{
-	char out[4096];
-	char *line, *save;
-
-	if (wpa(out, sizeof out, "list_networks", NULL, NULL, NULL) != 0) return -1;
-	for (line = strtok_r(out, "\n", &save); line;
-	     line = strtok_r(NULL, "\n", &save)) {
-		char *tab = strchr(line, '\t'), *end;
-		if (!tab || !strncmp(line, "network id", 10)) continue;
-		*tab = '\0';
-		end = strchr(++tab, '\t');
-		if (end) *end = '\0';
-		if (strcmp(tab, ssid)) continue;
-		snprintf(out_id, cap, "%.15s", line);
-		return 0;
-	}
-	return -1;
 }
 
 static bool join(const char *ssid, const char *psk, const wifi_net *net, int band)
