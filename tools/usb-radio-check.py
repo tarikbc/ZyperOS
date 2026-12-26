@@ -294,6 +294,40 @@ int main(void) {
     print("ok: USB audio selection, one connect, adapter swap, disconnect, forget and trust")
 
 
+def check_built_in(root):
+    # The Brick's and the Smart Pro S's path through the same bt_pair: a
+    # bluetoothctl stopped at its deadline after BlueZ did the work leaves
+    # the headset paired, and nothing is removed.
+    probe = root / "builtin.c"
+    probe.write_text(r'''#include "bt.c"
+#include <assert.h>
+static int removed;
+int spawn_capture(char *const argv[], char *out, size_t cap, int timeout) {
+    for (int i = 0; argv[i]; i++) if (!strcmp(argv[i], "remove")) removed++;
+    snprintf(out, cap, "Paired: %s\nConnected: no\n", removed ? "no" : "yes");
+    for (int i = 0; argv[i]; i++) if (!strcmp(argv[i], "info")) return 0;
+    return -1;
+}
+int main(void) {
+    char err[64];
+    assert(!unsetenv("ZYPEROS_USB_BT"));
+    assert(bt_pair("40:41:42:43:44:45", err, sizeof err) && !removed);
+    assert(bt_forget("40:41:42:43:44:45") && removed == 1);
+    unlink("/tmp/zyperos_btpass"); /* launch.sh's request, no one's here */
+    return 0;
+}
+''')
+    peer = root / "built-in" / "10:11:12:13:14:15" / "40:41:42:43:44:45"
+    peer.mkdir(parents=True)
+    (peer / "info").write_text("[General]\nTrusted=true\n[LinkKey]\n")
+    exe = root / "builtin"
+    subprocess.run(["cc", "-std=gnu11", "-D_GNU_SOURCE", "-Isrc", "-ffunction-sections",
+                    '-DBONDS="built-in"', "-fdata-sections", "-Wl,--gc-sections", probe,
+                    "src/atomic.c", "src/i18n.c", "src/i18n_tables.c", "-o", exe], check=True)
+    subprocess.run([exe], cwd=root, check=True)
+    print("ok: built-in Bluetooth keeps a pairing whose bluetoothctl was stopped")
+
+
 def check_trust(root):
     # BlueZ writes Trusted=true in an idle callback, after the D-Bus reply.
     # Test the production reader with real directory notifications and no
@@ -381,6 +415,7 @@ if __name__ == "__main__":
             check_stack(Path(scratch))
             check_trust(Path(scratch))
             check_audio(Path(scratch))
+            check_built_in(Path(scratch))
             check_wifi(Path(scratch))
         else:
             print("Linux supplicant socket tests run on Linux")

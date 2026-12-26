@@ -727,13 +727,17 @@ bool bt_pair(const char *mac, char *err, size_t n)
 	 * bluetoothd restarts, and then the headset is a trust record with no key
 	 * that connects and drops every 25 seconds. Measured 2026-09-24; every
 	 * pairing made from this screen before then was memory-only. Left on
-	 * permanently, anything that knows the address could bond at any time. */
-	if (btctl(scratch, sizeof scratch, BT_ASK_S, "pairable", "on") != 0) {
+	 * permanently, anything that knows the address could bond at any time.
+	 *
+	 * Built in, what bluetoothctl exits with is not read: one stopped at its
+	 * deadline has often done the work, and BlueZ and the bond are asked
+	 * below. */
+	if (btctl(scratch, sizeof scratch, BT_ASK_S, "pairable", "on") != 0 && bt_usb_enabled()) {
 		if (err) snprintf(err, n, "%s", T(S_BTLINK_PAIR_FAILED));
 		return false;
 	}
 	btctl(out, sizeof out, BT_ACT_S, "pair", mac);
-	if (btctl(scratch, sizeof scratch, BT_ASK_S, "pairable", "off") != 0) {
+	if (btctl(scratch, sizeof scratch, BT_ASK_S, "pairable", "off") != 0 && bt_usb_enabled()) {
 		fprintf(stderr, "bt: could not leave pairing mode\n");
 		if (err) snprintf(err, n, "%s", T(S_BTLINK_PAIR_FAILED));
 		return false;
@@ -758,9 +762,10 @@ bool bt_pair(const char *mac, char *err, size_t n)
 	}
 	/* Trusted, or it will not reconnect on its own at the next boot - which
 	 * is the whole reason the bond is worth having. */
-	if (btctl(out, sizeof out, BT_ASK_S, "trust", mac) != 0 ||
-	    (bt_usb_enabled() && !save_usb_bond(adapter, mac))) {
-		if ((!bt_usb_enabled() || selected_adapter(adapter)) &&
+	if (btctl(out, sizeof out, BT_ASK_S, "trust", mac) != 0 && !bt_usb_enabled())
+		log_failed("trust", mac, out);
+	if (bt_usb_enabled() && !save_usb_bond(adapter, mac)) {
+		if (selected_adapter(adapter) &&
 		    btctl(scratch, sizeof scratch, BT_ASK_S, "remove", mac) != 0)
 			fprintf(stderr, "bt: failed to remove unsaved pairing\n");
 		if (err) snprintf(err, n, "%s", T(S_BTLINK_PAIR_NOT_SAVED));
@@ -898,7 +903,7 @@ bool bt_forget(const char *mac)
 	char out[512];
 
 	if (!bt_mac_valid(mac)) return false;
-	if (btctl(out, sizeof out, BT_ASK_S, "remove", mac) != 0) return false;
+	if (btctl(out, sizeof out, BT_ASK_S, "remove", mac) != 0 && bt_usb_enabled()) return false;
 	if (info_says(mac, "Paired: yes")) return false;
 	forget_cache(mac);
 	if (bt_usb_enabled()) {
