@@ -41,7 +41,8 @@ first start forgets the tutorial. So this shoots the host build headless
     landscape one, each lesson's keys lit where the drawing puts them and
     no other key, its MENU the MENU Button's R3; on the R36H Pro Max
     (--device r36hpromax) its own landscape one, its MENU the FN key on its
-    top edge; on the TrimUI Brick Pro
+    top edge; on the R36 Ultra X (--device r36ultrax) its own, the volume on
+    the left and POWER on the right; on the TrimUI Brick Pro
     (--device brickpro) its own the same way, its shoulders from the back;
     and a handheld in config/handhelds with a model of its own and no row
     in HANDHELD fails;
@@ -499,6 +500,38 @@ def rgb20s():
     slab_lessons("rgb20s", R36S_LIT_SIDE)
 
 
+# The R36 Ultra X (--device r36ultrax, src/device/r36ultrax_model.c), its own
+# upright handheld: the R36S's order of keys, SELECT, START and FN pills in
+# the middle, but the volume on its left side and POWER on its right, as the
+# G350's. Both are short, a few pixels of light each on its canvas (1344 x
+# 1008, the block at its own size), so each lesson's keys are judged on their
+# own faces, as the Brick Pro's: the front at 2000 ms, then the shoulders'
+# lessons turned round to the back.
+# Over the R36H's (R36H_LIT): the lessons its FN and its shoulders change.
+R36ULTRAX_LIT = {"move": ("dpad", "l3"), "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",),
+                 "lock": ("menu",), "select": ("select",), "bright": ("voldn", "volup", "menu")}
+R36ULTRAX_BACK = {"move": ("l1", "r1"), "select": ("l2", "r2")}
+
+
+def r36ultrax():
+    print("on the R36 Ultra X: its own handheld beside each lesson, each lesson's keys lit where the "
+          "drawing puts them, and no other, the shoulders from the back")
+    handheld_box("--device", "r36ultrax")
+    lit_keys("r36ultrax", {**R36H_LIT, **R36ULTRAX_LIT})
+    lit_keys("r36ultrax", R36ULTRAX_BACK, ms=BRICK_BACK_MS, front=False)
+    # Lit where the drawing puts them is not yet on the handheld's own side
+    for th in ("light", "dark"):
+        for step, side in (("vol", "l"), ("power", "r")):
+            img = shot("r36ultrax-side-%s-%s" % (step, th), "--theme", th, "--device", "r36ultrax",
+                       "--tour", step, "2000")
+            if img is None:
+                continue
+            left, right = count(img, ACCENT, down(COLUMN_L, img)), count(img, ACCENT, down(COLUMN_R, img))
+            ck((left > 5, right > 5) == (side == "l", side == "r"),
+               "r36ultrax %s %s: the lit key is on the %s of the handheld (lit pixels left %d, right %d)"
+               % (th, step, "left" if side == "l" else "right", left, right))
+
+
 # The BatleXP G350 (--device g350, src/device/g350_model.c), its own
 # handheld: upright, the d-pad left and A B X Y right under the glass, the
 # round M (its MENU) in the middle level with X, SELECT and START either side
@@ -822,7 +855,7 @@ def smartpros():
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
             "g350": g350, "r36splus": r36splus, "r36h": r36h, "rgb20s": rgb20s, "brickpro": brickpro, "smartpros": smartpros,
-            "r46h": r46h, "r36hpromax": r36hpromax, "rg35xxsp": rg35xxsp}
+            "r46h": r46h, "r36hpromax": r36hpromax, "r36ultrax": r36ultrax, "rg35xxsp": rg35xxsp}
 
 
 def has_model(dev):

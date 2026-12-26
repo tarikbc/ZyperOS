@@ -207,7 +207,9 @@ static const device_profile device_profile_r36s_720 = {
 };
 
 /* Another clone board's 1024x768, the R36 Ultra X's (zy_clone=ultrax, board
- * GRC802-MB V1.1-20260305): the R36S's 4:3 on a 4.5 in glass by its
+ * GRC802-MB V1.1-20260305), on a card whose boot.scr is from before it named
+ * that handheld (boot-prelude.cmd; System Update does not write boot.scr):
+ * the rest wear its own profile (r36ultrax_profile.c). The R36S's 4:3 on a 4.5 in glass by its
  * listings, 91.4 x 68.6 mm by the diagonal (its stock tree's 153 x 85 mm is
  * another panel's), so a canvas of 1344 x 1008. It scans as it is seen. FN is
  * MENU, as on the R36S: it has the key (its overlay has its line). Its

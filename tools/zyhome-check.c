@@ -44,6 +44,8 @@ static const struct { const char *id; int menu, start; in_button as; int home; }
 	{ "r46h", EVC_BTN_THUMBR, EVC_BTN_START, IN_R3, -1 },
 	/* The R36H Pro Max: the R36S's codes, its FN on the top edge */
 	{ "r36hpromax", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
+	/* The R36 Ultra X: the R36S's codes on its own board's pins */
+	{ "r36ultrax", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	/* The Powkiddy RGB20S: the R36S's FN, on a pill of its own */
 	{ "rgb20s", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	/* The Brick Pro: the Brick's MENU and START, and HOME, KEY_HOMEPAGE,
