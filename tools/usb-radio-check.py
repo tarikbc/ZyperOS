@@ -237,7 +237,12 @@ static void write_text(const char *path, const char *text) {
     FILE *f = fopen(path, "w");
     assert(f && fputs(text, f) >= 0 && !fclose(f));
 }
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc == 2) { /* a launcher's start: did it ask for a connect? */
+        assert(!setenv("USERDATA_PATH", ".", 1) && !setenv("ZYPEROS_USB_BT", "1", 1));
+        bt_usb_follow("");
+        return calls == atoi(argv[1]) ? 0 : 1;
+    }
     const char *a = "10:11:12:13:14:15", *b = "20:21:22:23:24:25";
     const char *sink = "bt_40_41_42_43_44_45";
     char path[512], mac[BT_MAC_MAX];
@@ -296,6 +301,19 @@ int main(void) {
                     '-DUSB_CONTROLLER="controller"', '-DBONDS="bonds"', "-fdata-sections",
                     "-Wl,--gc-sections", probe, "src/atomic.c", "src/i18n.c", "src/i18n_tables.c", "-o", exe], check=True)
     subprocess.run([exe], cwd=root, check=True)
+    # The launcher ends for a port and starts again: the same controller has
+    # not arrived twice. Plugged in again, it has.
+    adapter, peer = "10:11:12:13:14:15", "40:41:42:43:44:45"
+    (root / "bonds" / adapter / peer / "info").write_text("[General]\nTrusted=true\n[LinkKey]\n")
+    (root / ("bt-audio-" + adapter.replace(":", "_"))).write_text(peer)
+    for asked in ("1", "0", "0"):
+        if asked == "1":
+            (root / "controller.new").write_text(adapter)
+            (root / "controller.new").replace(root / "controller")
+        subprocess.run([exe, asked], cwd=root, check=True)
+    (root / "controller.new").write_text(adapter)
+    (root / "controller.new").replace(root / "controller")
+    subprocess.run([exe, "1"], cwd=root, check=True)
     print("ok: USB audio selection, one connect, adapter swap, disconnect, forget and trust")
 
 

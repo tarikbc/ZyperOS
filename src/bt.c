@@ -443,6 +443,22 @@ static bool audio_read(const char *path, char mac[BT_MAC_MAX])
 	return false;
 }
 
+/* Whether this arrival of the controller was followed before, by a launcher
+ * that has ended since (a port played): usb-bt writes the file anew at each */
+static bool arrival_known(void)
+{
+	struct stat st;
+	char now[64], was[64] = "";
+	FILE *f = fopen(USB_CONTROLLER ".seen", "r");
+
+	if (f) { if (!fgets(was, sizeof was, f)) was[0] = 0; fclose(f); }
+	if (stat(USB_CONTROLLER, &st) != 0) return false;
+	snprintf(now, sizeof now, "%llu %lld.%09ld", (unsigned long long)st.st_ino, (long long)st.st_mtim.tv_sec, st.st_mtim.tv_nsec);
+	if (!strcmp(now, was)) return true;
+	if ((f = fopen(USB_CONTROLLER ".seen", "w"))) { fputs(now, f); fclose(f); }
+	return false;
+}
+
 static void audio_clear(const char *mac)
 {
 	char adapter[BT_MAC_MAX], path[512], saved[BT_MAC_MAX];
@@ -471,6 +487,7 @@ void bt_usb_follow(const char *sink)
 {
 	static char adapter[BT_MAC_MAX], previous[BT_MAC_MAX];
 	static long child;
+	static bool begun;
 	char live[BT_MAC_MAX], mac[BT_MAC_MAX], path[512], dir[512], name[BT_NAME_MAX];
 	bool present = usb_controller(live);
 	bool arrived = present && strcasecmp(adapter, live) != 0;
@@ -493,7 +510,9 @@ void bt_usb_follow(const char *sink)
 	if (arrived) {
 		strcpy(adapter, live);
 		previous[0] = 0;
+		if (arrival_known() && !begun) arrived = false;
 	}
+	begun = true;
 	if (!*sink) {
 		previous[0] = 0;
 		if (!arrived || !audio_path(live, path, sizeof path) || !audio_read(path, mac)) return;
