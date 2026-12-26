@@ -345,17 +345,31 @@ static float words_w(ui_font_role role, const char *s)
 	return (float)ui_text_width(ui_font(role), s);
 }
 
-/* A lesson's title, line or note: centered under the stage, or as near as
- * keeps it the inset from the right edge. Only the Pixel 2's block, moved
- * right for the handheld, has a line that needs it (Music's is wider than
- * the stage); the Brick's are all centered. */
-static void lesson_words(SDL_Renderer *r, ui_font_role role, const char *s, float cy, ds_rgb c)
+/* The one center a lesson's title, line and notes share (a NULL is none):
+ * under the stage, or as near as keeps the widest of them WORDS_MARGIN from
+ * the right edge, so a long line takes the others with it. */
+static float words_cx(const char *title, const char *line, const char *note, const char *note2)
 {
-	float cx = 512.0f;
+	float w = title ? words_w(UI_F_TITLE, title) : 0.0f;
 
-	if (!s) return;
-	cx = fminf(cx, TOUR_CW - WORDS_MARGIN - g_ox - words_w(role, s) / 2.0f);
-	words(r, role, s, cx, cy, 0, c, 1.0f);
+	if (line) w = fmaxf(w, words_w(UI_F_META, line));
+	if (note) w = fmaxf(w, words_w(UI_F_META, note));
+	if (note2) w = fmaxf(w, words_w(UI_F_META, note2));
+	return fminf(512.0f, TOUR_CW - WORDS_MARGIN - g_ox - w / 2.0f);
+}
+
+/* A step's own at `now`. The note its reward brings counts from the start, so
+ * the words stand still as it comes; Settings' offer of another button, which
+ * most never see, takes them along as it fades in. */
+static float lesson_cx(const tour *t, uint32_t now)
+{
+	const tour_info *st = tour_step_info(t->step);
+	const float cx = words_cx(st->title, tour_line(t), st->note, st->note_done);
+
+	if (tour_other_up(t, now))
+		return lerpf(cx, fminf(cx, words_cx(NULL, NULL, tour_note(t, now), NULL)),
+		             tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE));
+	return fminf(cx, words_cx(NULL, NULL, tour_note(t, now), NULL));
 }
 
 /* ---- Zyper ------------------------------------------------------------------- */
@@ -1563,7 +1577,7 @@ static float bubble_room(const tour *t)
  * goes, in the bubble's own motion, so his answer never lies over it (in a
  * language whose answer is two lines or a long one, the note's row is the
  * bubble's) */
-static void lesson_note(SDL_Renderer *r, const tour *t, uint32_t now, const char *s, ds_rgb c)
+static void lesson_note(SDL_Renderer *r, const tour *t, uint32_t now, const char *s, float cx, ds_rgb c)
 {
 	const corner_say b = corner_say_now(t, now);
 	float yield = 0.0f;
@@ -1571,17 +1585,15 @@ static void lesson_note(SDL_Renderer *r, const tour *t, uint32_t now, const char
 	if (!s) return;
 	if (b.say && b.op > 0.0f) {
 		const float nw = words_w(UI_F_META, s), nh = (float)ui_font_line(UI_F_META);
-		const float ncx = fminf(512.0f, TOUR_CW - WORDS_MARGIN - g_ox - nw / 2.0f) + g_ox;
 		float top, bw, bh;
 
 		bubble_box(b.say, BUBBLE_X, b.cy, bubble_room(t), &top, &bw, &bh);
 		/* 8 units clear, the room a word keeps from a key's glyph (11.4) */
-		if (BUBBLE_X + bw + 8.0f > ncx - nw / 2.0f && top - 8.0f < NOTE_Y + g_oy + nh / 2.0f)
+		if (BUBBLE_X + bw + 8.0f > cx + g_ox - nw / 2.0f && top - 8.0f < NOTE_Y + g_oy + nh / 2.0f)
 			yield = b.op;
 	}
 	if (yield >= 1.0f) return;
-	words(r, UI_F_META, s, fminf(512.0f, TOUR_CW - WORDS_MARGIN - g_ox - words_w(UI_F_META, s) / 2.0f),
-	      NOTE_Y, 0, c, 1.0f - yield);
+	words(r, UI_F_META, s, cx, NOTE_Y, 0, c, 1.0f - yield);
 }
 
 static void step_corner(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
@@ -1651,15 +1663,17 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	/* The button and its words, fading in with the stage. */
 	g_op = fade_in;
 	glyph(r, t, t->step, 512, GLYPH_Y, now, tour_wrong_pulse(t, now));
-	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
-	lesson_words(r, UI_F_META, tour_line(t), LINE_Y, th->text_soft);
+	const float words_at = lesson_cx(t, now);
+
+	words(r, UI_F_TITLE, st->title, words_at, TITLE_Y, 0, th->text, 1.0f);
+	words(r, UI_F_META, tour_line(t), words_at, LINE_Y, 0, th->text_soft, 1.0f);
 	/* Settings' offer of another button comes in where a note is, in text:
 	 * it is the way on for a unit with no MENU key */
 	if (tour_other_up(t, now)) {
 		g_op = tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE);
-		lesson_note(r, t, now, tour_note(t, now), th->text);
+		lesson_note(r, t, now, tour_note(t, now), words_at, th->text);
 	} else {
-		lesson_note(r, t, now, tour_note(t, now), th->text_dim);
+		lesson_note(r, t, now, tour_note(t, now), words_at, th->text_dim);
 	}
 	g_op = 1.0f;
 	/* Zyper's corner, his bubble and "START: skip" stay where they are */
@@ -2144,9 +2158,11 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 		g_op = fade_in;
 	}
 
-	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
-	lesson_words(r, UI_F_META, st->line, LINE_Y, th->text_soft);
-	lesson_note(r, t, now, st->note, th->text_dim);
+	const float words_at = words_cx(st->title, st->line, st->note, st->note_done);
+
+	words(r, UI_F_TITLE, st->title, words_at, TITLE_Y, 0, th->text, 1.0f);
+	words(r, UI_F_META, st->line, words_at, LINE_Y, 0, th->text_soft, 1.0f);
+	lesson_note(r, t, now, st->note, words_at, th->text_dim);
 	step_corner(r, t, now, hk);
 }
 

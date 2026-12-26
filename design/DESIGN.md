@@ -2617,8 +2617,9 @@ of the player's own goes on from wherever the loop was.
   right 144 units, so every x above is 144 more; the progress, Zyper's
   corner, his bubble and "START: Skip" stay. A title, line or note wider than that
   leaves keeps two **inset**s, 48, from the right edge instead, about what the
-  handheld's body keeps from the left one, and so sits left of the stage's
-  middle, under the handheld. The longest line of the ten languages, 910
+  handheld's body keeps from the left one, and the lesson's other words move
+  left with it: title, line and note always have one center, the stage's
+  middle or left of it. The longest line of the ten languages, 910
   wide, is on one row in it. On a device with no drawing (the host's
   own, beside F1 and F2) nothing moves and there is no handheld.
   src/tourdevice.c draws it in code, no image files,

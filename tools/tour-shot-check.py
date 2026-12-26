@@ -171,6 +171,9 @@ def first_start():
 # The handheld beside each lesson, on the Pixel 2 (--fn-volume): DESIGN.md 11.10
 # and src/tourdevice.h. Its column is left of the moved stage; a lesson's key
 # is lit in **accent** on the side of the column it is on.
+# The rows of a lesson's title, line and note (TITLE_Y, LINE_Y and NOTE_Y of
+# src/tourdraw.c), between them no ink of another
+WORD_ROWS = ((500, 532), (566, 592), (612, 638))
 SHIFT = 144                     # TOURDEV_SHIFT
 COLUMN_L = (0, 60, 184, 540)    # the column's halves about the handheld's middle
 COLUMN_R = (184, 60, 360, 540)
@@ -286,6 +289,16 @@ def pixel2():
                        if zc.px(img, x, y) != ground)
             ck(near == 0, "%s %s: the lesson's words keep the inset from the right edge "
                "(%d pixels in it)" % (th, step, near))
+            # One center for the title and what is under it: a line that has
+            # to move left for the edge takes the others along
+            mids = []
+            for top, bottom in WORD_ROWS:
+                xs = [x for y in range(top, bottom, 2) for x in range(INSET, 1024 - INSET)
+                      if zc.px(img, x, y) != ground]
+                if xs:
+                    mids.append((min(xs) + max(xs)) / 2)
+            ck(len(mids) > 1 and max(mids) - min(mids) <= 6,
+               "%s %s: the lesson's words share one center (%s)" % (th, step, mids))
         # MENU's three dots read as three, lit (the Settings lesson) and at
         # rest (Power), in both themes: down the key's middle, the column
         # through its middle dot, from the key's top to its bottom there
