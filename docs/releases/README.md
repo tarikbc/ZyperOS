@@ -87,12 +87,18 @@ Thanks.
    in parts: the notes are written before the build, which tells the
    sizes), and the cores release
    (`https://github.com/tarikbc/ZyperOS/releases/tag/<CORES_TAG>`, the tag in
-   `mk/fetch-vendor.sh`) for the libretro cores' sources.
-   With them, bring the README up to the version: its "New in" section
-   becomes this release's few lines (the one before folded under it), and
-   `python3 tools/readme-art.py --version <version>` draws its banner and
-   Download button again with the new number (`res/readme/hero-*`,
-   `btn-download-*`). Merge them with the notes.
+   `mk/fetch-vendor.sh`) for the libretro cores' sources. Everyone
+   who wrote code, translated or tested for the release is named in it, and
+   on About's Thanks page too (`src/about_thanks.c`).
+   They are final before the build: the first 12 points under "What's new",
+   up to its first smaller heading, are signed into System Update's lists
+   (`tools/update-pack.py --notes`), so a word changed after the build is a
+   new build. A handheld shows those 12 before it updates, 8 lines of each
+   at most, with the words before the first colon as the point's lead. So
+   they are for a person who updates: what only a new card has goes under a
+   heading of its own after them.
+   The README waits for step 7: the project's page would name a version
+   that nobody can download yet.
    Then the developer docs' translations (`site/i18n/docs/`):
    `python3 mk/site_docs_i18n.py --todo` lists, for each language, the texts
    with no translation and the rows that no text uses any more. Translate
@@ -100,6 +106,13 @@ Thanks.
    `python3 mk/site_docs_i18n.py --prune`, and merge that. A text with no
    translation shows in English on its page, so this pass holds no release
    back.
+   And what PortMaster's ports ask of the system, as they are today:
+   `python3 tools/portlibs-census.py --write` reads PortMaster's own files
+   (some minutes the first time) and writes
+   `plastron/buildroot/board/zyperos/ports-asked.txt`. A library that is new
+   there has a `?`, and `make check-portlibs` fails until somebody has
+   decided about it: add it to `ports-libs.txt` beside it, or say in its
+   place why not. Merge that before the build.
 3. On the Mac, in the main checkout on main, with plastron's checkout on its
    main: `make release` builds each listed device's image from this commit
    with plastron's release build (clean, so it takes a while, holding
@@ -144,6 +157,20 @@ Thanks.
    `~/.config/zyperos/discord-bot.token`): the first paragraph, What's new,
    Updating and Good to know, with the release's link for the rest. If the
    wait was stopped, `tools/discord-release.py v<version>` posts them.
+7. Once the release is public, merge the pull request that waits for it, made
+   and checked before the tag: the site's pages and `site/release.json`, and
+   the README. The README's "New in" section becomes this release's few lines
+   (the one before folded under it), and `python3 tools/readme-art.py
+   --version <version>` draws its banner and Download button again with the
+   new number (`res/readme/hero-*`, `btn-download-*`).
+
+The tag's push in step 4 is the point of no return. The workflow then
+publishes the release with no more question: Stable's System Update and every
+installer offer it, #releases gets the notes, and the Board tells the people
+who follow what it finished. `tools/release.sh` refuses a version whose
+release is there, so a repair is the next version. A workflow that fails
+after the tag leaves the draft waiting, which nobody is offered: run its
+failed jobs again, with no new tag.
 
 ## Test kits
 
@@ -183,6 +210,9 @@ Update, zyperos.com and a release's installer pass it by. System Update's
 carries System Update's packs and signed lists as a release does: a
 candidate without them is passed by, as every one put up by hand before
 `--rc` was (images, sources and `SHA256SUMS` only).
+
+Before a version's first candidate, look at the ports' libraries as step 2
+of "Making one" says: what is missing then can still go into the image.
 
 1. On a branch of its own off main: `tools/set-version.sh 1.1.1-rc.8`, and
    its notes in `docs/releases/v1.1.1-rc.8.md`, committed on that branch
@@ -241,12 +271,15 @@ pad cards on it, which read as rc.7 filed under rc.1.)
   release, then the notes file's `## What changed` (a list), `## What to
   test` and `## How to write it`, which says ZyperOS Installer and Image file
   (for an R36S, also to pick its board on the installer's page), and last the
-  commit, its branch and the image's checksum.
+  commit, its branch and the image's checksum. A card made by replacing the
+  change's files in a release's image, not built from the commit, says that
+  release and the change's last commit instead of "Built from": the commit's
+  branch can hold other work that is not on the card.
 
 `tools/test-card.sh` does all of it in one step:
 
 ```
-tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version V] IMAGE DEVICE NOTES
+tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version V] [--on-release TAG] IMAGE DEVICE NOTES
 ```
 
 for example, in the worktree the card was built in:
@@ -264,7 +297,8 @@ with `gh release create --prerelease --latest=false`, reads the files' sizes
 back from GitHub and prints the release's address. `--dry-run` does the
 checks and prints what it would do, changing nothing; `--version` names the
 version of an image whose name doesn't say it, and the image goes up under
-its release name. `make check-test-card` runs it against a git remote in a
+its release name; `--on-release v1.1.2` says the image is that published
+release's with only the change's files replaced. `make check-test-card` runs it against a git remote in a
 temporary folder and a stand-in `gh`.
 
 No installer and no System Update offers a card. System Update and

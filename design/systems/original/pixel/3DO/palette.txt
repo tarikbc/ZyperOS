@@ -1,0 +1,31 @@
+a #080809
+b #090c19
+c #14141a
+d #1e2029
+e #252b39
+f #2e2e38
+g #33333d
+h #383942
+i #313d53
+j #3d3f4c
+k #364f36
+l #4d4c54
+m #595a65
+n #6b6b74
+o #75747c
+p #87848a
+q #949296
+r #9a9289
+s #a4a0a3
+t #b2a69c
+A #92e61c
+B #8de414
+C #92e525
+D #97e825
+E #8dea1a
+F #93e81a
+1 #e4e7ee  disc, lit
+2 #bfc6d4  disc
+3 #949cb0  disc, shade
+I #e2ff8a  access light, bright
+J #847e76  a key that is down

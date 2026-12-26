@@ -1,0 +1,13 @@
+{
+ "key": "FOLDER",
+ "name": "Folder \u00b7 large",
+ "description": "Large folder with space for the game count",
+ "kind": "utility",
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1000
+  ]
+ ]
+}

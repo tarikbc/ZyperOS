@@ -309,5 +309,10 @@ of it (dtc -@ -I dts -O dtb):
   board-r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on
                GPIO0_A0 (its stock joypad's rumble line), and its battery's
                capacity and curve, 3140 mAh, as its stock tree has them
+  board-r45hv22  the R36H Pro Max on board HL-R45H-V22: the RK817's LDO9 as
+               vcc_cam, 3.3 V, always on, for its Wi-Fi chip, FN on GPIO0_B5,
+               its motor's line GPIO2_C5, its backlight's PWM at 40 us and
+               its CPU's 1.416 GHz step off, each found on a unit of it
+               (docs/devices/r36s.md, "The R36H Pro Max")
 
 plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.

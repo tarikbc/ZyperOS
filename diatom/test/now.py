@@ -10,7 +10,10 @@ speed against the clock from two of its writings.
   - with <file>.ask there, written again every quarter of a second: seq up,
     frames and run_us moving, and the stub's speed against the clock near 1
   - the ask gone, written no more
-  - the game stopped, the file gone
+  - beside it <file>.turns, Diatom's pid and the turns of its loop, one more
+    each turn whether anybody asks or not: the launcher's look at a game that
+    stopped (ZyperOS's src/gamestall.h)
+  - the game stopped, both files gone
 
 On Diatom's test clock (port/desktop.c, DIATOM_TEST_CLOCK), and judged by
 the times the file itself gives (t_us): a write a quarter of a second after
@@ -24,7 +27,7 @@ check-resident does. SDL's dummy drivers: no window, no sound.
 
     python3 test/now.py
 """
-import os, shutil, socket, subprocess, sys, tempfile, time
+import os, shutil, socket, struct, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = f"{ROOT}/build/desktop/diatom"
@@ -49,6 +52,14 @@ def read_now():
         with open(NOW) as f:
             return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
     except OSError:
+        return None
+
+def turns():
+    """Diatom's pid and its loop's turns, as the launcher reads them"""
+    try:
+        with open(NOW + ".turns", "rb") as f:
+            return struct.unpack("=II", f.read(8))
+    except (OSError, struct.error):
         return None
 
 def soon(pred):
@@ -103,7 +114,7 @@ def send(m):
 
 try:
     drain(30.0, "READY")
-    check("no file while no game is loaded", read_now() is None, read_now())
+    check("no file while no game is loaded", read_now() is None and turns() is None, (read_now(), turns()))
     send(f"RUN\tcore={STUB}\trom={ROM}")
     check("the game runs", drain(30.0, "RUNNING"), "no RUNNING")
     soon(lambda: read_now() is not None)
@@ -112,10 +123,16 @@ try:
           a.get("pid") == str(p.pid) and a.get("core") == STUB and a.get("rom") == ROM, a)
     check("once, with its counters 0",
           a.get("seq") == "1" and a.get("frames") == "0" and a.get("run_us") == "0", a)
-    f0 = frames()
+    f0, t0 = frames(), turns()
     soon(lambda: frames() >= f0 + 60)       # a second of Diatom's clock
     check("and not again while nobody asks, a second on", frames() >= f0 + 60 and
           (read_now() or {}).get("seq") == "1", read_now())
+    f1, t1 = frames(), turns()
+    # At 1x a turn is a frame; the two are read a moment apart, so a few
+    # frames either way
+    check("its loop's turns beside it, one a frame, though nobody asks",
+          t0 and t1 and t0[0] == t1[0] == p.pid and abs((t1[1] - t0[1]) - (f1 - f0)) <= 10 and t1[1] > t0[1],
+          (t0, t1, f1 - f0))
 
     # Until it has been written again, and then four times more, a second of
     # Diatom's clock: the waits are this script's, the times Diatom's own
@@ -160,6 +177,7 @@ try:
     # Removed just after EXIT is said (main.c, run_session)
     check("and the file is gone", soon(lambda: read_now() is None) and not os.path.exists(NOW + ".tmp"),
           read_now())
+    check("...and its turns with it", soon(lambda: not os.path.exists(NOW + ".turns")), turns())
 finally:
     send("QUIT")
     try: p.wait(30)

@@ -67,6 +67,7 @@
  "What the launcher loads as it is: the strings, the menu music, the pages of File Transfer, the update keys.": "Was der Launcher so lädt, wie es ist: die Texte, die Menümusik, die Seiten der Dateiübertragung, die Update-Schlüssel.",
  "The build's own scripts. They are not on a handheld.": "Die eigenen Skripte des Builds. Sie sind nicht auf einem Handheld.",
  "The checks, the release tools, and helpers for work with a handheld.": "Die Checks, die Release-Werkzeuge und Hilfsprogramme für die Arbeit mit einem Handheld.",
+ "The program behind Private Network, in Rust. It has its own license, the GPL 3.0 alone, and the system image builds it.": "Das Programm hinter Privates Netz, in Rust. Es hat eine eigene Lizenz, allein die GPL 3.0, und das Systemimage baut es.",
  "ZyperOS Installer for a computer, which writes a card. Rust and Tauri.": "ZyperOS Installer für einen Computer, der eine Karte beschreibt. Rust und Tauri.",
  "ZyperOS Installer for an Android phone or handheld.": "ZyperOS Installer für ein Android-Smartphone oder einen Android-Handheld.",
  "The Simulator: a handheld on a Mac's screen, with ZyperOS in a virtual machine.": "Der Simulator: ein Handheld auf dem Bildschirm eines Mac, mit ZyperOS in einer virtuellen Maschine.",

@@ -349,24 +349,33 @@ class Tab:
                                                             {'name': 'prefers-reduced-motion', 'value': 'reduce'}])
 
     def js(self, expr):
-        r = self.dt.call('Runtime.evaluate', expression=expr, returnByValue=True, awaitPromise=True)
-        if 'exceptionDetails' in r:
-            raise RuntimeError(f'{expr[:60]}...: {r["exceptionDetails"]}')
-        return r.get('result', {}).get('value')
+        return self.dt.js(expr)
 
     def until(self, expr, seconds=30):
-        """expr again until it holds, at most `seconds`: it returns as soon
-        as it holds, so the ceiling is only how long a loaded machine may
-        take (2026-11-24: 3 s to 15 s waits were guesses under make check's
-        parallel run)"""
-        return wait_for(lambda: self.js(expr), seconds, 0.1)
+        return self.dt.until(expr, seconds)
 
     def open(self, url, before=None):
         """The page at url, `before` run ahead of every script of it"""
         if before:
             self.dt.call('Page.addScriptToEvaluateOnNewDocument', source=before)
-        self.dt.call('Page.navigate', url=url)
-        return self.until("document.readyState === 'complete' && typeof window.p2 === 'object'")
+        went = self.dt.call('Page.navigate', url=url)
+        up = self.until("document.readyState === 'complete' && typeof window.p2 === 'object'")
+        if not up:
+            self.not_up(url, went)
+        return up
+
+    def not_up(self, url, went):
+        """What a page that never came up can tell: whether the browser could
+        go there at all, how far the page is, each file it asked for with its
+        answer, and the last words of p2d and of Chrome"""
+        print(f'  {url} did not come up. The browser went there: {went.get("errorText") or "yes"}')
+        print('  the page: ' + json.dumps(self.js("""({ url: location.href, ready: document.readyState,
+            p2: typeof window.p2, says: document.body ? document.body.innerText.slice(0, 200) : null,
+            files: performance.getEntriesByType('resource').map((e) =>
+                [e.name.split('/').pop(), e.responseStatus, Math.round(e.startTime), Math.round(e.duration)]) })""")))
+        for f in sorted(self.browser.profile.parent.glob('*p2d.log')) + [self.browser.err]:
+            print(f'  {f.name}: {f.read_text(errors="replace")[-500:]!r}')
+        sys.stdout.flush()
 
     def state(self):
         return self.js("(document.getElementById('state') || {}).textContent || ''")

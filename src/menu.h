@@ -174,11 +174,18 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
 #define MENU_HR_MARK ((const char *)3)
 #define MENU_HR      ((menu_row){ NULL, MENU_HR_MARK, false })
 
+/* The air of a rule with no rule in it: inside a body, over a heading that
+ * belongs to the lines under it (About's testers, a handheld at a time) */
+#define MENU_GAP_MARK ((const char *)4)
+#define MENU_GAP      ((menu_row){ NULL, MENU_GAP_MARK, false })
+
 /* A value that is one of the marks above, not text: never a key's name or
  * a word to draw (ds_page_foot) */
 #define MENU_IS_MARK(v) ((v) == MENU_NOTE_MARK || (v) == MENU_BODY_MARK || \
-                         (v) == MENU_HR_MARK)
-#define ROW_IS_HR(r) ((r).label == NULL && (r).value == MENU_HR_MARK)
+                         (v) == MENU_HR_MARK || (v) == MENU_GAP_MARK)
+#define ROW_IS_GAP(r) ((r).label == NULL && (r).value == MENU_GAP_MARK)
+/* A row inside a body that is no text: a rule, or the gap */
+#define ROW_IS_HR(r) (((r).label == NULL && (r).value == MENU_HR_MARK) || ROW_IS_GAP(r))
 
 /* Move to the next live row in `dir` (+1 or -1), or stay put if none is.
  *
@@ -189,6 +196,21 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
  * found" under a rule is exactly that), and the walk stops at the ends of the
  * list. Pure, so tools/menu-check.c holds it to both. */
 int menu_step_sel(const menu_row *rows, int n, int sel, int dir);
+
+/* The cursor's place in a list just built, by which row it was on: `held`,
+ * that row's id (menu_style's ids, one a row), or -1 for a list not seen yet.
+ * A row that came or went above it moves the cursor with its row, so A acts
+ * on the row the player chose. `sel` as it was where the row is gone, or the
+ * list has no ids. */
+int menu_sel_held(const unsigned char *ids, int n, int sel, int held);
+
+/* Ids for a list that is read again whole, a Wi-Fi scan's or Bluetooth's:
+ * `ids` for its `n` rows, each keeping the one it had in the list before
+ * (`was`, `nwas` rows) where `same(ctx, i, j)` says row i is the old row j,
+ * and one no row has where it is new. 1 to 255, none twice; 0 is left for
+ * a row of the screen's own. Pure. */
+void menu_ids_keep(unsigned char *ids, int n, const unsigned char *was, int nwas,
+                   bool (*same)(const void *ctx, int i, int j), const void *ctx);
 
 /* The same step, going round: Down on the last live row goes to the first,
  * Up on the first to the last. What a fresh PRESS does (DESIGN.md 11.3, my

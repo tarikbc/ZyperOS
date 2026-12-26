@@ -23,9 +23,10 @@ export const ANSWERS = {
     url: R + "install-in-three-steps",
     text:
       "1. **Download ZyperOS Installer** for macOS, Windows or Linux from https://github.com/tarikbc/ZyperOS/releases/latest\n" +
-      "2. **Write the card.** Put the microSD card in the computer. The installer asks one thing at a time: your handheld (the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro or the R36S, and the R36S's board), then the card, then **Erase and install**. It erases the card.\n" +
-      "3. **Play.** Put the card in the handheld and turn it on (on the R36S, in the slot marked **TF1-OS**). The first start sets the card up in about a minute, then shows you each button.\n\n" +
-      "Use a spare card if you want to keep the stock one as it is. The Brick and the Smart Pro need the installer: it adds the closed files their graphics and Wi-Fi need. On the R36S, the board's name is under its back cover; clone boards aren't supported yet.",
+      "2. **Write the card.** Put the microSD card in the computer. The installer asks one thing at a time: your handheld, the card, then **Erase and install**, then the board (R36S family) or the screen panel (BatleXP G350, Anbernic RG35XX SP). It deletes everything on the card, so use a spare one or copy your games and saves first.\n" +
+      "3. **Play.** Put the card in the handheld and turn it on. With two card slots, it goes in **TF1-OS** or **TF1/INT**. The first start sets the card up in about a minute, then shows you each button. Add your games after that.\n\n" +
+      "The TrimUI handhelds need the installer: it adds the closed files their graphics need. On the R36S, the board's name is printed under its back cover, and clone boards have a list of their own, **Clone boards**. If the screen stays black, pick another board or panel and install again.\n\n" +
+      "Each handheld has its own page, with its steps: https://zyperos.com/handhelds/",
   },
   bios: {
     title: "BIOS files",
@@ -45,9 +46,9 @@ export const ANSWERS = {
     title: "Wi-Fi on your handheld",
     url: R + "the-handhelds",
     text:
-      "**TrimUI Brick and Smart Pro:** Wi-Fi is built in. Join a network in **MENU > Wi-Fi**.\n\n" +
-      "**GKD Pixel 2 and R36S:** no Wi-Fi of their own. A **USB Wi-Fi adapter** gives them Wi-Fi while it's plugged in, and with it box art, RetroAchievements, System Update and Wi-Fi File Transfer. It needs a Realtek chip ZyperOS has a driver for, like the **TP-Link TL-WN725N**.\n" +
-      "• **Pixel 2:** the adapter goes in its USB-C port, on a USB-C adapter. When the shelf asks **What did you plug in?**, choose **USB Accessory**, or set **MENU > USB Accessories** to **Automatic**.\n" +
+      "**Built in:** the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, the Anbernic RG35XX SP, the R36S Plus, the R36XX and the R36 Ultra. Join a network in **MENU > Connections > Wi-Fi**. A few other R36S boards, such as the V22, have a Wi-Fi chip too.\n\n" +
+      "**With a USB Wi-Fi adapter:** the GKD Pixel 2, the BatleXP G350, the Powkiddy RGB20S, the R36H and most R36S boards. It gives them box art, RetroAchievements, System Update and Wi-Fi File Transfer. Most Realtek, MediaTek, Ralink and Atheros adapters work, like the **TP-Link TL-WN725N**; the guide lists the chips.\n" +
+      "• **Pixel 2:** the adapter goes in its USB-C port, on a USB-C adapter. When the shelf asks **What did you plug in?**, choose **USB Accessory**, or set **MENU > Connections > USB Accessories** to **Automatic**.\n" +
       "• **R36S:** the adapter goes in its OTG port, on a USB-C to USB-A adapter.\n\n" +
       "No adapter? **USB File Transfer** moves games over the USB cable instead, and no network around? Wi-Fi File Transfer makes the handheld its own hotspot, if its Wi-Fi can make one.",
   },
@@ -55,8 +56,8 @@ export const ANSWERS = {
     title: "Adding games",
     url: G + "adding-games-over-wi-fi",
     text:
-      "**Over Wi-Fi:** join a network in **MENU > Wi-Fi**, open **MENU > Wi-Fi File Transfer**, then open `http://zyperos.local` (or the address it shows) in a browser and type the PIN.\n" +
-      "**Over the USB cable:** plug the handheld into a Mac, Linux or Windows 11 computer, choose **File Transfer** when it asks, then open the address it shows in a browser and type the PIN. On the R36S, open **MENU > USB File Transfer** first, then plug the cable in. `http://zyperos.local` works too, but Windows may not open it over the cable: use the address there.\n\n" +
+      "**Over Wi-Fi:** join a network in **MENU > Connections > Wi-Fi**, open **Wi-Fi File Transfer** there, then open `http://zyperos.local` (or the address it shows) in a browser and type the PIN.\n" +
+      "**Over the USB cable:** plug the handheld into a Mac, Linux or Windows 11 computer, choose **File Transfer** when it asks, then open the address it shows in a browser and type the PIN. On the R36S, open **MENU > Connections > USB File Transfer** first, then plug the cable in. `http://zyperos.local` works too, but Windows may not open it over the cable: use the address there.\n\n" +
       "Drag games into their console's folder, albums into `Music`, books into `Audiobooks` and films into `Videos`. They're on the shelf when you leave the screen. A card with no games shows both ways on its home.\n\n" +
       "**Your computer didn't connect?** Unplug the cable and plug it back in: it can take a few tries. A USB-A to USB-C cable, with USB-A at the computer, connects every time.\n\n" +
       "**Card in a card reader on Windows?** ZYPEROS is the large exFAT drive. If Windows asks to format a drive, choose **Cancel**: that's ZyperOS's system. No drive letter? Disk Management, right-click ZYPEROS, **Change Drive Letter and Paths**, **Add**.\n\n" +
@@ -77,6 +78,20 @@ export const ANSWERS = {
       "**MENU > System Update** gets new versions over Wi-Fi. **A** downloads, checks and installs it, and **Restart Now** starts it. It needs 25% battery or the charger.\n\n" +
       "No Wi-Fi? **Update ZyperOS** on the File Transfer page installs it over the USB cable.\n\n" +
       "A new version starts on trial, and goes back to the one before by itself if it doesn't start. **Y** rolls back one version by hand.",
+  },
+  logs: {
+    title: "Sending your logs",
+    url: G + "sending-the-logs",
+    text:
+      "**A new bug, with Wi-Fi on:** open **MENU > About > Report a Bug** and scan the code with your phone. Your logs go with the report.\n\n" +
+      "**A bug that is on the Board already:** open **Wi-Fi File Transfer** in **MENU > Connections** (or **USB File Transfer** with the cable in), open its address in a browser and click **Download logs**. Add that file on the bug's page, under **Logs**.\n\n" +
+      "**No Wi-Fi, or a black screen?** Turn the handheld off and put its card in a computer. Make a .zip of the `logs` folder and add it on the bug's page. It is in `.userdata`, a hidden folder (on a Mac, Cmd+Shift+. shows it), under your handheld's name:\n" +
+      "• `pixel2`: GKD Pixel 2\n" +
+      "• `brick`: TrimUI Brick and Brick Pro\n" +
+      "• `smartpro`: Smart Pro · `smartpros`: Smart Pro S\n" +
+      "• `r36s`: the R36S family and the RGB20S\n" +
+      "• `g350`: BatleXP G350 · `rg35xxsp`: Anbernic RG35XX SP\n\n" +
+      "Please add logs on the Board, not in a chat here: https://zyperos.com/board",
   },
   controls: {
     title: "Getting around",

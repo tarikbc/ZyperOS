@@ -36,7 +36,7 @@ MAIN_SRC := src/main.c src/about_screen.c src/aout_route.c src/bgm_screen.c src/
             src/lights_screen.c src/media_screen.c src/menu_panel.c src/menu_runner.c src/menukeys_screen.c \
             src/mp4_screen.c src/music_screen.c src/musicdl.c src/mp4idx.c src/mp4thumb.c src/nowplaying_looks.c src/nowplaying_screen.c src/place.c src/player2_screen.c src/link_screen.c \
             src/portload.c src/loadstate.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c \
-            src/report_screen.c src/reportsend.c src/saver_screen.c src/testbuild_screen.c \
+            src/report_screen.c src/reportsend.c src/reportcard.c src/saver_screen.c src/testbuild_screen.c \
             src/scraper_screen.c src/search_page.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
             src/shelfbuild.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c \
             src/storage_screen.c src/mesh_screen.c src/sync_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \
@@ -83,7 +83,7 @@ creds: $(CREDS)
 
 # tools/i18n.py writes the string tables whenever res/strings or the script
 # is newer, so a tree fresh from git builds (Makefile, I18N_SRC)
-$(I18N_TABLES): $(wildcard res/strings/*.txt) tools/i18n.py
+$(I18N_TABLES): res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 	@python3 tools/i18n.py
 
 # Written every build and moved into place only when it changed, so the

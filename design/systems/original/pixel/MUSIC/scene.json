@@ -1,0 +1,13 @@
+{
+ "key": "MUSIC",
+ "name": "Music",
+ "description": "Vinyl record with album sleeve",
+ "kind": "card-folder",
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1000
+  ]
+ ]
+}

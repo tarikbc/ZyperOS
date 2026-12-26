@@ -287,7 +287,7 @@ def localize(page, L, words, path, script_words, own=True):
         out = out.replace(f'"url": "{site_root}{path}"', f'"url": "{site_root}{address(L, path)}"', 1)
         out = out.replace('"inLanguage": "en"', f'"inLanguage": "{L["hreflang"]}"', 1)
     if (ROOT / 'site' / 'og' / L['dir'] / 'home.jpg').is_file():
-        out = out.replace(f'{site_root}/og/en/home.jpg', f'{site_root}/og/{L["dir"]}/home.jpg')
+        out = out.replace(f'{site_root}/og/en/', f'{site_root}/og/{L["dir"]}/')
     if not own:
         now, help_ = (words.get(w) or w for w in ENGLISH_NOW)
         note = f'<span class="in-english">{html.escape(now)} <a href="{TRANSLATE}">{html.escape(help_)}</a></span>'
@@ -385,10 +385,12 @@ def build(out, pages, index_for):
 def marks(text):
     """What a translation must keep of its English text: each code and key as
     it is, each tag whole (so each link's address and each picture), each
-    place for a value"""
+    place for a value, and each line a reader copies into a pull request,
+    which the check on it reads in English"""
     return sorted(re.findall(r'<code\b[^>]*>(.*?)</code>', text, flags=re.S)
                   + ['kbd:' + k for k in re.findall(r'<kbd\b[^>]*>(.*?)</kbd>', text, flags=re.S)]
                   + ['tag:' + t for t in re.findall(r'<[a-zA-Z][^<>]*>', text)]
+                  + re.findall(r'(?:Fixes|Part of) zyperos\.com/board/\d+', text)
                   + re.findall(r'\{[a-z_]+\}', text))
 
 

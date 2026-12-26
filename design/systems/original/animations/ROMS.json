@@ -10,6 +10,8 @@
   "kind": "card-folder",
   "static": true,
   "expected_poses": 1,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
     0,
     0,
@@ -22,26 +24,26 @@
       "ms": 1000
     }
   ],
-  "still_time_ms": 900,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 262144,
   "inputs": [
-    "source/ROMS-game.png"
+    "pixel/ROMS/palette.txt",
+    "pixel/ROMS/case.txt",
+    "pixel/ROMS/scene.json"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/card-folders.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/ROMS-game.png": "2b68ef853740c1db8b19d21ba00d9abb30fc320479072e1944520ea22634e7d2"
+    "pixel/ROMS/palette.txt": "656e960a8ccfff5a7ca9b9896879728b2926bf1c9b04bcb2e1051c73347190d4",
+    "pixel/ROMS/case.txt": "d9546f205614490d11ce5d466043b8f93a2c7a76bd93b64dc38cd8684a5a95e3",
+    "pixel/ROMS/scene.json": "e88f13d4a74e8bc7f55cb29f3cd7e316197b892f4062e54922bc273ffffd47a2"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/card-folders.js": "2d88a4acd99659a1889af79b4080a40a3615792bd23c1ab43d67198152aab498"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "ROMS.png",
   "still": "ROMS-still.png",
-  "atlas_sha256": "ef77a7e2637f14de1c7c0226f50803cdb928e6cf1c05f6402edea22f4340e1e8",
-  "still_sha256": "7003063f17663a7880ab21e8f0afbbc44254304714ee83c8b81fbae4e9ece29f"
+  "atlas_sha256": "224d45ed21c5e2dc9d8aafe71f6bb731633a16c166f14f1b1f3c2f33408c5c3d",
+  "still_sha256": "224d45ed21c5e2dc9d8aafe71f6bb731633a16c166f14f1b1f3c2f33408c5c3d"
 }

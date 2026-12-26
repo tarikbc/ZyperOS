@@ -171,7 +171,8 @@
     ],
     "handhelds": [
       "r36h",
-      "r46h"
+      "r46h",
+      "r36hpromax"
     ],
     "board_parts": [
       "rgb20s",
@@ -326,7 +327,7 @@
         "panel": "r45hv22",
         "clone": null,
         "tested": false,
-        "handheld": "r46h",
+        "handheld": "r36hpromax",
         "parts": "r45hv22",
         "light": null
       },

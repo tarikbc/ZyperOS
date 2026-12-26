@@ -425,14 +425,15 @@ export async function addLog(req, env, ctx, id) {
 // Where each handheld keeps its logs on the card
 // Each handheld's folder on the card (.userdata/<it>/logs), for the item
 // page's steps and ZyperBot's asks
-export const LOG_DIR = { "GKD Pixel 2": "pixel2", "TrimUI Brick": "brick", "TrimUI Smart Pro": "smartpro", "R36S": "r36s" };
+// (config/device/*.mk's ZYDEV_ID; the Brick Pro runs the Brick's image, the RGB20S the R36S's)
+export const LOG_DIR = { "GKD Pixel 2": "pixel2", "TrimUI Brick": "brick", "TrimUI Brick Pro": "brick", "TrimUI Smart Pro": "smartpro",
+  "TrimUI Smart Pro S": "smartpros", "R36S": "r36s", "Powkiddy RGB20S": "r36s", "BatleXP G350": "g350", "Anbernic RG35XX SP": "rg35xxsp" };
 const HOW = hh => html`<details class="how"><summary>${tr("How to get your logs")}</summary><ol>
 <li>${tr("On the handheld, open {path} (or {usb} with the cable in).", { path: html`<b>MENU &gt; ${fw("sysmenu.xfer_wifi")}</b>`, usb: html`<b>${fw("sysmenu.xfer_cable")}</b>` })}</li>
 <li>${tr("Open the address it shows in a browser on your computer or phone.")}</li>
 <li>${tr("Click {dl} (behind {more} on a phone). You get one {file} file. Names of networks, headsets and accounts are hidden in it.", { dl: html`<b>${fw("web.help.download")}</b>`, more: html`<b>⋯</b>`, file: html`<code>.tar.gz</code>` })}</li>
 <li>${tr("Add that file here.")}</li></ol>
-<p class="small"><b>${tr("No Wi-Fi?")}</b> ${tr("{report} saves the logs on the card as {file}, in its top folder. Add that file here.", { report: html`<b>MENU &gt; ${fw("sysmenu.about")} &gt; ${fw("report.row")}</b>`, file: html`<code>zyperos-logs.tar.gz</code>` })}</p>
-<p class="small"><b>${tr("Screen black?")}</b> ${tr("Turn the handheld off and put its card in a computer. Make a .zip of the folder {folder} and add it here.", { folder: LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : tr("{logs} in the card's {userdata} folder", { logs: html`<code>logs</code>`, userdata: html`<code>.userdata</code>` }) })}</p>
+<p class="small"><b>${tr("No Wi-Fi?")}</b> <b>${tr("Screen black?")}</b> ${tr("Turn the handheld off and put its card in a computer. Make a .zip of the folder {folder} and add it here.", { folder: LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : tr("{logs} in the card's {userdata} folder", { logs: html`<code>logs</code>`, userdata: html`<code>.userdata</code>` }) })}</p>
 <p class="small">${tr("If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.", { menu: html`<b>MENU &gt; ${fw("sysmenu.about")} &gt; ${fw("lastboot.row")}</b>`, file: html`<code>zyperos-setup.txt</code>` })}</p>
 <p class="small"><b>${tr("A developer asked for your handheld's device tree?")}</b> ${tr("Add the {file} file from the boot drive of the card it came with, as it is, or in a .zip with your logs.", { file: html`<code>.dtb</code>` })}</p></details>`;
 

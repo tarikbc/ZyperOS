@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > Storage's numbers: src/storage.h says what and why. */
 #include "storage.h"
+#include "card2io.h"
 #include "dscache.h"
 
 #include "atomic.h"
@@ -103,8 +104,8 @@ size_t st_media_suffix(const char *name, bool *video)
 {
 	/* The longest first: ".png.part" before ".part" would never be asked,
 	 * but ".mp4.snap" must not read as ".snap" */
-	static const char *const SUF[] = { ".png.part", ".mp4.part", ".mp4.snap", ".png.sgdb",
-	                                   ".png.tmp", ".png", ".mp4" };
+	static const char *const SUF[] = { ".png.part", ".mp4.part", ".mp4.snap", ".png.sgdb.part", ".png.sgdb",
+	                                   ".png.new.part", ".png.new", ".png.tmp", ".png", ".mp4" };
 	size_t n = strlen(name), i;
 
 	for (i = 0; i < sizeof SUF / sizeof SUF[0]; i++)
@@ -697,7 +698,7 @@ static unsigned long long unused_in(const char *dir, const char **names, int nn,
 		if (has_name(names, nn, stem)) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
 		if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-		if (del && unlink(p) != 0) continue;
+		if (del && card2io_unlink(p) != 0) continue;
 		sum += alloc_of(&st);
 		if (video) (*snaps)++;
 		else (*covers)++;
@@ -891,7 +892,7 @@ static void size_game(st_store *w, const st_paths *p, const st_game_in *g, const
 	if (snprintf(media, sizeof media, "%s/.media", romdir) >= (int)sizeof media) return;
 	/* No Cheats/ root: a game's cheat files are a few KB, not a size the
 	 * page has a part of its bar for (src/cheats.h) */
-	card = (gd_card){ p->roms, saves, states, NULL, false };
+	card = (gd_card){ p->roms, saves, states, NULL, false, false };
 	gg = (gd_game){ g->folder, g->tag, g->core, g->exts, g->file, g->name, g->dir };
 	if (!gd_plan_make(&card, &gg, others, no, plan) &&
 	    plan->why != GD_RUNTIME && plan->why != GD_PORT_UNKNOWN) {
@@ -1868,12 +1869,30 @@ static void walk_done(st_store *w)
 	pthread_mutex_unlock(&g_mu);
 }
 
+#ifdef ZYPEROS_DESK
+/* A card's walk held at its beginning while the file that `env` names is
+ * there, or until it is stopped, so a check acts before the walk's end at no
+ * chance of it ending first: the second card pulled out while it is read
+ * (ZYPEROS_STORAGE_HOLD, tools/storage-walk-check.py), the system card's
+ * page with no rows yet (ZYPEROS_STORAGE_HOLD_SYSTEM,
+ * tools/listhold-games-check.py) */
+static void walk_held(const st_store *w, const char *env)
+{
+	const char *hold = getenv(env);
+
+	while (hold && *hold && !w->cancel && !access(hold, F_OK)) usleep(5000);
+}
+#endif
+
 static void *worker(void *arg)
 {
 	job *jb = arg;
 	st_store *w = jb->w;
 
 	walk_behind();
+#ifdef ZYPEROS_DESK
+	walk_held(w, "ZYPEROS_STORAGE_HOLD_SYSTEM");
+#endif
 	refresh(w, &jb->v, jb->use_cache);
 	job_free(jb);
 	walk_done(w);
@@ -2069,7 +2088,7 @@ static bool copy_plan(const char *root, const card2_shelf *sh, const systems_cfg
 {
 	const game_entry *e = &sh->both.items[bi];
 	const system_cfg *sc = cfg_of(cfg, sh->tag);
-	gd_card card = { root, saves, states, NULL, false };
+	gd_card card = { root, saves, states, NULL, false, false };
 	gd_game g = { sh->folder, sh->tag, sc ? sc->core : "", sh->exts, e->file, e->name, e->dir };
 	char mine[PATH_MAX_ST];
 	size_t ml;
@@ -2528,19 +2547,6 @@ static void refresh2(st_store *w, const job2 *j)
 	if (!w->cancel) atomic_fetch_add(&g_walks2, 1);
 }
 
-#ifdef ZYPEROS_DESK
-/* The walk of the second card held at its beginning while the file
- * ZYPEROS_STORAGE_HOLD names is there, or until it is stopped: the card
- * pulled out while it is read, at no chance of the walk ending first
- * (tools/storage-walk-check.py) */
-static void walk_held(const st_store *w)
-{
-	const char *hold = getenv("ZYPEROS_STORAGE_HOLD");
-
-	while (hold && *hold && !w->cancel && !access(hold, F_OK)) usleep(5000);
-}
-#endif
-
 static void *worker2(void *arg)
 {
 	job2 *j = arg;
@@ -2548,7 +2554,7 @@ static void *worker2(void *arg)
 
 	walk_behind();
 #ifdef ZYPEROS_DESK
-	walk_held(w);
+	walk_held(w, "ZYPEROS_STORAGE_HOLD");
 #endif
 	refresh2(w, j);
 	job2_free(j);
@@ -2915,6 +2921,27 @@ bool st_sort_items(st_item *v, int n, st_sort mode)
 	}
 	free(t);
 	return true;
+}
+
+st_key st_key_of(int kind, const char *name)
+{
+	const unsigned char *p = (const unsigned char *)(name ? name : "");
+	unsigned h = 2166136261u;            /* FNV-1a */
+
+	for (; *p; p++) h = (h ^ *p) * 16777619u;
+	return (st_key){ kind, h };
+}
+
+int st_key_at(const st_key *first, size_t stride, int n, st_key want, int sel)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		const st_key *k = (const st_key *)(const void *)((const char *)first + (size_t)i * stride);
+
+		if (k->kind == want.kind && k->id == want.id) return i;
+	}
+	return sel < 0 || n <= 0 ? 0 : sel < n ? sel : n - 1;
 }
 
 st_sort st_sort_next(st_sort mode, bool has_last)

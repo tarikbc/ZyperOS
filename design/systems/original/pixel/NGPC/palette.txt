@@ -1,0 +1,48 @@
+a #090d1c
+b #0d1224
+c #0f1429
+d #222432
+e #323544
+f #363b4e
+g #393b4c
+h #383e51
+i #484c60
+j #565970
+k #6e7185
+l #878a9a
+m #9496a9
+n #a0a2b2
+o #aeb0be
+p #bec5d9
+q #c1c7d9
+r #d1d2d7
+s #eee8e4
+t #f2efec
+A #2b64bb
+B #245eba
+C #2661bb
+D #19438f
+E #95c0f9
+F #2b62b5
+G #255eb6
+H #4f8ce0
+I #204fa1
+J #8bbaf8
+K #f72f33
+L #629eec
+M #aa0e1c
+N #fcafbd
+u #22252f  the screen
+v #e9ebe1  the screen
+w #e8463c  the screen
+x #e98a2b  the screen
+y #e3c733  the screen
+z #4db35a  the screen
+O #38a9c7  the screen
+P #4a63d6  the screen
+Q #9b4fc4  the screen
+R #47060c  a key that is down
+S #6a4a4f  a key that is down
+T #681415  a key that is down
+U #2b2e3a  a key that is down
+V #2e3343  a key that is down

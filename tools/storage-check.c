@@ -626,6 +626,35 @@ static void orders(void)
 	CHECK_EQ(st_sort_next((st_sort)7, true), ST_SORT_SIZE);
 }
 
+/* The cursor's row in a list made again: by what names it on the card, not
+ * by its place in the list it came from */
+static void cursor_keeps_its_row(void)
+{
+	struct { int other; st_key key; } a[4], b[3];
+	int n = (int)(sizeof b / sizeof b[0]);
+
+	printf("a list made again under the cursor\n");
+	a[0].key = st_key_of(1, "Zelda.gba");
+	a[1].key = st_key_of(1, "Metroid.gba");
+	a[2].key = st_key_of(1, "Advance Wars.gba");
+	a[3].key = st_key_of(2, NULL);
+	/* Metroid deleted, and the two others in the other order */
+	b[0].key = st_key_of(1, "Advance Wars.gba");
+	b[1].key = st_key_of(1, "Zelda.gba");
+	b[2].key = st_key_of(2, NULL);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[0].key, 0), 1);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[2].key, 2), 0);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[3].key, 3), 2);
+	/* Its own row gone: its place, inside the list */
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[1].key, 1), 1);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[1].key, 9), 2);
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], 0, a[1].key, 1), 0);
+	/* One name in two folders, or of two kinds, is two rows */
+	CHECK(st_key_of(1, "A/x").id != st_key_of(1, "B/x").id);
+	b[0].key = st_key_of(3, "Zelda.gba");
+	CHECK_EQ(st_key_at(&b[0].key, sizeof b[0], n, a[0].key, 0), 1);
+}
+
 /* The second card's system by its folder on the card */
 static const st_sys *sys2_of(const st_card *c, const char *folder)
 {
@@ -1028,6 +1057,10 @@ int main(void)
 	CHECK_EQ(st_media_suffix("Tetris.mp4.part", &video), 9);
 	CHECK(video);
 	CHECK_EQ(st_media_suffix("Tetris.png.sgdb", NULL), 9);
+	CHECK_EQ(st_media_suffix("Tetris.png.sgdb.part", NULL), 14);
+	CHECK_EQ(st_media_suffix("Tetris.png.new", &video), 8);
+	CHECK(!video);
+	CHECK_EQ(st_media_suffix("Tetris.png.new.part", NULL), 13);
 	CHECK_EQ(st_media_suffix("notes.txt", NULL), 0);
 	CHECK_EQ(st_media_suffix(".png", NULL), 0);
 
@@ -1127,6 +1160,24 @@ int main(void)
 		CHECK(there("Roms/Game Boy/.media/Tetris.mp4"));
 		CHECK(there("Roms/Game Boy/.media/._Tetris.png"));
 
+		printf("a cover of no game that may share its data with a kept file is moved aside, not deleted\n");
+		{
+			struct timeval t[2] = { { 1000, 0 }, { 1000, 0 } };
+			char a[600], b[600];
+
+			put("Roms/Game Boy/.media/Pair.png.new", 4096);
+			put("Roms/Game Boy/.media/.Pair.png.new.zyperos-kept", 4096);
+			snprintf(a, sizeof a, "%s/Roms/Game Boy/.media/Pair.png.new", root);
+			snprintf(b, sizeof b, "%s/Roms/Game Boy/.media/.Pair.png.new.zyperos-kept", root);
+			CHECK(!utimes(a, t) && !utimes(b, t));
+			st_delete_unused_art(&pp, &s, GAMES, ngames, &files);
+			CHECK(!there("Roms/Game Boy/.media/Pair.png.new") && there("Roms/Game Boy/.media/.Pair.png.new.zyperos-kept"));
+			CHECK(there("Roms/Game Boy/.media/.Pair.png.new.zyperos-kept2"));
+			CHECK(!unlink(b));
+			snprintf(b, sizeof b, "%s/Roms/Game Boy/.media/.Pair.png.new.zyperos-kept2", root);
+			unlink(b);
+		}
+
 		printf("Old Save States deletes the gone game's states, never today's, never a save\n");
 		old = on(".userdata/shared/.zyperos/Game Boy/Gone.gb.auto.state") +
 		      on(".userdata/shared/.zyperos/Game Boy/Gone.gb.auto.bmp");
@@ -1180,6 +1231,7 @@ int main(void)
 
 	media_pages();
 	orders();
+	cursor_keeps_its_row();
 	second_card();
 	second_card_links();
 	second_card_unread();
