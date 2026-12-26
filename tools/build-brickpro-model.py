@@ -38,6 +38,10 @@ bpy.ops.object.delete(use_global=False)
 scene = bpy.context.scene
 scene.unit_settings.system = 'METRIC'
 scene.unit_settings.scale_length = 0.001
+# Nothing of the computer that draws them in the pictures' data (the .blend's path, the times)
+for stamp in dir(scene.render):
+    if stamp.startswith('use_stamp_'):
+        setattr(scene.render, stamp, False)
 objects = []
 # The studio light's strength; the area lights below draw the clean highlights
 STUDIO = float(os.environ.get('STUDIO', '1.0'))
