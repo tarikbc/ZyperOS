@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
+import deskwalk as dw  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 fails = []
 
@@ -114,16 +115,14 @@ def run(desk, rs, tmp, device):
             print((tmp / f'{device}.log').read_text()[-2000:])
             return
         settle(sock)
-        # SELECT opens MP4 from the home, as from anywhere: the Library, a
-        # page that draws when it changes (no frames to wait for), then its
-        # third row (Playlists, Artists, Albums), the shelf
-        tap(sock, 'select')
-        time.sleep(0.5)
-        tap(sock, 'down')
-        time.sleep(0.3)
-        tap(sock, 'down')
-        time.sleep(0.3)
-        tap(sock, 'a')
+        # SELECT opens MP4 from the home, as from anywhere: the Library, then
+        # its third row (Playlists, Artists, Albums), the shelf. Each press
+        # after the one before it is seen to have landed: one sent as a page
+        # opens is let go by. Its START word, Grid, only the shelf draws
+        w = dw.Walk(sock, p, tmp / f'{device}.log')
+        ok = (w.up('systems') and w.step('select', 'MP4 / Library') and w.to('down', 'Albums', 'MP4 / Library') and
+              w.press('a') and dw.until(lambda: 'Grid' in w.drawn()))
+        check(ok, f'{device}: SELECT, then Albums: MP4\'s shelf ({w.state().get("screen")}, {w.state().get("focus")})')
         settle(sock)
         check(view(card) == 'covers', f'{device}: MP4 opens on Covers, as it ships')
         for want in ('grid', 'list', 'covers', 'grid'):

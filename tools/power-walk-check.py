@@ -79,12 +79,7 @@ def walk(binary, env, tmp, device, reg, times):
 
     try:
         print(f'as the {device}, ' + (f'its chip come with {reg}:' if reg else 'with no chip to reach:'))
-        ok = w.up('systems') and w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-        for _ in range(8):
-            if not ok or w.at('System'):
-                break
-            w.step('r1', None)
-        check(ok and w.at('System'), 'MENU > System')
+        check(w.up('systems') and w.leaves('menu') and w.tab('System'), 'MENU > System')
         check(w.to('down', 'Power Button', 'System', most=24), 'Power Button is a row of it')
         if times:
             check(dw.until(lambda: f'power: POWER held {times[0][1]} ms turns the handheld on from its next start'

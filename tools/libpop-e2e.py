@@ -173,8 +173,11 @@ def slow_start(binary, card, tmp, slow):
                 was = st.get('cursor')
                 s.w.press('right')
                 moved = dw.until(lambda: s.w.state().get('cursor') not in (None, was))
+            # Said first, then looked at: the log says it as the pop-up is
+            # drawn, so a state from before that line is one from before it
+            # came up, not from after it went
             done = s.checked() and any(b != 'Updating the library' for _, b, _ in s.said())
-            return done and not lp.get('up')
+            return done and (s.w.state().get('libpop') or {}).get('up') is False
         dw.until(watch, ceiling=dw.CEILING * 2)
         said = s.said()
         check(not early, f'"Updating the library" never came up while the start\'s read went on ({early[:3]})')

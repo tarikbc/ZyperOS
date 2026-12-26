@@ -207,8 +207,12 @@ def run(desk, tmp, card, name, paused, by):
             if ok:
                 # Its third row (Playlists, Artists, Albums): the shelf (its
                 # START's word only it draws)
-                key('down')
-                key('down')
+                # Each row waited for: two presses read in one late pass are
+                # one step
+                for row in ('Artists', 'Albums'):
+                    key('down')
+                    ok = ok and waited(lambda: focus()[1] == row, f'DOWN: {row}')
+            if ok:
                 key('a')
                 ok = waited(lambda: drawn('Grid'), 'Albums: MP4\'s shelf drawn')
             if ok:

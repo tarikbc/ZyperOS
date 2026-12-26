@@ -231,6 +231,15 @@ def wait_log(path, text, timeout=15, count=1):
     return False
 
 
+def wait_match(path, pattern, timeout=15):
+    end = time.time() + timeout
+    while time.time() < end:
+        if re.search(pattern, path.read_text(errors='replace')):
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def wait_first(path, texts, timeout=15):
     """Waits for any of `texts` in the log: the one that comes first in it,
     or None"""
@@ -324,8 +333,9 @@ def run(desk, tmp, device):
             check(int(held[1]) == hold and int(held[2]) >= hold and int(look[2]) >= int(held[2]),
                   f'{device}: no picture before the hold (its {held[1]} ms of {hold} ended {held[2]} ms in, '
                   f'the file {held[3]} then; the picture at look {look[1]}, {look[2]} ms in)')
-        check(re.search(r"loading: the start's picture, \d+x\d+ over the panel's frame, .* written in",
-                        llog_path.read_text(errors='replace')),
+        # The launcher puts the file in place, then says it: Diatom's line can
+        # come before its own
+        check(wait_match(llog_path, r"loading: the start's picture, \d+x\d+ over the panel's frame, .* written in"),
               f'{device}: the launcher draws the start\'s picture over the panel\'s frame and writes it')
         # The panel once the picture has come in whole: the launcher's
         # picture, the bar and the words Diatom draws over it aside; not
