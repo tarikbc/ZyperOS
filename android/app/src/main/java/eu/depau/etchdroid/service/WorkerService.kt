@@ -25,16 +25,17 @@ import eu.depau.etchdroid.getProgressUpdateIntent
 import eu.depau.etchdroid.massstorage.BlockDeviceInputStream
 import eu.depau.etchdroid.massstorage.BlockDeviceOutputStream
 import com.zyperos.installer.CardHold
+import com.zyperos.installer.ChosenCard
 import com.zyperos.installer.FlashDrive
 import com.zyperos.installer.FlashDriveRefusedException
 import com.zyperos.installer.Preparer
 import com.zyperos.installer.UpdateRefusedException
 import com.zyperos.installer.UpdateRegistry
 import com.zyperos.installer.Writes
+import com.zyperos.installer.onlyCard
 import com.zyperos.installer.ZyperData
 import com.zyperos.installer.core.Inquiry
 import com.zyperos.installer.core.UpdatePlanner
-import java.nio.ByteBuffer
 import eu.depau.etchdroid.massstorage.EtchDroidUsbMassStorageDevice
 import eu.depau.etchdroid.massstorage.UsbMassStorageDeviceDescriptor
 import eu.depau.etchdroid.massstorage.setUpLibUSB
@@ -46,7 +47,6 @@ import eu.depau.etchdroid.utils.TimeoutExpiredException
 import eu.depau.etchdroid.utils.broadcastReceiver
 import eu.depau.etchdroid.utils.exception.InitException
 import eu.depau.etchdroid.utils.exception.MissingDeviceException
-import eu.depau.etchdroid.utils.exception.NoMediumException
 import eu.depau.etchdroid.utils.exception.NotEnoughSpaceException
 import eu.depau.etchdroid.utils.exception.OpenFileException
 import eu.depau.etchdroid.utils.exception.UnknownException
@@ -309,17 +309,6 @@ class WorkerService : LifecycleService() {
         }
     }
 
-    /** [length] bytes of the card starting at [byteOffset] (whole blocks are read, then cut). */
-    private fun readCardBytes(blockDev: BlockDeviceDriver, byteOffset: Long, length: Int): ByteArray {
-        val bs = blockDev.blockSize
-        val first = byteOffset / bs
-        val skip = (byteOffset % bs).toInt()
-        val blocks = (skip + length + bs - 1) / bs
-        val buffer = ByteBuffer.allocate(blocks * bs)
-        blockDev.read(first, buffer)
-        return buffer.array().copyOfRange(skip, skip + length)
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
 
@@ -362,7 +351,7 @@ class WorkerService : LifecycleService() {
             }
 
             // The installer's own state of the write, which only this service sets
-            Writes.busy.set(true)
+            Writes.busy.value = true
             mSourceUri = intent.data!!
             mDestDevice = intent.safeParcelableExtra<UsbMassStorageDeviceDescriptor>("destDevice")
                 ?: throw MissingDeviceException()
@@ -414,7 +403,7 @@ class WorkerService : LifecycleService() {
                 ).broadcastLocallySync(this@WorkerService)
             }
             mJobActive.set(false)
-            Writes.busy.set(false)
+            Writes.busy.value = false
             stopSelf()
             return START_NOT_STICKY
         }
@@ -429,7 +418,7 @@ class WorkerService : LifecycleService() {
 
             val massStorageDevDelegate = lateInit<EtchDroidUsbMassStorageDevice>()
             var massStorageDev by massStorageDevDelegate
-            var blockDev by lateInit<BlockDeviceDriver>()
+            var blockDev by lateInit<ChosenCard>()
             var rawSourceStream: InputStream? = null
             var currentOffset = offset
             var imageSize = 0L
@@ -453,12 +442,9 @@ class WorkerService : LifecycleService() {
                     // releases the USB interface claim) even when initialization fails.
                     massStorageDev = mDestDevice.buildDevice(this@WorkerService)
                     massStorageDev.init()
-                    // A card reader with no card (or a dead drive) has no medium in LUN 0;
-                    // init() skips such LUNs instead of failing. With exactly one medium (e.g.
-                    // a card in a dual reader's second slot) there's no ambiguity: use it.
-                    blockDev = massStorageDev.blockDevices[0]
-                        ?: massStorageDev.blockDevices.values.singleOrNull()
-                        ?: throw NoMediumException()
+                    // init() skips the slots with no card in them. A dual reader's one card is used,
+                    // in either slot, and with a card in both none is
+                    blockDev = ChosenCard(massStorageDev.blockDevices.onlyCard())
                 } catch (e: Exception) {
                     // Breadcrumb only: the wrapped exception below is captured (and
                     // classified/downgraded) at the outer handler — avoid duplicate events.
@@ -483,6 +469,10 @@ class WorkerService : LifecycleService() {
                     throw UsbDriveTooLargeException()
                 }
 
+                // Only the card the player chose, by what is on it: the one in the reader now may be
+                // another, the stock card that was read among them
+                blockDev.check(Writes.handed, ::readImageHead)
+
                 imageSize = mSourceUri.getFileSize(this@WorkerService)
 
                 if (devSize < imageSize) {
@@ -503,11 +493,11 @@ class WorkerService : LifecycleService() {
                 if (updateJob != null) {
                     val span = try {
                         val imageHead = readImageHead(UpdatePlanner.HEAD)
-                        val cardHead = readCardBytes(blockDev, 0L, UpdatePlanner.HEAD)
+                        val cardHead = blockDev.bytes(0L, UpdatePlanner.HEAD)
                         val plan = UpdatePlanner.plan(imageHead, imageSize, cardHead, updateJob.skip, updateJob.through)
                         val bootAt = UpdatePlanner.bootPartitionOffset(cardHead)
                         if (bootAt < 0) throw UpdatePlanner.PlanException("The card has no partition table")
-                        UpdatePlanner.checkLabel(readCardBytes(blockDev, bootAt, 512), updateJob.bootLabel)
+                        UpdatePlanner.checkLabel(blockDev.bytes(bootAt, 512), updateJob.bootLabel)
                         plan
                     } catch (e: UpdatePlanner.PlanException) {
                         throw UpdateRefusedException(e.message ?: "")
@@ -636,7 +626,7 @@ class WorkerService : LifecycleService() {
                 // the job as soon as it receives the error, and a job started before teardown
                 // would steal the interface claim from this one and corrupt both.
                 mJobActive.set(false)
-                Writes.busy.set(false)
+                Writes.busy.value = false
                 // A card written and read back: the image is no longer needed. Said here, by the
                 // writer, never by an intent another app could send
                 if (written) Preparer.written(this@WorkerService)

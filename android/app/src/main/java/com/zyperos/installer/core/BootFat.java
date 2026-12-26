@@ -346,6 +346,14 @@ public final class BootFat {
 
     // ---- reading ----------------------------------------------------------------------------
 
+    /** The names of the files at the partition's top */
+    public List<String> files() throws IOException {
+        List<String> out = new ArrayList<>();
+        // A folder or a volume's label is no file
+        for (Entry e : entries(root(), null)) if ((e.attr & 0x18) == 0) out.add(e.name);
+        return out;
+    }
+
     /** The bytes of the file at {@code path} ("overlays/panel-4.dtbo"), or null when there is no such file */
     public byte[] read(String path) throws IOException {
         return read(path, Integer.MAX_VALUE - 8);

@@ -50,11 +50,13 @@
     <string name="zy_card_reading">Karte wird gelesen</string>
     <string name="zy_card_held">Die App hält diesen Leser seit dem letzten Schreiben fest. Zieh ihn ab, um ihn wieder zu nutzen.</string>
     <string name="zy_card_none">In diesem Leser ist keine Karte.</string>
+    <string name="zy_card_several">In diesem Leser ist mehr als eine Karte. Lass nur eine darin.</string>
     <string name="zy_card_unreadable">Die Karte kann nicht gelesen werden: %1$s</string>
     <string name="zy_flash_drive">Der Flash Drive eines Handhelds: nur der ZYPEROS-Teil seiner Karte. Zum Installieren oder Aktualisieren steck die Karte in einen Kartenleser.</string>
     <string name="zy_card_other">Diese Karte ist für %1$s: Geh zurück zu Handheld, um ihn zu wählen.</string>
     <string name="zy_card_gone">Die Karte ist nicht mehr da. Steck sie wieder ein oder wähle eine andere.</string>
     <string name="zy_need_reader">Steck einen Kartenleser in dieses Handy.</string>
+    <string name="zy_card_stock">Das ist deine Originalkarte. Steck die Karte für ZyperOS wieder in den Leser oder wähle im Schritt Karte neu.</string>
     <string name="zy_need_card_reader">Steck die Karte in einen Kartenleser.</string>
     <string name="zy_need_card">Wähle die Karte.</string>
     <string name="zy_card_denied">Die App darf diesen Kartenleser nicht nutzen. Wähle ihn erneut und erlaube es.</string>
@@ -70,10 +72,23 @@
     <string name="zy_erase_what">Löscht alles auf der Karte und installiert dann ZyperOS darauf.</string>
     <string name="zy_action_add_note">PICO-8 oder PortMaster zu einer Karte mit ZyperOS hinzufügen und Aktualisieren über Flash Drive gibt es in ZyperOS Installer auf einem Computer. Sie schreiben die Spiele-Partition der Karte, was diese App nicht kann.</string>
     <string name="zy_need_action">Wähle, was du tun willst.</string>
+    <string name="zy_need_board">Wähle deine Platine oder „Nicht sicher“.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Welche Platine steckt in deinem %1$s?</string>
     <string name="zy_board_sub">Der Name steht auf der Platine, unter der Rückabdeckung. Er sagt der Karte, welches Panel sie ansteuern soll. Ein einzelner RAM-Chip oben links neben dem Rockchip-Chip bedeutet eine Klon-Platine, auch wenn R36S-V12 aufgedruckt ist: Sie steht unter Klon-Platinen.</string>
+    <string name="zy_stock_head">Du siehst den Namen nicht?</string>
+    <string name="zy_stock_read">Meine Originalkarte lesen</string>
+    <string name="zy_stock_pick">Eine .dtb-Datei wählen</string>
+    <string name="zy_stock_reading">Die Originalkarte wird gelesen.</string>
+    <string name="zy_stock_none">Keine Originalkarte gefunden. Steck die Karte, die mit deinem R36S kam, in den Leser und lies sie noch einmal.</string>
+    <string name="zy_stock_unclear">Auf der Karte sind mehrere .dtb-Dateien, und sie sagt nicht, welche dein R36S startet.</string>
+    <string name="zy_stock_unreadable">%1$s konnte nicht gelesen werden.</string>
+    <string name="zy_stock_unknown">Deine Originalkarte passt zu keiner Platine in dieser Liste.</string>
+    <string name="zy_stock_one">Deine Originalkarte passt zu dieser Platine, deshalb ist sie schon ausgewählt.</string>
+    <string name="zy_stock_some">Deine Originalkarte passt zu diesen. Wähle den Namen, der auf deiner Platine steht, oder den deines Handhelds.</string>
+    <string name="zy_stock_some_panel">Deine Originalkarte passt zu diesen. Wähle den Namen, der auf deiner Platine steht, oder %1$s, wenn du ihn nicht siehst.</string>
+    <string name="zy_stock_put_back">Steck danach die Karte für ZyperOS wieder in den Leser.</string>
     <string name="zy_board_group_common">Am häufigsten</string>
     <string name="zy_board_group_other">Andere Platinen</string>
     <string name="zy_board_group_clone">Klon-Platinen</string>

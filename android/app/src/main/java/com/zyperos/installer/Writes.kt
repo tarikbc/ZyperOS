@@ -1,6 +1,6 @@
 package com.zyperos.installer
 
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The writer's state, in this process: WorkerService says when a write starts and ends, and
@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * handed to it (Preparer.clean, ZyperHomeActivity).
  */
 object Writes {
-    val busy = AtomicBoolean(false)
+    val busy = MutableStateFlow(false)
 
     /**
      * The write the home handed the writer: its words for the writer's screen (the working and
@@ -19,4 +19,14 @@ object Writes {
     var handed: Handed? = null
 }
 
-data class Handed(val plan: Plan, val flow: List<Step>)
+data class Handed(
+    val plan: Plan,
+    val flow: List<Step>,
+    /** The card chosen (CardInfo.id, and its size): the only one the writer writes (WriteGuard) */
+    val card: Long?,
+    val cardSize: Long,
+) {
+    /** The writer had the chosen card open once: an install's next try, after its reader dropped, goes on with it */
+    @Volatile
+    var started = false
+}

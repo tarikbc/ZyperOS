@@ -50,11 +50,13 @@
     <string name="zy_card_reading">カードを読み込み中</string>
     <string name="zy_card_held">このリーダーは、前回の書き込み以降アプリが保持しています。もう一度使うには抜いてください。</string>
     <string name="zy_card_none">このリーダーにカードが入っていません。</string>
+    <string name="zy_card_several">このリーダーにカードが2枚以上入っています。1枚だけにしてください。</string>
     <string name="zy_card_unreadable">カードを読み込めません：%1$s</string>
     <string name="zy_flash_drive">ゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールや更新をするには、カードをカードリーダーに入れてください。</string>
     <string name="zy_card_other">このカードは %1$s 用です。ゲーム機の画面に戻って選んでください。</string>
     <string name="zy_card_gone">カードが見つかりません。もう一度つなぐか、別のカードを選んでください。</string>
     <string name="zy_need_reader">カードリーダーをこのスマホにつないでください。</string>
+    <string name="zy_card_stock">これは付属のカードです。ZyperOS 用のカードをリーダーに戻すか、「カード」のステップで選び直してください。</string>
     <string name="zy_need_card_reader">カードをカードリーダーに入れてください。</string>
     <string name="zy_need_card">カードを選んでください。</string>
     <string name="zy_card_denied">アプリはこのカードリーダーを使えません。もう一度選んで、許可してください。</string>
@@ -70,10 +72,23 @@
     <string name="zy_erase_what">カードの中身をすべて消去してから、ZyperOS を入れます。</string>
     <string name="zy_action_add_note">ZyperOS が入ったカードへの PICO-8 や PortMaster の追加と、Flash Drive 経由の更新は、パソコンの ZyperOS Installer で行います。どちらもカードのゲーム用パーティションに書き込むため、このアプリではできません。</string>
     <string name="zy_need_action">やることを選んでください。</string>
+    <string name="zy_need_board">基板を選ぶか、「わからない」を選んでください。</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">お使いの %1$s にはどの基板が入っていますか？</string>
     <string name="zy_board_sub">名前は基板に印刷されています。背面カバーの内側にあります。カードがどの画面パネルを動かすかを決めます。左上の Rockchip チップの隣に RAM チップが 1 つだけなら、R36S-V12 と印刷されていてもクローン基板です。クローン基板の中にあります。</string>
+    <string name="zy_stock_head">名前を確認できませんか？</string>
+    <string name="zy_stock_read">付属のカードを読み込む</string>
+    <string name="zy_stock_pick">.dtb ファイルを選ぶ</string>
+    <string name="zy_stock_reading">付属のカードを読み込み中です。</string>
+    <string name="zy_stock_none">付属のカードが見つかりません。R36S に付属していたカードをリーダーに入れて、もう一度読み込んでください。</string>
+    <string name="zy_stock_unclear">カードに .dtb ファイルが複数あり、R36S がどれで起動するかわかりません。</string>
+    <string name="zy_stock_unreadable">%1$s を読み込めませんでした。</string>
+    <string name="zy_stock_unknown">付属のカードに合う基板は、この一覧にありません。</string>
+    <string name="zy_stock_one">付属のカードがこの基板に合うため、選択済みです。</string>
+    <string name="zy_stock_some">付属のカードはこれらに合います。基板に印刷された名前か、お使いのゲーム機の名前を選んでください。</string>
+    <string name="zy_stock_some_panel">付属のカードはこれらに合います。基板に印刷された名前を選んでください。確認できない場合は %1$s を選んでください。</string>
+    <string name="zy_stock_put_back">そのあと、ZyperOS 用のカードをリーダーに戻してください。</string>
     <string name="zy_board_group_common">よくある基板</string>
     <string name="zy_board_group_other">その他の基板</string>
     <string name="zy_board_group_clone">クローン基板</string>

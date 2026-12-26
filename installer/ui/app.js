@@ -197,6 +197,9 @@ const state = {
 	// The card chosen. Past the Card step it stays chosen while it is out of
 	// the computer, so the same card put back is the one chosen again
 	cardId: null,
+	// Which card that is, by the ids on it (cards.rs, Card's key): what is in
+	// its place is written only while it is this one
+	cardKey: "",
 	// None until one is chosen, or a card with ZyperOS on it names it
 	device: null,
 	deviceByHand: false,
@@ -226,7 +229,20 @@ const state = {
 	// update, fresh or add; none until chosen, or update when the card can
 	// take it. Never fresh by itself: erasing is always the player's choice
 	action: null,
-	// The review's box, ticked for this card ("id size"), for an erase
+	// The board read from the card the R36S came with, as read_stock_card
+	// found it ({found, boards, file, card}), or {error}; and whether it is
+	// being read
+	stock: null,
+	stockReading: false,
+	// Every card read as the stock card, by its key ({id, key}; by its id
+	// while it is in, for one with no key): never chosen by the page, and
+	// written only once the player said so (stockOk, its key or id)
+	stocks: [],
+	stockOk: null,
+	// The card chosen has been out of the computer since, or another was seen
+	// in its place, so what is there now may be another: chosen again by hand
+	cardLeft: false,
+	// The review's box, ticked for this card ("id size key"), for an erase
 	eraseFor: null,
 	// The steps of the last write, for the track while it runs and after
 	lastFlow: [],
@@ -323,12 +339,14 @@ const driveKey = (h) => h.device + " " + channel(h);
 // A card that can be chosen: not locked, not a fixed disk, and no handheld's
 // Flash Drive but one that can take an update
 function choosable(c) {
-	return !c.locked && !c.fixed && (!c.flash_drive || updatable(c));
+	return !c.locked && !c.fixed && !c.unread && (!c.flash_drive || updatable(c)) && (!isStock(c) || stockAgreed(c));
 }
 
 // One line for a card's row: what is on it, and the reader it is in
 function describe(c) {
 	const parts = [];
+	if (c.unread) return ["Couldn't read this card. Take it out, and put it in again.", true];
+	if (isStock(c) && !stockAgreed(c)) return ["Your stock card, read for its board", true];
 	if (c.flash_drive && !c.handheld) return [FLASH_DRIVE, true];
 	if (c.flash_drive && c.handheld.off) return [c.handheld.off, true];
 	if (c.flash_drive)
@@ -350,12 +368,41 @@ function describe(c) {
 		if (has.length) parts.push(has.join(", "));
 	}
 	if (c.reader && c.reader !== c.name) parts.push(c.reader);
+	// Chosen on its own question, it still says what it is
+	if (isStock(c)) parts.unshift("Your stock card");
 	if (c.size_bytes > LARGE) return ["Large disk: make sure it is your card · " + parts.join(" · "), true];
 	return [parts.join(" · "), false];
 }
 
 function selected() {
+	const c = inPlace();
+	return c && !another(c) ? c : null;
+}
+
+// What is where the card chosen was: that card, or another one, as a computer
+// names whatever is in a reader the same
+function inPlace() {
 	return state.cards.find((c) => c.id === state.cardId) || null;
+}
+
+// Whether that may be another card than the one chosen: other ids on it, ids
+// that couldn't be read, the chosen one out (or another seen in its place,
+// left) since it was chosen, or a card read as the stock card the player
+// didn't say to write. It is chosen again by hand, never written as it is
+function another(c) {
+	return !!c.unread || state.cardLeft || (c.key || "") !== state.cardKey || (isStock(c) && !stockAgreed(c));
+}
+
+// A card read as the stock card in this window: by its key, so it is known
+// again once it was out, even in another reader
+function isStock(c) {
+	return state.stocks.some((s) => (s.key ? s.key === c.key : s.id === c.id));
+}
+
+// The player said the stock card is the one to write: its own question, under
+// the Card step's list
+function stockAgreed(c) {
+	return state.stockOk !== null && state.stockOk === (c.key || c.id);
 }
 
 // The board picked, while the device is one whose board is picked (the
@@ -372,7 +419,19 @@ function boardFor(device, action) {
 		const card = selected();
 		return boards.find((b) => card && card.device === device && b.id === card.board) || null;
 	}
-	return boards[0];
+	return boardNeeded(device, action) ? null : boards[0];
+}
+
+// The boards of this device the stock card read fits, by their ids
+function stockBoards(device) {
+	return ((state.stock && state.stock.boards) || []).filter((id) => (state.boards[device] || []).some((b) => b.id === id));
+}
+
+// Whether the board has to be picked: the stock card fits several, and Not
+// sure, which would drive panel 4, is then a choice too, never the default
+function boardNeeded(device, action) {
+	return stockBoards(device).length > 1 && !boardKept(device, action)
+		&& !state.boards[device].some((b) => b.id === state.board);
 }
 
 // An update of a device whose board or screen panel is picked, with none
@@ -586,6 +645,10 @@ function problem(step, card) {
 	case "device":
 		return state.device ? null : { text: "Choose the handheld." };
 	case "card":
+		if (!card && inPlace()) return { text: isStock(inPlace()) && !stockAgreed(inPlace())
+			? "This is your stock card, which is only read. Take it out, and put in the card for ZyperOS."
+			: state.cardLeft ? "The card was out of this computer, or another was in its place. Choose it again on the Card step."
+			: "The card in that reader changed. Choose the card again on the Card step.", warn: true };
 		if (!card && state.cardId) return { text: "The card isn't there anymore. Put it back in, or choose another.", warn: true };
 		if (state.cards.every((c) => c.fixed)) return { text: state.listed ? "Put a card in this computer." : "Looking for cards." };
 		// A handheld's Flash Drive and no card that can be chosen: the card
@@ -611,7 +674,9 @@ function problem(step, card) {
 		}
 		return null;
 	case "board":
-		return null;
+		// The card chosen may be the stock card, which the read is to tell
+		if (state.stockReading) return { text: "Reading the stock card." };
+		return boardNeeded(state.device, state.action) ? { text: "Pick your board, or Not sure." } : null;
 	case "source":
 		if (state.source === "release") {
 			if (!state.release)
@@ -650,6 +715,8 @@ function problem(step, card) {
 		// Nothing starts while the installer is replacing itself, just
 		// before it restarts
 		if (update.state === "installing") return { text: "The installer is updating itself. It opens again in a moment." };
+		// Also for a handheld with no Board step, picked while the card was read
+		if (state.stockReading) return { text: "Reading the stock card." };
 		if (state.action === "fresh" && state.eraseFor !== eraseKey(card)) return { text: "Tick the box to erase this card." };
 		return null;
 	}
@@ -669,7 +736,7 @@ function blocker(card) {
 }
 
 function eraseKey(card) {
-	return card ? card.id + " " + card.size_bytes : null;
+	return card ? card.id + " " + card.size_bytes + " " + card.key : null;
 }
 
 function go(step) {
@@ -871,7 +938,8 @@ function renderDevice(card) {
 
 function renderCards() {
 	const list = $("cards");
-	const key = JSON.stringify([state.cards, state.cardId]);
+	const chosen = selected();
+	const key = JSON.stringify([state.cards, chosen && chosen.id, state.stocks, state.stockOk]);
 	if (list.dataset.key !== key) list.replaceChildren(...state.cards.map((c) => {
 		const b = document.createElement("button");
 		b.className = "row";
@@ -886,12 +954,20 @@ function renderCards() {
 		line.textContent = what;
 		line.classList.toggle("warn", warn);
 		b.querySelector(".value").textContent = size(c.size_bytes);
-		b.classList.toggle("on", c.id === state.cardId);
-		b.setAttribute("aria-checked", c.id === state.cardId);
+		b.classList.toggle("on", c === chosen);
+		b.setAttribute("aria-checked", c === chosen);
 		return b;
 	}));
 	list.dataset.key = key;
 	list.hidden = !state.cards.length;
+	// The stock card is written only once the player says so, here
+	const stock = state.cards.find(isStock);
+	$("stock-ok-row").hidden = !stock;
+	if (stock) {
+		$("stock-ok").checked = stockAgreed(stock);
+		$("stock-ok-note").hidden = !stockAgreed(stock);
+		$("stock-ok-text").textContent = "Use my stock card for ZyperOS (" + cardName(stock) + ", " + size(stock.size_bytes) + ")";
+	}
 	$("no-card").hidden = !!state.cards.length;
 	$("no-card-title").textContent = state.listed ? "Put a microSD card in this computer" : "Looking for cards";
 	$("no-card-what").textContent = state.listed
@@ -1011,13 +1087,51 @@ function renderBoards() {
 			list.append(o);
 		}
 	}
+	renderStock();
 	const picked = boardFor(state.device, state.action);
-	for (const b of box.querySelectorAll("[data-value]")) {
+	for (const b of document.querySelectorAll("[data-step=board] [data-group=board] [data-value]")) {
 		const on = !!picked && b.dataset.value === picked.id;
 		b.classList.toggle("on", on);
 		b.setAttribute("aria-checked", on);
 	}
 	renderMotor();
+}
+
+// The boards the stock card's own device tree is the tree of, over the list:
+// the only one is picked (readStock). What the card can't tell apart shows
+// together, for the player to pick
+function renderStock() {
+	const group = $("stock-group"), list = $("stock-boards"), what = $("stock-what");
+	group.hidden = !BOARDS[state.device];
+	if (group.hidden) return;
+	for (const id of ["stock-read", "stock-pick"]) $(id).disabled = state.stockReading;
+	const s = state.stock;
+	const rows = ((s && s.boards) || []).map((id) => $("boards").querySelector('[data-value="' + CSS.escape(id) + '"]')).filter(Boolean);
+	const key = rows.map((r) => r.dataset.value).join(" ");
+	if (list.dataset.boards !== key) {
+		list.dataset.boards = key;
+		list.replaceChildren(...rows.map((r) => r.cloneNode(true)));
+	}
+	list.hidden = !rows.length;
+	const text = state.stockReading ? "Reading the stock card." : s ? stockText(s, rows) : "";
+	what.textContent = text;
+	what.hidden = !text;
+}
+
+function stockText(s, rows) {
+	if (s.error) return sentence(s.error);
+	switch (s.found) {
+	case "no-card": return "No stock card found. Put the card your R36S came with in this computer, and read it again.";
+	case "several": return "There is more than one stock card in this computer. Leave only the one your R36S came with, and read it again.";
+	case "unclear": return "The card has several .dtb files, and doesn't say which one your R36S starts.";
+	case "unreadable": return "Couldn't read " + s.file + ".";
+	case "unread": return "This computer couldn't read that card's table yet. Take it out, put it in again, and read it again.";
+	}
+	if (!rows.length) return "Your stock card fits no board on this list.";
+	if (rows.length === 1) return "Your stock card fits this board, so it is picked.";
+	const panel = rows.map((r) => state.boards[state.device].find((b) => b.id === r.dataset.value)).find((b) => b.group === "panel");
+	return "Your stock card fits these. Pick the name printed on your board"
+		+ (panel ? ", or " + panel.name + " if you can't see it." : ", or your handheld's.");
 }
 
 // The motor's switch, beside a board that can take one: what it does, and
@@ -1328,6 +1442,12 @@ function setDevice(id, byHand) {
 // A card chosen: its device, unless the device was chosen by hand or isn't
 // offered; and what to do, again
 function cardChanged() {
+	state.cardLeft = false;
+	state.cardKey = (inPlace() || {}).key || "";
+	state.cardSize = (inPlace() || {}).size_bytes;
+	// The stock card's question is for that card as the card chosen: another
+	// card chosen, or none, unticks it
+	if (!inPlace() || !stockAgreed(inPlace())) state.stockOk = null;
 	const card = selected();
 	// GitHub asked again for a Flash Drive's update, once it couldn't answer
 	for (const k of Object.keys(state.drive)) if (state.drive[k].error) delete state.drive[k];
@@ -1339,23 +1459,54 @@ function cardChanged() {
 
 async function refresh() {
 	// One look at a time: a look that takes longer than the two seconds
-	// between them is waited for, not piled on
-	if (state.screen !== "main" || state.looking) return;
+	// between them is waited for, not piled on. The finished screen looks
+	// too, for a card taken out there
+	const looks = () => state.screen === "main" || state.screen === "finished";
+	if (!looks() || state.looking) return;
 	state.looking = true;
 	let cards;
 	try { cards = await invoke("list_cards"); } catch (_) { return; } finally { state.looking = false; }
 	state.listed = true;
-	if (state.screen !== "main") return;
+	if (!looks()) return;
+	if (state.screen === "finished") return left(cards);
+	if (looked(cards)) cardChanged(); else render();
+}
+
+// The card chosen out of the computer, or another seen in its place (other
+// ids, another size, ids that couldn't be read), since it was chosen: it is
+// chosen again by hand, even if it comes back, and the review's box is
+// unticked
+function left(cards) {
+	const c = cards.find((x) => x.id === state.cardId);
+	if (state.cardId && (!c || c.unread || (c.key || "") !== state.cardKey || c.size_bytes !== state.cardSize)) {
+		state.cardLeft = true;
+		state.eraseFor = null;
+		state.stockOk = null;
+	}
+}
+
+// The cards listed now, taken in: whether the card chosen changed with them
+function looked(cards) {
 	const before = state.cardId;
 	state.cards = cards;
+	left(cards);
+	// A stock card known only by its id, taken out again
+	state.stocks = state.stocks.filter((s) => s.key || cards.some((c) => c.id === s.id));
 	const [only, more] = cards.filter((c) => !c.fixed);
 	// Up to the Card step, the only card is chosen, unless it is a large disk
-	// with no ZyperOS on it, which may be no card; with several, none until one
-	// is clicked. Past it, the card chosen stays chosen while it is out,
-	// and nothing else is chosen in its place
-	if (!cards.some((c) => c.id === state.cardId && !c.fixed) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
-		state.cardId = only && choosable(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more ? only.id : null;
-	if (state.cardId !== before) cardChanged(); else render();
+	// with no ZyperOS on it, which may be no card; with several, none until
+	// one is clicked, and another card in its place is the only card as well,
+	// until a later step was seen: from then on it is clicked. Past it, the
+	// card chosen stays chosen while it is out, and nothing else is chosen in
+	// its place
+	// The stock card is never chosen by the page, even once the player said
+	// it is to be written: by its question, or by a click on its row
+	const was = inPlace();
+	const swapped = !!was && another(was) && state.reached <= FLOW.indexOf("card");
+	if ((!was || was.fixed || swapped) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
+		state.cardId = only && choosable(only) && !isStock(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more
+			? only.id : null;
+	return state.cardId !== before || swapped;
 }
 
 // A zip chosen or dropped: checked (check_pico8), "Checking the zip"
@@ -1413,6 +1564,16 @@ $("cards").addEventListener("click", (e) => {
 	state.cardId = b.dataset.id;
 	cardChanged();
 });
+// The stock card's own question: ticked, it is the card chosen
+function answerStock(ticked) {
+	const c = state.cards.find(isStock);
+	if (!c) return;
+	state.stockOk = ticked ? c.key || c.id : null;
+	if (!ticked) return render();
+	state.cardId = c.id;
+	cardChanged();
+}
+$("stock-ok").addEventListener("change", (e) => answerStock(e.target.checked));
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
@@ -1423,8 +1584,32 @@ $("motor-row").addEventListener("click", () => {
 	state.motor = !state.motor;
 	render();
 });
-$("boards").addEventListener("click", (e) => {
-	const b = e.target.closest("[data-value]");
+// The stock card, or its .dtb kept as a file. A file chooser closed with
+// nothing chosen changes nothing
+async function readStock(command) {
+	if (state.stockReading) return;
+	state.stockReading = true;
+	render();
+	try {
+		const s = await invoke(command);
+		if (s) {
+			state.stock = s;
+			if (s.card) state.stocks.push({ id: s.card, key: s.key || "" });
+			// The only board it fits is picked. Of several none is, and one
+			// picked before that is not among them is picked again; an update
+			// keeps what it had
+			const fits = stockBoards(state.device);
+			if (fits.length === 1) state.board = fits[0];
+			else if (fits.length && state.action !== "update" && !fits.includes(state.board)) state.board = null;
+		}
+	} catch (e) { state.stock = { error: String(e) }; }
+	state.stockReading = false;
+	render();
+}
+$("stock-read").addEventListener("click", () => readStock("read_stock_card"));
+$("stock-pick").addEventListener("click", () => readStock("pick_stock_tree"));
+document.querySelector("[data-step=board]").addEventListener("click", (e) => {
+	const b = e.target.closest("[data-group=board] [data-value]");
 	if (!b) return;
 	state.board = b.dataset.value;
 	render();
@@ -1563,7 +1748,7 @@ async function begin() {
 	$("cancel").disabled = false;
 	show("working");
 	try {
-		await invoke("start", { card: c.card.id, size: c.card.size_bytes, device: c.device, action: c.action,
+		await invoke("start", { card: c.card.id, size: c.card.size_bytes, key: c.card.key, device: c.device, action: c.action,
 			image: local ? state.image.path : null, pico8: c.pico8 ? c.pico8.path : null,
 			portmaster: !!c.portmaster, board: c.keep ? "keep" : boardValue(c.board, c.motor),
 			systemsOff: c.systemsOff });
@@ -1759,6 +1944,7 @@ function finish(f) {
 	}
 	$("finished-back").textContent = f.ok ? "Done" : "Back";
 	state.finishedOk = !!f.ok;
+	state.finishedWrote = !!job.wrote;
 	state.job = null;
 	show("finished");
 }
@@ -1769,21 +1955,27 @@ $("cancel").addEventListener("click", () => {
 	invoke("cancel");
 });
 // Done: the next card, for the same handheld. Back (a stop, a problem): the
-// review again, every choice as it was
-$("finished-back").addEventListener("click", () => {
-	if (state.finishedOk) {
+// review again, every choice as it was, but once the write had begun: the
+// card is no longer the one it was, so it is chosen again
+// A blank card is chosen again too: nothing tells it from another, and the
+// page didn't look at the reader while the write was under way
+function finishedBack() {
+	if (state.finishedOk || state.finishedWrote) {
 		state.cardId = null;
+		state.stockOk = null;
 		state.action = null;
 		state.step = "card";
 		state.reached = FLOW.indexOf("card");
 	} else {
 		state.step = "review";
+		if (!state.cardKey) state.cardLeft = true;
 	}
 	state.eraseFor = null;
 	show("main");
 	render();
 	refresh();
-});
+}
+$("finished-back").addEventListener("click", finishedBack);
 
 // ---- an image or a PICO-8 zip dropped on the window ----------------------
 
@@ -2281,7 +2473,7 @@ function demo() {
 		listen: (name, h) => { (handlers[name] = handlers[name] || []).push(h); return Promise.resolve(); },
 		invoke: (cmd, args) => {
 			switch (cmd) {
-			case "list_cards": return Promise.resolve(cards);
+			case "list_cards": return Promise.resolve(cards.map((c) => ({ key: c.id, ...c })));
 			// ?release for a release to download, the Pixel 2's only; with
 			// ?brick, the Brick's too, which carries the Brick Pro (release.rs's
 			// devices: each handheld whose image the release has)
@@ -2355,6 +2547,17 @@ function demo() {
 			// the_pages_demo_has_the_same_boards keeps the two the same)
 			case "boards": return Promise.resolve(args.device === "r36s" ? boards : []);
 			case "panels": return Promise.resolve(panels[args.device] || []);
+			// ?stock=clone for a stock card of one board, =k36 for one of two,
+			// =other for none on the list, =no-card, =several or =unclear for a
+			// card not found; else a genuine board's, which share a panel
+			case "read_stock_card": case "pick_stock_tree": {
+				const s = q.get("stock") || "v21";
+				const boards = { clone: ["v3p3"], k36: ["eep1", "k36p1"], other: [],
+					v21: ["v21", "v22", "v22-2534", "v30", "hl-r36h-v21", "r36xx-v21", "panel-4v22"] }[s];
+				return new Promise((resolve) => setTimeout(() => resolve(boards
+					? { found: "read", boards, file: "rk3326-r36s-linux.dtb", card: "disk28" }
+					: { found: s, boards: [], file: "", card: null }), 400));
+			}
 			case "cancel": stop = true; return Promise.resolve();
 			// The release a Flash Drive's handheld takes: 1.1.2 on Stable,
 			// 1.1.3-rc.2 on Test; ?offline for GitHub not answering

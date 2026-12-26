@@ -22,6 +22,7 @@ mod r36s;
 mod release;
 mod selfupdate;
 mod squashfs;
+mod stocktree;
 mod writer;
 
 use std::path::{Path, PathBuf};
@@ -381,6 +382,43 @@ async fn portmaster_latest() -> Result<portmaster::Release, String> {
     tauri::async_runtime::spawn_blocking(portmaster::latest).await.map_err(|e| e.to_string())?
 }
 
+/// The R36S's board from the card it came with, for the Board step's "Read my
+/// stock card" (stocktree.rs): looked for on the cards in this computer's
+/// readers, where the system mounted them, and only read.
+#[tauri::command]
+async fn read_stock_card() -> Result<stocktree::Stock, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let cards = cards::list();
+        let volumes: Vec<(String, String)> =
+            cards.iter().flat_map(|c| c.roots.iter().map(move |r| (c.id.clone(), r.clone()))).collect();
+        cards::stock_keyed(stocktree::on_cards(&volumes), &cards)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// The system's own file chooser, for a stock card's device tree the player
+/// kept as a file: what it is the tree of, None when they chose nothing.
+#[tauri::command]
+async fn pick_stock_tree(app: AppHandle) -> Result<Option<stocktree::Stock>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Choose the stock card's .dtb file")
+            .add_filter("Device tree", &["dtb"])
+            .blocking_pick_file();
+        match picked.map(|p| p.into_path()) {
+            None => Ok(None),
+            Some(Ok(path)) => Ok(Some(stocktree::in_file(&path))),
+            Some(Err(e)) => Err(format!("Opening that file: {e}")),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// The system's own file chooser, for the player's PICO-8 zip: its path,
 /// for check_pico8 next (the page says "Checking the zip" meanwhile). None
 /// when it is closed without one.
@@ -413,15 +451,17 @@ fn local_release(device: cards::Device) -> Option<PathBuf> {
     std::env::var_os(device.spec().image_var).map(PathBuf::from)
 }
 
-fn find(card_id: &str, size: u64) -> Result<cards::Card, String> {
-    let card = cards::list()
-        .into_iter()
+fn find(card_id: &str, size: u64, key: &str) -> Result<cards::Card, String> {
+    let cards = cards::list();
+    let card = cards
+        .iter()
         .find(|c| c.id == card_id)
         .ok_or("The card isn't there anymore. Put it back in and choose it again.")?;
     // The one confirmed, not another card given the same name by the system
-    // since: a card swapped in the same reader gets the same disk
-    if card.size_bytes != size {
-        return Err("The card in that reader changed. Choose it again.".into());
+    // since: a card swapped in the same reader gets the same disk, and may
+    // have the same size
+    if card.size_bytes != size || card.key != key {
+        return Err(cards::CHANGED.into());
     }
     // Only the ZYPEROS part of a card, which no update, erase or Add is for
     if card.flash_drive {
@@ -433,7 +473,8 @@ fn find(card_id: &str, size: u64) -> Result<cards::Card, String> {
     if card.locked {
         return Err("This card is locked: slide the lock switch on its side up, put it back in, and try again.".into());
     }
-    Ok(card)
+    cards::alone(&cards, card)?;
+    Ok(card.clone())
 }
 
 /// A new folder for a download, made fresh with a name nobody can guess and
@@ -574,6 +615,7 @@ fn portmaster_file(
 fn write(
     card_id: &str,
     card_size: u64,
+    card_key: &str,
     device: cards::Device,
     action: install::Action,
     local: Option<PathBuf>,
@@ -585,7 +627,7 @@ fn write(
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = find(card_id, card_size)?;
+    let card = find(card_id, card_size, card_key)?;
     // A carried handheld's card is its image's handheld's system, or names
     // it (cards.rs's named_on_boot): a Brick card can be made a Brick Pro's,
     // and a card that names the Brick Pro is never updated as a Brick's
@@ -618,7 +660,7 @@ fn write(
     let result = closed_files(device, &path, cache, progress, cancel).and_then(|closed| {
         // Found again after the download, which can take minutes: still
         // there, still the same card
-        let card = find(card_id, card_size)?;
+        let card = find(card_id, card_size, card_key)?;
         let cancelled = || cancel.load(Ordering::Relaxed);
         let rides = match &p8 {
             Some(p) if into_volume => {
@@ -629,11 +671,12 @@ fn write(
             None => None,
         };
         if let Some(file) = &pm_file {
-            portmaster::copy_to(&games_volume(&card)?, file, progress, &cancelled)?;
+            // After PICO-8's copy: still the same card
+            portmaster::copy_to(&games_volume(&find(card_id, card_size, card_key)?)?, file, progress, &cancelled)?;
         }
         // A handheld another's image carries is named in its card's file
         let handheld = device.carried().then(|| device.id());
-        install::run(card_id, action, &path, card_size, &closed, rides, board, handheld, home_off, progress, cancel)
+        install::run(card_id, action, &path, card_size, card_key, &closed, rides, board, handheld, home_off, progress, cancel)
     });
     if let Some(dir) = folder {
         let _ = std::fs::remove_dir_all(dir);
@@ -675,13 +718,14 @@ fn closed_files(
 fn add(
     card_id: &str,
     card_size: u64,
+    card_key: &str,
     zip: Option<&Path>,
     portmaster: bool,
     cache: Option<&Path>,
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = find(card_id, card_size)?;
+    let card = find(card_id, card_size, card_key)?;
     if card.device.is_none() || !card.started {
         return Err("This card has no ZYPEROS volume for them to go in yet. Nothing was written.".into());
     }
@@ -696,12 +740,13 @@ fn add(
     let pm_file = portmaster.then(|| portmaster_file(cache, progress, cancel)).transpose()?;
     // Found again after the download, which can take minutes: still there,
     // still the same card
-    let volume = games_volume(&find(card_id, card_size)?)?;
+    let volume = games_volume(&find(card_id, card_size, card_key)?)?;
     let cancelled = || cancel.load(Ordering::Relaxed);
     if let Some(p8) = &p8 {
         pico8::copy_to(&volume, p8, progress, &cancelled)?;
     }
     if let Some(file) = &pm_file {
+        let volume = games_volume(&find(card_id, card_size, card_key)?)?;
         portmaster::copy_to(&volume, file, progress, &cancelled)?;
     }
     Ok(())
@@ -717,18 +762,23 @@ const NOTHING_TO_ADD: &str = "Choose your PICO-8 zip, or PortMaster, first.";
 fn update_over_drive(
     card_id: &str,
     size: u64,
+    key: &str,
     device: cards::Device,
     cache: Option<&Path>,
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let card = cards::list()
-        .into_iter()
-        .find(|c| c.id == card_id)
-        .ok_or("The handheld's Flash Drive isn't there anymore. Start Flash Drive on it again, and choose it again.")?;
-    if card.size_bytes != size {
-        return Err("The drive changed. Choose it again.".into());
-    }
+    let there = || -> Result<cards::Card, String> {
+        let card = cards::list()
+            .into_iter()
+            .find(|c| c.id == card_id)
+            .ok_or("The handheld's Flash Drive isn't there anymore. Start Flash Drive on it again, and choose it again.")?;
+        if card.size_bytes != size || card.key != key {
+            return Err("The drive changed. Choose it again.".into());
+        }
+        Ok(card)
+    };
+    let card = there()?;
     if !card.flash_drive {
         return Err("Only a handheld's Flash Drive takes an update this way. Nothing was written.".into());
     }
@@ -745,12 +795,26 @@ fn update_over_drive(
     let release = release::for_handheld(&handheld.device, handheld.test)?;
     let sums = release::sums(&release)?;
     let cancelled = || cancel.load(Ordering::Relaxed);
+    // Each file goes to a path, which another drive can have once this one is
+    // out: looked at again after the network, and before every file
+    let same = || match there()?.volume {
+        Some(v) if v == root => drive::volume(Path::new(&root)),
+        _ => Err("The drive changed. Choose it again.".to_string()),
+    };
+    same()?;
     drive::stage(
         Path::new(&root),
         &handheld,
         &release,
         &sums,
-        &mut |asset, dir, progress| release::download_against(&release, &sums, asset, dir, progress, &cancelled),
+        &mut |asset, dir, progress| {
+            same()?;
+            // Made once, by stage: gone, it is another drive's to have
+            if !dir.is_dir() {
+                return Err("The drive changed. Choose it again.".into());
+            }
+            release::download_against(&release, &sums, asset, dir, progress, &cancelled)
+        },
         &closed::http_get,
         cache,
         &portmaster::free_bytes,
@@ -781,7 +845,7 @@ enum Job {
 /// home (home.rs), and nothing for every system on.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-fn start(app: AppHandle, running: State<Running>, card: String, size: u64, device: String, action: String,
+fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: String, device: String, action: String,
          image: Option<String>, pico8: Option<String>, portmaster: Option<bool>, board: Option<String>,
          systems_off: Option<Vec<String>>)
          -> Result<(), String> {
@@ -854,9 +918,9 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         // download; never a shared one
         let cache = app.path().app_cache_dir().ok();
         let result = match job {
-            Job::Add => add(&card, size, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
-            Job::Drive => update_over_drive(&card, size, device, cache.as_deref(), &mut progress, &cancel),
-            Job::Write(action) => write(&card, size, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
+            Job::Add => add(&card, size, &key, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
+            Job::Drive => update_over_drive(&card, size, &key, device, cache.as_deref(), &mut progress, &cancel),
+            Job::Write(action) => write(&card, size, &key, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
                                         cache.as_deref(), &mut progress, &cancel),
         };
         // A card that finished well is ejected, ready to take out; one that
@@ -942,6 +1006,7 @@ fn cancel(running: State<Running>) {
     if let Some(c) = running.0.lock().unwrap().as_ref() {
         c.store(true, Ordering::Relaxed);
     }
+    install::stop_helper();
 }
 
 fn main() {
@@ -979,7 +1044,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![list_cards, latest_zyperos, installer_update, download_update,
                                                  restart_to_update, open_installer_releases, check_image, pick_image,
-                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels, start,
+                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels,
+                                                 read_stock_card, pick_stock_tree, start,
                                                  cancel, handheld_release])
         .run(tauri::generate_context!())
         .expect("ZyperOS Installer could not start");

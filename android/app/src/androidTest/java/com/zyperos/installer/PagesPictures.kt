@@ -10,6 +10,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.platform.app.InstrumentationRegistry
+import com.zyperos.installer.core.StockTree
 import com.zyperos.installer.ui.Actions
 import com.zyperos.installer.ui.FinishedPage
 import com.zyperos.installer.ui.InstallerScreen
@@ -118,6 +119,8 @@ class PagesPictures {
         shot("03-action-erase", on(fresh, Step.ACTION))
         val r36s = base("r36s", reader.copy(card = CardInfo(31_914_983_424, device = "r36s", started = false))).copy(action = Action.FRESH)
         shot("04-board", on(r36s, Step.BOARD))
+        shot("04-board-stock", on(r36s.copy(stock = StockRead(
+            StockTree.Found(StockTree.Kind.READ, listOf("v12-panel0", "panel-0"), "rk3326-r36s-linux.dtb"), inPlace = 1)), Step.BOARD))
         shot("05-source", on(update, Step.SOURCE))
         shot("06-extras", on(update, Step.EXTRAS))
         shot("07-systems", on(fresh.copy(systemsOff = setOf("N64", "PSP", "DC")), Step.SYSTEMS))

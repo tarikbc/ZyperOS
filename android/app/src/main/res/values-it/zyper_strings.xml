@@ -50,11 +50,13 @@
     <string name="zy_card_reading">Lettura della scheda</string>
     <string name="zy_card_held">L\'app tiene questo lettore dall\'ultima scrittura. Scollegalo per usarlo di nuovo.</string>
     <string name="zy_card_none">Non c\'è nessuna scheda in questo lettore.</string>
+    <string name="zy_card_several">C\'è più di una scheda in questo lettore. Lasciane solo una.</string>
     <string name="zy_card_unreadable">Impossibile leggere la scheda: %1$s</string>
     <string name="zy_flash_drive">Il Flash Drive di una console: solo la parte ZYPEROS della sua scheda. Per installare o aggiornare, metti la scheda in un lettore di schede.</string>
     <string name="zy_card_other">Questa scheda è per %1$s: torna a Console per sceglierla.</string>
     <string name="zy_card_gone">La scheda non c\'è più. Ricollegala o scegline un\'altra.</string>
     <string name="zy_need_reader">Collega un lettore di schede a questo telefono.</string>
+    <string name="zy_card_stock">Questa è la tua scheda originale. Rimetti nel lettore la scheda per ZyperOS, o scegli di nuovo nel passaggio Scheda.</string>
     <string name="zy_need_card_reader">Metti la scheda in un lettore di schede.</string>
     <string name="zy_need_card">Scegli la scheda.</string>
     <string name="zy_card_denied">L\'app non può usare questo lettore di schede. Sceglilo di nuovo e consenti l\'accesso.</string>
@@ -70,10 +72,23 @@
     <string name="zy_erase_what">Cancella tutto sulla scheda, poi ci mette ZyperOS.</string>
     <string name="zy_action_add_note">Aggiungere PICO-8 o PortMaster a una scheda che ha ZyperOS, e Aggiorna tramite Flash Drive, si fanno in ZyperOS Installer su un computer. Scrivono la partizione dei giochi della scheda, cosa che questa app non può fare.</string>
     <string name="zy_need_action">Scegli cosa fare.</string>
+    <string name="zy_need_board">Scegli la tua scheda madre, o Non so.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Quale scheda madre c\'è nel tuo %1$s?</string>
     <string name="zy_board_sub">Il nome è stampato sulla scheda madre, sotto il coperchio posteriore. Dice alla scheda quale pannello pilotare. Un solo chip RAM in alto a sinistra, accanto al chip Rockchip, indica una scheda madre clone, anche se c\'è scritto R36S-V12: si trova in Schede madri clone.</string>
+    <string name="zy_stock_head">Non riesci a vedere il nome?</string>
+    <string name="zy_stock_read">Leggi la mia scheda originale</string>
+    <string name="zy_stock_pick">Scegli un file .dtb</string>
+    <string name="zy_stock_reading">Lettura della scheda originale.</string>
+    <string name="zy_stock_none">Nessuna scheda originale trovata. Metti nel lettore la scheda che era nel tuo R36S e leggila di nuovo.</string>
+    <string name="zy_stock_unclear">La scheda ha più file .dtb e non dice quale avvia il tuo R36S.</string>
+    <string name="zy_stock_unreadable">Impossibile leggere %1$s.</string>
+    <string name="zy_stock_unknown">La tua scheda originale non corrisponde a nessuna scheda madre di questo elenco.</string>
+    <string name="zy_stock_one">La tua scheda originale corrisponde a questa scheda madre, quindi è già scelta.</string>
+    <string name="zy_stock_some">La tua scheda originale corrisponde a queste. Scegli il nome stampato sulla tua scheda madre, o quello della tua console.</string>
+    <string name="zy_stock_some_panel">La tua scheda originale corrisponde a queste. Scegli il nome stampato sulla tua scheda madre, o %1$s se non riesci a vederlo.</string>
+    <string name="zy_stock_put_back">Poi rimetti nel lettore la scheda per ZyperOS.</string>
     <string name="zy_board_group_common">Più comuni</string>
     <string name="zy_board_group_other">Altre schede madri</string>
     <string name="zy_board_group_clone">Schede madri clone</string>

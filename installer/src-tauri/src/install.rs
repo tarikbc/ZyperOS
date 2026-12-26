@@ -59,7 +59,8 @@ type BootOver = (u64, std::sync::Arc<Vec<u8>>);
 
 /// The write itself, with the card opened here. What the helper runs, and
 /// what macOS and Windows run in the window's process. `source` is the card
-/// image; `card_bytes` the card's size, which a GPT is fitted to; `closed`
+/// image; `card_bytes` the card's size, which a GPT is fitted to; `card_key`
+/// which card the player chose (cards::Card's key); `closed`
 /// the closed files the image's own lists name (closed.rs), fetched and
 /// checked already, which go into the image's boot partition on its way to
 /// the card (none for an image that needs none, the Pixel 2's and the
@@ -81,6 +82,58 @@ pub fn write_here(
     action: Action,
     source: &Path,
     card_bytes: u64,
+    card_key: &str,
+    closed: &crate::closed::Fetched,
+    pico8: Option<&Path>,
+    board: Option<&str>,
+    handheld: Option<&str>,
+    home_off: &[String],
+    progress: &mut dyn FnMut(Progress),
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    write_on(&Reader, card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, progress, cancel)
+}
+
+/// How the write reaches the card: this computer's own disks (Reader), or a
+/// test's, which can change the card at any step
+trait Reach {
+    type Card: crate::writer::Card;
+    fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String>;
+    fn open(&self, id: &str) -> Result<Self::Card, String>;
+    /// The card open is still the card chosen: by the system's list, and by
+    /// the card's own table and volumes, read through it
+    fn still(&self, card: &mut Self::Card, id: &str, size: u64, key: &str) -> Result<(), String>;
+    fn close(&self, card: Self::Card, id: &str);
+}
+
+struct Reader;
+
+impl Reach for Reader {
+    type Card = crate::device::DeviceCard;
+    fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String> {
+        crate::cards::writable(id, size, key)
+    }
+    fn open(&self, id: &str) -> Result<Self::Card, String> {
+        crate::device::open(id)
+    }
+    fn still(&self, card: &mut Self::Card, id: &str, size: u64, key: &str) -> Result<(), String> {
+        crate::cards::still(id, size, key)?;
+        crate::cards::still_on(card, size, key)
+    }
+    fn close(&self, card: Self::Card, id: &str) {
+        crate::device::close(card, id)
+    }
+}
+
+/// write_here, on the card `reach` opens
+#[allow(clippy::too_many_arguments)]
+fn write_on<R: Reach>(
+    reach: &R,
+    card_id: &str,
+    action: Action,
+    source: &Path,
+    card_bytes: u64,
+    card_key: &str,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
     board: Option<&str>,
@@ -90,7 +143,7 @@ pub fn write_here(
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     let cancelled = || cancel.load(Ordering::Relaxed);
-    crate::cards::writable(card_id, card_bytes)?;
+    reach.writable(card_id, card_bytes, card_key)?;
     let len = crate::image::size(source).map_err(|e| format!("Reading the image: {e}"))?;
     let plain = || crate::image::open(source);
     // Checked again here, which is root on Linux: exactly these bytes go on
@@ -169,7 +222,7 @@ pub fn write_here(
             .flatten()
             .filter(|d| d.spec().panels.is_some() || !d.spec().boards.is_empty())
             .ok_or("This image's handheld has no board to keep. Nothing was written.")?;
-        let mut card = crate::device::open(card_id)?;
+        let mut card = reach.open(card_id)?;
         let over = match device.spec().panels {
             Some(panels) => crate::panels::on_device(&mut card, panels)
                 .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None)),
@@ -179,13 +232,13 @@ pub fn write_here(
         match over {
             Ok(over) => (over, card),
             Err(e) => {
-                crate::device::close(card, card_id);
+                reach.close(card, card_id);
                 return Err(e);
             }
         }
     } else {
         let over = build(board, None)?;
-        let mut card = crate::device::open(card_id)?;
+        let mut card = reach.open(card_id)?;
         // An update for the image's own handheld of a card whose
         // brick-boot.txt names one the image carries (a Brick Pro's card
         // chosen as a Brick's, where this computer didn't mount its boot
@@ -200,17 +253,29 @@ pub fn write_here(
             match named {
                 Ok(None) => {}
                 Ok(Some(d)) => {
-                    crate::device::close(card, card_id);
+                    reach.close(card, card_id);
                     return Err(format!("This card is for {}: go back to Handheld to choose it. Nothing was written.", d.spec().the));
                 }
                 Err(e) => {
-                    crate::device::close(card, card_id);
+                    reach.close(card, card_id);
                     return Err(e);
                 }
             }
         }
         (over, card)
     };
+    // The disk now open is the card chosen, not one put in its reader while
+    // the system asked for the password
+    if let Err(e) = reach.still(&mut card, card_id, card_bytes, card_key) {
+        reach.close(card, card_id);
+        return Err(e);
+    }
+    // Cancel pressed while the system asked for the password: the card is
+    // left as it was, before its table is cleared
+    if cancelled() {
+        reach.close(card, card_id);
+        return Err("cancelled".into());
+    }
     let open = || -> std::io::Result<Box<dyn std::io::Read + Send>> {
         let image = crate::image::open(source)?;
         Ok(match &over {
@@ -222,7 +287,7 @@ pub fn write_here(
         Some(skip) => crate::writer::update(&mut card, &open, len, skip, ROOT, progress, &cancelled).map(|_| ()),
         None => crate::writer::fresh(&mut card, &open, len, card_bytes, progress, &cancelled),
     };
-    crate::device::close(card, card_id);
+    reach.close(card, card_id);
     result
 }
 
@@ -233,6 +298,7 @@ pub fn run(
     action: Action,
     source: &Path,
     card_bytes: u64,
+    card_key: &str,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
     board: Option<&str>,
@@ -242,13 +308,15 @@ pub fn run(
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    return run_helper(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
+    return run_helper(card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, progress, cancel);
     #[cfg(not(target_os = "linux"))]
-    return write_here(card_id, action, source, card_bytes, closed, pico8, board, handheld, home_off, progress, cancel);
+    return write_here(card_id, action, source, card_bytes, card_key, closed, pico8, board, handheld, home_off, progress, cancel);
 }
 
-/// No PICO-8 zip, in the helper's arguments; no board; no carried handheld;
+/// No key, in the helper's arguments (a blank card); no PICO-8 zip; no board; no carried handheld;
 /// and no system off the home
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const NO_KEY: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const NO_PICO8: &str = "-";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -269,6 +337,31 @@ fn home_from_arg(arg: &str) -> Vec<String> {
     if arg == NO_HOME { Vec::new() } else { arg.split(',').map(str::to_string).collect() }
 }
 
+/// The helper's stdin while it runs (Linux): Cancel closes it, and the
+/// helper stops (stop_on), as a window may not end a process that runs as
+/// root
+#[cfg(target_os = "linux")]
+static HELPER_STDIN: std::sync::Mutex<Option<std::process::ChildStdin>> = std::sync::Mutex::new(None);
+
+/// Cancel, for the helper's write on Linux: its stdin closed. Nothing on
+/// other systems, where the write runs in this process and hears the cancel
+/// flag itself
+pub fn stop_helper() {
+    #[cfg(target_os = "linux")]
+    drop(HELPER_STDIN.lock().unwrap().take());
+}
+
+/// The helper's stdin, kept for Cancel, which closes it (stop_helper), also
+/// while the password is asked: the helper then stops before it changes the
+/// card, and says "cancelled". Closed at once when Cancel came first
+#[cfg(target_os = "linux")]
+fn hear_cancel(stdin: Option<std::process::ChildStdin>, cancel: &AtomicBool) {
+    *HELPER_STDIN.lock().unwrap() = stdin;
+    if cancel.load(Ordering::Relaxed) {
+        stop_helper();
+    }
+}
+
 /// Linux: pkexec runs this program again as root with `--write`, which asks
 /// for the password through the desktop's own prompt.
 #[cfg(target_os = "linux")]
@@ -278,6 +371,7 @@ fn run_helper(
     action: Action,
     source: &Path,
     card_bytes: u64,
+    card_key: &str,
     closed: &crate::closed::Fetched,
     pico8: Option<&Path>,
     board: Option<&str>,
@@ -294,29 +388,28 @@ fn run_helper(
         .args(["--write", action.word(), card_id])
         .arg(source)
         .arg(card_bytes.to_string())
+        .arg(if card_key.is_empty() { NO_KEY } else { card_key })
         .arg(pico8.map_or_else(|| std::ffi::OsString::from(NO_PICO8), |p| p.as_os_str().to_owned()))
         .arg(board.unwrap_or(NO_BOARD))
         .arg(handheld.unwrap_or(NO_HANDHELD))
         .arg(home_arg(home_off))
         .args(&closed.files)
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Couldn't run pkexec, which asks for the password: {e}"))?;
     let out = child.stdout.take().expect("piped");
+    hear_cancel(child.stdin.take(), cancel);
     let mut last = None;
     for line in BufReader::new(out).lines().map_while(Result::ok) {
-        if cancel.load(Ordering::Relaxed) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("cancelled".into());
-        }
         match parse_line(&line) {
             Some(Line::Progress(p)) => progress(p),
             Some(Line::Done(r)) => last = Some(r),
             None => {}
         }
     }
+    stop_helper();
     let status = child.wait().map_err(|e| format!("The helper: {e}"))?;
     match (last, status.code()) {
         (Some(r), _) => r,
@@ -326,6 +419,15 @@ fn run_helper(
         }
         (None, _) => Err("The helper stopped without saying why.".into()),
     }
+}
+
+/// The helper's stop: a line from the window on its stdin, or its end (the
+/// window gone) or a failed read, sets `flag`, which the write asks before it
+/// changes the card and between its steps
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn stop_on(mut from: impl std::io::BufRead, flag: &AtomicBool) {
+    let _ = from.read_line(&mut String::new());
+    flag.store(true, Ordering::Relaxed);
 }
 
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -371,20 +473,22 @@ fn parse_line(line: &str) -> Option<Line> {
 /// image's lists of them itself, and checks each against them again.
 /// Prints progress at most every few hundred milliseconds.
 pub fn helper(args: &[String]) -> i32 {
-    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
-    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(pico8), Some(board), Some(handheld), Some(home)) = (
+    let usage = "usage: zyperos-installer --write update|fresh CARD SOURCE CARD_BYTES KEY|- PICO8|- BOARD|- HANDHELD|- HOME|- [CLOSED...]";
+    let (Some(action), Some(card), Some(source), Some(card_bytes), Some(key), Some(pico8), Some(board), Some(handheld), Some(home)) = (
         args.first().and_then(|a| Action::parse(a)),
         args.get(1),
         args.get(2).map(PathBuf::from),
         args.get(3).and_then(|n| n.parse::<u64>().ok()),
-        args.get(4),
-        args.get(5).map(String::as_str),
+        args.get(4).map(String::as_str),
+        args.get(5),
         args.get(6).map(String::as_str),
-        args.get(7).map(|a| home_from_arg(a)),
+        args.get(7).map(String::as_str),
+        args.get(8).map(|a| home_from_arg(a)),
     ) else {
         eprintln!("{usage}");
         return 2;
     };
+    let key = if key == NO_KEY { "" } else { key };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
     let board = (board != NO_BOARD).then_some(board);
     if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::cards::KEEP) {
@@ -396,7 +500,7 @@ pub fn helper(args: &[String]) -> i32 {
         eprintln!("{usage}");
         return 2;
     }
-    let files: Vec<PathBuf> = args.iter().skip(8).map(PathBuf::from).collect();
+    let files: Vec<PathBuf> = args.iter().skip(9).map(PathBuf::from).collect();
     let mut last = std::time::Instant::now();
     let mut last_word = "";
     let mut progress = |p: Progress| {
@@ -422,13 +526,18 @@ pub fn helper(args: &[String]) -> i32 {
             last_word = word;
         }
     };
-    let never = AtomicBool::new(false);
+    // The window's Cancel: its stdin closed (stop_helper)
+    let stop = std::sync::Arc::new(AtomicBool::new(false));
+    {
+        let stop = stop.clone();
+        std::thread::spawn(move || stop_on(std::io::stdin().lock(), &stop));
+    }
     // The list from the image itself, never the window's word: the files the
     // window gives are each checked against it
-    let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }))
+    let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }), &|| stop.load(Ordering::Relaxed))
         .map(|list| crate::closed::Fetched { list, files });
     match closed.and_then(|closed| {
-        write_here(card, action, &source, card_bytes, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &never)
+        write_here(card, action, &source, card_bytes, key, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &stop)
     }) {
         Ok(()) => {
             println!("ok");
@@ -444,12 +553,12 @@ pub fn helper(args: &[String]) -> i32 {
 /// The closed files the image at `source` needs (closed.rs): its own lists,
 /// for an image of a device whose images list them (cards::Spec's closed);
 /// nothing for any other
-fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<crate::closed::ClosedFile>, String> {
+fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn Fn() -> bool) -> Result<Vec<crate::closed::ClosedFile>, String> {
     let device = crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?;
     if !device.is_some_and(|d| d.spec().closed) {
         return Ok(Vec::new());
     }
-    crate::closed::of_image(&|| crate::image::open(source), progress, &|| false)
+    crate::closed::of_image(&|| crate::image::open(source), progress, cancelled)
 }
 
 #[cfg(test)]
@@ -469,6 +578,241 @@ mod tests {
         assert!(parse_line("something else").is_none());
         assert_eq!(Action::parse("fresh").map(Action::word), Some("fresh"));
         assert_eq!(Action::parse("update").map(Action::word), Some("update"));
+    }
+
+    /// A reader whose card is changed for another at one step of the write
+    struct Swapped {
+        cards: [Memory; 2],
+        there: std::cell::Cell<usize>,
+        at: &'static str,
+        closed: std::cell::Cell<bool>,
+    }
+
+    #[derive(Clone)]
+    struct Memory(std::rc::Rc<std::cell::RefCell<std::io::Cursor<Vec<u8>>>>);
+    impl std::io::Read for Memory {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.0.borrow_mut().read(b) }
+    }
+    impl std::io::Write for Memory {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.0.borrow_mut().write(b) }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+    impl std::io::Seek for Memory {
+        fn seek(&mut self, p: std::io::SeekFrom) -> std::io::Result<u64> { self.0.borrow_mut().seek(p) }
+    }
+    impl crate::writer::Card for Memory {
+        fn sync(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    const CARD: usize = 128 * 512;
+
+    impl Swapped {
+        fn swap(&self, step: &str) {
+            if self.at == step {
+                self.there.set(1);
+            }
+        }
+        fn is(&self, size: u64, key: &str) -> Result<(), String> {
+            let now = ["mine", "another"][self.there.get()];
+            crate::cards::still_in(Some((CARD as u64, now.to_string())), size, key)
+        }
+        fn bytes(&self, card: usize) -> Vec<u8> {
+            self.cards[card].0.borrow().get_ref().clone()
+        }
+    }
+    impl Reach for Swapped {
+        type Card = Memory;
+        fn writable(&self, _: &str, size: u64, key: &str) -> Result<(), String> { self.is(size, key) }
+        fn open(&self, _: &str) -> Result<Memory, String> {
+            self.swap("before the open");
+            let card = self.cards[self.there.get()].clone();
+            self.swap("after the open");
+            Ok(card)
+        }
+        fn still(&self, _: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> { self.is(size, key) }
+        fn close(&self, _: Memory, _: &str) { self.closed.set(true) }
+    }
+
+    /// The card chosen is in the reader when it is checked, and another when
+    /// it is opened (the password prompt was up) or right after: neither is
+    /// written, as an erase would have
+    #[test]
+    fn a_card_changed_after_the_check_is_not_written() {
+        let mut image = vec![7u8; 64 * 512];
+        image[..34 * 512].fill(0);
+        image[446 + 4] = 0x0C;
+        image[446 + 8] = 40;
+        image[446 + 12] = 24;
+        image[510..512].copy_from_slice(&[0x55, 0xAA]);
+        let source = std::env::temp_dir().join(format!("zyperos-changed-card-{}", std::process::id()));
+        std::fs::write(&source, &image).unwrap();
+        let run = |at: &'static str| {
+            let reach = Swapped {
+                cards: [1u8, 2].map(|b| Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(vec![b; CARD]))))),
+                there: std::cell::Cell::new(0),
+                at,
+                closed: std::cell::Cell::new(false),
+            };
+            let result = write_on(&reach, "disk4", Action::Fresh, &source, CARD as u64, "mine", &Default::default(), None, None,
+                                  None, &[], &mut |_| {}, &AtomicBool::new(false));
+            assert!(reach.closed.get(), "{at}: the card is let go");
+            (result, reach)
+        };
+        for at in ["before the open", "after the open"] {
+            let (result, reach) = run(at);
+            assert!(result.unwrap_err().ends_with("Nothing was written."), "{at}");
+            assert!(reach.bytes(0) == vec![1; CARD] && reach.bytes(1) == vec![2; CARD], "{at}: a card was written");
+        }
+        // The same write, with the card left in its reader
+        let (result, reach) = run("never");
+        std::fs::remove_file(&source).unwrap();
+        assert_eq!(result, Ok(()));
+        assert!(reach.bytes(0)[..image.len()] == image[..]);
+        assert!(reach.bytes(1) == vec![2; CARD]);
+    }
+
+    /// The system's list still has the card chosen, but the reader didn't
+    /// say it changed, and another card is in it: the card open is read, and
+    /// is not written. The card chosen, read the same way, is
+    #[test]
+    fn a_card_changed_unseen_is_not_written() {
+        struct Unseen(Memory);
+        impl Reach for Unseen {
+            type Card = Memory;
+            fn writable(&self, _: &str, _: u64, _: &str) -> Result<(), String> { Ok(()) }
+            fn open(&self, _: &str) -> Result<Memory, String> { Ok(self.0.clone()) }
+            fn still(&self, card: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> {
+                crate::cards::still_read(card, crate::cards::Lister::Lsblk, size, key)
+            }
+            fn close(&self, _: Memory, _: &str) {}
+        }
+        // A card of one partition, with its table's signature
+        let card = |signature: u32| {
+            let mut card = vec![0u8; CARD];
+            card[440..444].copy_from_slice(&signature.to_le_bytes());
+            card[446 + 4] = 0x83;
+            card[446 + 8] = 64;
+            card[446 + 12] = 32;
+            card[510..512].copy_from_slice(&[0x55, 0xAA]);
+            Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(card))))
+        };
+        let chosen = format!("{CARD}// {}/a1b2c3d4-01/", 32 * 512);
+        let (image, source) = test_image("unseen");
+        let write = |reach: &Unseen| write_on(reach, "/dev/sdb", Action::Fresh, &source, CARD as u64, &chosen, &Default::default(),
+                                               None, None, None, &[], &mut |_| {}, &AtomicBool::new(false));
+        let another = Unseen(card(0x0bad_cafe));
+        let before = another.0.0.borrow().get_ref().clone();
+        let refused = write(&another);
+        assert!(refused.as_ref().unwrap_err().ends_with("Nothing was written."), "{refused:?}");
+        assert!(another.0.0.borrow().get_ref() == &before, "another card was written");
+        let mine = Unseen(card(0xa1b2_c3d4));
+        assert_eq!(write(&mine), Ok(()));
+        std::fs::remove_file(&source).unwrap();
+        assert!(mine.0.0.borrow().get_ref()[..image.len()] == image[..]);
+    }
+
+    /// A small image with one partition, written to a file of its own for the test `name`
+    fn test_image(name: &str) -> (Vec<u8>, PathBuf) {
+        let mut image = vec![7u8; 64 * 512];
+        image[..34 * 512].fill(0);
+        image[446 + 4] = 0x0C;
+        image[446 + 8] = 40;
+        image[446 + 12] = 24;
+        image[510..512].copy_from_slice(&[0x55, 0xAA]);
+        let source = std::env::temp_dir().join(format!("zyperos-{name}-{}", std::process::id()));
+        std::fs::write(&source, &image).unwrap();
+        (image, source)
+    }
+
+    /// The card chosen, in its reader all along, with Cancel pressed while
+    /// the system asked for the password (the open): it is left as it was
+    #[test]
+    fn cancel_while_the_card_is_opened_writes_nothing() {
+        struct CancelAtOpen<'a> {
+            card: Memory,
+            cancel: &'a AtomicBool,
+        }
+        impl Reach for CancelAtOpen<'_> {
+            type Card = Memory;
+            fn writable(&self, _: &str, size: u64, key: &str) -> Result<(), String> {
+                crate::cards::still_in(Some((CARD as u64, "mine".into())), size, key)
+            }
+            fn open(&self, _: &str) -> Result<Memory, String> {
+                self.cancel.store(true, Ordering::Relaxed);
+                Ok(self.card.clone())
+            }
+            fn still(&self, _: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> { self.writable("", size, key) }
+            fn close(&self, _: Memory, _: &str) {}
+        }
+        let (_, source) = test_image("cancel-at-open");
+        let cancel = AtomicBool::new(false);
+        let reach = CancelAtOpen { card: Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(vec![1u8; CARD])))), cancel: &cancel };
+        let result = write_on(&reach, "disk4", Action::Fresh, &source, CARD as u64, "mine", &Default::default(), None, None,
+                              None, &[], &mut |_| {}, &cancel);
+        std::fs::remove_file(&source).unwrap();
+        assert_eq!(result, Err("cancelled".to_string()));
+        assert!(reach.card.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
+    }
+
+    /// Cancel reaches the helper: its stdin is kept, and Cancel closes it,
+    /// which ends a program reading it, here cat. Cancel before: closed at once
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cancel_closes_the_helpers_stdin() {
+        use std::process::{Command, Stdio};
+        let cat = || Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut child = cat();
+        hear_cancel(child.stdin.take(), &AtomicBool::new(false));
+        assert!(HELPER_STDIN.lock().unwrap().is_some(), "the helper's stdin was not kept");
+        stop_helper();
+        assert!(HELPER_STDIN.lock().unwrap().is_none(), "Cancel left the helper's stdin open");
+        assert!(child.wait().unwrap().success());
+        let mut child = cat();
+        hear_cancel(child.stdin.take(), &AtomicBool::new(true));
+        assert!(HELPER_STDIN.lock().unwrap().is_none(), "Cancel before the helper started left its stdin open");
+        assert!(child.wait().unwrap().success());
+    }
+
+    /// The card chosen, in its reader all along, but one the list says must
+    /// not be written (locked, fixed, a Flash Drive, or with a twin in
+    /// another reader): refused before it is opened, and left as it was,
+    /// though it is still the card chosen when it is opened
+    #[test]
+    fn a_card_the_list_refuses_is_not_written() {
+        struct Refused(Memory, std::cell::Cell<bool>);
+        impl Reach for Refused {
+            type Card = Memory;
+            fn writable(&self, _: &str, _: u64, _: &str) -> Result<(), String> {
+                Err(crate::cards::FIXED_REFUSED.into())
+            }
+            fn open(&self, _: &str) -> Result<Memory, String> {
+                self.1.set(true);
+                Ok(self.0.clone())
+            }
+            fn still(&self, _: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> {
+                crate::cards::still_in(Some((CARD as u64, "mine".into())), size, key)
+            }
+            fn close(&self, _: Memory, _: &str) {}
+        }
+        let (_, source) = test_image("refused");
+        let reach = Refused(Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(vec![1u8; CARD])))), Default::default());
+        let result = write_on(&reach, "disk4", Action::Fresh, &source, CARD as u64, "mine", &Default::default(), None, None,
+                              None, &[], &mut |_| {}, &AtomicBool::new(false));
+        std::fs::remove_file(&source).unwrap();
+        assert_eq!(result, Err(crate::cards::FIXED_REFUSED.to_string()));
+        assert!(!reach.1.get(), "the card was opened");
+        assert!(reach.0.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
+    }
+
+    /// What stops the helper's write: the window's stop line on its stdin,
+    /// or the end of it, the window gone
+    #[test]
+    fn the_helper_hears_a_stop() {
+        for input in ["stop\n", ""] {
+            let flag = AtomicBool::new(false);
+            stop_on(std::io::Cursor::new(input), &flag);
+            assert!(flag.load(Ordering::Relaxed), "{input:?}");
+        }
     }
 
     /// The Android app's update (installer-data.json) starts where this one

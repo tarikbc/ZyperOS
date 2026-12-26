@@ -2,6 +2,7 @@ package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
 import com.zyperos.installer.core.R36sBoot
+import com.zyperos.installer.core.StockTree
 import eu.depau.etchdroid.R
 import com.zyperos.installer.ui.finishedOf
 import org.junit.Assert.assertEquals
@@ -84,8 +85,8 @@ class PagesTest {
         val ticked = reread.copy(eraseFor = pages.eraseKey(selected))
         val thatReaderWithAnotherCard = selected.copy(card = r36sCard.copy(label = "OTHER"))
         val swapped = pages.readersChanged(ticked, listOf(thatReaderWithAnotherCard))
-        assertEquals(Action.UPDATE, swapped.action)
-        assertNull(swapped.eraseFor)
+        assertEquals(listOf(null, null, null), listOf(swapped.cardKey, swapped.action, swapped.eraseFor))
+        assertEquals(Step.CARD, pages.blocker(swapped)?.second)
     }
 
     @Test
@@ -145,17 +146,20 @@ class PagesTest {
         assertEquals(Action.FRESH, pages.readersChanged(failed, listOf(reader(card = blank))).action)
         val back = pages.readersChanged(pages.readersChanged(failed, emptyList()), listOf(reader("r2", allowed = false)))
         assertEquals(Action.FRESH, pages.readersChanged(back, listOf(reader("r2", card = blank))).action)
-        assertEquals(Action.UPDATE, pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).action)
+        assertNull(pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).cardKey)
     }
 
     @Test
     fun anotherCardOrAnotherReaderIsNotTheOneThatDropped() {
         val erase = at(Step.REVIEW, r = reader(card = blank)).copy(action = Action.FRESH)
         val gone = pages.readersChanged(erase, emptyList())
-        // Another card in it: what to do is chosen again
+        // Another card in it: never written by itself, it is chosen on the Card step, and what to do with it
         val back = pages.readersChanged(gone, listOf(reader("r2", allowed = false)))
-        assertEquals(Action.UPDATE, pages.readersChanged(back, listOf(reader("r2", card = pixel2Card))).action)
-        assertNull(pages.readersChanged(back, listOf(reader("r2", card = blank.copy(size = 63_864_569_856)))).action)
+        for (other in listOf(pixel2Card, blank.copy(size = 63_864_569_856), blank.copy(id = 9))) {
+            val put = pages.readersChanged(back, listOf(reader("r2", card = other)))
+            assertEquals(listOf(null, null), listOf(put.cardKey, put.action))
+            assertEquals(Step.CARD, pages.blocker(put)?.second)
+        }
         // Another reader, or two of the same at once: never chosen by itself
         assertEquals("r1", pages.readersChanged(gone, listOf(reader("r2").copy(id = "other"))).cardKey)
         assertEquals("r1", pages.readersChanged(gone, listOf(reader("r2"), reader("r3"))).cardKey)
@@ -395,4 +399,138 @@ class PagesTest {
         assertFalse(pages.keepsBoard(at(Step.SOURCE)))
         assertFalse(pages.plan(at(Step.SOURCE))!!.keeps)
     }
+
+    @Test
+    fun theStockCardPicksTheOnlyBoardAndAsksForOneOfSeveral() {
+        val s = at(Step.BOARD, "r36s", reader(card = blank)).copy(action = Action.FRESH)
+        assertNull(pages.stockNote(s))
+        fun read(vararg boards: String) =
+            pages.withStock(s, StockRead(found(StockTree.Kind.READ, boards.toList(), "a.dtb"), inPlace = 2))
+        fun then(w: Words) = Sentences(listOf(w, Res(R.string.zy_stock_put_back)))
+        val one = read("v3p3")
+        assertEquals(listOf("v3p3"), pages.stockBoards(one).map { it.id })
+        assertEquals(then(Res(R.string.zy_stock_one)), pages.stockNote(one))
+        assertEquals("v3p3", pages.boardFor(one)?.id)
+        assertNull(pages.problem(one, Step.BOARD))
+        // Several: none is picked, Not sure neither, until the player does
+        val some = read("eep1", "k36p1")
+        assertNull(pages.boardFor(some))
+        assertEquals(Note(Res(R.string.zy_need_board)), pages.problem(some, Step.BOARD))
+        assertEquals(Step.BOARD, pages.next(some).step)
+        for (id in listOf("k36p1", NOT_SURE)) {
+            assertEquals(id, pages.boardFor(some.copy(board = id))?.id)
+            assertNull(pages.problem(some.copy(board = id), Step.BOARD))
+        }
+        // One picked before stays when it is among them, and is picked again when it isn't
+        val several = some.stock!!
+        assertEquals("eep1", pages.withStock(s.copy(board = "eep1"), several).board)
+        assertNull(pages.withStock(s.copy(board = "v21"), several).board)
+        // An update goes on with the card's own board, or the only one
+        val update = at(Step.BOARD, "r36s", reader(card = r36sCard)).copy(action = Action.UPDATE)
+        assertNull(pages.problem(pages.withStock(update, several), Step.BOARD))
+        assertTrue(pages.keepsBoard(pages.withStock(update, several)))
+        assertEquals("v3p3", pages.boardFor(pages.withStock(update, one.stock!!))?.id)
+        // A tree that fits none, and a read that failed, change nothing
+        assertEquals("v21", pages.withStock(s.copy(board = "v21"), read().stock!!).board)
+        assertEquals("v21", pages.withStock(s.copy(board = "v21"), StockRead(error = Raw("x"))).board)
+        // What a tree can't tell apart: by the panel's own row where one is among them
+        assertEquals(then(Res(R.string.zy_stock_some_panel, "Panel 0")), pages.stockNote(read("v12-panel0", "panel-0")))
+        assertEquals(then(Res(R.string.zy_stock_some)), pages.stockNote(read("eep1", "k36p1")))
+        assertEquals(then(Res(R.string.zy_stock_unknown)), pages.stockNote(read()))
+        assertEquals(Res(R.string.zy_stock_none), pages.stockNote(s.copy(stock = StockRead(found(StockTree.Kind.NO_CARD)))))
+        // A file: no card to put back
+        assertEquals(Res(R.string.zy_stock_unreadable, "b.dtb"), pages.stockNote(s.copy(stock = StockRead(found(StockTree.Kind.UNREADABLE, file = "b.dtb")))))
+    }
+
+    /** The stock card left in the reader is never the one written */
+    @Test
+    fun theStockCardInTheReaderStopsTheWrite() {
+        val chosen = at(Step.BOARD, "r36s", reader(card = blank.copy(id = 1))).copy(action = Action.FRESH)
+        fun inReader(s: UiState, id: Long) = s.copy(readers = listOf(reader(card = blank.copy(id = id))))
+        val tree = found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb")
+        val read = chosen.copy(stock = pages.stockRead(chosen, tree, 2))
+        assertNull(pages.problem(read, Step.CARD))
+        val left = inReader(read, 2).copy(step = Step.REVIEW)
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(left, Step.CARD))
+        assertEquals(Step.CARD, pages.blocker(left)?.second)
+        // Read once more while it is there, it is still not the card chosen; swapped back, nothing stops
+        assertEquals(2L, pages.stockRead(left, tree, 2).inPlace)
+        assertNull(pages.problem(inReader(read, 1), Step.CARD))
+        // No tree on the card read: it is no stock card
+        assertNull(pages.stockRead(chosen, found(StockTree.Kind.NO_CARD), 2).inPlace)
+        assertNull(pages.stockRead(chosen, found(StockTree.Kind.NO_CARD), 2).card)
+    }
+
+    /**
+     * The card chosen before it was read is the stock card itself: it isn't written either, and a
+     * later read that finds no tree on another card doesn't let it be
+     */
+    @Test
+    fun theStockCardChosenFirstIsNotWritten() {
+        val chosen = at(Step.BOARD, "r36s", reader(card = blank.copy(id = 1))).copy(action = Action.FRESH)
+        val tree = found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb")
+        val read = pages.withStock(chosen, pages.stockRead(chosen, tree, 1)).copy(step = Step.REVIEW)
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(read, Step.CARD))
+        assertEquals(Step.CARD, pages.blocker(read)?.second)
+        val again = pages.withStock(read, pages.stockRead(read, found(StockTree.Kind.NO_CARD), 2))
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(again, Step.CARD))
+        // Another card in its place is not refused for it
+        assertNull(pages.problem(again.copy(readers = listOf(reader(card = blank.copy(id = 3)))), Step.CARD))
+    }
+
+    /** A reader that goes away each time its card is taken out: the swap for the stock card and back keeps every choice */
+    @Test
+    fun theStockCardInAReaderThatDropsKeepsEveryChoice() {
+        val mine = blank.copy(id = 1)
+        val stockCard = blank.copy(id = 2, size = 7_948_206_080)
+        val tree = found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb")
+        fun drop(s: UiState, key: String, card: CardInfo): UiState {
+            val gone = pages.settle(pages.readersChanged(s, emptyList()))
+            val asked = pages.settle(pages.readersChanged(gone, listOf(reader(key, allowed = false))))
+            return pages.settle(pages.readersChanged(asked, listOf(reader(key, card = card))))
+        }
+        val start = at(Step.BOARD, "r36s", reader(card = mine)).copy(action = Action.FRESH, board = "v21")
+        // The stock card in, before it is read as one: still on the Board step, still an erase
+        val swapped = drop(start, "r2", stockCard)
+        assertEquals(Step.BOARD, swapped.step)
+        assertEquals(Action.FRESH, swapped.action)
+        val read = pages.settle(swapped.copy(stock = pages.stockRead(swapped, tree, 2)))
+        assertEquals(2L, read.stock?.inPlace)
+        // Not one to write on any step, and Next says why
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(read, Step.CARD))
+        assertEquals(Step.BOARD, pages.next(read).step)
+        // Its own card back: everything as it was chosen
+        val back = drop(read, "r3", mine)
+        assertNull(pages.problem(back, Step.CARD))
+        assertNull(back.lost)
+        assertEquals(listOf(Action.FRESH, "v21", "r3"), listOf(back.action, back.board, back.cardKey))
+        assertEquals(Step.SOURCE, pages.next(back).step)
+        // A read that fails while the card is out waits for the same card
+        val failed = pages.settle(pages.readersChanged(read, listOf(reader("r2", allowed = true).copy(error = Raw("I/O error")))))
+        assertEquals(Action.FRESH, drop(failed, "r3", mine).action)
+        // Never read as the stock card, and the step left: what to do with it is chosen again
+        assertNull(pages.settle(pages.next(swapped)).action)
+        assertNull(pages.settle(pages.next(swapped)).lost)
+        assertNull(pages.settle(pages.next(swapped)).cardKey)
+    }
+
+    /** A reader that stays plugged in: the card is read again for the review, and once more when it is swapped back */
+    @Test
+    fun theStockCardLeftInAReaderThatStaysIsWaitedOut() {
+        val mine = blank.copy(id = 1)
+        val stockCard = blank.copy(id = 2, size = 7_948_206_080)
+        val start = at(Step.BOARD, "r36s", reader(card = mine)).copy(action = Action.FRESH, board = "v21")
+        val read = start.copy(stock = pages.stockRead(start, found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb"), 2))
+        // Nothing told the app the card was swapped, so Next goes on, and the review reads it
+        assertEquals(Step.SOURCE, pages.next(read).step)
+        val left = pages.settle(pages.readersChanged(read.copy(step = Step.REVIEW), listOf(reader(card = stockCard))))
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(left, Step.CARD))
+        assertEquals(Action.FRESH, left.action)
+        assertFalse(pages.ready(left))
+        val back = pages.settle(pages.readersChanged(left, listOf(reader(card = mine))))
+        assertNull(pages.problem(back, Step.CARD))
+        assertEquals(listOf(Action.FRESH, "v21"), listOf(back.action, back.board))
+    }
+
+    private fun found(kind: StockTree.Kind, boards: List<String> = emptyList(), file: String = "") = StockTree.Found(kind, boards, file)
 }

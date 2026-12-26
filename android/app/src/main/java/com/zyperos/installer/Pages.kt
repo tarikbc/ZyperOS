@@ -2,6 +2,7 @@ package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
 import com.zyperos.installer.core.R36sBoot
+import com.zyperos.installer.core.StockTree
 import eu.depau.etchdroid.R
 
 /**
@@ -50,6 +51,8 @@ data class CardInfo(
     val panel: String? = null,
     /** The R36S's board lines the card's own r36s-boot.txt gives, for a handheld with boards; null for none or none readable */
     val boardLines: R36sBoot.CardLines? = null,
+    /** Which card it is (CardProbe.idOf): a reader stays the same while its card is swapped */
+    val id: Long? = null,
 )
 
 /**
@@ -83,6 +86,16 @@ data class ReleaseInfo(val version: String, val devices: Set<String>, val releas
 /** An image file the player chose, once it is checked: its name, the handheld it is for, its size */
 data class ImageInfo(val name: String, val device: String, val size: Long, val ref: SourceRef)
 
+/** The card the R36S came with, or its .dtb file, as it was read: what was found, or why it couldn't be */
+data class StockRead(
+    val found: StockTree.Found? = null,
+    val error: Words? = null,
+    /** The stock card's id (CardInfo.id), when it went in the reader where the card chosen was */
+    val inPlace: Long? = null,
+    /** The stock card's id (CardInfo.id), whichever card was chosen: null when no stock tree was on the card read */
+    val card: Long? = null,
+)
+
 data class UiState(
     val screen: Screen = Screen.MAIN,
     val step: Step = Step.DEVICE,
@@ -94,14 +107,23 @@ data class UiState(
     /** The reader chosen. Past the Card step it stays chosen while it is unplugged */
     val cardKey: String? = null,
     /**
-     * The reader chosen, as it was before it went away past the Card step, until its card is read
-     * again: some phones drop a reader for a moment, and it comes back under another key
+     * The reader chosen, as it was before it went away past the Card step, or before the stock card
+     * was read in it, until its own card is read again. Some phones drop a reader for a moment, and
+     * some readers go when their card is taken out: it comes back under another key
      */
     val lost: Reader? = null,
     /** None until chosen, or Update when the card can take it. Never Erase by itself */
     val action: Action? = null,
     /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
     val board: String? = null,
+    /** The stock card read on the Board step, and whether it is being read (Pages.withStock) */
+    val stock: StockRead? = null,
+    val stockReading: Boolean = false,
+    /**
+     * Every card read as the stock card while the app is open, by its id (CardInfo.id), kept
+     * whatever is read later: never the card written, as nothing here lets the player say it is
+     */
+    val stocks: Set<Long> = emptySet(),
     /** A rumble motor the owner added (r36s.rs's MOTOR): ticked beside a board that can take one, off until it is */
     val motor: Boolean = false,
     /** The screen panel row picked, by id, for a handheld with panels: null is the first row, or the card's own on an update */
@@ -264,7 +286,76 @@ class Pages(val data: InstallerData) {
         val boards = boards(s)
         if (boards.isEmpty()) return null
         if (keepsBoard(s)) return keptRow(s)
+        if (boardNeeded(s)) return null
         return boards.firstOrNull { it.id == (s.board ?: NOT_SURE) } ?: boards[0]
+    }
+
+    /** The boards the stock card's own tree is the tree of, in the list's order: what it can't tell apart, together */
+    fun stockBoards(s: UiState): List<InstallerData.Board> {
+        val ids = s.stock?.found?.boards ?: return emptyList()
+        return boards(s).filter { it.id in ids }
+    }
+
+    /**
+     * Whether the board has to be picked: the stock card fits several, and Not sure, which would
+     * drive the default panel, is then a choice too, never the default
+     */
+    fun boardNeeded(s: UiState): Boolean = s.board == null && !keepsBoard(s) && stockBoards(s).size > 1
+
+    /**
+     * The stock card read: the only board it fits is picked. Of several none is, and one picked before
+     * that is not among them is picked again; an update keeps what it had
+     */
+    fun withStock(s: UiState, stock: StockRead): UiState {
+        val t = s.copy(stock = stock, stockReading = false, stocks = s.stocks + listOfNotNull(stock.card))
+        if (stock.found == null) return t
+        val fits = stockBoards(t).map { it.id }
+        return when {
+            fits.size == 1 -> t.copy(board = fits[0])
+            fits.isNotEmpty() && t.action != Action.UPDATE && t.board !in fits -> t.copy(board = null)
+            else -> t
+        }
+    }
+
+    /**
+     * The stock card, read for its board, is the card in the reader chosen: it is not the one to
+     * write, whether it went in where the card chosen was or was the card chosen before it was read
+     */
+    fun stockInPlace(s: UiState): Boolean {
+        val id = selected(s)?.card?.id
+        return id != null && (id == s.stock?.inPlace || id in s.stocks)
+    }
+
+    /**
+     * What the stock card's read leaves: its id, when it is another card than the one chosen, or the
+     * one that already was
+     */
+    fun stockRead(s: UiState, found: StockTree.Found, id: Long): StockRead {
+        val chosen = s.lost ?: selected(s)
+        val stock = found.kind != StockTree.Kind.NO_CARD
+        val swapped = stock && (id != chosen?.card?.id || id == s.stock?.inPlace)
+        return StockRead(found, inPlace = if (swapped) id else null, card = if (stock) id else null)
+    }
+
+    /** What reading the stock card came to, as the Board step says it; null before it is read */
+    fun stockNote(s: UiState): Words? {
+        if (s.stockReading) return Res(R.string.zy_stock_reading)
+        val stock = s.stock ?: return null
+        val found = stock.found ?: return stock.error
+        val boards = stockBoards(s)
+        val said = when (found.kind) {
+            StockTree.Kind.NO_CARD -> return Res(R.string.zy_stock_none)
+            StockTree.Kind.UNCLEAR -> Res(R.string.zy_stock_unclear)
+            StockTree.Kind.UNREADABLE -> Res(R.string.zy_stock_unreadable, found.file)
+            StockTree.Kind.READ -> when (boards.size) {
+                0 -> Res(R.string.zy_stock_unknown)
+                1 -> Res(R.string.zy_stock_one)
+                else -> boards.firstOrNull { it.group == "panel" }
+                    ?.let { Res(R.string.zy_stock_some_panel, it.name) } ?: Res(R.string.zy_stock_some)
+            }
+        }
+        // It is in the reader the card for ZyperOS was in
+        return if (stock.inPlace != null) Sentences(listOf(said, Res(R.string.zy_stock_put_back))) else said
     }
 
     /**
@@ -337,10 +428,11 @@ class Pages(val data: InstallerData) {
                 r.error != null -> Note(r.error, true)
                 r.reading || r.card == null -> Note(Res(R.string.zy_card_reading_note))
                 r.card.flashDrive -> Note(Res(R.string.zy_flash_drive), true)
+                stockInPlace(s) -> Note(Res(R.string.zy_card_stock), true)
                 else -> null
             }
             Step.ACTION -> if (s.action == null) Note(Res(R.string.zy_need_action)) else null
-            Step.BOARD -> null
+            Step.BOARD -> if (boardNeeded(s)) Note(Res(R.string.zy_need_board)) else null
             Step.SOURCE -> if (s.source == Source.RELEASE) {
                 val rel = s.release
                 when {
@@ -387,7 +479,8 @@ class Pages(val data: InstallerData) {
      * one before it
      */
     fun settle(s: UiState): UiState {
-        var t = s
+        // Another card left in the reader on the Board step, and the step left
+        var t = found(s)
         val r = selected(t)
         if (t.action == Action.UPDATE && updateBlocked(t, r) != null) t = t.copy(action = null)
         if (t.screen == Screen.MAIN && !applies(t, t.step)) {
@@ -408,6 +501,28 @@ class Pages(val data: InstallerData) {
         val t = if (d != null && !s.deviceByHand) s.copy(device = d) else s
         return t.copy(action = defaultAction(t, r), eraseFor = null, lost = null)
     }
+
+    /**
+     * The card waited for ([UiState.lost]), once the reader's card is read: that one, and every
+     * choice stays; another, and what to do is chosen again. But the stock card is only a visitor:
+     * on the Board step, where it is asked for, and wherever it was read as the stock card
+     */
+    private fun found(s: UiState): UiState {
+        val lost = s.lost ?: return s
+        val card = selected(s)?.card ?: return s
+        return when {
+            card == lost.card -> s.copy(lost = null)
+            s.step == Step.BOARD || stockInPlace(s) -> s
+            else -> anotherCard(s)
+        }
+    }
+
+    /**
+     * Another card read where the one chosen was. Past the Card step it is never taken for the one
+     * to write by itself: the player goes back and chooses it
+     */
+    private fun anotherCard(s: UiState): UiState =
+        cardChanged(if (s.step.ordinal > Step.CARD.ordinal) s.copy(cardKey = null) else s)
 
     /**
      * The readers plugged in now: up to the Card step the only one is chosen; past it, the one
@@ -431,14 +546,16 @@ class Pages(val data: InstallerData) {
             // A reader about to go away fails its read first
             val was = selected(s)
             val now = selected(t)
-            if (was?.card != null && now?.card == null && now?.error != null) t = t.copy(lost = was, eraseFor = null)
+            if (was?.card != null && now?.card == null && now?.error != null) t = t.copy(lost = s.lost ?: was, eraseFor = null)
         }
-        val lost = t.lost
-        if (lost != null) {
-            val card = selected(t)?.card ?: return t
-            return if (card == lost.card) t.copy(lost = null) else cardChanged(t)
+        if (t.lost != null) return found(t)
+        if (t.cardKey == before && selected(t)?.card == selected(s)?.card) return t
+        // The stock card in its reader, which stayed: the card chosen is waited for as well
+        return when {
+            stockInPlace(t) -> t.copy(lost = selected(s), eraseFor = null)
+            t.cardKey == before && selected(s)?.card != null && selected(t)?.card != null -> anotherCard(t)
+            else -> cardChanged(t)
         }
-        return if (t.cardKey != before || selected(t)?.card != selected(s)?.card) cardChanged(t) else t
     }
 
     /** Whether the write made ready can start: for the reader it was made for, there all along, with nothing left to ask */

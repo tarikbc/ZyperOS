@@ -64,6 +64,11 @@ class ZyperHomeActivity : ComponentActivity() {
             if (uri != null) vm.useImage(uri)
         }
 
+    private val pickStockTree =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) vm.useStockFile(uri)
+        }
+
     private lateinit var permissionIntent: PendingIntent
 
     /** A reader plugged in or out, or Android's answer for one: the list again */
@@ -123,6 +128,9 @@ class ZyperHomeActivity : ComponentActivity() {
         override fun card(key: String) = vm.chooseCard(key)
         override fun action(a: Action) = vm.chooseAction(a)
         override fun board(id: String) = vm.chooseBoard(id)
+        override fun stockCard() = vm.readStockCard()
+        // Android knows no type for a .dtb, so every file shows
+        override fun stockFile() = pickStockTree.launch(arrayOf("*/*"))
         override fun panel(id: String) = vm.choosePanel(id)
         override fun motor() = vm.toggleMotor()
         override fun release() = vm.chooseRelease()
@@ -152,7 +160,7 @@ class ZyperHomeActivity : ComponentActivity() {
 
     /** Android's question before it puts the new app in place (SelfUpdate.answer) */
     private fun askAndroid(ask: Intent) {
-        if (Writes.busy.get()) return SelfUpdate.hold(this)
+        if (Writes.busy.value) return SelfUpdate.hold(this)
         SelfUpdate.asked()
         try {
             startActivity(ask)
@@ -217,7 +225,7 @@ class ZyperHomeActivity : ComponentActivity() {
         val device = vm.descriptor(s.cardKey)
         if (plan == null || device == null || !vm.pages.ready(s)) return vm.interrupted()
         vm.launched()
-        if (Writes.busy.get()) return
+        if (Writes.busy.value) return
         if (plan.action == Action.UPDATE) {
             UpdateRegistry.arm(UpdateJob(p.name, p.handheld.updateSkip, vm.data.updateThrough, p.handheld.bootLabel))
         } else {
@@ -225,7 +233,7 @@ class ZyperHomeActivity : ComponentActivity() {
         }
         // A reader kept from the last write goes back to the writer, which claims it itself
         CardHold.release()
-        Writes.handed = Handed(plan, vm.pages.flow(s))
+        Writes.handed = Handed(plan, vm.pages.flow(s), vm.pages.selected(s)?.card?.id, plan.cardSize)
         val uri = ImageProvider.serve(this, ImageProvider.Served(p.head, p.headLen, p.size, p.name, p.source))
         val jobId = Random.nextInt()
         startForegroundServiceCompat(getStartJobIntent(uri, device, jobId, 0, false, this, WorkerService::class.java))

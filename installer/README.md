@@ -117,6 +117,22 @@ Add, the extras when nothing can go on that card).
    sure*, chosen at first, writes nothing: the card drives panel 4, its own
    default. If the screen stays black, pick another board and install again
    (or edit `r36s-boot.txt` on a computer, as the file says).
+   *Read my stock card* shows the boards the card the R36S came with fits,
+   by the device tree its boot partition starts, and *Choose a .dtb file*
+   the same from a copy of the tree (`src-tauri/src/stocktree.rs`; what each
+   board's tree says is `stock-boards.json`, which `make installer-data`
+   writes). It reads only a volume the computer has mounted, asks for no
+   password. The only board it fits is picked; of several the player picks
+   one, or *Not sure*, before going on. Where the name printed on a
+   board and its tree disagree about the panel, the tree is right, as it
+   drives that screen; the printed name chooses only among the boards shown.
+   The stock card is never the card written, though it was in the same
+   reader: a card is known by the ids on it (`cards.rs`, `Card`'s `key`: its
+   partitions' and volumes', the disk's own on Windows) and its size, asked
+   again before the write and once more with the disk open. Another card, or
+   one whose ids can't be read, is chosen again first. Two blank cards of one
+   size are alike, and so are two just written from one image and not started yet: the Review
+   step's name and size are all there is to tell them by.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain
@@ -227,6 +243,7 @@ card now, and **Back** goes to the review with every choice as it was.
   a card in an odd reader is shown there with the reason and can't be chosen.
 - The only card in the computer is chosen by itself, but not one larger than
   256 GB with no ZyperOS on it: that one has to be clicked.
+- A card is not written while another in the computer looks the same.
 - The disk the computer runs from is never offered, removable or not: a Mac
   or a PC started from a USB drive, a Linux live stick.
 - Just before the disk is opened, the card is looked for again: it must be
@@ -351,6 +368,8 @@ it is published; its device is offered even when the release has no image
 for it. The page also opens in a plain browser, on made-up cards and a
 made-up write, to look at the design: serve `ui/` and open it (add
 `?r36s` for an image file that is the R36S's, which shows its board choice,
+`&stock=clone`, `k36`, `other`, `no-card`, `several` or `unclear` for the
+stock card it then reads,
 `?image=brickpro` for a Brick image file that carries the TrimUI Brick Pro,
 `?release` for a release to download, the Pixel 2's only, `&brick` for the
 Brick's too, `?nocard` for no card, and

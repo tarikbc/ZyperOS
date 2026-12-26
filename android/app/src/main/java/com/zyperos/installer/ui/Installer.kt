@@ -95,6 +95,8 @@ interface Actions {
     fun card(key: String) {}
     fun action(a: Action) {}
     fun board(id: String) {}
+    fun stockCard() {}
+    fun stockFile() {}
     fun panel(id: String) {}
     fun motor() {}
     fun release() {}
@@ -570,6 +572,7 @@ private fun BoardStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     Head(stringResource(R.string.zy_board_title, pages.deviceName(s.device)), stringResource(R.string.zy_board_sub), z)
     val r = pages.data.r36s
     val picked = pages.boardFor(s)
+    StockCard(s, pages, z, act)
     for ((group, boards) in pages.boards(s).groupBy { it.group }) {
         Column(Modifier.padding(bottom = 14.dp)) {
             GroupHead(
@@ -613,6 +616,34 @@ private fun BoardStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
         }
     }
     Hint(stringResource(R.string.zy_board_hint_black), z)
+}
+
+/**
+ * The board from the card the R36S came with, for a player who can't see its name: read when asked,
+ * and its rows shown over the list: the only one picked, several for the player to pick
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StockCard(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
+    val picked = pages.boardFor(s)
+    val boards = pages.stockBoards(s)
+    Column(Modifier.padding(bottom = 14.dp)) {
+        Text(
+            stringResource(R.string.zy_stock_head), color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp,
+            modifier = Modifier.padding(start = 2.dp),
+        )
+        // The links' own room at their left taken back, so their words line up with the heading
+        FlowRow(Modifier.offset(x = (-8).dp)) {
+            Link(z, stringResource(R.string.zy_stock_read), enabled = !s.stockReading) { act.stockCard() }
+            Link(z, stringResource(R.string.zy_stock_pick), enabled = !s.stockReading) { act.stockFile() }
+        }
+        pages.stockNote(s)?.let { Hint(words(it), z, modifier = Modifier.padding(bottom = if (boards.isEmpty()) 0.dp else 8.dp)) }
+        if (boards.isNotEmpty()) {
+            Panel(z) {
+                for (b in boards) Choice(z, b.name, on = picked?.id == b.id) { act.board(b.id) }
+            }
+        }
+    }
 }
 
 /** A handheld's screen panels, the card's own default first: each one's name and what its handheld's docs say tells it */

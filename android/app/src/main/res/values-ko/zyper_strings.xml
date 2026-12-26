@@ -50,11 +50,13 @@
     <string name="zy_card_reading">카드 읽는 중</string>
     <string name="zy_card_held">앱이 마지막으로 쓴 뒤로 이 카드 리더를 붙잡고 있어요. 다시 사용하려면 뽑았다가 꽂으세요.</string>
     <string name="zy_card_none">이 카드 리더에 카드가 없어요.</string>
+    <string name="zy_card_several">이 카드 리더에 카드가 두 장 이상 있어요. 한 장만 남겨 주세요.</string>
     <string name="zy_card_unreadable">카드를 읽을 수 없어요: %1$s</string>
     <string name="zy_flash_drive">기기의 Flash Drive예요. 카드의 ZYPEROS 부분만 보여요. 설치하거나 업데이트하려면 카드를 카드 리더에 넣으세요.</string>
     <string name="zy_card_other">이 카드는 %1$s용이에요. 기기로 돌아가서 고르세요.</string>
     <string name="zy_card_gone">카드가 더 이상 없어요. 다시 꽂거나 다른 카드를 고르세요.</string>
     <string name="zy_need_reader">이 휴대폰에 카드 리더를 꽂으세요.</string>
+    <string name="zy_card_stock">이 카드는 기본 카드예요. ZyperOS용 카드를 카드 리더에 다시 넣거나 카드 단계에서 다시 고르세요.</string>
     <string name="zy_need_card_reader">카드를 카드 리더에 넣으세요.</string>
     <string name="zy_need_card">카드를 고르세요.</string>
     <string name="zy_card_denied">앱이 이 카드 리더를 사용할 수 없어요. 다시 선택하고 허용하세요.</string>
@@ -70,10 +72,23 @@
     <string name="zy_erase_what">카드의 모든 것을 지운 다음 ZyperOS를 넣어요.</string>
     <string name="zy_action_add_note">ZyperOS가 있는 카드에 PICO-8이나 PortMaster를 추가하는 것과 Flash Drive로 업데이트하는 것은 컴퓨터의 ZyperOS Installer에서 해요. 둘 다 카드의 게임 파티션에 쓰는데, 이 앱은 그렇게 할 수 없어요.</string>
     <string name="zy_need_action">할 일을 고르세요.</string>
+    <string name="zy_need_board">보드를 고르거나 ‘잘 모르겠음’을 고르세요.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">%1$s에 어떤 보드가 들어 있나요?</string>
     <string name="zy_board_sub">보드 이름은 뒷면 커버 아래 보드에 인쇄되어 있어요. 카드가 어떤 화면 패널을 구동할지 정하는 데 쓰여요. 왼쪽 위 Rockchip 칩 옆에 RAM 칩이 하나만 있으면 R36S-V12라고 인쇄되어 있어도 클론 보드예요. 클론 보드 아래에 있어요.</string>
+    <string name="zy_stock_head">이름을 확인할 수 없나요?</string>
+    <string name="zy_stock_read">기본 카드 읽기</string>
+    <string name="zy_stock_pick">.dtb 파일 고르기</string>
+    <string name="zy_stock_reading">기본 카드를 읽고 있어요.</string>
+    <string name="zy_stock_none">기본 카드를 찾지 못했어요. R36S에 들어 있던 카드를 카드 리더에 넣고 다시 읽으세요.</string>
+    <string name="zy_stock_unclear">카드에 .dtb 파일이 여러 개 있고, R36S가 어떤 파일로 시작하는지 알 수 없어요.</string>
+    <string name="zy_stock_unreadable">%1$s 파일을 읽지 못했어요.</string>
+    <string name="zy_stock_unknown">기본 카드에 맞는 보드가 이 목록에 없어요.</string>
+    <string name="zy_stock_one">기본 카드가 이 보드와 맞아서 이미 선택했어요.</string>
+    <string name="zy_stock_some">기본 카드가 이 보드들과 맞아요. 보드에 인쇄된 이름이나 기기 이름을 고르세요.</string>
+    <string name="zy_stock_some_panel">기본 카드가 이 보드들과 맞아요. 보드에 인쇄된 이름을 고르세요. 확인할 수 없으면 %1$s 항목을 고르세요.</string>
+    <string name="zy_stock_put_back">그런 다음 ZyperOS용 카드를 카드 리더에 다시 넣으세요.</string>
     <string name="zy_board_group_common">가장 흔한 보드</string>
     <string name="zy_board_group_other">다른 보드</string>
     <string name="zy_board_group_clone">클론 보드</string>

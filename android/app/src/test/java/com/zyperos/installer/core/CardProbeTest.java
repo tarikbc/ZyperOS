@@ -63,6 +63,53 @@ public class CardProbeTest {
         return c;
     }
 
+    /** After the stock card was read in its reader, only the card chosen before is written */
+    @Test
+    public void onlyTheChosenCardIsWritten() throws Exception {
+        byte[] mine = card(true, "PX2BOOT");
+        long id = CardProbe.idOf(disk(mine));
+        long size = mine.length;
+        byte[] head = java.util.Arrays.copyOf(card(false, "PX2BOOT"), UpdatePlanner.HEAD);
+        assertTrue(WriteGuard.allows(disk(mine), id, size, false, null));
+        // Used on another device meanwhile: the same card
+        byte[] used = mine.clone();
+        used[(2048 + 32768 + 4096) * SECTOR + 112] = 40;
+        assertTrue(WriteGuard.allows(disk(used), id, size, false, null));
+        // The same image on a card of the same size, whose first start made a games partition of its own
+        byte[] twin = mine.clone();
+        twin[(2048 + 32768 + 4096) * SECTOR + 100] = 7;
+        assertFalse(WriteGuard.allows(disk(twin), id, size, false, null));
+        // A stock card of the same size, a blank one, and one that isn't known
+        byte[] stock = new byte[mine.length];
+        UpdatePlannerTest.mbr(stock, new long[][]{{0x0C, 32768, 2048}});
+        assertFalse(WriteGuard.allows(disk(stock), id, size, false, null));
+        assertFalse(WriteGuard.allows(disk(new byte[mine.length]), id, size, false, null));
+        assertFalse(WriteGuard.allows(disk(mine), null, size, false, null));
+        assertFalse(WriteGuard.allows(disk(mine), id, size + SECTOR, false, null));
+        // An install going on after the reader dropped: the image's table is on the card by then
+        byte[] begun = card(false, "PX2BOOT");
+        byte[] sized = java.util.Arrays.copyOf(begun, mine.length);
+        assertTrue(WriteGuard.allows(disk(sized), id, size, true, head));
+        assertFalse(WriteGuard.allows(disk(sized), id, size, false, head));
+        assertFalse(WriteGuard.allows(disk(stock), id, size, true, head));
+    }
+
+    /** A card formatted whole, which Android may mount between two looks, stays itself */
+    @Test
+    public void aCardWithNoTableIsKnownByItsSerial() throws Exception {
+        byte[] whole = new byte[64 * SECTOR];
+        exfat(whole, 0, "GAMES");
+        byte[] used = whole.clone();
+        used[106] = 2;
+        used[112] = 40;
+        byte[] other = whole.clone();
+        other[100] = 7;
+        long id = CardProbe.idOf(disk(whole));
+        assertEquals(id, CardProbe.idOf(disk(used)));
+        assertTrue(id != CardProbe.idOf(disk(other)));
+        assertTrue(id != CardProbe.idOf(disk(new byte[64 * SECTOR])));
+    }
+
     @Test
     public void aStartedZyperosCard() throws Exception {
         CardProbe.Card c = CardProbe.read(disk(card(true, "PX2BOOT")), List.of("PX2BOOT", "R36SBOOT"));

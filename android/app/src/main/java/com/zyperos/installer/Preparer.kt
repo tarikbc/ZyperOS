@@ -227,7 +227,7 @@ object Preparer {
      * the image handed to the writer, which a retry reads again (core.Cache)
      */
     fun clean(context: Context) {
-        for (f in Cache.deletable(workDir(context), served(context), Writes.busy.get())) {
+        for (f in Cache.deletable(workDir(context), served(context), Writes.busy.value)) {
             if (!f.delete()) android.util.Log.w("ZyperOS", "Can't delete ${f.path}")
         }
     }

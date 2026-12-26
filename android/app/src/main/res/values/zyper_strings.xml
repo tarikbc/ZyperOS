@@ -50,11 +50,13 @@
     <string name="zy_card_reading">Reading the card</string>
     <string name="zy_card_held">The app keeps this reader since its last write. Unplug it to use it again.</string>
     <string name="zy_card_none">There is no card in this reader.</string>
+    <string name="zy_card_several">There is more than one card in this reader. Leave only one in it.</string>
     <string name="zy_card_unreadable">The card can\'t be read: %1$s</string>
     <string name="zy_flash_drive">A handheld\'s Flash Drive: only the ZYPEROS part of its card. To install or update, put the card in a card reader.</string>
     <string name="zy_card_other">This card is for the %1$s: go back to Handheld to choose it.</string>
     <string name="zy_card_gone">The card isn\'t there anymore. Plug it back in, or choose another.</string>
     <string name="zy_need_reader">Plug a card reader into this phone.</string>
+    <string name="zy_card_stock">This is your stock card. Put the card for ZyperOS back in the reader, or choose again on the Card step.</string>
     <string name="zy_need_card_reader">Put the card in a card reader.</string>
     <string name="zy_need_card">Choose the card.</string>
     <string name="zy_card_denied">The app may not use this card reader. Choose it again, and allow it.</string>
@@ -70,10 +72,23 @@
     <string name="zy_erase_what">Erases everything on the card, then puts ZyperOS on it.</string>
     <string name="zy_action_add_note">Add PICO-8 or PortMaster to a card that has ZyperOS, and Update over Flash Drive, are in ZyperOS Installer on a computer. They write the card\'s games partition, which this app can\'t.</string>
     <string name="zy_need_action">Choose what to do.</string>
+    <string name="zy_need_board">Pick your board, or Not sure.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Which board is in your %1$s?</string>
     <string name="zy_board_sub">Its name is printed on the board, under the back cover. It tells the card which screen panel to drive. One RAM chip at the top left, beside the Rockchip chip, means a clone board, even one printed R36S-V12: it is under Clone boards.</string>
+    <string name="zy_stock_head">Can\'t see its name?</string>
+    <string name="zy_stock_read">Read my stock card</string>
+    <string name="zy_stock_pick">Choose a .dtb file</string>
+    <string name="zy_stock_reading">Reading the stock card.</string>
+    <string name="zy_stock_none">No stock card found. Put the card your R36S came with in the reader, and read it again.</string>
+    <string name="zy_stock_unclear">The card has several .dtb files, and doesn\'t say which one your R36S starts.</string>
+    <string name="zy_stock_unreadable">Couldn\'t read %1$s.</string>
+    <string name="zy_stock_unknown">Your stock card fits no board on this list.</string>
+    <string name="zy_stock_one">Your stock card fits this board, so it is picked.</string>
+    <string name="zy_stock_some">Your stock card fits these. Pick the name printed on your board, or your handheld\'s.</string>
+    <string name="zy_stock_some_panel">Your stock card fits these. Pick the name printed on your board, or %1$s if you can\'t see it.</string>
+    <string name="zy_stock_put_back">Then put the card for ZyperOS back in the reader.</string>
     <string name="zy_board_group_common">Most common</string>
     <string name="zy_board_group_other">Other boards</string>
     <string name="zy_board_group_clone">Clone boards</string>

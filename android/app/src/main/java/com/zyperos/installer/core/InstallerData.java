@@ -189,6 +189,8 @@ public final class InstallerData {
         /** A motor its owner added to a genuine board: what zy_board= names then (r36s.rs, MOTOR) */
         public final String motor;
         public final List<Board> boards;
+        /** What each board's stock device tree says (StockTree) */
+        public final List<StockTree.Row> stock;
 
         R36s(Map<String, Object> o) {
             bootTxt = Json.str(o, "boot_txt");
@@ -202,6 +204,9 @@ public final class InstallerData {
             List<Board> b = new ArrayList<>();
             for (Object v : Json.list(o.get("boards"), "boards")) b.add(new Board(Json.obj(v, "a board")));
             boards = Collections.unmodifiableList(b);
+            List<StockTree.Row> t = new ArrayList<>();
+            for (Object v : Json.list(o.get("stock"), "stock")) t.add(new StockTree.Row(Json.obj(v, "a stock row")));
+            stock = Collections.unmodifiableList(t);
         }
 
         /** A value r36s-boot.txt may be given: a panel the card has an overlay for, or a clone board's */
