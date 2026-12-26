@@ -133,6 +133,16 @@ static struct {
 	char stood[64];
 } g_wait;
 
+/* Whether the player has moved since the start stood on shelf `stood`, or
+ * is off the home. "" is a home with no shelf, the empty home: there was
+ * nowhere to move to, and the shelves the second card's games then make are
+ * no move of the player's (its cursor is on the first of them). */
+static bool moved_since(const app *a, const char *stood)
+{
+	return a->screen != SCREEN_SYSTEMS ||
+	       (stood[0] && (a->sys.count <= 0 || strcmp(a->sys.systems[a->sys_cursor].tag, stood) != 0));
+}
+
 /* Point the cursor at whatever was being played, if anything was, and say so.
  * Only when there is a state to come back to: without one, "resume" would
  * mean starting the game from its title screen, which is not what anyone
@@ -221,7 +231,6 @@ bool playing_waits(char *tag, size_t tn, char *file, size_t fn)
 bool playing_restore_joined(app *a)
 {
 	char p[CFG_STR * 2];
-	bool moved;
 
 	if (!g_wait.on) return false;
 	g_wait.on = false;
@@ -229,9 +238,7 @@ bool playing_restore_joined(app *a)
 	if (access(p, F_OK) != 0) return false;      /* cleared since (MENU+START's home) */
 	/* Only on the home, on the shelf the start stood on: the player has not
 	 * moved since. Otherwise it is kept for the next start */
-	moved = a->screen != SCREEN_SYSTEMS || a->sys.count <= 0 ||
-	        strcmp(a->sys.systems[a->sys_cursor].tag, g_wait.stood) != 0;
-	if (moved) {
+	if (moved_since(a, g_wait.stood)) {
 		fprintf(stderr, "playing: the second card's games are in, the player moved since: kept for the next start\n");
 		return false;
 	}
@@ -280,15 +287,11 @@ void restore_place(app *a)
 
 bool place_restore_pending(app *a)
 {
-	bool moved;
-
 	if (!g_pending.on) return false;
 	g_pending.on = false;
 	/* Only on the home, on the shelf the start stood on: the player has not
 	 * moved since */
-	moved = a->screen != SCREEN_SYSTEMS || a->sys.count <= 0 ||
-	        strcmp(a->sys.systems[a->sys_cursor].tag, g_pending.stood) != 0;
-	if (moved || !place_apply(a, g_pending.tag, g_pending.file, g_pending.dir)) return false;
+	if (moved_since(a, g_pending.stood) || !place_apply(a, g_pending.tag, g_pending.file, g_pending.dir)) return false;
 	fprintf(stderr, "place: back on %s, its shelf in from the second card\n", g_pending.tag);
 	return true;
 }

@@ -15,4 +15,7 @@ CHECKS += check-card2-library
 #| port.json is a FIFO never waiting on it; and a damaged card's system
 #| folders that give EIO (a stand-in, tools/card2io-eio.c) named as cannot be read, never empty and
 #| never the end of the read, none once mended, the games root's as ""; a card a Mac had (._ twins,
-#| .DS_Store, __MACOSX, Spotlight's index giving EIO): none of it a game, a port or a folder not read
+#| .DS_Store, __MACOSX, Spotlight's index giving EIO): none of it a game, a port or a folder not read; and its
+#| listing kept on the system card for the next start: whole and as it was read, used for the same
+#| card, size, version and systems alone, a half or changed file never, the old one kept when a new
+#| one cannot be written, its count said while it reads

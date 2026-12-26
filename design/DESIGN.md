@@ -550,6 +550,11 @@ its own says why beside it.
 | **page-line-gap** | 48 | between the line's marks and words |
 | **page-line-gap-tight** | 24 | ...where they are wider than the page |
 | **foot-y** | 720 | every screen's keys: the last row's middle, 32 from the screen's foot to the glyph's (one foot since 1.0.6; pages had 704, Cover and Video 724) |
+| **empty-wait-zyper-y** | 300 | Zyper's middle |
+| **empty-wait-zyper-h** | 168 | ...his height |
+| **empty-wait-mid** | 450 | the line under him, where Storage's page of a card with nothing to measure has its |
+| **empty-wait-bar-y** | 506 | the bar's top: under the line, over the ones after it |
+| **empty-wait-sub-mid** | 552 | the first line after the bar |
 | **load-box-w** | 384 | a start's cover: the shelf's focused box it is fitted into |
 | **load-box-h** | 328 | ...its height |
 | **load-cover-y** | 376 | ...the box's middle, the shelf's, before the zoom's rise |
@@ -829,9 +834,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **slide-end** | 900 | - | ...and still at its far end before it slides back |
 | **letter-hold** | 700 | - | a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out |
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
-| **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back |
+| **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate, a second card read or checked before the home has a game, 11.19): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
-| **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it |
+| **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19) |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
 | **hold-scan** | 1000 | - | how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once) |
 | **rest-read** | 600 | - | both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle |
@@ -4158,6 +4163,34 @@ for a computer, an adapter in it has no power and is never seen, so Wi-Fi's
 line is "Turn off SSH over USB first." The Brick's words are its own (a cable
 that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
 itself.
+
+**While a second card may still bring the games** (11.77) *(2026-12-24: on an
+R36S with 15,000 games, all on its second card, the home said "No games yet"
+for seconds at every start; my yes to this page the same day)*, nobody knows
+yet that there are none, so the page says what is done with that card
+instead (`eh_waits`). Under the same header and foot, Zyper, 168 tall, in the
+middle (y 300), breathing and blinking as in his pop-ups; under him, in
+**menu** (y 450), the words Storage has for the same: **Reading the second
+card** or **Checking the second card**. Then the loading picture's bar
+(11.73: 420 x 8, its **track** and **accent-ink**, its top at y 506), and
+under it in **meta** **text-soft** (y 552) what is known of how far it is:
+
+- *reading*: the games found so far, "1240 games found" as 11.79 counts them,
+  its digits tabular, never going back. The bar fills against the games the
+  last read of the same card found; with no such read, or once there are more
+  than that, a quarter of it crosses and comes back on **sweep**. It never
+  stands full, and never at a part nobody measured.
+- *checking* (a card the power went away on): Storage's two lines on why it
+  can take a while, and the bar on **sweep**: the check says nothing as it
+  goes.
+
+The bar and the count come only after **hold-load**, over **quick**, so a
+short read shows neither. A and Y do nothing here: no way to add games is on
+the page. The card read, its games make the home, or, with none on it, the
+two ways are back. With cardslot not running nothing is on its way, and the
+page is the two ways from the start. Host shots: `--ways
+card2-read[:FOUND/OF@MS]` and `card2-check[:0/0@MS]`: the games found, how
+many the last read found (0 for not known) and how long the page has waited.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -12682,7 +12715,8 @@ by Auto Off in a game on TF2 started on the home)*: the start does not wait
 for the card. Its home comes as ever, and once the card is mounted that
 game's shelf is read first, alone, and the start goes back into the game, as
 it does into one on the system card, if the player is still on the home where
-the start put them; else the record waits for the next start. The rest of the
+the start put them (or on the empty home, which has nowhere to move to);
+else the record waits for the next start. The rest of the
 card's games join after the game ("Second card ready"). With the card not in, or
 its games not used, the record waits too; with its games read and the game
 not among them, the record is cleared.
@@ -12763,9 +12797,27 @@ the second card". Not Now, or B: "Not now: Storage can add it later". Asked
 once for each card; MENU or POWER leave it unanswered, to be asked again.
 
 **The start.** The home comes at its usual time with the system card's games:
-nothing waits for cardslot. While cardslot reads or checks the card, or its
-games are listed, the card's mark is in the status corner (11.12). When they
-join: "Second card ready: 9 games joined"; a card used before and put in
+nothing waits for cardslot. The second card's games come with it, or right
+after it, from the list the last start kept (`saved-library-card2`, beside the
+saved library on the system card, src/card2lib.h): the games, folders and
+sizes its last read found, with the card's serial and size, the ZyperOS
+version and the systems it was read for. Any of them different, or a list
+that is not whole, and it is not used: the card is read first, as with no
+list. With games on the system card, the first frame is theirs and the
+second card's join right after it. With none there, and the second card
+mounted already, its games are on the first frame. Either way the card is read
+again behind them, and what changed on it since joins then; the list is
+written again only when the card is not as it says, whole or not at all, on
+a thread of its own. A game that is gone from the card and started before that
+read is done is refused ("couldn't start it"), with no save and no play time written for it,
+and the card is read again. A card that is out, or being checked, brings
+nothing from the list until it is mounted. A system card with no room, or
+read only, keeps no list, and says so in zyperos.log alone. While there is no
+game on the home yet and the second card is on its way, the page is the empty
+home's own for it (11.19), never "No games yet"; MENU > Downloads says the
+same words, and takes the games as they join. While cardslot reads or checks
+the card, or its games are listed, the card's mark is in the status corner
+(11.12). When they join: "Second card ready: 9 games joined"; a card used before and put in
 later says "Second card back: its games are in". The listing runs on a thread
 of its own; the join is one step on the shelf's pass, every shelf built again
 from the games it already shows with nothing of the system card read again,

@@ -924,6 +924,11 @@ EXTRA.setdefault("card2-grey-video", ("demo", "PS1", ["--screen", "games", "--vi
 EXTRA.setdefault("card2-info-second", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "second"]))
 EXTRA.setdefault("card2-info-system", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "system"]))
 EXTRA.setdefault("card2-info-out", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "grey"]))
+# The empty home while a second card may still bring the games (DESIGN.md
+# 11.19): read with its end not known and known, and checked
+EXTRA.setdefault("card2-empty-read", ("empty", "", ["--ways", "card2-read:15007/0@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-read-of", ("empty", "", ["--ways", "card2-read:4310/15007@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-check", ("empty", "", ["--ways", "card2-check:0/0@2600", "--card2", "busy"]))
 EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82", "--card2", "busy"]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
 # end, the corner's mark of a download behind the shelf, and Zyper's news

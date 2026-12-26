@@ -5,6 +5,7 @@
  * start. The words' widths on the cards are held by tools/home-shot-check.py,
  * which draws them. */
 #include "../src/emptyhome.h"
+#include "../src/design.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -110,7 +111,55 @@ int main(void)
 		CHECK(!strcmp(t.step[2], "Open the address it shows"));
 	}
 	CHECK(eh_way_of_key('B') == -1 && eh_way_of_key('X') == -1);
+	/* A second card that may still bring the games: what is done with it,
+	 * never "No games yet" */
+	{
+		const char *line = "", *sub = "";
+		eh_state s;
+
+		memset(&s, 0, sizeof s);
+		s.ok[EH_USB] = s.ok[EH_WIFI] = true;
+		CHECK(!eh_waits(&s, &line, &sub));
+		s.card2 = EH_CARD2_READING;
+		CHECK(eh_waits(&s, &line, &sub));
+		CHECK(!strcmp(line, "Reading the second card") && !sub);
+		s.card2 = EH_CARD2_CHECKING;
+		CHECK(eh_waits(&s, &line, &sub));
+		CHECK(!strcmp(line, "Checking the second card"));
+		CHECK(sub && strstr(sub, "A big card can take a few minutes."));
+		CHECK(eh_waits(&s, NULL, NULL));
+	}
+	/* Its bar: none for a wait that is soon over, then a quarter of it
+	 * crossing and back while nobody knows the end, and filled where an
+	 * earlier read of the same card says how many games there are; never
+	 * full while the read goes on */
+	{
+		eh_wait w = { 0 };
+		eh_bar b;
+
+		CHECK(eh_wait_bar(&w).alpha == 0.0f);
+		w.ms = DS_MS_HOLD_LOAD;
+		CHECK(eh_wait_bar(&w).alpha == 0.0f);
+		w.ms = DS_MS_HOLD_LOAD + DS_MS_QUICK;
+		b = eh_wait_bar(&w);
+		CHECK(b.alpha == 1.0f && b.to > b.from);
+		w.ms = DS_MS_HOLD_LOAD + DS_MS_SWEEP;
+		b = eh_wait_bar(&w);
+		CHECK(b.from > 0.74f && b.to > 0.99f && b.to <= 1.0f);
+		w.ms = DS_MS_HOLD_LOAD + 2 * DS_MS_SWEEP;
+		b = eh_wait_bar(&w);
+		CHECK(b.from < 0.01f && b.to > 0.24f && b.to < 0.26f);
+		w.found = 500; w.of = 1000;
+		b = eh_wait_bar(&w);
+		CHECK(b.from == 0.0f && b.to == 0.5f);
+		w.found = 1000;
+		b = eh_wait_bar(&w);
+		CHECK(b.to - b.from > 0.24f && b.to - b.from < 0.26f);
+		w.found = 700; w.of = 0;
+		b = eh_wait_bar(&w);
+		CHECK(b.to - b.from > 0.24f && b.to - b.from < 0.26f);
+	}
 	if (failures) return 1;
-	puts("ok: the empty home's words for every device and port state");
+	puts("ok: the empty home's words for every device and port state, and while a second card is read");
 	return 0;
 }
