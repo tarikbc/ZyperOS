@@ -3,7 +3,7 @@ CHECKS += check-diatom
 #@ slots: 1
 #| Diatom's own suite (diatom/Makefile's check) on its desktop port with the stub core: the port
 #| seam, core facts, a core's options as OPTION lines (a long list carried on in OPTMORE lines,
-#| whole values only), achievements, screens, the protocol, the state plane, resident cores, save
+#| whole values only), achievements, screens, the protocol, the state plane, resident cores, a line of memory in the log after each game, save
 #| states packed and read back (old ones too),
 #| a zipped .bin, or a kind the core does not know, told to the core as its shelf's kind, and a
 #| Genesis Plus GX state made as the other console refused (test/resident.py), Same Buttons (`SETSAME`: port 1 reads port 0's

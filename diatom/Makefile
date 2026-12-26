@@ -332,6 +332,18 @@ $(PACE_TEST): test/pace_test.c src/pace.c src/pace.h
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Isrc -o $@ test/pace_test.c src/pace.c -lm
 
+# The log's line of what Diatom holds after a game (src/memline.h)
+MEMLINE_TEST := $(BUILD)/memline-test
+
+check: check-memline
+check-memline: $(MEMLINE_TEST)
+	@./$(MEMLINE_TEST)
+.PHONY: check-memline
+
+$(MEMLINE_TEST): test/memline_test.c src/memline.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -Isrc -o $@ test/memline_test.c
+
 # What a volume or brightness step in a game is felt and heard as (ZyperOS's
 # DESIGN.md 11.6, port/boost.h): src/levels.c and src/audio.c with the port
 # stubbed - the motor's tap as a step lands on the top and as the boost

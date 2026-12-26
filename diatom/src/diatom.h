@@ -135,6 +135,8 @@ void diatom_core_shelf_kinds(const char *kinds);
 /* Whether the running game's kind came from its shelf that way */
 bool diatom_core_kind_from_shelf(void);
 void diatom_core_stop(diatom_core *c);
+/* How many cores the registry holds open now */
+int diatom_cores_open(void);
 
 /* Open once and keep. Returns the same core for the same path, so a repeat
  * launch skips dlopen and retro_init. Never unloaded. Locked, so the premap's

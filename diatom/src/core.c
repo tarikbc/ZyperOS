@@ -326,6 +326,16 @@ bool diatom_core_failure(const char *path, corefail *out)
 	return is;
 }
 
+int diatom_cores_open(void)
+{
+	int i, n = 0;
+
+	pthread_mutex_lock(&g_resident_lock);
+	for (i = 0; i < g_nresident; i++) n += g_resident[i].handle != NULL;
+	pthread_mutex_unlock(&g_resident_lock);
+	return n;
+}
+
 diatom_core *diatom_core_resident(const char *path)
 {
 	diatom_core *c;

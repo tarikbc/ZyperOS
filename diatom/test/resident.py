@@ -147,6 +147,15 @@ check(f"each of {NCORES} resident cores, and both games after, reads its option'
 check("no core goes without an option table",
       not any("no free table" in l for l in log), [l for l in log if "no free table" in l])
 
+# What Diatom holds, once a game (src/memline.h): the kernel's numbers, so on
+# Linux alone. The stub's copies stay open, one more a run.
+if sys.platform == "linux":
+    mem = lines(log, "diatom: memory after the game: ")
+    opened = [l.split("; ")[1] for l in mem]
+    check("a line of memory after each game, with the cores open by then",
+          opened == [f"{n} core(s) open" for n in range(1, NCORES + 1)] + [f"{NCORES} core(s) open"] * 2,
+          mem)
+
 exts, paths = lines(log, "stubcore: ext"), lines(log, "stubcore: path=")
 check("a run with no game is refused GET_GAME_INFO_EXT",
       exts[:NCORES] == ["stubcore: ext none"] * NCORES, exts[:NCORES])
