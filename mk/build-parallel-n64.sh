@@ -23,7 +23,7 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Four patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Six patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
@@ -32,9 +32,16 @@
 # mk/patches/parallel-n64-glide-programs.patch: Glide64 deleted one of its
 # shader programs as a game ended, and left the rest in Diatom's GL driver.
 # mk/patches/parallel-n64-glide-tables.patch: nor did it free its table of
-# depth values, half a megabyte a game. The patches say more.
-# mk/core-stamp.sh stamps the core with them, so a core built without them is
-# never put on a card.
+# depth values, half a megabyte a game.
+# mk/patches/parallel-n64-crc32-armv8.patch: Glide64's CRC-32 of every
+# texture with the CPU's own CRC32 instructions, where a table took a tenth
+# of the emulation thread on the RK3326.
+# mk/patches/parallel-n64-glide64-joined-draws.patch: Glide64 drew every
+# polygon with a draw call of its own and set the whole GL state before each;
+# now the triangles are joined while the state stays, which takes an eighth
+# of a core off Diatom's main thread in F-Zero X on an RK3326. The patches
+# say more. mk/core-stamp.sh stamps the core with them, so a core built
+# without them is never put on a card.
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
 # mk/patches/libco-aarch64-fpregs.patch): the dynarec needs libco (the core
