@@ -739,6 +739,10 @@ static void check_bios(void)
 	      "the held names read back: %d", n);
 	syncbios_ignores(text, sizeof text, NULL, 0, bad, 1);
 	CHECK(syncbios_held(text, got, 4) == 0 && strstr(text, "\n/firmware.bin\n"), "a wrong size is not held: %s", text);
+	snprintf(held[0], SYNCBIOS_REL, "a.bin\n!b.bin");
+	snprintf(bad[0], SYNCBIOS_REL, "c.bin\r*");
+	syncbios_ignores(text, sizeof text, held, 1, bad, 1);
+	CHECK(!strstr(text, "b.bin") && !strchr(text, '\r'), "a name with a line break makes no line: %s", text);
 
 	/* Syncthing's blocksHash (vectors from Python's hashlib, the same as
 	 * Syncthing 2.2.0 gives for those bytes) */

@@ -157,6 +157,9 @@ static void unpattern(const char *p, char *out, size_t n)
 #define HELD_MARK "// held: not sent until another device's list of the folder is in"
 #define BAD_MARK  "// a size no good copy is: never sent"
 
+/* One name, one line: a name with a line break gets none */
+static bool one_line(const char *rel) { return !rel[strcspn(rel, "\r\n")]; }
+
 size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nheld,
                         char (*bad)[SYNCBIOS_REL], int nbad)
 {
@@ -172,13 +175,14 @@ size_t syncbios_ignores(char *out, size_t n, char (*held)[SYNCBIOS_REL], int nhe
 	PUT(SYNCFOLDERS_IGNORE_PART);
 	if (nheld) PUT(HELD_MARK);
 	for (i = 0; i < nheld; i++) {
+		if (!one_line(held[i])) continue;
 		pattern(held[i], p, sizeof p);
 		PUT(p);
 	}
 	if (nbad) PUT(BAD_MARK);
 	for (i = 0; i < nbad; i++) {
 		for (j = 0; j < nheld && strcmp(held[j], bad[i]); j++) { }
-		if (j < nheld) continue;
+		if (j < nheld || !one_line(bad[i])) continue;
 		pattern(bad[i], p, sizeof p);
 		PUT(p);
 	}
