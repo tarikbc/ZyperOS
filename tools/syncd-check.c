@@ -160,6 +160,17 @@ static char state_of(long pid)
 	return out[0];
 }
 
+/* Its state once it is `want`, or what it still is after a second. A signal is
+ * only sent when kill() returns; the process stops as it next gets a CPU */
+static char state_comes(long pid, char want)
+{
+	unsigned t0 = plat_now_ms();
+	char is;
+
+	while ((is = state_of(pid)) != want && plat_now_ms() - t0 < 1000) usleep(1000);
+	return is;
+}
+
 /* Linux: its CPU time so far, in clock ticks; -1 elsewhere */
 static long ticks_of(long pid)
 {
@@ -1170,7 +1181,11 @@ int main(int argc, char **argv)
 
 	/* A game */
 	syncd_game_begin();
-	CHECK(state_of(pid) == 'T', "a game starts: the process stopped, got %c", state_of(pid));
+	{
+		char is = state_comes(pid, 'T');
+
+		CHECK(is == 'T', "a game starts: the process stopped, got %c", is);
+	}
 	t = ticks_of(pid);
 	pass(&f, 1500);
 	CHECK(state_of(pid) == 'T', "and stopped at every pass of the game");
