@@ -256,7 +256,7 @@
  "Download ZyperOS Installer.": "下载 ZyperOS Installer。",
  "For Windows, macOS or Linux. No computer? ZyperOS Installer for Android, by Jason3x, writes the card from a phone with a USB card reader.": "支持 Windows、macOS 和 Linux。没有电脑？Jason3x 做的 Android 版 ZyperOS Installer，配一个 USB 读卡器，用手机就能写卡。",
  "Write the card.": "写卡。",
- "Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then Erase and install.": "把 microSD 卡插到电脑上。选择你的掌机（有提示的话，再选主板或屏幕型号），然后选卡，最后点“Erase and install”。",
+ "Put the microSD card in your computer. Pick your handheld, then the card, then Erase and install, then your board or screen panel, where it asks.": "把 microSD 卡插到电脑上。选择你的掌机，然后选卡，点“Erase and install”，有提示的话，再选主板或屏幕型号。",
  "Play.": "开玩。",
  "Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.": "把卡插进掌机，开机。首次启动大约用一分钟设置好存储卡，然后带你认识每个按键。",
  "<b>Your way back stays.</b> ZyperOS runs from its own microSD card. Take it out (a TrimUI starts its own system), or put back the card your handheld came with.": "<b>随时能回去。</b>ZyperOS 运行在它自己的 microSD 卡上。拔掉卡（TrimUI 会启动原本的系统），或者换回掌机原装的卡就行。",

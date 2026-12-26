@@ -1,8 +1,8 @@
 # ZyperOS Installer
 
-Puts [ZyperOS](../README.md) on a microSD card for the
-GKD Pixel 2 or the TrimUI Brick, or updates a card that already has it
-without touching the games, music and saves on it. For macOS, Windows and
+Puts [ZyperOS](../README.md) on a microSD card for each handheld it runs
+on, or updates a card that already has it without touching the games, music
+and saves on it. For macOS, Windows and
 Linux.
 
 Its window is in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
@@ -48,7 +48,7 @@ The window asks one thing at a time, with **Back** and **Next** under it
 and the steps at the top: a step done has a tick, and a click on it goes
 back there. **Next** stays off until the step has its answer, and the line
 beside it says what is missing. A step with nothing to ask for your choices
-is left out (the board for every handheld but the R36S, which ZyperOS for
+is left out (the board or panel for a handheld with only one, which ZyperOS for
 Add, the extras when nothing can go on that card).
 
 1. **Handheld:** each device the newest release has a card image for
@@ -93,7 +93,8 @@ Add, the extras when nothing can go on that card).
      partition is still mounted (PortMaster's file is downloaded before
      anything is written). Any other card says why it can't be updated.
    - **Erase and install**, any card, never chosen by itself and in
-     warning's color: the card is erased, and ZyperOS goes on. A card has
+     warning's color: the card is erased, its games, saves and settings
+     too, and ZyperOS goes on. A card has
      no ZYPEROS partition until its first start makes it, so your PICO-8,
      if chosen, goes in `pico8/` on the image's boot partition, on its way
      to the card, and the first start moves it to `Bios/PICO-8`. An update
@@ -103,7 +104,9 @@ Add, the extras when nothing can go on that card).
      no ports), on a card that has started in the handheld: your PICO-8
      and PortMaster's file only, copied to its ZYPEROS partition. No system
      is written, and no password is asked.
-4. **Board** (the R36S only, when a system is written): the name printed
+4. **Board** (the R36S and the handhelds on its card, when a system is
+   written; the BatleXP G350 and the RG35XX SP have **Panel** here, their
+   screen panel): the name printed
    on the board, under the back cover, for the panel its card drives: the
    most common boards first (R36S-V12, V21, V22, V30), then the others,
    then each panel by its own name. Each board's panel is the one its stock

@@ -19,6 +19,7 @@ COMMANDS = [
     ("transfer", "How to add games, music and videos"),
     ("portmaster", "How to install PortMaster and ports"),
     ("update", "How to update ZyperOS"),
+    ("logs", "How to send your logs, with or without Wi-Fi"),
     ("controls", "The buttons worth knowing"),
     ("links", "ZyperOS's website, download, code and guide"),
     ("version", "The newest ZyperOS release"),

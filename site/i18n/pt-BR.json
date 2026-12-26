@@ -256,7 +256,7 @@
  "Download ZyperOS Installer.": "Baixe o ZyperOS Installer.",
  "For Windows, macOS or Linux. No computer? ZyperOS Installer for Android, by Jason3x, writes the card from a phone with a USB card reader.": "Para Windows, macOS ou Linux. Sem computador? O ZyperOS Installer para Android, do Jason3x, grava o cartão pelo celular com um leitor de cartão USB.",
  "Write the card.": "Grave o cartão.",
- "Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then Erase and install.": "Coloque o cartão microSD no computador. Escolha seu portátil (e a placa ou o painel da tela, quando ele pedir), depois o cartão e clique em Erase and install.",
+ "Put the microSD card in your computer. Pick your handheld, then the card, then Erase and install, then your board or screen panel, where it asks.": "Coloque o cartão microSD no computador. Escolha seu portátil, depois o cartão, clique em Erase and install e então escolha a placa ou o painel da tela, quando ele pedir.",
  "Play.": "Jogue.",
  "Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.": "Coloque o cartão no portátil e ligue. Na primeira vez, ele prepara o cartão em cerca de um minuto e depois mostra para que serve cada botão.",
  "<b>Your way back stays.</b> ZyperOS runs from its own microSD card. Take it out (a TrimUI starts its own system), or put back the card your handheld came with.": "<b>Dá para voltar atrás.</b> O ZyperOS roda do próprio cartão microSD. Tire o cartão (um TrimUI volta para o sistema de fábrica) ou coloque de volta o cartão que veio com o portátil.",

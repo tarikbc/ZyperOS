@@ -256,7 +256,7 @@
  "Download ZyperOS Installer.": "Tải ZyperOS Installer.",
  "For Windows, macOS or Linux. No computer? ZyperOS Installer for Android, by Jason3x, writes the card from a phone with a USB card reader.": "Dành cho Windows, macOS hoặc Linux. Không có máy tính? ZyperOS Installer cho Android, do Jason3x làm, flash thẻ ngay từ điện thoại qua đầu đọc thẻ USB.",
  "Write the card.": "Flash thẻ nhớ.",
- "Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then Erase and install.": "Cắm thẻ microSD vào máy tính. Chọn máy của bạn (và bo mạch hoặc loại màn hình, nếu được hỏi), chọn thẻ, rồi bấm Erase and install.",
+ "Put the microSD card in your computer. Pick your handheld, then the card, then Erase and install, then your board or screen panel, where it asks.": "Cắm thẻ microSD vào máy tính. Chọn máy của bạn, chọn thẻ, bấm Erase and install, rồi chọn bo mạch hoặc loại màn hình, nếu được hỏi.",
  "Play.": "Chơi thôi.",
  "Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.": "Cắm thẻ vào máy rồi bật lên. Lần khởi động đầu tiên mất khoảng một phút để thiết lập thẻ, sau đó máy sẽ chỉ bạn từng nút.",
  "<b>Your way back stays.</b> ZyperOS runs from its own microSD card. Take it out (a TrimUI starts its own system), or put back the card your handheld came with.": "<b>Luôn có đường lui.</b> ZyperOS chạy trên thẻ microSD riêng. Rút thẻ ra (máy TrimUI sẽ khởi động hệ thống gốc của nó), hoặc cắm lại thẻ zin đi kèm máy.",
