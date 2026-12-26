@@ -4614,7 +4614,9 @@ static void status_gather(status_marks *m, bool moving)
 		     : ws == WIFI_CONNECTED ? status_signal() : STATUS_WIFI_IDLE;
 	}
 	m->wifi = wifi;
-	m->bt = plat_has_bluetooth() && aout_bt_sink()[0];
+	/* The sink first, read twice a second: the adapter's look opens a folder,
+	 * and this is asked on every frame drawn */
+	m->bt = aout_bt_sink()[0] && plat_has_bluetooth();
 	m->phones = plat_headphones_present();
 	m->muted = plat_muted();
 	/* The second card read, checked or listed: its card pulses (the

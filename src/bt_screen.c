@@ -86,10 +86,10 @@ void bt_screen(app *a)
 		unsigned now = plat_now_ms();
 		int nrows, at, i;
 
-		if (bt_usb_enabled() && !plat_has_bluetooth()) break;
 		if (next_refresh == 0 || now >= next_refresh) {
 			bt_device seen[BT_MAX];
 
+			if (bt_usb_enabled() && !plat_has_bluetooth()) break;
 			u.state = bt_status();
 			sel = bt_menu_list(&u, seen, u.state == BT_READY ? bt_visible(seen, BT_MAX) : 0, sel);
 			for (i = 0; i < u.n; i++)
