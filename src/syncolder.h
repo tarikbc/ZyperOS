@@ -9,10 +9,8 @@
  * time after a name's last "~", and by the name without it, which is the file
  * the version is of. Of one file's versions it removes each that is nearer to
  * the one before it than 30 seconds in its first hour, an hour in its first
- * day and a day after that, and each older than 30 days. So a copy put beside
- * an earlier version under the usual name can be gone in the hour, and one
- * named by the file's own old time at once. A copy of ours is the only version
- * of its name, and has the time it goes there:
+ * day and a day after that, and each older than 30 days. So a copy of ours has
+ * a name of its own and the time it goes there:
  *
  *   one file      "Moss Knight~20261226-013000~20261226-013000.srm", beside
  *                 the game's other versions. To Syncthing a version of
@@ -35,16 +33,15 @@ void syncolder_stamp(time_t t, char out[SYNCOLDER_STAMP]);
 /* `file` as Syncthing names a version of it at `t`: "Moss Knight~<t>.srm" */
 void syncolder_name(const char *file, time_t t, char *out, size_t n);
 /* Whether `version` is an older copy of `file`, a name with no folder: by one
- * time (Syncthing's, and ours up to 1.1.2) or by two. In any case of letters. */
+ * time or by two. In any case of letters. */
 bool syncolder_of(const char *file, const char *version);
 
 /* `name` in `dir` into the older copies in `vdir`, as one of `file`, under a
  * name nothing has: two of one second are a second apart. False, with the
  * file still there (or, when the card did not write the move out, in `vdir`)
  * when it could not be done. A name with no room for the second time on this
- * card has one, as Syncthing writes it, and Syncthing's thinning out then
- * holds for it; the files with a conflict copy always have the room, as the
- * mark in a conflict copy's name is longer. */
+ * card has one, as Syncthing writes it; the files with a conflict copy always
+ * have the room, as the mark in a conflict copy's name is longer. */
 bool syncolder_aside(const char *dir, const char *name, const char *vdir, const char *file);
 
 /* The folder of `save` at the time `stamp`: "<vdir>/<save> <stamp>"; a long
