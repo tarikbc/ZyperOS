@@ -1363,9 +1363,9 @@ fn layout_key(out: &[u8], sector: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Str
     }))))
 }
 
-/// How much of a volume layout_key reads: its first sector, and room for a
-/// superblock at 1024 (ext4's) or a header at 0 (LUKS's), each with its id
-#[cfg_attr(not(windows), allow(dead_code))]
+/// How much of a volume layout_key and still_read read: its first sector,
+/// and room for a superblock at 1024 (ext4's) or a header at 0 (LUKS's),
+/// each with its id
 const HEAD_READ: usize = 4096;
 
 /// The key of a card with no table, from its first HEAD_READ bytes: its one
@@ -1462,6 +1462,365 @@ pub(crate) fn still_in(now: Option<(u64, String)>, size: u64, key: &str) -> Resu
         Some((s, k)) if s == size && k == key => Ok(()),
         _ => Err(format!("{CHANGED} Nothing was written.")),
     }
+}
+
+/// Which system listed the cards, and so made their keys (key_of): macOS's
+/// diskutil, or lsblk with udev's ids on Linux
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Lister {
+    Diskutil,
+    Lsblk,
+}
+
+/// still, of the card itself, read through the disk the write opened. The
+/// system's list (still) has the card it last saw in that reader, and a
+/// reader that doesn't say its card changed leaves it the one that was
+/// there before; the write would go to the card in it now. Windows' list
+/// reads the card itself (disk_key)
+pub fn still_on(card: &mut impl crate::writer::Card, size: u64, key: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return still_read(card, Lister::Diskutil, size, key);
+    #[cfg(target_os = "linux")]
+    return still_read(card, Lister::Lsblk, size, key);
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        let _ = (card, size, key);
+        Ok(())
+    }
+}
+
+/// Whether the card open has `key`: its table and its volumes' ids as
+/// `lister` lists them (listed), read from it. Left at its start
+pub(crate) fn still_read(card: &mut impl crate::writer::Card, lister: Lister, size: u64, key: &str) -> Result<(), String> {
+    use std::io::SeekFrom;
+    let unreadable = |e: std::io::Error| format!("Couldn't read the card to check it is the one chosen: {e}. Nothing was written.");
+    // On Linux from the card, not from the system's cache of the one before
+    card.drop_cache().map_err(unreadable)?;
+    let ways = listed(
+        &mut |at, len| {
+            card.seek(SeekFrom::Start(at))?;
+            let mut bytes = vec![0; len];
+            card.read_exact(&mut bytes)?;
+            Ok(bytes)
+        },
+        size,
+        lister,
+    );
+    card.seek(SeekFrom::Start(0)).map_err(unreadable)?;
+    match ways.map_err(unreadable)?.iter().any(|way| same(way, key)) {
+        true => Ok(()),
+        false => Err(format!("{CHANGED} Nothing was written.")),
+    }
+}
+
+/// One way a system can list a card: each of its disk and partitions as
+/// key_of has it, (size, ids), None for an id this can't tell, which any id
+/// fits
+type Listed = Vec<(u64, Vec<Option<String>>)>;
+
+/// Bytes of the card, from where, how many
+type ReadAt<'a> = dyn FnMut(u64, usize) -> std::io::Result<Vec<u8>> + 'a;
+
+const SECTOR: u64 = 512;
+
+/// A partition of a card's table: where it is and how long, its number in
+/// the system's names (disk4s5, sdb5), its GPT id, whether it holds the
+/// logical ones
+struct Part {
+    start: u64,
+    len: u64,
+    number: u32,
+    guid: Option<[u8; 16]>,
+    extended: bool,
+}
+
+/// The ways `lister` can list a card with these bytes: by its table, and
+/// as one volume on the whole card when there is none or its first sector
+/// is a volume's too. The disk itself by its size only
+fn listed(read: &mut ReadAt, size: u64, lister: Lister) -> std::io::Result<Vec<Listed>> {
+    let head = read(0, HEAD_READ.min(size as usize))?;
+    let table = table(read, &head, size)?;
+    let mut ways = Vec::new();
+    if let Some((signature, parts)) = &table {
+        let mut way: Listed = vec![(size, vec![None, None])];
+        for p in parts {
+            if p.extended {
+                // Linux lists the extended partition as its first 1024
+                // bytes; macOS doesn't list it
+                if lister == Lister::Lsblk {
+                    way.push((p.len.min(2 * SECTOR), vec![part_id(lister, *signature, p), None]));
+                }
+                continue;
+            }
+            let volume = read(p.start, HEAD_READ.min(p.len as usize))?;
+            way.push((p.len, vec![part_id(lister, *signature, p), volume_id(lister, &volume)]));
+        }
+        ways.push(way);
+    }
+    if table.is_none() || is_volume(&head) {
+        // diskutil lists no id for a volume on the whole card
+        let whole = if lister == Lister::Lsblk { volume_id(lister, &head) } else { None };
+        ways.push(vec![(size, vec![None, whole])]);
+    }
+    Ok(ways)
+}
+
+/// An MBR's entry: its boot flag, its kind, its start and length in sectors
+struct MbrEntry {
+    boot: u8,
+    kind: u8,
+    start: u64,
+    len: u64,
+}
+
+fn mbr_entries(sector: &[u8]) -> Vec<MbrEntry> {
+    (0..4)
+        .map(|i| {
+            let e = &sector[446 + 16 * i..462 + 16 * i];
+            let long = |at: usize| u32::from_le_bytes(e[at..at + 4].try_into().unwrap()) as u64;
+            MbrEntry { boot: e[0], kind: e[4], start: long(8), len: long(12) }
+        })
+        .collect()
+}
+
+fn is_extended(kind: u8) -> bool {
+    matches!(kind, 0x05 | 0x0F | 0x85)
+}
+
+/// The card's table from its first sector `head`, as Linux's and macOS's
+/// read it: a GPT behind a protective entry, else an MBR's partitions and
+/// the logical ones, with its signature. None for no table: no 0x55AA, a
+/// boot flag that is neither 0 nor 0x80 (a volume's boot code there), no
+/// partition, or a GPT with no header
+fn table(read: &mut ReadAt, head: &[u8], size: u64) -> std::io::Result<Option<(Option<u32>, Vec<Part>)>> {
+    if head.len() < 512 || head[510..512] != [0x55, 0xAA] {
+        return Ok(None);
+    }
+    let mbr = mbr_entries(head);
+    if mbr.iter().any(|e| e.boot != 0 && e.boot != 0x80) {
+        return Ok(None);
+    }
+    if mbr.iter().any(|e| e.kind == 0xEE) {
+        return Ok(gpt(read, size)?.map(|parts| (None, parts)));
+    }
+    let mut parts = Vec::new();
+    let mut logical = Vec::new();
+    for (i, e) in mbr.iter().enumerate().filter(|(_, e)| e.kind != 0 && e.len > 0) {
+        parts.push(Part { start: e.start * SECTOR, len: e.len * SECTOR, number: i as u32 + 1, guid: None, extended: is_extended(e.kind) });
+        if is_extended(e.kind) && logical.is_empty() {
+            logical = logicals(read, e.start)?;
+        }
+    }
+    if parts.is_empty() {
+        return Ok(None);
+    }
+    parts.extend(logical);
+    Ok(Some((Some(u32::from_le_bytes(head[440..444].try_into().unwrap())), parts)))
+}
+
+/// The logical partitions in the extended one at sector `first`, by its
+/// chain of boot records: each one's partition from where it is, and the
+/// next one from `first`. Numbered from 5, as both systems name them
+fn logicals(read: &mut ReadAt, first: u64) -> std::io::Result<Vec<Part>> {
+    let mut parts = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut at = first;
+    while seen.insert(at) && seen.len() <= 128 {
+        let record = read(at * SECTOR, SECTOR as usize)?;
+        if record[510..512] != [0x55, 0xAA] {
+            break;
+        }
+        let mut next = None;
+        for e in mbr_entries(&record).iter().filter(|e| e.kind != 0 && e.len > 0) {
+            if is_extended(e.kind) {
+                next.get_or_insert(first + e.start);
+            } else {
+                parts.push(Part { start: (at + e.start) * SECTOR, len: e.len * SECTOR, number: 5 + parts.len() as u32, guid: None, extended: false });
+            }
+        }
+        match next {
+            Some(n) => at = n,
+            None => break,
+        }
+    }
+    Ok(parts)
+}
+
+/// A GPT's partitions, by its header in sector 1, or its copy in the last
+/// sector as the systems read it when the first is gone: each entry with a
+/// kind, numbered by its place. None with no header
+fn gpt(read: &mut ReadAt, size: u64) -> std::io::Result<Option<Vec<Part>>> {
+    let mut header = read(SECTOR, SECTOR as usize)?;
+    if &header[..8] != b"EFI PART" && size >= 2 * SECTOR {
+        header = read((size / SECTOR - 1) * SECTOR, SECTOR as usize)?;
+    }
+    if &header[..8] != b"EFI PART" {
+        return Ok(None);
+    }
+    let long = |b: &[u8], at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
+    let word = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap()) as usize;
+    let (count, each) = (word(80), word(84));
+    if each < 128 || each % 8 != 0 || count == 0 || count * each > 1 << 20 {
+        return Ok(None);
+    }
+    let listed = read(long(&header, 72) * SECTOR, (count * each).div_ceil(SECTOR as usize) * SECTOR as usize)?;
+    Ok(Some(
+        listed
+            .chunks_exact(each)
+            .take(count)
+            .enumerate()
+            .filter(|(_, e)| e[..16].iter().any(|&b| b != 0) && long(e, 40) >= long(e, 32))
+            .map(|(i, e)| Part {
+                start: long(e, 32) * SECTOR,
+                len: (long(e, 40) - long(e, 32) + 1) * SECTOR,
+                number: i as u32 + 1,
+                guid: Some(e[16..32].try_into().unwrap()),
+                extended: false,
+            })
+            .collect(),
+    ))
+}
+
+/// A partition's own id as `lister` lists it: a GPT's, diskutil's in
+/// capitals; on Linux an MBR's is libblkid's, its table's signature and its
+/// number. diskutil lists none for an MBR's, and a signature of 0 gives
+/// libblkid none
+fn part_id(lister: Lister, signature: Option<u32>, p: &Part) -> Option<String> {
+    match (p.guid, signature) {
+        (Some(g), _) => {
+            // A GPT's GUID: its first three fields little-endian
+            let bytes = [g[3], g[2], g[1], g[0], g[5], g[4], g[7], g[6], g[8], g[9], g[10], g[11], g[12], g[13], g[14], g[15]];
+            Some(uuid_text(&bytes, lister == Lister::Diskutil))
+        }
+        (None, Some(s)) if lister == Lister::Lsblk && s != 0 => Some(format!("{s:08x}-{:02x}", p.number)),
+        _ => None,
+    }
+}
+
+/// A UUID's 16 bytes as text, in capitals or not
+fn uuid_text(b: &[u8], capitals: bool) -> String {
+    let hex = |r: std::ops::Range<usize>| b[r].iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let text = format!("{}-{}-{}-{}-{}", hex(0..4), hex(4..6), hex(6..8), hex(8..10), hex(10..16));
+    if capitals { text.to_uppercase() } else { text }
+}
+
+/// macOS's id for a volume from `data`, its own: an MD5 UUID (version 3) in
+/// the namespace its file systems use, kFSUUIDNamespaceSHA1 (msdosfs's
+/// msdosfs_generate_volume_uuid)
+fn apple_uuid(data: &[u8]) -> String {
+    use md5::Digest;
+    const NAMESPACE: [u8; 16] = [0xB3, 0xE2, 0x0F, 0x39, 0xF2, 0x92, 0x11, 0xD6, 0x97, 0xA4, 0x00, 0x30, 0x65, 0x43, 0xEC, 0xAC];
+    let mut sum: [u8; 16] = md5::Md5::new().chain_update(NAMESPACE).chain_update(data).finalize().into();
+    sum[6] = (sum[6] & 0x0F) | 0x30;
+    sum[8] = (sum[8] & 0x3F) | 0x80;
+    uuid_text(&sum, true)
+}
+
+/// A FAT boot sector, by the checks macOS's msdosfs makes of one
+/// (valid_boot_sector): its total sectors
+fn fat_sectors(b: &[u8]) -> Option<u32> {
+    if b.len() < 512 || !matches!(b[0], 0xE9 | 0xEB) {
+        return None;
+    }
+    let short = |at: usize| u16::from_le_bytes([b[at], b[at + 1]]);
+    let long = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+    let sectors = match short(19) {
+        0 => long(32),
+        n => n as u32,
+    };
+    let (bytes, cluster) = (short(11), b[13]);
+    let ok = (512..=4096).contains(&bytes) && bytes.is_power_of_two() && cluster.is_power_of_two() && b[16] > 0
+        && sectors > 0 && (short(17) > 0 || long(44) > 0);
+    ok.then_some(sectors)
+}
+
+/// A FAT volume's serial, in its extended boot record (FAT32's at 64,
+/// FAT12's and FAT16's at 36) after the signature 0x29. None with no
+/// signature or a serial of 0: macOS gives no id then
+fn fat_serial(b: &[u8], fat32: bool) -> Option<[u8; 4]> {
+    let at = if fat32 { 64 } else { 36 };
+    let serial: [u8; 4] = b[at + 3..at + 7].try_into().unwrap();
+    (b[at + 2] == 0x29 && serial != [0; 4]).then_some(serial)
+}
+
+/// A FAT's or exFAT's serial as libblkid writes it
+fn serial_text(s: [u8; 4]) -> String {
+    format!("{:02X}{:02X}-{:02X}{:02X}", s[3], s[2], s[1], s[0])
+}
+
+/// Whether a card's first sector is a volume's (FAT, exFAT, NTFS): then it
+/// may be a volume on the whole card, whatever its table looks like
+fn is_volume(head: &[u8]) -> bool {
+    head.len() >= 512 && (matches!(&head[3..11], b"EXFAT   " | b"NTFS    ") || fat_sectors(head).is_some())
+}
+
+/// The id `lister` gives the volume whose first HEAD_READ bytes are `head`:
+/// FAT's and exFAT's on both, ext4's on Linux (macOS lists none for it).
+/// Some("") for no volume at all (its bytes 0), None for one this doesn't
+/// know, or with an id it can't tell
+fn volume_id(lister: Lister, head: &[u8]) -> Option<String> {
+    if head.iter().all(|&b| b == 0) {
+        return Some(String::new());
+    }
+    if head.len() >= 512 && &head[3..11] == b"EXFAT   " {
+        let serial: [u8; 4] = head[100..104].try_into().unwrap();
+        return (serial != [0; 4]).then(|| if lister == Lister::Diskutil { apple_uuid(&serial) } else { serial_text(serial) });
+    }
+    if let Some(sectors) = fat_sectors(head) {
+        let short = |at: usize| u16::from_le_bytes([head[at], head[at + 1]]);
+        return match lister {
+            // msdosfs: FAT32 has no root directory entries; the UUID is of
+            // the serial and the total sectors
+            Lister::Diskutil => fat_serial(head, short(17) == 0).map(|s| apple_uuid(&[s, sectors.to_le_bytes()].concat())),
+            // libblkid: FAT32 has no 16-bit FAT length
+            Lister::Lsblk => fat_serial(head, short(22) == 0).filter(|_| head[510..512] == [0x55, 0xAA]).map(serial_text),
+        };
+    }
+    // ext2, 3 and 4: the superblock at 1024, its magic at 56, its UUID at 104
+    if lister == Lister::Lsblk && head.len() >= 1024 + 120 && head[1024 + 56..1024 + 58] == [0x53, 0xEF] {
+        return Some(uuid_text(&head[1024 + 104..1024 + 120], false));
+    }
+    None
+}
+
+/// Whether a card listed this way has `key` (card_key): the disk first,
+/// then its partitions in any order, each once, as the systems name them
+/// in orders of their own
+fn same(way: &Listed, key: &str) -> bool {
+    if key.is_empty() {
+        return way.len() < 2 && way.iter().all(|(_, ids)| ids.iter().all(|id| id.as_deref().is_none_or(str::is_empty)));
+    }
+    let Some(keyed) = key
+        .split(' ')
+        .map(|part| {
+            let mut f = part.split('/');
+            Some((f.next()?.parse::<u64>().ok()?, f.collect::<Vec<_>>()))
+        })
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let fits = |(size, ids): &(u64, Vec<Option<String>>), (s, k): &(u64, Vec<&str>)| {
+        size == s && ids.len() == k.len() && ids.iter().zip(k).all(|(id, k)| id.as_deref().is_none_or(|id| id == *k))
+    };
+    way.len() == keyed.len()
+        && fits(&way[0], &keyed[0])
+        && matched(&way[1..], &keyed[1..], &mut vec![false; way.len() - 1], &fits)
+}
+
+/// Whether each of `keyed` fits one of `parts`, a part used once
+fn matched<A, B>(parts: &[A], keyed: &[B], used: &mut [bool], fits: &impl Fn(&A, &B) -> bool) -> bool {
+    let Some((first, rest)) = keyed.split_first() else { return true };
+    for i in 0..parts.len() {
+        if !used[i] && fits(&parts[i], first) {
+            used[i] = true;
+            if matched(parts, rest, used, fits) {
+                return true;
+            }
+            used[i] = false;
+        }
+    }
+    false
 }
 
 /// Whether `id` is the card of `size` bytes and `key` this computer has now, one that can
@@ -1578,6 +1937,167 @@ mod tests {
                    "a stock card whose ids couldn't be read");
         let file = crate::stocktree::Stock::no("read");
         assert_eq!(stock_keyed(file, &[card()]).key, None, "a tree from a file is on no card");
+    }
+
+    /// Four cards made on macOS (newfs_msdos, newfs_exfat, hdiutil's GPT,
+    /// mke2fs's ext4), with the key diskutil's list gave each, and the one
+    /// from the ids libblkid gave each on Linux (udev's, lsblk's): a stock
+    /// card's three partitions, logical ones in an extended partition, a
+    /// card formatted whole, and a GPT card
+    const LISTED: [(&str, &[u8], &str, &str); 4] = [
+        ("stock", include_bytes!("../testdata/cards/stock.img.xz"),
+         "134217728// 41943040//8CEFC36F-DE1E-324B-9431-C6141CEAF6EE 31457280// 59768832//E20D30D3-723B-35BA-AAD0-2CB0459B008A",
+         "134217728// 41943040/5ca1ab1e-01/8B22-15FB 31457280/5ca1ab1e-02/c956305e-1f22-44fe-b85b-00da86594a16 59768832/5ca1ab1e-03/6B2F-F6A9"),
+        ("logical", include_bytes!("../testdata/cards/logical.img.xz"),
+         "67108864// 10485760//74DBF6F7-D6EF-301B-89FF-044C6CBBD541 9437184// 44040192//1999C96B-5106-3BFE-A729-C55CFCA0D57C",
+         "67108864// 10485760/00ddba11-01/ABB6-15FB 1024/00ddba11-02/ 9437184/00ddba11-05/a7354deb-9554-42a3-9310-d71aa1e9b8f0 44040192/00ddba11-06/6B2F-F6AA"),
+        ("whole", include_bytes!("../testdata/cards/whole.img.xz"), "", "16777216//2AF1-15FB"),
+        ("gpt", include_bytes!("../testdata/cards/gpt.img.xz"),
+         "41943040// 39845888/D417469E-7721-4620-BF1B-336C5E114842/1999C96B-5106-3BFE-A729-C55CFCA0D57C",
+         "41943040// 39845888/d417469e-7721-4620-bf1b-336c5e114842/6B2F-F6AA"),
+    ];
+
+    /// A card of LISTED, unpacked: its name, bytes, macOS's key, Linux's
+    type ListedCard = (&'static str, Vec<u8>, &'static str, &'static str);
+
+    /// LISTED's cards, unpacked once
+    fn listed_cards() -> &'static [ListedCard] {
+        static CARDS: std::sync::OnceLock<Vec<ListedCard>> = std::sync::OnceLock::new();
+        CARDS.get_or_init(|| {
+            LISTED.iter().map(|&(name, xz, mac, linux)| {
+                let mut bytes = Vec::new();
+                std::io::Read::read_to_end(&mut lzma_rust2::XzReader::new(xz, true), &mut bytes).unwrap();
+                (name, bytes, mac, linux)
+            }).collect()
+        })
+    }
+
+    /// A card in memory, as the write opens it, which still_read only reads
+    struct Opened<'a>(std::io::Cursor<&'a [u8]>);
+    impl std::io::Read for Opened<'_> {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.0.read(b) }
+    }
+    impl std::io::Write for Opened<'_> {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> { Err(std::io::Error::other("written")) }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+    impl std::io::Seek for Opened<'_> {
+        fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> { self.0.seek(to) }
+    }
+    impl crate::writer::Card for Opened<'_> {
+        fn sync(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    /// still_read of these bytes, open, as the card chosen of `size` and
+    /// `key`: left where the writer starts
+    fn read_as(bytes: &[u8], size: u64, lister: Lister, key: &str) -> Result<(), String> {
+        let mut card = Opened(std::io::Cursor::new(bytes));
+        card.0.set_position(4096);
+        let still = still_read(&mut card, lister, size, key);
+        assert_eq!(card.0.position(), 0);
+        still
+    }
+
+    /// The card open is the one each system listed, by its table and its
+    /// volumes' ids, read from it
+    #[test]
+    fn the_card_open_is_the_card_listed() {
+        for (name, bytes, mac, linux) in listed_cards() {
+            assert_eq!(read_as(bytes, bytes.len() as u64, Lister::Diskutil, mac), Ok(()), "{name}, macOS");
+            assert_eq!(read_as(bytes, bytes.len() as u64, Lister::Lsblk, linux), Ok(()), "{name}, Linux");
+        }
+        for lister in [Lister::Diskutil, Lister::Lsblk] {
+            assert_eq!(read_as(&[0; 1 << 20], 1 << 20, lister, ""), Ok(()), "a blank card");
+        }
+        let cards = listed_cards();
+        // Partitions listed in another order
+        let (stock, linux) = (&cards[0].1, cards[0].3);
+        let mut parts: Vec<&str> = linux.split(' ').collect();
+        parts[1..].reverse();
+        assert_eq!(read_as(stock, stock.len() as u64, Lister::Lsblk, &parts.join(" ")), Ok(()));
+        // A GPT whose header is gone: its copy in the last sector, as the
+        // systems read it then
+        let (gpt, mac, linux) = (&cards[3].1, cards[3].2, cards[3].3);
+        let mut copy = gpt.clone();
+        copy[512..1024].fill(0);
+        assert_eq!(read_as(&copy, gpt.len() as u64, Lister::Diskutil, mac), Ok(()));
+        assert_eq!(read_as(&copy, gpt.len() as u64, Lister::Lsblk, linux), Ok(()));
+        // A card formatted whole whose boot code looks like a table's entry:
+        // listed as the volume, as the systems may read it
+        let (whole, mac, linux) = (&cards[2].1, cards[2].2, cards[2].3);
+        let mut like = whole.clone();
+        like[446 + 4] = 0x0C;
+        like[446 + 8] = 1;
+        like[446 + 12] = 64;
+        assert_eq!(read_as(&like, whole.len() as u64, Lister::Diskutil, mac), Ok(()));
+        assert_eq!(read_as(&like, whole.len() as u64, Lister::Lsblk, linux), Ok(()));
+    }
+
+    /// Another card than the one listed is in the reader, as with one that
+    /// didn't tell the system it changed: not written, whatever the list says
+    #[test]
+    fn another_card_open_is_not_the_card_listed() {
+        let changed = Err(format!("{CHANGED} Nothing was written."));
+        let cards = listed_cards();
+        for (a, bytes, _, _) in cards {
+            for (b, chosen, mac, linux) in cards {
+                if a != b {
+                    // Of the size of the card chosen: the table and the volumes tell them apart
+                    let size = chosen.len() as u64;
+                    assert_eq!(read_as(bytes, size, Lister::Diskutil, mac), changed, "{a} for {b}, macOS");
+                    assert_eq!(read_as(bytes, size, Lister::Lsblk, linux), changed, "{a} for {b}, Linux");
+                }
+            }
+        }
+        let (stock, mac, linux) = (&cards[0].1, cards[0].2, cards[0].3);
+        let size = stock.len() as u64;
+        let with = |at: usize| {
+            let mut other = stock.clone();
+            other[at] ^= 0xFF;
+            other
+        };
+        // A blank card, for the stock card; the stock card, for a blank one
+        assert_eq!(read_as(&vec![0; stock.len()], size, Lister::Diskutil, mac), changed);
+        assert_eq!(read_as(&vec![0; stock.len()], size, Lister::Lsblk, linux), changed);
+        assert_eq!(read_as(stock, size, Lister::Diskutil, ""), changed, "a card with a table, for a blank one");
+        assert_eq!(read_as(stock, size, Lister::Lsblk, ""), changed);
+        // Its games partition formatted again: another serial
+        let games = 145408 * 512 + 100;
+        assert_eq!(read_as(&with(games), size, Lister::Diskutil, mac), changed);
+        assert_eq!(read_as(&with(games), size, Lister::Lsblk, linux), changed);
+        // Its boot partition's serial, or its table's signature: macOS lists
+        // no id from the signature, so tells only the first
+        let boot = 2048 * 512 + 0x43;
+        assert_eq!(read_as(&with(boot), size, Lister::Diskutil, mac), changed);
+        assert_eq!(read_as(&with(boot), size, Lister::Lsblk, linux), changed);
+        assert_eq!(read_as(&with(440), size, Lister::Lsblk, linux), changed);
+        assert_eq!(read_as(&with(440), size, Lister::Diskutil, mac), Ok(()));
+        // Its ext4's id: macOS lists none for ext4
+        let root = 83968 * 512 + 1024 + 104;
+        assert_eq!(read_as(&with(root), size, Lister::Lsblk, linux), changed);
+        assert_eq!(read_as(&with(root), size, Lister::Diskutil, mac), Ok(()));
+        // The GPT card's partition id
+        let (gpt, mac, linux) = (&cards[3].1, cards[3].2, cards[3].3);
+        let mut other = gpt.clone();
+        other[1024 + 16] ^= 0xFF;
+        assert_eq!(read_as(&other, gpt.len() as u64, Lister::Diskutil, mac), changed);
+        assert_eq!(read_as(&other, gpt.len() as u64, Lister::Lsblk, linux), changed);
+        // A card with a table of one empty partition, for a blank one: macOS
+        // lists a partition with no id too, which a blank card hasn't
+        let mut one = vec![0u8; 1 << 20];
+        one[446 + 4] = 0x83;
+        one[446 + 8] = 64;
+        one[446 + 12] = 64;
+        one[510..512].copy_from_slice(&[0x55, 0xAA]);
+        assert_eq!(read_as(&one, 1 << 20, Lister::Diskutil, ""), changed);
+        assert_eq!(read_as(&one, 1 << 20, Lister::Lsblk, ""), changed);
+        // and no table, as Linux's msdos parser reads it, when a boot flag is
+        // neither 0 nor 0x80: a blank card with boot code
+        one[446] = 0x33;
+        assert_eq!(read_as(&one, 1 << 20, Lister::Lsblk, ""), Ok(()));
+        // A card shorter than its table says: not read, and not written
+        let short = read_as(&stock[..1 << 20], size, Lister::Diskutil, mac).unwrap_err();
+        assert!(short.starts_with("Couldn't read the card") && short.ends_with("Nothing was written."), "{short}");
     }
 
     #[test]
@@ -1905,6 +2425,33 @@ mod tests {
         for c in system::parse(&json) {
             println!("{c:?}");
         }
+    }
+
+    /// Whether a card's image, or a disk read as root, is the card of the key
+    /// a system listed (still_read): CARD_FILE, CARD_KEY, and CARD_LISTER
+    /// diskutil or lsblk. `cargo test card_file -- --ignored`. Reads only
+    #[test]
+    #[ignore]
+    fn card_file() {
+        struct File(std::fs::File);
+        impl std::io::Read for File {
+            fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.0.read(b) }
+        }
+        impl std::io::Write for File {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> { Err(std::io::Error::other("read only")) }
+            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+        }
+        impl std::io::Seek for File {
+            fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> { self.0.seek(to) }
+        }
+        impl crate::writer::Card for File {
+            fn sync(&mut self) -> std::io::Result<()> { Ok(()) }
+        }
+        let var = |name| std::env::var(name).expect(name);
+        let mut card = File(std::fs::File::open(var("CARD_FILE")).unwrap());
+        let size = std::io::Seek::seek(&mut card.0, std::io::SeekFrom::End(0)).unwrap();
+        let lister = if var("CARD_LISTER") == "lsblk" { Lister::Lsblk } else { Lister::Diskutil };
+        assert_eq!(still_read(&mut card, lister, size, &var("CARD_KEY")), Ok(()));
     }
 
     /// What this computer's cards are, printed: `cargo test print_cards --

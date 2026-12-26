@@ -100,7 +100,9 @@ trait Reach {
     type Card: crate::writer::Card;
     fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String>;
     fn open(&self, id: &str) -> Result<Self::Card, String>;
-    fn still(&self, id: &str, size: u64, key: &str) -> Result<(), String>;
+    /// The card open is still the card chosen: by the system's list, and by
+    /// the card's own table and volumes, read through it
+    fn still(&self, card: &mut Self::Card, id: &str, size: u64, key: &str) -> Result<(), String>;
     fn close(&self, card: Self::Card, id: &str);
 }
 
@@ -114,8 +116,9 @@ impl Reach for Reader {
     fn open(&self, id: &str) -> Result<Self::Card, String> {
         crate::device::open(id)
     }
-    fn still(&self, id: &str, size: u64, key: &str) -> Result<(), String> {
-        crate::cards::still(id, size, key)
+    fn still(&self, card: &mut Self::Card, id: &str, size: u64, key: &str) -> Result<(), String> {
+        crate::cards::still(id, size, key)?;
+        crate::cards::still_on(card, size, key)
     }
     fn close(&self, card: Self::Card, id: &str) {
         crate::device::close(card, id)
@@ -263,7 +266,7 @@ fn write_on<R: Reach>(
     };
     // The disk now open is the card chosen, not one put in its reader while
     // the system asked for the password
-    if let Err(e) = reach.still(card_id, card_bytes, card_key) {
+    if let Err(e) = reach.still(&mut card, card_id, card_bytes, card_key) {
         reach.close(card, card_id);
         return Err(e);
     }
@@ -626,7 +629,7 @@ mod tests {
             self.swap("after the open");
             Ok(card)
         }
-        fn still(&self, _: &str, size: u64, key: &str) -> Result<(), String> { self.is(size, key) }
+        fn still(&self, _: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> { self.is(size, key) }
         fn close(&self, _: Memory, _: &str) { self.closed.set(true) }
     }
 
@@ -668,6 +671,46 @@ mod tests {
         assert!(reach.bytes(1) == vec![2; CARD]);
     }
 
+    /// The system's list still has the card chosen, but the reader didn't
+    /// say it changed, and another card is in it: the card open is read, and
+    /// is not written. The card chosen, read the same way, is
+    #[test]
+    fn a_card_changed_unseen_is_not_written() {
+        struct Unseen(Memory);
+        impl Reach for Unseen {
+            type Card = Memory;
+            fn writable(&self, _: &str, _: u64, _: &str) -> Result<(), String> { Ok(()) }
+            fn open(&self, _: &str) -> Result<Memory, String> { Ok(self.0.clone()) }
+            fn still(&self, card: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> {
+                crate::cards::still_read(card, crate::cards::Lister::Lsblk, size, key)
+            }
+            fn close(&self, _: Memory, _: &str) {}
+        }
+        // A card of one partition, with its table's signature
+        let card = |signature: u32| {
+            let mut card = vec![0u8; CARD];
+            card[440..444].copy_from_slice(&signature.to_le_bytes());
+            card[446 + 4] = 0x83;
+            card[446 + 8] = 64;
+            card[446 + 12] = 32;
+            card[510..512].copy_from_slice(&[0x55, 0xAA]);
+            Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(card))))
+        };
+        let chosen = format!("{CARD}// {}/a1b2c3d4-01/", 32 * 512);
+        let (image, source) = test_image("unseen");
+        let write = |reach: &Unseen| write_on(reach, "/dev/sdb", Action::Fresh, &source, CARD as u64, &chosen, &Default::default(),
+                                               None, None, None, &[], &mut |_| {}, &AtomicBool::new(false));
+        let another = Unseen(card(0x0bad_cafe));
+        let before = another.0.0.borrow().get_ref().clone();
+        let refused = write(&another);
+        assert!(refused.as_ref().unwrap_err().ends_with("Nothing was written."), "{refused:?}");
+        assert!(another.0.0.borrow().get_ref() == &before, "another card was written");
+        let mine = Unseen(card(0xa1b2_c3d4));
+        assert_eq!(write(&mine), Ok(()));
+        std::fs::remove_file(&source).unwrap();
+        assert!(mine.0.0.borrow().get_ref()[..image.len()] == image[..]);
+    }
+
     /// A small image with one partition, written to a file of its own for the test `name`
     fn test_image(name: &str) -> (Vec<u8>, PathBuf) {
         let mut image = vec![7u8; 64 * 512];
@@ -698,7 +741,7 @@ mod tests {
                 self.cancel.store(true, Ordering::Relaxed);
                 Ok(self.card.clone())
             }
-            fn still(&self, _: &str, size: u64, key: &str) -> Result<(), String> { self.writable("", size, key) }
+            fn still(&self, _: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> { self.writable("", size, key) }
             fn close(&self, _: Memory, _: &str) {}
         }
         let (_, source) = test_image("cancel-at-open");
@@ -746,7 +789,7 @@ mod tests {
                 self.1.set(true);
                 Ok(self.0.clone())
             }
-            fn still(&self, _: &str, size: u64, key: &str) -> Result<(), String> {
+            fn still(&self, _: &mut Memory, _: &str, size: u64, key: &str) -> Result<(), String> {
                 crate::cards::still_in(Some((CARD as u64, "mine".into())), size, key)
             }
             fn close(&self, _: Memory, _: &str) {}

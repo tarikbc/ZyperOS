@@ -23,6 +23,9 @@ lzma-rust2 = { version = "0.20", default-features = false, features = ["std", "x
 # to install alongside on Linux
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 sha2 = "0.11"
+# macOS's id of a FAT or exFAT volume is an MD5 UUID of its serial
+# (cards.rs, apple_uuid): the card open is checked against the list by it
+md-5 = "0.11"
 # The Brick's closed files into its boot partition's FAT (closed.rs), in
 # memory before the image is written: no card is mounted, on any system.
 # Long names (alloc), no clock (a fixed date)
@@ -68,3 +71,8 @@ strip = true
 # vendor/fatfs/CHANGELOG.md has the change on top.
 [patch.crates-io]
 fatfs = { path = "vendor/fatfs" }
+
+# The tests unpack .xz cards of up to 128 MiB (cards.rs, LISTED): the
+# decoder unoptimized takes seconds for each
+[profile.dev.package.lzma-rust2]
+opt-level = 3
