@@ -32,9 +32,12 @@ import signal
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
+
+# python3 -I leaves this folder out of the path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scratch  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "res/portmaster"
@@ -123,7 +126,7 @@ class Card:
 
     def __init__(self, bash, listed=True, folder="/ok/", there=(), half=(), net=True, room=True):
         self.bash = bash
-        self.t = pathlib.Path(tempfile.mkdtemp(prefix="portruntimes-")).resolve()
+        self.t = pathlib.Path(scratch.folder("portruntimes-")).resolve()
         self.srv = Server(("127.0.0.1", 0), Handler)
         self.srv.asked, self.srv.cut, self.srv.slow = [], set(), set()
         base = "http://127.0.0.1:%d" % self.srv.server_port
