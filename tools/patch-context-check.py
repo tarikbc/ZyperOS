@@ -19,6 +19,10 @@ file, where nothing is wrong. So two things are said here:
 - fewer below than above, and a later change to the same file in the patch:
   that cannot be the file's end.
 
+A patch that holds the whole file (diff -U 9999, and its head says so) ends at
+the file's real end: its one change to the file, from line 1 on both sides, is
+right with any number of lines below.
+
 What this cannot see, as the file itself is not here: a patch cut by hand to 3
 above and fewer below as its last change, in the middle of a file.
 """
@@ -30,6 +34,7 @@ import tempfile
 
 HUNK = re.compile(r'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@')
 DIFF_LINES = 3
+WHOLE = 'diff -U 9999'          # in the words above a patch that holds the whole file
 
 
 def hunks(text):
@@ -63,11 +68,15 @@ def hunks(text):
 def faults(text):
     """What GNU patch would look for at the end of a file, and is not there"""
     found = hunks(text)
+    whole = WHOLE in text.split('\n--- ')[0]
     said = []
     for n, (name, at, above, below) in enumerate(found):
         if below >= above:
             continue
         later = any(f[0] == name for f in found[n + 1:])
+        only = sum(f[0] == name for f in found) == 1
+        if whole and only and re.match(r'@@ -1,\d+ \+1,\d+ @@', at):
+            continue            # its last line is the file's
         if above > DIFF_LINES or later:
             said.append(f'{name} {at}: {above} lines above the change, {below} below'
                         + (', and a later change to the same file' if later else ''))
@@ -83,6 +92,7 @@ def made(above, below, at=20):
 def test():
     head = '--- a/f.c\n+++ b/f.c\n'
     other = '--- a/g.c\n+++ b/g.c\n'
+    says = f'The diff is the whole file ({WHOLE}).\n\n'
     for want, what, text in (
             (0, 'three lines above and below', head + made(3, 3)),
             (0, "the file's end, as diff writes it", head + made(3, 0)),
@@ -91,6 +101,10 @@ def test():
             (0, 'more below than above', head + made(5, 9)),
             (0, 'the end of one file, then another file', head + made(3, 1) + other + made(3, 3)),
             (0, 'a last line with no line end', head + made(3, 0) + '\\ No newline at end of file\n'),
+            (0, 'the whole file, and the patch says so', says + head + made(81, 5, 1)),
+            (1, 'the whole file, not said', head + made(81, 5, 1)),
+            (1, 'said, and not from line 1', says + head + made(81, 5)),
+            (2, 'said, and two changes to the file', says + head + made(81, 5, 1) + made(48, 42, 300)),
             (1, 'whole functions, 48 above and 42 below', head + made(48, 42)),
             (1, 'one line fewer below', head + made(4, 3)),
             (1, 'fewer below, then a later change to the file', head + made(3, 1) + made(3, 3, 90)),
@@ -99,6 +113,13 @@ def test():
         if got != want:
             sys.exit(f'patch-context-check: its own test: {what}: {got} said, {want} wanted')
 
+
+def gnu(lines, text):
+    """How patch ends with this patch on a file of these lines"""
+    with tempfile.TemporaryDirectory() as d:
+        pathlib.Path(d, 'f').write_text(''.join(lines))
+        return subprocess.run(['patch', '-F0', '-p1', '-s', '--batch', '-d', d], input=text,
+                              capture_output=True, text=True).returncode
 
 
 def tried():
@@ -112,13 +133,18 @@ def tried():
         part = lines[21:30 + below]
         text = ('--- a/f\n+++ b/f\n' + f'@@ -22,{len(part)} +22,{len(part)} @@\n'
                 + ''.join('-' + x + '+new\n' if x == lines[29] else ' ' + x for x in part))
-        with tempfile.TemporaryDirectory() as d:
-            pathlib.Path(d, 'f').write_text(''.join(lines[:last]))
-            ran = subprocess.run(['patch', '-F0', '-p1', '-s', '--batch', '-d', d], input=text,
-                                 capture_output=True, text=True)
-        if (ran.returncode == 0) != goes or len(faults(text)) != (below < 8):
+        ended = gnu(lines[:last], text)
+        if (ended == 0) != goes or len(faults(text)) != (below < 8):
             sys.exit(f'patch-context-check: 8 lines above and {below} below, a file of {last} lines: '
-                     f'GNU patch ends with {ran.returncode}, the rule here says otherwise')
+                     f'GNU patch ends with {ended}, the rule here says otherwise')
+    # A patch that holds the whole file, 49 lines above its change and 10 below: right on that
+    # file, refused on one with a line more, so a changed file cannot take it unseen
+    text = (f'The whole file ({WHOLE}).\n\n--- a/f\n+++ b/f\n@@ -1,60 +1,60 @@\n'
+            + ''.join('-' + x + '+new\n' if x == lines[49] else ' ' + x for x in lines))
+    for more, goes in (([], True), (['one more\n'], False)):
+        if (gnu(lines + more, text) == 0) != goes or faults(text):
+            sys.exit(f'patch-context-check: a patch with the whole file, on a file with {len(more)} '
+                     'lines more: GNU patch does not do what the rule here says')
     return 'the rule tried on ' + said.split('\n')[0]
 
 
