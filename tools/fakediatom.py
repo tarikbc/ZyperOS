@@ -22,13 +22,18 @@ the root it is installed in:
   a kill), or "quit" (played until STOP comes, then as "crash"),
   or "vulkan" (as "crash", in the core's first Vulkan frame: only a game that
   was not sent novulkan=1);
+- diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
+  as when the menu sound's file is missing or damaged;
+- diatom-leaves: while it is there, a Diatom says READY and is gone;
 - diatom-err.txt: what it says itself, a fault of its own among it.
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
 that is stopped leaves none behind."""
 import os
 import shutil
+import signal
 import socket
+import struct
 import sys
 from pathlib import Path
 
@@ -50,6 +55,13 @@ def games(root):
         else:
             cur.append(line)
     return out
+
+
+def peer(c):
+    """The number of the process at the other end of the socket"""
+    if sys.platform == 'darwin':
+        return struct.unpack('i', c.getsockopt(0, 2, 4))[0]        # SOL_LOCAL, LOCAL_PEERPID
+    return struct.unpack('3i', c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
 
 
 def main():
@@ -77,6 +89,17 @@ def main():
         except socket.timeout:
             return 0
         c.settimeout(20)
+        if (root / 'diatom-leaves').exists():
+            # The launcher stands still from before READY until the link is
+            # closed, or it would send a fast game into a link still open
+            who = peer(c)
+            os.kill(who, signal.SIGSTOP)
+            try:
+                c.sendall(b'READY\tproto=14\tstate=idle\n')
+                c.close()
+            finally:
+                os.kill(who, signal.SIGCONT)
+            return 0
         c.sendall(b'READY\tproto=14\tstate=idle\n')
         buf, playing, vulkan = b'', False, True
         while True:
@@ -93,6 +116,8 @@ def main():
                 with open(root / 'diatom-lines.txt', 'a') as f:
                     f.write(line + '\n')
                 verb = line.split('\t')[0]
+                if verb == 'SETPOP' and (root / 'diatom-badpop').exists():
+                    c.sendall(b'ERROR\tcode=bad_pop\tmsg=move.wav\n')
                 if verb == 'RUN':
                     dies = root / 'diatom-dies'
                     left = int(dies.read_text()) if dies.exists() else 0

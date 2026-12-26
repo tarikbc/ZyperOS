@@ -1306,6 +1306,8 @@ static void launch_on_run(app *a)
 	/* own_files was asked, and what it said */
 	bool looked = false;
 	files_state files = FILES_FINE;
+	/* Its Vulkan start crashed with a damaged file, written again since */
+	bool vk_by_file = false;
 	char core_msg[320] = "";
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
 	 * run in, whether it starts fresh, and its auto state as it was */
@@ -1719,6 +1721,11 @@ static void launch_on_run(app *a)
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
 			int r;
 
+			/* This try is on OpenGL ES, to be sure of it; the next start
+			 * is on Vulkan again, as the file was at fault */
+			if (vk_by_file) vkstart_forget(s->tag, romfile);
+			vk_by_file = false;
+
 			/* What px2-open's status says from here to the wait's end */
 			memset(&g_ctl_game, 0, sizeof g_ctl_game);
 			g_ctl_game.on = true;
@@ -1975,6 +1982,7 @@ static void launch_on_run(app *a)
 				}
 				if (files == FILES_REPAIRED) {
 					tries = 0;
+					vk_by_file = vk_crashed;
 				} else if (files == FILES_DAMAGED) {
 					start_failed = false;
 				} else if (load_error && startfail_message(&se, core_msg, sizeof core_msg)) {
@@ -1999,6 +2007,7 @@ static void launch_on_run(app *a)
 			}
 		} else {
 			fprintf(stderr, "resident emulator did not take the game\n");
+			no_diatom = tries > 0;   /* nor the new one: said at the shelf */
 		}
 	}
 	if (files == FILES_DAMAGED) {

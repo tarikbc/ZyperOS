@@ -24,7 +24,8 @@ buttons, hotkeys and a display mode of the player's own, and a stand-in Diatom
 
 and every line the game is given, RUN's keys and the lines before and after
 it, is the same each way. Then: a game that dies at every start is tried
-twice and not again, and the shelf says it stopped; one that dies as it is
+twice and not again, and the shelf says it stopped; one that Diatom had a
+word against another line for (a menu sound that is missing) starts; one that dies as it is
 played ends at the shelf, which says so, and its next start goes on from the
 state it had, while one asked to stop that dies on its way out is not spoken
 of; a launcher with no Diatom to start comes back to the
@@ -263,6 +264,13 @@ def each_way(tag):
         damage(env, tag, usual[tag])
     if tag != 'PSP':
         return
+    # A menu sound that is not there: Diatom says so before the game's RUNNING
+    bad = ALL / tag / 'root/diatom-badpop'
+    bad.touch()
+    got, n, log = start(env, tag, up=True)
+    check('a menu sound that is missing: said in the log, and the game starts, once',
+          n == 1 and 'code=bad_pop' in log and got == usual[tag] and 'launch: said' not in log, (n, log[-600:]))
+    bad.unlink()
     got, n, log = start(env, tag, up=True, dies=9)
     check('a game that dies at every start: tried twice, then the shelf, which says so',
           n == 2 and 'exit: back' in log and BEFORE in log and ITSELF not in log,
@@ -284,6 +292,16 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, ends='quit', more={'ZYPEROS_AUTOSTOP_S': '1'})
     check('one asked to stop that dies on its way out: nothing said',
           n == 1 and 'exit: back' in log and 'reason=crash' in log and 'launch: said' not in log, (n, log[-600:]))
+    # A damaged core that dies as it starts on Vulkan: written again, played on
+    # OpenGL ES this once, and Vulkan again at the next start
+    f, whole = damaged(env, f"cores/{Path(run_keys(usual[tag])['core']).name}")
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('a damaged core that dies as it starts on Vulkan: written again, and the game starts on OpenGL ES',
+          n == 2 and run_keys(got).get('novulkan') == '1' and f.read_bytes() == whole and AGAIN in log,
+          (n, run_keys(got).get('novulkan'), log[-900:]))
+    f.with_name(f.name + '.damaged').unlink(missing_ok=True)
+    got, n, log = start(env, tag, up=True)
+    check('  and the next start is on Vulkan again', n == 1 and got == usual[tag], (n, log[-600:]))
     # The core dies in its first Vulkan frame, after RUNNING: the same press
     # goes on with OpenGL ES, and so does the next one
     got, n, log = start(env, tag, up=True, ends='vulkan')
@@ -293,6 +311,24 @@ def each_way(tag):
     got, n, log = start(env, tag, up=True, ends='vulkan')
     check('  and the next start is on OpenGL ES', n == 1 and run_keys(got).get('novulkan') == '1',
           (n, run_keys(got).get('novulkan'), log[-600:]))
+    # Vulkan chosen again in Core Settings, which takes this row out
+    # (check-coreopts-vulkan), and it crashes again: as the first time
+    gone = 0
+    for f in (ALL / tag).rglob('*.db'):
+        with closing(sqlite3.connect(f)) as d, d:
+            gone += d.execute("DELETE FROM settings WHERE key LIKE 'novulkan.%'").rowcount
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  Vulkan chosen again and it dies again: the same press still starts it, on OpenGL ES',
+          gone == 1 and n == 2 and run_keys(got).get('novulkan') == '1' and 'launch: said' not in log,
+          (gone, n, run_keys(got).get('novulkan'), log[-600:]))
+    got, n, log = start(env, tag, up=True, ends='vulkan')
+    check('  and it is kept again', n == 1 and run_keys(got).get('novulkan') == '1',
+          (n, run_keys(got).get('novulkan'), log[-600:]))
+    (ALL / tag / 'root/diatom-leaves').touch()
+    got, n, log = start(env, tag, up=True)
+    check('a Diatom that is gone before it takes the game, twice: the shelf, which says so',
+          n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
+    (ALL / tag / 'root/diatom-leaves').unlink()
     (ALL / tag / 'root/diatom').unlink()
     got, n, log = start(env, tag)
     check('no Diatom to start: the shelf, which says so',

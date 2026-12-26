@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "ui.h"
 #include "uisound.h"
+#include "vkstart.h"
 
 static void on_option_line(const char *line, void *ctx)
 {
@@ -54,6 +55,8 @@ static void load_current(coreopts_ui *ui)
 
 			if (kv && !strncmp(kv, o->key, len) && kv[len] == '=') pick = kv + len + 1;
 		}
+		/* What the game draws with, where that is not what it was sent */
+		pick = vkstart_shown(ui->tag, ui->file, ZYPEROS_VERSION, o->key, pick);
 		snprintf(ui->cur[i], sizeof ui->cur[i], "%s", pick);
 		if (codef_value_index(o, ui->cur[i]) < 0 && o->nvals > 0)
 			snprintf(ui->cur[i], sizeof ui->cur[i], "%s", o->vals[0]);
@@ -69,15 +72,31 @@ static int opt_keys(const coreopts_ui *ui, const char **keys)
 	return ui->defs.n;
 }
 
+/* What the game gets with no row of the player's (keep's rule): ZyperOS's
+ * default where it gives one the core offers, else the core's own */
+static const char *no_row(const coreopts_ui *ui, const codef *o)
+{
+	const char *zy = plat_coreopt_default(ui->tag, o->key);
+
+	if (zy && codef_value_index(o, zy) >= 0) return zy;
+	return o->deflt[0] ? o->deflt : (o->nvals > 0 ? o->vals[0] : "");
+}
+
 /* Whether some option has a row of the player's for this system: Reset
  * Core Settings is live while one has, as Reset Buttons is while the
- * buttons shown differ from their default (11.28) */
+ * buttons shown differ from their default (11.28). A Vulkan crash kept for
+ * the running game counts, where a reset would let it go. */
 static void find_own(coreopts_ui *ui)
 {
 	const char *keys[CODEFS_MAX];
-	int n = opt_keys(ui, keys);
+	int i, n = opt_keys(ui, keys);
 
 	ui->own = !ui->empty && coreopts_own(db_lib(), ui->tag, keys, n) > 0;
+	for (i = 0; !ui->own && i < ui->defs.n; i++) {
+		const char *to = no_row(ui, &ui->defs.opt[i]);
+
+		ui->own = strcmp(vkstart_shown(ui->tag, ui->file, ZYPEROS_VERSION, keys[i], to), to) != 0;
+	}
 }
 
 /* Live OPTIONS from the resident only. No userdata cache: Core Settings is
@@ -119,6 +138,14 @@ static void keep(coreopts_ui *ui, int i)
 
 	if (i < 0 || i >= ui->defs.n) return;
 	o = &ui->defs.opt[i];
+	/* Vulkan, for a game whose Vulkan start crashed: tried again from its
+	 * next start on. Not taken, the row says what the game still draws with. */
+	if (!vkstart_picked(ui->tag, ui->file, o->key, ui->cur[i])) {
+		snprintf(ui->cur[i], sizeof ui->cur[i], "%s",
+		         vkstart_shown(ui->tag, ui->file, ZYPEROS_VERSION, o->key, ui->cur[i]));
+		fprintf(stderr, "coreopts: %s not kept, the settings could not be written\n", o->key);
+		return;
+	}
 	codef_db_key(ui->tag, o->key, key, sizeof key);
 	/* The core's default (its OPTION line's, else its first value) counts
 	 * only where ZyperOS gives none: a pick of the value the game gets with
@@ -135,11 +162,12 @@ static void keep(coreopts_ui *ui, int i)
 	find_own(ui);
 }
 
-void coreopts_ui_init(coreopts_ui *ui, const char *tag, const char *core)
+void coreopts_ui_init(coreopts_ui *ui, const char *tag, const char *core, const char *file)
 {
 	memset(ui, 0, sizeof *ui);
 	snprintf(ui->tag, sizeof ui->tag, "%s", tag ? tag : "");
 	snprintf(ui->core, sizeof ui->core, "%s", core ? core : "");
+	snprintf(ui->file, sizeof ui->file, "%s", file ? file : "");
 	gather(ui);
 }
 
@@ -235,14 +263,12 @@ int coreopts_ui_reset(coreopts_ui *ui)
 	for (i = 0; i < ui->defs.n; i++) {
 		codef *o = &ui->defs.opt[i];
 		const char *key = o->key;
-		/* What the game gets with no row (keep's rule): ZyperOS's default
-		 * where it gives one the core offers, else the core's own */
-		const char *zy = plat_coreopt_default(ui->tag, o->key);
-		const char *core = o->deflt[0] ? o->deflt : (o->nvals > 0 ? o->vals[0] : "");
-		const char *to = zy && codef_value_index(o, zy) >= 0 ? zy : core;
+		const char *to = no_row(ui, o);
 		const bool had = coreopts_own(db_lib(), ui->tag, &key, 1) > 0;
 
 		if (!to[0]) continue;
+		/* A Vulkan crash that could not be let go: still OpenGL ES */
+		if (!vkstart_picked(ui->tag, ui->file, o->key, to)) continue;
 		/* Sent where it changes, and where a row of the player's went: the
 		 * core runs what that row said, whatever the page showed */
 		if (had || strcmp(ui->cur[i], to)) {
@@ -316,7 +342,7 @@ static menu_result cop_power(app *a, void *ctx)
 	return MENU_DONE;
 }
 
-bool coreopts_page(app *a, const system_cfg *s, SDL_Texture *bg)
+bool coreopts_page(app *a, const system_cfg *s, const char *file, SDL_Texture *bg)
 {
 	/* On the heap: with libretro's 128 values an option (CODEFS_VALUES_MAX)
 	 * the page's state is some 370 KB */
@@ -325,7 +351,7 @@ bool coreopts_page(app *a, const system_cfg *s, SDL_Texture *bg)
 	bool quit;
 
 	if (!pg) return false;
-	coreopts_ui_init(&pg->ui, s->tag, s->core);
+	coreopts_ui_init(&pg->ui, s->tag, s->core, file);
 	pg->bg = bg;
 	pg->name = s->name;
 	pg->st = &st;
