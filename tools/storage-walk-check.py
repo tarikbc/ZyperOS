@@ -175,12 +175,7 @@ def answered(w, state, was):
 
 def storage_row(w):
     """MENU > System from the home, on its Storage row; True when there"""
-    ok = w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-    for _ in range(8):
-        if not ok or w.at('System'):
-            break
-        w.step('r1', None)
-    return ok and w.at('System') and w.to('down', 'Storage', 'System', most=24)
+    return w.leaves('menu') and w.tab('System') and w.to('down', 'Storage', 'System', most=24)
 
 
 def main():

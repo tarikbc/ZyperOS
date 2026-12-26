@@ -163,6 +163,11 @@ Thanks.
    (the one before folded under it), and `python3 tools/readme-art.py
    --version <version>` draws its banner and Download button again with the
    new number (`res/readme/hero-*`, `btn-download-*`).
+8. The site's Devices page, once `site/release.json` names the new release:
+   `make site-features` writes `site/features.json` from its tag. For 1.1.3,
+   go through [what else it needs](devices-page-1.1.3.md) in the same pull
+   request. No text or picture names a new number of handhelds before that:
+   it counts the ones the released version runs on.
 
 The tag's push in step 4 is the point of no return. The workflow then
 publishes the release with no more question: Stable's System Update and every

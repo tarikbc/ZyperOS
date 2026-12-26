@@ -1,0 +1,887 @@
+{
+ "form": 2,
+ "handhelds": [
+  {
+   "id": "pixel2",
+   "name": "GKD Pixel 2",
+   "short": "Pixel 2",
+   "since": "1.0.0"
+  },
+  {
+   "id": "brick",
+   "name": "TrimUI Brick",
+   "short": "Brick",
+   "since": "1.0.6"
+  },
+  {
+   "id": "smartpro",
+   "name": "TrimUI Smart Pro",
+   "short": "Smart Pro",
+   "since": "1.1.1"
+  },
+  {
+   "id": "r36s",
+   "name": "R36S",
+   "short": "R36S",
+   "since": "1.1.1"
+  },
+  {
+   "id": "rg35xxsp",
+   "name": "Anbernic RG35XX SP",
+   "short": "RG35XX SP",
+   "since": "1.1.2"
+  },
+  {
+   "id": "g350",
+   "name": "BatleXP G350",
+   "short": "G350",
+   "since": "1.1.2"
+  },
+  {
+   "id": "smartpros",
+   "name": "TrimUI Smart Pro S",
+   "short": "Smart Pro S",
+   "since": "1.1.2"
+  },
+  {
+   "id": "r36splus",
+   "name": "R36S Plus",
+   "short": "R36S Plus",
+   "since": "1.1.2"
+  },
+  {
+   "id": "r36h",
+   "name": "R36H",
+   "short": "R36H",
+   "since": "1.1.2"
+  },
+  {
+   "id": "rgb20s",
+   "name": "Powkiddy RGB20S",
+   "short": "RGB20S",
+   "since": "1.1.2"
+  },
+  {
+   "id": "brickpro",
+   "name": "TrimUI Brick Pro",
+   "short": "Brick Pro",
+   "since": "1.1.2"
+  },
+  {
+   "id": "r36hpromax",
+   "name": "R36H Pro Max",
+   "short": "R36H Pro Max",
+   "since": "1.1.3"
+  }
+ ],
+ "work": [
+  {
+   "id": "r46h",
+   "name": "R46H",
+   "short": "R46H",
+   "why": "1.1.2 starts on it and its screen stays dark",
+   "links": ["board/229","pull/1177","pull/1215"]
+  }
+ ],
+ "rows": [
+  {
+   "id": "wi-fi",
+   "group": "Connections",
+   "name": "Wi-Fi",
+   "rule": "Yes where the profile's `wifi` is `DEV_WIFI_BUILTIN`, Partly (a USB adapter) where it is `DEV_WIFI_ADAPTER`, No where it is `DEV_WIFI_NONE`",
+   "cells": [{"on": ["pixel2","g350","r36h","rgb20s"],"state": "part","text": "USB adapter","why": "it has no Wi-Fi inside, so it takes a USB adapter"},{"on": ["brick","smartpro","rg35xxsp","smartpros","r36splus","brickpro","r36hpromax"],"state": "works","text": "Built in"},{"on": ["r36s"],"state": "part","text": "USB adapter","why": "most have no Wi-Fi inside and take a USB adapter, and a few have one soldered on"}],
+   "how": [{"on": ["pixel2"],"text": "no radio of its own: Wi-Fi comes from a USB adapter in its port (its profile's `wifi` is `DEV_WIFI_ADAPTER`)"},{"on": ["r36s"],"text": "on the R36XX, the R36S's card with a chip of its own, two owners have joined a network with it; A USB adapter on the OTG port, as the Pixel 2 takes one (docs/devices/r36s.md, \"Wi-Fi\"). Most boards have no radio of their own; some, the R36S-V22 for one, have an RTL8723BU soldered on the OTG port's own USB lines, which the system sees as an adapter in that port (rtl8xxxu, rtlwifi/rtl8723bu_nic.bin), so the answer is the same for both (`src/device/r36s_profile.c`, `.wifi`)"},{"on": ["g350"],"text": "No built-in radio; takes a USB Wi-Fi adapter on the top USB-C port (as on the Pixel 2 and R36S) (`src/device/g350_profile.c`, `.wifi`)"},{"on": ["r36h"],"text": "No radio of its own (its trees have none); a USB adapter on the OTG port, as the R36S takes one (`src/device/r36h_profile.c`, `.wifi`)"},{"on": ["rgb20s"],"text": "A USB adapter on the OTG port, as the R36S takes one: no tree for it names a radio, and its listings say an external Wi-Fi module. Tried on a unit with an RTL8821CU, as a hotspot and joining a network (`src/device/rgb20s_profile.c`, `.wifi`)"}]
+  },
+  {
+   "id": "hotspot",
+   "group": "Connections",
+   "name": "Hotspot (Wi-Fi File Transfer with no network)",
+   "rule": "Yes where it has Wi-Fi and its image carries hostapd (the \"has\" line's `hostapd`, `plat_system_has`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "untried","why": "nobody has used its own network yet"},{"on": ["r36hpromax"],"state": "untried","why": "its own chip joined a network on the one unit tried; its hotspot has not been seen there"}],
+   "how": [{"on": ["rg35xxsp"],"text": "`hostapd` with nl80211 is in its image (`board/rg35xxsp/rg35xxsp.config`)"}]
+  },
+  {
+   "id": "bluetooth",
+   "group": "Connections",
+   "name": "Bluetooth",
+   "rule": "Yes where the profile's `bluetooth` is true",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "none","why": "it has no Bluetooth radio"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its Wi-Fi chip has Bluetooth too, and ZyperOS does not run that half yet","links": ["board/126"]}],
+   "how": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "its profile leaves `bluetooth` off (no Bluetooth)"},{"on": ["rg35xxsp"],"text": "the chip is an RTL8821CS; its image has no driver or tools for the radio; The RTL8821CS is on the board (plastron's kernel and firmware); no Bluetooth radio is built (`src/device/rg35xxsp_profile.c`, `.bluetooth`)"}]
+  },
+  {
+   "id": "nes-player-2",
+   "group": "Connections",
+   "name": "NES Player 2",
+   "rule": "Yes where the profile's `player2` is true (built and tried on it)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","smartpros","r36splus","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "nobody has turned it on and played it there yet"},{"on": ["g350"],"state": "untried","why": "nobody has played it on a G350 yet"},{"on": ["r36hpromax"],"state": "untried","why": "on, and nobody has played it on one"}],
+   "how": [{"on": ["rg35xxsp"],"text": "not built or tried on it (`src/device/rg35xxsp_profile.c`, `.player2`)"},{"on": ["g350"],"text": "`player2` is on in `g350_profile.c`, and `hostapd` is in its image"}]
+  },
+  {
+   "id": "link-cable-over-wi-fi",
+   "group": "Connections",
+   "name": "Link Cable over Wi-Fi",
+   "rule": "Yes where the profile's `link_wifi` is true",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","smartpros","r36splus","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "nobody has turned it on and played it there yet"},{"on": ["g350"],"state": "untried","why": "nobody has played it on a G350 yet"},{"on": ["r36hpromax"],"state": "untried","why": "on, and nobody has played it on one"}],
+   "how": [{"on": ["rg35xxsp"],"text": "its profile leaves `link_wifi` off (not tried on it)"},{"on": ["g350"],"text": "`link_wifi` is on in `g350_profile.c`"}]
+  },
+  {
+   "id": "link-cable-over-one-usb-c-cable",
+   "group": "Connections",
+   "name": "Link Cable over one USB-C cable",
+   "rule": "Yes where the profile's `link_cable` is true: a port that can be the host for the other one",
+   "cells": [{"on": ["pixel2","r36s","r36h","rgb20s"],"state": "works"},{"on": ["brick"],"state": "untried","why": "nobody has joined a Brick and another handheld with a cable yet"},{"on": ["smartpro","rg35xxsp","smartpros"],"state": "unbuilt","why": "its USB port only connects to a computer for now"},{"on": ["g350"],"state": "untried","why": "nobody has played it on a G350 yet"},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen another handheld on that port yet"},{"on": ["brickpro"],"state": "untried","why": "nobody has joined a Brick Pro and another handheld with a cable yet"},{"on": ["r36hpromax"],"state": "untried","why": "its USB ports have not been tried"}],
+   "how": [{"on": ["brick"],"text": "`link_cable` is on in `brick_profile.c`, and `usbrole` makes its port a host"},{"on": ["smartpro"],"text": "Not on the USB cable: its kernel is the Brick's, with the USB host (src/device/brick_profile.c), but its AXP2202's Type-C logic is off (TrimUI's own tree: pmu_usb_typec_used 0), so usbrole never sees a sink on its port and never makes it the host; and whether another handheld's port takes it for a sink to feed is not known (`src/device/smartpro_profile.c`, `.link_cable`)"},{"on": ["rg35xxsp"],"text": "its board's `etc/default/usbrole` says `ROLE=device`; its profile leaves `link_cable` off (its port is not a host for another)"},{"on": ["g350"],"text": "`link_cable` is on in `g350_profile.c`, and `usbrole` makes its port a host (`ROLE=demand`)"},{"on": ["smartpros"],"text": "Not on the USB cable: its port's role is its Type-C chip's (HUSB311), which no driver of this system runs yet, so usbrole could never make it the host (`src/device/smartpros_profile.c`, `.link_cable`)"},{"on": ["r36splus"],"text": "`link_cable` is on in `r36splus_profile.c`, and its port is a host (`ROLE=host`, the R36S's image)"},{"on": ["brickpro"],"text": "`link_cable` is on in `brickpro_profile.c`, and `usbrole` makes its port a host"}]
+  },
+  {
+   "id": "sync",
+   "group": "Connections",
+   "name": "Sync",
+   "rule": "Yes where its image carries Syncthing (the \"has\" line's `syncthing`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "private-network-with-meshnet",
+   "group": "Connections",
+   "name": "Private Network with Meshnet",
+   "rule": "Yes where its image carries the Meshnet program (the \"has\" line's `meshnet`) and its kernel has the tunnel it needs (`CONFIG_TUN`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36hpromax"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has signed in on a Brick yet","links": ["board/246","pull/1265"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has signed in on a Smart Pro yet","links": ["board/246","pull/1265"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has signed in on an R36S yet","links": ["board/246","pull/1265"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has signed in on an RG35XX SP yet","links": ["board/246","pull/1265"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has signed in on a G350 yet","links": ["board/246","pull/1265"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has signed in on a Smart Pro S yet","links": ["board/246","pull/1265"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has signed in on an R36S Plus yet","links": ["board/246","pull/1265"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has signed in on an R36H yet","links": ["board/246","pull/1265"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has signed in on an RGB20S yet","links": ["board/246","pull/1265"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has signed in on a Brick Pro yet","links": ["board/246","pull/1265"]}],
+   "how": []
+  },
+  {
+   "id": "usb-wi-fi-adapter-turned-off-with-the-handheld",
+   "group": "Connections",
+   "name": "USB Wi-Fi adapter turned off with the handheld",
+   "rule": "Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns the adapter off at power-off (the rtw88 patch among its kernel's patches)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36s","g350"],"state": "works"},{"on": ["brick","smartpro","rg35xxsp","smartpros","r36splus","brickpro","r36hpromax"],"state": "none","why": "its Wi-Fi is built in, so it has no adapter to turn off"},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has turned an R36H off with an adapter in it and looked yet","links": ["board/289","pull/1040"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet","links": ["board/289","pull/1040"]}],
+   "how": [{"on": ["brick","smartpro","rg35xxsp","smartpros","r36splus","brickpro","r36hpromax"],"text": "its Wi-Fi is no USB adapter (`wifi` in its profile)"}]
+  },
+  {
+   "id": "flash-drive",
+   "group": "Connections",
+   "name": "Flash Drive",
+   "rule": "Yes where its image carries usbdrive (the \"has\" line's `usbdrive`) and its start script runs it (`HAS_USBDRIVE` in `sd/<image>/device.sh`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "the program is there and kept off, because it does not know this handheld's USB port yet","links": ["board/92","pull/978"]},{"on": ["smartpros"],"state": "unbuilt","why": "its system can do it, and the program is not in yet","links": ["board/366","pull/1222"]},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"},{"on": ["r36hpromax"],"state": "untried","why": "its USB ports have not been tried"}],
+   "how": [{"on": ["rg35xxsp"],"text": "the board's own USB facts (`usbdrive.h`) are missing; its image carries usbdrive and its start script leaves it off (`sd/rg35xxsp/device.sh`, `HAS_USBDRIVE=0`: Flash Drive: its OTG port as a USB device is untried)"},{"on": ["smartpros"],"text": "the board's own USB facts (`usbdrive.h`) are missing; its image does not carry usbdrive: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_USBDRIVE`"},{"on": ["r36splus"],"text": "`usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)"}]
+  },
+  {
+   "id": "a-phones-internet-over-usb",
+   "group": "Connections",
+   "name": "A phone's internet over USB",
+   "rule": "Yes where its port can be a USB host (usbrole's `ROLE` in its board's `etc/default/usbrole`) and its kernel has the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)",
+   "cells": [{"on": ["pixel2","r36s","r36h","rgb20s"],"state": "works"},{"on": ["brick","brickpro"],"state": "unbuilt","why": "its system leaves out the driver of a phone's network"},{"on": ["smartpro"],"state": "unbuilt","why": "its USB port gives no power, so a phone does not start on it"},{"on": ["rg35xxsp","smartpros"],"state": "unbuilt","why": "its USB port only connects to a computer for now"},{"on": ["g350"],"state": "untried","why": "nobody has tried a phone on a G350 yet"},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a phone on that port yet"},{"on": ["r36hpromax"],"state": "untried","why": "the R36S's, not tried there either"}],
+   "how": [{"on": ["brick","brickpro"],"text": "its kernel leaves out the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)"},{"on": ["smartpro"],"text": "the Type-C logic of its AXP2202 is off, as in TrimUI's own tree, and its kernel leaves out the driver of a phone's network; its kernel leaves out the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)"},{"on": ["rg35xxsp","smartpros"],"text": "its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)"},{"on": ["g350"],"text": "`CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and `usbrole` makes its port a host (`ROLE=demand`)"},{"on": ["r36splus"],"text": "`CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, the R36S's image)"}]
+  },
+  {
+   "id": "usb-pads-and-keyboards",
+   "group": "Connections",
+   "name": "USB pads and keyboards",
+   "rule": "Yes where its port can be a USB host and its kernel has `CONFIG_USB_HID`",
+   "cells": [{"on": ["pixel2","brick","r36s","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "unbuilt","why": "its system leaves out the driver of USB pads and keyboards"},{"on": ["smartpro"],"state": "unbuilt","why": "its USB port gives no power, and its system leaves out the driver"},{"on": ["rg35xxsp","smartpros"],"state": "unbuilt","why": "its USB port only connects to a computer for now"}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"text": "its kernel leaves out USB keyboards and pads (`CONFIG_USB_HID`)"},{"on": ["rg35xxsp"],"text": "its kernel has the drivers; its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)"},{"on": ["smartpros"],"text": "its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)"}]
+  },
+  {
+   "id": "sound-on-a-usb-c-dac",
+   "group": "Connections",
+   "name": "Sound on a USB-C DAC",
+   "rule": "Yes where its port can be a USB host and its kernel has `CONFIG_SND_USB_AUDIO`",
+   "cells": [{"on": ["pixel2","r36hpromax"],"state": "works"},{"on": ["brick","brickpro"],"state": "unbuilt","why": "its system leaves out USB sound"},{"on": ["smartpro","rg35xxsp","smartpros"],"state": "unbuilt","why": "its USB port only connects to a computer for now"},{"on": ["r36s"],"state": "untried","why": "it works on the Pixel 2, and nobody has tried a DAC on an R36S yet"},{"on": ["g350"],"state": "untried","why": "it works on the Pixel 2, and nobody has tried a DAC on a G350 yet"},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has tried a DAC on that port yet"},{"on": ["r36h"],"state": "untried","why": "it works on the Pixel 2, and nobody has tried a DAC on an R36H yet"},{"on": ["rgb20s"],"state": "untried","why": "it works on the Pixel 2, and nobody has tried a DAC on an RGB20S yet"}],
+   "how": [{"on": ["brick","brickpro"],"text": "nothing on its board tells that a DAC is in, so `plat_usb_audio_present` says no too; its kernel's config leaves out `CONFIG_SND_USB_AUDIO`"},{"on": ["smartpro"],"text": "its kernel's config leaves out `CONFIG_SND_USB_AUDIO`"},{"on": ["r36s","r36splus","r36h","rgb20s"],"text": "`CONFIG_SND_USB_AUDIO=y` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, `board/r36s`)"},{"on": ["rg35xxsp","smartpros"],"text": "its board's `etc/default/usbrole` says `ROLE=device`"},{"on": ["g350"],"text": "`CONFIG_SND_USB_AUDIO=y` in `board/px2/linux-px2.config`, and `usbrole` makes its port a host (`ROLE=demand`)"}]
+  },
+  {
+   "id": "file-transfer-over-the-cable",
+   "group": "Connections",
+   "name": "File Transfer over the cable",
+   "rule": "Yes where its board's `usbgadget` script gives the cable a network of its own",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its page opens over Wi-Fi and not over the cable, and the repair is not in ZyperOS yet","links": ["board/257","pull/1314"]},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"}],
+   "how": [{"on": ["rg35xxsp"],"text": "`src/device/rg35xxsp.c` starts `udhcpd` on `/etc/udhcpd.conf`, which no image has"},{"on": ["r36splus"],"text": "the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)"}]
+  },
+  {
+   "id": "ssh-over-the-cable",
+   "group": "Connections",
+   "name": "SSH over the cable",
+   "rule": "Yes where its image carries dropbear (its flavor's `IMAGE_NEEDS`) and the cable has its network",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "the computer gets no address over its cable, and the repair is not in ZyperOS yet","links": ["board/257","pull/1314"]},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"},{"on": ["r36hpromax"],"state": "untried","why": "its USB ports have not been tried; SSH over Wi-Fi worked on one"}],
+   "how": [{"on": ["rg35xxsp"],"text": "`src/device/rg35xxsp.c` starts `udhcpd` on `/etc/udhcpd.conf`, which no image has"}]
+  },
+  {
+   "id": "home",
+   "group": "Controls",
+   "name": "Home",
+   "rule": "Yes where the profile's chords have `home_key` (a HOME key) or `home_chord` (MENU+START held)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "MENU+START"},{"on": ["smartpros","brickpro"],"state": "works","text": "HOME key"}],
+   "how": []
+  },
+  {
+   "id": "brightness",
+   "group": "Controls",
+   "name": "Brightness",
+   "rule": "F1/F2 where the profile's `chords.bright` is `DEV_BRIGHT_KEYS`, else MENU with a volume key",
+   "cells": [{"on": ["pixel2","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "MENU+VOL"},{"on": ["brick","brickpro"],"state": "works","text": "F1/F2"}],
+   "how": []
+  },
+  {
+   "id": "battery-on-the-lights",
+   "group": "Controls",
+   "name": "Battery on the lights (L2+R2)",
+   "rule": "Yes where the profile's `chords.battery_chord` is true",
+   "cells": [{"on": ["pixel2","brick","smartpro","smartpros","brickpro"],"state": "works"},{"on": ["r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "none","why": "it has no lights that can show the battery's four levels"}],
+   "how": [{"on": ["r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "its profile leaves `chords.battery_chord` off (L2+R2 flashes the level on lights of its own)"}]
+  },
+  {
+   "id": "stick-calibration",
+   "group": "Controls",
+   "name": "Stick calibration",
+   "rule": "Yes where the profile's `stick_gains` is true",
+   "cells": [{"on": ["pixel2","brick","rg35xxsp"],"state": "none","why": "it has no sticks"},{"on": ["smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": [{"on": ["pixel2","brick","rg35xxsp"],"text": "its profile leaves `stick_gains` off (no sticks whose reader takes a gain)"}]
+  },
+  {
+   "id": "rumble",
+   "group": "Controls",
+   "name": "Rumble",
+   "rule": "Yes where the profile's `rumble` is true, With a motor you add where the installer has a switch for one",
+   "cells": [{"on": ["pixel2","brick","smartpro","g350","smartpros","rgb20s","brickpro"],"state": "works"},{"on": ["r36s","r36splus"],"state": "part","text": "With a motor you add","why": "it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer"},{"on": ["rg35xxsp"],"state": "waiting","why": "it has a motor, and ZyperOS keeps it off until somebody has felt it"},{"on": ["r36h"],"state": "none","why": "it has no motor"},{"on": ["r36hpromax"],"state": "waiting","why": "its board has a motor's line, and nothing shook on the one unit tried: whether it has a motor is not known"}],
+   "how": [{"on": ["r36s","r36splus"],"text": "the Board step's \"A rumble motor added to this R36S\"; its profile's `rumble` is off, and the installer's Board step has a switch for a motor its owner added (`motor` in the installers' data)"},{"on": ["rg35xxsp"],"text": "The joypad's motor is on PWM channel 2 and the pad is its FF_RUMBLE device (plastron's dts: pwms \"enable\"; the kernel builds the single-ADC joypad driver): false until a unit has felt the buzz. (`src/device/rg35xxsp_profile.c`, `.rumble`)"},{"on": ["r36h"],"text": "None: ROCKNIX's R36S joypad sets no rumble and its tree has no pwm-vibrator (`src/device/r36s_profile.c`, `.rumble`)"},{"on": ["r36hpromax"],"text": "Its overlay names a motor's line, but the unit tried gave no vibration at any strength: on once one is felt (`src/device/r36hpromax_profile.c`, `.rumble`)"}]
+  },
+  {
+   "id": "menu-on-a-handheld-with-no-menu-key",
+   "group": "Controls",
+   "name": "MENU on a handheld with no MENU key",
+   "rule": "Yes on every handheld: the launcher's own. The tutorial's MENU lesson finds a unit whose key is missing, and the button the player answers with is MENU from then on (`mb_no_key`, `src/menubutton.h`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "fn-switch",
+   "group": "Controls",
+   "name": "FN Switch",
+   "rule": "Yes where the profile's `fn_switch` is true; the cell names `fn_switch_job`, its job on a new card",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "none","why": "it has no such switch"},{"on": ["brick","smartpros","brickpro"],"state": "works","text": "Mute"},{"on": ["smartpro"],"state": "works","text": "Nothing"}],
+   "how": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "its profile leaves `fn_switch` off (no FN switch)"},{"on": ["rg35xxsp"],"text": "no side switch (`src/device/rg35xxsp_profile.c`, `.fn_switch`)"}]
+  },
+  {
+   "id": "screen",
+   "group": "Display",
+   "name": "Screen",
+   "rule": "The panel's pixels as the launcher draws them (the profile's `screen`, turned), and each other panel its boards have (its `panel_twin`, and that one's own)",
+   "cells": [{"on": ["pixel2","rg35xxsp","g350","r36h","rgb20s"],"state": "works","text": "640x480"},{"on": ["brick","brickpro","r36hpromax"],"state": "works","text": "1024x768"},{"on": ["smartpro","smartpros"],"state": "works","text": "1280x720"},{"on": ["r36s"],"state": "works","text": "640x480, 720x720 or 1024x768"},{"on": ["r36splus"],"state": "works","text": "720x720"}],
+   "how": []
+  },
+  {
+   "id": "screen-colors-and-night-mode",
+   "group": "Display",
+   "name": "Screen Colors and Night Mode",
+   "rule": "Yes where the profile's `screen_colors` is true (a gamma table between the frame and the panel): both rows follow it (`plat_night_here`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its display driver cannot change the colors yet"}],
+   "how": [{"on": ["rg35xxsp"],"text": "it has no gamma table; This kernel has no gamma table: mainline sun4i-drm has no DRM GAMMA_LUT and does not build the sunxi node (/dev/disp), so the Screen Colors and Night Mode rows would offer controls that do nothing. (`src/device/rg35xxsp_profile.c`, `.screen_colors`)"}]
+  },
+  {
+   "id": "gpu-shaders",
+   "group": "Display",
+   "name": "GPU shaders",
+   "rule": "Yes where the profile's `gpu_shaders` is true (Diatom's old screens are a GPU's pass)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "gpu-consoles",
+   "group": "Display",
+   "name": "GPU consoles (N64, Dreamcast, PSP, Saturn)",
+   "rule": "Yes where the profile's `gpu_frames` is true",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "picture-on-a-tv",
+   "group": "Display",
+   "name": "Picture on a TV",
+   "rule": "Yes where its device file moves the picture to a display that is plugged in (`plat_display_changed`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "none","why": "it has no video output"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it has a mini HDMI port, and ZyperOS shows nothing on it yet","links": ["board/101","pull/955"]},{"on": ["smartpros"],"state": "unbuilt","why": "its USB-C port can carry a picture, and ZyperOS does not use it yet"},{"on": ["brickpro"],"state": "unbuilt","why": "its back USB-C port can carry a picture, and ZyperOS does not use it yet","links": ["board/88"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"text": "its device file moves the picture to no other display (`plat_display_changed`)"},{"on": ["smartpros"],"text": "DisplayPort through its HUSB311 Type-C chip; its device file moves the picture to no other display (`plat_display_changed`)"}]
+  },
+  {
+   "id": "music-player",
+   "group": "Sound",
+   "name": "Music player",
+   "rule": "Yes on every handheld: the launcher's own. MP4's Library with its artists, albums and playlists, lyrics and the Sleep Timer (`src/mp4index.c`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36hpromax"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on a Brick yet","links": ["board/311","pull/1121"]},{"on": ["smartpro"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on a Smart Pro yet","links": ["board/311","pull/1121"]},{"on": ["r36s"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on an R36S yet","links": ["board/311","pull/1121"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on an RG35XX SP yet","links": ["board/311","pull/1121"]},{"on": ["g350"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on a G350 yet","links": ["board/311","pull/1121"]},{"on": ["smartpros"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on a Smart Pro S yet","links": ["board/311","pull/1121"]},{"on": ["r36splus"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on an R36S Plus yet","links": ["board/311","pull/1121"]},{"on": ["r36h"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on an R36H yet","links": ["board/311","pull/1121"]},{"on": ["rgb20s"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on an RGB20S yet","links": ["board/311","pull/1121"]},{"on": ["brickpro"],"state": "untried","why": "it is the same on every handheld, and nobody has opened its Library on a Brick Pro yet","links": ["board/311","pull/1121"]}],
+   "how": []
+  },
+  {
+   "id": "speakers",
+   "group": "Sound",
+   "name": "Speakers",
+   "rule": "Mono where the profile's `speaker_mono` is true, else stereo; a mono case can have two speakers on the one path",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "Mono"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "works","text": "Stereo"}],
+   "how": []
+  },
+  {
+   "id": "headphones-noticed-when-they-go-in",
+   "group": "Sound",
+   "name": "Headphones noticed when they go in",
+   "rule": "Yes where its device file reads the jack (`RK_JACK`, `plat_headphones_present`): the headphones' mark and their own volume",
+   "cells": [{"on": ["pixel2","brick","smartpro","g350","brickpro"],"state": "works"},{"on": ["r36s","r36hpromax"],"state": "none","why": "its jack gives no signal, so headphones play and no mark shows"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "ZyperOS reads no headphone jack on it, and whether it has one is to be looked at first"},{"on": ["smartpros"],"state": "untried","why": "nobody has plugged headphones into a Smart Pro S yet"},{"on": ["r36splus","r36h","rgb20s"],"state": "unbuilt","why": "the R36S's card reads no jack, and nobody has looked whether this one gives a signal"}],
+   "how": [{"on": ["r36s","r36hpromax"],"text": "gpio2 PC6 reads high with a plug in and with none; `src/device/r36s.c` says `RK_JACK 0`"},{"on": ["rg35xxsp"],"text": "its tree says it has none, its maker's drawing shows one; its device file has no `plat_headphones_present`"},{"on": ["smartpros"],"text": "`smartpros.c` reads the jack (`RK_JACK 1`)"},{"on": ["r36splus","r36h","rgb20s"],"text": "`src/device/r36s.c` says `RK_JACK 0`"}]
+  },
+  {
+   "id": "volume-boost",
+   "group": "Sound",
+   "name": "Volume boost",
+   "rule": "The profile's `boost_vol_cells`, or every handheld's 6 where it gives none; Partly where it gives fewer",
+   "cells": [{"on": ["pixel2","brick","smartpro","rg35xxsp","g350","smartpros","brickpro"],"state": "works","text": "6 cells"},{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax"],"state": "part","text": "4 of 6 cells","why": "four steps are as loud as its speaker goes and still sounds good"}],
+   "how": [{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax"],"text": "Four of the boost's 3 dB cells: 12 dB over its top is test.7's first cell, as far as I want it (r36s_levels.h) (`src/device/r36s_profile.c`, `.boost_vol_cells`)"}]
+  },
+  {
+   "id": "equalizer-over-ports",
+   "group": "Sound",
+   "name": "Equalizer over ports",
+   "rule": "Yes where its image carries zyperos-eq",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "charge-limit",
+   "group": "Power and lights",
+   "name": "Charge Limit",
+   "rule": "Yes where its kernel's charger driver takes a limit (a patch adds `charge_control_end_threshold`), unless the profile's `no_charge_limit` is true (a charger the system cannot stop)",
+   "cells": [{"on": ["pixel2","brick","brickpro"],"state": "works"},{"on": ["smartpro"],"state": "untried","why": "it works on the Brick, and nobody has seen it stop a charge on a Smart Pro yet"},{"on": ["r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "none","why": "it charges through a chip of its own, which ZyperOS cannot stop"},{"on": ["rg35xxsp","smartpros"],"state": "unbuilt","why": "the driver of its charger cannot stop at a level yet"}],
+   "how": [{"on": ["smartpro"],"text": "its kernel has the Brick's charge limit (`0047-AXP2202-a-charge-limit.patch`)"},{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax"],"text": "No Charge Limit: its DC port feeds a charger of its own, beside the RK817's, and no line in its stock tree turns it off. With a charger in, the RK817's charger says CHRG_OFF and its input reads 0 V while the battery's current stops being negative (test.8, 2026-11-30), so the RK817's limit holds nothing (docs/devices/r36s.md, \"Charging\") (`src/device/r36s_profile.c`, `.no_charge_limit`)"},{"on": ["rg35xxsp"],"text": "an AXP717; its charger's driver has no limit to set: no patch of its kernel adds `charge_control_end_threshold`"},{"on": ["g350"],"text": "No Charge Limit: proven on real hardware (2026-12-07) that charging goes through an external charger IC (dc-charger/online=1 while rk817-charger/online=0 and in=0 V), so RK817's charge-control threshold cannot stop charging (same hardware pattern as R36S). (`src/device/g350_profile.c`, `.no_charge_limit`)"},{"on": ["smartpros"],"text": "its charger's driver has no limit to set: no patch of its kernel adds `charge_control_end_threshold`"}]
+  },
+  {
+   "id": "a-full-battery-turns-it-off",
+   "group": "Power and lights",
+   "name": "A full battery turns it off",
+   "rule": "Yes where its charger is a chip of its own beside the power chip, which the handheld's draw keeps from ending the charge (`RK_DC_ENDS_OFF`): on the dark charging screen and the dark home, after ten minutes at the end of the charge",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "choice","why": "its power chip charges the battery, so it does not need this"},{"on": ["r36s","g350","r36splus","r36h","rgb20s"],"state": "untried","why": "nobody has seen one turn off after a full charge yet"},{"on": ["r36hpromax"],"state": "works"}],
+   "how": [{"on": ["pixel2"],"text": "`plat_charge_over` is for a charger beside that chip (`src/device/pixel2.c`); `src/device/pixel2.c` says `RK_DC_ENDS_OFF 0`"},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"text": "`plat_charge_over` is for a charger beside that chip (`src/device/pixel2.c`); its device file has no `plat_charge_over`"},{"on": ["r36s","g350","r36splus","r36h","rgb20s"],"text": "docs/devices/r36s.md says not tried on a unit"}]
+  },
+  {
+   "id": "saves-before-the-battery-cuts-out",
+   "group": "Power and lights",
+   "name": "Saves before the battery cuts out",
+   "rule": "The profile's `batt_empty_mv`: under it, the launcher saves and powers off; No where it gives none",
+   "cells": [{"on": ["pixel2"],"state": "works","text": "3.45 V"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "works","text": "3.40 V"},{"on": ["r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "waiting","why": "the battery's level alone turns it off until somebody measures how low its battery really goes"}],
+   "how": [{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax"],"text": "the voltage where it cuts out under load; None until a real R36S's cutoff is measured: ROCKNIX's battery table for it (rk3326-gameconsole-r3xs.dtsi, the BSP's curve) puts 3.38 V at 20%, under the design minimum its trees give (3.50 V in its 20260901 release, 3.40 V since), so the Pixel 2's 3.45 V would power it off with a fifth of the battery left. The level's rule alone. (`src/device/r36s_profile.c`, `.batt_empty_mv`)"},{"on": ["rg35xxsp"],"text": "the voltage where it cuts out under load; None until a real SP's cutoff is measured: the level's rule alone (`src/device/rg35xxsp_profile.c`, `.batt_empty_mv`)"},{"on": ["g350"],"text": "the voltage where it cuts out under load; None until a real G350's battery cutoff is measured under load (`src/device/g350_profile.c`, `.batt_empty_mv`)"}]
+  },
+  {
+   "id": "led-lights",
+   "group": "Power and lights",
+   "name": "LED Lights",
+   "rule": "The parts of MENU > LED Lights the profile's `side_lights` shows: Yes for all 6, Partly for some, No for none",
+   "cells": [{"on": ["pixel2","brick","smartpro","smartpros","brickpro"],"state": "works","text": "All 6 parts"},{"on": ["r36s","r36splus","rgb20s"],"state": "part","text": "4 of 6 parts","why": "its one light shows charging, low battery and files moving, and cannot show levels"},{"on": ["rg35xxsp","g350"],"state": "none","why": "it has no lights that ZyperOS can set"},{"on": ["r36h"],"state": "untried","text": "4 of 6 parts","why": "nobody has seen its light on yet"},{"on": ["r36hpromax"],"state": "untried","text": "4 of 6 parts","why": "one light beside the glass in the maker's picture, not seen lit"}],
+   "how": [{"on": ["r36s","r36splus"],"text": "Its one light, red or green on one line (gpio2 PB5) and never dark, shows what a colour can say: the charging (red, green when full), the low battery's red flash, files moving and Done, the sparkle. Not Battery Level's four steps or the volume's eight (docs/devices/r36s.md, \"The light\") (`src/device/r36s_profile.c`, `.side_lights`)"},{"on": ["rg35xxsp"],"text": "its profile leaves `side_lights` off (no lights of its own)"},{"on": ["g350"],"text": "No side LEDs on the G350: hide MENU > Side Lights (`src/device/g350_profile.c`, `.side_lights`)"},{"on": ["r36h"],"text": "`side_lights` in `r36h_profile.c`; The V21's tree has the R36S V21's light line (the BSP charger's bat_low_gpio, gpio2 PB5); the V20's has none, as the R36S V12's. Not yet seen lit on an R36H (`src/device/r36h_profile.c`, `.side_lights`)"},{"on": ["rgb20s"],"text": "One light, on the R36S's line (gpio2 PB5): its tree keeps that one and deletes the other, as it has only the one (`src/device/rgb20s_profile.c`, `.side_lights`)"},{"on": ["r36hpromax"],"text": "The R36S's light line; its case has one light beside the glass. Its colours are not reported yet (`src/device/r36hpromax_profile.c`, `.side_lights`)"}]
+  },
+  {
+   "id": "led-lights-color",
+   "group": "Power and lights",
+   "name": "LED Lights' Color",
+   "rule": "Yes where the profile's `rgb_lights` is true, with the zones of its `light_zones`; Partly where it names no zones, or where its one light has two colors (`one_light`)",
+   "cells": [{"on": ["pixel2","rg35xxsp","g350"],"state": "none","why": "it has no lights of more than one color that ZyperOS can set"},{"on": ["brick"],"state": "part","text": "No zones","why": "all its lights have one color together, until somebody says which light is where"},{"on": ["smartpro","smartpros"],"state": "works","text": "Yes, 3 zones"},{"on": ["r36s","r36splus","rgb20s"],"state": "part","text": "One light, two colors","why": "it has one light, red or green","links": ["board/275","pull/1260"]},{"on": ["r36h"],"state": "untried","text": "One light, two colors","why": "nobody has seen its light on yet"},{"on": ["brickpro"],"state": "works","text": "Yes, 4 zones"},{"on": ["r36hpromax"],"state": "untried","text": "One light, two colors","why": "not seen lit on one"}],
+   "how": [{"on": ["pixel2","rg35xxsp","g350"],"text": "its profile leaves `rgb_lights` off (its lights are not RGB)"},{"on": ["brick"],"text": "RGB, with Color, Effect and Brightness at rest; no zones, since which LED is where is not seen on a unit yet (`src/device/brick_profile.c`, `.rgb_lights`)"},{"on": ["r36s","r36splus"],"text": "its two LEDs share one line, so one of them is always lit; on its clone boards whose light can go dark, Color has Off too: the board's own tree says which, two board types were seen dark on units, and the others are from their stock files alone; ...on one LED of two colours: LED Lights' Color where its tree names them (`src/device/r36s_profile.c`, `.one_light`)"},{"on": ["r36h"],"text": "`one_light` in `r36h_profile.c`; The V21's tree has the R36S V21's light line (the BSP charger's bat_low_gpio, gpio2 PB5); the V20's has none, as the R36S V12's. Not yet seen lit on an R36H (`src/device/r36h_profile.c`, `.one_light`)"},{"on": ["rgb20s"],"text": "its two LEDs share one line, so one of them is always lit; on its clone boards whose light can go dark, Color has Off too: the board's own tree says which, two board types were seen dark on units, and the others are from their stock files alone; One light, on the R36S's line (gpio2 PB5): its tree keeps that one and deletes the other, as it has only the one (`src/device/rgb20s_profile.c`, `.one_light`)"},{"on": ["r36hpromax"],"text": "The R36S's light line; its case has one light beside the glass. Its colours are not reported yet (`src/device/r36hpromax_profile.c`, `.one_light`)"}]
+  },
+  {
+   "id": "hardware-watchdog",
+   "group": "Power and lights",
+   "name": "Hardware watchdog",
+   "rule": "Yes where its image carries hwdog",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "how-long-power-is-held-to-turn-it-on",
+   "group": "Power and lights",
+   "name": "How long POWER is held to turn it on",
+   "rule": "The times of the power chip the profile's `pwron` names: MENU > Power Button > Turn On",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36s","r36hpromax"],"state": "works","text": "0.1 to 0.5 s"},{"on": ["brick"],"state": "untried","text": "0.1 to 2.0 s","why": "nobody has tried the times on a Brick yet","links": ["board/345"]},{"on": ["smartpro"],"state": "untried","text": "0.1 to 2.0 s","why": "nobody has tried the times on a Smart Pro yet","links": ["board/345"]},{"on": ["rg35xxsp"],"state": "untried","text": "0.1 to 2.0 s","why": "nobody has tried the times on an RG35XX SP yet","links": ["board/345"]},{"on": ["g350"],"state": "untried","text": "0.1 to 0.5 s","why": "it works on the R36S, and nobody has tried it on a G350 yet","links": ["board/345"]},{"on": ["smartpros"],"state": "untried","text": "0.1 to 2.0 s","why": "nobody has tried the times on a Smart Pro S yet","links": ["board/345"]},{"on": ["r36splus"],"state": "untried","text": "0.1 to 0.5 s","why": "it works on the R36S, and nobody has tried it on an R36S Plus yet","links": ["board/345"]},{"on": ["r36h"],"state": "untried","text": "0.1 to 0.5 s","why": "it works on the R36S, and nobody has tried it on an R36H yet","links": ["board/345"]},{"on": ["rgb20s"],"state": "untried","text": "0.1 to 0.5 s","why": "it works on the R36S, and nobody has tried it on an RGB20S yet","links": ["board/345"]},{"on": ["brickpro"],"state": "untried","text": "0.1 to 2.0 s","why": "nobody has tried the times on a Brick Pro yet","links": ["board/345"]}],
+   "how": [{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"text": "from its chip's datasheet"}]
+  },
+  {
+   "id": "safe-power-off-from-a-freeze",
+   "group": "Power and lights",
+   "name": "Safe power off from a freeze",
+   "rule": "Yes where its inittab gives hwdog `-p`: POWER held that long saves the card and turns it off, before the power chip cuts the power itself",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "unbuilt","why": "holding POWER in a freeze cuts the power without saving the card first"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "untried","text": "Held 6 s","why": "nobody has held POWER through a freeze on one yet","links": ["board/250"]}],
+   "how": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "how long its power chip takes to cut it is to be read first; its inittab gives `hwdog` no `-p`"}]
+  },
+  {
+   "id": "temperature",
+   "group": "Power and lights",
+   "name": "Temperature",
+   "rule": "Yes where the profile names its `thermal_zones`",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "slow-down-at",
+   "group": "Power and lights",
+   "name": "Slow Down At",
+   "rule": "Yes where the profile's `throttle` names its kernel's trip; the cell is where it stands on a new card. Its choices go up from there on an RK3326, and down on a TrimUI handheld, where \"Getting hot\" stays at its own degrees",
+   "cells": [{"on": ["pixel2","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works","text": "85 C"},{"on": ["brick"],"state": "untried","text": "63 C","why": "the menu has 58 and 63 degrees, and nobody has picked one on a Brick yet","links": ["pull/1351"]},{"on": ["smartpro"],"state": "untried","text": "80 C","why": "the menu has 70, 75 and 80 degrees, and nobody has picked one on a Smart Pro yet","links": ["pull/1351"]},{"on": ["r36s"],"state": "works","text": "90 C"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it slows down when it is hot at a heat of its own, which no menu row moves yet"},{"on": ["smartpros"],"state": "untried","text": "70 C","why": "the menu has 60, 65 and 70 degrees, and nobody has picked one on a Smart Pro S yet","links": ["pull/1351"]},{"on": ["brickpro"],"state": "untried","text": "63 C","why": "the menu has 58 and 63 degrees, and nobody has picked one on a Brick Pro yet","links": ["pull/1351"]}],
+   "how": [{"on": ["rg35xxsp"],"text": "its kernel's trips are at other degrees than the RK3326's; its profile's `throttle` is left out: its kernel's own trips stay as they are"}]
+  },
+  {
+   "id": "sleep",
+   "group": "Power and lights",
+   "name": "Sleep",
+   "rule": "Yes where the launcher suspends the system (`/sys/power/state`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "choice","why": "Auto Off and POWER turn it off, and the next start comes back to the game"}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"text": "nothing in the launcher suspends the system"}]
+  },
+  {
+   "id": "zypers-bubble-after-a-restart-opens-report-a-bug",
+   "group": "Power and lights",
+   "name": "Zyper's bubble after a restart opens Report a Bug",
+   "rule": "Yes on every handheld: the launcher's own. Zyper says the last start's restart on the home, and X opens Report a Bug (`tools/restartkey-check.py` walks it)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "closing-the-lid",
+   "group": "Power and lights",
+   "name": "Closing the lid",
+   "rule": "Yes where its device file reads its lid's switch (`SW_LID`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "none","why": "it has no lid"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "ZyperOS does not notice yet that its lid is closed"}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"text": "its device file reads no lid switch (`SW_LID`)"}]
+  },
+  {
+   "id": "a-card-without-its-closed-files-says-what-to-do",
+   "group": "Storage",
+   "name": "A card without its closed files says what to do",
+   "rule": "Yes where its card needs closed files (`closed` in the installers' data) and its image's boot screen carries the picture for a card without them (`closed-missing.bin` under `package/splash`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "none","why": "its card has no closed files, which only the TrimUI handhelds need"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "works"}],
+   "how": [{"on": ["pixel2","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","r36hpromax"],"text": "its card has no closed files (`closed` in the installers' data, `make installer-data`)"}]
+  },
+  {
+   "id": "second-card-slot",
+   "group": "Storage",
+   "name": "Second card slot",
+   "rule": "The second slot's name where the profile's `card_slots` is 2",
+   "cells": [{"on": ["pixel2","brick","smartpro","smartpros","brickpro"],"state": "none","why": "it has one card slot"},{"on": ["r36s","g350","r36splus","r36h"],"state": "works","text": "TF2"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it has a second slot, and ZyperOS does not read it yet"},{"on": ["rgb20s"],"state": "untried","text": "TF2","why": "nobody has tried a card in it yet"},{"on": ["r36hpromax"],"state": "untried","text": "TF2","why": "no card has been tried in it"}],
+   "how": [{"on": ["pixel2","brick","smartpro","rg35xxsp","smartpros","brickpro"],"text": "one card slot (its profile's `card_slots`)"},{"on": ["rgb20s"],"text": "`card_slots` is 2 in `rgb20s_profile.c`, and `cardslot` is in the R36S's image, which it runs"}]
+  },
+  {
+   "id": "search-page-and-all-games",
+   "group": "Games and ports",
+   "name": "Search page and All Games",
+   "rule": "Yes on every handheld: the launcher's own. All Games as a shelf of every system's games, and a Search page with covers (`src/search_page.c`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on a Pixel 2 yet","links": ["board/27","board/90","pull/1111"]},{"on": ["brick"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on a Brick yet","links": ["board/27","board/90","pull/1111"]},{"on": ["smartpro"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on a Smart Pro yet","links": ["board/27","board/90","pull/1111"]},{"on": ["r36s"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on an R36S yet","links": ["board/27","board/90","pull/1111"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on an RG35XX SP yet","links": ["board/27","board/90","pull/1111"]},{"on": ["g350"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on a G350 yet","links": ["board/27","board/90","pull/1111"]},{"on": ["smartpros"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on a Smart Pro S yet","links": ["board/27","board/90","pull/1111"]},{"on": ["r36splus"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on an R36S Plus yet","links": ["board/27","board/90","pull/1111"]},{"on": ["r36h"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on an R36H yet","links": ["board/27","board/90","pull/1111"]},{"on": ["rgb20s"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on an RGB20S yet","links": ["board/27","board/90","pull/1111"]},{"on": ["brickpro"],"state": "untried","why": "it is the same on every handheld, and nobody has opened it on a Brick Pro yet","links": ["board/27","board/90","pull/1111"]},{"on": ["r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "portmaster-ports",
+   "group": "Games and ports",
+   "name": "PortMaster ports",
+   "rule": "Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys over a port (`DEV_HELPER_PORTKEYS`)",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its system has none of the parts that ports need yet","links": ["board/117"]}],
+   "how": [{"on": ["rg35xxsp"],"text": "no bash among them; its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)"}]
+  },
+  {
+   "id": "rumble-in-ports",
+   "group": "Games and ports",
+   "name": "Rumble in ports",
+   "rule": "Yes where it runs ports, the profile's `rumble` is true and its pad's driver has force feedback, which is what a port asks",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick","smartpro","smartpros","brickpro","r36hpromax"],"state": "unbuilt","why": "a port asks the pad for rumble, and this one's pad offers none yet","links": ["board/128","pull/1168"]},{"on": ["r36s","r36splus"],"state": "untried","why": "a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it runs no ports yet","links": ["board/117"]},{"on": ["g350","rgb20s"],"state": "untried","why": "it rumbles in games, and nobody has said yet that it does in a port"},{"on": ["r36h"],"state": "none","why": "it has no motor"}],
+   "how": [{"on": ["brick","smartpro","smartpros","brickpro"],"text": "its pad's driver has no force feedback"},{"on": ["r36s","r36splus"],"text": "the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`"},{"on": ["rg35xxsp"],"text": "its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)"},{"on": ["g350"],"text": "the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names"},{"on": ["r36h","r36hpromax"],"text": "its profile's `rumble` is off"},{"on": ["rgb20s"],"text": "the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-rgb20s.dts`"}]
+  },
+  {
+   "id": "32-bit-ports",
+   "group": "Games and ports",
+   "name": "32-bit ports",
+   "rule": "Yes where its image carries the 32-bit libraries (`lib32`)",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "unbuilt","why": "the driver of its graphics chip is its maker's, for 64-bit programs alone","links": ["board/81"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it runs no ports yet","links": ["board/117"]}],
+   "how": [{"on": ["brick","brickpro"],"text": "its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIB32`"},{"on": ["smartpro"],"text": "its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIB32`"},{"on": ["rg35xxsp"],"text": "its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_LIB32`"},{"on": ["smartpros"],"text": "its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIB32`"}]
+  },
+  {
+   "id": "desktop-opengl-for-ports",
+   "group": "Games and ports",
+   "name": "Desktop OpenGL for ports",
+   "rule": "Yes where it runs ports and its image carries libglvnd, which gives a port Mesa's desktop OpenGL",
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "works"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "unbuilt","why": "the driver of its graphics chip is its maker's, which has no desktop OpenGL"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it runs no ports yet","links": ["board/117"]}],
+   "how": [{"on": ["brick","brickpro"],"text": "its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`"},{"on": ["smartpro"],"text": "its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`"},{"on": ["rg35xxsp"],"text": "its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)"},{"on": ["smartpros"],"text": "its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`"}]
+  },
+  {
+   "id": "pico-8-shader-and-border",
+   "group": "Games and ports",
+   "name": "PICO-8 Shader and Border",
+   "rule": "Yes where its image's build carries `DEV_HELPER_P8FX`",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "your own PICO-8 runs as a port, and it runs no ports yet","links": ["board/117"]}],
+   "how": [{"on": ["rg35xxsp"],"text": "its image's build (`src/device/rg35xxsp_build.c`) carries no `DEV_HELPER_P8FX`"}]
+  },
+  {
+   "id": "screen-recording",
+   "group": "Games and ports",
+   "name": "Screen recording",
+   "rule": "Yes where the profile's `rec_systems` lists its systems and `rec_measured` says that a recording was measured on that handheld to cost a game nothing; a list alone is the test one, which no release has",
+   "cells": [{"on": ["pixel2"],"state": "unbuilt","why": "it is built and measured on the Pixel 2, and comes in with the Album","links": ["board/343"]},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "what a recording costs a game on it is to be measured first","links": ["board/343"]},{"on": ["r36s","r36hpromax"],"state": "unbuilt","why": "it is built for the R36S, and comes in with the Album","links": ["board/343","pull/1162"]},{"on": ["g350","r36splus","r36h","rgb20s"],"state": "unbuilt","why": "it has the R36S's chip, and follows once a recording is measured on that","links": ["board/343"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro"],"text": "no recorder in this tree: the profile has no `rec_systems`"},{"on": ["r36s","r36hpromax"],"text": "its 720x720 board, the R36 Ultra's, gets the same list: the same chip, not measured on that board; no recorder in this tree: the profile has no `rec_systems`"}]
+  },
+  {
+   "id": "system-update",
+   "group": "Games and ports",
+   "name": "System Update",
+   "rule": "Yes where its image's build carries `DEV_HELPER_UPDATE`",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "gpio-page",
+   "group": "Developer Tools",
+   "name": "GPIO page",
+   "rule": "Yes where the profile has its `gpio` table",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "the-usb-ports-5-v",
+   "group": "Developer Tools",
+   "name": "The USB port's 5 V",
+   "rule": "The regulator the profile's `usb_5v` names",
+   "cells": [{"on": ["pixel2","g350"],"state": "works","text": "`otg_switch`"},{"on": ["brick","smartpro","brickpro"],"state": "works","text": "`axp2202-drivevbus`"},{"on": ["r36s","r36splus","r36h","r36hpromax"],"state": "works","text": "`vcc_host`"},{"on": ["rg35xxsp"],"state": "works","text": "`usb0-vbus`"},{"on": ["smartpros"],"state": "unbuilt","why": "its USB port gives no power yet"},{"on": ["rgb20s"],"state": "works","text": "`vbus_otg`"}],
+   "how": [{"on": ["smartpros"],"text": "The port's 5 V: none in this image. Its tree keeps the USB-C port the gadget's alone (plastron's board/smartpros dts: usbc0's usb_port_type 0, the HUSB311 Type-C chip and the OTG port's host off), so nothing gives 5 V out. (`src/device/smartpros_profile.c`, `.usb_5v`)"}]
+  },
+  {
+   "id": "private-network-with-tailscale",
+   "group": "Coming in 1.1.3",
+   "name": "Private Network with Tailscale",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/mesh-tailscale","board/246"]}],
+   "how": []
+  },
+  {
+   "id": "an-iphones-internet-over-usb",
+   "group": "Coming in 1.1.3",
+   "name": "An iPhone's internet over USB",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","r36s","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/iphone-internet"]},{"on": ["smartpro","rg35xxsp","smartpros"],"state": "unbuilt","why": "its image does not have the part that pairs with an iPhone"}],
+   "how": [{"on": ["rg35xxsp","smartpros","smartpro"],"text": "BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone"}]
+  },
+  {
+   "id": "share-screen",
+   "group": "Coming in 1.1.3",
+   "name": "Share Screen",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["branch/cast","board/96"]},{"on": ["brick","smartpro","brickpro"],"state": "unbuilt","why": "nothing reads its display to share it yet, and it has no layer for the sign that the screen is shared"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "what reads its display to share it is not in its image yet, and the launcher has no layer for the sign there"},{"on": ["smartpros"],"state": "unbuilt","why": "what reads its display to share it is not in its image yet, and nobody has tried it there"}],
+   "how": [{"on": ["brick","brickpro","smartpro"],"text": "zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c"},{"on": ["smartpros"],"text": "its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c"},{"on": ["rg35xxsp"],"text": "its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c"}]
+  },
+  {
+   "id": "share-screen-on-a-tv",
+   "group": "Coming in 1.1.3",
+   "name": "Share Screen on a TV",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s"],"state": "unbuilt","why": "it is left out of the image until a share to a real TV was tried on it"},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "it has no Share Screen yet, which this is a part of"},{"on": ["r36hpromax"],"state": "coming","links": ["branch/cast","board/96"]}],
+   "how": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r46h"],"text": "DEV_HELPER_ZYCAST is in no handheld's build (src/device/build.h), and screenshare_tv_here() says no without its program; `speaker_quiet` is not proven on any, so the sound would play on both"}]
+  },
+  {
+   "id": "player-2-on-a-phone-in-super-nintendo-games",
+   "group": "Coming in 1.1.3",
+   "name": "Player 2 on a phone in Super Nintendo games",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/p2-snes","board/394"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it has no Player 2 yet"}],
+   "how": [{"on": ["rg35xxsp"],"text": "`player2` is false in its profile"}]
+  },
+  {
+   "id": "share-games",
+   "group": "Coming in 1.1.3",
+   "name": "Share Games",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/901","board/19"]}],
+   "how": []
+  },
+  {
+   "id": "album-backup-to-immich",
+   "group": "Coming in 1.1.3",
+   "name": "Album backup to Immich",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/album-pr4","board/57"]}],
+   "how": []
+  },
+  {
+   "id": "album-on-wi-fi-file-transfers-page",
+   "group": "Coming in 1.1.3",
+   "name": "Album on Wi-Fi File Transfer's page",
+   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1162","board/281"]}],
+   "how": []
+  },
+  {
+   "id": "album",
+   "group": "Coming in 1.1.3",
+   "name": "Album",
+   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2"],"state": "tried","why": "an earlier build was measured on one, with 10,031 pictures","links": ["pull/1162","board/57"]},{"on": ["brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1162","board/57"]}],
+   "how": []
+  },
+  {
+   "id": "recording-the-whole-screen-the-home-menus-heavier-games-and-ports",
+   "group": "Coming in 1.1.3",
+   "name": "Recording the whole screen: the home, menus, heavier games and ports",
+   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2"],"state": "tried","why": "the whole screen was recorded on one, and a heavy game still lost about 1 picture in 10","links": ["board/343","pull/1333"]},{"on": ["brick","smartpro","brickpro"],"state": "unbuilt","why": "the recorder reads the picture a way that its display does not have, and its own way is not built yet"},{"on": ["r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["pull/1333","board/343"]},{"on": ["rg35xxsp","smartpros"],"state": "unbuilt","why": "the recorder is not in its image yet, and nobody has tried it there"}],
+   "how": [{"on": ["brick","brickpro","smartpro"],"text": "zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c)"},{"on": ["smartpros","rg35xxsp"],"text": "its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone"}]
+  },
+  {
+   "id": "clock-screensaver",
+   "group": "Coming in 1.1.3",
+   "name": "Clock screensaver",
+   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/clock-scenes","board/57","board/403"]}],
+   "how": []
+  },
+  {
+   "id": "psp-on-vulkan-with-opengl-es-to-fall-back-on",
+   "group": "Coming in 1.1.3",
+   "name": "PSP on Vulkan, with OpenGL ES to fall back on",
+   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","r36s"],"state": "tried","why": "PSP's menu opened 12 times on one","links": ["pull/1091","board/140","board/95"]},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "it draws PSP with OpenGL ES, as before"},{"on": ["g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["pull/1091","board/140","board/95"]}],
+   "how": []
+  },
+  {
+   "id": "russian-language",
+   "group": "Coming in 1.1.3",
+   "name": "Russian language",
+   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1209","pull/1066","board/235"]}],
+   "how": []
+  },
+  {
+   "id": "mp4-shows",
+   "group": "Coming in 1.1.3",
+   "name": "MP4 shows",
+   "rule": "In work, and not in main yet. It joins Sound with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/mp4-shows"]}],
+   "how": []
+  },
+  {
+   "id": "a-kernel-that-starts-sooner",
+   "group": "Coming in 1.1.3",
+   "name": "A kernel that starts sooner",
+   "rule": "In work, and not in main yet. It joins Power and lights with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2"],"state": "works","text": "Packed this way already"},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "this work is for the R36S's and the G350's images"},{"on": ["r36s"],"state": "tried","why": "its kernel started 0.19 s sooner on one","links": ["board/353","branch/r36s-lz4-kernel"]},{"on": ["g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["branch/r36s-lz4-kernel","board/353"]}],
+   "how": []
+  },
+  {
+   "id": "app-store",
+   "group": "Coming in 1.1.3",
+   "name": "App store",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/apps-113","board/124","pull/1221"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its image cannot start apps yet"}],
+   "how": [{"on": ["rg35xxsp"],"text": "no portkeys there, so no zyapp (docs/apps.md on the branch)"}]
+  },
+  {
+   "id": "files-with-its-text-editor",
+   "group": "Coming in 1.1.3",
+   "name": "Files, with its text editor",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/tarikbc/app-files-551081","board/22"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it is an app, and its image cannot start apps yet"}],
+   "how": []
+  },
+  {
+   "id": "book-reader",
+   "group": "Coming in 1.1.3",
+   "name": "Book reader",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/tarikbc/app-reader-17a8c8","board/253"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it is an app, and its image cannot start apps yet"}],
+   "how": []
+  },
+  {
+   "id": "a-screenshot-as-a-games-cover",
+   "group": "Coming in 1.1.3",
+   "name": "A screenshot as a game's cover",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1162","board/21"]}],
+   "how": []
+  },
+  {
+   "id": "starter-games",
+   "group": "Coming in 1.1.3",
+   "name": "Starter games",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/free-games-113","board/292"]}],
+   "how": []
+  },
+  {
+   "id": "msx2-cartridges-start-with-no-bios-brought",
+   "group": "Coming in 1.1.3",
+   "name": "MSX2 cartridges start with no BIOS brought",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1174","board/316"]}],
+   "how": []
+  },
+  {
+   "id": "beehive-packs",
+   "group": "Coming in 1.1.3",
+   "name": "Beehive packs",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/860"]}],
+   "how": []
+  },
+  {
+   "id": "vulkan-for-ports",
+   "group": "Coming in 1.1.3",
+   "name": "Vulkan for ports",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","r36s","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["branch/ports-vulkan"]},{"on": ["brick","smartpro","rg35xxsp","g350","smartpros","brickpro"],"state": "unbuilt","why": "its image does not build the part that these ports draw with"}],
+   "how": [{"on": ["brick","brickpro","smartpro","smartpros","rg35xxsp","g350"],"text": "FNA3D is in px2_defconfig and r36s_defconfig alone"}]
+  },
+  {
+   "id": "save-states-for-java-games",
+   "group": "Coming in 1.1.3",
+   "name": "Save states for Java games",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2"],"state": "tried","why": "a Java test game was saved and loaded on one, after a restart too","links": ["pull/1263","branch/trimui-java-states","board/80"]},{"on": ["brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1263","branch/trimui-java-states","board/80"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its image has no part that saves a running program yet"}],
+   "how": [{"on": ["rg35xxsp"],"text": "CRIU is in the six other defconfigs on the branch; the four TrimUI handhelds get it there, with a clock library for the A133's Linux 4.9"}]
+  },
+  {
+   "id": "save-states-in-ports",
+   "group": "Coming in 1.1.3",
+   "name": "Save states in ports",
+   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
+   "coming": true,
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["branch/port-states-launcher","branch/portstate","board/80"]},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "unbuilt","why": "its image has no part that saves a running port yet"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it runs no ports yet","links": ["board/117"]}],
+   "how": [{"on": ["brick","brickpro","smartpro","smartpros"],"text": "CRIU is in the px2, r36s and g350 defconfigs there"}]
+  },
+  {
+   "id": "its-3d-model",
+   "group": "Material",
+   "name": "Its 3D model",
+   "rule": "Yes where `design/handhelds/models/` has its own `.glb` and the script that makes it (the `model` part of a complete port)",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "its-3d-drawing",
+   "group": "Material",
+   "name": "Its 3D drawing (menu and tutorial)",
+   "rule": "Yes where the profile has a `model` of its own",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "its-poster-and-thumb",
+   "group": "Material",
+   "name": "Its poster and thumb",
+   "rule": "Yes where `design/handhelds/models/` has its own `-poster.webp` and `-thumb.png`",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "its-picture-in-the-music-player",
+   "group": "Material",
+   "name": "Its picture in the Music player",
+   "rule": "Yes where `design/handhelds/models/` has its own `-music.png`",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "its-page-on-the-site",
+   "group": "Material",
+   "name": "Its page on the site",
+   "rule": "Yes where `site/devices.json` has its entry, or `site/handhelds/` a page with its name",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["r36hpromax"],"state": "works","text": "Yes, In testing"}],
+   "how": []
+  },
+  {
+   "id": "its-share-picture",
+   "group": "Material",
+   "name": "Its share picture",
+   "rule": "Yes where `site/og/` has the picture a link to its page shows, in each language (the `card` part)",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "its-readme-pictures",
+   "group": "Material",
+   "name": "Its README pictures",
+   "rule": "Yes where README.md names it under \"The handhelds\", and `res/readme/` has the screenshots of a handheld with its own image (the `readme` and `row` parts)",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "its-blog-or-launch-article",
+   "group": "Material",
+   "name": "Its blog or launch article",
+   "rule": "Yes where a post of `site/blog/`, or a draft there, names it (the `blog` part)",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "in-the-user-guide",
+   "group": "Material",
+   "name": "In the user guide",
+   "rule": "Yes where `docs/guide.md` names it (the `guide` part)",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"}],
+   "how": []
+  },
+  {
+   "id": "zyperos-installer",
+   "group": "Material",
+   "name": "ZyperOS Installer",
+   "rule": "Yes where the installers' data has its row, or its image's boards or boot files name it",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","rgb20s","brickpro"],"state": "works"},{"on": ["r36splus","r36h","r36hpromax"],"state": "works","text": "On the R36S's card"}],
+   "how": []
+  },
+  {
+   "id": "its-developer-page",
+   "group": "Material",
+   "name": "Its developer page",
+   "rule": "Yes where `docs/devices/<id>.md` is there",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick"],"state": "unbuilt","why": "what is known about its hardware is on no page of its own yet"},{"on": ["smartpro","r36s","rg35xxsp","g350","smartpros","brickpro"],"state": "works"},{"on": ["r36splus","r36h","rgb20s","r36hpromax"],"state": "part","text": "On the R36S's","why": "what is known about its hardware is in the R36S's notes"}],
+   "how": [{"on": ["pixel2"],"text": "no `docs/devices/pixel2.md`"},{"on": ["brick"],"text": "no `docs/devices/brick.md`"},{"on": ["r36splus"],"text": "no `docs/devices/r36splus.md`; `docs/devices/r36s.md` names the R36S Plus"},{"on": ["r36h"],"text": "no `docs/devices/r36h.md`; `docs/devices/r36s.md` names the R36H"},{"on": ["rgb20s"],"text": "no `docs/devices/rgb20s.md`; `docs/devices/r36s.md` names the Powkiddy RGB20S"},{"on": ["r36hpromax"],"text": "no `docs/devices/r36hpromax.md`; `docs/devices/r36s.md` names the R36H Pro Max"}]
+  },
+  {
+   "id": "in-a-release",
+   "group": "Material",
+   "name": "In a release",
+   "rule": "Yes where `config/devices` lists it, or the image that carries it",
+   "keep": true,
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["r36hpromax"],"state": "unbuilt","why": "it comes with 1.1.3, and 1.1.2 is the newest release"}],
+   "how": [{"on": ["r36hpromax"],"text": "`site/release.json`'s `latest`, and its page's `since`"}]
+  }
+ ]
+}

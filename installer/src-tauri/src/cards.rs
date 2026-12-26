@@ -814,9 +814,10 @@ mod system {
     /// The cards in lsblk's JSON, by what each disk says of itself: RM, its
     /// medium comes out (a card in a reader, a flash drive), or an SD card in
     /// the computer's own slot, which has no RM. Not by HOTPLUG: that is the
-    /// USB port's word, and a backup drive is on a USB port too. Nor by RM on
-    /// a hard drive's own bus: some kernels give it to an internal disk on a
-    /// SATA port that takes a disk while the computer runs
+    /// USB port's word, and a backup drive is on a USB port too. RM counts on
+    /// USB alone: some kernels give it to an internal disk on a SATA port that
+    /// takes a disk while the computer runs, and lsblk names no bus at all for
+    /// some controllers' disks
     pub(super) fn cards_in(json: &str, is_sd: &dyn Fn(&str) -> bool) -> Vec<Card> {
         let Ok(root) = serde_json::from_str::<Value>(json) else { return Vec::new() };
         let Some(devices) = root.get("blockdevices").and_then(Value::as_array) else {
@@ -826,8 +827,7 @@ mod system {
         for d in devices {
             let name = text(d, "name");
             let (rm, tran) = (truthy(d.get("rm")), text(d, "tran"));
-            let internal = matches!(tran, "sata" | "ata" | "sas" | "nvme");
-            let removable = (rm && !internal) || (name.starts_with("mmcblk") && is_sd(name));
+            let removable = (rm && tran == "usb") || (name.starts_with("mmcblk") && is_sd(name));
             let fixed = !removable && (rm || tran == "usb");
             let size = number(d.get("size"));
             if text(d, "type") != "disk" || !(removable || fixed) || size == 0 {
@@ -1337,11 +1337,11 @@ mod tests {
         let json = r#"{"blockdevices": [
           {"name":"sda","path":"/dev/sda","size":512110190592,"rm":false,"hotplug":false,"type":"disk","model":"Samsung SSD","label":null,"mountpoint":null,
            "children":[{"name":"sda1","path":"/dev/sda1","size":512109142016,"rm":false,"hotplug":false,"type":"part","model":null,"label":null,"mountpoint":"/"}]},
-          {"name":"sdb","path":"/dev/sdb","size":62534975488,"rm":true,"hotplug":true,"type":"disk","model":"USB3.0 CRW -SD","label":null,"mountpoint":null,
+          {"name":"sdb","path":"/dev/sdb","size":62534975488,"rm":true,"hotplug":true,"tran":"usb","type":"disk","model":"USB3.0 CRW -SD","label":null,"mountpoint":null,
            "children":[{"name":"sdb1","path":"/dev/sdb1","size":67108864,"rm":true,"hotplug":true,"type":"part","model":null,"label":"PX2BOOT","mountpoint":null},
                        {"name":"sdb2","path":"/dev/sdb2","size":268435456,"rm":true,"hotplug":true,"type":"part","model":null,"label":"rootfs","mountpoint":"/media/user/rootfs"},
                        {"name":"sdb3","path":"/dev/sdb3","size":62199431168,"rm":true,"hotplug":true,"type":"part","model":null,"label":"ZYPEROS","mountpoint":"/media/nonexistent/ZYPEROS"}]},
-          {"name":"sdc","path":"/dev/sdc","size":0,"rm":true,"hotplug":true,"type":"disk","model":"Card Reader","label":null,"mountpoint":null}
+          {"name":"sdc","path":"/dev/sdc","size":0,"rm":true,"hotplug":true,"tran":"usb","type":"disk","model":"Card Reader","label":null,"mountpoint":null}
         ]}"#;
         let cards = system::parse(json);
         assert_eq!(cards.len(), 1, "only the card: not the system disk, not the empty slot");
@@ -1362,7 +1362,7 @@ mod tests {
     #[test]
     fn reads_lsblk_brick() {
         let started = r#"{"blockdevices": [
-          {"name":"sdb","path":"/dev/sdb","size":63864569856,"rm":true,"hotplug":true,"type":"disk","model":"USB3.0 CRW -SD","label":null,"mountpoint":null,
+          {"name":"sdb","path":"/dev/sdb","size":63864569856,"rm":true,"hotplug":true,"tran":"usb","type":"disk","model":"USB3.0 CRW -SD","label":null,"mountpoint":null,
            "children":[{"name":"sdb1","path":"/dev/sdb1","size":67108864,"rm":true,"hotplug":true,"type":"part","model":null,"label":"BRICKBOOT","mountpoint":"/media/user/BRICKBOOT"},
                        {"name":"sdb2","path":"/dev/sdb2","size":268435456,"rm":true,"hotplug":true,"type":"part","model":null,"label":null,"mountpoint":"/media/user/disk"},
                        {"name":"sdb3","path":"/dev/sdb3","size":16777216,"rm":true,"hotplug":true,"type":"part","model":null,"label":null,"mountpoint":null},
@@ -1389,7 +1389,7 @@ mod tests {
         let json = r#"{"blockdevices": [
           {"name":"sda","path":"/dev/sda","size":512110190592,"rm":false,"hotplug":false,"type":"disk","model":"SSD","label":null,"fstype":null,"mountpoint":null,
            "children":[{"name":"sda1","path":"/dev/sda1","size":512109142016,"rm":false,"hotplug":false,"type":"part","model":null,"label":null,"fstype":"vfat","mountpoint":null}]},
-          {"name":"sdb","path":"/dev/sdb","size":126437294080,"rm":true,"hotplug":true,"type":"disk","model":"USB3.0 CRW -SD","label":null,"fstype":null,"mountpoint":null,
+          {"name":"sdb","path":"/dev/sdb","size":126437294080,"rm":true,"hotplug":true,"tran":"usb","type":"disk","model":"USB3.0 CRW -SD","label":null,"fstype":null,"mountpoint":null,
            "children":[{"name":"sdb1","path":"/dev/sdb1","size":67108864,"rm":true,"hotplug":true,"type":"part","model":null,"label":"BRICKBOOT","fstype":"vfat","mountpoint":"/media/ubuntu/BRICKBOOT"},
                        {"name":"sdb2","path":"/dev/sdb2","size":268435456,"rm":true,"hotplug":true,"type":"part","model":null,"label":null,"fstype":"squashfs","mountpoint":null},
                        {"name":"sdb3","path":"/dev/sdb3","size":16777216,"rm":true,"hotplug":true,"type":"part","model":null,"label":null,"fstype":"ext4","mountpoint":null},
@@ -1458,12 +1458,51 @@ mod tests {
         let json = r#"{"blockdevices": [
           {"name":"sdb","path":"/dev/sdb","size":250059350016,"rm":true,"tran":"BUS","ro":false,"type":"disk","vendor":"ATA","model":"Samsung SSD 860","label":null,"fstype":null,"mountpoint":null,"mountpoints":[null]}
         ]}"#;
-        for bus in ["sata", "ata", "sas", "nvme"] {
-            let cards = system::parse(&json.replace("BUS", bus));
+        for bus in ["\"sata\"", "\"ata\"", "\"sas\"", "\"nvme\"", "\"spi\"", "\"iscsi\"", "\"\"", "null"] {
+            let cards = system::parse(&json.replace("\"BUS\"", bus));
             assert_eq!(writable_in(&cards, "/dev/sdb", 250059350016), Err(FIXED_REFUSED.into()), "{bus}");
         }
         let usb = system::parse(&json.replace("BUS", "usb"));
         assert_eq!(writable_in(&usb, "/dev/sdb", 250059350016), Ok(()));
+    }
+
+    /// One disk of each kind, alone on the list: which may be written, which is
+    /// shown as fixed and never written, and which is not there at all
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn each_kind_of_disk_alone() {
+        #[derive(Debug, PartialEq)]
+        enum Is { Card, Fixed, NotThere }
+        let disk = |name: &str, rm: bool, tran: &str| format!(
+            r#"{{"blockdevices": [{{"name":"{name}","path":"/dev/{name}","size":62534975488,"rm":{rm},"tran":{tran},"ro":false,"type":"disk","vendor":null,"model":"A disk","label":null,"fstype":null,"mountpoint":null,"mountpoints":[null]}}]}}"#);
+        for (what, name, rm, tran, sd, want) in [
+            ("a card in a USB reader", "sdb", true, r#""usb""#, false, Is::Card),
+            // The kernel says RM 0 for these: the card is known by its type
+            ("a card in the computer's own slot", "mmcblk0", false, r#""mmc""#, true, Is::Card),
+            ("the same, on an lsblk with no name for that bus", "mmcblk0", false, "null", true, Is::Card),
+            ("soldered eMMC", "mmcblk0", false, r#""mmc""#, false, Is::NotThere),
+            ("a USB hard drive", "sdb", false, r#""usb""#, false, Is::Fixed),
+            ("a removable disk with no bus name", "sdb", true, "null", false, Is::Fixed),
+            ("a removable SATA disk", "sdb", true, r#""sata""#, false, Is::Fixed),
+            ("a removable SAS disk", "sdb", true, r#""sas""#, false, Is::Fixed),
+            ("a removable NVMe disk", "nvme1n1", true, r#""nvme""#, false, Is::Fixed),
+            ("a disk with no bus name", "sdb", false, "null", false, Is::NotThere),
+            ("a SATA disk", "sdb", false, r#""sata""#, false, Is::NotThere),
+            ("a SAS disk", "sdb", false, r#""sas""#, false, Is::NotThere),
+            ("an NVMe disk", "nvme1n1", false, r#""nvme""#, false, Is::NotThere),
+        ] {
+            let cards = system::cards_in(&disk(name, rm, tran), &|_| sd);
+            let is = match cards.as_slice() {
+                [] => Is::NotThere,
+                [c] if c.fixed => Is::Fixed,
+                _ => Is::Card,
+            };
+            assert_eq!(is, want, "{what}");
+            assert_eq!(writable_in(&cards, &format!("/dev/{name}"), 62534975488).is_ok(), want == Is::Card, "{what}");
+        }
+        for none in [r#"{"blockdevices": []}"#, "{}", ""] {
+            assert!(system::cards_in(none, &|_| true).is_empty(), "{none:?}");
+        }
     }
 
     /// A system on btrfs whose whole disk is at a folder in /mnt too, the one
@@ -1499,11 +1538,11 @@ mod tests {
     #[test]
     fn never_offers_a_live_stick() {
         let json = r#"{"blockdevices": [
-          {"name":"sda","path":"/dev/sda","size":128043712512,"rm":true,"hotplug":true,"type":"disk","model":"USB stick","label":null,"fstype":null,"mountpoint":null,
+          {"name":"sda","path":"/dev/sda","size":128043712512,"rm":true,"hotplug":true,"tran":"usb","type":"disk","model":"USB stick","label":null,"fstype":null,"mountpoint":null,
            "children":[{"name":"sda1","path":"/dev/sda1","size":6442450944,"rm":true,"hotplug":true,"type":"part","model":null,"label":"Ubuntu 26.04.1 LTS amd64","fstype":"iso9660","mountpoint":"/cdrom"},
                        {"name":"sda2","path":"/dev/sda2","size":5242880,"rm":true,"hotplug":true,"type":"part","model":null,"label":"ESP","fstype":"vfat","mountpoint":"/run/media/ubuntu/ESP"},
                        {"name":"sda4","path":"/dev/sda4","size":121000000000,"rm":true,"hotplug":true,"type":"part","model":null,"label":"writable","fstype":"ext4","mountpoint":"/var/crash"}]},
-          {"name":"sdb","path":"/dev/sdb","size":2021654016,"rm":true,"hotplug":true,"type":"disk","model":"Flash","label":null,"fstype":null,"mountpoint":null,
+          {"name":"sdb","path":"/dev/sdb","size":2021654016,"rm":true,"hotplug":true,"tran":"usb","type":"disk","model":"Flash","label":null,"fstype":null,"mountpoint":null,
            "children":[{"name":"sdb1","path":"/dev/sdb1","size":2019229696,"rm":true,"hotplug":true,"type":"part","model":null,"label":"SYSTEMS","fstype":"exfat","mountpoint":"/run/media/ubuntu/SYSTEMS"}]}
         ]}"#;
         let cards = system::parse(json);
@@ -1524,8 +1563,8 @@ mod tests {
     #[test]
     fn knows_a_flash_drive_lsblk() {
         let json = r#"{"blockdevices": [
-          {"name":"sdb","path":"/dev/sdb","size":59861106688,"rm":true,"hotplug":true,"ro":false,"type":"disk","vendor":"ZyperOS ","model":"Games partition","label":"ZYPEROS","fstype":"exfat","mountpoint":"/media/user/ZYPEROS"},
-          {"name":"sdc","path":"/dev/sdc","size":62534975488,"rm":true,"hotplug":true,"ro":false,"type":"disk","vendor":"Generic-","model":"SD/MMC","label":null,"fstype":null,"mountpoint":null,
+          {"name":"sdb","path":"/dev/sdb","size":59861106688,"rm":true,"hotplug":true,"tran":"usb","ro":false,"type":"disk","vendor":"ZyperOS ","model":"Games partition","label":"ZYPEROS","fstype":"exfat","mountpoint":"/media/user/ZYPEROS"},
+          {"name":"sdc","path":"/dev/sdc","size":62534975488,"rm":true,"hotplug":true,"tran":"usb","ro":false,"type":"disk","vendor":"Generic-","model":"SD/MMC","label":null,"fstype":null,"mountpoint":null,
            "children":[{"name":"sdc1","path":"/dev/sdc1","size":62533926912,"rm":true,"hotplug":true,"ro":false,"type":"part","vendor":null,"model":null,"label":"ZYPEROS","fstype":"exfat","mountpoint":"/media/user/ZYPEROS1"}]}
         ]}"#;
         let cards = system::parse(json);
@@ -1547,8 +1586,8 @@ mod tests {
         // A handheld with a second card slot: its second card as a second
         // drive of the same Flash Drive, its own label and product
         let two = r#"{"blockdevices": [
-          {"name":"sdb","path":"/dev/sdb","size":59861106688,"rm":true,"hotplug":true,"ro":false,"type":"disk","vendor":"ZyperOS ","model":"Games partition","label":"ZYPEROS","fstype":"exfat","mountpoint":"/media/user/ZYPEROS"},
-          {"name":"sdd","path":"/dev/sdd","size":255869321216,"rm":true,"hotplug":true,"ro":false,"type":"disk","vendor":"ZyperOS ","model":"MODEL","label":"GAMES","fstype":"exfat","mountpoint":"/media/user/GAMES"}
+          {"name":"sdb","path":"/dev/sdb","size":59861106688,"rm":true,"hotplug":true,"tran":"usb","ro":false,"type":"disk","vendor":"ZyperOS ","model":"Games partition","label":"ZYPEROS","fstype":"exfat","mountpoint":"/media/user/ZYPEROS"},
+          {"name":"sdd","path":"/dev/sdd","size":255869321216,"rm":true,"hotplug":true,"tran":"usb","ro":false,"type":"disk","vendor":"ZyperOS ","model":"MODEL","label":"GAMES","fstype":"exfat","mountpoint":"/media/user/GAMES"}
         ]}"#
         .replace("MODEL", SECOND_CARD_PRODUCT);
         let cards = system::parse(&two);

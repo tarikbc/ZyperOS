@@ -656,7 +656,7 @@ def render_feed(posts, I):
 # release says that it is not out yet.
 # The hub, /handhelds/, is the Devices page (mk/devices_page.py): what it says
 # each handheld does is site/features.json, written from the tag of that same
-# latest release, and this fails when it is another's.
+# latest release (make site-features), and this fails when it is another's.
 #
 # In the article: the first paragraph is the lead; the <ol class="steps">
 # under an <h2> is that heading's HowTo, its steps; and <h2 id="questions">
@@ -958,7 +958,7 @@ def render_hub(pages, assets, I):
     url = I.url("/handhelds/")
     feats = devices_page.data()
     if feats["version"] != rel["latest"]:
-        raise Fail("site/features.json is ZyperOS %s's and site/release.json's latest is %s: read it again from that release's tag"
+        raise Fail("site/features.json is ZyperOS %s's and site/release.json's latest is %s: run make site-features and commit it"
                    % (feats["version"], rel["latest"]))
     out_now = [p for p in pages if p["out"] and not p["new"] and not p.get("work")]
     graph = [

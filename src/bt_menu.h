@@ -33,7 +33,7 @@ int bt_menu_build(const bt_ui *u, menu_row *out, int max, int visible);
 
 /* `n` devices in the list's place, read again every two seconds: `sel`, the
  * cursor (0 the toggle, then the devices), goes with its device, so A pairs
- * and X forgets the one the player chose. Its place, kept where the device
+ * the one the player chose, and X is its Details. Its place, kept where the device
  * is gone; the toggle stays the toggle. */
 int bt_menu_list(bt_ui *u, const bt_device *dev, int n, int sel);
 

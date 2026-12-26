@@ -36,7 +36,8 @@
 #                with prboom.wad, the engine's own data, compiled into the core
 #                (src/d_main.c at the pin), so no file of it goes in Bios/.
 #                Patched: prboom-turn-speed.patch, the d-pad's turn at the
-#                original game's keyboard speed rather than half of it.
+#                original game's keyboard speed rather than half of it, and
+#                prboom-sticks.patch, the two sticks in the classic layout.
 #   snes9x       SNES (libretro's Snes9x 1.63, its libretro/ folder), the
 #                second core of the SNES shelf beside snes9x2010, which
 #                stays the default (config/systems.cfg). C++, as gambatte,
@@ -94,7 +95,7 @@ mednafen_vb|libretro/beetle-vb-libretro|d5ae54c8e23b573a3b34e888b2d48a588027e92c
 vecx|libretro/libretro-vecx|dccff5402a16d1ea7c112095a8e42632bf149506|684808db7e9d3a81647e25e8a7e34df3e0f62ed317df578143055c6536d23a32|cc8dfcab7c79929414f46a2f067729f42d7fbe88ed079c4bf95dfedbedf3b0fa|.|HAS_GPU=0 GIT_VERSION=dccff54 -f Makefile.libretro
 gearcoleco|drhelius/Gearcoleco|063fa52151581b356f466905c74a79f9df8d19d7|00c6e98f504141961aec63bb26c3e8f21533b65f5c91eb489e8565d5856a8baa|4028827a2c9160fbbc5589badc3e4a1acd95dbe60b61a9802a410072b23b5699|platforms/libretro|GIT_VERSION=063fa52
 gambatte|libretro/gambatte-libretro|77f2567d718b8973d02caa2daa8dce4953faf811|45e63bc79390093b78de025172ea289ded139f4ecf1e8072242f34d7dd540338|5ccc7507884f5521bafa9178362ca72ec05108a94ec517f0904983db161da1b8|.|GIT_VERSION=77f2567
-prboom|libretro/libretro-prboom|4849268e7342494193f2bbf2d0128a751cf58da7|36a069cf09053388d719e2694a509cb8d2d152137b66adbef8fccba8373f8879|5acac01568c15e18ce4d590838c20bb86acf5f5bf03f28a394a324b87fe09e74|.|GIT_VERSION=4849268
+prboom|libretro/libretro-prboom|4849268e7342494193f2bbf2d0128a751cf58da7|36a069cf09053388d719e2694a509cb8d2d152137b66adbef8fccba8373f8879|94aed9e00862fc6c51f7228856db63915ae1abbbcf9b545370d0a6c0dae432f8|.|GIT_VERSION=4849268
 snes9x|libretro/snes9x|204ea1c0b851f960cbf223075eb1c25641cb483c|506b07a775401f9357258fdae0fb0638a6e0f82093657d294aa51c046dcee67c|a7a6434d1de91d01725b320f992dac49a1501169ff7dbe6cae56177bb9efeaa4|libretro|GIT_VERSION=204ea1c
 gpsp|libretro/gpsp|5819380c2ffb0900219d700a382ee68c464ebb99|1dfc919966cd58ce1d8f2580041d9bffe2e313d9442260c713ed0286a048a733|35a4971dd3c9685eae2018b688371dc343674b9a4597a87fc60bd92017d9fbea|.|platform=arm64 GIT_VERSION=5819380
 mednafen_supergrafx|libretro/beetle-supergrafx-libretro|9c11dcd213a79d57d2c86313971631af801f2cdc|7fbe720bd6173bac54e76b1f772b11179a3c5aae0f2d6e14f040df71311e2976|68913c2fbdc8f5ec6120185774a9fb1dc7b7d08002a328d85992c75832ba7c0f|.|GIT_VERSION=9c11dcd

@@ -237,8 +237,7 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
                 try:
                     if waited(lambda: seen(log(), ready), f'{ready!r} drawn'):
                         for key, text in steps:
-                            ask(sock, f'press {key}')
-                            ask(sock, f'release {key}')
+                            deskwalk.tap(sock, key)
                             if not waited(lambda: seen(log(), text), f'{key}: {text!r} drawn'):
                                 break
                         else:
@@ -273,7 +272,8 @@ def walk_lines(log):
 # Every string the launcher says it drew, wherever its line begins: the
 # reading the desk walks share (tools/deskwalk.py's drawn_lines; ALSA's lines
 # on a runner with no sound card can come first on a drawn string's line)
-drawn_lines = module('deskwalk', ROOT / 'tools/deskwalk.py').drawn_lines
+deskwalk = module('deskwalk', ROOT / 'tools/deskwalk.py')
+drawn_lines = deskwalk.drawn_lines
 
 
 def drawn(log, text):

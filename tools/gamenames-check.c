@@ -77,6 +77,7 @@ static void scan(game_list *l)
 #define MARIO  "Mario Bros (v1.1).chd"
 #define SET    "Chrono Cross (USA)/Chrono Cross (USA) (Disc 1).cue"
 #define ALPHA  "Alpha (Japan).chd"
+#define MOD    "Mods/myhouse.wad"
 
 int main(void)
 {
@@ -146,9 +147,40 @@ int main(void)
 		CHECK(e && !lib_refresh_title(db_lib(), "PS", e), "and a second refresh changes nothing");
 	}
 	lib_free(&l);
+
+	/* A Doom game: its file's name is the engine's, so the shelf has one of
+	 * its own; a mod goes by its file, and File Name and a downloaded name
+	 * are over it as over any file's */
+	folder("Doom");
+	folder("Doom/Mods");
+	touch("Doom/freedoom1.wad");
+	touch("Doom/DOOM2.WAD");
+	touch("Doom/doom1.gba");
+	touch("Doom/plutonia.wad");
+	touch("Doom/" MOD);
+	memset(&m, 0, sizeof m);
+	snprintf(m.title, sizeof m.title, "%s", "Plutonia");
+	CHECK(db_game_set(db_lib(), "Doom", "plutonia.wad", &m), "the downloaded name is kept");
+	for (int whole = 0; whole < 2; whole++) {
+		char roms[1100];
+
+		lib_names_set(whole);
+		snprintf(roms, sizeof roms, "%s/Roms", root);
+		memset(&l, 0, sizeof l);
+		lib_scan(roms, "Doom", "wad,iwad,gba", &l);
+		CHECK(!strcmp(title_of(&l, "freedoom1.wad"), whole ? "freedoom1" : "Freedoom: Phase 1"), title_of(&l, "freedoom1.wad"));
+		CHECK(!strcmp(title_of(&l, "DOOM2.WAD"), whole ? "DOOM2" : "Doom II: Hell on Earth"), title_of(&l, "DOOM2.WAD"));
+		CHECK(!strcmp(title_of(&l, "doom1.gba"), "doom1"), title_of(&l, "doom1.gba"));
+		CHECK(!strcmp(title_of(&l, "plutonia.wad"), whole ? "plutonia" : "Plutonia"), title_of(&l, "plutonia.wad"));
+		CHECK(!strcmp(title_of(&l, MOD), "myhouse"), title_of(&l, MOD));
+		lib_display_title(db_lib(), "Doom", "freedoom1.wad", "freedoom1", out, sizeof out);
+		CHECK(!strcmp(out, whole ? "freedoom1" : "Freedoom: Phase 1"), "lib_display_title answers the same as the scan");
+		lib_free(&l);
+	}
+	lib_names_set(false);
 	db_shutdown();
 	nftw(root, rm_one, 16, FTW_DEPTH | FTW_PHYS);
 	if (failures) return 1;
-	printf("ok: Game Names: Short cuts the brackets, File Name shows the whole file name, over a downloaded one\n");
+	printf("ok: Game Names: Short cuts the brackets, File Name shows the whole file name, over a downloaded one; a Doom game by its own name\n");
 	return 0;
 }

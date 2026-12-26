@@ -44,7 +44,7 @@ const char *const *xs_words(int which);
  * it could not be made. Developer Tools' Logs page saves the same pack. */
 bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn);
 /* The same pack in two halves, for a pack made on a thread of its own
- * (MENU > About > Report a Bug): what goes in, gathered on the screens'
+ * (MENU > Help > Report a Bug): what goes in, gathered on the screens'
  * thread (the names to hide, about.txt, the kernel's and the system's
  * logs: the launcher's state); then the pack written to `out` from it, on
  * any thread, tar as long as it takes; then freed. The pack's file name is

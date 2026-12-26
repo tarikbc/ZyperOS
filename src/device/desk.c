@@ -1340,6 +1340,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		plat_power_clock(*a1 == '1');
 		g_dirty = true;
 		reply(fd, "{\"ok\":true}");
+	} else if (!strcmp(verb, "menu-clock") && (*a1 == '0' || *a1 == '1')) {
+		/* SELECT's hold as MENU, and MENU+START's, likewise (plat_menu_clock) */
+		plat_menu_clock(*a1 == '1');
+		g_dirty = true;
+		reply(fd, "{\"ok\":true}");
 	} else if (!strcmp(verb, "quit")) {
 		SDL_Event q;
 		SDL_zero(q);
@@ -1347,7 +1352,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		SDL_PushEvent(&q);
 		reply(fd, "{\"ok\":true}");
 	} else {
-		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | latency BUTTON | "
+		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | menu-clock 0|1 | latency BUTTON | "
 		          "shot FILE.png [window] | wait-frames N | stats | zoom N | frame 0|1 | hints [0|1] | help [0|1] | "
 		          "stick l|r X Y | afresh | power-clock 0|1 | quit\"}");
 	}

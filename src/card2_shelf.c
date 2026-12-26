@@ -522,29 +522,12 @@ static void use_moved(app *a)
 	}
 }
 
-/* The card's size as Storage heads its page: "256 GB" for a card of a
- * size sold, else to a tenth */
-static void size_text(unsigned long long bytes, char *out, size_t n)
-{
-	unsigned long long sold = st_nominal(bytes);
-	char num[32];
-
-	if (sold != bytes || bytes % 1000000000ull == 0) {
-		snprintf(num, sizeof num, "%llu", sold / 1000000000ull);
-	} else {
-		unsigned long long tenths = bytes / 100000000ull + (bytes % 100000000ull >= 50000000ull);
-
-		snprintf(num, sizeof num, "%llu%s%llu", tenths / 10, T(S_MENU_DECIMAL_POINT), tenths % 10);
-	}
-	snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
-}
-
 void card2_ask_text(unsigned long long bytes, const char *kind, int count, const char *shown,
                     char *out, size_t n)
 {
 	char size[48], games[160];
 
-	size_text(bytes, size, sizeof size);
+	sys_menu_card_size(st_nominal(bytes), size, sizeof size);
 	if (shown && shown[0]) snprintf(games, sizeof games, TN(S_CARD2_ASK_GAMES, count), count, shown);
 	else snprintf(games, sizeof games, TN(S_CARD2_ASK_GAMES_TOP, count), count);
 	/* Its words in the question's, which the panel wraps where it may:

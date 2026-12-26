@@ -387,6 +387,11 @@ void preview_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void state_path(app *a, int s, const game_entry *g, char *out, size_t n);
 int  shelf_owner(app *a, int sysidx, int item);
+/* The system `tag` in sys.systems[] now, the ones off the home too, or -1.
+ * A shelf coming or going moves every one after it, so an index or a pointer
+ * into sys.systems[] or view[] is good until a shelf can have moved: past a
+ * game, a rescan or Sync, the system is found again by its tag. */
+int  sys_at_tag(const app *a, const char *tag);
 void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
 /* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
  * where a game's card finds it (its own, then EmulationStation's); a game

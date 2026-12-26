@@ -125,12 +125,7 @@ def drew(w, line):
 def measure(s, name):
     """MENU > System > Sticks, and both sticks measured: Try It up"""
     w = s.walk
-    ok = w.up() and w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-    for _ in range(8):
-        if w.at('System'):
-            break
-        w.step('r1', None)
-    ok = ok and w.at('System') and w.to('down', 'Sticks', 'System', most=24)
+    ok = w.up('systems') and w.leaves('menu') and w.tab('System') and w.to('down', 'Sticks', 'System', most=24)
     check(ok, f'{name}: MENU > System > Sticks')
     if not ok:
         return False

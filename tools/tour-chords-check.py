@@ -187,7 +187,11 @@ def no_menu_key(check, sock, said, now, to, base, stick):
             until(lambda: ask(sock, 'state').get('osd_done'), bool)
 
     if not stick:
+        # A tap, however long a busy computer takes to read its let-go: the
+        # hold's clock stands still meanwhile (a frame of a second made it MENU)
+        ask(sock, 'menu-clock 0')
         tap(sock, 'select')
+        ask(sock, 'menu-clock 1')
         # Landed, the button would be kept in the same frame, long before
         # the next step comes on
         check(now() == 'menu' and kept(base, 'menubutton') is None and
@@ -252,7 +256,7 @@ def run(device, tmp, how):
             return res, logfile.read_text()
         to()
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
-                          ('b', 'x'), ('x', 'y'), ('y', 'menu')):
+                          ('b', 'x'), ('x', 'fav'), ('a', 'menu')):
             tap(sock, key)
             if then and to(then) != then:
                 break

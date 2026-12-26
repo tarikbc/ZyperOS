@@ -20,16 +20,26 @@ static void key_of(const system_cfg *s, const char *file, char *out, size_t n)
 	else      snprintf(out, n, "map.%s", s->tag);
 }
 
-void rms_default(const system_cfg *s, rm_table *out)
+static void table_of(const system_cfg *s, const char *map, rm_table *out)
 {
 	const char *tm = plat_turbo_map(s->tag);
 	char spec[sizeof s->map + 100];
 
-	snprintf(spec, sizeof spec, "%s%s%s", s->map,
-	         s->map[0] && tm && *tm ? "," : "", tm ? tm : "");
+	snprintf(spec, sizeof spec, "%s%s%s", map,
+	         map[0] && tm && *tm ? "," : "", tm ? tm : "");
 	rm_identity(out);
 	/* A bad line in systems.cfg leaves the identity, as no map at all */
 	if (!rm_parse(spec, out)) rm_identity(out);
+}
+
+void rms_default(const system_cfg *s, rm_table *out) { table_of(s, s->map, out); }
+
+/* What the stored pairs are over: the default every handheld shares, not the
+ * two-stick one's own (a map2| line). The card and Sync take them from one
+ * handheld to another, and they are older than that line. */
+static void kept_over(const system_cfg *s, rm_table *out)
+{
+	table_of(s, s->map_two ? s->map_one : s->map, out);
 }
 
 /* A stored value this release cannot read (a bad pair, or a newer version)
@@ -48,16 +58,21 @@ static void said_once(const char *key)
 	next = (next + 1) % 8;
 }
 
-/* The table stored under key over def; false when there is no such key */
-static bool stored(const char *key, const rm_table *def, rm_table *out)
+/* The table stored under key; def, and false, when there is no such key */
+static bool stored(const system_cfg *s, const char *key, const rm_table *def, rm_table *out)
 {
 	char v[256];
+	rm_table over;
 
 	if (!db_get_str(db_lib(), key, v, sizeof v, NULL)) {
 		*out = *def;
 		return false;
 	}
-	if (!rm_load(def, v, out)) said_once(key);
+	kept_over(s, &over);
+	if (!rm_load(&over, v, out)) {
+		*out = *def;
+		said_once(key);
+	}
 	return true;
 }
 
@@ -68,7 +83,7 @@ bool rms_system(const system_cfg *s, rm_table *out)
 
 	rms_default(s, &def);
 	key_of(s, NULL, key, sizeof key);
-	return stored(key, &def, out);
+	return stored(s, key, &def, out);
 }
 
 bool rms_game(const system_cfg *s, const char *file, rm_table *out)
@@ -79,29 +94,30 @@ bool rms_game(const system_cfg *s, const char *file, rm_table *out)
 	rms_system(s, &sys);
 	rms_default(s, &def);
 	key_of(s, file, key, sizeof key);
-	/* The game's pairs are over ZyperOS's default, the same base as the
+	/* The game's pairs are over ZyperOS's default (kept_over), the same base as the
 	 * system's: the first change copied the whole table into the game, and a
 	 * later change to the system's does not reach it */
-	return stored(key, &def, out) ? true : (*out = sys, false);
+	return stored(s, key, &def, out) ? true : (*out = sys, false);
 }
 
 void rms_put(const system_cfg *s, const char *file, const rm_table *t)
 {
 	char key[KEY_MAX], v[256];
-	rm_table def, same_as;
+	rm_table over, same_as;
 
-	rms_default(s, &def);
+	kept_over(s, &over);
 	/* The key goes when t equals what the scope falls back to: the system's
 	 * table for a game, ZyperOS's for the system */
 	if (file) rms_system(s, &same_as);
-	else      same_as = def;
+	else      rms_default(s, &same_as);
 	key_of(s, file, key, sizeof key);
-	rm_store(&def, t, v, sizeof v);
+	rm_store(&over, t, v, sizeof v);
 	if (rm_equal(&same_as, t)) {
 		db_del(db_lib(), key);
 		return;
 	}
-	/* A game set back to ZyperOS's default under a system that differs holds
+	/* A table that equals what the pairs are over, as a game set back to
+	 * ZyperOS's default under a system that differs, holds
 	 * no pairs, and still holds its own table */
 	db_set_str(db_lib(), key, v[0] ? v : "1;");
 }
@@ -117,15 +133,15 @@ void rms_reset(const system_cfg *s, const char *file)
 bool rms_game_tidy(const system_cfg *s, const char *file)
 {
 	char key[KEY_MAX], v[256];
-	rm_table def, own, sys;
+	rm_table over, own, sys;
 
 	if (!file) return false;
 	key_of(s, file, key, sizeof key);
 	if (!db_get_str(db_lib(), key, v, sizeof v, NULL)) return false;
-	rms_default(s, &def);
+	kept_over(s, &over);
 	/* A value this release cannot read (a newer release's) is left as it
 	 * is: it reads as the default here, which is no reason to delete it */
-	if (!rm_load(&def, v, &own)) return false;
+	if (!rm_load(&over, v, &own)) return false;
 	rms_system(s, &sys);
 	if (!rm_equal(&own, &sys)) return false;
 	db_del(db_lib(), key);

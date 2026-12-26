@@ -591,6 +591,8 @@ static void in_a_game(void)
 			{ "DOOM", "b:x,x:b", "wad", "B", "Fire" },
 			{ "DOOM", "b:x,x:b", "wad", "X", "Strafe" },
 			{ "DOOM", "b:x,x:b", "wad", "D-pad", "Move and turn" },
+			{ "DOOM", "b:x,x:b,r1:x,l1:a", "wad", "L1/R1", "Use/Fire" },
+			{ "DOOM", "b:x,x:b,r1:x,l1:a", "wad", "B", "Fire" },
 			{ "COLECO", "", "col", "A", "Right button" },
 			{ "COLECO", "", "col", "X/Y", "Keypad 2/1" },
 			{ "TIC80", "", "tic", "B", "Button A" },

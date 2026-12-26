@@ -14,7 +14,7 @@
  "<strong>To go back,</strong> set Update Channel to Stable. Stable never offers an older version. So after a test build, the next update is the first release that is newer than it.": "<strong>元に戻すには、</strong>アップデートチャンネルを安定版にします。安定版が古いバージョンを提示することはありません。そのため、テストビルドのあとの次のアップデートは、それより新しい最初のリリースになります。",
  "Each handheld's channel on <a href=\"/docs/contributing/ask/#the-development-channels\">the ZyperOS Discord</a> says when a test build for it is out.": "その機種向けのテストビルドが公開されると、<a href=\"/docs/contributing/ask/#the-development-channels\">ZyperOS の Discord</a> の各機種のチャンネルで告知されます。",
  "The first time a test build starts, it says \"This Is a Test Build\". Choose Start Testing, or Later.": "テストビルドを初めて起動すると、「これはテストビルドです」と表示されます。「テスト開始」か「あとで」を選びます。",
- "Later, the tests are in <kbd class=\"key\">MENU</kbd>, About, Test This Build. It is the first row, and its value is the build's name, for example rc.2. The screen shows a code and three steps:": "そのあと、テストは <kbd class=\"key\">MENU</kbd>、情報、このビルドをテスト にあります。最初の行で、値は rc.2 のようなビルド名です。画面にはコードと 3 つの手順が表示されます。",
+ "Later, the tests are in <kbd class=\"key\">MENU</kbd>, Help, Test This Build. It is the first row, and its value is the build's name, for example rc.2. The screen shows a code and three steps:": "そのあと、テストは <kbd class=\"key\">MENU</kbd>、ヘルプ、このビルドをテスト にあります。最初の行で、値は rc.2 のようなビルド名です。画面にはコードと 3 つの手順が表示されます。",
  "Scan: your tests open.": "スキャン：テストが開きます。",
  "Test, answer on the phone.": "テストしてスマホで回答。",
  "Back here: I'm Done.": "ここに戻って：完了。",

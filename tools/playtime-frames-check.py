@@ -133,12 +133,7 @@ def walk(binary, desk, tmp, base, played):
         if not dw.until(lambda: w.state().get('songpop') is False and w.state().get('art') is True):
             check(False, f'the home at rest, its art in and the song pop-up gone ({w.state()})')
             return
-        w.step('menu')
-        for _ in range(8):
-            if w.at('Games'):
-                break
-            w.step('r1', then=lambda: w.state().get('screen'))
-        if not (w.at('Games') and w.to('down', 'Play Time', 'Games')):
+        if not (w.leaves('menu') and w.tab('Games') and w.to('down', 'Play Time', 'Games')):
             check(False, f'MENU\'s Games tab, the cursor on Play Time ({w.state()})')
             return
 
