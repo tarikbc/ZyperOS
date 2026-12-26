@@ -174,6 +174,7 @@ def first_start():
 # The rows of a lesson's title, line and note (TITLE_Y, LINE_Y and NOTE_Y of
 # src/tourdraw.c), between them no ink of another
 WORD_ROWS = ((500, 532), (566, 592), (612, 638))
+TITLE_CLEAR = 6                 # units of ground between a title and the handheld beside it
 SHIFT = 144                     # TOURDEV_SHIFT
 COLUMN_L = (0, 60, 184, 540)    # the column's halves about the handheld's middle
 COLUMN_R = (184, 60, 360, 540)
@@ -254,6 +255,19 @@ def handheld_box(*device):
        % (" (%s)" % " ".join(device) if device else "", len(out), n))
 
 
+def title_gap(img, theme="light"):
+    """The clear columns left of a lesson's title, between it and the
+    handheld, in the title's rows; its first column is an edge's blend"""
+    top, bottom = 484, 545
+    ground = zc.px(img, 1023, WORDS[1] - 10)
+    x0 = min((x for y in range(top, bottom) for x in range(INSET, 1024 - INSET)
+              if zc.px(img, x, y) == TEXT[theme]), default=0)
+    n = 0
+    while n < 40 and x0 - 3 - n >= 0 and all(zc.px(img, x0 - 3 - n, y) == ground for y in range(top, bottom)):
+        n += 1
+    return n
+
+
 def pixel2():
     print("on the Pixel 2: the handheld beside each lesson, its key lit on the side it is "
           "on, the lesson block moved right and the rest where it was")
@@ -293,10 +307,10 @@ def pixel2():
             # to move left for the edge takes the others along
             mids = []
             for top, bottom in WORD_ROWS:
-                xs = [x for y in range(top, bottom, 2) for x in range(INSET, 1024 - INSET)
-                      if zc.px(img, x, y) != ground]
-                if xs:
-                    mids.append((min(xs) + max(xs)) / 2)
+                ink = [x for y in range(top, bottom, 2) for x in range(INSET, 1024 - INSET)
+                       if zc.px(img, x, y) != ground]
+                if ink:
+                    mids.append((min(ink) + max(ink)) / 2)
             ck(len(mids) > 1 and max(mids) - min(mids) <= 6,
                "%s %s: the lesson's words share one center (%s)" % (th, step, mids))
         # MENU's three dots read as three, lit (the Settings lesson) and at
@@ -352,6 +366,13 @@ def pixel2():
                           if zc.px(p2, x, y) != zc.px(brick, x, y))
                 ck(off == 0, "%s %s: no handheld and nothing moved (%d pixels differ)"
                    % (th, step, off))
+    # The title nearest to the handheld of the ten languages: Power's in
+    # French, which its long line takes left. Clear ground is left of it, so
+    # a longer word cannot run into the handheld
+    img = shot("p2-power-fr", "--theme", "light", "--fn-volume", "--lang", "fr", "--tour", "power", "2000")
+    if img is not None:
+        gap = title_gap(img)
+        ck(gap >= TITLE_CLEAR, "fr power: the title is clear of the handheld (%d clear columns left of it)" % gap)
 
 
 # --device (src/device/profile.h): the tutorial reads only a device's chords

@@ -345,31 +345,31 @@ static float words_w(ui_font_role role, const char *s)
 	return (float)ui_text_width(ui_font(role), s);
 }
 
-/* The one center a lesson's title, line and notes share (a NULL is none):
+/* The one center a lesson's title, line and note share (a NULL is none):
  * under the stage, or as near as keeps the widest of them WORDS_MARGIN from
  * the right edge, so a long line takes the others with it. */
-static float words_cx(const char *title, const char *line, const char *note, const char *note2)
+static float words_cx(const char *title, const char *line, const char *note)
 {
 	float w = title ? words_w(UI_F_TITLE, title) : 0.0f;
 
 	if (line) w = fmaxf(w, words_w(UI_F_META, line));
 	if (note) w = fmaxf(w, words_w(UI_F_META, note));
-	if (note2) w = fmaxf(w, words_w(UI_F_META, note2));
 	return fminf(512.0f, TOUR_CW - WORDS_MARGIN - g_ox - w / 2.0f);
 }
 
-/* A step's own at `now`. The note its reward brings counts from the start, so
- * the words stand still as it comes; Settings' offer of another button, which
- * most never see, takes them along as it fades in. */
+/* A step's own at `now`. The reward's note and Settings' offer of another
+ * button come later than the lesson: where one is too wide for its place,
+ * the words move over as it comes. Settings taken by another button says a
+ * line of its own, at its place at once. */
 static float lesson_cx(const tour *t, uint32_t now)
 {
 	const tour_info *st = tour_step_info(t->step);
-	const float cx = words_cx(st->title, tour_line(t), st->note, st->note_done);
+	const bool told = t->done && t->other_took != IN_NONE, offer = tour_other_up(t, now);
+	const float cx = words_cx(st->title, told ? NULL : tour_line(t), told ? NULL : st->note);
 
-	if (tour_other_up(t, now))
-		return lerpf(cx, fminf(cx, words_cx(NULL, NULL, tour_note(t, now), NULL)),
-		             tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE));
-	return fminf(cx, words_cx(NULL, NULL, tour_note(t, now), NULL));
+	if (!t->done && !offer) return cx;
+	return lerpf(cx, fminf(cx, words_cx(NULL, tour_line(t), tour_note(t, now))),
+	             told ? 1.0f : tour_ease(TC_OUT, now, offer ? tour_other_at(t) : t->done_at, DS_MS_MOVE));
 }
 
 /* ---- Zyper ------------------------------------------------------------------- */
@@ -2158,7 +2158,7 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 		g_op = fade_in;
 	}
 
-	const float words_at = words_cx(st->title, st->line, st->note, st->note_done);
+	const float words_at = words_cx(st->title, st->line, st->note);
 
 	words(r, UI_F_TITLE, st->title, words_at, TITLE_Y, 0, th->text, 1.0f);
 	words(r, UI_F_META, st->line, words_at, LINE_Y, 0, th->text_soft, 1.0f);
