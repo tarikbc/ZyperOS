@@ -22,15 +22,22 @@ where exit_rc is the trap's $?, taken first: a code that is not 0 stays,
 a 0 without DONE=1 is 1.
 
 It fails, naming each, on a script in tools/ or mk/ with set -e and an
-EXIT trap that has no such guard, or whose last line is not DONE=1. And
-it runs tools/release.sh's own cleanup and trap, as the file has them,
-under set -euo pipefail with an unset name after the trap: that ends 1,
-and with DONE=1 after the trap 0. It runs them in /bin/bash where there
-is one, the shell the release runs in on the Mac.
+EXIT trap that has no such guard, or whose last line is not DONE=1.
+
+Then it runs each such script's trap, in the shell its first line names
+(/bin/sh is bash 3.2 on the Mac and dash on Linux), under the script's
+own set line, with what the trap does besides the guard left out: a stop
+on an unset name, on a ${X:?} and on a failing command ends with a code
+that is not 0, an exit 3 ends 3, and DONE=1 ends 0. And it runs
+tools/release.sh's own cleanup and trap, as the file has them, under set
+-euo pipefail with an unset name after the trap: that ends 1, and with
+DONE=1 after the trap 0, in /bin/bash where there is one, the shell the
+release runs in on the Mac.
 """
 from pathlib import Path
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,6 +71,62 @@ def problems(path, text):
     return said
 
 
+CASES = (('an unset name', ': "$EXIT_TRAP_CHECK_NOT_SET"', 'an error'),
+         ('a ${X:?}', ': "${EXIT_TRAP_CHECK_NOT_SET:?a stop}"', 'an error'),
+         ('a failing command', 'false', 'an error'),
+         ('exit 3', 'exit 3', 3),
+         ('DONE=1', 'DONE=1', 0))
+
+
+def interpreter(text):
+    first = text.split('\n', 1)[0]
+    m = re.match(r'#!\s*(\S+)(?:\s+(\S+))?', first)
+    if not m:
+        return '/bin/sh'
+    prog = m.group(2) if m.group(1).endswith('/env') else m.group(1)
+    if prog and os.access(prog, os.X_OK):
+        return prog
+    return 'bash' if prog and prog.endswith('bash') else '/bin/sh'
+
+
+def trap_runs(path, text, t):
+    """The script's EXIT trap, its own lines but the guard's made no-ops, run after each stop of CASES"""
+    rel = path.relative_to(ROOT)
+    lines = text.split('\n')
+    traps = [i for i, l in enumerate(lines) if re.match(r'\s*trap (\w+) EXIT\s*$', l)]
+    if len(traps) != 1:
+        return [f'{rel}: no single line "trap FUNCTION EXIT" whose trap can be run']
+    fn = re.match(r'\s*trap (\w+) EXIT', lines[traps[0]]).group(1)
+    starts = [i for i, l in enumerate(lines) if re.match(rf'\s*{fn}\(\) {{\s*$', l)]
+    if not starts:
+        return [f'{rel}: no "{fn}() {{" for its EXIT trap']
+    a = starts[-1]
+    indent = re.match(r'\s*', lines[a]).group(0)
+    z = next((i for i in range(a + 1, len(lines)) if lines[i] == indent + '}'), None)
+    if z is None:
+        return [f'{rel}: its {fn}() has no "}}" at its own indent']
+    body = [l for l in lines[a + 1:z] if l.strip() and not l.lstrip().startswith('#')]
+    if not body or body[0].strip() != 'exit_rc=$?' or body[-1].strip() != 'exit "$exit_rc"' or not GUARD.search(body[-2]):
+        return [f'{rel}: its {fn}() does not take exit_rc=$? first and end with the guard and exit "$exit_rc"']
+    keep = []
+    for l in lines[a:z + 1]:
+        s = l.strip()
+        keep.append(l if (l in (lines[a], lines[z]) or s in ('exit_rc=$?', 'exit "$exit_rc"') or GUARD.search(l)
+                          or s.startswith('#') or not s) else indent + '\t:')
+    setline = next(l.strip() for l in lines if ERREXIT.search(l))
+    sh = interpreter(text)
+    env = {k: v for k, v in os.environ.items() if k != 'EXIT_TRAP_CHECK_NOT_SET'}
+    said = []
+    for what, after, want in CASES:
+        script = Path(t) / 'trap.sh'
+        script.write_text('\n'.join([setline] + keep + [lines[traps[0]].strip(), after, '']))
+        r = subprocess.run([sh, str(script)], cwd=t, env=env, capture_output=True, text=True)
+        if (want == 0 and r.returncode != 0) or (want == 'an error' and r.returncode == 0) or \
+                (isinstance(want, int) and want and r.returncode != want):
+            said.append(f'{rel}: its trap, after {what}, ends {r.returncode} in {sh}, not {want}')
+    return said
+
+
 def release_trap():
     """tools/release.sh's cleanup and trap, run with an unset name after it, and with DONE=1"""
     text = (ROOT / 'tools' / 'release.sh').read_text()
@@ -90,6 +153,7 @@ def release_trap():
 def main():
     bad = []
     n = 0
+    t = tempfile.mkdtemp()
     for top in ('tools', 'mk'):
         for dirpath, dirnames, filenames in os.walk(ROOT / top):
             dirnames[:] = sorted(d for d in dirnames if d not in ('__pycache__', 'node_modules'))
@@ -106,6 +170,8 @@ def main():
                     continue
                 n += 1
                 bad += [f'{path.relative_to(ROOT)}: {s}' for s in said]
+                bad += trap_runs(path, text, t)
+    shutil.rmtree(t)
     bad += release_trap()
     for b in bad:
         print('check-exit-trap: FAIL ' + b)
@@ -113,7 +179,7 @@ def main():
         print(f'check-exit-trap: {len(bad)} failed (set -e, an EXIT trap: the guard and DONE=1, tools/exit-trap-check.py)')
         return 1
     print(f'ok: the {n} scripts of tools/ and mk/ with set -e and an EXIT trap end 1 when they stop halfway, '
-          'tools/release.sh too in this shell')
+          f'each trap run in its own shell (/bin/sh is {os.path.realpath("/bin/sh")}), tools/release.sh\'s too')
     return 0
 
 
