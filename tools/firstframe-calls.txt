@@ -209,6 +209,7 @@ plat_video_init
 playing_clear
 playing_restore
 pm_after_run
+port_after_run back from a port that closed as it started: why, with the shelf it came back to, as pm_after_run; on any other start one look for its record in the flags
 port_menu_main
 port_played_main
 port_quiet_hand

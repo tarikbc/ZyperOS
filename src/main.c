@@ -201,6 +201,7 @@
 #include "panel.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portclosed.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -6279,7 +6280,7 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 
 	rows[0] = (menu_row){ text ? text : "", NULL, false };
 	rows[1] = (menu_row){ T(d->left), NULL, true };
-	rows[2] = (menu_row){ T(d->right), NULL, true };
+	rows[2] = (menu_row){ d->flags & CQ_ONE ? NULL : T(d->right), NULL, true };
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
@@ -6288,6 +6289,21 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 /* A question's heading with the second slot's name in it (CQ_HEAD_SLOT2),
  * kept while its panel is up */
 static char g_cq_head[256];
+
+/* The name a heading is (CQ_HEAD_NAME), kept the same way: cut so that it
+ * goes on the heading's two lines at most */
+static char g_cq_name[256];
+
+void confirm_name(app *a, const char *name)
+{
+	ui_fit_text(ui_font(UI_F_LABEL), name ? name : "", g_cq_name, sizeof g_cq_name, menu_std_width(a) * 3 / 2);
+}
+
+static const char *confirm_heading(cq_id q)
+{
+	return cq_heading(q, cq_of(q)->flags & CQ_HEAD_NAME ? g_cq_name : plat_slot2_name(),
+	                  g_cq_head, sizeof g_cq_head);
+}
 
 void confirm_show(app *a, cq_id q, const char *text, int sel)
 {
@@ -6308,7 +6324,7 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 	}
 	g_tile_marks = marks;
 	g_tile_marks_n = 3;
-	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, 3, sel,
+	panel_show(a, PANEL_CONFIRM, confirm_heading(q), rows, 3, sel,
 	           menu_std_width(a), MENU_ZYPEROS,
 	           NULL, false, 0, NULL);
 	g_tile_marks = NULL;
@@ -6322,7 +6338,7 @@ void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 	ds_confirm c;
 
 	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(confirm_heading(q), rows, marks, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
 }
 
@@ -6456,7 +6472,7 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the question and the answer under the cursor,
 		 * as the menu runner says its panels (src/menu_runner.c) */
-		desk_note_focus(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), st.sel,
+		desk_note_focus(confirm_heading(q), st.sel,
 		                T(st.sel ? d->right : d->left));
 #endif
 		plat_draw_osd(a->r);
@@ -9937,9 +9953,14 @@ int main(int argc, char *argv[])
 	 * what happened and Reinstall PortMaster */
 	else if (a.running && !shot_path) {
 		pm_after_run(&a);
+		/* ...or from a port that closed as it started, why */
+		if (a.running) port_after_run(&a);
 	}
-	/* Its record read or not, it is this start's alone */
-	if (!shot_path) unlink(PM_RAN);
+	/* Their records read or not, they are this start's alone */
+	if (!shot_path) {
+		unlink(PM_RAN);
+		unlink(plat_flag(PORT_RAN));
+	}
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
 

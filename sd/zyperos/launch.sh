@@ -797,7 +797,14 @@ run_port() {
 	# with the one the in-game menu picked, for as long as it asks
 	# (port_quit), unless POWER came meanwhile; portkeys, the follower and
 	# MP4 go on through it
+	# How long it ran, for the launcher that starts next to say why a port
+	# closed as it started (src/portclosed.h): a port's own script alone, no
+	# emulator's (it has a game, $2) and not PortMaster (pm_start)
+	local began=
+	rm -f /tmp/zyperos_port_ran
 	while :; do
+		now_s
+		began=$NOW
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
 		  if [ -n "$pm_ports" ]; then
@@ -821,6 +828,9 @@ run_port() {
 			[ -n "$PORT_WOKE" ] && [ "$rc" -gt 128 ] || break
 		done
 		echo "port: ended, $rc" >> "$LOG"
+		now_s
+		[ -z "$2$pm_start" ] &&
+			printf '%s %s\n%s\n' $((NOW - began)) "$rc" "$1" > /tmp/zyperos_port_ran
 		# What the script left running in its group when it ended, a helper
 		# started in the background and never stopped, goes with it
 		if kill -0 -"$PORT_PID" 2> /dev/null; then

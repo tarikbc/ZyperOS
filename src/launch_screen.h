@@ -36,6 +36,7 @@ SDL_Texture *pm_icon_tex(app *a);
 void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *failed,
                        bool crashed);
 void pm_after_run(app *a);
+void port_after_run(app *a);
 void launch(app *a);
 /* A resume that will not be gone on from, kept from the auto state the game
  * writes as it ends: one the start does not hand Diatom, or one its core

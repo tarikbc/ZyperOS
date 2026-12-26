@@ -84,6 +84,7 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	const int step_m = ui_font_line(UI_F_MENU) + pad / 3, step_s = ui_font_line(UI_F_META) + pad / 3;
 	int content_off, room, ans_h, half, full, qh, n, fit, i, ay;
 	const char *heading = c->heading ? c->heading : "";
+	const int na = c->answer[1] ? 2 : 1;
 
 	memset(l, 0, sizeof *l);
 	l->whole = true;
@@ -106,23 +107,24 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 
 	/* The answers: side by side, each in its half, in **menu** when both
 	 * fit theirs, in **meta** (the pair keeps one size) when one does not,
-	 * stacked only when one does not fit its half even then */
+	 * stacked only when one does not fit its half even then. One answer
+	 * alone has the panel's width, as a stacked one */
 	half = (l->panel.w - 2 * DS_CONFIRM_INSET - DS_CONFIRM_GAP) / 2;
 	full = l->panel.w - 2 * DS_CONFIRM_INSET;
-	l->side = true;
-	for (i = 0; i < 2; i++)
+	l->side = na == 2;
+	for (i = 0; i < na; i++)
 		if (answer_need(fm, c->answer[i], c->mark[i]) > half) l->small = true;
 	if (l->small)
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < na; i++)
 			if (answer_need(fs, c->answer[i], c->mark[i]) > half) l->side = false;
 	if (!l->side) {
 		l->small = false;
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < na; i++)
 			if (answer_need(fm, c->answer[i], c->mark[i]) > full) l->small = true;
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < na; i++)
 			if (answer_need(fs, c->answer[i], c->mark[i]) > full) l->whole = false;
 	}
-	ans_h = l->side ? row : 2 * row;
+	ans_h = l->side ? row : na * row;
 
 	/* The question: wrapped in **menu** to the answers' row, so its lines
 	 * stand as wide as the two slabs under them (seen on 1.1.1-rc.8's
@@ -161,7 +163,7 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	l->q_y = content_off;
 
 	ay = l->panel.y + content_off + qh + (l->rule ? rule_h : 0);
-	for (i = 0; i < 2; i++)
+	for (i = 0; i < na; i++)
 		l->ans[i] = l->side
 		    ? (SDL_Rect){ l->panel.x + DS_CONFIRM_INSET + i * (half + DS_CONFIRM_GAP), ay, half, row }
 		    : (SDL_Rect){ l->panel.x + DS_CONFIRM_INSET, ay + i * row, full, row };
@@ -190,6 +192,7 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 	const ds_theme *thm = theme();
 	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	const int pad = DS_MENU_PAD, line_head = ui_font_line(UI_F_LABEL);
+	const int na = c->answer[1] ? 2 : 1;
 	const SDL_Color on = ui_col(thm->on_accent, 255);
 	static ds_confirm_lay l;
 	bool posed;
@@ -242,7 +245,7 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		SDL_Rect a = l.ans[0], b = l.ans[1], f;
 		TTF_Font *fa = l.small ? fs : fm;
 
-		for (i = 0; i < 2; i++) {
+		for (i = 0; i < na; i++) {
 			SDL_Rect s = c->pressed == i ? pressed(l.ans[i], c->press) : l.ans[i];
 
 			ui_round_rect(r, &s, DS_RADIUS_ROW, ui_col(thm->raised, 255));
@@ -252,7 +255,7 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		if (c->pressed >= 0 && c->pressed == c->sel) f = pressed(f, c->press);
 		ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
 
-		for (i = 0; i < 2; i++) {
+		for (i = 0; i < na; i++) {
 			const char *word = c->answer[i] ? c->answer[i] : "";
 			float w = 1.0f - fabsf(fill - (float)i);
 			SDL_Color rest = c->mark[i] & DS_CONFIRM_WARN ? ui_col(thm->warning, 255) : UI_TEXT_SOFT;
