@@ -23,7 +23,7 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Two patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
@@ -31,6 +31,10 @@
 # ROM's size behind in Diatom (parallel-n64's master, 352e808c). The patches
 # say more. mk/core-stamp.sh stamps the core with them, so a core built
 # without them is never put on a card.
+#
+# mk/patches/parallel-n64-crc32-armv8.patch: Glide64's CRC-32 of every
+# texture with the CPU's own CRC32 instructions, where a table took a tenth
+# of the emulation thread on the RK3326 (the patch says more).
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
 # mk/patches/libco-aarch64-fpregs.patch): the dynarec needs libco (the core
@@ -52,7 +56,7 @@ SRC=${1:-/tmp/zyperos-parallel-n64}
 PIN=334998e6129debe50f7ef9c5cd1e995460ae2da8   # libretro/parallel-n64, ROGUE OS's "2.0-rc2 334998e"
 TAR_SHA=8fa8b47f718c8f8d003108c22c67b906995c8315aa9dd385eb413bb70b68d7d7
 SOURCE_DATE_EPOCH=1794096000   # 2026-11-08T00:00:00Z; __DATE__ "Nov  8 2026"
-SHA=3c983b18f4ececc4f23a9661217f05327ff0437f1b15800c5a703ed006d256b6
+SHA=d68905e150485e4de24067aa84d7dad2de08f87daf0ee3c27d3ef5295d81f20a
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -67,7 +71,8 @@ rm -rf "$SRC/parallel-n64-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/parallel-n64-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-andimm64-genimm.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch")
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-crc32-armv8.patch")
 sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/parallel-n64-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/parallel-n64-$PIN:/src" -w /src \
