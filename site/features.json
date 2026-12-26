@@ -496,6 +496,56 @@
    "group": "Games and ports",
    "name": "System Update",
    "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["works"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
+  },
+  {
+   "id": "chip",
+   "group": "Under the hood",
+   "name": "Chip",
+   "facts": true,
+   "cells": {"pixel2": ["works","Rockchip RK3326"],"brick": ["works","Allwinner A133"],"smartpro": ["works","Allwinner A133"],"r36s": ["works","Rockchip RK3326"],"rg35xxsp": ["works","Allwinner H700"],"g350": ["works","Rockchip RK3326"],"smartpros": ["works","Allwinner A523"],"r36splus": ["works","Rockchip RK3326"],"r36h": ["works","Rockchip RK3326"],"rgb20s": ["works","Rockchip RK3326"],"brickpro": ["works","Allwinner A133"]}
+  },
+  {
+   "id": "memory",
+   "group": "Under the hood",
+   "name": "Memory",
+   "facts": true,
+   "cells": {"pixel2": ["works","1 GB"],"brick": ["works","1 GB"],"smartpro": ["works","1 GB"],"r36s": ["works","1 GB"],"rg35xxsp": ["works","1 GB"],"g350": ["works","1 GB"],"smartpros": ["works","1 GB"],"r36splus": ["works","1 GB"],"r36h": ["works","1 GB"],"rgb20s": ["works","1 GB"],"brickpro": ["works","1 GB"]}
+  },
+  {
+   "id": "kernel",
+   "group": "Under the hood",
+   "name": "Linux kernel",
+   "facts": true,
+   "cells": {"pixel2": ["works","Linux 7.1.2"],"brick": ["works","Linux 4.9","the maker's"],"smartpro": ["works","Linux 4.9","the maker's"],"r36s": ["works","Linux 7.1.2"],"rg35xxsp": ["works","Linux 7.2"],"g350": ["works","Linux 7.1.2"],"smartpros": ["works","Linux 5.15","the maker's"],"r36splus": ["works","Linux 7.1.2"],"r36h": ["works","Linux 7.1.2"],"rgb20s": ["works","Linux 7.1.2"],"brickpro": ["works","Linux 4.9","the maker's"]}
+  },
+  {
+   "id": "gpu",
+   "group": "Under the hood",
+   "name": "Graphics chip",
+   "facts": true,
+   "cells": {"pixel2": ["works","Mali-G31 MC1"],"brick": ["works","PowerVR Rogue GE8300"],"smartpro": ["works","PowerVR Rogue GE8300"],"r36s": ["works","Mali-G31 MC1"],"rg35xxsp": ["works","Mali-G31 MC1"],"g350": ["works","Mali-G31 MC1"],"smartpros": ["works","Mali-G57"],"r36splus": ["works","Mali-G31 MC1"],"r36h": ["works","Mali-G31 MC1"],"rgb20s": ["works","Mali-G31 MC1"],"brickpro": ["works","PowerVR Rogue GE8300"]}
+  },
+  {
+   "id": "gpu-driver",
+   "group": "Under the hood",
+   "name": "Graphics driver",
+   "facts": true,
+   "cells": {"pixel2": ["works","Mesa Panfrost 26.2.6","open"],"brick": ["works","PowerVR 1.19","the maker's"],"smartpro": ["works","PowerVR 1.19","the maker's"],"r36s": ["works","Mesa Panfrost 26.2.6","open"],"rg35xxsp": ["works","Mesa Panfrost 26.2.6","open"],"g350": ["works","Mesa Panfrost 26.2.6","open"],"smartpros": ["works","Mali r32p0","the maker's"],"r36splus": ["works","Mesa Panfrost 26.2.6","open"],"r36h": ["works","Mesa Panfrost 26.2.6","open"],"rgb20s": ["works","Mesa Panfrost 26.2.6","open"],"brickpro": ["works","PowerVR 1.19","the maker's"]}
+  },
+  {
+   "id": "opengl-es",
+   "group": "Under the hood",
+   "name": "OpenGL ES",
+   "facts": true,
+   "cells": {"pixel2": ["works","3.1"],"brick": ["works","3.2"],"smartpro": ["works","3.2"],"r36s": ["works","3.1"],"rg35xxsp": ["unread"],"g350": ["works","3.1"],"smartpros": ["works","3.2"],"r36splus": ["works","3.1"],"r36h": ["works","3.1"],"rgb20s": ["works","3.1"],"brickpro": ["works","3.2"]}
+  },
+  {
+   "id": "desktop-opengl-in-the-driver",
+   "group": "Under the hood",
+   "name": "Desktop OpenGL",
+   "note": "Some ports need it",
+   "facts": true,
+   "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["works"],"rg35xxsp": ["works"],"g350": ["works"],"smartpros": ["not"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["not"]}
   }
  ]
 }

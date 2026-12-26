@@ -1,6 +1,6 @@
 # What docs/feature-matrix.md cannot read from a source, one line a cell:
 #
-#     handheld | row | none, unbuilt, waiting, untried, part or choice | words // details | links
+#     handheld | row | none, unbuilt, waiting, untried, unread, part or choice | words // details | links
 #
 # none      the handheld lacks the part it needs: the cell says No (hardware)
 # unbuilt   the handheld could have it and ZyperOS does not do it there yet:
@@ -9,6 +9,10 @@
 #           on a real one: Not tried yet
 # untried   it is on in its image, and nobody has said it works on a real
 #           one: Not tried yet
+# unread    for the rows of Hardware and drivers alone: a fact that only a
+#           real unit can say, and no source says it yet (its
+#           line in config/handheld-facts is missing): Not known yet. The
+#           handheld runs ZyperOS all the same
 # part      it has some of it: Partly, or how much
 # choice    it is left out on purpose: No (by choice)
 #
@@ -262,3 +266,12 @@ r36hpromax | Rumble | waiting | its board has a motor's line, and nothing shook 
 r36hpromax | LED Lights | untried | one light beside the glass in the maker's picture, not seen lit
 r36hpromax | LED Lights' Color | untried | not seen lit on one
 r36hpromax | Second card slot | untried | no card has been tried in it
+
+# ---- Hardware and drivers
+* | Memory | unread | nobody has read it from one yet
+rg35xxsp | OpenGL ES | unread | nobody has read it from one yet
+* | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL // the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver)
+* | Vulkan | unbuilt | its graphics driver is built with no Vulkan part yet, and PSP on Vulkan brings it | pull/1091
+brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpros | Vulkan | unbuilt | ZyperOS sets up no Vulkan for its maker's driver yet // its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed

@@ -97,15 +97,21 @@ ZYPEROS_MK = BR / "package" / "zyperos" / "zyperos.mk"
 
 GAPS = HERE / "config" / "feature-gaps"
 COMING = HERE / "config" / "feature-coming"
+MEASURED = HERE / "config" / "handheld-facts"
 SITE_DATA = HERE / "site" / "features.json"
 
 YES, PARTLY, NO = "Yes", "Partly", "No"
 HARDWARE, CHOICE = "No (hardware)", "No (by choice)"
-UNBUILT, UNTRIED = "Not built yet", "Not tried yet"
+UNBUILT, UNTRIED, UNREAD = "Not built yet", "Not tried yet", "Not known yet"
 # config/feature-gaps' words for them. untried is on in its image; waiting is
-# off there until somebody has felt or measured it on a real one
+# off there until somebody has felt or measured it on a real one. unread is
+# no feature's word: a fact of the hardware that only a unit can say, with no
+# log pack of one read for it. The handheld runs ZyperOS all the same, so
+# "Not tried yet" would say the wrong thing of it
 GAP_STATES = {"none": HARDWARE, "choice": CHOICE, "unbuilt": UNBUILT, "waiting": UNTRIED, "untried": UNTRIED,
-              "part": PARTLY}
+              "unread": UNREAD, "part": PARTLY}
+# The groups whose rows are facts a unit says of itself (config/handheld-facts): unread is theirs alone
+UNIT_FACTS = {"Hardware and drivers"}
 GAP_WORDS = ", ".join(list(GAP_STATES)[:-1]) + " or " + list(GAP_STATES)[-1]
 
 
@@ -455,6 +461,7 @@ class Image:
             raise SystemExit(f"feature-matrix: {len(found)} flavors say DEVICE={image} "
                              "(plastron/buildroot/board/*/*.flavor)")
         self.board, facts = found[0]
+        self.facts = facts
         self.files = [BR / "configs" / facts["DEFCONFIG"]] + \
             [BR / "board" / f for f in facts.get("FRAGMENTS", "").split()]
         self.config, self.where = {}, {}
@@ -701,13 +708,23 @@ def site_entries():
 class Cell:
     """why: the reason in one plain sentence, for people who test. how: what
     the tool read, with its file and field, for people who build. gap: its
-    word in config/feature-gaps, None where it has no line"""
+    word in config/feature-gaps, None where it has no line. base and note: a
+    fact's value and the one word after it (whose driver it is), apart, for
+    the site, which says the value as it is and the word in each language"""
     def __init__(self, state, text=None, why=None, gap=None, links=(), how=None):
         self.state, self.text, self.why, self.gap, self.links, self.how = state, text or state, why, gap, links, how
+        self.base, self.note = None, None
 
 
 def yes(text=None):
     return Cell(YES, text)
+
+
+def fact(base, note=None):
+    """Yes with a value, and the one word that says whose it is"""
+    cell = yes(f"{base}, {note}" if note else base)
+    cell.base, cell.note = base, note
+    return cell
 
 
 def partly(text, how, why=None):
@@ -1253,6 +1270,202 @@ def ends(*tails):
 # line's parts ("part:"). `needs` is [(said, has, why)]: a handheld whose
 # profile says `said` (None: every handheld) and whose image fails `has`
 # contradicts itself.
+# ---- hardware and drivers ---------------------------------------------------
+
+# A flavor's SOC, as its handheld's page names the chip
+CHIPS = {"rk3326": "Rockchip RK3326", "a133": "Allwinner A133", "a523": "Allwinner A523",
+         "h616": "Allwinner H700"}
+# The GPU's driver, by the package of plastron that an image carries: what it
+# is called, whose it is (open, or the chip maker's own, which comes as
+# programs with no source), and the GPU where the package is for one alone
+GPU_DRIVERS = [
+    ("MESA3D_PX2", "mesa3d-px2", "Mesa {driver}", "open", None),
+    ("PVR_GE8300", "pvr-ge8300", "PowerVR", "the maker's", "PowerVR GE8300"),
+    ("MALI_G57", "mali-g57", "Mali", "the maker's", "Mali-G57"),
+]
+FACT_AT = re.compile(r"board/\d+$|log \d{4}-\d\d-\d\d, (ZyperOS|Linux) [\w.-]+$|read \d{4}-\d\d-\d\d, (ZyperOS|Linux) [\w.-]+$|"
+                     r"docs/devices/\w+\.md$")
+FACT_KINDS = {"memory": r"\d+", "memory.clone": r"\d+", "gpu": r"[\w -]+", "gles": r"\d\.\d"}
+# A fact that a handheld has a line for each time it was seen
+FACT_MANY = {"memory.clone"}
+_measured = []
+
+
+def measured():
+    """({(handheld, fact): (value, where its log is)}, what is wrong with
+    config/handheld-facts): what a unit said of itself in a log pack"""
+    if not _measured:
+        out, bad = {}, []
+        ids = [hid for hid, _ in handhelds.rows()]
+        for n, line in enumerate(MEASURED.read_text().splitlines() if MEASURED.exists() else [], 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts, where = [x.strip() for x in line.split("|")], f"{rel(MEASURED)}:{n}"
+            if len(parts) != 4 or parts[0] not in ids or parts[1] not in FACT_KINDS:
+                bad.append(f"{where} is no `handheld | {', '.join(FACT_KINDS)} | value | where its log is`, with a "
+                           "handheld of config/handhelds")
+            elif not re.fullmatch(FACT_KINDS[parts[1]], parts[2]):
+                bad.append(f"{where}: {parts[2]} is no value of {parts[1]}")
+            elif not FACT_AT.match(parts[3]):
+                bad.append(f"{where}: its log is a Board item's, as `board/243`, or `log 2026-12-14, ZyperOS 1.1.2`: "
+                           "the pack's day and version, never who sent it; `read` in place of `log` for a handheld "
+                           "asked itself, or the page of docs/devices that says it")
+            elif parts[1] in FACT_MANY:
+                out.setdefault((parts[0], parts[1]), []).append((parts[2], parts[3]))
+            elif (parts[0], parts[1]) in out:
+                bad.append(f"{where} says {parts[0]}'s {parts[1]} again")
+            else:
+                out[(parts[0], parts[1])] = (parts[2], parts[3])
+        _measured.append((out, bad))
+    return _measured[0]
+
+
+def log_of(at):
+    return (f"Board item {at[6:]}" if at.startswith("board/") else f"`{at}`" if at.startswith("docs/") else
+            f"read from one on {at[5:]}" if at.startswith("read ") else f"a log pack of {at[4:]}")
+
+
+def unit_said(h, fact, own=False):
+    """(value, how the table knows) of a fact a unit said: its own log's, or,
+    for what the image decides, the log of the handheld whose image it runs"""
+    facts = measured()[0]
+    if (h.id, fact) in facts:
+        value, at = facts[(h.id, fact)]
+        return value, f"{'from our own page of it, not read from a unit' if at.startswith('docs/') else 'a unit said it'} ({log_of(at)})"
+    if not own and h.carried and (h.image_id, fact) in facts:
+        value, at = facts[(h.image_id, fact)]
+        other = h.profiles.get(h.image_id)
+        return value, (f"its image is the {other.short if other else h.image_id}'s, and a unit of that one said it "
+                       f"({log_of(at)}); no log of its own yet")
+    return None, None
+
+
+def unsaid(what):
+    """No in the table's own terms, which config/feature-gaps' `unread` turns into Not known yet"""
+    return no(f"no line of `{rel(MEASURED)}` says {what}: no log pack of one was read for it")
+
+
+def package_version(package):
+    """A plastron package's version, from its .mk; None where the tree read has no such package"""
+    path = BR / "package" / package / f"{package}.mk"
+    m = re.search(r"^%s_VERSION = (\S+)" % package.upper().replace("-", "_"), path.read_text(), re.M) if path.exists() else None
+    return m.group(1) if m else None
+
+
+def gpu_package(h):
+    return next((d for d in GPU_DRIVERS if h.img.on("BR2_PACKAGE_" + d[0])), None)
+
+
+def mesa_option(name, image=None):
+    """What plastron's Mesa is built with for -D<name>=, "" for none of it. A
+    part the .mk gives only where an option of the package is on, as
+    `$(if $(BR2_PACKAGE_X),part)`, counts for an image that has that option"""
+    path = BR / "package" / "mesa3d-px2" / "mesa3d-px2.mk"
+    m = re.search(r"-D%s=(.*?)[ \t]*\\?$" % re.escape(name), path.read_text(), re.M) if path.exists() else None
+    if not m:
+        return ""
+    value = re.sub(r"\$\(if \$\((\w+)\),((?:\$\(comma\)|[\w-])*)\)",
+                   lambda x: x.group(2).replace("$(comma)", ",") if image and image.on(x.group(1)) else "", m.group(1))
+    if "$" in value:
+        raise SystemExit(f"feature-matrix: {rel(path)}'s -D{name}= has make words that mesa_option does not read: {m.group(1)}")
+    return value
+
+
+# Mesa's Vulkan drivers, as people call them
+VULKAN_NAMES = {"panfrost": "PanVK"}
+
+
+def chip(h):
+    soc = h.img.facts.get("SOC", "")
+    if not soc:
+        return no(f"its image's flavor (`plastron/buildroot/board/{h.img.board}`) names no SOC")
+    return yes(CHIPS.get(soc, soc.upper()))
+
+
+def memory(h):
+    value, how = unit_said(h, "memory", own=True)
+    if not value:
+        return unsaid("how much memory its kernel sees")
+    cell = yes(f"{round(int(value) / 1024)} GB")
+    others = measured()[0].get((h.id, "memory.clone"), [])
+    cell.how = f"{'it has' if 'docs/' in how else 'its kernel saw'} {value} MB: {how}" + (
+        "; clone boards that wear its profile can have another amount: " +
+        " and ".join(f"{mb} MB ({log_of(at)})" for mb, at in others) + " were seen" if others else "")
+    return cell
+
+
+def kernel(h):
+    own = h.img.config.get("BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE")
+    version = own or h.img.config.get("BR2_DEFAULT_KERNEL_VERSION")
+    if not version:
+        return no("its image's config names no kernel version")
+    # A maker's kernel is known by its headers' version, whose last number can be another than the kernel's own
+    cell = fact(f"Linux {version}") if own else fact(f"Linux {'.'.join(version.split('.')[:2])}", "the maker's")
+    cell.how = ("plastron builds it from that version's source (`BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE`)" if own else
+                f"its chip maker's kernel, as the comment over `BR2_DEFAULT_KERNEL_VERSION` says; its headers are {version}'s")
+    return cell
+
+
+def gpu(h):
+    driver = gpu_package(h)
+    value, how = unit_said(h, "gpu")
+    if value:
+        cell = yes(value)
+        cell.how = how
+        return cell
+    if driver and driver[4]:
+        cell = yes(driver[4])
+        cell.how = f"its image's driver is for that one alone (`package/{driver[1]}`); no log of a unit yet"
+        return cell
+    return unsaid("which GPU its driver finds")
+
+
+def gpu_driver(h):
+    driver = gpu_package(h)
+    if not driver:
+        return no("its image carries no GPU driver that the table knows (`GPU_DRIVERS` in tools/feature-matrix.py)")
+    version = package_version(driver[1]) or ""
+    # Imagination's and Arm's versions end in a build's number
+    short = re.match(r"\d+\.\d+|r\d+p\d+", version).group(0) if driver[3] != "open" and re.match(r"\d+\.\d+|r\d+p\d+", version) else version
+    name = driver[2].format(driver=mesa_option("gallium-drivers", h.img).split(",")[0].capitalize())
+    cell = fact(f"{name} {short}".replace("  ", " ").strip(), driver[3])
+    cell.how = f"`BR2_PACKAGE_{driver[0]}` in its image, version {version or 'not said'} in `package/{driver[1]}/{driver[1]}.mk`"
+    return cell
+
+
+def gles(h):
+    value, how = unit_said(h, "gles")
+    if not value:
+        return unsaid("which OpenGL ES its driver gives")
+    cell = yes(value)
+    cell.how = how
+    return cell
+
+
+def driver_gl(h):
+    driver = gpu_package(h)
+    if driver and driver[3] == "open":
+        if mesa_option("opengl", h.img) == "true" and mesa_option("gallium-drivers", h.img):
+            return yes()
+        return no("plastron's Mesa is built without desktop OpenGL (`-Dopengl` in `package/mesa3d-px2/mesa3d-px2.mk`)")
+    return no(f"its driver is {'`package/' + driver[1] + '`' if driver else 'none the table knows'}, which brings "
+              "OpenGL ES alone")
+
+
+def vulkan(h):
+    driver = gpu_package(h)
+    if driver and driver[3] == "open":
+        got = mesa_option("vulkan-drivers", h.img).split(",")[0]
+        if got:
+            cell = fact(VULKAN_NAMES.get(got, got.capitalize()), "Mesa's")
+            cell.how = "`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`, as its image's options give it"
+            return cell
+        return no("plastron's Mesa is built with no Vulkan driver for its image (`-Dvulkan-drivers=` in "
+                  "`package/mesa3d-px2/mesa3d-px2.mk`)")
+    return no(f"its driver's package (`package/{driver[1]}`) installs no Vulkan library and no loader file"
+              if driver else "its image carries no GPU driver that the table knows")
+
+
 def row(group, name, rule, decide, reads=(), add="", check="", guide=None, needs=None, since=None):
     """since: the first release that has the feature, for one that no release has yet"""
     return {"since": since, "group": group, "name": name, "rule": rule, "decide": decide, "reads": set(reads),
@@ -1619,6 +1832,38 @@ ROWS = [
         usb_5v, ["usb_5v"],
         add="the profile's `usb_5v`, its tree's `regulator-name`", check="`make check-devtools`"),
 
+    row("Hardware and drivers", "Chip",
+        "The chip its image is built for: the `SOC` of its flavor (`plastron/buildroot/board/<board>/*.flavor`)",
+        chip, add="`SOC` in its image's flavor"),
+    row("Hardware and drivers", "Memory",
+        "What a unit's kernel saw, to the gigabyte: its `memory` line in `config/handheld-facts`, from a log pack. "
+        "No file of the tree says it, and boards that wear one profile can differ",
+        memory, add="a log pack from a unit (Download logs), and its line in `config/handheld-facts`"),
+    row("Hardware and drivers", "Kernel",
+        "The Linux its image runs: `BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE` where plastron builds it from "
+        "that version's source; else its chip maker's kernel, by the first two numbers of its headers' version, "
+        "`BR2_DEFAULT_KERNEL_VERSION`",
+        kernel, add="its kernel's version in its defconfig"),
+    row("Hardware and drivers", "GPU",
+        "The GPU as its driver names it on a unit: its `gpu` line in `config/handheld-facts`, from a log pack; "
+        "without one, the GPU that its image's driver is for alone",
+        gpu, add="a log pack from a unit, and its line in `config/handheld-facts`"),
+    row("Hardware and drivers", "GPU driver",
+        "The driver its image carries, its version and whose it is: Mesa (`package/mesa3d-px2`, open source) or "
+        "the chip maker's own (`package/pvr-ge8300`, `package/mali-g57`), each with the version in its `.mk`",
+        gpu_driver, ["pkg:MESA3D_PX2", "pkg:PVR_GE8300", "pkg:MALI_G57"],
+        add="a GPU driver's package in its defconfig, and its line in `GPU_DRIVERS` (tools/feature-matrix.py)"),
+    row("Hardware and drivers", "OpenGL ES",
+        "The OpenGL ES version its driver gives on a unit: its `gles` line in `config/handheld-facts`, from a log pack",
+        gles, add="a log pack from a unit, and its line in `config/handheld-facts`"),
+    row("Hardware and drivers", "Desktop OpenGL in the driver",
+        "Yes where its driver is Mesa built with desktop OpenGL (`-Dopengl=true` in `package/mesa3d-px2/mesa3d-px2.mk`). "
+        "What a port gets of it is the row Desktop OpenGL for ports",
+        driver_gl, add="a Mesa driver for its GPU"),
+    row("Hardware and drivers", "Vulkan",
+        "The Vulkan driver its image carries: one of Mesa's (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`), "
+        "or a maker's driver that installs its library and its loader file",
+        vulkan, add="a Vulkan driver for its GPU in its image, with the loader and its file"),
     row(MATERIAL, "Its 3D model",
         "Yes where `design/handhelds/models/` has its own `.glb` and the script that makes it (the `model` part "
         "of a complete port)",
@@ -1734,10 +1979,7 @@ PLUMBING = {
     "libpulse": "libraries PortMaster's ports load",
     "libudev-zero": "a library PortMaster's ports load",
     "libxml2-compat": "a library PortMaster's ports load",
-    "mali-g57": "the Smart Pro S's GPU libraries",
-    "mesa3d-px2": "the Rockchip images' GPU driver",
     "powerkey": "the power key",
-    "pvr-ge8300": "the A133 images' GPU libraries",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
@@ -1836,6 +2078,7 @@ def gap_lines():
     out, bad = {}, []
     ids = {hid for hid, _ in handhelds.rows()} | {"*"}
     names = {r["name"] for r in ROWS if r["group"] not in OWN_WORDS}
+    facts = {r["name"] for r in ROWS if r["group"] in UNIT_FACTS}
     for n, line in enumerate(GAPS.read_text().splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
@@ -1846,6 +2089,10 @@ def gap_lines():
         if len(parts) not in (3, 4, 5) or parts[0] not in ids or parts[1] not in names or parts[2] not in GAP_STATES:
             bad.append(f"{where} is no `handheld | row | {GAP_WORDS} | words`, with a handheld of "
                        "config/handhelds (or *) and a row of the table")
+            continue
+        if parts[2] == "unread" and parts[1] not in facts:
+            bad.append(f"{where}: unread is for a fact of the hardware that no log pack was read for (the rows of "
+                       f"{', '.join(sorted(UNIT_FACTS))}); a feature that waits for a try on a real one is waiting or untried")
             continue
         words, _, details = (parts[3] if len(parts) > 3 else "").partition(" // ")
         links = parts[4].split() if len(parts) > 4 else []
@@ -2036,7 +2283,8 @@ def matrix(hs):
         "`tools/feature-matrix.py` from the files that say it: the handheld's profile "
         "(`src/device/<id>_profile.c`), its image's build (`src/device/<image>_build.c`) and Buildroot "
         "config (its flavor's defconfig and fragments), `config/devices`, the installers' data, its page "
-        "and the site. `config/feature-gaps` says by hand what none of them does: why a cell is no Yes, "
+        "and the site. `config/handheld-facts` holds what a real unit said of itself in a log pack, each with "
+        "where that log is. `config/feature-gaps` says by hand what none of them does: why a cell is no Yes, "
         "in plain words, whether that is the hardware or work not done yet, and what waits for a try on a real one. `make check-feature-matrix` fails while this "
         "file is not what those files say, while a cell that is no Yes has no reason, while a profile field, a build helper or a plastron package has no row, and while a handheld's profile "
         "says it has what its image lacks the part for. A new handheld gets its column by itself; a new "
@@ -2046,6 +2294,8 @@ def matrix(hs):
         "- **Yes**, or how it has it: it is there.",
         "- **Partly**, or how much: it has some of it.",
         f"- **{UNTRIED}**: it is built, and waits for somebody to try or measure it on a real one.",
+        f"- **{UNREAD}**: a fact of the hardware that only a real unit can say, and no log pack of one was read "
+        "for it yet. The handheld runs ZyperOS all the same.",
         f"- **{UNBUILT}**: the handheld could have it, and ZyperOS does not do it there yet.",
         f"- **{HARDWARE}**: the handheld lacks the part it needs.",
         f"- **{CHOICE}**: it is left out on purpose, on every handheld.",
@@ -2306,7 +2556,19 @@ SITE = {
     "System Update": ("System Update", False),
     "GPIO page": None,
     "The USB port's 5 V": None,
+    "Chip": ("Chip", True),
+    "Memory": ("Memory", True),
+    "Kernel": ("Linux kernel", True),
+    "GPU": ("Graphics chip", True),
+    "GPU driver": ("Graphics driver", True),
+    "OpenGL ES": ("OpenGL ES", True),
+    "Desktop OpenGL in the driver": ("Desktop OpenGL", False),
+    "Vulkan": ("Vulkan", True),
 }
+# Why a row matters, small under its name on the site, where its name alone does not say it
+SITE_NOTES = {"Desktop OpenGL in the driver": "Some ports need it"}
+# A group's name on the site, where it is another than the table's
+SITE_GROUPS = {"Hardware and drivers": "Under the hood"}
 
 
 def latest():
@@ -2324,7 +2586,9 @@ def site_states(hs, version):
     is in the release's own code, and nobody has said it works on a real one),
     not (Not yet) or cant (this hardware can't), a cell; and why, for each
     untried: config/feature-gaps' details, the file or driver that makes it
-    possible. Yes takes the release's own code and
+    possible. In the rows of facts (`facts`) also unread, for a fact no log
+    pack was read for, and a value comes as it is, with the word that says whose
+    it is after it. Yes takes the release's own code and
     nobody left to try it: config/feature-gaps says who, from this tree, as a
     tester's word on the release counts from the day it comes. A row that no
     handheld of the release has is left out"""
@@ -2336,7 +2600,7 @@ def site_states(hs, version):
         shown = SITE.get(r["name"]) if r["group"] not in OWN_WORDS else None
         if not shown or not reads_of(r, there):
             continue
-        first, cells, why = {h.id: r["decide"](h) for h in every}, {}, {}
+        first, cells, why, facts = {h.id: r["decide"](h) for h in every}, {}, {}, r["group"] in UNIT_FACTS
         for h in hs:
             cell = first[h.id]
             own, line = lines.get((h.id, r["name"])), lines.get((h.id, r["name"]))
@@ -2346,16 +2610,20 @@ def site_states(hs, version):
                              if k in lines and lines[k][0] != "untried"), None)
             word = line[0] if line else None
             if cell.state == NO:
-                cells[h.id] = ["cant" if word == "none" else "not"]
+                cells[h.id] = ["unread"] if facts and word == "unread" else ["cant" if word == "none" else "not"]
             elif own and word == "untried" and not own[2].startswith(f"broken in {version}:"):
                 cells[h.id] = ["untried"]
                 why[h.id] = own[2].replace("`", "")
             elif own and word not in ("part",):
                 cells[h.id] = ["not"]
+            elif facts and shown[1] and cell.text != YES:
+                cells[h.id] = ["works", cell.base or cell.text] + ([cell.note] if cell.note else [])
             else:
                 cells[h.id] = ["works"] + ([cell.text] if shown[1] and cell.text != YES else [])
         if any(c[0] == "works" for c in cells.values()):
-            rows.append({"id": row_id(r["name"]), "group": r["group"], "name": shown[0], "cells": cells,
+            rows.append({"id": row_id(r["name"]), "group": SITE_GROUPS.get(r["group"], r["group"]), "name": shown[0],
+                         **({"note": SITE_NOTES[r["name"]]} if r["name"] in SITE_NOTES else {}),
+                         **({"facts": True} if facts else {}), "cells": cells,
                          **({"untried": why} if why else {})})
     inst = json.loads(INSTALLER_DATA.read_text())
     out = {"about": "What each handheld does in the release that is out, for zyperos.com. make site-features writes it "
@@ -2461,7 +2729,7 @@ def check(hs, images):
                   "(fields_of, field_macros in tools/feature-matrix.py): a reason would be missed"
                   for f in h.unread()]
     text, wrong = matrix(hs)
-    fails += wrong + proof(hs)
+    fails += wrong + proof(hs) + measured()[1]
     if not OUT.exists() or OUT.read_text() != text:
         fails.append(f"{rel(OUT)} is not what tools/feature-matrix.py writes now: run make feature-matrix "
                      "and commit it")

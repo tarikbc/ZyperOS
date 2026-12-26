@@ -1078,6 +1078,14 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **System Update.** Add `DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`. Check: `make check-sysupdate`, `make check-update`. Say it in [the guide](guide.md#system-update).
 - **GPIO page.** Add `src/device/<id>_gpio.h`, read from its device tree line by line; the profile's `gpio` and `n_gpio`. Check: `make check-devtools`, `make check-devtools-shots`.
 - **The USB port's 5 V.** Add the profile's `usb_5v`, its tree's `regulator-name`. Check: `make check-devtools`.
+- **Chip.** Add `SOC` in its image's flavor.
+- **Memory.** Add a log pack from a unit (Download logs), and its line in `config/handheld-facts`.
+- **Kernel.** Add its kernel's version in its defconfig.
+- **GPU.** Add a log pack from a unit, and its line in `config/handheld-facts`.
+- **GPU driver.** Add a GPU driver's package in its defconfig, and its line in `GPU_DRIVERS` (tools/feature-matrix.py).
+- **OpenGL ES.** Add a log pack from a unit, and its line in `config/handheld-facts`.
+- **Desktop OpenGL in the driver.** Add a Mesa driver for its GPU.
+- **Vulkan.** Add a Vulkan driver for its GPU in its image, with the loader and its file.
 - **Its 3D model.** Add `design/handhelds/models/<id>.glb` and `tools/build-<id>-model.py` (step 5). Check: `make check-port-complete`.
 - **Its 3D drawing (menu and tutorial).** Add `src/device/<id>_model.c`, its art in `src/tourdevice.c`, its rows in `tools/model-check.c` and `tools/tour-shot-check.py` (step 5). Check: `make check-model`, `make check-tour-shots`, `make check-controls-shots`.
 - **Its poster and thumb.** Add `design/handhelds/models/<id>-poster.webp` and `<id>-thumb.png`, from its model's script. Check: `make check-port-complete`.

@@ -218,5 +218,17 @@
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} は、これらの機種ではまだ正しく動きません。わかっていることは各ページに書いています。",
  "Its post on the Board": "Board の投稿",
  "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} はまだリリースされていません。</strong> {runs}",
- "For ZyperOS {version}": "ZyperOS {version} 向け"
+ "For ZyperOS {version}": "ZyperOS {version} 向け",
+ "Under the hood": "中身",
+ "Chip": "チップ",
+ "Memory": "メモリ",
+ "Linux kernel": "Linux カーネル",
+ "Graphics chip": "グラフィックチップ",
+ "Graphics driver": "グラフィックドライバー",
+ "OpenGL ES": "OpenGL ES",
+ "Desktop OpenGL": "デスクトップ OpenGL",
+ "Some ports need it": "一部の移植ゲームに必要",
+ "Not known yet": "まだ不明",
+ "driver|open": "オープンソース",
+ "driver|the maker's": "メーカー製"
 }
