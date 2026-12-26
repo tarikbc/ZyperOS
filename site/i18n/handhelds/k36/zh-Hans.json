@@ -38,7 +38,7 @@
  "[yes] 2353 mAh, as its stock tree says": "[yes] 2353 mAh，和它的原厂设备树一致",
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "和所有克隆机一样，顶栏不显示耳机图标，内存运行在 333 MHz，比原厂系统的频率低。",
  "Install ZyperOS on the K36": "在 K36 上安装 ZyperOS",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "在电脑上打开 ZyperOS Installer，插入一张 microSD 卡，选择 R36S，再选择这张卡，然后选择 Erase and install。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "在电脑上打开 ZyperOS Installer，或者在 Android 手机上配合 USB 读卡器打开，插入一张 microSD 卡，选择 R36S，再选择这张卡，然后选择 Erase and install。",
  "At the Board step, open Clone boards and pick K36 · Panel 1.": "在 Board 步骤打开 Clone boards，选择 K36 · Panel 1。",
  "Put the card in the TF1-OS slot and turn the K36 on.": "把卡放进 TF1-OS 卡槽，再打开 K36。",
  "If the screen stays black, write the card again with K36 · Panel 4.": "如果屏幕一直黑着，用 K36 · Panel 4 重新写一遍卡。",
