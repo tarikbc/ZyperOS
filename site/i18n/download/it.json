@@ -45,7 +45,7 @@
  "Download the image": "Scarica l’immagine",
  "Ready to install?": "Pronto per l’installazione?",
  "The first time you open ZyperOS Installer": "La prima volta che apri ZyperOS Installer",
- "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows:</strong> Se Windows dice di aver protetto il PC, seleziona <strong>More info</strong>, poi <strong>Run anyway</strong>. L'installer chiede di essere eseguito come amministratore, cosa necessaria per scrivere una scheda.",
+ "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows:</strong> Se Windows dice di aver protetto il PC, seleziona <strong>Ulteriori informazioni</strong>, poi <strong>Esegui comunque</strong>. L'installer chiede di essere eseguito come amministratore, cosa necessaria per scrivere una scheda.",
  "<strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.": "<strong>macOS:</strong> Estrai il file e apri ZyperOS Installer. macOS chiede una volta se aprirlo.",
  "<strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.": "<strong>Linux:</strong> Installa il pacchetto DEB o RPM. Apri ZyperOS Installer dalle tue app.",
  "<strong>Android:</strong> Open the APK on your phone and allow the install.": "<strong>Android:</strong> Apri l'APK sul telefono e consenti l'installazione.",
