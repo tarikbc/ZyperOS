@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """check-mp4resume's start: MP4 back after a power-off (DESIGN.md 11.67) on
 the real launcher, in desk mode's dummy window as check-desk runs it, so no
-window opens and no sound plays (the host has no daemon: what Now Playing
-shows is the launcher's own, before a daemon would answer). On the README's
+window opens and no sound plays (a stand-in player answers in the daemon's
+place, Player: the row is written over only once the daemon has named the
+file it holds, src/main.c's resume_keep). On the README's
 media card, the row the launcher keeps (mp4.resume) set as a power-off left
 it, then a start:
   - playing, a song: Now Playing opens by itself on that song at its second,
-    paused, and the row says paused now; B goes back to MP4's Library and
+    paused, the player asked for it once, held there (PLAY's paused=1), and
+    the row says paused now; B goes back to MP4's Library and
     B again closes MP4 to the home; the next start opens nothing (it was not
     heard);
   - playing, a book and a video: the same, each on its own Now Playing;
@@ -144,6 +146,39 @@ class Diatom:
         self.srv.close()
 
 
+p8 = module('pico8_mp4_check', ROOT / 'tools/pico8-mp4-check.py')
+
+
+class Player(p8.Daemon):
+    """check-pico8-mp4's stand-in mp4d, playing nothing, which also answers a
+    PLAY to be held as the daemon does (src/mp4d/mp4d.c's C_PLAY): the file
+    open, paused at its second, and named. Its tags are empty, so the names
+    on the screen are the card's own"""
+
+    def __init__(self, path):
+        super().__init__(str(path), '')
+        self.state, self.at, self.len = 'stopped', 0.0, 3600.0
+
+    def command(self, line):
+        f = line.split('\t')
+        if f[0] != 'PLAY' or 'paused=1' not in f:
+            super().command(line)
+            return
+        said = dict(kv.split('=', 1) for kv in f[1:] if '=' in kv)
+        with self.lock:
+            self.got.append(line)
+            self.file, self.at, self.state = said['path'], float(said.get('at', 0)), 'paused'
+            self.send(f'META\ttitle=\tartist=\talbum=\tlen={self.len:.1f}\tchapters=0\tvideo=0x0')
+            self.send(f'STATE\tstate=paused\tpath={self.file}')
+
+    def held(self, track, at):
+        """Asked for `track` alone, once, held at the second `at`, and never
+        told to play on"""
+        asked = [l.split('\t') for l in list(self.got) if l.split('\t')[0] in ('PLAY', 'RESUME')]
+        return (len(asked) == 1 and asked[0][0] == 'PLAY' and asked[0][1].endswith(f'/{track}') and
+                f'at={at:.1f}' in asked[0] and 'paused=1' in asked[0])
+
+
 def game_on(card):
     """The game, on the card from its first start: the library a start reads
     is the one the last start saved"""
@@ -202,9 +237,9 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
         longer than a frame);
       - `settle()`, when given, saying so;
     then its picture, and quit. A wait that runs out is a failure of its own,
-    with the walk's lines, since the runner's files go with it. `game`: a
-    Diatom of the check's own answers on the resident's socket, kept in
-    `start.diatom`."""
+    with the walk's lines, since the runner's files go with it. The start's
+    stand-in player is kept in `start.player`. `game`: a Diatom of the
+    check's own answers on the resident's socket, kept in `start.diatom`."""
     sock = Path(tempfile.gettempdir()) / f'zyperos-mp4resume-{os.getpid()}-{name}.sock'
     flags = tmp / f'{name}-flags'
     flags.mkdir(exist_ok=True)
@@ -218,6 +253,9 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
     # No resident on the socket a start looks at, unless this one has one
     env.update(ZYPEROS_DIATOM_SOCKET=str(dsock), ZYPEROS_DIATOM_PIDFILE=str(tmp / f'{name}-diatom.pid'))
     start.diatom = Diatom(dsock) if game else None
+    msock = Path(tempfile.gettempdir()) / f'zyperos-mp4resume-{os.getpid()}-m.sock'
+    env.update(ZYPEROS_MP4_SOCKET=str(msock), ZYPEROS_EQ_FILE=str(tmp / f'{name}-eq'))
+    start.player = Player(msock)
     logp = tmp / f'{name}.log'
 
     def log():
@@ -256,6 +294,7 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
                 p.wait()
             if sock.exists():
                 sock.unlink()
+            start.player.close()
             if start.diatom:
                 start.diatom.close()
             if dsock.exists():
@@ -313,18 +352,21 @@ def main():
               'Now Playing opens by itself on it, Paused; B goes back to the Library and B again leaves')
         check(row(card) == f'paused\talbum\t83.4\t{SONG}',
               f'the row says paused now, at the same second ({row(card)!r})')
+        check(start.player.held(SONG, 83.4), f'the player asked for it once, held there ({start.player.got})')
         log = start(desk, tmp, card, 'song-again', HOME)
-        check('mp4: resumed' not in log, 'the next start opens nothing: it was not heard')
+        check('mp4: resumed' not in log and not start.player.plays(), 'the next start opens nothing: it was not heard')
 
         print('a book and a video:')
         row(card, f'playing\talbum\t600.0\t{BOOK}', True)
         log = start(desk, tmp, card, 'book', NOW, settle=says(f'paused\talbum\t600.0\t{BOOK}'))
         check(f'mp4: resumed {BOOK} at 600.0, paused' in log and seen(log, NOW) and
-              row(card) == f'paused\talbum\t600.0\t{BOOK}', 'a book back on its Now Playing at 10:00, paused')
+              row(card) == f'paused\talbum\t600.0\t{BOOK}' and start.player.held(BOOK, 600.0),
+              'a book back on its Now Playing at 10:00, paused')
         row(card, f'playing\talbum\t42.0\t{VIDEO}', True)
         log = start(desk, tmp, card, 'video', NOW, settle=says(f'paused\talbum\t42.0\t{VIDEO}'))
         check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and drawn(log, 'Sintel') and
-              row(card) == f'paused\talbum\t42.0\t{VIDEO}', 'a video back on its player at 0:42, paused')
+              row(card) == f'paused\talbum\t42.0\t{VIDEO}' and start.player.held(VIDEO, 42.0),
+              'a video back on its player at 0:42, paused')
         print('Shuffle All\'s song:')
         row(card, f'playing\tall\t20.0\t{SONG}', True)
         log = start(desk, tmp, card, 'all', NOW, settle=says(f'paused\tall\t20.0\t{SONG}'))
@@ -385,7 +427,7 @@ def main():
         check(len(ran) == 1 and 'paused=1' in ran[0].split('\t') and 'PAUSE' in sent and with_game and
               sent.index('PAUSE') > max(with_game),
               'told with RUN that it starts paused (paused=1), its PAUSE after the lines sent with the game')
-        check(f'mp4: resumed {VIDEO} at 42.0, paused' in log,
+        check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and start.player.held(VIDEO, 42.0),
               'MP4 holds the video under it, paused at its second')
         # Before the game's menu, which is up: Now Playing's Paused never
         # drawn. (Its name is drawn once the game is over, on the shelf it

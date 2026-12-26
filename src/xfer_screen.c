@@ -34,6 +34,7 @@
 #include "rafetch.h"
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
+#include "pathmove.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
 #include "signin_screen.h"
@@ -798,49 +799,6 @@ void mp4_before_delete(const char *abs)
 	}
 }
 
-/* Rows of the settings keyed "<kind><folder>" or "<kind><folder>/...", which
- * a folder renamed with everything in it takes along. Gathered first and
- * changed after, so the rows are not rewritten under the read. */
-typedef struct key_move { struct key_move *next; char *key, *val; } key_move;
-typedef struct { size_t n; key_move *list; } key_moves;
-
-static bool key_under(const char *key, const char *value, void *ctx)
-{
-	key_moves *m = ctx;
-	key_move *k;
-
-	/* "Album" and "Album/CD1", not "Album 2" */
-	if (key[m->n] && key[m->n] != '/') return true;
-	if (!(k = calloc(1, sizeof *k))) return false;
-	k->key = strdup(key);
-	k->val = strdup(value);
-	k->next = m->list;
-	m->list = k;
-	return true;
-}
-
-static void keys_follow(db *d, const char *kind, const char *frel, const char *trel)
-{
-	char prefix[LIB_PATH + 16], nkey[LIB_PATH * 2 + 32];
-	key_moves m = { 0, NULL };
-	key_move *k;
-
-	if (snprintf(prefix, sizeof prefix, "%s%s", kind, frel) >= (int)sizeof prefix) return;
-	m.n = strlen(prefix);
-	db_each_prefix(d, prefix, key_under, &m);
-	while ((k = m.list)) {
-		m.list = k->next;
-		if (k->key && k->val &&
-		    snprintf(nkey, sizeof nkey, "%s%s%s", kind, trel, k->key + m.n) < (int)sizeof nkey) {
-			db_del(d, k->key);
-			db_set_str(d, nkey, k->val);
-		}
-		free(k->key);
-		free(k->val);
-		free(k);
-	}
-}
-
 /* A book's place names its file ("<seconds>\t<file>"): when that file was
  * renamed, the place follows. With `to` NULL the file's new name is the one
  * Tidy names would have given it, if that is there now. */
@@ -862,6 +820,37 @@ static void book_file_follows(const char *folder, const char *from, const char *
 	db_set_str(db_dev(), key, val);
 }
 
+/* The pairs of one rename on the page, for "this path is now that path"
+ * (src/pathmove.h): the folder, and each file in it whose name changed */
+typedef struct { pm_pair *p; int n, cap; } tidy_go;
+
+static void tidy_pair(tidy_go *g, const char *from, const char *to)
+{
+	char *f, *t;
+
+	if (g->n == g->cap) {
+		const int cap = g->cap ? g->cap * 2 : 16;
+		pm_pair *more = realloc(g->p, (size_t)cap * sizeof *more);
+
+		if (!more) return;
+		g->p = more;
+		g->cap = cap;
+	}
+	if (!(f = strdup(from)) || !(t = strdup(to))) { free(f); return; }
+	g->p[g->n++] = (pm_pair){ f, t };
+}
+
+/* The go said, in pieces of PM_MAX, and let go of */
+static void tidy_say(tidy_go *g)
+{
+	int i;
+
+	for (i = 0; i < g->n; i += PM_MAX) pm_moved(g->p + i, g->n - i < PM_MAX ? g->n - i : PM_MAX);
+	for (i = 0; i < g->n; i++) { free((char *)g->p[i].from); free((char *)g->p[i].to); }
+	free(g->p);
+	*g = (tidy_go){ 0 };
+}
+
 /* The transfer page renamed a music or audiobook folder or file, by hand or
  * with Tidy names, which may also have renamed the files in the folder: what
  * is kept under the old names follows. An album's cover, from the .media
@@ -871,6 +860,7 @@ static void book_file_follows(const char *folder, const char *from, const char *
  * find the album's cover meanwhile. */
 static void mp4_after_rename(const char *from, const char *to, bool tidied)
 {
+	tidy_go go = { 0 };
 	size_t card = strlen(P_CARD), fl;
 	const char *frel, *trel, *fbase = strrchr(from, '/'), *tbase = strrchr(to, '/');
 	static const char *const EXT[] = { "jpg", "png" };
@@ -892,6 +882,8 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		/* A rename names a sibling, so the folder is the same on both */
 		snprintf(cfrom, sizeof cfrom, "%.*s", (int)(fbase - frel), frel);
 		book_file_follows(cfrom, fbase + 1, tbase + 1);
+		/* And every list that names the song (src/pathmove.h) */
+		pm_moved(&(pm_pair){ from, to }, 1);
 		fprintf(stderr, "mp4: %s is now %s\n", frel, trel);
 		return;
 	}
@@ -907,22 +899,43 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 		file = t->path + fl + 1;
 		if (tidied && !strchr(file, '/') && ml_tidy_file(file, tidy, sizeof tidy)) {
 			snprintf(there, sizeof there, "%s/%s/%s", P_CARD, trel, tidy);
-			if (access(there, F_OK) == 0) file = tidy;
+			/* The file has another name too: its tidy name is there, and
+			 * its old one is gone. With the old one still there Tidy names
+			 * passed it over, the tidy name being another song's, and that
+			 * song's lists are not this one's. */
+			char old[LIB_PATH * 2 + 300];
+
+			snprintf(old, sizeof old, "%s/%s/%s", P_CARD, trel, file);
+			if (access(there, F_OK) == 0 && strcmp(file, tidy) && access(old, F_OK) != 0) {
+				char was[LIB_PATH * 2 + 300];
+
+				if (snprintf(was, sizeof was, "%s/%s", from, file) < (int)sizeof was) tidy_pair(&go, was, there);
+				file = tidy;
+			}
 		}
 		if (snprintf(np, sizeof np, "%s/%s", trel, file) < (int)sizeof np)
 			snprintf(t->path, sizeof t->path, "%s", np);
 	}
+	/* Every list that names a song of the folder, a book's speed, a video's
+	 * place: all that keeps a path of it follows (src/pathmove.h). One go:
+	 * each file that Tidy names renamed too, from its old name in the old
+	 * folder to where it is, and then the folder for all the rest - the
+	 * first pair that holds a path is the one that moves it. */
+	if (strcmp(frel, trel)) tidy_pair(&go, from, to);
+	tidy_say(&go);
 	if (strcmp(frel, trel)) {
 		for (k = 0; k < 2; k++) {
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
 			         fbase + 1, EXT[k]);
 			if (access(cfrom, F_OK) != 0) continue;
-			snprintf(cto, sizeof cto, "%.*s/.media/%s.%s", (int)(fbase - from), from,
+			/* Beside the folder where it is now: a move to another artist
+			 * left the cover with the old one */
+			snprintf(cto, sizeof cto, "%.*s/.media", (int)(tbase - to), to);
+			mkdir(cto, 0755);
+			snprintf(cto, sizeof cto, "%.*s/.media/%s.%s", (int)(tbase - to), to,
 			         tbase + 1, EXT[k]);
 			rename(cfrom, cto);
 		}
-		keys_follow(db_lib(), "mp4art.", frel, trel);
-		keys_follow(db_dev(), "book.", frel, trel);
 	}
 	if (tidied) book_file_follows(trel, NULL, NULL);
 	if (strcmp(frel, trel)) fprintf(stderr, "mp4: %s is now %s\n", frel, trel);

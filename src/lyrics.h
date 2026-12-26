@@ -3,6 +3,7 @@
 #define ZYPEROS_LYRICS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 /* A song's words, as MP4's Lyrics page shows them (DESIGN.md 11.92).
  *
@@ -31,6 +32,13 @@ typedef struct {
 
 /* Read `text` (it is copied). False when it holds no words at all. */
 bool lyr_parse(const char *text, lyr_text *out);
+/* A lyrics file's bytes as text for lyr_parse, the caller's to free. UTF-8
+ * as it is. UTF-16 by its byte order mark, which is how Windows' Notepad
+ * saves "Unicode": read as UTF-8 it ended at its first zero byte, one line
+ * of two wrong letters, and that line hid the words in the song's tags.
+ * NULL for bytes that are no text (a zero byte and no mark), and with no
+ * memory. */
+char *lyr_text_of(const char *bytes, size_t len);
 void lyr_free(lyr_text *l);
 
 /* The line sung at `ms` of a timed text: the last whose time has come; -1

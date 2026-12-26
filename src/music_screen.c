@@ -571,17 +571,43 @@ static int song_at(const ms_lib *m, const char *path);
 
 static mp_plays g_plays;
 static bool     g_plays_ok;
+static struct stat g_plays_file;      /* the record's file as this copy was read or written; no file: all 0 */
+
+static void plays_file(char *out, size_t n)
+{
+	snprintf(out, n, "%s/Music/" MP_FILE, g_mp4_root);
+}
+
+/* The record's file as it is on the card now */
+static void plays_stat(struct stat *st)
+{
+	char file[LIB_PATH * 2];
+
+	plays_file(file, sizeof file);
+	if (stat(file, st) != 0) memset(st, 0, sizeof *st);
+}
 
 static mp_plays *plays(void)
 {
 	char file[LIB_PATH * 2];
 
 	if (!g_plays_ok) {
-		snprintf(file, sizeof file, "%s/Music/" MP_FILE, g_mp4_root);
+		plays_file(file, sizeof file);
+		mp_free(&g_plays);
+		plays_stat(&g_plays_file);
 		mp_load(file, &g_plays);
 		g_plays_ok = true;
 	}
 	return &g_plays;
+}
+
+/* A folder or a file of the card has another path (src/pathmove.h), and the
+ * card's files say so already: the copies kept here are of the old paths,
+ * and the next favorite or the next song heard would write them back */
+void music_paths_moved(void)
+{
+	g_fav_ok = false;
+	g_plays_ok = false;
 }
 
 void music_heard(void)
@@ -590,21 +616,31 @@ void music_heard(void)
 	const mu_now *mn = mp4c_now();
 	const char *path = mp4c_path();
 	char file[LIB_PATH * 2];
+	struct stat now;
 	int al;
 
-	if (shot_path || mn->state != MU_PLAYING || !path[0] || !strcmp(path, last)) return;
+	/* A song the daemon plays, not one only asked for: a file that would not
+	 * open was counted as played, the queue being on it for a moment */
+	if (shot_path || mn->state != MU_PLAYING || !path[0] || !mp4c_named() || !strcmp(path, last)) return;
 	snprintf(last, sizeof last, "%s", path);
 	al = ml_album_of(&g_mp4, path);
 	if (al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return;
-	/* Read again first: beside PICO-8 another launcher counts too, and each
-	 * writes the whole file */
-	mp_free(&g_plays);
-	g_plays_ok = false;
+	/* Read again first where another process wrote the file since this copy
+	 * was read: beside PICO-8 another launcher counts too, and each writes
+	 * the whole file. Not at every song: the record of a large card is
+	 * megabytes, read on the thread that draws. */
+	plays_stat(&now);
+	if (now.st_ino != g_plays_file.st_ino || now.st_size != g_plays_file.st_size || now.st_mtime != g_plays_file.st_mtime ||
+	    now.st_dev != g_plays_file.st_dev)
+		g_plays_ok = false;
 	if (!mp_bump(plays(), path, (long long)time(NULL))) return;
 	snprintf(file, sizeof file, "%s/Music/.media", g_mp4_root);
 	mkdir(file, 0755);
-	snprintf(file, sizeof file, "%s/Music/" MP_FILE, g_mp4_root);
-	mp_save(file, plays());
+	plays_file(file, sizeof file);
+	/* Not written (the card is full, or the record was not read whole): the
+	 * record is what the file says, read again at the next song */
+	if (mp_save(file, plays())) plays_stat(&g_plays_file);
+	else g_plays_ok = false;
 }
 
 /* ---- the Sleep Timer (src/mp4sleep.h) ----------------------------------------------- */
@@ -616,6 +652,10 @@ void music_sleep_step(void)
 	const mu_now *mn = mp4c_now();
 
 	if (g_sleep.kind == SLP_OFF) return;
+	/* While the player's connection is being found again the state reads
+	 * as not playing: a timer that came due then was used up, and the track
+	 * started anew played on with no timer */
+	if (mp4c_lost()) return;
 	if (!slp_due(&g_sleep, plat_now_ms(), mn->state == MU_PLAYING, mp4c_at_live(), mn->len)) return;
 	fprintf(stderr, "mp4: sleep timer, paused\n");
 	mp4c_toggle();
@@ -624,6 +664,22 @@ void music_sleep_step(void)
 void music_sleep_turn(int d)
 {
 	slp_set(&g_sleep, (slp_kind)(((int)g_sleep.kind + d + SLP_KINDS) % SLP_KINDS), plat_now_ms());
+}
+
+void music_sleep_out(int *kind, long long *left_ms)
+{
+	*kind = (int)g_sleep.kind;
+	*left_ms = slp_left_ms(&g_sleep, plat_now_ms());
+}
+
+void music_sleep_in(int kind, long long left_ms)
+{
+	slp_take(&g_sleep, (slp_kind)kind, plat_now_ms(), left_ms);
+}
+
+bool music_sleep_on(void)
+{
+	return g_sleep.kind != SLP_OFF;
 }
 
 const char *music_sleep_text(void)
@@ -800,7 +856,8 @@ static bool new_playlist(app *a, char *out)
 		 * empty until then, and freed whether it was read or not */
 		if (pl_name_ok(out)) {
 			pl_list was = { 0 };
-			const bool taken = pl_read(g_mp4_root, out, &was);
+			/* A file of that name the card would not open is a name taken too */
+			const bool taken = pl_read(g_mp4_root, out, &was) || was.part;
 
 			pl_free(&was);
 			if (!taken) break;
@@ -968,7 +1025,7 @@ typedef struct {
 	char  list[PL_NAME];
 } album_ctx;
 
-static void album_facts(album_ctx *c, int year, int n, int ms);
+static void album_facts(album_ctx *c, int year, int n, long long ms);
 
 /* The songs of the playlist `name` that are on the card, into `out` */
 static int list_songs(const char *name, int *out, int max)
@@ -988,7 +1045,10 @@ static int list_songs(const char *name, int *out, int max)
 static void album_set(album_ctx *c, int n)
 {
 	const ms_lib *m = music();
-	int ms = 0, i;
+	/* A list of ten thousand songs plays for more hours than an int has
+	 * milliseconds for */
+	long long ms = 0;
+	int i;
 
 	c->n = n;
 	for (i = 0; m && i < n; i++) {
@@ -1171,7 +1231,7 @@ static bool album_accept(app *a, mpage *p, mp4_exit *how)
 }
 
 /* The words under the cover: "2021 · 9 songs · 36 min" */
-static void album_facts(album_ctx *c, int year, int n, int ms)
+static void album_facts(album_ctx *c, int year, int n, long long ms)
 {
 	char songs[64];
 	size_t k = 0;
@@ -1211,10 +1271,12 @@ mp4_exit music_album_page(app *a, int album)
 	album_facts(&c, m->albums[album].year, m->albums[album].n, m->albums[album].ms);
 	if (c.by[0] && strcmp(c.by, c.name)) snprintf(heading, sizeof heading, "%s / %s", c.by, c.name);
 	else snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_ALBUMS), c.name);
-	/* On the song that plays, when it is one of these */
+	/* On the song that plays, when it is one of these: the song itself, not
+	 * its mark, which a favorite has too (the page opened on its last
+	 * favorite) */
 	s = album_songs(&c, &n);
-	for (i = 0; s && i < n; i++)
-		if (song_mark(m, s[i]) >= 0) at = i;
+	for (i = 0; s && loaded() && i < n; i++)
+		if (!strcmp(mp4c_path(), g_mp4.tracks[m->songs[s[i]].track].path)) { at = i; break; }
 	return songs_page(a, &c, heading, at);
 }
 
@@ -1501,11 +1563,18 @@ static int kept_songs(kept_id k, int *out)
 	}
 	{
 		const mp_plays *p = plays();
-		int top[KEPT_SONGS], got = k == KL_PLAYED ? mp_recent(p, top, KEPT_SONGS) : mp_most(p, top, KEPT_SONGS);
+		int *top = malloc(sizeof *top * (size_t)(p->n ? p->n : 1)), got;
 
-		/* No more than the card's songs, whatever the record says */
-		for (i = 0; i < got && n < m->nsongs; i++)
+		if (!top) return 0;
+		/* The whole record in its order, walked until the page is full. Its
+		 * first fifty alone were taken before, and those that are no songs
+		 * of the card any more (deleted, renamed, filed under their artist)
+		 * took places: the page could be empty with thousands of plays of
+		 * songs the card has. */
+		got = k == KL_PLAYED ? mp_recent(p, top, p->n) : mp_most(p, top, p->n);
+		for (i = 0; i < got && n < KEPT_SONGS && n < m->nsongs; i++)
 			if ((s = song_at(m, p->plays[top[i]].song)) >= 0) out[n++] = s;
+		free(top);
 	}
 	return n;
 }
@@ -1854,10 +1923,13 @@ static struct {
 static void lyrics_read(const char *file)
 {
 	size_t len = 0;
-	char *text = file_read(file, LYR_MAX, &len);
+	char *bytes = file_read(file, LYR_MAX, &len), *text;
 
-	if (!text) return;
-	g_lyr.have = lyr_parse(text, &g_lyr.text);
+	if (!bytes) return;
+	/* A file that is no text has no words: the song's tags are asked next */
+	text = lyr_text_of(bytes, len);
+	free(bytes);
+	g_lyr.have = text && lyr_parse(text, &g_lyr.text);
 	free(text);
 }
 
@@ -2103,42 +2175,82 @@ mp4_exit music_lyrics(app *a)
  * a card of thousands of songs with no lyrics anywhere would otherwise be
  * asked about whole at every run */
 #define LYR_ASK_AGAIN_S (30LL * 24 * 3600)
-#define LYR_ASKED_FILE  ".media/lyrics-asked.tsv"    /* under Music/, as the plays' record (src/mp4plays.h) */
+#define LYR_ASKED_FILE  MP_LYR_ASKED    /* under Music/, as the plays' record (src/mp4plays.h) */
 
-/* The songs to ask about, the caller's to free: every song whose tags carry
- * no words and that was not asked about lately. One that has its .lrc file
- * is passed over by the run when its turn comes (src/lyrrun.h). */
-static lyrrun_job *lyrics_jobs(const mp_plays *asked, int *count)
+static int asked_by_song(const void *a, const void *b)
+{
+	return strcmp((*(const mp_play *const *)a)->song, (*(const mp_play *const *)b)->song);
+}
+
+static int asked_find(const void *song, const void *el)
+{
+	return strcmp(song, (*(const mp_play *const *)el)->song);
+}
+
+bool music_lyrics_file(const char *song, char *out, size_t n)
+{
+	char lrc[LIB_PATH + 8];
+
+	return lyr_file_for(song, lrc, (int)sizeof lrc) && snprintf(out, n, "%s/%s", g_mp4_root, lrc) < (int)n;
+}
+
+bool music_lyrics_job(const char *song, lyrrun_job *j)
 {
 	const ms_lib *m = music();
-	lyrrun_job *jobs;
-	const long long now = (long long)time(NULL);
-	char lrc[LIB_PATH + 8];
-	int n = 0, i, k;
+	const int at = song_at(m, song);
+	const mi_song *g;
+	const ms_song *s;
 
-	*count = 0;
-	if (!m || !(jobs = calloc((size_t)m->nsongs + 1, sizeof *jobs))) return NULL;
+	if (at < 0) return false;
+	s = &m->songs[at];
+	g = mp4idx_song(song);
+	memset(j, 0, sizeof *j);
+	if (!s->artist[0] || !music_lyrics_file(song, j->lrc, sizeof j->lrc)) return false;
+	snprintf(j->song, sizeof j->song, "%s", song);
+	snprintf(j->title, sizeof j->title, "%s", s->title);
+	snprintf(j->artist, sizeof j->artist, "%s", s->artist);
+	snprintf(j->album, sizeof j->album, "%s", g && g->album[0] ? g->album : g_mp4.albums[s->album].name);
+	j->seconds = (s->ms + 500) / 1000;
+	return true;
+}
+
+/* The songs to ask about, into `out`: every song whose tags carry no words
+ * and that was not asked about lately, by its path. One that has its .lrc
+ * file is passed over by the run when its turn comes (src/lyrrun.h), and
+ * each song's job is made then too (music_lyrics_job).
+ *
+ * The songs asked about lately are looked up in a list in their paths'
+ * order. Each song was compared with every one of them before: ten thousand
+ * songs with no words anywhere were a hundred million comparisons, on the
+ * thread that draws. */
+static bool lyrics_songs(const mp_plays *asked, lyrrun_list *out)
+{
+	const ms_lib *m = music();
+	const long long now = (long long)time(NULL);
+	const mp_play **lately;
+	char lrc[LIB_PATH + 8];
+	int nl = 0, i;
+
+	memset(out, 0, sizeof *out);
+	if (!m || !(lately = calloc((size_t)asked->n + 1, sizeof *lately))) return false;
+	for (i = 0; i < asked->n; i++)
+		if (now - asked->plays[i].last < LYR_ASK_AGAIN_S) lately[nl++] = &asked->plays[i];
+	qsort(lately, (size_t)nl, sizeof *lately, asked_by_song);
 	for (i = 0; i < m->nsongs; i++) {
 		const ms_song *s = &m->songs[m->order[i]];
 		const char *path = g_mp4.tracks[s->track].path;
 		const mi_song *g = mp4idx_song(path);
-		lyrrun_job *j = &jobs[n];
-		bool lately = false;
 
 		if ((g && g->lyrics == MI_LYRICS_TAG) || !s->artist[0] || !lyr_file_for(path, lrc, (int)sizeof lrc)) continue;
-		for (k = 0; k < asked->n && !lately; k++)
-			lately = now - asked->plays[k].last < LYR_ASK_AGAIN_S && !strcmp(asked->plays[k].song, path);
-		if (lately) continue;
-		snprintf(j->song, sizeof j->song, "%s", path);
-		snprintf(j->title, sizeof j->title, "%s", s->title);
-		snprintf(j->artist, sizeof j->artist, "%s", s->artist);
-		snprintf(j->album, sizeof j->album, "%s", g && g->album[0] ? g->album : g_mp4.albums[s->album].name);
-		j->seconds = (s->ms + 500) / 1000;
-		snprintf(j->lrc, sizeof j->lrc, "%s/%s", g_mp4_root, lrc);
-		n++;
+		if (bsearch(path, lately, (size_t)nl, sizeof *lately, asked_find)) continue;
+		if (!lyrrun_list_add(out, path)) {
+			lyrrun_list_free(out);
+			free(lately);
+			return false;
+		}
 	}
-	*count = n;
-	return jobs;
+	free(lately);
+	return true;
 }
 
 /* The songs LRCLIB had no words for, kept between runs (LYR_ASKED_FILE):
@@ -2152,7 +2264,7 @@ static void asked_file(char *out, size_t n)
 	snprintf(out, n, "%s/Music/" LYR_ASKED_FILE, g_mp4_root);
 }
 
-lyrrun_job *music_lyrics_jobs(int *count)
+bool music_lyrics_songs(lyrrun_list *out)
 {
 	char file[LIB_PATH * 2];
 
@@ -2162,7 +2274,7 @@ lyrrun_job *music_lyrics_jobs(int *count)
 		g_asked_open = true;
 		g_asked_unsaved = 0;
 	}
-	return lyrics_jobs(&g_asked, count);
+	return lyrics_songs(&g_asked, out);
 }
 
 void music_lyrics_took(const lyrrun_status *st)
@@ -2216,7 +2328,7 @@ static void lyrics_get(app *a)
 {
 	const char *base = getenv("ZYPEROS_LRCLIB_URL");
 	char head[400], fit[200], where[64], counts[160];
-	lyrrun_job *jobs;
+	lyrrun_list songs;
 	lyrrun_status st;
 	menu_row rows[3];
 	bool working, done = false;
@@ -2234,13 +2346,13 @@ static void lyrics_get(app *a)
 	 * beside it; on its covers the lane would start its lyrics under this
 	 * panel, and the two would step one run */
 	if (g_asked_open || musicdl_running()) { uisound_play(DS_SOUND_DENY); return; }
-	if (!(jobs = music_lyrics_jobs(&n))) { music_lyrics_end(false); return; }
+	if (!music_lyrics_songs(&songs)) { music_lyrics_end(false); return; }
+	n = songs.n;
 	/* The one async slot, which another screen's request may still hold
 	 * (album_art_screen gives it up first too) */
 	sync_abandon();
-	working = lyrrun_begin(jobs, n, "/tmp/zyperos-lrclib.json", base && base[0] ? base : LF_BASE,
+	working = lyrrun_begin(&songs, music_lyrics_job, "/tmp/zyperos-lrclib.json", base && base[0] ? base : LF_BASE,
 	                       T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY));
-	free(jobs);
 	memset(&st, 0, sizeof st);
 	fprintf(stderr, "lyrics: %d song%s to ask about\n", n, n == 1 ? "" : "s");
 	plat_input_flush();
@@ -2280,6 +2392,12 @@ static void lyrics_get(app *a)
 		}
 		if (menu_leaving(a)) done = true;
 		levels_keys(&a->in, BOOST_OPEN);
+		/* MP4 is read under this panel as under a menu (menu_run_body, #45):
+		 * the run takes minutes, and the album that played stopped at the
+		 * end of its song until the panel was closed. The run holds its
+		 * songs by their paths and makes each job at its turn, so a library
+		 * read again under it changes nothing it holds. */
+		mp4_poll();
 		/* Idle does not count while the words are coming (src/taskhold.h) */
 		if (working) task_note(TASK_LYRICS, plat_now_ms());
 

@@ -77,6 +77,11 @@ void desk_note_dim(bool dim);
  * no DDR to slow, so this is where a script sees which a screen runs at and
  * which a press was read at (tools/playtime-frames-check.py) */
 void desk_note_ram(bool slow);
+/* How many times MP4 has looked on the card for an album's cover (a folder
+ * listed, a file asked after), "cover_looks": a look is made once for an
+ * album and not once a frame while its card waits for its picture
+ * (tools/mp4cover-check.py) */
+void desk_note_cover_looks(unsigned n);
 
 /* Zyper's song pop-up up or not, as the shelf last drew it (song_popup_draw),
  * for `state`'s "songpop": a script that compares two shots of the home

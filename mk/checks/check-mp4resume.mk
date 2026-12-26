@@ -4,7 +4,8 @@ CHECKS += check-mp4resume
 #| album's or Shuffle All's queue, the second, the file), a broken one refused; a session counted
 #| second by second (a write when a queue starts, every 30 s of playing, at a pause, a new song or
 #| a power-off, none while paused); then the real launcher started in desk mode's dummy window on
-#| the README's media card with a song's, a book's, a video's and Shuffle All's row: Now Playing
+#| the README's media card with a song's, a book's, a video's and Shuffle All's row, a stand-in
+#| daemon answering its PLAY, asked for once and held (paused=1): Now Playing
 #| paused at its second, the row then saying paused so the next start opens nothing; nothing for a
 #| paused row, a broken one or one whose file is gone (which takes it away); and a start that goes
 #| back into a game a power-off left running (a Diatom of the check's own on the resident's

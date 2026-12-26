@@ -148,45 +148,145 @@ int mp4art_tries(const char *artist, const char *album,
 }
 
 static unsigned be16(const unsigned char *p) { return (unsigned)p[0] << 8 | p[1]; }
+static unsigned le16(const unsigned char *p) { return (unsigned)p[1] << 8 | p[0]; }
+static unsigned long le24(const unsigned char *p) { return (unsigned long)p[2] << 16 | le16(p); }
+static unsigned long le32(const unsigned char *p) { return (unsigned long)p[3] << 24 | le24(p); }
+
+/* A JPEG's size: the first frame header its decoder comes to. The walk is
+ * the decoder's own, or a file could show this one size and the decoder
+ * another: a segment is passed over by its length; a marker that has no
+ * length (a restart, TEM) is two bytes; bytes that are no marker, a marker's
+ * fill and a stuffed zero are passed over one by one; and a second start of
+ * image, the end, or a scan before any frame is no JPEG a decoder opens. */
+static bool jpeg_size(FILE *f, int *w, int *h)
+{
+	unsigned char b[9];
+	long at = 2, stray = 0;
+
+	while (fseek(f, at, SEEK_SET) == 0 && fread(b, 1, 4, f) == 4) {
+		const unsigned m = b[1], len = be16(b + 2);
+
+		if (b[0] != 0xFF || m == 0xFF) {
+			if (++stray > 65536) return false;
+			at++;
+			continue;
+		}
+		if (m == 0x00 || m == 0x01 || (m >= 0xD0 && m <= 0xD7)) {
+			if (++stray > 65536) return false;
+			at += 2;
+			continue;
+		}
+		if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+			if (fread(b + 4, 1, 5, f) != 5) return false;
+			*h = (int)be16(b + 5);
+			*w = (int)be16(b + 7);
+			return true;
+		}
+		if (m == 0xD8 || m == 0xD9 || m == 0xDA || len < 2) return false;
+		at += 2 + (long)len;
+	}
+	return false;
+}
+
+/* A GIF's size: its first picture's own, which is what is decoded. The
+ * screen's size in the file's head says nothing of it. */
+static bool gif_size(FILE *f, const unsigned char *head, int *w, int *h)
+{
+	unsigned char e[10];
+	long at = 13, blocks = 0;
+
+	if (head[10] & 0x80) at += 3L << ((head[10] & 7) + 1);     /* the screen's colors */
+	for (;;) {
+		if (fseek(f, at, SEEK_SET) != 0 || fread(e, 1, 1, f) != 1) return false;
+		if (e[0] == 0x2C) {
+			if (fread(e + 1, 1, 9, f) != 9) return false;
+			*w = (int)le16(e + 5);
+			*h = (int)le16(e + 7);
+			return true;
+		}
+		/* Anything but an extension here is the end, or no GIF this reads */
+		if (e[0] != 0x21) return false;
+		at += 2;                                                /* its mark and its label */
+		for (;;) {                                              /* its blocks, to one of no bytes */
+			if (++blocks > 65536 || fseek(f, at, SEEK_SET) != 0 || fread(e, 1, 1, f) != 1) return false;
+			at += 1 + (long)e[0];
+			if (!e[0]) break;
+		}
+	}
+}
 
 bool mp4art_image_size(const char *path, int *w, int *h)
 {
 	unsigned char b[32];
 	FILE *f = fopen(path, "rb");
 	bool ok = false;
+	size_t n;
 
 	if (!f) return false;
-	if (fread(b, 1, 24, f) == 24) {
-		if (!memcmp(b, "\x89PNG\r\n\x1a\n", 8) && !memcmp(b + 12, "IHDR", 4)) {
-			*w = (int)((unsigned)b[16] << 24 | (unsigned)b[17] << 16 | be16(b + 18));
-			*h = (int)((unsigned)b[20] << 24 | (unsigned)b[21] << 16 | be16(b + 22));
+	n = fread(b, 1, sizeof b, f);
+	if (n >= 24 && !memcmp(b, "\x89PNG\r\n\x1a\n\0\0\0\r" "IHDR", 16)) {
+		const unsigned long pw = (unsigned long)be16(b + 16) << 16 | be16(b + 18);
+		const unsigned long ph = (unsigned long)be16(b + 20) << 16 | be16(b + 22);
+
+		if (pw <= 0x7fffffffUL && ph <= 0x7fffffffUL) { *w = (int)pw; *h = (int)ph; ok = true; }
+	} else if (n >= 4 && b[0] == 0xFF && b[1] == 0xD8) {
+		ok = jpeg_size(f, w, h);
+	} else if (n >= 13 && (!memcmp(b, "GIF87a", 6) || !memcmp(b, "GIF89a", 6))) {
+		ok = gif_size(f, b, w, h);
+	} else if (n >= 26 && b[0] == 'B' && b[1] == 'M') {
+		/* The first header of a bitmap is twelve bytes with sizes of two,
+		 * or longer with sizes of four; a height under 0 is top to bottom */
+		if (le32(b + 14) == 12) {
+			*w = (int)le16(b + 18);
+			*h = (int)le16(b + 20);
 			ok = true;
-		} else if (b[0] == 0xFF && b[1] == 0xD8) {
-			/* Marker by marker to the frame header, skipping each segment
-			 * by its length rather than reading it: an embedded cover can
-			 * carry an EXIF thumbnail of its own ahead of the frame. */
-			long at = 2;
+		} else {
+			const unsigned long bw = le32(b + 18), bh = le32(b + 22);
 
-			while (!ok && fseek(f, at, SEEK_SET) == 0 && fread(b, 1, 4, f) == 4) {
-				unsigned m = b[1], len = be16(b + 2);
-
-				if (b[0] != 0xFF) break;
-				if (m == 0xFF) { at++; continue; }            /* padding */
-				if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
-					if (fread(b + 4, 1, 5, f) != 5) break;
-					*h = (int)be16(b + 5);
-					*w = (int)be16(b + 7);
-					ok = true;
-					break;
-				}
-				if (m == 0xD9 || m == 0xDA || len < 2) break;  /* no frame found */
-				at += 2 + (long)len;
+			if (bw <= 0x7fffffffUL) {
+				*w = (int)bw;
+				*h = bh <= 0x7fffffffUL ? (int)bh : bh == 0x80000000UL ? 0 : (int)(0xffffffffUL - bh + 1);
+				ok = true;
 			}
+		}
+	} else if (n >= 30 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4)) {
+		/* WebP's three kinds of first part, as libwebp reads its size */
+		if (!memcmp(b + 12, "VP8X", 4)) {
+			*w = (int)(1 + le24(b + 24));
+			*h = (int)(1 + le24(b + 27));
+			ok = true;
+		} else if (!memcmp(b + 12, "VP8L", 4) && b[20] == 0x2F) {
+			const unsigned long v = le32(b + 21);
+
+			*w = (int)(1 + (v & 0x3FFF));
+			*h = (int)(1 + (v >> 14 & 0x3FFF));
+			ok = true;
+		} else if (!memcmp(b + 12, "VP8 ", 4) && b[23] == 0x9D && b[24] == 0x01 && b[25] == 0x2A) {
+			*w = (int)(le16(b + 26) & 0x3FFF);
+			*h = (int)(le16(b + 28) & 0x3FFF);
+			ok = true;
 		}
 	}
 	fclose(f);
 	return ok && *w > 0 && *h > 0;
 }
+
+int mp4art_image_fit(const char *path)
+{
+	unsigned char one;
+	FILE *f = fopen(path, "rb");
+	size_t got;
+	int w, h;
+
+	/* Not opened, or not read: nothing is known of the picture */
+	if (!f) return -1;
+	got = fread(&one, 1, 1, f);
+	fclose(f);
+	if (!got) return -1;
+	return mp4art_image_size(path, &w, &h) && w <= MP4ART_MAX_SIDE && h <= MP4ART_MAX_SIDE ? 1 : 0;
+}
+
+bool mp4art_image_fits(const char *path) { return mp4art_image_fit(path) == 1; }
 
 /* ---- the run ---------------------------------------------------------- */
 

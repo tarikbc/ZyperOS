@@ -8,6 +8,9 @@ CHECKS += check-music-pages
 #| in Music/Playlists/Favorites.m3u8 that Playlists lists, and B leaves to the home
 #| The Sleep Timer in More turns from Off to End of Song, Playlists' Menu Music plays that folder's songs,
 #| MENU on a page of the Library is MP4's menu, and Search finds songs by the words typed
+#| A favorite moved up keeps its place when the favorites change next, and the record of what was
+#| played keeps what another process counted meanwhile. A song's Details on a playlist's page has
+#| Move Down on the first song and Move Up on the last, its rows read off the cursor
 
 check-music-pages: native
 	@python3 tools/music-pages-check.py

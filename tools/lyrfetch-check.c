@@ -55,8 +55,17 @@ int main(void)
 	free(w);
 	CHECK(lf_words(INSTRUMENTAL, sizeof INSTRUMENTAL - 1, &w) == LF_INSTRUMENTAL && !w, "an instrumental");
 	CHECK(lf_words(NEITHER, sizeof NEITHER - 1, &w) == LF_NONE && !w, "words of nothing but space");
-	CHECK(lf_words(MISSING, sizeof MISSING - 1, &w) == LF_NONE && !w, "a 404's body");
-	CHECK(lf_words("", 0, &w) == LF_NONE && lf_words(NULL, 5, &w) == LF_NONE && lf_words("<html>", 6, &w) == LF_NONE && !w, "no reply at all");
+	/* No reply of LRCLIB's says nothing of the song: not "no words", which is remembered */
+	CHECK(lf_words(MISSING, sizeof MISSING - 1, &w) == LF_BAD && !w, "a 404's body");
+	CHECK(lf_words("", 0, &w) == LF_BAD && lf_words(NULL, 5, &w) == LF_BAD && lf_words("<html>", 6, &w) == LF_BAD && !w, "no reply at all");
+	{
+		static const char CUT[] = "{\"syncedLyrics\":\"[00:01.00] cut", NO_WORDS[] = "{\"plainLyrics\":null,\"syncedLyrics\":null}";
+
+		lf_words(CUT, sizeof CUT - 1, &w);
+		CHECK(!w, "a reply cut short gave words: %s", w ? w : "");
+		free(w);
+		CHECK(lf_words(NO_WORDS, sizeof NO_WORDS - 1, &w) == LF_NONE && !w, "LRCLIB's reply with no words");
+	}
 	if (fails) { fprintf(stderr, "lyrfetch-check: %d failed\n", fails); return 1; }
 	printf("lyrfetch-check: a song's request with its names escaped, the synced words before the plain, an instrumental, "
 	       "a reply with no words, a 404's body\n");

@@ -14379,7 +14379,10 @@ value is the minutes it has left. When it is due the music pauses, and is
 not stopped: the song is where it was, and Auto Off turns the handheld off
 from there as with any paused music. End of Song pauses in the song's last
 350 ms, so the next song is never heard, and waits through a song changed
-by hand. It is Off after a restart.
+by hand. It is Off after a restart. Over your PICO-8 it goes with the music
+from process to process (`src/mp4hand.h`): the launcher, the follower beside
+PICO-8 and the in-game menu each take the timer with the queue, due at the
+same moment.
 
 **Menu Music in the player** (Board 18): where the card's Menu Music folder
 has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
@@ -14396,13 +14399,32 @@ the queue names each song's own artist and album.
 **Playlists are files** (`src/playlist.h`): an .m3u8 in `Music/Playlists`,
 a song a line by its path from the file's folder, so a computer's player
 reads what the handheld writes and the handheld reads a computer's (an .m3u
-too, its notes passed over, its backslashes read). The favorites are one of
+too, its backslashes read). The favorites are one of
 them, `Favorites.m3u8`. A song that is no longer on the card is left out of
-the page and kept in the file. **Recently Added** is the fifty songs whose
+the page and kept in the file. So is every line that is no song here: a
+computer's notes (`#EXTINF`, `#PLAYLIST`) and a path from the computer's own
+disk stay in the file, in their place, when a song is added, moved or taken
+out; a song taken out takes its own notes with it. A file that was not read
+whole (past 8 MB, not text) is shown and never written. A playlist's name
+can change in its capitals alone. **Recently Added** is the fifty songs whose
 files are newest by the index; **Recently Played** and **Most Played** are
 the fifty last started and most started, from a record of what was played
 kept beside the index (`Music/.media/plays.tsv`, `src/mp4plays.h`), a song
 counted as it starts.
+
+**A song that moves keeps its place in them.** A song is known by its path,
+so whatever moves a song's file or folder says so once: "this path is now
+that path" (`src/pathmove.h`). The playlists, the favorites, the plays, the
+queue kept for the next start, the row of where MP4 was, a book's and a
+video's place and what Album Art remembers each listen and follow
+(`src/mp4moved.h`, `src/shelfbuild.c`). The system's own move, an album
+straight in `Music/` filed under its artist, goes through it whole: the
+move is written down, the lists change, then the folder is renamed, and a
+list that cannot be written or a card that refuses leaves all of it as it
+was; after a power cut the next start finishes it or takes it back, by
+where the folder is. File Transfer's Rename and Tidy names say their moves
+the same way. A card changed on a computer says nothing: its playlists keep
+the lines of songs they no longer find, as above.
 
 **Covers** on these pages are decoded on a thread of their own and made
 small there (`src/mp4thumb.h`): a row's box is **track** until its cover is

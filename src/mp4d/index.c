@@ -33,6 +33,7 @@ static struct {
 	char            card[PATH_MAX_];
 	void          (*wake)(void);
 	index_status    st;
+	unsigned        run;           /* the asker's number (index.h) */
 	bool            news, ever;
 } X = { .mu = PTHREAD_MUTEX_INITIALIZER };
 
@@ -158,7 +159,7 @@ static unsigned now_ms(void)
 static void tell(int done, int n, int songs, bool end, bool changed)
 {
 	pthread_mutex_lock(&X.mu);
-	X.st = (index_status){ done, n, songs, end, changed };
+	X.st = (index_status){ done, n, songs, end, changed, X.run };
 	X.news = X.ever = true;
 	pthread_mutex_unlock(&X.mu);
 	if (X.wake) X.wake();
@@ -182,10 +183,11 @@ static void *run(void *arg)
 	char **mine = NULL;          /* the strings of the rows read here, to free */
 	int nmine = 0, capmine = 0;
 	names songs = { 0 };
-	int *todo = NULL, ntodo = 0, n = 0, i, read = 0, since = 0;
+	int *todo = NULL, ntodo = 0, n = 0, i, read = 0;
 	long long *mtime = NULL;     /* a song to read: its file's time, its line's once read */
 	bool changed = false, cut = false;
-	unsigned said = 0;
+	unsigned said = 0, saved = now_ms();
+	int got;
 
 	(void)arg;
 	behind();
@@ -240,7 +242,7 @@ static void *run(void *arg)
 		/* One that will not open keeps its empty line, so it is not tried
 		 * at every run; one with no sound in it is a song by its name
 		 * only, and plays or fails as it did */
-		if (tags_of_song(abs, &t) > 0) {
+		if ((got = tags_of_song(abs, &t)) > 0) {
 			if (nmine + 5 > capmine) {
 				int more = capmine ? capmine * 2 : 1024;
 				char **bigger = realloc(mine, (size_t)more * sizeof *bigger);
@@ -262,12 +264,14 @@ static void *run(void *arg)
 				g->lyrics = t.lyrics ? MI_LYRICS_TAG : MI_LYRICS_NONE;
 			}
 		}
-		g->mtime = mtime[i];
+		/* A file the card would not give now (not one that is no song)
+		 * keeps no time, so the next run reads it again */
+		if (got != -2) g->mtime = mtime[i];
 		read++;
-		if (++since >= INDEX_SAVE_EVERY) {
+		if (now_ms() - saved >= INDEX_SAVE_MS) {
 			mkdir(media, 0755);
 			mi_write(file, rows, n);
-			since = 0;
+			saved = now_ms();
 		}
 		if (now_ms() - said >= SAY_EVERY_MS) {
 			said = now_ms();
@@ -305,19 +309,29 @@ void index_stop(void)
 	pthread_mutex_unlock(&X.mu);
 }
 
-void index_start(const char *card, void (*wake)(void))
+void index_start(const char *card, unsigned asker, void (*wake)(void))
 {
 	bool same;
 
 	pthread_mutex_lock(&X.mu);
 	same = X.running && !X.st.end && !strcmp(X.card, card);
+	/* The run under way is this asker's from here: where it stands is said
+	 * with the asker's number, as an answer to the asking */
+	if (same) {
+		X.run = X.st.run = asker;
+		X.news = true;
+	}
 	pthread_mutex_unlock(&X.mu);
-	if (same) return;
+	if (same) {
+		if (wake) wake();
+		return;
+	}
 	index_stop();
 	pthread_mutex_lock(&X.mu);
 	snprintf(X.card, sizeof X.card, "%s", card);
 	X.wake = wake;
-	X.st = (index_status){ 0 };
+	X.run = asker;
+	X.st = (index_status){ .run = asker };
 	X.news = false;
 	X.ever = true;
 	if (pthread_create(&X.th, NULL, run, NULL) == 0) X.running = true;

@@ -2,6 +2,7 @@
 #include "shelfbuild.h"
 
 #include "bgm.h"
+#include "card2.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
 #include "collect.h"
@@ -15,6 +16,9 @@
 #include "macfiles.h"
 #include "mp4c.h"
 #include "mp4keys.h"   /* MP4_TAG */
+#include "mp4moved.h"
+#include "mp4resume.h"
+#include "music_screen.h"
 #include "pico8.h"
 #include "pminstall.h"
 #include "savedlib.h"
@@ -1633,10 +1637,83 @@ static bool free_name(const char *dir, const char *name, char *out, size_t n)
  * ZyperOS (design/tools/gensingles.py), at Music/.media/Singles.png, where every
  * album's is kept, unless it already has one. A rename on the same card, so
  * it costs a folder read when there is nothing to move. */
+#define SINGLES_GO 64
+
+static void moves_ready(void);
+
+/* One song's pairs into `go` at `k`: the song to a name that is free in
+ * Singles, and the .lrc of its name with it. `buf` holds the four paths.
+ * How many pairs (0: no free name). */
+static int single_pairs(const char *music, const char *singles, const char *name, pm_pair *go,
+                        char buf[4][LIB_PATH * 2 + 16])
+{
+	char *dot;
+	int n = 1;
+
+	snprintf(buf[0], sizeof buf[0], "%s/%s", music, name);
+	if (!free_name(singles, name, buf[1], sizeof buf[1])) return 0;
+	go[0] = (pm_pair){ buf[0], buf[1] };
+	snprintf(buf[2], sizeof buf[2], "%s", buf[0]);
+	snprintf(buf[3], sizeof buf[3], "%s", buf[1]);
+	if ((dot = strrchr(buf[2], '.')) && strlen(dot) >= 4) {
+		snprintf(dot, 5, ".lrc");
+		if ((dot = strrchr(buf[3], '.')) && strlen(dot) >= 4 && access(buf[2], F_OK) == 0) {
+			snprintf(dot, 5, ".lrc");
+			if (access(buf[3], F_OK) != 0) go[n++] = (pm_pair){ buf[2], buf[3] };
+		}
+	}
+	return n;
+}
+
+/* `n` loose songs into Singles: one go for them all, and where the card
+ * refuses that, each by itself, so one song that will not move does not
+ * keep the others at the top. How many moved. */
+static int singles_go(const char *music, const char *singles, char (*loose)[256], int n)
+{
+	char (*buf)[4][LIB_PATH * 2 + 16] = calloc((size_t)n, sizeof *buf);
+	pm_pair *go = calloc((size_t)n * 2, sizeof *go);
+	int i, k = 0, songs = 0, moved = 0;
+
+	mkdir(singles, 0755);
+	moves_ready();
+	if (buf && go) {
+		for (i = 0; i < n; i++) {
+			const int got = single_pairs(music, singles, loose[i], go + k, buf[i]);
+			int j;
+
+			/* Two loose songs that would take one name in Singles (the
+			 * card does not tell capitals apart): the second by itself,
+			 * after the first is there */
+			for (j = 0; got && j < k; j++)
+				if (!strcasecmp(go[j].to, go[k].to)) break;
+			if (!got || j < k) continue;
+			k += got;
+			songs++;
+		}
+		if (k && pm_move(go, k) > 0) moved = songs;
+	}
+	free(go);
+	free(buf);
+	if (moved == n) return moved;
+	/* The ones still at the top, each by itself */
+	for (i = 0; i < n; i++) {
+		char one[4][LIB_PATH * 2 + 16];
+		pm_pair pair[2];
+		int got;
+
+		snprintf(one[0], sizeof one[0], "%s/%s", music, loose[i]);
+		if (access(one[0], F_OK) != 0) continue;         /* it moved with the go */
+		got = single_pairs(music, singles, loose[i], pair, one);
+		if (got && pm_move(pair, got) > 0) moved++;
+		else fprintf(stderr, "mp4: could not move %s into %s\n", loose[i], ML_SINGLES);
+	}
+	return moved;
+}
+
 static void mp4_tidy_singles(void)
 {
 	char music[LIB_PATH], singles[LIB_PATH + 16];
-	char from[LIB_PATH * 2], to[LIB_PATH * 2 + 16];
+	char from[LIB_PATH * 2];
 	char (*loose)[256] = NULL;
 	int nloose = 0, cap = 0, moved = 0, i;
 	struct dirent *e;
@@ -1664,12 +1741,13 @@ static void mp4_tidy_singles(void)
 		snprintf(loose[nloose++], sizeof loose[0], "%s", e->d_name);
 	}
 	closedir(d);
-	for (i = 0; i < nloose; i++) {
-		mkdir(singles, 0755);
-		snprintf(from, sizeof from, "%s/%s", music, loose[i]);
-		if (free_name(singles, loose[i], to, sizeof to) && rename(from, to) == 0) moved++;
-		else fprintf(stderr, "mp4: could not move %s into %s\n", loose[i], ML_SINGLES);
-	}
+	/* Each with what names it (src/pathmove.h): a favorite, a playlist's
+	 * line and the plays of a song dragged to the top of Music go to
+	 * Singles with it, and the file of its words beside it too. A go of
+	 * SINGLES_GO songs at a time, so a card with a thousand loose songs
+	 * reads its lists a few times and not a thousand. */
+	for (i = 0; i < nloose; i += SINGLES_GO)
+		moved += singles_go(music, singles, loose + i, nloose - i < SINGLES_GO ? nloose - i : SINGLES_GO);
 	free(loose);
 	if (moved)
 		fprintf(stderr, "mp4: moved %d loose song%s into Music/%s\n",
@@ -1752,14 +1830,215 @@ static void folder_name(const char *in, char *out, size_t n)
 	for (len = o; len && (out[len - 1] == ' ' || out[len - 1] == '.'); len--) out[len - 1] = '\0';
 }
 
-/* Move Music/<album> under its artist. 1 moved, 0 left where it is, -1 not
- * now (MP4 is playing from it). */
+/* ---- the launcher's listeners of a moved path (src/pathmove.h) ------------------------ */
+
+typedef struct { char *key, *val, *to; } row_was;
+typedef struct { row_was *row; int n, cap; bool ok; } rows_was;
+
+static bool row_keep(const char *key, const char *value, void *ctx)
+{
+	rows_was *w = ctx;
+
+	if (w->n == w->cap) {
+		const int cap = w->cap ? w->cap * 2 : 64;
+		row_was *more = realloc(w->row, (size_t)cap * sizeof *more);
+
+		if (!more) { w->ok = false; return false; }
+		w->row = more;
+		w->cap = cap;
+	}
+	w->row[w->n] = (row_was){ strdup(key), strdup(value ? value : ""), NULL };
+	if (!w->row[w->n].key || !w->row[w->n].val) { free(w->row[w->n].key); free(w->row[w->n].val); w->ok = false; return false; }
+	w->n++;
+	return true;
+}
+
+/* Every row of `d` keyed `kind` and a path from the card that the go moves,
+ * keyed the path it has now: all of the go at once, so two rows that swap
+ * their paths swap, and in one transaction. A row whose new key a row that
+ * stays has is not moved, and both stay: nothing is written over. False
+ * when the rows could not be written. */
+static bool rows_moved(db *d, const char *kind, const pm_pair *p, int n)
+{
+	char now[PM_PATH], key[PM_PATH + 32];
+	const size_t kl = strlen(kind);
+	rows_was w = { .ok = true };
+	bool again, any = false;
+	int i, k;
+
+	db_each_prefix(d, kind, row_keep, &w);
+	for (i = 0; i < w.n && w.ok; i++)
+		if (mp4moved_rel(P_CARD, p, n, w.row[i].key + kl, now, sizeof now) == 1 &&
+		    snprintf(key, sizeof key, "%s%s", kind, now) < (int)sizeof key && !(w.row[i].to = strdup(key)))
+			w.ok = false;
+	/* A row that stays where another is to go keeps its key, and so does
+	 * the one that was to go there; that one stays then too, for the next */
+	do {
+		again = false;
+		for (i = 0; i < w.n; i++) {
+			if (!w.row[i].to) continue;
+			for (k = 0; k < w.n; k++)
+				if (k != i && !strcmp(w.row[k].to ? w.row[k].to : w.row[k].key, w.row[i].to) && (!w.row[k].to || k < i)) break;
+			if (k < w.n) { free(w.row[i].to); w.row[i].to = NULL; again = true; }
+		}
+	} while (again);
+	for (i = 0; i < w.n; i++) any = any || w.row[i].to;
+	if (w.ok && any) {
+		/* Every new key first, and an old key only once they are all in:
+		 * a write that fails leaves each row at one key at the least, and
+		 * the go is said again. An old key that is another row's new key
+		 * (a swap, a chain) has that row's value by then, and stays. */
+		const bool one = db_begin(d);
+
+		for (i = 0; i < w.n && w.ok; i++)
+			if (w.row[i].to) w.ok = db_set_str(d, w.row[i].to, w.row[i].val);
+		for (i = 0; i < w.n && w.ok; i++) {
+			if (!w.row[i].to) continue;
+			for (k = 0; k < w.n; k++)
+				if (w.row[k].to && !strcmp(w.row[k].to, w.row[i].key)) break;
+			if (k == w.n) w.ok = db_del(d, w.row[i].key);
+		}
+		if (one && !db_commit(d)) w.ok = false;
+	}
+	for (i = 0; i < w.n; i++) { free(w.row[i].key); free(w.row[i].val); free(w.row[i].to); }
+	free(w.row);
+	return w.ok;
+}
+
+/* Every row of `d` keyed `kind` and a path from the card that is gone */
+static bool rows_removed(db *d, const char *kind, const char *const *gone, int n)
+{
+	char abs[PM_PATH];
+	const size_t kl = strlen(kind);
+	rows_was w = { .ok = true };
+	int i;
+
+	db_each_prefix(d, kind, row_keep, &w);
+	for (i = 0; i < w.n; i++) {
+		if (snprintf(abs, sizeof abs, "%s/%s", P_CARD, w.row[i].key + kl) < (int)sizeof abs && pm_in(gone, n, abs) &&
+		    !db_del(d, w.row[i].key))
+			w.ok = false;
+		free(w.row[i].key);
+		free(w.row[i].val);
+	}
+	free(w.row);
+	return w.ok;
+}
+
+/* What Album Art remembers of an album, so it is not fetched again */
+static bool art_moved(const pm_pair *p, int n) { return rows_moved(db_lib(), "mp4art.", p, n); }
+
+/* A book's place and its speed, and a video's place: this handheld's */
+static bool places_moved(const pm_pair *p, int n)
+{
+	bool ok = rows_moved(db_dev(), "book.", p, n);
+
+	if (!rows_moved(db_dev(), "bookspeed.", p, n)) ok = false;
+	if (!rows_moved(db_dev(), "video.", p, n)) ok = false;
+	return ok;
+}
+
+/* A book or a film that is deleted leaves no place: another one that comes
+ * to its path later would open at that second */
+static bool places_removed(const char *const *gone, int n)
+{
+	bool ok = rows_removed(db_dev(), "book.", gone, n);
+
+	/* And the place of the film or book last seen, which its keeper would
+	 * write again as the next one starts */
+	mp4_places_forget();
+	if (!rows_removed(db_dev(), "bookspeed.", gone, n)) ok = false;
+	if (!rows_removed(db_dev(), "video.", gone, n)) ok = false;
+	return ok;
+}
+
+/* Where MP4 was, for the next start (src/mp4resume.h) */
+static bool resume_moved(const pm_pair *p, int n)
+{
+	char v[MP4RESUME_PATH + 64], now[PM_PATH];
+	mp4resume r;
+
+	if (!db_get_str(db_dev(), MP4RESUME_KEY, v, sizeof v, "") || !v[0] || !mp4resume_parse(v, &r)) return true;
+	if (mp4moved_rel(P_CARD, p, n, r.track, now, sizeof now) != 1) return true;
+	/* A new path the row cannot say (longer than the row's path) is not a
+	 * write that may work later: the row stays, and MP4 comes back to
+	 * nothing, where "no" would be asked again for ever */
+	if (snprintf(r.track, sizeof r.track, "%s", now) >= (int)sizeof r.track || !mp4resume_format(&r, v, sizeof v)) {
+		fprintf(stderr, "mp4: where MP4 was cannot name %s: the row stays\n", now);
+		return true;
+	}
+	return db_set_str(db_dev(), MP4RESUME_KEY, v);
+}
+
+typedef struct { const pm_pair *p; int n; } go_said;
+
+static bool track_now(const char *path, char *out, size_t n, void *ctx)
+{
+	const go_said *g = ctx;
+
+	return mp4moved_rel(P_CARD, g->p, g->n, path, out, n) == 1;
+}
+
+/* The queue names its songs by their paths: each follows its file, but the
+ * one that plays (mp4c_tracks_moved). The system's own move of an album
+ * never comes here with a song of the queue: file_album waits for the queue
+ * to let go of it. */
+static bool queue_moved(const pm_pair *p, int n)
+{
+	go_said g = { p, n };
+
+	mp4c_tracks_moved(track_now, &g);
+	return true;
+}
+
+/* The copies MP4's pages keep of the card's files */
+static bool pages_moved(const pm_pair *p, int n)
+{
+	(void)p; (void)n;
+	music_paths_moved();
+	return true;
+}
+
+static const pm_listener MOVE_ROWS[] = {
+	{ .name = "MP4's queue", .moved = queue_moved },
+	{ .name = "what Album Art remembers", .moved = art_moved },
+	{ .name = "the books' and the videos' places", .moved = places_moved, .removed = places_removed },
+	{ .name = "where MP4 was", .moved = resume_moved },
+	{ .name = "MP4's pages", .moved = pages_moved },
+};
+
+/* Once a run, before the first read of the card's music: the listeners
+ * named, and a go that a power cut stopped finished or taken back */
+static void moves_ready(void)
+{
+	static char note[LIB_PATH * 2], card[LIB_PATH];
+	static bool ready;
+	int i;
+
+	if (ready) return;
+	ready = true;
+	snprintf(card, sizeof card, "%s", P_CARD);
+	snprintf(note, sizeof note, "%s/.zyperos/paths-moved", P_SHARED);
+	mp4moved_card(card);
+	pm_note_at(note);
+	/* The cards a path can be on: this one and the second slot's */
+	pm_root(card);
+	pm_root(card2_mount_path());
+	for (i = 0; i < MP4MOVED_N; i++) pm_listen(&MP4MOVED[i]);
+	for (i = 0; i < (int)(sizeof MOVE_ROWS / sizeof MOVE_ROWS[0]); i++) pm_listen(&MOVE_ROWS[i]);
+	if (!pm_recover()) fprintf(stderr, "mp4: a move is still written down in %s\n", note);
+}
+
+/* Move Music/<album> under its artist, with its cover and everything that
+ * names its songs (src/pathmove.h): all of it, or nothing. 1 moved, 0 left
+ * where it is, -1 not now (MP4 is playing from it). */
 static int file_album(const char *rel, const char *artist)
 {
 	const char *album = strrchr(rel, '/') + 1;
-	char who[256], from[LIB_PATH * 2], dir[LIB_PATH * 2], to[LIB_PATH * 2 + 256];
-	char cfrom[LIB_PATH * 2 + 300], cto[LIB_PATH * 2 + 600], key[LIB_PATH + 300], val[96];
+	char who[256], from[LIB_PATH * 2], to[LIB_PATH * 2 + 256];
+	char cfrom[2][LIB_PATH * 2 + 300], cto[2][LIB_PATH * 2 + 600];
 	static const char *const EXT[] = { "jpg", "png" };
+	pm_pair go[3];
 	size_t rl = strlen(rel);
 	const char *t;
 	int k;
@@ -1770,33 +2049,23 @@ static int file_album(const char *rel, const char *artist)
 		if (!strncmp(t, rel, rl) && t[rl] == '/') return -1;
 
 	snprintf(from, sizeof from, "%s/%s", P_CARD, rel);
-	snprintf(dir, sizeof dir, "%s/Music/%s", P_CARD, who);
-	snprintf(to, sizeof to, "%s/%s", dir, album);
+	snprintf(to, sizeof to, "%s/Music/%s/%s", P_CARD, who, album);
 	if (access(to, F_OK) == 0) {
 		fprintf(stderr, "mp4: Music/%s stays: Music/%s/%s is there already\n",
 		        album, who, album);
 		return 0;
 	}
-	mkdir(dir, 0755);
-	if (rename(from, to) != 0) {
-		fprintf(stderr, "mp4: could not move Music/%s under Music/%s\n", album, who);
-		return 0;
-	}
+	go[0] = (pm_pair){ from, to };
 	/* Its cover, from Music/.media to the artist's. */
 	for (k = 0; k < 2; k++) {
-		snprintf(cfrom, sizeof cfrom, "%s/Music/.media/%s.%s", P_CARD, album, EXT[k]);
-		if (access(cfrom, F_OK) != 0) continue;
-		snprintf(cto, sizeof cto, "%s/.media", dir);
-		mkdir(cto, 0755);
-		snprintf(cto, sizeof cto, "%s/.media/%s.%s", dir, album, EXT[k]);
-		rename(cfrom, cto);
+		snprintf(cfrom[k], sizeof cfrom[k], "%s/Music/.media/%s.%s", P_CARD, album, EXT[k]);
+		snprintf(cto[k], sizeof cto[k], "%s/Music/%s/.media/%s.%s", P_CARD, who, album, EXT[k]);
+		go[1 + k] = (pm_pair){ cfrom[k], cto[k] };
 	}
-	/* And what Album Art remembers of it, so it is not fetched again. */
-	snprintf(key, sizeof key, "mp4art.%s", rel);
-	if (db_get_str(db_lib(), key, val, sizeof val, "") && val[0]) {
-		db_del(db_lib(), key);
-		snprintf(key, sizeof key, "mp4art.Music/%s/%s", who, album);
-		db_set_str(db_lib(), key, val);
+	moves_ready();
+	if (pm_move(go, 3) < 1) {
+		fprintf(stderr, "mp4: could not move Music/%s under Music/%s\n", album, who);
+		return 0;
 	}
 	fprintf(stderr, "mp4: filed Music/%s under Music/%s\n", album, who);
 	return 1;
@@ -1857,6 +2126,10 @@ static void build_mp4_shelf(app *a, bool tidy)
 {
 	system_cfg *s;
 	int i;
+
+	/* A process that reads the card and writes nothing (mp4_shelf_alone)
+	 * finishes no move either: that is the launcher's */
+	if (tidy) moves_ready();
 
 	/* Everything indexed by album goes with the albums: a rescan can put a
 	 * different album at every index. */

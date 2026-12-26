@@ -14,30 +14,58 @@
 
 enum { S_NEXT, S_ASK, S_DONE };
 
-static lyrrun_job   *g_jobs;
-static int           g_n, g_i, g_state = S_DONE, g_fails, g_busy;
+static lyrrun_list   g_list;
+static lyrrun_job_fn g_job_fn;
+static lyrrun_job    g_job;               /* of the song whose turn it is, once g_have */
+static bool          g_have;
+static int           g_i, g_state = S_DONE, g_fails, g_busy;
 static bool          g_asked;
 static unsigned      g_last_ms, g_until;
 static char          g_reply[LIB_PATH], g_base[160], g_no_network[96], g_busy_text[96];
 static lyrrun_status g_st;
 
+bool lyrrun_list_add(lyrrun_list *l, const char *song)
+{
+	if (l->n == l->cap) {
+		int more = l->cap ? l->cap * 2 : 256;
+		char **bigger = realloc(l->song, (size_t)more * sizeof *bigger);
+
+		if (!bigger) return false;
+		l->song = bigger;
+		l->cap = more;
+	}
+	if (!(l->song[l->n] = strdup(song))) return false;
+	l->n++;
+	return true;
+}
+
+void lyrrun_list_free(lyrrun_list *l)
+{
+	int i;
+
+	for (i = 0; i < l->n; i++) free(l->song[i]);
+	free(l->song);
+	memset(l, 0, sizeof *l);
+}
+
 static void finish(void)
 {
-	free(g_jobs);
-	g_jobs = NULL;
+	lyrrun_list_free(&g_list);
+	g_have = false;
 	g_state = S_DONE;
 }
 
-bool lyrrun_begin(const lyrrun_job *jobs, int n, const char *reply, const char *base,
+bool lyrrun_begin(lyrrun_list *l, lyrrun_job_fn job, const char *reply, const char *base,
                   const char *no_network, const char *busy)
 {
 	lyrrun_cancel();
 	memset(&g_st, 0, sizeof g_st);
-	if (n <= 0) return false;
-	g_jobs = malloc(sizeof *g_jobs * (size_t)n);
-	if (!g_jobs) return false;
-	memcpy(g_jobs, jobs, sizeof *g_jobs * (size_t)n);
-	g_n = g_st.n = n;
+	if (l->n <= 0 || !job) { lyrrun_list_free(l); return false; }
+	g_list = *l;
+	memset(l, 0, sizeof *l);
+	g_job_fn = job;
+	g_have = false;
+	g_st.n = g_list.n;
 	g_i = g_fails = g_busy = 0;
 	g_asked = false;
 	g_until = 0;
@@ -55,6 +83,7 @@ static void next(int *outcome)
 	if (outcome) (*outcome)++;
 	g_fails = outcome == &g_st.failed ? g_fails + 1 : 0;
 	g_i++;
+	g_have = false;
 	g_st.done = g_i;
 	g_busy = 0;
 	g_state = S_NEXT;
@@ -88,8 +117,14 @@ int lyrrun_step(unsigned now)
 	g_st.none[0] = '\0';
 	g_st.landed = false;
 	if (g_state == S_DONE) return 0;
-	if (g_i >= g_n) { finish(); return 0; }
-	j = &g_jobs[g_i];
+	if (g_i >= g_list.n) { finish(); return 0; }
+	/* The song's job, now that its turn has come. No song of the library
+	 * any more: on to the next, counted as done and as nothing else */
+	if (!g_have) {
+		if (!g_job_fn(g_list.song[g_i], &g_job)) { next(NULL); return g_state != S_DONE; }
+		g_have = true;
+	}
+	j = &g_job;
 	snprintf(g_st.now, sizeof g_st.now, "%s - %s", j->title, j->artist);
 	switch (g_state) {
 	case S_NEXT:
@@ -143,6 +178,9 @@ int lyrrun_step(unsigned now)
 			if (keep(j->lrc, words)) { g_st.landed = true; next(&g_st.found); }
 			else next(&g_st.failed);
 			free(words);
+		} else if (kind == LF_BAD) {
+			/* No answer about the song: asked about again at the next run */
+			next(&g_st.failed);
 		} else {
 			snprintf(g_st.none, sizeof g_st.none, "%s", j->song);
 			next(&g_st.missing);

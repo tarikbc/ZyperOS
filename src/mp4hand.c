@@ -2,6 +2,7 @@
 /* See mp4hand.h. */
 #include "mp4hand.h"
 #include "mp4queue.h"
+#include "mp4sleep.h"
 
 #include <errno.h>
 #include <math.h>
@@ -54,6 +55,7 @@ static bool fits(const mp4hand *h)
 	if (h->n < 0 || h->n > MP4HAND_MAX || (h->n && (h->pos < 0 || h->pos >= h->n))) return false;
 	if (h->state < MH_STOPPED || h->state > MH_PAUSED) return false;
 	if (h->mode < 0 || h->mode >= MUQ_MODES) return false;
+	if (h->sleep < 0 || h->sleep >= SLP_KINDS || h->sleep_due < 0) return false;
 	if (!(h->at >= 0) || !isfinite(h->at) || !(h->speed > 0) || !isfinite(h->speed)) return false;
 	if (!one_line(h->root) || !one_line(h->artist) || !one_line(h->album)) return false;
 	if (h->n && (!h->track || !permutation(h->order, h->n))) return false;
@@ -80,14 +82,22 @@ bool mp4hand_write(const char *path, const mp4hand *h)
 	clock_gettime(CLOCK_REALTIME, &now);
 	fprintf(f, "%s\nid\t%d.%lld.%09ld\n", MP4HAND_MAGIC, (int)getpid(), (long long)now.tv_sec, now.tv_nsec);
 	fprintf(f, "state\t%s\nat\t%.1f\nmode\t%d\nseed\t%u\nbook\t%d\nvideos\t%d\n"
-	        "names\t%d\nall\t%d\nspeed\t%.2f\nroot\t%s\nartist\t%s\nalbum\t%s\nn\t%d\npos\t%d\n",
+	        "names\t%d\nall\t%d\nspeed\t%.2f\nsleep\t%d\nsleepdue\t%lld\n"
+	        "root\t%s\nartist\t%s\nalbum\t%s\nn\t%d\npos\t%d\n",
 	        STATES[h->state], h->at, h->mode, h->seed, h->book, h->videos,
-	        h->names_each, h->all, h->speed, h->root, h->artist, h->album, h->n, h->n ? h->pos : 0);
+	        h->names_each, h->all, h->speed, h->sleep, h->sleep_due,
+	        h->root, h->artist, h->album, h->n, h->n ? h->pos : 0);
 	fputs("order\t", f);
 	for (i = 0; i < h->n; i++) fprintf(f, i ? " %d" : "%d", h->order[i]);
 	fputc('\n', f);
 	for (i = 0; i < h->n; i++) fprintf(f, "track\t%s\n", h->track[i]);
 	ok = !ferror(f);
+	/* On the card before it takes the name. One of these files is kept on the
+	 * card for a power-off (the list MP4 goes on with, src/mp4resume.h), and
+	 * the name was given to a file whose bytes were still in memory: power
+	 * cut in the half minute after, the name was an empty file's and the list
+	 * before it was gone. Nothing waits for the one in /tmp, which is memory. */
+	if (ok && (fflush(f) != 0 || fsync(fileno(f)) != 0)) ok = false;
 	if (fclose(f) != 0) ok = false;
 	if (!ok || rename(tmp, path) != 0) {
 		unlink(tmp);
@@ -206,6 +216,15 @@ bool mp4hand_read(const char *path, mp4hand *h)
 			else h->all = v;
 		} else if (!strcmp(line, "speed")) {
 			ok = num_of(val, &h->speed) && h->speed > 0;
+		} else if (!strcmp(line, "sleep")) {
+			ok = int_of(val, 0, SLP_KINDS - 1, &v);
+			h->sleep = (int)v;
+		} else if (!strcmp(line, "sleepdue")) {
+			char *end;
+
+			errno = 0;
+			h->sleep_due = strtoll(val, &end, 10);
+			ok = end != val && !*end && !errno && h->sleep_due >= 0;
 		} else if (!strcmp(line, "root")) {
 			ok = copy(h->root, sizeof h->root, val);
 		} else if (!strcmp(line, "artist")) {
@@ -213,9 +232,12 @@ bool mp4hand_read(const char *path, mp4hand *h)
 		} else if (!strcmp(line, "album")) {
 			ok = copy(h->album, sizeof h->album, val);
 		} else if (!strcmp(line, "n")) {
+			/* The count is taken once, and only as it was read: a second
+			 * count's line left `v` at the number of the line before it,
+			 * and the tracks were then freed past their end */
 			ok = !have_n && int_of(val, 0, MP4HAND_MAX, &v);
 			have_n = true;
-			h->n = (int)v;
+			if (ok) h->n = (int)v;
 			if (ok && h->n) {
 				h->order = calloc((size_t)h->n, sizeof *h->order);
 				h->track = calloc((size_t)h->n, sizeof *h->track);

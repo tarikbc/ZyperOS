@@ -41,7 +41,7 @@ typedef struct {
 typedef struct {
 	int  artist;           /* the artist it is filed under; -1 for one that is not music's */
 	int  year;             /* 0 not known */
-	int  ms;               /* its songs together; 0 unless every one's is known */
+	long long ms;          /* its songs together; 0 unless every one's is known */
 	int  first, n;         /* its songs: ms_lib.order[first..], in the order they play */
 } ms_album;
 

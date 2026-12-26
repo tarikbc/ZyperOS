@@ -3,6 +3,7 @@
 #include "mp4thumb.h"
 
 #include "mp4_screen.h"
+#include "mp4art.h"      /* mp4art_image_fits: a cover too large to decode */
 #include "panel.h"       /* shot_path: a shot decodes on the frame */
 #include "ui.h"
 
@@ -42,7 +43,7 @@ static int         g_njobs, g_nout;
  * not decode */
 static SDL_Surface *decode(const char *path, int side)
 {
-	SDL_Surface *raw = IMG_Load(path), *s, *small;
+	SDL_Surface *raw = mp4art_image_fits(path) ? IMG_Load(path) : NULL, *s, *small;
 
 	if (!raw) return NULL;
 	s = SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_ARGB8888, 0);

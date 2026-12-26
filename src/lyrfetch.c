@@ -58,10 +58,15 @@ lf_kind lf_words(const char *json, size_t len, char **out)
 	jsv root, v;
 
 	*out = NULL;
-	if (!json || !len) return LF_NONE;
+	if (!json || !len) return LF_BAD;
 	root = js_root(json, len);
 	if (js_member(root, "instrumental", &v) && js_is_true(v)) return LF_INSTRUMENTAL;
 	if ((*out = words_of(root, "syncedLyrics", len))) return LF_SYNCED;
 	if ((*out = words_of(root, "plainLyrics", len))) return LF_PLAIN;
+	/* With none of the three it is no reply of LRCLIB's (a network's own
+	 * page, a reply cut short). It was taken for "no words" before, and the
+	 * song was then not asked about for a month. */
+	if (!js_member(root, "instrumental", &v) && !js_member(root, "syncedLyrics", &v) && !js_member(root, "plainLyrics", &v))
+		return LF_BAD;
 	return LF_NONE;
 }
