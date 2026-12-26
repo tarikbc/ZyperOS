@@ -49,8 +49,13 @@ int at_lstat(int root_fd, const char *rel, struct stat *st);
  * there is deleted itself, never what it points at */
 int at_unlink(int root_fd, const char *rel, int flags);
 
-/* Renames `from` to `to`, both under the same root */
+/* Renames `from` to `to`, both under the same root, written out before it
+ * answers: 0 done, -1 not renamed, 1 renamed and not written out, errno for
+ * the last two (src/safemove.h) */
 int at_rename(int root_fd, const char *from, const char *to);
+/* The same for a name that must be free: -1 with EEXIST where something has
+ * it */
+int at_rename_new(int root_fd, const char *from, const char *to);
 
 /* Whether a path string is under `root` with no link on the way: at_root +
  * at_lstat, for a caller that only reads (a listing). A caller that writes

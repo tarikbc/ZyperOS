@@ -386,7 +386,7 @@ static void hashes_save(const char *roms, const char *folder, const dl_game *gam
 	card2io_mkdir(dir, 0755);
 	hashes_path(roms, folder, path, sizeof path);
 	snprintf(tmp, sizeof tmp, "%s.part", path);
-	if (!(f = card2io_fopen(tmp, "w"))) return;
+	if (card2io_drop(tmp, path) || !(f = card2io_fopen(tmp, "w"))) return;
 	fprintf(f, "%s\n", HASHES_HEAD);
 	for (i = 0; i < n; i++) {
 		const dl_game *g = &games[i];

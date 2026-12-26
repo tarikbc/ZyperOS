@@ -36,6 +36,8 @@ captive_wifi_qr
 card2_mount_path
 card2_shelf_step
 card2io_mount
+card2io_recase_list where a rename that a power cut stopped is written down: a path, kept for the next line
+card2io_recase_run  such a rename is finished before the scan thread reads the card; with none written, one look
 card_folder
 cf_reset
 cf_stage

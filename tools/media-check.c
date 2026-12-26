@@ -47,6 +47,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -54,6 +55,7 @@
 extern int media_cut, media_full, media_refused;      /* tools/media-cut.c */
 extern bool media_full_once;
 extern const char *media_meanwhile;
+extern bool media_list_full, media_unsynced;
 static char root[] = "/tmp/zyperos-media-check-XXXXXX";
 static int failures;
 
@@ -187,6 +189,27 @@ static void use_and_put_back(void)
 	CHECK(!mf_file_use(roms, "SNES", "Game", from, &us, dest, sizeof dest), "a picture that is not there");
 	CHECK(holds(dest, "jp-box") && holds(before, "us-box"), "leaves the cover and Before as they were");
 	CHECK(artsrc_get("SNES", "Game", &got) && artsrc_same(&got, &jp), "and the record");
+
+	/* A part that may be its file's own data is kept aside (src/leftover.h) */
+	put(dest, "jp-box");
+	put(before, "jp-box");
+	same_time(dest, before);
+	snprintf(from, sizeof from, "%s/offer.img", root);
+	put(from, "eu-box-art");
+	CHECK(mf_file_use(roms, "SNES", "Game", from, &us, dest, sizeof dest), "a cover over a Before that is its twin");
+	/* The kept name follows the picture it shares data with, into .before */
+	snprintf(p, sizeof p, "%s/SNES/.media/.before/.Game.png.zyperos-kept", roms);
+	CHECK(holds(p, "jp-box"), "the twin was renamed onto");
+	CHECK(holds(dest, "eu-box-art") && holds(before, "jp-box"), "the cover and Before");
+	/* The same for the name Put Back goes through, a twin of Before */
+	snprintf(p, sizeof p, "%s/SNES/.media/Game.png.swap", roms);
+	put(p, "jp-box");
+	same_time(before, p);
+	CHECK(mf_file_put_back(roms, "SNES", "Game"), "Put Back with a twin in its way");
+	/* ...and back with it as the cover */
+	snprintf(p, sizeof p, "%s/SNES/.media/.Game.png.zyperos-kept", roms);
+	CHECK(holds(p, "jp-box"), "the twin in the way was renamed onto");
+	CHECK(holds(dest, "jp-box") && holds(before, "eu-box-art"), "the two changed places");
 
 	artsrc_forget("SNES", "Game");
 	CHECK(!artsrc_get("SNES", "Game", &got) && !artsrc_get_before("SNES", "Game", &got),
@@ -537,6 +560,35 @@ static void full_card(void)
 	CHECK(!artsrc_records("SNES", "Full", &us, &bad) && !artsrc_records("SNES", "Full", &TWO, &bad), "a record that cannot be written");
 	CHECK(artsrc_get("SNES", "Full", &got) && artsrc_same(&got, &ONE) && artsrc_get_before("SNES", "Full", &got) && artsrc_same(&got, &TWO),
 	      "leaves both as they were");
+}
+
+/* A refusal and a change not written out are each told apart from "nothing
+ * changed" */
+static void said_why(void)
+{
+	covers c;
+	char got[700];
+
+	printf("why a cover did not say done:\n");
+	lay(&c, "Said", REAL, "from the version before", NULL);
+	media_list_full = true;
+	CHECK(!pick(&c, "Said", "the new one", &ONE) && mf_card_full() && !mf_in_place() && holds(c.dest, REAL),
+	      "a full system card refuses a pick, and says it is full");
+	snprintf(got, sizeof got, "%s/offer.img", root);
+	put(got, "\x89PNG fetched");
+	lay(&c, "Said", NULL, NULL, NULL);
+	CHECK(mf_file_landed(got, c.dest) == -1 && mf_card_full(), "and so for a cover that was fetched");
+	media_list_full = false;
+	lay(&c, "Said", REAL, "from the version before", NULL);
+	mf_notes_clear();
+	CHECK(!mf_card_full(), "the next one starts clean");
+	media_unsynced = true;
+	CHECK(!mf_file_put_back(c.roms, "SNES", "Said") && mf_in_place() && holds(c.dest, "from the version before"),
+	      "Put Back not written out: changed, and known to be");
+	CHECK(!pick(&c, "Said", "the new one", &ONE) && mf_in_place() && holds(c.dest, "the new one"),
+	      "a pick not written out: the same");
+	media_unsynced = false;
+	CHECK(pick(&c, "Said", "one more", &ONE) && !mf_in_place(), "written out again");
 }
 
 /* Another thread's transaction on the library, as a gamelist's import has */
@@ -924,6 +976,7 @@ int main(int argc, char **argv)
 	power_cuts();
 	records_first();
 	full_card();
+	said_why();
 	beside_another();
 	fetched();
 	lengths();

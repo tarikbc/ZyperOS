@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See ownfile.h. */
 #include "ownfile.h"
+#include "safemove.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -119,24 +120,10 @@ static bool written(const char *from, const char *to)
 	return !e;
 }
 
-/* A folder's own records on the card (a rename) */
-static void folder_kept(const char *file)
-{
-	char dir[1024];
-	char *slash;
-	int fd;
-
-	snprintf(dir, sizeof dir, "%s", file);
-	if (!(slash = strrchr(dir, '/'))) return;
-	*slash = '\0';
-	if ((fd = open(dir, O_RDONLY | O_CLOEXEC)) < 0) return;
-	fsync(fd);
-	close(fd);
-}
-
 bool ownfile_repair(const char *root, const char *system, const char *name, char *why, size_t n)
 {
 	char mine[1024], theirs[1024], fresh[1040], kept[1040];
+	int away, in;
 	own_file f = ownfile_check(root, system, name);
 
 	if (n) why[0] = '\0';
@@ -158,19 +145,20 @@ bool ownfile_repair(const char *root, const char *system, const char *name, char
 		unlink(fresh);
 		return false;
 	}
-	if (rename(mine, kept) != 0) {
+	if ((away = safe_rename(mine, kept)) == SAFEMOVE_NOT) {
 		snprintf(why, n, "the damaged one could not be moved: %s", strerror(errno));
 		unlink(fresh);
 		return false;
 	}
-	if (rename(fresh, mine) != 0) {
+	if ((in = safe_rename(fresh, mine)) == SAFEMOVE_NOT) {
 		snprintf(why, n, "the new one could not take its place: %s", strerror(errno));
-		if (rename(kept, mine) != 0) fprintf(stderr, "ownfile: %s stays as %s\n", mine, kept);
+		if (safe_rename(kept, mine) == SAFEMOVE_NOT) fprintf(stderr, "ownfile: %s stays as %s\n", mine, kept);
 		unlink(fresh);
 		return false;
 	}
-	folder_kept(mine);
-	return true;
+	/* In place; not said done before the card has it */
+	if (away || in) snprintf(why, n, "written again, but the card has not taken it yet");
+	return !away && !in;
 }
 
 void ownfile_say(const own_file *f, const char *name, char *out, size_t n)

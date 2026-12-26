@@ -29,6 +29,7 @@
 #include "ui.h"
 #include "uisound.h"
 #include "zyperdraw.h"
+#include "safemove.h"
 
 #include <SDL_image.h>
 #include <errno.h>
@@ -220,7 +221,7 @@ static int shot_write(void *arg)
 	bool ok;
 
 	snprintf(tmp, sizeof tmp, "%s.part", j->path);
-	ok = IMG_SavePNG(j->s, tmp) == 0 && rename(tmp, j->path) == 0;
+	ok = IMG_SavePNG(j->s, tmp) == 0 && safe_rename(tmp, j->path) == 0;
 	if (!ok) {
 		fprintf(stderr, "screenshot: %s not written: %s\n", j->path, SDL_GetError());
 		unlink(tmp);

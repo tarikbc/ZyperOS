@@ -193,7 +193,7 @@ function trailed(url, blob) {
 
 /* A file onto the card at `path`, by fetch: a cover the page fetched */
 function putFile(path, blob) {
-	const put = trailed('/api/file?p=' + enc(path), blob);
+	const put = trailed('/api/file?replace=1&p=' + enc(path), blob);
 	return api('PUT', put.url, put.body);
 }
 
@@ -1435,8 +1435,9 @@ $('more').addEventListener('click', () => {
  * true, with no field) on the yes, null on Cancel or Escape. */
 let dlgDone = null;
 
-function ask({ title, text = '', field = null, yes, danger = false, alone = false }) {
+function ask({ title, text = '', field = null, yes, no = t('cancel'), danger = false, alone = false }) {
 	closeDialog(null);
+	$('dlgno').textContent = no;
 	/* `alone`: a note with one button, nothing to cancel */
 	$('dlgno').hidden = alone;
 	$('dlghead').textContent = title;
@@ -1773,6 +1774,46 @@ async function fitting(files, dir = cwd) {
 	return ok ? fit : null;
 }
 
+/* One question for every file of a batch whose name has a file in its folder
+ * already: Replace, or Skip (Escape and a click outside skip too) */
+function askReplace(jobs) {
+	const names = jobs.slice(0, 5).map((j) => j.file.name).join(', ');
+	/* Replace writes over the ones past the fifth too: said, with how many */
+	const more = jobs.length > 5 ? ', ' + t('replace.more', jobs.length - 5) : '';
+	return ask({ title: tn('replace.head', jobs.length), text: names + more,
+		yes: t('act.replace'), no: t('act.skip') });
+}
+
+/* The jobs to send: asked before the first of them goes. A name that becomes
+ * taken later is refused by the handheld, and asked about when the queue ends */
+async function unlessTaken(jobs) {
+	const there = new Map();
+	for (const dir of new Set(jobs.map((j) => j.dir))) {
+		try {
+			const list = await (await api('GET', '/api/list?p=' + enc(dir))).json();
+			there.set(dir, new Set(list.entries.filter((e) => !e.dir).map((e) => e.name.toLowerCase())));
+		} catch (e) {
+			if (e.message === 'unauthorized') return [];
+			/* no folder yet, or no answer: the handheld decides each */
+		}
+	}
+	const taken = jobs.filter((j) => there.has(j.dir) && there.get(j.dir).has(j.file.name.toLowerCase()));
+	if (!taken.length) return jobs;
+	if (!await askReplace(taken)) return jobs.filter((j) => !taken.includes(j));
+	for (const j of taken) j.replace = true;
+	return jobs;
+}
+
+/* The files the handheld refused for a taken name, once the rest are through */
+async function replaceRefused(refused) {
+	const yes = await askReplace(refused);
+	const jobs = refused.filter((j) => queue.includes(j));
+	if (!yes || !jobs.length) return;
+	for (const j of jobs) Object.assign(j, { replace: true, state: 'waiting', why: '' });
+	drawQueue();
+	if (!sending) next();
+}
+
 /* A new batch: what the last one left on the panel goes */
 function fresh() {
 	if (sending) return;
@@ -1803,8 +1844,10 @@ async function enqueue(list, dest) {
 	if (held && sending) { toast(held, true); return; }
 	files = await fitting(files, dir);
 	if (!files || !files.length) return;
+	const jobs = await unlessTaken(files.map((file) => ({ file, dir, pct: 0, state: 'waiting' })));
+	if (!jobs.length) return;
 	fresh();
-	for (const f of files) queue.push({ file: f, dir, pct: 0, state: 'waiting' });
+	queue.push(...jobs);
 	drawQueue();
 	if (!sending) next();
 }
@@ -1908,9 +1951,11 @@ async function enqueueTree(tree, dest) {
 		for (const d of tree.dirs) await makeDir(dir + '/' + d);
 	} catch (err) { toast(err.message, true); return; }
 	if (!files.length) { toast(t('ops.folder_made')); go(cwd, 'none').catch(() => {}); return; }
+	const jobs = await unlessTaken(files.map(({ file, rel }) =>
+		({ file, dir: rel ? dir + '/' + rel : dir, pct: 0, state: 'waiting' })));
+	if (!jobs.length) { go(cwd, 'none').catch(() => {}); return; }
 	fresh();
-	for (const { file, rel } of files)
-		queue.push({ file, dir: rel ? dir + '/' + rel : dir, pct: 0, state: 'waiting' });
+	queue.push(...jobs);
 	drawQueue();
 	if (!sending) next();
 }
@@ -1978,6 +2023,9 @@ function next() {
 		if (!inSettings) go(cwd, 'none').catch(() => {});
 		drawArt();
 		drawRoom();
+		const refused = held ? [] : queue.filter((j) => j.taken);
+		for (const j of refused) j.taken = false;
+		if (refused.length) replaceRefused(refused);
 		return;
 	}
 	if (!sending) watch(true);
@@ -2020,7 +2068,7 @@ const RESUME = {
 let canResume = true;      /* false once the handheld says it cannot: an older one */
 
 const keyOf = (job) => 'p=' + enc(job.dir + '/' + job.file.name) + '&size=' + job.file.size +
-	'&mod=' + (Math.trunc(job.file.lastModified) || 0);
+	'&mod=' + (Math.trunc(job.file.lastModified) || 0) + (job.replace ? '&replace=1' : '');
 /* How much of a waiting file the handheld keeps, as far as the page can say
  * while it cannot ask: what went, which the next answer corrects */
 const kept = (job) => job.loaded || 0;
@@ -2137,6 +2185,8 @@ function send(job, from) {
 		}
 		/* Not from where the handheld is: asked again, and from there */
 		if (xhr.status === 409) return again(job, why);
+		/* The name got a file since the batch was asked about */
+		if (xhr.status === 412) { job.taken = true; return fail(job, why); }
 		if (xhr.status === 401) { pause(job); showGate(endedWords()); return; }
 		if (xhr.status === 503) {
 			/* Refused before a byte went: the handheld is closing */

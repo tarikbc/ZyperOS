@@ -213,6 +213,7 @@ bool ra_set_from_json_hash(const char *json, size_t len, long gameid,
 
 	snprintf(tmp, sizeof tmp, "%s.part", out_path);
 	/* on the second card through src/card2io.h */
+	if (card2io_drop(tmp, out_path)) return false;   /* src/leftover.h */
 	out = card2io_fopen(tmp, "w");
 	if (!out) return false;
 

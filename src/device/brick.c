@@ -39,6 +39,7 @@
 #include "usbport.h"   /* plat_usb_port: the worn profile's port */
 #endif
 #include "usbdrive_pics.h"   /* plat_save_screen_hidden: usbdrive's pictures' size */
+#include "../safemove.h"
 
 /* The Brick's own hardware: a device build's alone (mk/cross.mk). The host
  * build (mk/native.mk, ZYPEROS_DESK) takes the host's half beside it on
@@ -198,7 +199,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");

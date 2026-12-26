@@ -1685,6 +1685,7 @@ void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
 
 	art_cancel();
 	memset(&g_st, 0, sizeof g_st);
+	mf_notes_clear();
 	g_lr_good = g_lr_dead = false;
 	g_si = g_ri = 0;
 	g_nretry = g_qi = 0;
@@ -2895,6 +2896,8 @@ void art_status(art_progress *out)
 	 * a run-level fact rather than a system-level one - the pass stops for
 	 * the whole run - so it cannot be written when it happens: the next
 	 * system's own report would overwrite it a moment later. */
+	if (mf_card_full() && !out->problem[0])
+		snprintf(out->problem, sizeof out->problem, "%s", T(S_GAMEMENU_SYSTEM_FULL));
 	if (g_ss_note != NO_WHY && !out->problem[0])
 		snprintf(out->problem, sizeof out->problem, "%s", T(g_ss_note));
 	if (g_sg_note != NO_WHY && !out->problem[0])
