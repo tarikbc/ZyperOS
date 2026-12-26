@@ -168,7 +168,10 @@ def closes(w, base, ck):
     search(w, ck)
     ck(w.step('b', 'Search Games', 'z'), 'B on the page: the keyboard, z in it')
     ck(w.step('b', 'Search Games', ''), 'B deletes the z')
-    ck(w.step('b', None, 'Search Games'), f'B with nothing left closes the search ({brief(w)})')
+    shut = w.step('b', None, 'Search Games')
+    ck(shut, f'B with nothing left closes the search ({brief(w)})')
+    if not shut:
+        return          # each step after it would wait out its ceiling, and the check its limit, with nothing said
     ck(w.step('a', 'Search Games', ''), f'A opens it again, empty ({brief(w)})')
     ck(w.step('b', None, 'Search Games'), f'and B closes it at once ({brief(w)})')
     search(w, ck)
