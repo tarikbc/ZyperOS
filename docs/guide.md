@@ -2569,7 +2569,9 @@ play: both, newer first, with where and how long each was played. The other
 one is kept for 30 days.
 
 **Older copies.** A save that is replaced or deleted on one device is kept
-on the others for 30 days, in the folder's `.stversions`. Look there too when
+on the others for 30 days, in the folder's `.stversions`. The save you did not
+pick is there too, with its time in the name twice: give it the game's own
+name to play it again. Look there too when
 a game starts with **The game's save failed**: the file the game had stays
 on that card beside the save, its name ending in `.srm.unread`, and what you
 save from then on is sent as always.

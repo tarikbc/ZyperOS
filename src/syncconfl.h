@@ -24,9 +24,9 @@
  * when it was written (its Play Time session, src/synclists.h), and when.
  * The one picked takes the game's own names, its save, its state and its
  * picture together; every other copy goes into the folder's older copies
- * (.stversions at the root of its Syncthing folder, named as Syncthing's
- * versioning names them, "Moss Knight~20261211-143012.srm" at the time it
- * goes there), which Syncthing does not sync and keeps 30 days.
+ * (.stversions at the root of its Syncthing folder, under a name of its own
+ * with the time it goes there: src/syncolder.h), which Syncthing does not
+ * sync and keeps 30 days.
  *
  * POSIX only, no SDL: tools/sync-check.c holds it on a scratch folder. */
 
@@ -55,8 +55,8 @@ bool syncconfl_pair(const char *dir, const char *file, syncconfl_file out[2]);
 
 /* The player's pick: `keep` (the file's own name, or one of its conflict
  * copies' names) becomes `file`; every other copy goes into `dir`'s
- * .stversions under Syncthing's version name. False when a rename failed
- * (nothing is ever deleted). */
+ * .stversions (src/syncolder.h). False when a rename failed (nothing is ever
+ * deleted, and no copy takes the file's name while the file has it). */
 bool syncconfl_resolve(const char *dir, const char *file, const char *keep);
 /* The same with the older copies in `vdir`: the root .stversions of the
  * Syncthing folder `dir` is in, and `dir`'s path below it (the states'
@@ -64,9 +64,9 @@ bool syncconfl_resolve(const char *dir, const char *file, const char *keep);
  * the file and every copy of it go there. */
 bool syncconfl_resolve_into(const char *dir, const char *vdir, const char *file, const char *keep);
 
-/* `file` in `dir` into the older copies in `vdir`, under its version name
- * at the time it goes there (a resume the launcher does not hand Diatom:
- * the state Diatom writes as the game ends would go over it) */
+/* `file` in `dir` into the older copies in `vdir`, as src/syncolder.h puts
+ * one there (a resume the launcher does not hand Diatom: the state Diatom
+ * writes as the game ends would go over it) */
 bool syncconfl_set_aside(const char *dir, const char *vdir, const char *file);
 
 /* Two times of one moment on two cards: FAT keeps even seconds; the window
@@ -127,7 +127,7 @@ int syncconfl_versions(const char *dir, const char *file, syncconfl_file *out, i
  * goes into the older copies first, so nothing is lost either way */
 bool syncconfl_put_back(const char *dir, const char *file, const char *version);
 
-/* The version's name for `file` at `t` ("Moss Knight~20261211-143012.srm") */
+/* Syncthing's name for a version of `file` at `t` ("Moss Knight~20261211-143012.srm") */
 void syncconfl_version_name(const char *file, time_t t, char *out, size_t n);
 
 #endif
