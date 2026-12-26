@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] A test card's: the module's parameter rd_island. At 0 the
+ GPU's cores stay powered while it idles, so the CPU is not asked to switch
+ them between frames; at 1, the default, as before. Said in the log at the
+ load. Not for a release
+
+---
+--- a/services/system/rogue/sunxi_a133/sysconfig.c
++++ b/services/system/rogue/sunxi_a133/sysconfig.c
+@@ -78,9 +78,17 @@
+ #if defined(__linux__)
+ #include <linux/clk.h>
+ #include <linux/dma-mapping.h>
++#include <linux/moduleparam.h>
+ #include <linux/platform_device.h>
+ #endif
+ 
++/* A test card's: 0 keeps the GPU's cores powered between two pieces of work,
++ * where the GPU otherwise asks the CPU to switch them (the power unit's
++ * interrupt, drivers/soc/sunxi/pm_domains.c). Read once, at the load */
++static bool rd_island = true;
++module_param(rd_island, bool, 0444);
++MODULE_PARM_DESC(rd_island, "switch the GPU's core power when it idles (default on)");
++
+ #include "platform.h"
+ 
+ /* Static device configuration (DDK 1.19 pattern) */
+@@ -208,7 +216,8 @@
+ 	} else {
+ 		gsRGXTimingInfo.bEnableActivePM = IMG_FALSE;
+ 	}
+-	gsRGXTimingInfo.bEnableRDPowIsland = IMG_TRUE;
++	gsRGXTimingInfo.bEnableRDPowIsland = rd_island ? IMG_TRUE : IMG_FALSE;
++	dev_info(dev, "pvrsrvkm: core power switched at idle: %s\n", rd_island ? "yes" : "no");
+ 	gsRGXTimingInfo.ui32ActivePMLatencyms = SYS_RGX_ACTIVE_POWER_LATENCY_MS;
+ 
+ 	/* Setup RGX data */

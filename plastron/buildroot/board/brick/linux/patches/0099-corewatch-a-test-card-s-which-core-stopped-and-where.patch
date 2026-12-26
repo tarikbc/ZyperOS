@@ -1,0 +1,528 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] corewatch, a test card's: which core stopped, and where. Each
+ core counts a beat once a second from a timer of its own and looks at the
+ others'. One that stood for 6 s is written into the RTC's general-purpose
+ word 3 and into the picture, with the interrupt it served and its step in
+ the idle code or the GPU's power switch, and the watchdog's reset follows.
+ 4.9 on arm64 has nothing that says it (see kernel/corewatch.c). Not for a
+ release
+
+---
+--- a/drivers/cpufreq/cpufreq-dt.c
++++ b/drivers/cpufreq/cpufreq-dt.c
+@@ -12,6 +12,7 @@
+ #define pr_fmt(fmt)	KBUILD_MODNAME ": " fmt
+ 
+ #include <linux/clk.h>
++#include <linux/corewatch.h>
+ #include <linux/cpu.h>
+ #include <linux/cpu_cooling.h>
+ #include <linux/cpufreq.h>
+@@ -44,9 +45,13 @@
+ static int set_target(struct cpufreq_policy *policy, unsigned int index)
+ {
+ 	struct private_data *priv = policy->driver_data;
++	int ret;
+ 
+-	return dev_pm_opp_set_rate(priv->cpu_dev,
+-				   policy->freq_table[index].frequency * 1000);
++	WRITE_ONCE(corewatch_speed, 1);
++	ret = dev_pm_opp_set_rate(priv->cpu_dev,
++				  policy->freq_table[index].frequency * 1000);
++	WRITE_ONCE(corewatch_speed, 0);
++	return ret;
+ }
+ 
+ /*
+--- a/drivers/cpuidle/cpuidle-arm.c
++++ b/drivers/cpuidle/cpuidle-arm.c
+@@ -11,6 +11,7 @@
+ 
+ #define pr_fmt(fmt) "CPUidle arm: " fmt
+ 
++#include <linux/corewatch.h>
+ #include <linux/cpuidle.h>
+ #include <linux/cpumask.h>
+ #include <linux/cpu_pm.h>
+@@ -34,7 +35,7 @@
+  * Called from the CPUidle framework to program the device to the
+  * specified target state selected by the governor.
+  */
+-static int arm_enter_idle_state(struct cpuidle_device *dev,
++static int arm_enter_idle_state_real(struct cpuidle_device *dev,
+ 				struct cpuidle_driver *drv, int idx)
+ {
+ #if !defined(CONFIG_SUNXI_CPU0IDLE)
+@@ -56,6 +57,16 @@
+ 	 * parameter.
+ 	 */
+ 	return CPU_PM_CPU_IDLE_ENTER(arm_cpuidle_suspend, idx);
++}
++
++static int arm_enter_idle_state(struct cpuidle_device *dev,
++				struct cpuidle_driver *drv, int idx)
++{
++	u32 before = corewatch_step(idx ? CW_DEEP : CW_WFI);
++	int ret = arm_enter_idle_state_real(dev, drv, idx);
++
++	corewatch_step(before);
++	return ret;
+ }
+ 
+ static struct cpuidle_driver arm_idle_driver __initdata = {
+--- a/drivers/irqchip/irq-gic.c
++++ b/drivers/irqchip/irq-gic.c
+@@ -28,6 +28,7 @@
+ #include <linux/smp.h>
+ #include <linux/cpu.h>
+ #include <linux/cpu_pm.h>
++#include <linux/corewatch.h>
+ #include <linux/cpumask.h>
+ #include <linux/io.h>
+ #include <linux/of.h>
+@@ -361,7 +362,9 @@
+ 		if (likely(irqnr > 15 && irqnr < 1020)) {
+ 			if (static_key_true(&supports_deactivate))
+ 				writel_relaxed(irqstat, cpu_base + GIC_CPU_EOI);
++			corewatch_irq_in(irqnr);
+ 			handle_domain_irq(gic->domain, irqnr, regs);
++			corewatch_irq_out();
+ 			continue;
+ 		}
+ 		if (irqnr < 16) {
+@@ -377,7 +380,9 @@
+ 			 * Pairs with the write barrier in gic_raise_softirq
+ 			 */
+ 			smp_rmb();
++			corewatch_irq_in(irqnr);
+ 			handle_IPI(irqnr, regs);
++			corewatch_irq_out();
+ #endif
+ 			continue;
+ 		}
+--- a/drivers/rtc/rtc-sunxi.c
++++ b/drivers/rtc/rtc-sunxi.c
+@@ -23,6 +23,7 @@
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+ #include <linux/nvmem-provider.h>
++#include <linux/corewatch.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <linux/of_device.h>
+@@ -978,6 +979,7 @@
+ 
+ 	sunxi_rtc_nvmem_cfg.dev = &pdev->dev;
+ 	sunxi_rtc_nvmem_cfg.priv = chip;
++	corewatch_word = chip->base + SUNXI_GP_DATA + 4 * 3;
+ 	sunxi_rtc_nvmem = nvmem_register(&sunxi_rtc_nvmem_cfg);
+ 	if (IS_ERR(sunxi_rtc_nvmem)) {
+ 		dev_err(&pdev->dev, "Could not register the general-purpose data\n");
+--- a/drivers/soc/sunxi/pm_domains.c
++++ b/drivers/soc/sunxi/pm_domains.c
+@@ -13,6 +13,7 @@
+  * published by the Free Software Foundation.
+  */
+ 
++#include <linux/corewatch.h>
+ #include <linux/io.h>
+ #include <linux/interrupt.h>
+ #include <linux/err.h>
+@@ -143,14 +144,18 @@
+ 
+ static inline void domain_b_on_flow(struct gpu_pm_domain *pd)
+ {
++	corewatch_step(CW_PPU_ON);
+ 	gpu_pwrb_on(pd);
++	corewatch_step(CW_PPU_ON_ISO);
+ 	gpu_iso_b(pd, false);
+ 	regmap_write(pd->regmap, GPU_PD_STAT_REG, GPU_PD_STAT_3D);
+ }
+ 
+ static inline void domain_b_off_flow(struct gpu_pm_domain *pd)
+ {
++	corewatch_step(CW_PPU_OFF_ISO);
+ 	gpu_iso_b(pd, true);
++	corewatch_step(CW_PPU_OFF);
+ 	gpu_pwrb_off(pd);
+ 	regmap_write(pd->regmap, GPU_PD_STAT_REG, GPU_PD_STAT_HOST);
+ }
+@@ -159,6 +164,7 @@
+ {
+ 	struct gpu_pm_domain *pd = dev_id;
+ 	unsigned int rdata;
++	u32 before = corewatch_step(CW_PPU);
+ 
+ 	regmap_read(pd->regmap, PPU_STAT_REG, &rdata);
+ 
+@@ -173,6 +179,7 @@
+ 			== GPU_STAT_HOST_2_3D)
+ 			domain_b_on_flow(pd);
+ 
++		corewatch_step(CW_PPU_DONE);
+ 		/* clear gpu power req pending */
+ 		regmap_write(pd->regmap, PPU_STAT_REG, 0x1);
+ 		/* send complete signal to gpu*/
+@@ -181,6 +188,7 @@
+ 			rdata | PPU_POWER_ON_COMPLETE);
+ 		spin_unlock(&ppu_lock);
+ 	}
++	corewatch_step(before);
+ 
+ 	return IRQ_HANDLED;
+ }
+--- a/drivers/watchdog/sunxi_wdt.c
++++ b/drivers/watchdog/sunxi_wdt.c
+@@ -14,6 +14,7 @@
+  */
+ 
+ #include <linux/clk.h>
++#include <linux/corewatch.h>
+ #include <linux/delay.h>
+ #include <linux/err.h>
+ #include <linux/init.h>
+@@ -124,6 +125,9 @@
+ 	void __iomem *wdt_base = sunxi_wdt->wdt_base;
+ 	const struct sunxi_wdt_reg *regs = sunxi_wdt->wdt_regs;
+ 
++	/* A core has stopped: the reset, 16 s after the last reload */
++	if (READ_ONCE(corewatch_found))
++		return 0;
+ 	writel(WDT_CTRL_RELOAD, wdt_base + regs->wdt_ctrl);
+ 
+ 	return 0;
+--- a/include/linux/corewatch.h
++++ b/include/linux/corewatch.h
+@@ -0,0 +1,74 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * corewatch: which core stopped, and where (kernel/corewatch.c). A test
++ * card's kernel only, never a release's.
++ *
++ * Every core leaves what it is doing in a line of its own: the interrupt it
++ * serves, and a step at the few places below. All plain stores to its own
++ * line of memory, which the other cores read once a second.
++ */
++#ifndef _LINUX_COREWATCH_H
++#define _LINUX_COREWATCH_H
++
++#include <linux/cache.h>
++#include <linux/compiler.h>
++#include <linux/percpu.h>
++#include <linux/types.h>
++
++#define COREWATCH_NO_IRQ	255
++
++enum corewatch_step {
++	CW_NONE,
++	CW_WFI,			/* 1 idle, WFI */
++	CW_DEEP,		/* 2 idle, a deeper state asked of the firmware */
++	CW_PPU,			/* 3 the GPU power unit's interrupt: its status read */
++	CW_PPU_OFF_ISO,		/* 4 core domain off: isolated */
++	CW_PPU_OFF,		/* 5 core domain off: the switch */
++	CW_PPU_ON,		/* 6 core domain on: the switches */
++	CW_PPU_ON_ISO,		/* 7 core domain on: isolation out */
++	CW_PPU_DONE,		/* 8 the answer to the GPU */
++	CW_GPU_CLOCK,		/* 9 the GPU's clock register at its power on */
++};
++
++struct corewatch_core {
++	u32 beat;		/* counts once a second, from the core's timer */
++	u32 irqs;		/* interrupts taken */
++	u32 irq;		/* the one it serves, or COREWATCH_NO_IRQ */
++	u32 step;
++	u32 on;			/* online, its timer running */
++} ____cacheline_aligned;
++
++DECLARE_PER_CPU(struct corewatch_core, corewatch_core);
++
++/* 1 once a stopped core was found: the watchdog is petted no more */
++extern int corewatch_found;
++/* 1 while the CPU's speed and supply change (the task can move, so not a core's) */
++extern int corewatch_speed;
++/* The RTC's word that keeps the finding, once its driver has it mapped */
++extern void __iomem *corewatch_word;
++
++/* With interrupts off: the caller is the interrupt's entry */
++static inline void corewatch_irq_in(u32 irq)
++{
++	struct corewatch_core *c = raw_cpu_ptr(&corewatch_core);
++
++	WRITE_ONCE(c->irqs, c->irqs + 1);
++	WRITE_ONCE(c->irq, irq < COREWATCH_NO_IRQ ? irq : COREWATCH_NO_IRQ - 1);
++}
++
++static inline void corewatch_irq_out(void)
++{
++	WRITE_ONCE(raw_cpu_ptr(&corewatch_core)->irq, COREWATCH_NO_IRQ);
++}
++
++/* Where the caller cannot move to another core. The step before, to put back */
++static inline u32 corewatch_step(u32 step)
++{
++	struct corewatch_core *c = raw_cpu_ptr(&corewatch_core);
++	u32 before = c->step;
++
++	WRITE_ONCE(c->step, step);
++	return before;
++}
++
++#endif
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -11,6 +11,7 @@
+ 	    notifier.o ksysfs.o cred.o reboot.o \
+ 	    async.o range.o smpboot.o ucount.o
+ 
++obj-y += corewatch.o
+ obj-$(CONFIG_MULTIUSER) += groups.o
+ 
+ ifdef CONFIG_FUNCTION_TRACER
+--- a/kernel/corewatch.c
++++ b/kernel/corewatch.c
+@@ -0,0 +1,244 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * corewatch: which core stopped, and where. For the TrimUI Brick's freeze
++ * with a stopped core (the picture stands, the sound loops, POWER is dead).
++ * A test card's kernel only.
++ *
++ * Linux 4.9 on arm64 has nothing that says it: the soft lockup detector runs
++ * on the core that is stuck, the hard one needs an NMI, and the RCU stall
++ * report counts jiffies, which stand still with the core that keeps them.
++ *
++ * So each core has a timer of its own, once a second, which counts its beat
++ * and looks at every other core's. A beat that stood for LIMIT of the
++ * looking core's own seconds is a stopped core. The first core to see one
++ *   1. writes it into the RTC's general-purpose word 3, which outlives the
++ *      watchdog's reset and a cut of the power,
++ *   2. paints it into the picture, for a photo,
++ *   3. ends the petting of the watchdog, whose reset then comes in 16 s,
++ *   4. says it in the log.
++ * In that order: the log last, as the stopped core may hold its lock.
++ *
++ * The word: 31:24 0x2a, 23:22 the core, 21:16 its step (corewatch.h), 15:8
++ * its interrupt (the GIC's number, 255 none, 0 to 15 another core's call),
++ * 7:4 every core that stands, a bit each, 3 the core still took interrupts,
++ * so it lost its timer and did not stop, 2 the CPU's speed was changing,
++ * 1:0 the core that saw it.
++ *
++ * A core whose timer got lost while it idles takes no interrupt either, if
++ * none is meant for it. So a second before the finding it is called once: a
++ * live core answers, and says so in bit 3, or by beating again.
++ *
++ * All cores stopped at once leave no word: then the watchdog's reset comes
++ * by itself, as nobody pets it.
++ */
++#include <linux/atomic.h>
++#include <linux/corewatch.h>
++#include <linux/cpu.h>
++#include <linux/cpuhotplug.h>
++#include <linux/fb.h>
++#include <linux/hrtimer.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/sched.h>
++#include <linux/smp.h>
++#include <linux/string.h>
++
++#include "sched/sched.h"
++
++#define CORES	4		/* the word has room for four */
++#define LIMIT	6		/* seconds a beat stands */
++#define MARK	0x2a000000u
++
++/* What a core saw of the others */
++struct look {
++	u32 beat[CORES];
++	u32 irqs[CORES];	/* at the first look that found the beat standing */
++	u32 stands[CORES];
++};
++
++DEFINE_PER_CPU(struct corewatch_core, corewatch_core) = { .irq = COREWATCH_NO_IRQ };
++EXPORT_PER_CPU_SYMBOL_GPL(corewatch_core);
++int corewatch_found;
++int corewatch_speed;
++void __iomem *corewatch_word;
++
++static DEFINE_PER_CPU(struct look, look);
++static DEFINE_PER_CPU(struct hrtimer, beat);
++static atomic_t first = ATOMIC_INIT(0);
++static u32 found_word;
++
++/* The longest a look took, in ns: /sys/module/corewatch/parameters/worst_ns */
++static unsigned int worst_ns;
++module_param(worst_ns, uint, 0444);
++
++/* 3 x 5 dots a letter, the top row in the high bits: 0 to 9, then A to Z */
++static const u16 dots[36] = {
++	075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
++	075755, 065656, 074447, 065556, 074647, 074644, 074557, 055755, 072227, 011157,
++	055655, 044447, 057755, 065555, 075557, 075744, 075571, 075765, 074717, 072222,
++	055557, 055552, 055775, 055255, 055222, 071247,
++};
++
++#define DOT	10		/* pixels a dot */
++#define LINE_H	(7 * DOT)
++
++static void paint_line(struct fb_info *fb, u32 top, const char *text)
++{
++	u32 x, y, wide = fb->var.xres, col, bit;
++	u32 __iomem *row;
++	size_t len = strlen(text);
++	int c;
++	u16 g;
++
++	for (y = 0; y < LINE_H; y++) {
++		row = (u32 __iomem *)(fb->screen_base + (size_t)(top + y) * fb->fix.line_length);
++		for (x = 0; x < wide; x++) {
++			g = 0;
++			col = x / DOT;
++			c = col / 4 < len ? text[col / 4] : ' ';
++			if (c >= '0' && c <= '9')
++				g = dots[c - '0'];
++			else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'z')
++				g = dots[(c | 0x20) - 'a' + 10];
++			bit = y / DOT;
++			if (bit < 5 && col % 4 < 3)
++				g = g >> (3 * (4 - bit)) >> (2 - col % 4) & 1;
++			else
++				g = 0;
++			writel_relaxed(g ? 0xffffffff : 0xff000000, row + x);
++		}
++	}
++}
++
++/* On every page of the screen's memory: which one shows is not known here */
++static void paint(u32 word, int cpu, const char *comm)
++{
++	struct fb_info *fb = registered_fb[0];
++	char text[4][24];
++	u32 rows, page, i;
++
++	if (!fb || !fb->screen_base || fb->var.bits_per_pixel != 32 || !fb->fix.line_length ||
++	    fb->var.xres * 4 > fb->fix.line_length || fb->var.yres < 4 * LINE_H)
++		return;
++	snprintf(text[0], sizeof(text[0]), "%08X", word);
++	snprintf(text[1], sizeof(text[1]), "CORE %d STEP %u", cpu, word >> 16 & 63);
++	snprintf(text[2], sizeof(text[2]), "IRQ %u", word >> 8 & 255);
++	snprintf(text[3], sizeof(text[3]), "%s", comm);
++	rows = fb->fix.smem_len / fb->fix.line_length;
++	for (page = 0; page + fb->var.yres <= rows; page += fb->var.yres)
++		for (i = 0; i < 4; i++)
++			paint_line(fb, page + i * LINE_H, text[i]);
++	wmb();
++}
++
++static void found(int me, int cpu, struct look *l)
++{
++	struct corewatch_core *c = per_cpu_ptr(&corewatch_core, cpu);
++	char comm[TASK_COMM_LEN + 1] = "";
++	u32 word, i;
++
++	if (atomic_cmpxchg(&first, 0, 1))
++		return;
++	word = MARK | cpu << 22 | (READ_ONCE(c->step) & 63) << 16 | (READ_ONCE(c->irq) & 255) << 8 | me;
++	for (i = 0; i < CORES; i++)
++		if (l->stands[i] >= LIMIT - 1)
++			word |= 1u << (4 + i);
++	if (READ_ONCE(c->irqs) != l->irqs[cpu])
++		word |= 8;
++	if (READ_ONCE(corewatch_speed))
++		word |= 4;
++	WRITE_ONCE(found_word, word);
++	if (corewatch_word)
++		writel(word, corewatch_word);
++	WRITE_ONCE(corewatch_found, 1);
++	rcu_read_lock();
++	memcpy(comm, READ_ONCE(cpu_curr(cpu))->comm, TASK_COMM_LEN);
++	rcu_read_unlock();
++	paint(word, cpu, comm);
++	pr_emerg("corewatch: core %d %s: step %u, interrupt %u, task %s, word %08x, seen by core %d\n", cpu,
++		 word & 8 ? "lost its timer" : "stopped", word >> 16 & 63, word >> 8 & 255, comm, word, me);
++}
++
++static enum hrtimer_restart beat_fn(struct hrtimer *t)
++{
++	int me = smp_processor_id(), cpu, stopped = -1;
++	struct look *l = this_cpu_ptr(&look);
++	ktime_t from = ktime_get();
++	struct corewatch_core *c;
++	u32 beat_now, took;
++
++	c = this_cpu_ptr(&corewatch_core);
++	WRITE_ONCE(c->beat, c->beat + 1);
++	/* Again: railnote may have been about to write the same word */
++	if (READ_ONCE(found_word)) {
++		if (corewatch_word)
++			writel(found_word, corewatch_word);
++		goto again;
++	}
++	for (cpu = 0; cpu < CORES && cpu < nr_cpu_ids; cpu++) {
++		if (cpu == me)
++			continue;
++		c = per_cpu_ptr(&corewatch_core, cpu);
++		beat_now = READ_ONCE(c->beat);
++		if (!READ_ONCE(c->on) || beat_now != l->beat[cpu]) {
++			if (l->stands[cpu] >= LIMIT - 1 && READ_ONCE(c->on))
++				pr_warn("corewatch: core %d beats again after %u s, called by core %d\n", cpu,
++					l->stands[cpu], me);
++			l->beat[cpu] = beat_now;
++			l->stands[cpu] = 0;
++			continue;
++		}
++		if (++l->stands[cpu] == 1)
++			l->irqs[cpu] = READ_ONCE(c->irqs);
++		if (l->stands[cpu] == LIMIT - 1)
++			smp_send_reschedule(cpu);
++		if (l->stands[cpu] >= LIMIT && stopped < 0)
++			stopped = cpu;
++	}
++	if (stopped >= 0)
++		found(me, stopped, l);
++	took = ktime_to_ns(ktime_sub(ktime_get(), from));
++	if (took > worst_ns)
++		worst_ns = took;
++again:
++	hrtimer_forward_now(t, ktime_set(1, 0));
++	return HRTIMER_RESTART;
++}
++
++/* Both run on the core itself */
++static int core_up(unsigned int cpu)
++{
++	struct hrtimer *t = this_cpu_ptr(&beat);
++
++	if (cpu >= CORES)
++		return 0;
++	memset(this_cpu_ptr(&look), 0, sizeof(struct look));
++	hrtimer_init(t, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
++	t->function = beat_fn;
++	hrtimer_start(t, ktime_set(1, 0), HRTIMER_MODE_REL_PINNED);
++	WRITE_ONCE(this_cpu_ptr(&corewatch_core)->on, 1);
++	return 0;
++}
++
++static int core_down(unsigned int cpu)
++{
++	if (cpu >= CORES)
++		return 0;
++	WRITE_ONCE(this_cpu_ptr(&corewatch_core)->on, 0);
++	hrtimer_cancel(this_cpu_ptr(&beat));
++	return 0;
++}
++
++static int __init corewatch_init(void)
++{
++	int ret = cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, "corewatch:online", core_up, core_down);
++
++	if (ret < 0)
++		pr_err("corewatch: off (%d)\n", ret);
++	else
++		pr_info("corewatch: each core looks at the others once a second\n");
++	return 0;
++}
++late_initcall(corewatch_init);
