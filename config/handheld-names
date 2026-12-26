@@ -57,6 +57,7 @@ same | - | R36S-V12 | Look at the board, beside the Rockchip chip. A genuine one
 
 work | 91 | R36H Pro Max, R36H ProMax, HL-R45H-V22
 work | 131 | R36S-V20 clone, R36S-V20 2025-05-18, R36S V20
+work | 139 | RX6H
 work | 319 | XiFan R36 Pro, XFR36PRO-V1-B703, R36 Pro
 
 ask | 7 | Powkiddy V90S, V90S
@@ -67,7 +68,6 @@ ask | 84 | Anbernic RG351P, RG351P
 ask | 111 | Anbernic RG353 family, RG353V, RG353VS, RG353P, RG353PS, RG353M
 ask | 291 | Anbernic RG SP, RGSP
 ask | 86 | A10 Mini V4, A10 Mini
-ask | 139 | RX6H
 ask | 230 | R36Max, R36 Max
 ask | 272 | R36 Ultra X
 ask | 320 | R40XX
