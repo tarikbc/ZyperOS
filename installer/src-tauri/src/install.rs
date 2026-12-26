@@ -267,6 +267,12 @@ fn write_on<R: Reach>(
         reach.close(card, card_id);
         return Err(e);
     }
+    // Cancel pressed while the system asked for the password: the card is
+    // left as it was, before its table is cleared
+    if cancelled() {
+        reach.close(card, card_id);
+        return Err("cancelled".into());
+    }
     let open = || -> std::io::Result<Box<dyn std::io::Read + Send>> {
         let image = crate::image::open(source)?;
         Ok(match &over {
@@ -328,6 +334,20 @@ fn home_from_arg(arg: &str) -> Vec<String> {
     if arg == NO_HOME { Vec::new() } else { arg.split(',').map(str::to_string).collect() }
 }
 
+/// The helper's stdin while it runs (Linux): Cancel closes it, and the
+/// helper stops (stop_on), as a window may not end a process that runs as
+/// root
+#[cfg(target_os = "linux")]
+static HELPER_STDIN: std::sync::Mutex<Option<std::process::ChildStdin>> = std::sync::Mutex::new(None);
+
+/// Cancel, for the helper's write on Linux: its stdin closed. Nothing on
+/// other systems, where the write runs in this process and hears the cancel
+/// flag itself
+pub fn stop_helper() {
+    #[cfg(target_os = "linux")]
+    drop(HELPER_STDIN.lock().unwrap().take());
+}
+
 /// Linux: pkexec runs this program again as root with `--write`, which asks
 /// for the password through the desktop's own prompt.
 #[cfg(target_os = "linux")]
@@ -360,24 +380,27 @@ fn run_helper(
         .arg(handheld.unwrap_or(NO_HANDHELD))
         .arg(home_arg(home_off))
         .args(&closed.files)
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Couldn't run pkexec, which asks for the password: {e}"))?;
     let out = child.stdout.take().expect("piped");
+    // Cancel closes it (stop_helper), also while the password is asked: the
+    // helper then stops before it changes the card, and says "cancelled"
+    *HELPER_STDIN.lock().unwrap() = child.stdin.take();
+    if cancel.load(Ordering::Relaxed) {
+        stop_helper();
+    }
     let mut last = None;
     for line in BufReader::new(out).lines().map_while(Result::ok) {
-        if cancel.load(Ordering::Relaxed) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("cancelled".into());
-        }
         match parse_line(&line) {
             Some(Line::Progress(p)) => progress(p),
             Some(Line::Done(r)) => last = Some(r),
             None => {}
         }
     }
+    stop_helper();
     let status = child.wait().map_err(|e| format!("The helper: {e}"))?;
     match (last, status.code()) {
         (Some(r), _) => r,
@@ -387,6 +410,15 @@ fn run_helper(
         }
         (None, _) => Err("The helper stopped without saying why.".into()),
     }
+}
+
+/// The helper's stop: a line from the window on its stdin, or its end (the
+/// window gone) or a failed read, sets `flag`, which the write asks before it
+/// changes the card and between its steps
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn stop_on(mut from: impl std::io::BufRead, flag: &AtomicBool) {
+    let _ = from.read_line(&mut String::new());
+    flag.store(true, Ordering::Relaxed);
 }
 
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -485,13 +517,18 @@ pub fn helper(args: &[String]) -> i32 {
             last_word = word;
         }
     };
-    let never = AtomicBool::new(false);
+    // The window's Cancel: its stdin closed (stop_helper)
+    let stop = std::sync::Arc::new(AtomicBool::new(false));
+    {
+        let stop = stop.clone();
+        std::thread::spawn(move || stop_on(std::io::stdin().lock(), &stop));
+    }
     // The list from the image itself, never the window's word: the files the
     // window gives are each checked against it
-    let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }))
+    let closed = needed_by(&source, &mut |done, total| progress(Progress::Reading { done, total }), &|| stop.load(Ordering::Relaxed))
         .map(|list| crate::closed::Fetched { list, files });
     match closed.and_then(|closed| {
-        write_here(card, action, &source, card_bytes, key, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &never)
+        write_here(card, action, &source, card_bytes, key, &closed, pico8.as_deref(), board, handheld, &home, &mut progress, &stop)
     }) {
         Ok(()) => {
             println!("ok");
@@ -507,12 +544,12 @@ pub fn helper(args: &[String]) -> i32 {
 /// The closed files the image at `source` needs (closed.rs): its own lists,
 /// for an image of a device whose images list them (cards::Spec's closed);
 /// nothing for any other
-fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<crate::closed::ClosedFile>, String> {
+fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn Fn() -> bool) -> Result<Vec<crate::closed::ClosedFile>, String> {
     let device = crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?;
     if !device.is_some_and(|d| d.spec().closed) {
         return Ok(Vec::new());
     }
-    crate::closed::of_image(&|| crate::image::open(source), progress, &|| false)
+    crate::closed::of_image(&|| crate::image::open(source), progress, cancelled)
 }
 
 #[cfg(test)]
@@ -623,6 +660,60 @@ mod tests {
         assert_eq!(result, Ok(()));
         assert!(reach.bytes(0)[..image.len()] == image[..]);
         assert!(reach.bytes(1) == vec![2; CARD]);
+    }
+
+    /// A small image with one partition, written to a file of its own for the test `name`
+    fn test_image(name: &str) -> (Vec<u8>, PathBuf) {
+        let mut image = vec![7u8; 64 * 512];
+        image[..34 * 512].fill(0);
+        image[446 + 4] = 0x0C;
+        image[446 + 8] = 40;
+        image[446 + 12] = 24;
+        image[510..512].copy_from_slice(&[0x55, 0xAA]);
+        let source = std::env::temp_dir().join(format!("zyperos-{name}-{}", std::process::id()));
+        std::fs::write(&source, &image).unwrap();
+        (image, source)
+    }
+
+    /// The card chosen, in its reader all along, with Cancel pressed while
+    /// the system asked for the password (the open): it is left as it was
+    #[test]
+    fn cancel_while_the_card_is_opened_writes_nothing() {
+        struct CancelAtOpen<'a> {
+            card: Memory,
+            cancel: &'a AtomicBool,
+        }
+        impl Reach for CancelAtOpen<'_> {
+            type Card = Memory;
+            fn writable(&self, _: &str, size: u64, key: &str) -> Result<(), String> {
+                crate::cards::still_in(Some((CARD as u64, "mine".into())), size, key)
+            }
+            fn open(&self, _: &str) -> Result<Memory, String> {
+                self.cancel.store(true, Ordering::Relaxed);
+                Ok(self.card.clone())
+            }
+            fn still(&self, _: &str, size: u64, key: &str) -> Result<(), String> { self.writable("", size, key) }
+            fn close(&self, _: Memory, _: &str) {}
+        }
+        let (_, source) = test_image("cancel-at-open");
+        let cancel = AtomicBool::new(false);
+        let reach = CancelAtOpen { card: Memory(std::rc::Rc::new(std::cell::RefCell::new(std::io::Cursor::new(vec![1u8; CARD])))), cancel: &cancel };
+        let result = write_on(&reach, "disk4", Action::Fresh, &source, CARD as u64, "mine", &Default::default(), None, None,
+                              None, &[], &mut |_| {}, &cancel);
+        std::fs::remove_file(&source).unwrap();
+        assert_eq!(result, Err("cancelled".to_string()));
+        assert!(reach.card.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
+    }
+
+    /// What stops the helper's write: the window's stop line on its stdin,
+    /// or the end of it, the window gone
+    #[test]
+    fn the_helper_hears_a_stop() {
+        for input in ["stop\n", ""] {
+            let flag = AtomicBool::new(false);
+            stop_on(std::io::Cursor::new(input), &flag);
+            assert!(flag.load(Ordering::Relaxed), "{input:?}");
+        }
     }
 
     /// The Android app's update (installer-data.json) starts where this one

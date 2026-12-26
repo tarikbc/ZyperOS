@@ -1008,6 +1008,7 @@ fn cancel(running: State<Running>) {
     if let Some(c) = running.0.lock().unwrap().as_ref() {
         c.store(true, Ordering::Relaxed);
     }
+    install::stop_helper();
 }
 
 fn main() {
