@@ -32,6 +32,7 @@
 #include "update.h"
 #include "../src/bootlock.h"
 #include "../src/bootmount.h"
+#include "../src/leftover.h"
 
 #define BOOT_MOUNT "/run/zyperos-boot"
 
@@ -285,24 +286,73 @@ bool up_bootstate_read(const char *dir, up_bootstate *b)
 	return true;
 }
 
-/* Written whole under another name, synced, and renamed over: a cut write
- * leaves the old file, which U-Boot reads as it was */
-bool up_bootstate_write(const char *dir, const up_bootstate *b)
+int up_clear_new(const char *dir, const char *left, const char *name)
+{
+	int fd, r, err;
+
+	if ((fd = open(dir, O_RDONLY | O_DIRECTORY)) < 0) return errno == ENOENT ? 0 : -1;
+	/* Not leftover_drop_at's test by size and time: U-Boot writes
+	 * bootstate.txt into its own blocks, which changes both */
+	r = leftover_shares_at(fd, left, name);
+	if (r > 0) r = leftover_keep_at(fd, left, fd, name);
+	else if (!r && unlinkat(fd, left, 0) && errno != ENOENT) r = -1;
+	err = errno;
+	close(fd);
+	errno = err;
+	return r;
+}
+
+/* bootstate.txt's lines; every field is shorter than what holds them */
+static size_t bootstate_text(char *out, size_t n, const up_bootstate *b)
+{
+	return (size_t)snprintf(out, n, "slot=%s\ntrial=%s\ntry=%s\nfell=%s\na=%s\nb=%s\n",
+	                        b->slot, b->trial, b->try_, b->fell, b->a, b->b);
+}
+
+/* Written whole under another name and renamed over in safemove.h's order: a
+ * cut write leaves the old file, which U-Boot reads as it was */
+int up_bootstate_write(const char *dir, const up_bootstate *b)
 {
 	char p[512], tmp[520], text[256];
-	int fd, n;
+	int fd, n, r, err;
 	bool ok;
 
-	n = snprintf(text, sizeof text, "slot=%s\ntrial=%s\ntry=%s\nfell=%s\na=%s\nb=%s\n",
-	             b->slot, b->trial, b->try_, b->fell, b->a, b->b);
+	n = (int)bootstate_text(text, sizeof text, b);
 	snprintf(p, sizeof p, "%s/bootstate.txt", dir);
 	snprintf(tmp, sizeof tmp, "%s/bootstate.new", dir);
+	/* One left by a cut may be bootstate.txt's own data: not written over */
+	if (up_clear_new(dir, "bootstate.new", "bootstate.txt")) return SAFEMOVE_NOT;
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	if (fd < 0) return false;
+	if (fd < 0) return SAFEMOVE_NOT;
 	ok = write(fd, text, (size_t)n) == n && fsync(fd) == 0;
 	ok = close(fd) == 0 && ok;
-	ok = ok && rename(tmp, p) == 0;
-	if (!ok) unlink(tmp);
+	r = ok ? safe_rename(tmp, p) : SAFEMOVE_NOT;
+	err = errno;
+	if (r == SAFEMOVE_NOT) unlink(tmp);
+	sync();
+	errno = err;
+	return r;
+}
+
+/* Into bootstate.txt's own blocks, as U-Boot writes it at a start on trial:
+ * nothing is renamed or removed, so a name that shares its data keeps it. A
+ * shorter text is padded with NULs, where U-Boot and up_bootstate_read stop,
+ * so the file's size and blocks stay */
+bool up_bootstate_overwrite(const char *dir, const up_bootstate *b)
+{
+	char p[512], text[1024] = "";
+	struct stat st;
+	size_t n;
+	int fd;
+	bool ok;
+
+	n = bootstate_text(text, sizeof text, b);
+	snprintf(p, sizeof p, "%s/bootstate.txt", dir);
+	if ((fd = open(p, O_WRONLY)) < 0) return false;
+	ok = fstat(fd, &st) == 0;
+	if (ok && (size_t)st.st_size > n && (size_t)st.st_size <= sizeof text) n = (size_t)st.st_size;
+	ok = ok && write(fd, text, n) == (ssize_t)n && fsync(fd) == 0;
+	ok = close(fd) == 0 && ok;
 	sync();
 	return ok;
 }

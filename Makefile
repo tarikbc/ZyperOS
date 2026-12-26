@@ -1403,7 +1403,8 @@ check-seed-version:
 # read it, so it is built by its sources rather than FORCE, and in check-prep,
 # as p2d is: two makes writing it at once broke one of them.
 UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h src/reportcard.h tools/hostsync.c
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h src/reportcard.h \
+		src/leftover.h src/safemove.h tools/hostsync.c
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \

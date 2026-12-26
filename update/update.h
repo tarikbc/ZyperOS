@@ -133,6 +133,9 @@ typedef struct {
 	char source[8];         /* "drive": the folder ZyperOS Installer put on
 	                         * the card over Flash Drive, else empty */
 	char message[160];
+	char not_installed[8];  /* state error that is not a download's: "failed"
+	                         * once every file came, "test" for a test build
+	                         * the Stable channel refuses. The screen's line */
 } up_status;
 void up_status_write(up_status *s);
 
@@ -149,7 +152,13 @@ const char *up_boot_open(char *err, size_t errn);  /* the boot partition, mounte
 bool up_boot_fast_lz4(void);            /* U-Boot unpacks an LZ4 kernel at speed */
 void up_boot_close(void);
 bool up_bootstate_read(const char *dir, up_bootstate *b);
-bool up_bootstate_write(const char *dir, const up_bootstate *b);
+/* src/safemove.h's answers: SAFEMOVE_DONE (0), _NOT or _UNSYNCED */
+int up_bootstate_write(const char *dir, const up_bootstate *b);
+bool up_bootstate_overwrite(const char *dir, const up_bootstate *b);
+/* `left`, the temporary of `name` in `dir` that a cut rename may have left,
+ * out of the way before it is written: removed, or kept aside when it shares
+ * `name`'s data. 0: `left` is free. -1: it is not to be written */
+int up_clear_new(const char *dir, const char *left, const char *name);
 const char *up_bootstate_version(const up_bootstate *b, char slot);
 void up_bootstate_set_version(up_bootstate *b, char slot, const char *v);
 bool up_slot_write(const char *src, const char *dev, uint64_t size, const char *sha,

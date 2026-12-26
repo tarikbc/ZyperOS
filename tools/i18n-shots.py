@@ -2240,6 +2240,11 @@ UPDATE_STATES = {
                           "done 24000000\ntotal 83000000\ntime {now}\n", True),
     "update-error": ("state error\ntime {now}\n", True),
     "update-error-download": ("state error\nversion 0.1.1\ndownload 83000000\nkind system\ntime {now}\n", True),
+    # Downloaded and not installed, and a test build refused on Stable
+    "update-error-install": ("state error\nversion 0.1.1\ndownload 83000000\nkind system\n"
+                             "not-installed failed\ntime {now}\n", True),
+    "update-error-test": ("state error\nversion 0.1.1-rc.1\ndownload 83000000\nkind system\n"
+                          "not-installed test\ntime {now}\n", True),
     "update-needs-system": ("state needs-system\nversion 0.3.0\ntime {now}\n", True),
     "update-too-big": ("state too-big\nversion 0.3.0\nkind system\ntime {now}\n", True),
     # The card too full: what the update needs, beside the shot's stand-in

@@ -229,7 +229,17 @@ int main(void)
 	CHECK(pg.warn[0] && is(&pg, "A", "Try Again", SUA_CHECK), "could not look: why, and A Try Again looks");
 	v = base("state error\nversion 0.2.0\ndownload 14200000\n");
 	su_page_build(&v, &pg);
-	CHECK(pg.warn[0] && is(&pg, "A", "Try Again", SUA_DOWNLOAD), "download failed: why, and A Try Again downloads");
+	CHECK(!strcmp(pg.warn, "The download did not finish. Check the Wi-Fi and try again.") &&
+	      is(&pg, "A", "Try Again", SUA_DOWNLOAD), "download failed: why, and A Try Again downloads");
+	v = base("state error\nversion 0.2.0\ndownload 14200000\nnot-installed failed\n");
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.warn, "The update was not installed. If this happens again, use Report a Bug.") &&
+	      is(&pg, "A", "Try Again", SUA_DOWNLOAD),
+	      "downloaded and not installed: says that and the way out, not the Wi-Fi's line");
+	v = base("state error\nversion 0.3.0-rc.1\ndownload 14200000\nnot-installed test\n");
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.warn, "This is a test version. Choose the Test channel to install it.") &&
+	      is(&pg, "A", "Try Again", SUA_DOWNLOAD), "a test build refused on Stable: its own line");
 	v = base("state space\nversion 0.2.0\ndownload 14200000\n");
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.warn, "The card is too full for the update. Make room on it, then try again.") &&

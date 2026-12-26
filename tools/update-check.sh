@@ -114,6 +114,14 @@ printf '# Notes\n\n- A new **home screen**\n- [Rumble](https://example.com) on t
 pack "$T/r1" 0.1.0 "$T/rel1" || { echo "FAIL packing release 1" >&2; exit 1; }
 pack "$T/r2" 0.2.0 "$T/rel2" || { echo "FAIL packing release 2" >&2; exit 1; }
 PACK2=$T/rel2/ZyperOS-v0.2.0-pixel2-update.zpk
+# The same release, its signed list naming other bytes for one file: every
+# file comes, and the check after the download refuses
+mkdir -p "$T/relbad"
+cp "$T/rel2/"* "$T/relbad/"
+sed "s/$(shasum -a 256 "$T/r2/ZyperOS/zyperos.elf" | cut -c1-64)/$(echo other | shasum -a 256 | cut -c1-64)/" \
+	"$T/rel2/ZyperOS-pixel2-update.txt.unsigned" > "$T/relbad/ZyperOS-pixel2-update.txt.unsigned"
+sh "$ROOT/tools/update-key.sh" sign "$T/relbad/ZyperOS-pixel2-update.txt.unsigned" \
+	"$T/relbad/ZyperOS-pixel2-update.txt" "$KEY" > /dev/null || { echo "FAIL signing the bad list" >&2; exit 1; }
 
 # The card: release 1 installed, with its index as payload.sh writes it,
 # and the launcher's state in its folder
@@ -135,6 +143,14 @@ same_tree() { # same_tree A B: the same files, byte for byte (dotfiles aside)
 }
 
 echo "check-update:"
+newcard
+
+# --- files that are not the list's -----------------------------------------
+run download --source "file://$T/relbad/"
+expect "bytes that are not the list's: an error after the download, not the Wi-Fi's" \
+	"$(state):$(field not-installed)" "error:failed"
+run download --source "file://$T/nowhere/"
+expect "  ...a download that cannot start says nothing of installing" "$(field not-installed)" ""
 newcard
 
 # --- check ------------------------------------------------------------------
@@ -1165,6 +1181,118 @@ cmp -s "$SL/boot/closed/$OLDFW" "$SL/have/fw_xr829.bin" && ok "  ...the running 
 ls "$SL/boot/closed" | grep -q '\.new$' && bad "  ...a .new is left" || ok "  ...nothing half written left"
 [ -d "$CARD/.zyperos-system" ] && bad "  ...the staging is left" || ok "  ...the staging is gone"
 
+# A cut in a rename on the boot partition can leave two names on one data.
+# Removing or writing over one would free the other's clusters, so such a
+# leftover is put aside (src/leftover.h), and a file that has one is not swept.
+# A hard link stands for such a pair: two names, one data.
+closedcard
+mkdir -p "$SL/boot/b"
+noise 100 "$SL/boot/b/Image"
+ln "$SL/boot/b/Image" "$SL/boot/b/Image.new"
+ln "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+ln "$SL/boot/closed/libEGL.so" "$SL/boot/closed/libEGL.so.new"   # neither named
+ln "$SL/boot/closed/$EGL" "$SL/boot/closed/$EGL.new"             # of a named one
+noise 100 "$SL/boot/closed/.$EGL.zyperos-kept"
+run check --source "file://$T/rel5/" > /dev/null
+run download --source "file://$T/rel5/"
+expect "twins: the update installs as ever" "$?:$(state):$(bootstate slot):$(bootstate b)" "0:ready:b:0.5.0"
+cmp -s "$SL/sys5/boot/Image" "$SL/boot/b/Image" && [ -e "$SL/boot/b/.Image.zyperos-kept" ] &&
+	ok "  ...a boot file's twin is put aside, the new one in place" || bad "  ...the boot file's twin was written over"
+[ -e "$SL/boot/.bootstate.txt.zyperos-kept" ] && [ ! -e "$SL/boot/bootstate.new" ] &&
+	ok "  ...bootstate's twin is put aside" || bad "  ...bootstate's twin was written over"
+[ -e "$SL/boot/closed/libEGL.so" ] && [ -e "$SL/boot/closed/libEGL.so.new" ] &&
+	ok "  ...closed/: neither of two names on one data goes" || bad "  ...closed/: one of two names on one data was removed"
+[ -e "$SL/boot/closed/$EGL" ] && [ -e "$SL/boot/closed/$EGL.new" ] && [ -e "$SL/boot/closed/.$EGL.zyperos-kept" ] &&
+	ok "  ...nor a named file's twin, nor a kept one" || bad "  ...closed/: a twin or a kept file was removed"
+
+# A system on trial that started well, as confirm meets it
+ontrial() {
+	rm -f "$SL/boot/"bootstate*; find "$SL/boot" -maxdepth 1 -name '.bootstate*' -delete
+	printf 'slot=a\ntrial=1\ntry=1\nfell=-\na=0.1.0\nb=0.1.5\n' > "$SL/boot/bootstate.txt"
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=1" > "$SL/cmdline"
+}
+kept_left() { ls -a "$SL/boot" | grep -c '^\.bootstate\.txt\.zyperos-kept'; }
+# A leftover with other bytes is no twin, whatever its size and time: removed,
+# and no kept name is used up
+ontrial
+sed 's/^try=1/try=0/' "$SL/boot/bootstate.txt" > "$SL/boot/bootstate.new"
+touch -r "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+run confirm
+expect "twins: a leftover with other bytes goes" "$?:$(bootstate trial):$(kept_left):$([ -e "$SL/boot/bootstate.new" ] && echo left || echo gone)" "0:0:0:gone"
+# U-Boot writes bootstate.txt into its own clusters at a trial start, a byte
+# longer and dated 2000: a leftover that shares them no longer has its size or
+# time, and is still put aside (where the blocks cannot be asked, by its bytes)
+if [ "$(uname)" = Darwin ] || [ "$(id -u)" != 0 ]; then
+	ontrial
+	cp "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+	printf '\0' >> "$SL/boot/bootstate.txt"
+	touch -t 200001010000 "$SL/boot/bootstate.txt"
+	run confirm
+	expect "twins: after U-Boot's write the shared leftover is still put aside" "$?:$(bootstate trial):$(kept_left)" "0:0:1"
+fi
+# Past nine kept names the next number is taken
+kept() { : > "$SL/boot/.bootstate.txt.zyperos-kept"; i=2; while [ $i -le "$1" ]; do : > "$SL/boot/.bootstate.txt.zyperos-kept$i"; i=$((i + 1)); done; }
+ontrial
+kept 9
+ln -f "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+run confirm
+expect "twins: past nine kept names the next one is taken" "$?:$(bootstate trial):$(kept_left)" "0:0:10"
+rm -f "$SL/boot/"bootstate.new; find "$SL/boot" -maxdepth 1 -name '.bootstate*' -delete
+
+# Every kept name taken: a system that started is still confirmed, written
+# where the file is, and an update is refused with what to do, nothing touched
+full() {
+	kept 9999
+	ln -f "$SL/boot/bootstate.txt" "$SL/boot/bootstate.new"
+}
+ontrial
+full
+run confirm
+expect "twins: with no kept name free, confirm still keeps the system" "$?:$(bootstate trial):$(bootstate try):$(kept_left)" "0:0:0:9999"
+closedcard
+full
+run check --source "file://$T/rel5/" > /dev/null
+run download --source "file://$T/rel5/"
+expect "  ...and an update is refused" "$?:$(state)" "2:error"
+grep -q 'zyperos-kept' "$CARD/.userdata/pixel2/update/status" &&
+	ok "  ...saying what to do" || bad "  ...not said: $(field message)"
+expect "  ...as an install that failed, not a download" "$(field not-installed)" "failed"
+cmp -s "$SL/p4" "$SL/p4.before" && ok "  ...root B untouched" || bad "  ...root B was written"
+rm -f "$SL/boot/"bootstate.new; find "$SL/boot" -maxdepth 1 -name '.bootstate*' -delete
+
+# A confirm keeps a system that started whatever stops the usual write, not
+# only the kept names: here a folder has the temporary's name
+ontrial
+mkdir "$SL/boot/bootstate.new"
+run confirm
+expect "confirm: a write that fails is made in place" "$?:$(bootstate trial):$(bootstate try)" "0:0:0"
+rmdir "$SL/boot/bootstate.new"
+
+# A cut install leaves a file half copied. It goes before the room is counted,
+# or every later update is refused where the partition has little to spare.
+# Only what is proven a half copy: in a slot bootstate says holds no system,
+# and in closed/ what is the start of the file its name says
+closedcard
+printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
+mkdir -p "$SL/boot/b"
+head -c 1000 "$SL/sys5/boot/Image" > "$SL/boot/b/Image.new"
+head -c 500 "$PUB/fw_xr829.bin" > "$SL/boot/closed/$FW.new"
+noise 100 "$SL/boot/closed/$EGL.new"
+run check --source "file://$T/rel5/" > /dev/null
+(export ZYPEROS_UPDATE_BOOT_FREE=0; run download --source "file://$T/rel5/")
+expect "half copies: an install with no room is refused" "$(state)" "error"
+[ -e "$SL/boot/b/Image.new" ] && bad "  ...the half kernel is left" || ok "  ...the half kernel cleared before the count"
+[ -e "$SL/boot/closed/$FW.new" ] && bad "  ...the half closed file is left" || ok "  ...and the half closed file"
+[ -e "$SL/boot/closed/$EGL.new" ] && ok "  ...what is not the start of its file stays" ||
+	bad "  ...a file that is no half copy was removed"
+closedcard
+mkdir -p "$SL/boot/b"
+head -c 1000 "$SL/sys5/boot/Image" > "$SL/boot/b/Image.new"
+run check --source "file://$T/rel5/" > /dev/null
+(export ZYPEROS_UPDATE_BOOT_FREE=0; run download --source "file://$T/rel5/")
+[ "$(state)" = error ] && [ -e "$SL/boot/b/Image.new" ] &&
+	ok "half copies: a slot that holds a system is left as it is" || bad "half copies: a slot that holds a system was touched"
+
 # The update ZyperOS Installer puts on the card over Flash Drive: the release's
 # files and, in the folder's closed/ by their names on the card, the closed
 # files the computer fetched (docs/updates.md, "Over Flash Drive"). The
@@ -1389,6 +1517,7 @@ expect "back to Stable while the candidate downloads: refused at the end" "$rc:$
 [ -d "$CARD/ZyperOS.next" ] && bad "  ...ZyperOS.next is left" || ok "  ...no .ready, nothing staged"
 grep -q '0.3.0-rc.10 is a test build and Update Channel is Stable' "$CARD/.userdata/pixel2/update/status" &&
 	ok "  ...the status says why" || bad "  ...the status does not say why"
+expect "  ...as a test build, not a failure" "$(field not-installed)" "test"
 
 # Installed, then back to Stable: no step back to the older stable release
 newcard
