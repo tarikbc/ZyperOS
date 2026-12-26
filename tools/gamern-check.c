@@ -157,26 +157,12 @@ static const char *g_stop;
 /* What Sync shares (gd_card.keep_saves) */
 static unsigned g_sync;
 /* A power cut: the process ends at this call of fsync. A card that fails: it
- * answers with an error from this one on */
+ * answers with an error from this one on. A full system card: the list of
+ * renames, and it alone, cannot be flushed. The Makefile builds this check with
+ * -Dfsync=check_fsync, so no call of it flushes anything */
 static int g_cut, g_fail, g_synced;
-int fsync(int fd)
-{
-	(void)fd;
-	g_synced++;
-	if (g_cut && g_synced == g_cut) kill(getpid(), SIGKILL);
-	if (g_fail && g_synced == g_fail) { errno = EIO; return -1; }
-	return 0;
-}
-
-static const char *g_lose;                  /* gone between the plan and the run */
-
-/* A full system card: the list of renames, and it alone, cannot be flushed.
- * The Makefile builds this check with -Dfsync=check_fsync */
 static const char *g_full;   /* the list, while its card is full */
-#undef fsync
-int fsync(int fd);
-int check_fsync(int fd);
-int check_fsync(int fd)
+int fsync(int fd)
 {
 	struct stat a, b;
 
@@ -184,8 +170,13 @@ int check_fsync(int fd)
 		errno = ENOSPC;
 		return -1;
 	}
-	return fsync(fd);
+	g_synced++;
+	if (g_cut && g_synced == g_cut) kill(getpid(), SIGKILL);
+	if (g_fail && g_synced == g_fail) { errno = EIO; return -1; }
+	return 0;
 }
+
+static const char *g_lose;                  /* gone between the plan and the run */
 
 static bool rename_game(const shelf *s, const char *file, const char *to, gr_why *why, gr_done *done)
 {
@@ -1518,13 +1509,15 @@ int main(int argc, char **argv)
 		CHECK(rename_game(&GB, "Daisy (USA).gb", "Daisy", &why, &done) && done.game_moved && !done.full &&
 		      reads("card2/Saves/Daisy.srm", "card"));
 
-		/* With Sync on: the new name gets its copy, the old one stays */
+		/* With Sync on, the save Sync shares, in the console's folder: the new
+		 * name gets its copy, the old one stays */
 		put("card2/Roms/Game Boy/Peach (USA).gb", "rom");
-		put("card2/Saves/Peach (USA).srm", "card");
+		put("card2/Saves/Game Boy/Peach (USA).srm", "card");
 		g_sync = GD_SYNC_SAVES | GD_SYNC_STATES | GD_SYNC_CHEATS;
 		CHECK(rename_game(&GB, "Peach (USA).gb", "Peach", &why, &done) && !done.failed);
 		g_sync = 0;
-		CHECK(reads("card2/Saves/Peach.srm", "card") && reads("card2/Saves/Peach (USA).srm", "card"));
+		CHECK(reads("card2/Saves/Game Boy/Peach.srm", "card") && reads("card2/Saves/Game Boy/Peach (USA).srm", "card"));
+		CHECK(done.copied == 1);
 		CHECK(there("card2/Roms/Game Boy/Peach.gb") && !there("card2/Roms/Game Boy/Peach (USA).gb"));
 		CHECK(!there("list"));
 		card2io_recase_list(NULL);
