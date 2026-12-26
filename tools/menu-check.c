@@ -139,6 +139,20 @@ static void scanned_state(void)
 	ck(!strcmp(rows[1].value, "Strong"), "-55 dBm reads as strong");
 	ck(!strcmp(legend_text(rows[3].label), "Y: Rescan"), "no forget offered with nothing saved");
 
+	/* The bands stand behind the signal on a network still to be joined
+	 * that is heard on both: on one band, or with more to say, the signal */
+	w.nets[0].bands = WIFI_5;
+	wifi_label(&w);
+	ck(!strcmp(w.vals[0], "Strong"), "a network on one band says its signal alone");
+	w.nets[0].bands = WIFI_24 | WIFI_5;
+	wifi_label(&w);
+	ck(!strcmp(w.vals[0], "Strong, 2.4/5 GHz"), "on both, the bands stand behind it");
+	w.nets[0].secured = false;
+	wifi_label(&w);
+	ck(!strcmp(w.vals[0], "Strong - open"), "an open network says that it is open");
+	w.nets[0].secured = true;
+	w.nets[0].bands = 0;
+
 	w.nets[0].known = true;
 	wifi_label(&w);
 	n = wifi_build(&w, rows, 64, &heading);
@@ -146,7 +160,7 @@ static void scanned_state(void)
 	ck(!strcmp(rows[1].value, "Strong - saved"), "a saved network in range shows both");
 	w.nets[0].bands = WIFI_24 | WIFI_5;
 	wifi_label(&w);
-	ck(!strcmp(w.vals[0], "2.4/5 GHz - saved"), "the network's own value shows the bands heard");
+	ck(!strcmp(w.vals[0], "Strong - saved"), "a saved network keeps its signal, whatever bands it is heard on");
 	/* Kept to 5 GHz by the picker, and only its 2.4 GHz radio in reach: it
 	 * is not joined there, and "2.4 GHz - saved" would not say why */
 	w.nets[0].bands = WIFI_24;

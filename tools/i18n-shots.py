@@ -841,6 +841,7 @@ EXTRA.setdefault("phone-online-menu", ("demo", "PS1", ["--menu", "USB File Trans
 # a network not heard on the band chosen
 EXTRA.setdefault("wifi-band", ("demo", "PS1", ["--wifi-band", "1"]))
 EXTRA.setdefault("wifi-band-not-seen", ("demo", "PS1", ["--wifi-band", "2"]))
+EXTRA.setdefault("wifi-band-rows", ("demo", "PS1", ["--wifi-band", "3"]))
 EXTRA.setdefault("phone-online-wifi", ("demo", "PS1", ["--wifi-page", *_PHONE_ONLINE]))
 # MENU's USB rows (DESIGN.md 11.36): USB Device while a plug waits, with
 # the corner's USB mark; USB Accessories on Ask and on Automatic, and the

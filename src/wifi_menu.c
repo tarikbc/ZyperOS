@@ -36,48 +36,49 @@ void wifi_not_seen(int band, char *out, size_t cap)
  *
  * "connected" outranks "saved": after a successful connect the list was redrawn
  * saying only that the network was known, which is what it said before the
- * connect too, so the screen gave no sign anything had happened. */
+ * connect too, so the screen gave no sign anything had happened.
+ *
+ * The signal is on every row. The bands stand behind it where they are a
+ * choice still to make: on a network never joined, heard on 2.4 and 5 GHz.
+ * With " - saved" or " - open" too, the value was cut on a 4:3 panel. */
 void wifi_label(wifi_ui *w)
 {
 	char cur[WIFI_SSID_MAX];
-	int i, mhz;
+	int i;
 
-	if (wifi_association(cur, sizeof cur, &mhz) != WIFI_CONNECTED) cur[0] = '\0';
+	if (wifi_association(cur, sizeof cur, NULL) != WIFI_CONNECTED) cur[0] = '\0';
 	w->connected = cur[0] != '\0';
 	for (i = 0; i < w->n; i++) {
 		/* The signal, and what the network is to us */
-		bool joined = cur[0] && !strcmp(cur, w->nets[i].ssid);
+		const wifi_net *net = &w->nets[i];
+		bool joined = cur[0] && !strcmp(cur, net->ssid);
 		const char *fmt = joined
 		                  ? T(S_WIFIMENU_SIGNAL_CONNECTED)
-		                  : w->nets[i].known ? T(S_WIFIMENU_SIGNAL_SAVED)
-		                  : w->nets[i].secured ? "%s" : T(S_WIFIMENU_SIGNAL_OPEN);
+		                  : net->known ? T(S_WIFIMENU_SIGNAL_SAVED)
+		                  : net->secured ? "%s" : T(S_WIFIMENU_SIGNAL_OPEN);
+		const char *says = wifi_strength(net->signal);
+		char said[48];
 
 		/* A saved network listed before the scan has no signal reading, and
 		 * printing "weak" for one that has simply not been heard from yet
 		 * would be a measurement we do not have. */
-		if (!w->nets[i].signal && w->nets[i].known && (!joined || !wifi_band(mhz)))
+		if (!net->signal && net->known) {
 			snprintf(w->vals[i], sizeof w->vals[i], "%s",
 			         joined ? T(S_BTLINK_CONNECTED) : T(S_WIFIMENU_SAVED));
-		else {
-			const wifi_net *net = &w->nets[i];
-			int b = joined ? wifi_band(mhz) : net->only ? net->only : net->bands;
-			const char *band = b == WIFI_24 ? "2.4 GHz" : b == WIFI_5 ? "5 GHz" :
-			                   b == WIFI_6 ? "6 GHz" : b == (WIFI_24 | WIFI_5) ? "2.4/5 GHz" :
-			                   b == (WIFI_24 | WIFI_5 | WIFI_6) ? "2.4/5/6 GHz" :
-			                   b == (WIFI_5 | WIFI_6) ? "5/6 GHz" : b == (WIFI_24 | WIFI_6) ? "2.4/6 GHz" : "";
-			char label[64], kept[32];
+			continue;
+		}
+		if (!joined && net->only) {
 			/* Kept to a band by the picker: the row says so, or a
 			 * network heard on the other looks as if it should join */
-			if (*band && !joined && net->only) {
-				snprintf(kept, sizeof kept, T(S_WIFIMENU_ONLY), band);
-				band = kept;
-			}
-			snprintf(label, sizeof label, fmt, *band ? band : wifi_strength(net->signal));
-			if (*band && !joined && !net->known && net->secured)
-				snprintf(w->vals[i], sizeof w->vals[i], "%s  %s", band, wifi_strength(net->signal));
-			else
-				snprintf(w->vals[i], sizeof w->vals[i], "%s", label);
+			snprintf(said, sizeof said, T(S_WIFIMENU_ONLY), net->only == WIFI_24 ? "2.4 GHz" : "5 GHz");
+			says = said;
+		} else if (!joined && !net->known && net->secured &&
+		           (net->bands & WIFI_24) && (net->bands & WIFI_5)) {
+			snprintf(said, sizeof said, "%s, %s", says,
+			         net->bands & WIFI_6 ? "2.4/5/6 GHz" : "2.4/5 GHz");
+			says = said;
 		}
+		snprintf(w->vals[i], sizeof w->vals[i], fmt, says);
 	}
 }
 

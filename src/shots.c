@@ -362,7 +362,7 @@ int shot_language = -2;
 int shot_music_page = -2, shot_music_steps;
 /* --wifi-page: the Wi-Fi page, on, two networks of its own */
 bool shot_wifi_page;
-int shot_wifi_band;       /* --wifi-page's: 1 on a radio with both bands, 2 not heard on one */
+int shot_wifi_band;       /* --wifi-page's: 1 on a radio with both bands, 2 not heard on one, 3 every kind of row */
 /* --update: MENU > System Update's page as the status file in
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
@@ -1961,7 +1961,7 @@ static void shot_compose_once(app *a)
 	draw_shelf(a);
 	if (shot_wifi_page) {
 		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
-		menu_row rows[8];
+		menu_row rows[12];
 		const char *heading;
 		int n;
 
@@ -1988,7 +1988,20 @@ static void shot_compose_once(app *a)
 			w.nets[1].bands = WIFI_24 | WIFI_5;
 			wifi_label(&w);
 		}
-		n = wifi_build(&w, rows, 8, &heading);
+		if (shot_wifi_band == 3) {
+			static const wifi_net more[] = {
+				{ .ssid = "Burrow", .signal = -50, .secured = true, .bands = WIFI_24 | WIFI_5 },
+				{ .ssid = "Meadow", .signal = -78, .bands = WIFI_24 | WIFI_5 } };
+
+			w.n = 4;
+			w.nets[0].only = 0;
+			w.nets[1].known = true;
+			memcpy(&w.nets[2], more, sizeof more);
+			wifi_label(&w);
+			snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
+			w.connected = true;
+		}
+		n = wifi_build(&w, rows, 12, &heading);
 		ui_scrim(a->r, 0);
 		menu_draw(a, heading, rows, n, 1, menu_std_width(a), MENU_ZYPEROS);
 		return;
