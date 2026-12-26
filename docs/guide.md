@@ -113,7 +113,7 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 ### The first start
 
-The first time ZyperOS starts on a handheld, Zyper says hello in each of its ten languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X, Y (a favorite, in the details), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels.
+The first time ZyperOS starts on a handheld, Zyper says hello in each of its ten languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Favorite in those details, MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels.
 
 Then he asks four things, each shown as you look at it: the theme, the home screen, the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
@@ -471,8 +471,8 @@ A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an
 | **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
-| **X** | game info for the card under the cursor |
-| **Y** | start the game from the start, without its resume point, when it has one. In a game's details (X), Y favorites it - Favorites is a shelf of its own. Nothing on MP4's shelf |
+| **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. X is the same on every list: more about what is under the cursor |
+| **Y** | start the game from the start, without its resume point, when it has one. On other screens it is the screen's second action, named at the foot. Nothing on MP4's shelf |
 | **START** | on a games shelf: the row of covers turns into the grid, the grid into a list of names, and the list back into covers. It is MENU > View's setting, kept for each shelf. Nothing on MP4's shelf. On the home: Spotlight turns into Gallery, Gallery into Grid, and Grid back into Spotlight, MENU > Home Screen's setting |
 | **Volume rocker** | volume, everywhere, including in game |
 | **F1/F2** | brightness, everywhere, including in game |
@@ -768,9 +768,9 @@ each of the four ways lights its mark on the circle the first time the stick
 passes 90% that way: all four, and Zyper is glad. **Y** switches to
 how the sticks were before, to feel the difference, and Y again back. **A**
 or **B** leaves; the calibration is what stays. **B** during the measure
-cancels it and keeps what was there. With a calibration kept, **X** on the
-measure is **Reset**: it asks first, then puts the sticks back as the
-handheld came.
+cancels it and keeps what was there. With a calibration kept, **START** is
+**Reset** for as long as the measure is up: it asks first, then puts the
+sticks back as the handheld came.
 
 **Left Stick as D-pad** (on a handheld with a left stick: the R36S, the
 Brick Pro, the Smart Pro, the Smart Pro S, the G350). In a game of a system whose own controllers had a d-pad and no
@@ -857,7 +857,7 @@ than any one console:
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
 | **Test This Build** | on a test build (a release candidate or a test card) alone, About's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
 | **About ZyperOS** | six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
-| **Report a Bug** | under About ZyperOS: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **X** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **X** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **Y** shows what goes with the report |
+| **Report a Bug** | under About ZyperOS: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **Y** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **Y** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **X** shows what goes with the report |
 | **Suggest an Idea** | under About ZyperOS and Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
 | **Developer Tools** | About's last row, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 
@@ -908,8 +908,8 @@ behind it.
 | **Download** | first, so **A**, **A** from MENU gets everything: every kind that is in it, the servers at the same time. Its value says how much and how long (`186 MB · about 12 min`), `Nothing to fetch`, `Needs Wi-Fi`, or how far a download has got (`Downloading · 41%`); over the keys, what it adds and what the card has (`186 MB to fetch · 11.2 GB free`), in red when the card would keep less than 200 MB, and then **A** says `Not enough room on the card` |
 | **Covers**, **Videos**, **Names and Details**, **Achievements**, **Cheats** | each kind with its mark and what is still missing (`41 missing`, `63 to fetch`, `199 to look up`, `150 to download`, `640 to check`), `Complete`, `Ready offline`, `Off` or `Link your account`. **LEFT** and **RIGHT** take a kind in or out of **Download**, and its size and time change at once. Over the keys, where it comes from and its room on the card. **A** opens the kind's own page, below |
 | **Music** | on a card with music, the last row, one down from Cheats (the rows scroll): album covers and lyrics for the songs in MP4. **Download** gets them with everything else; **Left/Right** turns that off. Its value says how many albums and songs there are to look up. **A** opens **Album Art** and **Get Lyrics** to run one by itself (see MP4) |
-| **Y** Systems | a table: a row per system, a column per kind. A cell says what is missing, a tick when nothing is, or a dash when it is off for that system. **A** switches the cell, **X** opens More, where **Delete** deletes its videos or achievement sets (after a question), **Y** opens the system's games |
-| **START** Settings | **SteamGridDB**'s key; **Video Snaps**; **Names and Details** (`On` or `Off`, the same as its row); and **On the Card**, each kind's room, where **A** deletes every video snap or every achievement set, after a question. The ScreenScraper and RetroAchievements accounts are rows of **MENU > Connections** |
+| **Y** Systems | a table: a row per system, a column per kind. A cell says what is missing, a tick when nothing is, or a dash when it is off for that system. **A** switches the cell, **X** opens Details, where **Delete Video Snaps**, **Delete Achievement Sets** or **Delete Cheats** deletes that kind for the system, after a question: its games and saves stay, **Y** opens the system's games |
+| **START** Settings | **SteamGridDB**'s key; **Video Snaps**; **Videos For**, which games get a video: **All Games**, **Favorites** or **Played**, for every system with videos on, each with how many and how much; **Names and Details** (`On` or `Off`, the same as its row); and **On the Card**, each kind's room, where **A** deletes every video snap or every achievement set, after a question. The ScreenScraper and RetroAchievements accounts are rows of **MENU > Connections** |
 
 Every kind is in **Download** to start, but each system's videos stay off
 until you switch them on (a snap is a megabyte or three), and achievements
@@ -932,10 +932,8 @@ on turn off.
 
 **A kind's page** has each system's icon over a tick, lit when the system
 lacks nothing (dim when its switch is off), and two tiles: what the card
-has, and what a download adds. **A** downloads that kind alone. Videos' page
-has **X** Videos For: **All Games**, **Favorites** or **Played**, for every
-system with videos on, each with how many and how much. **Achievements**
-opens its own page, below.
+has, and what a download adds. **A** downloads that kind alone.
+**Achievements** opens its own page, below.
 
 **A system's games** (**Y** on Systems) lists them with a mark per kind:
 lit when the card has it, dim when it does not, struck through when
@@ -1209,8 +1207,8 @@ bottom: how many times it has been launched, its longest single session, when
 it was last played, and how many of those sessions ended in a flat battery or
 a crash rather than a quit. That last number only appears when it is not zero.
 
-On the Wi-Fi screen, **Y** rescans and **X** forgets the network under the
-cursor, behind a confirm. Forgetting the one you are connected through is
+On the Wi-Fi screen, **Y** rescans and **X** opens Details on a saved network:
+**Connect** (not on the one you are on) and **Forget**, which asks first. Forgetting the one you are connected through is
 allowed - refusing would leave a row that is visibly saved and visibly
 un-forgettable, which is worse to explain than the consequence.
 
@@ -1721,7 +1719,7 @@ Cheats are RetroArch's `.cht` files: libretro's cheat list, or a file of your ow
 
 **Getting them.** **MENU > Downloads** fetches libretro's cheats for the games on your card, only their files, a few KB each (libretro-database, CC BY-SA 4.0). After that they work with no Wi-Fi. A file of your own goes in `Cheats/<System>/` on the card, named as the game without its extension: `Cheats/SNES/Super Metroid (USA).cht` for `Roms/SNES/Super Metroid (USA).sfc`. A card from NextUI moves over as it is: its names (`Super Metroid (USA).sfc.cht`) and its tag folders (`Cheats/SFC/`) count too. Your file is shown first, and a download never replaces it.
 
-**In a game**, the Game tab's **Cheats** row says how many are on (`2 On`, or `None`). A opens the game's list: your file first, then libretro's files, each under its code type (`Game Genie`, `GameShark`). A, left or right turns a cheat on or off at once. **Turn All Off** is the last row. **Y** searches the list with the keyboard, and **X** puts the ones that are on first. A game with no cheats says why: libretro has none for it, or Downloads has not looked yet, and how to add a file by hand.
+**In a game**, the Game tab's **Cheats** row says how many are on (`2 On`, or `None`). A opens the game's list: your file first, then libretro's files, each under its code type (`Game Genie`, `GameShark`). A, left or right turns a cheat on or off at once. **Turn All Off** is the last row. **Y** searches the list with the keyboard, and **START** puts the ones that are on first. **X** quits the game, as anywhere in its menu, and the foot says so. A game with no cheats says why: libretro has none for it, or Downloads has not looked yet, and how to add a file by hand.
 
 **Achievements stop while a cheat is on.** From the first cheat you turn on, the game's achievements wait until the game starts again with every cheat off: the Achievements row says `Paused`, and the Achievements tab says why. Turning the cheats off again does not bring them back in the same session, because what a cheat changed in the game stays. Signed in to RetroAchievements, the first cheat in a game with achievements asks first, with the cursor on Cancel. It asks once a game.
 
@@ -2526,7 +2524,7 @@ Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
 
 Not on the same Wi-Fi: choose **Pair From Away** under the list. The
 handheld shows its ID as a QR code; in Syncthing there choose **Add Remote
-Device** and scan it (press **X** to see it as text, to type it). Once the
+Device** and scan it (press **Y** to see it as text, to type it). Once the
 computer reaches the handheld, over the internet, the handheld asks: press
 **A** (Accept).
 
@@ -2742,7 +2740,7 @@ A paired headset reconnects by itself at boot and mid-session, and game audio
 follows it without relaunching anything. The bond survives a reboot.
 
 **Pairing is on the Bluetooth screen.** Put the headset in pairing mode, press
-**Y** to search, **A** to pair and connect, **X** to forget. The toggle at the
+**Y** to search, **A** to pair and connect, **X** for more: **Forget** is there. The toggle at the
 top turns the radio on and off. Connecting a headset there disconnects any
 other, because choosing one is the point; a headset that reconnects by itself
 never pushes another off.
@@ -2820,7 +2818,7 @@ row for them, and one with no music at all opens on their shelf as before).
   (**Recently Added**, **Recently Played**, **Most Played**, fifty songs
   each), your own playlists, and **New Playlist**, which asks for a name.
   **X** on one of your own playlists renames or deletes it (its songs stay
-  on the card), and on a playlist's page a song's More has **Move Up** and
+  on the card), and on a playlist's page a song's details have **Move Up** and
   **Move Down**.
   With songs in the card's **Menu Music** folder, a **Menu Music** row plays
   them here too, so they need not be on the card twice.
@@ -2836,7 +2834,7 @@ row for them, and one with no music at all opens on their shelf as before).
   playing it just opens Now Playing.
 
 In the lists by name (Artists, Songs) L1 and R1 jump to the next letter.
-**X on a song opens More**: **Play Next** puts it right after the song that
+**X on a song opens Details**: **Play Next** puts it right after the song that
 plays, **Add to Up Next** puts it last, **Add to Playlist** adds it to one of
 your playlists or to a new one, **Favorite** marks it, and **Go to Artist**
 and **Go to Album** open its artist's and its album's pages. **Favorite**
@@ -2958,7 +2956,7 @@ The Pixel 2 has no hardware video decoder that its Linux can use, so its four co
 **Repeat**, in MP4's menu on Videos and All only, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, its folder round again. It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
 
 **Lock Screen**, for a pocket: press **SELECT + START** together on
-any MP4 screen while something plays (on a video, **X** too), pick Lock Screen in MP4's menu or in **X**'s More on a book and on the cover shelves, or press
+any MP4 screen while something plays (on a video, **X** too), pick Lock Screen in MP4's menu or in **X**'s details on a book and on the cover shelves, or press
 **MENU+L2** there as on any screen: the same lock, over the same picture. With
 music, a book or a video playing, a press of **POWER** locks it too, anywhere, whatever
 **MENU > System > Power Button > Turn Off** says; the video does not pause. With
@@ -2996,21 +2994,21 @@ sound.
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back |
-| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its More, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
-| **X** | More. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a book: Lock Screen. On a video, the lock itself |
+| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its details, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
+| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a book: Lock Screen. On a video, the lock itself |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |
 | **SELECT** | close Now Playing |
 
 The foot of Now Playing shows the keys as the shelves do, a button and a word:
-A pause or play, B back, X More (the lock on a video), Y the play mode
+A pause or play, B back, X Details (the lock on a video), Y the play mode
 or the speed, L1/R1 the track, and the d-pad's sides seek. A video's two views
 show the same row, with Y changing the view and L1/R1 the video. The row is
 one row in every language: where the words do not fit it, B's Back is left
 out.
 
-**More's Mode row changes the play mode** (X on Now Playing, then A on
+**Details' Mode row changes the play mode** (X on Now Playing, then A on
 Mode): in order, then repeat all, then repeat one, then shuffle, and round
 again. Its mark sits
 beside the track count on that screen, which is the one place a mode is shown -
@@ -3038,10 +3036,10 @@ little over two songs a second, so a large library takes a few minutes.
 
 **Search**, in the Library, finds a song by its title, its artist or its
 album: type a few letters and press START. The songs it finds are a list
-like any other, so A plays, X is More and Y is the favorite.
+like any other, so A plays, X is Details and Y is the favorite.
 
 **Sleep Timer** pauses the music by itself: after 15, 30 or 60 minutes, or
-at the end of the song that plays. It is in MENU in MP4, and in More (X) on
+at the end of the song that plays. It is in MENU in MP4, and in Details (X) on
 Now Playing, where A turns it. Its row shows the minutes left. The music is
 paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
@@ -3122,8 +3120,8 @@ written beside the battery.
 
 The games page uses a horizontal cover row. The focused cover is larger than its
 neighbors. Its full scraped title, play time and achievement count appear below.
-A resumes an available saved game or starts it otherwise. Y toggles Favorite;
-X opens game details. A game without a cover keeps a readable text fallback.
+A resumes an available saved game or starts it otherwise. Y starts it
+from the start; X opens its details, where Favorite is a row. A game without a cover keeps a readable text fallback.
 
 Above it, **Cover and Video** opens a page for the game's cover and its video
 snap. At the left, **Now** is the cover the shelf shows, with where it came
@@ -3235,7 +3233,7 @@ A file that another game on the card still uses stays: a save two systems' games
 
 ### Storage
 
-**MENU > System > Storage**, just above System Update. The bar shows the card by part: games, saves and save states, art (covers and video snaps), media (music, videos, audiobooks), ZyperOS itself, and the rest. Under it, every system and folder by size; A on a system opens its page, with its games largest first. A on a game there asks Delete Game's question. A on Music, Videos or Audiobooks opens its albums, films and books by size, with your own menu music and the covers and playlists beside them; A on one asks before it goes, with the room it gives back. **X** changes the order of the list you are on: by size, A to Z, or last played (not on Music, Videos and Audiobooks, where nothing records what was played). Each list keeps its order. The first time, Zyper measures the card while you wait; after that the page opens at once and updates itself.
+**MENU > System > Storage**, just above System Update. The bar shows the card by part: games, saves and save states, art (covers and video snaps), media (music, videos, audiobooks), ZyperOS itself, and the rest. Under it, every system and folder by size; A on a system opens its page, with its games largest first. A on a game there asks Delete Game's question, and **X** opens its details. A on Music, Videos or Audiobooks opens its albums, films and books by size, with your own menu music and the covers and playlists beside them; A on one asks before it goes, with the room it gives back. **Y** changes the order of the list you are on: by size, A to Z, or last played (not on Music, Videos and Audiobooks, where nothing records what was played). Each list keeps its order. The first time, Zyper measures the card while you wait; after that the page opens at once and updates itself.
 
 <div align="center">
 
@@ -3243,7 +3241,7 @@ A file that another game on the card still uses stays: a save two systems' games
   <tr>
     <td align="center"><img src="../res/readme/storage.png" width="320" alt="MENU > Storage: 120.5 GB used and 7.4 GB free of 128 GB, a bar by part, three recommendations, then PlayStation, Videos and Sega CD by size"><br><sub>The card by part, then by size</sub></td>
     <td align="center"><img src="../res/readme/storage-system.png" width="320" alt="PlayStation's page: 3.8 GB in six games, its bar of games, saves and art, Delete Video Snaps, then its games largest first"><br><sub>A system's games, largest first</sub></td>
-    <td align="center"><img src="../res/readme/storage-music.png" width="320" alt="Music's page: 5.2 GB in 318 songs, then its albums largest first, and X beside the list for the order"><br><sub>Music's albums; X changes the order</sub></td>
+    <td align="center"><img src="../res/readme/storage-music.png" width="320" alt="Music's page: 5.2 GB in 318 songs, then its albums largest first, and Y beside the list for the order"><br><sub>Music's albums; Y changes the order</sub></td>
   </tr>
 </table>
 

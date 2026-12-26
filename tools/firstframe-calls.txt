@@ -101,7 +101,6 @@ games_select
 getenv
 heat_init
 heat_watch
-heatpop_away
 home_parse
 home_reset
 home_select
@@ -230,8 +229,8 @@ redraw_now
 refresh_shots_shelf
 remove
 render
-report_screen
 rescan_all
+restart_said_keys a key of the home, no work
 restore_place
 result_message
 resume_start
@@ -311,7 +310,6 @@ tour_wanted
 ui_fonts_for
 ui_init
 uisound_init
-uisound_play
 uisound_set
 uisound_setting_id
 uisound_setting_parse

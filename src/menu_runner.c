@@ -9,6 +9,7 @@
 #include "ctl_channel.h"
 #include "ctltab.h"
 #include "menu_panel.h"
+#include "morelist.h"
 #include "net.h"
 #include "message.h"
 #include "pace.h"
@@ -816,7 +817,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 	int k = sel - 1;                    /* row 0 is the switch */
 	bool net_row = sel >= 1 && sel <= w->n;
 
-	/* Y scans, with the radio on; X forgets, on a network that was joined.
+	/* Y scans, with the radio on; X is Details, on a network that was joined.
 	 * Anywhere else they can do nothing, and say so. */
 	if (key == IN_Y) uisound_play(w->on ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 	if (key == IN_X)
@@ -824,10 +825,10 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		                                                  : DS_SOUND_DENY);
 	if (key == IN_Y && w->on) { wifi_begin_scan(w); return MENU_STAY; }
 
-	/* Forget a saved network. Only saved rows offer it - there is nothing to
-	 * forget about one the device has never joined, and a button that silently
-	 * does nothing on some rows is the same defect as a menu entry wired to
-	 * nothing.
+	/* Details, on a saved network: Connect, as A does (not on the one the
+	 * handheld is on), and Forget. Only saved
+	 * rows have it - there is nothing to forget about one the device has never
+	 * joined.
 	 *
 	 * Forgetting the CONNECTED network is allowed, deliberately. Refusing would
 	 * be safer - it drops the device off the LAN, taking Wi-Fi File Transfer and ssh
@@ -836,8 +837,15 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 	 * place to say what it costs is the confirm. */
 	if (key == IN_X && w->on && net_row && w->nets[k].known) {
 		char cur[WIFI_SSID_MAX], msg[160];
-		bool joined = wifi_status(cur, sizeof cur, NULL, 0) == WIFI_CONNECTED
-		              && !strcmp(cur, w->nets[k].ssid);
+		const bool joined = wifi_status(cur, sizeof cur, NULL, 0) == WIFI_CONNECTED
+		                    && !strcmp(cur, w->nets[k].ssid);
+		const menu_row more[2] = { { T(S_KEYHINT_CONNECT), NULL, true }, { T(S_WIFI_FORGET), NULL, true } };
+		/* The one it is on has nothing to connect to: Forget alone */
+		const int from = joined ? 1 : 0;
+		const int did = more_list(a, w->nets[k].ssid, more + from, 2 - from);
+
+		if (did < 0) return MENU_STAY;
+		if (did + from == 0) return wifi_key(a, ctx, IN_ACCEPT, sel);
 
 		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, w->nets[k].ssid);
 		if (confirm_ask(a, joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg)) {
