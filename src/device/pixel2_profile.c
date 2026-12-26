@@ -79,7 +79,7 @@ const device_profile device_profile_pixel2 = {
 	.screen_colors = true,
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = pixel2_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

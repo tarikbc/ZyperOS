@@ -888,6 +888,16 @@ now_s() {
 	NOW=${up%%.*}
 }
 
+# On USB Bluetooth images the controller and its playback PCM come and go.
+# ALSA must open this file once before any resident opens the speaker.
+if [ -x /usr/lib/zyperos/usb-bt ] && [ -f "$ZYPEROS_DIR/bt-alsa.sh" ]; then
+	. "$ZYPEROS_DIR/bt-alsa.sh"
+	export ZYPEROS_USB_BT=1
+	export ZYPEROS_BT_PCM=/run/usb-bt/alsa.conf
+	export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$ZYPEROS_BT_PCM
+	mkdir -p -m 700 /run/usb-bt && touch "$ZYPEROS_BT_PCM" ||
+		echo "bt: could not prepare the playback configuration" >> "$LOG"
+fi
 device_resident
 start_resident
 [ -e /tmp/zyperos_poweroff ] && rm -f /tmp/zyperos_poweroff
@@ -895,6 +905,9 @@ start_resident
 
 # The radios (device.sh's): each handheld's own way of bringing them up
 device_radios &
+if [ "$ZYPEROS_USB_BT" = 1 ] && [ "$BLUETOOTH" = 1 ]; then
+	/etc/init.d/bluetooth boot >> "$LOG" 2>&1 &
+fi
 
 # MENU+START held a second: whatever runs ends and the home comes back
 # (tools/zyhome.c). Once, for as long as this script runs: it is the way out
@@ -1031,6 +1044,10 @@ while : ; do
 	# included, hence the exec, from /, with nothing open on the card.
 	if [ "$HAS_USBDRIVE" = 1 ] && [ -f /tmp/zyperos_usbdrive ] && [ -x /usr/sbin/usbdrive ]; then
 		rm -f /tmp/zyperos_usbdrive
+		if [ "$ZYPEROS_USB_BT" = 1 ] && ! /etc/init.d/bluetooth stop >> "$LOG" 2>&1; then
+			echo "bt: could not release Bluetooth for Flash Drive" >> "$LOG"
+			continue
+		fi
 		# The computer can write anything now: the start after sweeps
 		rm -f "$SWEPT"
 		kill $(jobs -p) 2> /dev/null

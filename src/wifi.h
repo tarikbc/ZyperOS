@@ -3,6 +3,7 @@
 #define ZYPEROS_WIFI_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 /* WiFi, over the stock wpa_supplicant.
  *
@@ -21,6 +22,12 @@
 #define WIFI_BSSID_MAX 18     /* "aa:bb:cc:dd:ee:ff" plus the terminator */
 #define WIFI_MAX_NETS  24
 
+enum { WIFI_AUTO = 0, WIFI_24 = 1, WIFI_5 = 2, WIFI_6 = 4 };
+int wifi_band(int mhz);
+/* Station frequencies that the supplicant reports for this radio. */
+bool wifi_freq_list(const char *caps, int band, char *out, size_t cap);
+bool wifi_dual_band(void);
+
 typedef struct {
 	char ssid[WIFI_SSID_MAX];
 	/* The radio heard ("02:1a:11:f0:7f:2a"): the strongest one of the
@@ -28,6 +35,8 @@ typedef struct {
 	 * wifi_scan_take_named's. "" when the scan gave none that is one. */
 	char bssid[WIFI_BSSID_MAX];
 	int  signal;              /* dBm, less negative is stronger */
+	int  mhz;                 /* frequency of this BSSID, 0 if unknown */
+	int  bands;               /* bands heard with matching security */
 	bool secured;             /* needs a passphrase */
 	bool known;               /* already saved in wpa_supplicant.conf */
 } wifi_net;
@@ -70,13 +79,14 @@ int wifi_known(wifi_net *out, int max);
  * the ones somebody is looking for - so this splits the waiting out.
  *
  *   wifi_scan_start()  kick it off; false if the supplicant is not answering
- *   wifi_scan_poll()   0 running, 1 results ready, -1 no scan running.
- *                      Safe every frame: it does nothing until its next
- *                      second is due.
+ *   wifi_scan_poll()   0 running, 1 results ready, -1 failed or inactive.
+ *                      Safe every frame. Reads pending control events.
+ *   wifi_scan_cancel() release the subscription on leaving the screen
  *   wifi_scan_take()   fill the array from the results poll reported ready
  *
  * wifi_scan() above is these three with the waiting put back in. */
 bool wifi_scan_start(void);
+void wifi_scan_cancel(void);
 int  wifi_scan_poll(void);
 int  wifi_scan_take(wifi_net *out, int max);
 /* The same results, only the networks whose name starts with `prefix`, and
@@ -118,9 +128,14 @@ bool wifi_rejoining(void);
  * take a DHCP lease. `psk` may be NULL or empty for an open network. Blocking,
  * with an internal timeout. */
 bool wifi_connect(const char *ssid, const char *psk);
+/* WIFI_AUTO clears a previous limit. An explicit band is saved for this
+ * network only after the station is on that band and has an address. */
+bool wifi_join_network(const wifi_net *net, const char *psk, int band);
 
 /* Current state. `ssid` and `ip` may be NULL. */
 wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap);
+/* Read frequency and SSID in the same STATUS response. */
+wifi_state wifi_association(char *ssid, int cap, int *mhz);
 
 /* What `wpa_cli signal_poll` answers for the network joined ("RSSI=-56",
  * LINKSPEED and the rest; src/status.c reads it), into `out`. False when the

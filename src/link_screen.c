@@ -564,6 +564,7 @@ static void stop_shown(app *a, SDL_Texture *bg)
 		view_now(&v, true);
 		page_frame(a, bg, &v, 0);
 	}
+	wifi_scan_cancel();
 	link_stop();
 }
 
@@ -1028,6 +1029,7 @@ void link_game_end(app *a)
 {
 	link_game_over();
 	if (link_owes_wifi()) wait_panel(a, T(S_LINK_ROW), T(S_LINK_STOPPING));
+	wifi_scan_cancel();
 	link_stop();
 }
 
@@ -1075,7 +1077,7 @@ static int lop_scan_take(link_heard *out, int max)
 	 * name are two handhelds (src/wifi.h) */
 	n = wifi_scan_take_named(LINK_SSID_PREFIX, nets, WIFI_MAX_NETS);
 	for (i = 0; i < n && i < max; i++) {
-		snprintf(out[i].ssid, LINK_SSID_MAX, "%s", nets[i].ssid);
+		snprintf(out[i].ssid, LINK_SSID_MAX, "%.*s", LINK_SSID_MAX - 1, nets[i].ssid);
 		snprintf(out[i].bssid, LINK_BSSID_MAX, "%s", nets[i].bssid);
 	}
 	return i;

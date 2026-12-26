@@ -91,13 +91,40 @@ fi
 # The ports' part of the system, as on the Brick (board/zyperos/ports-post-build.sh)
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/ports-post-build.sh" "$TARGET_DIR"
 
-# D-Bus is here for its library, which the ports' FluidSynth loads
-# (board/zyperos/ports.config), not for a system bus: this system has no
-# Bluetooth, SDL2 is built without D-Bus, and nothing else here talks on
-# one. So the bus never starts at boot, as on the Brick it does for
-# bluetoothd. A program that asks for it gets "no bus", which libdbus's
-# users handle (FluidSynth only asks it for a real-time priority).
+# The system bus and Bluetooth stack start on demand. A separate SysV
+# start would race the launcher's saved Bluetooth preference.
 rm -f "$TARGET_DIR/etc/init.d/S30dbus-daemon"
+if grep -qx 'BR2_PACKAGE_USBROLE_BLUETOOTH=y' "$BR2_CONFIG"; then
+	rm -f "$TARGET_DIR/etc/init.d/S40bluetoothd"
+	for name in bluetooth bluealsa; do
+		dir=$TARGET_DIR/var/lib/$name
+		if [ -d "$dir" ] && [ ! -L "$dir" ]; then rmdir "$dir"; fi
+		ln -sfn "/run/usb-bt/$name" "$dir"
+	done
+	for item in rtl8723d_fw rtl8723d_config rtl8821c_fw rtl8821c_config; do
+		[ -s "$TARGET_DIR/lib/firmware/rtl_bt/$item.bin" ] || {
+			echo "USB Bluetooth firmware missing: $item.bin" >&2
+			exit 1
+		}
+	done
+	for item in etc/init.d/bluetooth usr/lib/zyperos/usb-bt usr/libexec/bluetooth/bluetoothd \
+		usr/bin/bluetoothctl usr/bin/bluealsa usr/bin/gdbus usr/bin/hcitool usr/bin/python3 \
+		usr/bin/dbus-daemon usr/bin/dbus-uuidgen usr/bin/bluealsa-aplay usr/sbin/iw \
+		usr/share/zyperos/card/ZyperOS/btplayer; do
+		[ -x "$TARGET_DIR/$item" ] || { echo "USB Bluetooth missing: $item" >&2; exit 1; }
+	done
+	for item in usr/share/zyperos/card/ZyperOS/bt-alsa.sh etc/bluetooth/usb.conf \
+		usr/lib/alsa-lib/libasound_module_pcm_bluealsa.so \
+		lib/firmware/rtw88/rtw8723d_fw.bin lib/firmware/rtw88/rtw8821c_fw.bin; do
+		[ -s "$TARGET_DIR/$item" ] || { echo "USB radio missing: $item" >&2; exit 1; }
+	done
+	for module in btusb btrtl bluetooth rfcomm rtw88_8723du rtw88_8821cu; do
+		[ -n "$(find "$TARGET_DIR/lib/modules" -name "$module.ko*" -print -quit)" ] || {
+			echo "USB radio module missing: $module" >&2
+			exit 1
+		}
+	done
+fi
 
 # The licenses, on the card where a player can find them: a Licenses folder
 # beside ZyperOS's, which the first boot and every ZyperOS update copy onto the

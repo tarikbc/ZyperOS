@@ -159,7 +159,7 @@ static void pixel2(void)
 	ck(p->model == &td_model_pixel2 && !p->model_borrowed && !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
 	   p->speaker_mono && p->player2 && p->link_wifi && p->link_cable && p->usb_shared_port &&
 	   p->wifi == DEV_WIFI_ADAPTER,
-	   "pixel2: its own model, no Bluetooth, GPU shaders and frames, one speaker, Player 2, the Link Cable on "
+	   "pixel2: its own model, USB Bluetooth, GPU shaders and frames, one speaker, Player 2, the Link Cable on "
 	   "Wi-Fi and the USB cable, a shared port, adapter Wi-Fi");
 	ck(!strcmp(p->short_name, "Pixel 2"), "pixel2: a Pixel 2 to the other handheld (\"Pixel 2 7F2A\")");
 	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_DOTS,
@@ -355,7 +355,7 @@ static void r36s(void)
 	   "r36s: MENU is the round key printed FN");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN), "r36s: no brightness keys of its own");
 	ck(p->model == &td_model_r36s && !p->model_borrowed && !p->bluetooth && !p->rumble && p->speaker_mono &&
-	   p->player2 && p->wifi == DEV_WIFI_ADAPTER, "r36s: its own model, no Bluetooth, no motor, one speaker, "
+	   p->player2 && p->wifi == DEV_WIFI_ADAPTER, "r36s: its own model, USB Bluetooth, no motor, one speaker, "
 	   "Player 2 (the hotspot on an adapter, or a computer on the held port), Wi-Fi only on an adapter");
 	{
 		bool rumble = false, any = false;
@@ -397,6 +397,8 @@ static void r36s(void)
 			memset(&a.screen, 0, sizeof a.screen);
 			memset(&b.screen, 0, sizeof b.screen);
 			a.panel_twin = b.panel_twin = NULL;
+			ck(p->usb_bluetooth && !t->usb_bluetooth, "USB Bluetooth on adapter profiles only");
+			a.usb_bluetooth = b.usb_bluetooth = false;
 			a.wifi = b.wifi = DEV_WIFI_NONE;
 			a.throttle.def_c = b.throttle.def_c = 0;
 			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
@@ -937,7 +939,7 @@ static void g350(void)
 	   !p->usb_port.host_default && p->usb_port.host_demand && !p->usb_port.udc_peer &&
 	   p->wifi == DEV_WIFI_ADAPTER,
 	   "g350: its own model, PWM0 rumble, stick gains, mono speaker, external charger IC (no charge limit), "
-	   "no Bluetooth, cold-device / demand-host USB-C port with USB Wi-Fi adapter, Player 2 and Link Cable");
+	   "USB Bluetooth, cold-device / demand-host USB-C port with USB Wi-Fi adapter, Player 2 and Link Cable");
 	{
 		bool rumble = false, any = false;
 		int i;
@@ -989,6 +991,7 @@ static void answers(void)
 		ck(plat_profile_select(at->id), "a profile to answer from");
 		p = plat_profile();
 		snprintf(what, sizeof what, "%s: the platform answers from its profile", at->id);
+		ck(p->usb_bluetooth == (p->wifi == DEV_WIFI_ADAPTER), "USB Bluetooth follows adapter-capable profiles");
 		ck(plat_has_bluetooth() == p->bluetooth && plat_gpu_shaders() == p->gpu_shaders &&
 		   plat_gpu_frames() == p->gpu_frames &&
 		   plat_speaker_mono() == p->speaker_mono && plat_boost_vol_cells() == p->boost_vol_cells &&
@@ -1522,8 +1525,8 @@ static void builds(void)
 	ck(!strcmp(br->table, "gpt") && br->part_boot == 1 && br->part_root_a == 2 && br->part_root_b == 4 &&
 	   br->part_games == 5, "brick: GPT, boot 1, roots 2 and 4 (the Pixel 2's numbers), state 3, games 5");
 	ck(px->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
-	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library");
+	                   DEV_HELPER_PORTS | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA | DEV_HELPER_P8FX),
+	   "pixel2: portkeys, zyhome, System Update, Bluetooth player and sound, Player 2, ports, your PICO-8's shader library");
 	ck(br->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
 	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
 	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader library");

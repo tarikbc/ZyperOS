@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Exercise the USB card's storage and the Linux supplicant client without hardware."""
+import ctypes
+import json
+from pathlib import Path
+import runpy
+import socket
+import subprocess
+import sys
+import tempfile
+
+
+def check_bonds(root):
+    service = runpy.run_path("plastron/buildroot/package/usbrole/src/bluetooth")
+    store, restore = service["store"], service["restore"]
+    bonds = root / "bluetooth"
+    store.__globals__["BONDS"] = bonds
+    card = root / "bluetooth.json"
+    restore(card)
+    peer = "30:31:32:33:34:35"
+    first = bonds / "10:11:12:13:14:15"
+    second = bonds / "20:21:22:23:24:25"
+    for adapter, section in ((first, b"[LinkKey]"), (second, b"[LongTermKey]")):
+        (adapter / peer).mkdir(parents=True)
+        (adapter / peer / "info").write_bytes(section)
+        (adapter / "cache").mkdir()
+        (adapter / "cache" / peer).write_bytes(b"seen only")
+    (second / peer / "ccc").write_bytes(bytes(range(256)))
+    store(card)
+    restore(card)
+    assert (first / peer / "info").read_bytes() == b"[LinkKey]"
+    assert (second / peer / "info").read_bytes() == b"[LongTermKey]"
+    assert (second / peer / "ccc").read_bytes() == bytes(range(256))
+    assert not (first / "cache").exists()
+    (first / peer / "info").unlink()
+    store(card)
+    restore(card)
+    assert not (first / peer).exists() and (second / peer / "info").is_file()
+    for invalid in ({"../info": "YQ=="}, {f"{second.name}/{peer}/info": "!"}):
+        card.write_text(json.dumps(invalid))
+        try:
+            restore(card)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid pairing data accepted")
+        assert (second / peer / "info").is_file() and not (root / "info").exists()
+    card.unlink()
+    restore(card)
+    assert not list(bonds.iterdir())
+    print("ok: separate USB controller bonds, forget, cache exclusion, invalid and replaced card")
+
+
+def check_wifi(root):
+    # Run the production ATTACH/SCAN state machine against a private datagram
+    # socket. Only wpa_cli's commands and the radio's replies are simulated.
+    cli = root / "wpa_cli"
+    cli.write_text(r'''#!/bin/sh
+cd "$2" || exit 1
+shift 4
+echo "$*" >> calls
+case "$1" in
+    scan_results) printf 'bssid / frequency / signal level / flags / ssid\n00:01:02:03:04:05\t5240\t-39\t[WPA2]\tLab\n00:01:02:03:04:06\t2437\t-57\t[WPA2]\tLab\n' ;;
+    ping) echo PONG ;;
+    list_networks) [ -e missing ] || printf '7\tLab\tany\t[CURRENT]\n' ;;
+    get_capability)
+        printf ' 1 = 2412 MHz\n 6 = 2437 MHz\n'
+        if [ ! -e single ]; then printf ' 36 = 5180 MHz\n 48 = 5240 MHz\n 1 = 5955 MHz\n'; fi ;;
+    get_network) if [ "$3" = key_mgmt ]; then echo WPA-PSK; else cat freq; fi ;;
+    status) printf 'id=7\nssid=Lab\nfreq=%s\nwpa_state=COMPLETED\nip_address=192.0.2.1\n' "$(cat associated)" ;;
+    select_network) if [ -e reject ]; then echo FAIL; else echo OK; fi ;;
+    *) echo OK ;;
+esac
+''')
+    cli.chmod(0o700)
+    driver = root / "driver.c"
+    driver.write_text('''#include "wifi.h"
+#include <time.h>
+static long ms;
+void radio_advance_ms(int delta) { ms += delta; }
+int __wrap_clock_gettime(clockid_t clock, struct timespec *ts) {
+    ts->tv_sec = ms / 1000;
+    ts->tv_nsec = ms % 1000 * 1000000;
+    return 0;
+}
+unsigned __wrap_sleep(unsigned secs) { radio_advance_ms(secs * 1000); return 0; }
+int join_lab(int band, int heard) {
+    wifi_net net = { .ssid="Lab", .bands=heard, .secured=true, .known=true };
+    return wifi_join_network(&net, NULL, band);
+}
+int read_lab(void) {
+    wifi_net net;
+    return wifi_scan_take(&net, 1) == 1 && net.known && net.mhz == 5240 &&
+           net.bands == (WIFI_24 | WIFI_5);
+}
+''')
+    lib = root / "radio.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-std=gnu11", "-D_GNU_SOURCE", "-Isrc",
+                    f'-DWPA_CLI="{cli}"', f'-DWPA_SOCK="{root}"',
+                    "-Wl,--wrap=clock_gettime", "-Wl,--wrap=sleep",
+                    "src/wifi.c", "src/spawn.c", driver, "-o", lib], check=True)
+    client = ctypes.CDLL(str(lib))
+    client.wifi_scan_start.restype = ctypes.c_bool
+    client.wifi_dual_band.restype = ctypes.c_bool
+    calls = root / "calls"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as server:
+        server.bind(str(root / "wlan0"))
+        server.settimeout(2)
+        for reply, event, expect in (
+            (b"OK\n", b"SCAN-RESULTS", 1),
+            (b"FAIL-BUSY\n", b"SCAN-RESULTS", 1),
+            (b"OK\n", b"SCAN-FAILED ret=-1", -1),
+            (b"OK\n", b"TERMINATING", -1),
+            (b"OK\n", None, -1),
+        ):
+            calls.write_text("")
+            assert client.wifi_scan_start()
+            msg, addr = server.recvfrom(256)
+            assert msg == b"ATTACH"
+            server.sendto(b"OK\n", addr)
+            assert client.wifi_scan_poll() == 0
+            assert server.recvfrom(256) == (b"SCAN", addr)
+            server.sendto(reply, addr)
+            server.sendto(b"<3>CTRL-EVENT-SCAN-STARTED", addr)
+            assert client.wifi_scan_poll() == 0 and not calls.read_text()
+            # Measured on an associated G350 RTL8821CU. No wall-clock sleep.
+            client.radio_advance_ms(11630)
+            assert client.wifi_scan_poll() == 0 and not calls.read_text()
+            if event:
+                server.sendto(b"<3>CTRL-EVENT-" + event, addr)
+            else:
+                client.radio_advance_ms(30000)
+            assert client.wifi_scan_poll() == expect
+            assert server.recvfrom(256) == (b"DETACH", addr)
+            assert client.read_lab() == (expect == 1)
+    auto, low, high = 0, 1, 2
+    both = low | high
+    assert client.wifi_dual_band()
+    (root / "single").touch()
+    assert not client.wifi_dual_band()
+    assert not client.join_lab(high, both)
+    (root / "single").unlink()
+    calls.write_text("")
+    assert not client.join_lab(low, high) and not calls.read_text()
+    (root / "freq").write_text("FAIL\n")
+    (root / "associated").write_text("5240\n")
+    calls.write_text("")
+    assert client.join_lab(high, both)
+    assert "set_network 7 freq_list 5180 5240\n" in calls.read_text()
+    assert "save_config" in calls.read_text()
+    (root / "freq").write_text("5180 5240\n")
+    calls.write_text("")
+    assert not client.join_lab(low, both)  # still on 5 GHz
+    assert "save_config" not in calls.read_text()
+    assert "set_network 7 freq_list 5180 5240\n" in calls.read_text()
+    (root / "associated").write_text("2437\n")
+    calls.write_text("")
+    assert client.join_lab(low, both)
+    assert "set_network 7 freq_list 2412 2437\n" in calls.read_text()
+    assert "reassociate" in calls.read_text() and "save_config" in calls.read_text()
+    (root / "freq").write_text("2412 2437\n")
+    calls.write_text("")
+    assert client.join_lab(auto, both)
+    assert "set_network 7 freq_list 0\n" in calls.read_text()
+    (root / "reject").touch()
+    calls.write_text("")
+    assert not client.join_lab(auto, both)
+    assert "set_network 7 freq_list 2412 2437\n" in calls.read_text()
+    assert "save_config" not in calls.read_text()
+    (root / "missing").touch()
+    calls.write_text("")
+    assert not client.join_lab(auto, both) and "add_network" not in calls.read_text()
+    print("ok: 11.63 s scan, timeout, busy, unplug, 2.4 GHz, 5 GHz, Auto, rollback and missing credential")
+
+
+def check_audio(root):
+    # Run the launcher's real controller, bond, playback and card code.
+    # Capture only the commands that would leave this process.
+    probe = root / "resume.c"
+    probe.write_text(r'''#include "bt.c"
+#include <assert.h>
+static int calls;
+static const char *peer = "40:41:42:43:44:45";
+long spawn_child(char *const argv[]) {
+    assert(!strcmp(argv[0], BLUETOOTHCTL) && !strcmp(argv[1], "connect"));
+    assert(!strcmp(argv[2], peer) && !argv[3]);
+    calls++;
+    return 2147483647; /* outside the Linux PID range */
+}
+bool spawn_ended(long pid, int *status) {
+    *status = 1; /* headset unavailable */
+    return true;
+}
+int spawn_capture(char *const argv[], char *out, size_t cap, int timeout) {
+    snprintf(out, cap, "Connected: no\nPaired: no\n");
+    return 0;
+}
+static void write_text(const char *path, const char *text) {
+    FILE *f = fopen(path, "w");
+    assert(f && fputs(text, f) >= 0 && !fclose(f));
+}
+int main(void) {
+    const char *a = "10:11:12:13:14:15", *b = "20:21:22:23:24:25";
+    const char *sink = "bt_40_41_42_43_44_45";
+    char path[512], mac[BT_MAC_MAX];
+    assert(!setenv("USERDATA_PATH", ".", 1) && !setenv("ZYPEROS_USB_BT", "1", 1));
+    assert(audio_path(a, path, sizeof path) && !strchr(path, ':'));
+    bt_usb_follow("");
+    write_text(USB_CONTROLLER, a);
+    bt_usb_follow(""); /* no last sink yet */
+    bt_usb_follow("bt_40_41_42_43_44_45_extra");
+    assert(!calls && access(path, F_OK) != 0);
+    bt_usb_follow(sink);
+    assert(audio_read(path, mac) && !strcmp(mac, peer));
+    bt_usb_follow("");
+    write_text(USB_CONTROLLER, b);
+    bt_usb_follow(""); /* same peer has a bond on both */
+    assert(!calls);
+    write_text(USB_CONTROLLER, a);
+    bt_usb_follow("");
+    bt_usb_follow("");
+    bt_usb_follow("");
+    assert(calls == 1);
+    bt_usb_follow(sink);
+    assert(bt_disconnect(peer));
+    bt_usb_follow(sink); /* late removal of the old PCM */
+    assert(!unlink(USB_CONTROLLER));
+    bt_usb_follow("");
+    write_text(USB_CONTROLLER, a);
+    bt_usb_follow("");
+    assert(calls == 1 && access(path, F_OK) != 0);
+    bt_usb_follow(sink);
+    assert(bt_forget(peer) && access(path, F_OK) != 0);
+    write_text(path, "40:41:42:43:44:45x");
+    assert(!unlink(USB_CONTROLLER));
+    bt_usb_follow("");
+    write_text(USB_CONTROLLER, a);
+    bt_usb_follow("");
+    write_text(path, peer);
+    write_text("bonds/10:11:12:13:14:15/40:41:42:43:44:45/info", "[General]\nTrusted=false\n[LinkKey]\n");
+    assert(!unlink(USB_CONTROLLER));
+    bt_usb_follow("");
+    write_text(USB_CONTROLLER, a);
+    bt_usb_follow("");
+    assert(calls == 1);
+    return 0;
+}
+''')
+    exe = root / "resume"
+    for adapter in ("10:11:12:13:14:15", "20:21:22:23:24:25"):
+        peer = root / "bonds" / adapter / "40:41:42:43:44:45"
+        peer.mkdir(parents=True)
+        (peer / "info").write_text("[General]\nTrusted=true\n[LinkKey]\n")
+    subprocess.run(["cc", "-std=gnu11", "-D_GNU_SOURCE", "-Isrc", "-ffunction-sections",
+                    '-DUSB_CONTROLLER="controller"', '-DBONDS="bonds"', "-fdata-sections",
+                    "-Wl,--gc-sections", probe, "src/atomic.c", "-o", exe], check=True)
+    subprocess.run([exe], cwd=root, check=True)
+    print("ok: USB audio selection, one connect, adapter swap, disconnect, forget and trust")
+
+
+def check_trust(root):
+    # BlueZ writes Trusted=true in an idle callback, after the D-Bus reply.
+    # Test the production reader with real directory notifications and no
+    # sleep between attaching the watch and committing the changes.
+    probe = root / "trust.c"
+    probe.write_text('''#include "bt.c"
+int main(int argc, char **argv) {
+    int fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+    if (argc != 2 || fd < 0 || inotify_add_watch(fd, argv[1], IN_MOVED_TO | IN_DELETE_SELF) < 0)
+        return 2;
+    puts("watching");
+    fflush(stdout);
+    return trusted_on_disk(fd, ".", argv[1]) ? 0 : 1;
+}
+''')
+    exe = root / "trust"
+    subprocess.run(["cc", "-std=gnu11", "-D_GNU_SOURCE", "-Isrc", "-ffunction-sections",
+                    "-fdata-sections", "-Wl,--gc-sections", probe, "-o", exe], check=True)
+    peer = root / "10:11:12:13:14:15"
+    peer.mkdir()
+    for key in ("LinkKey", "LongTermKey"):
+        (peer / "info").write_text(f"[General]\nTrusted=false\n[{key}]\n")
+        with subprocess.Popen([exe, peer.name], cwd=root, stdout=subprocess.PIPE) as child:
+            assert child.stdout.readline() == b"watching\n"
+            (peer / "tmp").write_text("unrelated")
+            (peer / "tmp").replace(peer / "ccc")
+            (peer / "tmp").write_text(f"[General]\nTrusted=true\n[{key}]\n")
+            (peer / "tmp").replace(peer / "info")
+            assert child.wait(timeout=10) == 0
+    print("ok: classic and LE trust committed by BlueZ, unrelated service updates ignored")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as scratch:
+        check_bonds(Path(scratch))
+        if sys.platform.startswith("linux"):
+            check_trust(Path(scratch))
+            check_audio(Path(scratch))
+            check_wifi(Path(scratch))
+        else:
+            print("Linux supplicant socket tests run on Linux")

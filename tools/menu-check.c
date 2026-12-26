@@ -144,6 +144,53 @@ static void scanned_state(void)
 	n = wifi_build(&w, rows, 64, &heading);
 	ck(!strcmp(legend_text(rows[3].label), "Y: Rescan   X: Forget"), "forget offered once saved");
 	ck(!strcmp(rows[1].value, "Strong - saved"), "a saved network in range shows both");
+	w.nets[0].bands = WIFI_24 | WIFI_5;
+	wifi_label(&w);
+	ck(!strcmp(w.vals[0], "2.4/5 GHz - saved"), "the network's own value shows the bands heard");
+}
+
+static void wifi_band_picker(void)
+{
+	wifi_ui w = { .on = true, .scanning = true, .dual = true };
+	wifi_net saved = { .ssid = "Home", .known = true };
+	wifi_net heard[] = { { .ssid = "Cafe", .bands = WIFI_24 },
+	                     { .ssid = "Home", .known = true, .bands = WIFI_5 } };
+	menu_row rows[64];
+	const char *heading;
+	int n, id;
+
+	printf("Wi-Fi band picker:\n");
+	wifi_list(&w, &saved, 1);
+	n = wifi_build(&w, rows, 64, &heading);
+	id = w.row_id[2];
+	ck(n == 5 && !strcmp(rows[1].label, "Wi-Fi band") && !strcmp(rows[1].value, "Auto"),
+	   "dual-band radio offers a separate band row before the scan completes");
+	ck(wifi_net_index(&w, 0) == -1 && wifi_net_index(&w, 1) == -1 &&
+	   wifi_net_index(&w, 2) == 0 && wifi_net_index(&w, 3) == -1,
+	   "join and forget see a network only on a network row");
+	ck(w.choices[1].n == 3 && !strcmp(w.choices[1].labels[1], "2.4 GHz") &&
+	   !strcmp(w.choices[1].labels[2], "5 GHz") && !w.choices[2].n, "A opens all three choices");
+	ck(w.sound[1] == MENU_SND_RING && !w.sound[2], "only the band row cycles through options");
+	wifi_step_band(&w, 1, 1);
+	wifi_step_band(&w, 2, 1);
+	w.scanning = false;
+	wifi_list(&w, heard, 2);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(w.band == WIFI_24 && w.choices[1].cur == 1 && !strcmp(rows[1].value, "2.4 GHz"),
+	   "the choice survives a scan and stepping on a network leaves it alone");
+	ck(menu_sel_held(w.row_id, n, 2, id) == 3 && wifi_net_index(&w, 3) == 1,
+	   "the cursor follows its network around the fixed band row");
+	wifi_step_band(&w, 1, 1);
+	wifi_build(&w, rows, 64, &heading);
+	ck(w.band == WIFI_5 && !strcmp(rows[1].value, "5 GHz"), "right steps to 5 GHz");
+	wifi_step_band(&w, 1, 1);
+	ck(w.band == WIFI_AUTO, "right wraps to Auto");
+	wifi_step_band(&w, 1, -1);
+	ck(w.band == WIFI_5, "left from Auto wraps to 5 GHz");
+	w.dual = false;
+	wifi_build(&w, rows, 64, &heading);
+	ck(!w.choices[1].n && !w.sound[1] && !strcmp(rows[1].label, "Cafe") && wifi_net_index(&w, 1) == 0,
+	   "a single-band radio keeps the first network directly after Wi-Fi");
 }
 
 /* A scan's results come sorted by signal over the saved networks, or over the
@@ -295,6 +342,18 @@ static void respects_max(void)
 
 	printf("a small buffer:\n");
 	ck(n <= 4, "never returns more rows than it was offered");
+	w.via_phone = phone_yes;
+	w.dual = true;
+	n = wifi_build(&w, rows, 4, &heading);
+	ck(n == 4 && rule_at(rows, n) == 1 && ROW_IS_NOTE(rows[2]) && !strcmp(rows[2].label, T(S_XFER_PHONE_ONLINE)) &&
+	   ROW_IS_NOTE(rows[3]), "the phone notice and footer fit even without room for the band row");
+	ck(wifi_build(&w, rows, 3, &heading) == 0, "no room for the switch and phone footer");
+	menu_row full[WIFI_MAX_NETS + 5];
+	n = wifi_build(&w, full, WIFI_MAX_NETS + 5, &heading);
+	ck(n == WIFI_MAX_NETS + 5 && !strcmp(full[1].label, T(S_WIFIMENU_BAND)) &&
+	   !strcmp(full[n - 4].label, w.nets[WIFI_MAX_NETS - 1].ssid) &&
+	   rule_at(full, n) == n - 3 && ROW_IS_NOTE(full[n - 2]) && !strcmp(full[n - 2].label, T(S_XFER_PHONE_ONLINE)) &&
+	   ROW_IS_NOTE(full[n - 1]), "a full dual-band scan keeps the last network and phone notice");
 }
 
 
@@ -4806,6 +4865,7 @@ int main(void)
 	off_state();
 	scanning_state();
 	scanned_state();
+	wifi_band_picker();
 	scan_under_the_cursor();
 	wifi_footer_is_a_legend();
 	strength_words();

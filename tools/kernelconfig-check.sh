@@ -240,5 +240,19 @@ done
 [ -z "$otpoff" ] && ok "no RK3326 board's device tree or overlay turns the OTP off" ||
 	bad "$otpoff turns the OTP off: the cable's address needs the chip's id (src/cableid.h)"
 
+# Both functions on a USB combo adapter bind independently. The 8723DU
+# needs the 88xx set too, for the target of its configuration symlink.
+for option in BT=m BT_HCIBTUSB=m BT_HCIBTUSB_RTL=y BT_RTL=m BT_BREDR=y BT_LE=y BT_RFCOMM=m UHID=y HID_GENERIC=y; do
+	grep -qx "CONFIG_$option" "$C" || bad "USB Bluetooth needs CONFIG_$option"
+done
+for flavor in px2/zyperos g350/g350 r36s/r36s; do
+	grep -q '^FRAGMENTS=.*zyperos/usb-radio.config' "plastron/buildroot/board/$flavor.flavor" ||
+		bad "$flavor does not include the USB radio stack"
+done
+for option in LINUX_FIRMWARE_RTL_87XX_BT LINUX_FIRMWARE_RTL_88XX_BT BLUEZ5_UTILS_CLIENT BLUEZ5_UTILS_PLUGINS_HID BLUEZ5_UTILS_PLUGINS_HOG BLUEZ_ALSA USBROLE_BLUETOOTH IW; do
+	grep -qx "BR2_PACKAGE_$option=y" plastron/buildroot/board/zyperos/usb-radio.config ||
+		bad "USB radio images need BR2_PACKAGE_$option"
+done
+
 echo "kernel-config: $fails failed"
 [ "$fails" = 0 ]

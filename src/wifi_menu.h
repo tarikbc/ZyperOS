@@ -12,13 +12,19 @@
 
 typedef struct {
 	wifi_net nets[WIFI_MAX_NETS];
-	char     vals[WIFI_MAX_NETS][32];
+	char     vals[WIFI_MAX_NETS][96];
 	int      n;
 	/* Which network each row is, kept from one list to the next by its
 	 * name (menu_ids_keep), and the built rows' (menu_style's ids): the
-	 * switch 0, then the networks' */
+	 * switch 0, optional band picker 255, then the networks' */
 	unsigned char id[WIFI_MAX_NETS];
-	unsigned char row_id[WIFI_MAX_NETS + 4];
+	/* Switch, band, networks, rule, phone notice and status. */
+	unsigned char row_id[WIFI_MAX_NETS + 5];
+	unsigned char sound[WIFI_MAX_NETS + 5];
+	menu_choice choices[WIFI_MAX_NETS + 5];
+	const char *band_names[3];
+	bool     dual;       /* this radio offers both 2.4 and 5 GHz */
+	int      band;       /* requested for the next join, not the current link */
 	bool     on;
 	bool     scanning;   /* a scan is running; the list is provisional */
 	bool     scanned;    /* a scan has finished at least once this visit */
@@ -41,7 +47,11 @@ typedef struct {
 const char *wifi_strength(int dbm);
 
 void wifi_label(wifi_ui *w);
+/* Network index for a menu row, or -1 for controls and footers. */
+int wifi_net_index(const wifi_ui *w, int row);
+void wifi_step_band(wifi_ui *w, int row, int dir);
 void wifi_begin_scan(wifi_ui *w);
+int wifi_frame(void *ctx, menu_row *rows, int max, const char **heading);
 /* `n` networks in the list's place, each that was in it keeping its id */
 void wifi_list(wifi_ui *w, const wifi_net *nets, int n);
 /* Fills `rows` and names the screen. The heading is a function of the same

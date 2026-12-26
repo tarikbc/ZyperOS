@@ -29,6 +29,36 @@
 
 /* ---- a scan's results, read (pure: every build, and the check) ------------ */
 
+int wifi_band(int mhz)
+{
+	if (mhz >= 2412 && mhz <= 2484) return WIFI_24;
+	if (mhz >= 4900 && mhz < 5925) return WIFI_5;
+	if (mhz >= 5925 && mhz <= 7125) return WIFI_6;
+	return 0;
+}
+
+/* GET_CAPABILITY freq omits disabled channels. Mode A can include 6 GHz.
+ * NO_IR and DFS constrain initiating radiation, not hearing an existing AP. */
+bool wifi_freq_list(const char *caps, int band, char *out, size_t cap)
+{
+	size_t used = 0;
+	if (!caps || !out || !cap || (band != WIFI_24 && band != WIFI_5)) return false;
+	out[0] = 0;
+	for (const char *p = caps; *p; ) {
+		int mhz, end = 0;
+		const char *next = strchr(p, '\n');
+		if (*p == ' ' && sscanf(p, " %*u = %4d MHz%n", &mhz, &end) == 1 &&
+		    end && wifi_band(mhz) == band) {
+			int n = snprintf(out + used, cap - used, "%s%d", used ? " " : "", mhz);
+			if (n < 0 || (size_t)n >= cap - used) return false;
+			used += (size_t)n;
+		}
+		if (!next) break;
+		p = next + 1;
+	}
+	return used != 0;
+}
+
 bool wifi_bssid_ok(const char *s)
 {
 	int i;
@@ -79,7 +109,10 @@ int wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
 		snprintf(e.ssid, sizeof e.ssid, "%s", f[4]);
 		if (wifi_bssid_ok(f[0])) snprintf(e.bssid, sizeof e.bssid, "%s", f[0]);
 		e.signal = atoi(f[2]);
-		e.secured = strstr(f[3], "WPA") || strstr(f[3], "WEP");
+		if (strlen(f[1]) == 4 && strspn(f[1], "0123456789") == 4)
+			e.mhz = atoi(f[1]);
+		e.bands = wifi_band(e.mhz);
+		e.secured = strstr(f[3], "WPA") || strstr(f[3], "WEP") || strstr(f[3], "RSN");
 		for (i = 0; i < nknown; i++)
 			if (!strcmp(known[i], e.ssid)) { e.known = true; break; }
 
@@ -96,15 +129,19 @@ int wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
 			/* One row per SSID. An access point with two radios answers
 			 * twice and a mesh answers once per node; showing the same
 			 * name three times would be a list of hardware, not a list
-			 * of networks. Strongest wins, because that is the one it
-			 * will actually associate with. */
+			 * of networks. STATUS tells which radio actually won. */
 			for (i = 0; i < n; i++)
 				if (!strcmp(out[i].ssid, e.ssid)) break;
 		}
 		if (i < n) {
-			if (e.signal > out[i].signal) {
-				out[i].signal = e.signal;
-				memcpy(out[i].bssid, e.bssid, sizeof e.bssid);
+			/* An open namesake must never change a protected join into
+			 * an open one, in either scan order. Keep the record whole. */
+			if (!prefix && e.secured != out[i].secured) {
+				if (e.secured) out[i] = e;
+			} else {
+				int bands = e.bands | out[i].bands;
+				if (e.signal > out[i].signal) out[i] = e;
+				out[i].bands = bands;
 			}
 			continue;
 		}
@@ -182,9 +219,17 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets)
 #ifdef __linux__
 
 #include <unistd.h>
+#include <errno.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 
+#ifndef WPA_CLI
 #define WPA_CLI  "/usr/sbin/wpa_cli"
+#endif
+#ifndef WPA_SOCK
 #define WPA_SOCK "/var/run/wpa_supplicant"   /* wpa_supplicant's own default */
+#endif
 #define WLAN     "wlan0"
 
 /* wpa_cli with the socket and interface always supplied, because forgetting
@@ -213,6 +258,14 @@ static bool wpa_ok(const char *a, const char *b, const char *c, const char *d)
 {
 	char out[128];
 	return wpa(out, sizeof out, a, b, c, d) == 0 && strncmp(out, "OK", 2) == 0;
+}
+
+bool wifi_dual_band(void)
+{
+	char caps[8192], freqs[1024];
+	return wpa(caps, sizeof caps, "get_capability", "freq", NULL, NULL) == 0 &&
+	       wifi_freq_list(caps, WIFI_24, freqs, sizeof freqs) &&
+	       wifi_freq_list(caps, WIFI_5, freqs, sizeof freqs);
 }
 
 /* One value out of `key=value` output. */
@@ -329,70 +382,107 @@ int wifi_known(wifi_net *out, int max)
 	return k;
 }
 
-/* A scan that does not block the caller.
- *
- * The settling rule is the same one wifi_scan has always used and it is not
- * negotiable: results fill in over several seconds and the WEAK entries arrive
- * last. Measured 2026-08-29, a flat 3-second wait returned one network where
- * the radio could see two, and the one it dropped was the weaker of the pair -
- * exactly the network somebody is squinting at the list for. Two identical
- * counts in a row means it has finished; a cap stops a radio that never settles
- * from scanning forever.
- *
- * What changed is only WHO waits. This holds the same state across calls and
- * does at most one scan_results per second, so a screen can poll it from the
- * frame it is already drawing instead of standing still for nine. */
+/* Subscribe before SCAN. Counting rows cannot distinguish a completed
+ * dual-band scan from a cached list followed by late 5 GHz results.
+ * Use a Linux autobound datagram socket so there is no client pathname
+ * to leave behind. One scan belongs to the foreground screen. */
 static char g_scan[8192];
-static int  g_scan_last, g_scan_stable, g_scan_ticks;
-static bool g_scanning;
-static time_t g_scan_next;
+static int scan_fd = -1;
+static enum { ATTACHING, REQUESTED, SCANNING } scan_phase;
+static struct timespec scan_end;
+
+/* A control request and the scan it starts are separate operations.
+ * Match wpa_supplicant 2.11's wpa_ctrl_request and the event-capable
+ * nl80211 driver's scan watchdog. Neither timeout means results are ready. */
+static void scan_deadline(void)
+{
+	clock_gettime(CLOCK_MONOTONIC, &scan_end);
+	scan_end.tv_sec += scan_phase == SCANNING ? 30 : 10;
+}
+
+void wifi_scan_cancel(void)
+{
+	if (scan_fd < 0) return;
+	if (send(scan_fd, "DETACH", 6, MSG_DONTWAIT) != 6 && errno != ECONNREFUSED && errno != ENOTCONN)
+		perror("wifi: detach from scan events");
+	close(scan_fd);
+	scan_fd = -1;
+}
 
 bool wifi_scan_start(void)
 {
-	char buf[512];
+	const struct sockaddr_un local = { .sun_family = AF_UNIX };
+	const struct sockaddr_un remote = { .sun_family = AF_UNIX, .sun_path = WPA_SOCK "/" WLAN };
 
-	if (wpa(buf, sizeof buf, "ping", NULL, NULL, NULL) != 0 ||
-	    !strstr(buf, "PONG")) return false;
-	wpa(buf, sizeof buf, "scan", NULL, NULL, NULL);
+	wifi_scan_cancel();
 	g_scan[0] = '\0';
-	g_scan_last = -1;
-	g_scan_stable = 0;
-	g_scan_ticks = 0;
-	g_scan_next = time(NULL) + 1;
-	g_scanning = true;
+	scan_fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+	if (scan_fd < 0 ||
+	    bind(scan_fd, (const struct sockaddr *)&local, offsetof(struct sockaddr_un, sun_path)) < 0 ||
+	    connect(scan_fd, (const struct sockaddr *)&remote, sizeof remote) < 0 ||
+	    send(scan_fd, "ATTACH", 6, 0) != 6) {
+		perror("wifi: subscribe to scan events");
+		if (scan_fd >= 0) close(scan_fd);
+		scan_fd = -1;
+		return false;
+	}
+	scan_phase = ATTACHING;
+	scan_deadline();
 	return true;
 }
 
-/* 0 while running, 1 when results are ready to take, -1 if no scan is running.
- * Safe to call every frame: it does nothing until its next second is due. */
+static int scan_remaining(void)
+{
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	long ms = (scan_end.tv_sec - now.tv_sec) * 1000 + (scan_end.tv_nsec - now.tv_nsec) / 1000000;
+	return ms > 0 ? (int)ms : 0;
+}
+
 int wifi_scan_poll(void)
 {
-	const char *q;
-	int c = 0;
-
-	if (!g_scanning) return -1;
-	if (time(NULL) < g_scan_next) return 0;
-	g_scan_next = time(NULL) + 1;
-
-	if (++g_scan_ticks >= 9) { g_scanning = false; return 1; }  /* cap */
-	if (wpa(g_scan, sizeof g_scan, "scan_results", NULL, NULL, NULL) != 0)
-		return 0;
-
-	/* Networks, not lines: scan_results always starts with its header line
-	 * ("bssid / frequency / signal level / flags / ssid"), so an empty list
-	 * is one line, and two looks at it were taken for a settled scan. That
-	 * ended the first scan after Wi-Fi came on, when the supplicant has
-	 * heard nothing yet, with no networks: the Smart Pro S's AIC8800 takes
-	 * 2.5 s over both bands, and the third look comes 2 to 3 s in. An empty
-	 * list now waits for the cap. */
-	for (q = g_scan; *q; q++) if (*q == '\n') c++;
-	if (c > 1 && c == g_scan_last) {
-		if (++g_scan_stable >= 2) { g_scanning = false; return 1; }
-	} else {
-		g_scan_stable = 0;
-		g_scan_last = c;
+	if (scan_fd < 0) return -1;
+	/* A result can already be queued when a modal closes. Drain the socket
+	 * before declaring a timeout, including on the blocking caller's wake. */
+	for (;;) {
+		char msg[512];
+		ssize_t n = recv(scan_fd, msg, sizeof msg - 1, 0);
+		if (n < 0 && errno == EAGAIN) {
+			if (scan_remaining()) return 0;
+			break;
+		}
+		if (n <= 0) break;
+		msg[n] = '\0';
+		if (msg[0] == '<') {
+			const char *event = strchr(msg, '>');
+			if (!event) continue;
+			event++;
+			if (strstr(event, "CTRL-EVENT-TERMINATING") == event ||
+			    strstr(event, "CTRL-EVENT-INTERFACE-DISABLED") == event ||
+			    strstr(event, "CTRL-EVENT-SCAN-FAILED") == event) break;
+			if (scan_phase != SCANNING || strstr(event, "CTRL-EVENT-SCAN-RESULTS") != event)
+				continue;
+			wifi_scan_cancel();
+			if (wpa(g_scan, sizeof g_scan, "scan_results", NULL, NULL, NULL) == 0 &&
+			    !strncmp(g_scan, "bssid", 5)) return 1;
+			g_scan[0] = '\0';
+			fprintf(stderr, "wifi: cannot read scan results\n");
+			return -1;
+		}
+		if (scan_phase == ATTACHING && !strcmp(msg, "OK\n")) {
+			if (send(scan_fd, "SCAN", 4, 0) != 4) break;
+			scan_phase = REQUESTED;
+			scan_deadline();
+		} else if (scan_phase == REQUESTED &&
+		           (!strcmp(msg, "OK\n") || !strcmp(msg, "FAIL-BUSY\n"))) {
+			/* An in-progress scan publishes the same completion event. */
+			scan_phase = SCANNING;
+			scan_deadline();
+		} else break;
 	}
-	return 0;
+	fprintf(stderr, "wifi: scan %s\n", scan_remaining() ? "failed" : "timed out");
+	wifi_scan_cancel();
+	return -1;
 }
 
 int wifi_scan_take(wifi_net *out, int max)
@@ -400,14 +490,14 @@ int wifi_scan_take(wifi_net *out, int max)
 	char known[WIFI_MAX_NETS][WIFI_SSID_MAX];
 	int nknown;
 
-	if (g_scan_last <= 0) return 0;           /* radio up, nothing heard */
+	if (!g_scan[0]) return 0;           /* radio up, nothing heard */
 	nknown = known_ssids(known, WIFI_MAX_NETS);
 	return wifi_scan_parse(g_scan, known, nknown, NULL, out, max);
 }
 
 int wifi_scan_take_named(const char *prefix, wifi_net *out, int max)
 {
-	if (g_scan_last <= 0) return 0;
+	if (!g_scan[0]) return 0;
 	return wifi_scan_parse(g_scan, NULL, 0, prefix ? prefix : "", out, max);
 }
 
@@ -417,7 +507,15 @@ int wifi_scan_take_named(const char *prefix, wifi_net *out, int max)
 int wifi_scan(wifi_net *out, int max)
 {
 	if (!wifi_scan_start()) return -1;
-	while (wifi_scan_poll() == 0) sleep(1);
+	int state;
+	while ((state = wifi_scan_poll()) == 0) {
+		struct pollfd fd = { .fd = scan_fd, .events = POLLIN };
+		if (poll(&fd, 1, scan_remaining()) < 0 && errno != EINTR) {
+			wifi_scan_cancel();
+			return -1;
+		}
+	}
+	if (state < 0) return -1;
 	return wifi_scan_take(out, max);
 }
 
@@ -452,10 +550,12 @@ void wifi_turn(bool on)
 		fprintf(stderr, "wifi: could not %s the service\n", on ? "start" : "stop");
 }
 
-wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
+static wifi_state status_read(char *ssid, int ssid_cap, char *ip, int ip_cap,
+                              int *mhz, const char *expected_id)
 {
-	char out[2048], state[64];
+	char out[2048], state[64], val[32];
 
+	if (mhz) *mhz = 0;
 	if (ssid && ssid_cap) ssid[0] = '\0';
 	if (ip && ip_cap) ip[0] = '\0';
 
@@ -477,6 +577,9 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	if (!strcmp(state, "COMPLETED")) {
 		char addr[64];
 
+		if (expected_id && (!kv(out, "id", val, sizeof val) || strcmp(val, expected_id)))
+			return WIFI_CONNECTING;
+		if (mhz && kv(out, "freq", val, sizeof val)) *mhz = atoi(val);
 		if (kv(out, "ip_address", addr, sizeof addr) && addr[0])
 			return WIFI_CONNECTED;
 		return WIFI_CONNECTING;
@@ -484,6 +587,16 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	if (!strcmp(state, "SCANNING") || !strcmp(state, "DISCONNECTED") ||
 	    !strcmp(state, "INACTIVE"))   return WIFI_IDLE;
 	return WIFI_CONNECTING;
+}
+
+wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
+{
+	return status_read(ssid, ssid_cap, ip, ip_cap, NULL, NULL);
+}
+
+wifi_state wifi_association(char *ssid, int cap, int *mhz)
+{
+	return status_read(ssid, cap, NULL, 0, mhz, NULL);
 }
 
 bool wifi_rejoining(void)
@@ -526,14 +639,17 @@ static int saved_id(const char *ssid, char *out_id, size_t cap)
 	return -1;
 }
 
-bool wifi_connect(const char *ssid, const char *psk)
+static bool join(const char *ssid, const char *psk, const wifi_net *net, int band)
 {
 	char out[256], id[16], quoted[WIFI_SSID_MAX + 4], qpsk[80];
-	bool reused = false;
+	char freqs[1024] = "0", prior[1024] = "0", caps[8192];
+	bool reused = false, changed = false;
 	int i;
 
 	if (!ssid || !*ssid) return false;
 	if (!wifi_up()) return false;
+	if (band && (wpa(caps, sizeof caps, "get_capability", "freq", NULL, NULL) != 0 ||
+	             !wifi_freq_list(caps, band, freqs, sizeof freqs))) return false;
 
 	/* An already-saved network is joined by its id. Creating a second entry
 	 * for it and handing that entry no passphrase produced a key_mgmt=NONE
@@ -543,10 +659,14 @@ bool wifi_connect(const char *ssid, const char *psk)
 	if (psk && *psk) {
 		/* A new passphrase for a known SSID replaces the old entry rather
 		 * than sitting beside it, or the stale one competes to associate. */
-		if (saved_id(ssid, id, sizeof id) == 0)
-			wpa(out, sizeof out, "remove_network", id, NULL, NULL);
+		if (saved_id(ssid, id, sizeof id) == 0 &&
+		    !wpa_ok("remove_network", id, NULL, NULL)) return false;
 	} else if (saved_id(ssid, id, sizeof id) == 0) {
 		reused = true;
+	} else if (net && net->known) {
+		/* The supplicant or dongle changed since the scan. Never turn
+		 * an unavailable saved credential into a new open network. */
+		return false;
 	}
 
 	if (!reused && wpa(out, sizeof out, "add_network", NULL, NULL, NULL) != 0)
@@ -577,8 +697,24 @@ bool wifi_connect(const char *ssid, const char *psk)
 		}
 	}
 
+	if (net && reused && net->secured && net->bands) {
+		if (wpa(out, sizeof out, "get_network", id, "key_mgmt", NULL) != 0 ||
+		    !strncmp(out, "FAIL", 4) || !strncmp(out, "NONE", 4)) goto fail;
+	}
+	if (net && reused) {
+		if (wpa(prior, sizeof prior, "get_network", id, "freq_list", NULL) != 0)
+			goto fail;
+		prior[strcspn(prior, "\n")] = 0;
+		if (!strcmp(prior, "FAIL") || !prior[0]) strcpy(prior, "0");
+		if (strspn(prior, "0123456789 ") != strlen(prior)) goto fail;
+	}
+	if (net && strcmp(prior, freqs)) {
+		if (!wpa_ok("set_network", id, "freq_list", freqs)) goto fail;
+		changed = true;
+	}
 	if (!wpa_ok("enable_network", id, NULL, NULL)) goto fail;
 	if (!wpa_ok("select_network", id, NULL, NULL)) goto fail;
+	if (changed && reused && !wpa_ok("reassociate", NULL, NULL, NULL)) goto fail;
 
 	/* Association is not instant and a wrong passphrase looks exactly like a
 	 * slow one until the supplicant gives up, so this waits rather than
@@ -586,13 +722,15 @@ bool wifi_connect(const char *ssid, const char *psk)
 	 * with the address the join's DHCP client got (see wifi_status). */
 	for (i = 0; i < 20; i++) {
 		sleep(1);
-		if (wifi_status(NULL, 0, NULL, 0) == WIFI_CONNECTED) break;
+		int mhz;
+		if (status_read(NULL, 0, NULL, 0, &mhz, id) == WIFI_CONNECTED &&
+		    (!band || wifi_band(mhz) == band)) break;
 	}
-	if (wifi_status(NULL, 0, NULL, 0) != WIFI_CONNECTED) goto fail;
+	if (i == 20) goto fail;
 
 	/* Only now is the credential worth keeping. Saving before association
 	 * would fill the config with passwords that never worked. */
-	wpa(out, sizeof out, "save_config", NULL, NULL, NULL);
+	if (!wpa_ok("save_config", NULL, NULL, NULL)) goto fail;
 	return true;
 
 fail:
@@ -600,9 +738,22 @@ fail:
 	 * to leave the whole saved list switched off - one bad try and the device
 	 * never rejoined anything again, silently, with wpa_state sitting at
 	 * INACTIVE and the saved entry marked [DISABLED]. Put them back. */
-	if (!reused) wpa(out, sizeof out, "remove_network", id, NULL, NULL);
-	wpa(out, sizeof out, "enable_network", "all", NULL, NULL);
+	if (changed && reused && !wpa_ok("set_network", id, "freq_list", prior))
+		fprintf(stderr, "wifi: restoring the earlier frequency list failed\n");
+	if (!reused && !wpa_ok("remove_network", id, NULL, NULL))
+		fprintf(stderr, "wifi: removing the failed join failed\n");
+	if (!wpa_ok("enable_network", "all", NULL, NULL))
+		fprintf(stderr, "wifi: restoring saved networks failed\n");
 	return false;
+}
+
+bool wifi_connect(const char *ssid, const char *psk) { return join(ssid, psk, NULL, WIFI_AUTO); }
+
+bool wifi_join_network(const wifi_net *net, const char *psk, int band)
+{
+	if (!net || (net->secured && !net->known && (!psk || !*psk))) return false;
+	if (band && net->bands && !(net->bands & band)) return false;
+	return join(net->ssid, psk, net, band);
 }
 
 bool wifi_forget(const char *ssid)
@@ -739,12 +890,24 @@ void wifi_join_temp_end(void)
 
 #else  /* host build: no radio, and the shelf still has to run */
 
+bool wifi_dual_band(void) { return false; }
+bool wifi_join_network(const wifi_net *net, const char *psk, int band)
+{
+	(void)net; (void)psk; (void)band; return false;
+}
+wifi_state wifi_association(char *ssid, int cap, int *mhz)
+{
+	if (mhz) *mhz = 0;
+	return wifi_status(ssid, cap, NULL, 0);
+}
+
 bool wifi_up(void) { return false; }
 void wifi_down(void) { }
 long wifi_down_begin(void) { return -1; }
 void wifi_turn(bool on) { (void)on; }
 int wifi_scan(wifi_net *out, int max) { (void)out; (void)max; return -1; }
 int wifi_known(wifi_net *out, int max) { (void)out; (void)max; return 0; }
+void wifi_scan_cancel(void) { }
 bool wifi_scan_start(void) { return false; }
 int wifi_scan_poll(void) { return -1; }
 int wifi_scan_take(wifi_net *out, int max) { (void)out; (void)max; return 0; }

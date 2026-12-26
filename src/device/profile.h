@@ -142,7 +142,8 @@ typedef struct device_profile {
 	 * for the Controls tab while it teaches the Brick's F1 and F2, so the
 	 * tutorial shows it only with the Pixel 2's chords (dev_tutorial_model) */
 	bool model_borrowed;
-	bool bluetooth;
+	bool bluetooth;          /* onboard */
+	bool usb_bluetooth;      /* an HCI controller may come and go on the host port */
 	bool gpu_shaders;        /* Diatom's old screens are a GPU's pass here */
 	/* Diatom gives a core that asks for one a GPU to draw its frames on
 	 * (SET_HW_RENDER): the Dreamcast's, the N64's, the PSP's, Saturn's */

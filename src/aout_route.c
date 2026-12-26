@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "bgm.h"
+#include "bt.h"
 #include "btvol.h"
 #include "db.h"
 #include "eq.h"
@@ -143,7 +144,7 @@ static void eq_tell(const aout_state *s, const char *diatom_dev, const char *mp4
 	eq_share_write(db);
 }
 
-/* The connected sink, published by bt_reconnect in launch.sh.
+/* The connected sink, published by usb-bt or bt_reconnect in launch.sh.
  *
  * A file rather than asking Bluetooth ourselves: asking means forking
  * bluetoothctl out of a 119 MB process, which is what menu_wifi exists to
@@ -171,6 +172,7 @@ const char *aout_bt_sink(void)
 			g_bt_link[strcspn(g_bt_link, "\r\n")] = '\0';
 		fclose(f);
 	}
+	if (bt_usb_enabled()) bt_usb_follow(sink);
 	return sink;
 }
 

@@ -66,6 +66,7 @@
 #include <unistd.h>
 
 #define PLAYER_PATH     "/org/zyperos/player"
+static const char *adapter = "/org/bluez/hci0";
 
 static DBusHandlerResult on_message(DBusConnection *conn, DBusMessage *msg, void *data)
 {
@@ -83,7 +84,7 @@ static bool register_player(DBusConnection *conn)
 	DBusError err;
 
 	dbus_error_init(&err);
-	msg = dbus_message_new_method_call("org.bluez", "/org/bluez/hci0", "org.bluez.Media1", "RegisterPlayer");
+	msg = dbus_message_new_method_call("org.bluez", adapter, "org.bluez.Media1", "RegisterPlayer");
 	if (!msg) return false;
 	dbus_message_iter_init_append(msg, &args);
 	dbus_message_iter_append_basic(&args, DBUS_TYPE_OBJECT_PATH, &path);
@@ -167,7 +168,7 @@ static void mend(DBusConnection *conn, const char *transport)
 	DBusMessage *r;
 
 	if (!device_of(conn, transport, dev, sizeof dev)) return;
-	if ((r = call(conn, "/org/bluez/hci0", "org.bluez.Media1", "UnregisterPlayer",
+	if ((r = call(conn, adapter, "org.bluez.Media1", "UnregisterPlayer",
 	              DBUS_TYPE_OBJECT_PATH, PLAYER_PATH, 0, NULL)))
 		dbus_message_unref(r);
 	if (!register_player(conn)) return;
@@ -364,7 +365,7 @@ static void read_keyboards(void)
 	}
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	static const DBusObjectPathVTable vt = { .message_function = on_message };
 	DBusConnection *conn;
@@ -381,15 +382,20 @@ int main(void)
 		fprintf(stderr, "btplayer: cannot export %s\n", PLAYER_PATH);
 		return 1;
 	}
-	/* bluetoothd's media interface can come up a moment after bluetoothd
-	 * itself, so a first refusal is not the last word. */
-	for (tries = 0; tries < 10 && !register_player(conn); tries++)
-		sleep(1);
-	if (tries == 10) return 1;
+	if (argc == 2) {
+		/* usb-bt starts us on Media1 and stops us on its removal. */
+		adapter = argv[1];
+		if (!dbus_validate_path(adapter, NULL) || !register_player(conn)) return 1;
+	} else {
+		for (tries = 0; tries < 10 && !register_player(conn); tries++)
+			sleep(1);
+		if (tries == 10) return 1;
+	}
 	fprintf(stderr, "btplayer: registered %s\n", PLAYER_PATH);
 
-	dbus_bus_add_match(conn, "type='signal',sender='org.bluez',"
-	          "interface='org.freedesktop.DBus.ObjectManager',member='InterfacesAdded'", &err);
+	if (argc == 1)
+		dbus_bus_add_match(conn, "type='signal',sender='org.bluez',"
+		          "interface='org.freedesktop.DBus.ObjectManager',member='InterfacesAdded'", &err);
 	dbus_connection_add_filter(conn, on_signal, NULL, NULL);
 	dbus_bus_add_match(conn, "type='signal',sender='org.bluez',"
 	          "interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',"
@@ -400,7 +406,7 @@ int main(void)
 		long next_find = 0;
 
 		while (dbus_connection_read_write_dispatch(conn, 100)) {
-			look(conn);
+			if (argc == 1) look(conn); /* legacy UART headset volume handling */
 			if (now_ms() >= next_find) {
 				find_keyboards();
 				next_find = now_ms() + 2000;

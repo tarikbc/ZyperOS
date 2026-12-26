@@ -1403,6 +1403,9 @@ static void scan_lines(void)
 	      !strcmp(out[2].ssid, "Home") && !strcmp(out[3].ssid, "ZyperOS-Link-Pixel 2 0C11"));
 	CHECK(n == 4 && out[1].signal == -48 && !strcmp(out[1].bssid, "02:1a:11:f0:be:ef"));
 	CHECK(n == 4 && out[2].known && out[2].signal == -52 && !strcmp(out[2].bssid, "a4:2b:b0:11:22:34"));
+	CHECK(out[2].mhz == 5180 && out[2].bands == (WIFI_24 | WIFI_5));
+	CHECK(wifi_band(2412) == WIFI_24 && wifi_band(5825) == WIFI_5 &&
+	      wifi_band(5955) == WIFI_6 && wifi_band(0) == 0);
 	CHECK(n == 4 && !out[3].bssid[0] && out[3].secured && !out[1].known);
 	/* The Link Cable's: its networks alone, one row a radio */
 	memcpy(buf, RESULTS, sizeof buf);
@@ -1412,6 +1415,24 @@ static void scan_lines(void)
 	CHECK(n == 3 && !strcmp(out[1].bssid, "02:1a:11:c4:be:ef") && out[1].signal == -66 &&
 	      !strcmp(out[1].ssid, "ZyperOS-Link-Brick BEEF"));
 	CHECK(n == 3 && !strcmp(out[2].ssid, "ZyperOS-Link-Pixel 2 0C11") && !out[2].bssid[0]);
+	{
+		char mixed[] =
+			"02:00:00:00:00:01\t2437\t-50\t[ESS]\tMixed\n"
+			"02:00:00:00:00:02\t5240\t-34\t[WPA2-PSK-CCMP][ESS]\tMixed\n"
+			"02:00:00:00:00:03\t5200\t-36\t[ESS]\tOnly5\n";
+		char freqs[256], caps[] = "Mode[G] Channels:\n 1 = 2412 MHz\nMode[A] Channels:\n"
+			" 36 = 5180 MHz\n 52 = 5260 MHz (NO_IR) (DFS)\n 1 = 5955 MHz\n";
+		CHECK(wifi_scan_parse(mixed, NULL, 0, NULL, out, WIFI_MAX_NETS) == 2);
+		CHECK(out[0].secured && out[0].signal == -34 && out[0].mhz == 5240 &&
+		      out[0].bands == WIFI_5 && !strcmp(out[0].bssid, "02:00:00:00:00:02"));
+		CHECK(!out[1].secured && out[1].bands == WIFI_5);
+		CHECK(wifi_freq_list(caps, WIFI_24, freqs, sizeof freqs) && !strcmp(freqs, "2412"));
+		CHECK(wifi_freq_list(caps, WIFI_5, freqs, sizeof freqs) && !strcmp(freqs, "5180 5260"));
+		CHECK(!wifi_freq_list(" 1 = 2412 MHz\n", WIFI_5, freqs, sizeof freqs));
+		CHECK(!wifi_freq_list(" 36 = 5180 MHz\n", WIFI_24, freqs, sizeof freqs));
+		CHECK(!wifi_freq_list(caps, WIFI_5, freqs, 5));
+		CHECK(!wifi_freq_list(caps, WIFI_AUTO, freqs, sizeof freqs));
+	}
 	/* An address read whole, or not at all */
 	CHECK(wifi_bssid_ok("02:1a:11:f0:be:ef") && wifi_bssid_ok("02:1A:11:F0:BE:EF"));
 	CHECK(!wifi_bssid_ok("02:1a:11:f0:be") && !wifi_bssid_ok("02-1a-11-f0-be-ef") &&
