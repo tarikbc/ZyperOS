@@ -666,6 +666,15 @@ int main(void)
 		      "a game whose zip is damaged: there to take");
 		r = refused_by("ERROR\tcode=core_load\tmsg=/c/y_libretro.so\twhy=machine\tname=\tversion=\n", &e, &got, 0);
 		CHECK(r == RES_DEAD && got && !strcmp(e.why, "machine") && e.name[0] == '\0', "another machine: no name");
+		/* A crash while a game's Vulkan start was not proven: its next starts
+		 * draw with OpenGL ES (src/vkstart.h) */
+		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\tdraw=vulkan\n", &e, &got, 0);
+		CHECK(r == RES_DEAD && plat_resident_vulkan_crashed(), "a crash in a Vulkan start is told as one");
+		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\n", &e, &got, 0);
+		CHECK(r == RES_DEAD && !plat_resident_vulkan_crashed(), "any other crash is not, nor the last game's kept");
+		r = refused_by("EXIT\treason=crash\tsignal=SIGSEGV\tdraw=vulkan\n", &e, &got, 0);
+		CHECK(r == RES_EXIT && plat_resident_crashed() && plat_resident_vulkan_crashed(),
+		      "nor is a crash after RUNNING, before the core's first frame, missed");
 		/* a game sent again forgets what was not taken */
 		r = refused_by("ERROR\tcode=core_load\tmsg=/c/z_libretro.so\twhy=other\tname=\tversion=\n", &e, &got, 1);
 		CHECK(r == RES_DEAD, "a refusal, left untaken");
