@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See keyhints.h. */
 #include "keyhints.h"
+#include "textadd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -47,15 +48,16 @@ int keyhints_one_row(key_hint *h, int n, int maxw, int gap, keyhint_width_fn wid
 
 size_t keyhints_pack(const key_hint *h, int n, char *out, size_t on)
 {
-	size_t used;
+	size_t used = 0;
+	bool fits;
 	int i;
 
 	if (!on) return 0;
-	used = (size_t)snprintf(out, on, "%s", KEYHINTS_MARK);
-	for (i = 0; i < n && used < on; i++)
-		used += (size_t)snprintf(out + used, on - used, "%s\x1f%s\x1e",
-		                         h[i].key ? h[i].key : "", h[i].label ? h[i].label : "");
-	if (used >= on) { out[0] = '\0'; return 0; }
+	fits = text_addf(out, on, &used, "%s", KEYHINTS_MARK);
+	for (i = 0; i < n && fits; i++)
+		fits = text_addf(out, on, &used, "%s\x1f%s\x1e",
+		                 h[i].key ? h[i].key : "", h[i].label ? h[i].label : "");
+	if (!fits) { out[0] = '\0'; return 0; }
 	return used;
 }
 

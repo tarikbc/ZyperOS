@@ -20,7 +20,7 @@ under another name from `export/`, which `make design` writes.
 | `sounds/` | the interface sounds, one folder a voice | `tools/gensounds.py`, from the tones in `tools/designdef.py` |
 | `brand/` | Zyper's head, the lockup (dark and light), the wordmark, the square icon, Zyper's photo | `tools/genzyper.py`, from `tools/zyperdef.py`; the photo as it is |
 | `pixel/` | every sprite drawn on cells: glyphs, toys, things, ranks, and the palette | by hand, as text (its README says the format); drawn by `tools/pixelart.py` |
-| `systems/original/` | the system and folder art: sources, animations, the PortMaster art in `utility/` | by hand; packed by `tools/systemart-original-pack.py` |
+| `systems/original/` | the system and folder art: sources, animations, the PortMaster art in `utility/` | by hand, as cells in `pixel/` (its README says the format); built by `tools/systemart-pixel.py`. The three Game Boys are packed by `tools/systemart-original-pack.py` |
 | `systems/system-icons/` | the launcher's atlases and stills | `tools/systemart.py` (`make system-art`) |
 | `handhelds/models/` | each handheld's 3D model, poster, thumbnail and music screen | `tools/build-*-model.py` (Blender) and the launcher's own shots |
 | `illustrations/` | Zyper from the side, Zyper saying thank you (the picture on Stripe's payment page), the loading loop, the boot and first start, the tutorial's Home previews, the PICO-8 art, Singles' cover | `tools/genzyperside.py`, `genzyperthanks.py`, `genloading.py`, `genboot.py`, `genfirststart.py`, `genbootslow.py`, `genclosed.py`, `genpico8-art.py`, `gensingles.py`; the previews by `make tour-previews` |

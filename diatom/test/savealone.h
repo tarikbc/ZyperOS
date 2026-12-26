@@ -8,9 +8,14 @@
 
 /* None of it for a battery save but the log */
 static int errors;              /* said in the log */
+static int timed;               /* its lines on how long a save took... */
+static char last_timed[512];    /* ...and the last of them */
 void diatom_port_log(diatom_log_level l, const char *m)
 {
-	(void)m;
+	if (strstr(m, " bytes written in ") || strstr(m, " bytes in ")) {
+		snprintf(last_timed, sizeof last_timed, "%s", m);
+		__atomic_add_fetch(&timed, 1, __ATOMIC_SEQ_CST);
+	}
 	if (l == DIATOM_LOG_ERROR) __atomic_add_fetch(&errors, 1, __ATOMIC_SEQ_CST);
 }
 uint32_t diatom_cheevos_progress_size(void) { return 0; }

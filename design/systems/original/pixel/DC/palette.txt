@@ -1,0 +1,41 @@
+a #0c0f16
+b #161924
+c #202230
+d #2e2e3b
+e #403e49
+f #494a61
+g #514e5a
+h #57586d
+i #68677d
+j #78778b
+k #88869b
+l #8d8e8b
+m #9896aa
+n #a9a6b9
+o #b7b0b7
+p #cbc3ca
+q #d3cbd2
+r #dccfc8
+s #e3dfe6
+t #f8e7d3
+A #f36d0f
+B #f6ddc2
+C #e54555
+D #ecbc23
+E #2b60f1
+F #a55b0b
+G #4b9a45
+H #46be38
+I #68362c
+J #7798f0
+K #ecd866
+L #314a90
+1 #e4e7ee  disc, lit
+2 #bfc6d4  disc
+3 #949cb0  disc, shade
+4 #6f7890  disc, deep shade
+M #ffb04a  power light, bright
+N #6e3a1e  power light, off
+O #9c2f3a  a key that is down
+P #1d41a4  a key that is down
+Q #213262  a key that is down

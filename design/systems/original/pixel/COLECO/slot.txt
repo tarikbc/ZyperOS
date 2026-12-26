@@ -1,0 +1,29 @@
+# the empty slot: a dark hole between its two posts, the far wall one tone up, a lit near lip
+row 91 157 203 a
+row 92 157 203 m
+row 93 157 203 l
+row 94 157 203 h
+cell 157 95 a
+cell 158 95 f
+row 95 159 201 c
+cell 201 95 f
+cell 202 95 a
+cell 157 96 a
+cell 158 96 f
+row 96 159 201 b
+cell 201 96 f
+cell 202 96 a
+cell 157 97 a
+cell 158 97 f
+row 97 159 201 a
+cell 201 97 f
+cell 202 97 a
+cell 157 98 a
+cell 158 98 f
+row 98 159 201 a
+cell 201 98 f
+cell 202 98 a
+row 99 157 159 b
+row 99 159 201 o
+row 99 201 203 b
+row 100 157 203 b

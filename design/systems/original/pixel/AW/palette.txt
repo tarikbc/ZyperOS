@@ -1,0 +1,51 @@
+a #201b2f
+b #29243d
+c #3a2436
+d #22413e
+e #5f353d
+f #504962
+g #435944
+h #675c42
+i #66585c
+j #726b83
+k #918797
+l #9781ac
+m #9b8a84
+n #b5a397
+o #b4a6b7
+p #cfc7cd
+q #d6c9b9
+r #f9e8d0
+s #faf2ea
+t #faf9f6
+A #fc6247
+B #ce434a
+C #e54b4a
+D #fce1c0
+E #a6263b
+F #fba676
+G #f4bf55
+H #fb8a5a
+I #6f2739
+J #1c6247
+K #9b6f37
+L #8172a2
+M #83d38e
+N #1eb461
+0 #4c5c9c  blue face of the serial port
+O #c4815c  a key that is down
+P #571e2c  a key that is down
+Q #811e2e  a key that is down
+R #796c67  a key that is down
+S #a1343a  a key that is down
+T #c3bdb7  a key that is down
+U #be9542  a key that is down
+V #79572b  a key that is down
+W #dd794f  a key that is down
+X #dd9268  a key that is down
+Y #542f36  a key that is down
+Z #dcdbd8  a key that is down
+1 #d7a84b  a key that is down
+2 #332030  a key that is down
+3 #464056  a key that is down
+4 #13101c  a key that is down

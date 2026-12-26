@@ -13,6 +13,7 @@
  * these sticks, while sppad's socket is there. */
 #include "stickcal.h"
 #include "../../tools/sppad.h"
+#include "../textadd.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -170,10 +171,10 @@ static int write_gains(const int g[STICKCAL_DIRS])
 {
 	char cmd[128];
 	int now[STICKCAL_DIRS], i, n = 0;
-	size_t k;
+	size_t k = 0;
 
-	k = (size_t)snprintf(cmd, sizeof cmd, "gains");
-	for (i = 0; i < STICKCAL_DIRS; i++) k += (size_t)snprintf(cmd + k, sizeof cmd - k, " %d", g[i]);
+	text_addf(cmd, sizeof cmd, &k, "gains");
+	for (i = 0; i < STICKCAL_DIRS; i++) text_addf(cmd, sizeof cmd, &k, " %d", g[i]);
 	if (!ask(cmd, now, NULL)) return 0;
 	for (i = 0; i < STICKCAL_DIRS; i++)
 		if ((g[i] >= 1 && g[i] <= STICKCAL_GAIN_MAX) ? now[i] == g[i] : g[i] < 0 && now[i] <= 0) n++;

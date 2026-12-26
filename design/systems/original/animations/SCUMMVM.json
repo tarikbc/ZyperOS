@@ -1,55 +1,125 @@
 {
   "key": "SCUMMVM",
   "name": "ScummVM",
-  "description": "Compass needle turns",
+  "description": "On a torn treasure map the dotted way is drawn from its start to the cross and the cross is stamped; the compass needle swings to north, past it, back past its rest, and settles",
   "cell": 256,
-  "cols": 2,
-  "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "cols": 8,
+  "rows": 2,
+  "unique": 12,
+  "duration_ms": 2520,
   "kind": "system",
   "static": false,
-  "expected_poses": 2,
+  "expected_poses": 12,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    39,
-    160,
-    47,
-    49
+    40,
+    103,
+    164,
+    105
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1300
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 180
+    },
+    {
+      "tile": 2,
+      "ms": 90
+    },
+    {
+      "tile": 3,
+      "ms": 90
+    },
+    {
+      "tile": 4,
+      "ms": 90
+    },
+    {
+      "tile": 5,
+      "ms": 90
+    },
+    {
+      "tile": 6,
+      "ms": 110
+    },
+    {
+      "tile": 7,
+      "ms": 90
+    },
+    {
+      "tile": 8,
+      "ms": 70
+    },
+    {
+      "tile": 9,
+      "ms": 80
+    },
+    {
+      "tile": 10,
+      "ms": 100
+    },
+    {
+      "tile": 9,
+      "ms": 70
+    },
+    {
+      "tile": 8,
+      "ms": 60
+    },
+    {
+      "tile": 11,
+      "ms": 100
     }
   ],
-  "still_time_ms": 700,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "source/SCUMMVM.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/SCUMMVM/palette.txt",
+    "pixel/SCUMMVM/case.txt",
+    "pixel/SCUMMVM/scene.json",
+    "pixel/SCUMMVM/poses/n1.txt",
+    "pixel/SCUMMVM/poses/n2.txt",
+    "pixel/SCUMMVM/poses/n3.txt",
+    "pixel/SCUMMVM/poses/north.txt",
+    "pixel/SCUMMVM/poses/rest.txt",
+    "pixel/SCUMMVM/poses/stamp.txt",
+    "pixel/SCUMMVM/poses/w0.txt",
+    "pixel/SCUMMVM/poses/w12.txt",
+    "pixel/SCUMMVM/poses/w16.txt",
+    "pixel/SCUMMVM/poses/w3.txt",
+    "pixel/SCUMMVM/poses/w6.txt",
+    "pixel/SCUMMVM/poses/w9.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/SCUMMVM.png": "031da16e320fc49af78331d879564ff9cf8e2dff7ebb0cc4eb9ecb9c658933c5",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/SCUMMVM/palette.txt": "36c76e02324ada6b14ac2246086b71e68a4890311f528311d4a855d2822e1d72",
+    "pixel/SCUMMVM/case.txt": "1484705373685dd50bdb5db85137b20c330f9f3e5a7705627bedd6372c1f22ca",
+    "pixel/SCUMMVM/scene.json": "f80ad638cfac93dc68819b99171ee4f2acd9213178ac75fcc74fe9f2718b026f",
+    "pixel/SCUMMVM/poses/n1.txt": "710df58b2f994844b914eacbcdcd11903126105f056f38600864df3f65cc1f64",
+    "pixel/SCUMMVM/poses/n2.txt": "f993d7beaf1862420d85ea662956cc45a274a055c9b72082d49f82c6a8c67e35",
+    "pixel/SCUMMVM/poses/n3.txt": "1c590a0a7d5f9d909681bc0af950924cb68433dd6a8d560527865da5f76a75ba",
+    "pixel/SCUMMVM/poses/north.txt": "4fe2fb1657b057f56e1200ef522417eef5566b2f208b21df8dfa4ded0271a287",
+    "pixel/SCUMMVM/poses/rest.txt": "915877ac1deffaa7cc99de8ca871348b667f290a3a953444ddd98e4b342115cc",
+    "pixel/SCUMMVM/poses/stamp.txt": "5529695699969e20b9cbfbc96543cd496117b703bfdbb52dea21c7e9acf810cc",
+    "pixel/SCUMMVM/poses/w0.txt": "5607189a6eabc54661ee2ff62348640c4910a248db665f84418e74f28ccd2b38",
+    "pixel/SCUMMVM/poses/w12.txt": "c372aff337b28ff8ddb526c647ffff51f9375ced6cfd824f4c898efa88037c45",
+    "pixel/SCUMMVM/poses/w16.txt": "406e295f2429d88de3c9c5fe86259c4572f0d59253f1cf8f01d9f396a11d7f63",
+    "pixel/SCUMMVM/poses/w3.txt": "bf19683c3e18a2fcb0fb3590483ab07f4576924c175cfead31466adb9aa18886",
+    "pixel/SCUMMVM/poses/w6.txt": "372ba7e04d714e1e40202cd9f25912aa6ebb5291b369e4d7a4f23e9a6fb4bcd5",
+    "pixel/SCUMMVM/poses/w9.txt": "1bc52531fba2d730ef5283cbad36bf1efb3ee7bf06771ebae3b91c906601039a"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "SCUMMVM.png",
   "still": "SCUMMVM-still.png",
-  "atlas_sha256": "b9c76c9a7ca3543cc1c67fc6f9fd0434f51a07d88cf2a401490be84b6be64b91",
-  "still_sha256": "ac85031d9539d94f6957f5071e5f06fe2f36342dc14337c328fb4f8a7ebc5e23"
+  "atlas_sha256": "4bbc5ccbd6e1b91013f1ff2c7224ab36eeb276627920567fb6e62321818b6279",
+  "still_sha256": "b2317609b2b6c11445eea0a685828b1a925140bdbbf7f36df3771a4a051062a6"
 }

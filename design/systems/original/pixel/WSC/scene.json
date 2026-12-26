@@ -1,0 +1,86 @@
+{
+ "key": "WSC",
+ "name": "WonderSwan Color",
+ "description": "The maker's mark comes up in three clear steps, holds, and goes",
+ "region": [
+  87,
+  102,
+  94,
+  75
+ ],
+ "still": "mark",
+ "frames": [
+  [
+   "blank",
+   340
+  ],
+  [
+   "blank+power",
+   160
+  ],
+  [
+   "blank",
+   100
+  ],
+  [
+   "k0",
+   200
+  ],
+  [
+   "k1",
+   110
+  ],
+  [
+   "k2",
+   110
+  ],
+  [
+   "k3",
+   110
+  ],
+  [
+   "k4",
+   110
+  ],
+  [
+   "k5",
+   110
+  ],
+  [
+   "k6",
+   350
+  ],
+  [
+   "f2",
+   150
+  ],
+  [
+   "mark",
+   2000
+  ],
+  [
+   "mark",
+   1000
+  ],
+  [
+   "mark+start",
+   150
+  ],
+  [
+   "mark",
+   200
+  ],
+  [
+   "f2",
+   150
+  ],
+  [
+   "f1",
+   150
+  ],
+  [
+   "blank",
+   500
+  ]
+ ]
+}

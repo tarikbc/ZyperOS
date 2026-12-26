@@ -1,0 +1,8 @@
+# a run and jumps: right held, B held to run, A for a short, a long and a last jump, then Start
+cap right 51 204 57 210 wide=1
+cap keyb 100 204 111 214 color=95
+cap keya 115 204 126 214 color=95
+cap start 82 209 91 213 wide=1
+phrase right 150 right+keyb 220 right+keyb+keya 130 right+keyb 100 right+keyb+keya 80 right+keyb 160 right+keyb+keya 260 right 80 rest 140 start 110
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip right 37 204 43 210

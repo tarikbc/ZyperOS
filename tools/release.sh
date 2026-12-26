@@ -478,6 +478,11 @@ publish() {
 	fi
 }
 
+# A release rests on whole gates only: with this set, no gate goes on from
+# one that stopped, and no kept gate that went on counts (tools/merge-train.py,
+# tools/check-run.py), in whatever this script or a program under it runs
+export CHECK_RELEASE_GATE=1
+
 say "Checks"
 sh tools/check-version.sh
 # A version with a hyphen (0.2.0-beta.1) is a pre-release, which the
@@ -493,7 +498,6 @@ case $VERSION in *-*) PRERELEASE=--prerelease ;; *) PRERELEASE= ;; esac
 [ $RC = 1 ] || [ -n "$KIT" ] || ! echo "$VERSION" | grep -Eq -- '-rc\.[0-9]+$' ||
 	stop "$VERSION is a release candidate's version: tools/release.sh --rc makes one"
 [ -z "$(git status --porcelain)" ] || stop "the working tree has changes: commit them first"
-git fetch -q origin
 HEAD=$(git rev-parse HEAD)
 # A kit: main as GitHub has it at some commit, with only its version and its
 # notes changed. Each version file's change is its version line alone
@@ -524,6 +528,10 @@ kit_change() {
 	echo "release.sh: a kit of main at $(git rev-parse --short "$BASE"), with its version and notes"
 }
 if [ $PUBLISH = 1 ]; then
+	# Main as GitHub has it now, which says what a published release is made
+	# from. Nothing else here reads origin/main, so a build that publishes
+	# nothing needs no network for it (tools/release-offline-check.sh)
+	git fetch -q origin
 	if [ -n "$KIT" ] || [ $RC = 1 ]; then
 		kit_change
 	else

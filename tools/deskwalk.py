@@ -12,6 +12,8 @@ runner busy with other checks the walk is slower, and says the same
 - A string drawn is found wherever its line begins (drawn_lines): ALSA's
   complaints from the interface sounds' thread can come out in front of
   "fit: drawn: " on its line, on a runner with no sound card (as #415 found).
+- A string that an earlier step may have drawn too is waited for with
+  Walk.afresh() before the step and Walk.drawn_afresh() after it.
 - The ceiling (CEILING) is far beyond the slowest runner's answer, and is
   reached only when the event never comes."""
 import json
@@ -63,6 +65,20 @@ def drawn_lines(log):
     return [part.split('\n', 1)[0] for part in log.split('fit: drawn: ')[1:]]
 
 
+def afresh(sock):
+    """The launcher on `sock` says every string it draws from here on again
+    (desk's `afresh`), and a line of its own first, which fresh() reads the
+    log from. Before the step whose string is waited for: a string is said
+    once a run otherwise, so one that an earlier screen drew too is in the
+    log already, and a wait for it in the whole log waits for nothing."""
+    ask(sock, 'afresh')
+
+
+def fresh(log):
+    """`log` from the last afresh() on; all of it with none"""
+    return log.split('fit: afresh\n')[-1]
+
+
 class Walk:
     """One launcher on the desk socket `sock`, its process `proc` and its
     log at `log`"""
@@ -75,6 +91,18 @@ class Walk:
 
     def drawn(self):
         return drawn_lines(self.text())
+
+    def afresh(self):
+        """See afresh(); False when the launcher has gone"""
+        try:
+            afresh(self.sock)
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def drawn_afresh(self):
+        """The strings drawn since the last afresh()"""
+        return drawn_lines(fresh(self.text()))
 
     def state(self):
         try:
