@@ -17,6 +17,16 @@ cd "$(dirname "$0")/.."
 P=plastron/buildroot/board/px2/patches/linux/9-px2-usb2phy-charger-only-said.patch
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+# GNU patch, which a kernel build uses, takes a change with fewer lines below it
+# than above as the end of the file, looks only there and refuses it. macOS's
+# patch and git apply take it, so nothing here would show that.
+awk '
+	function done() { if (n && below + 2 < above) { print "usbphy-check: GNU patch refuses " at ": " above " lines above the change, " below " below" > "/dev/stderr"; bad = 1 } }
+	/^@@ /{ done(); at = $1 " " $2 " " $3; n = above = below = 0; next }
+	at == "" { next }
+	/^[-+]/{ n++; below = 0; next }
+	{ if (n) below++; else above++ }
+	END { done(); exit bad }' "$P" || exit 1
 for v in new old; do
 	mkdir "$T/$v"
 	[ $v = new ] && away=- || away=+
