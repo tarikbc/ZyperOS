@@ -14,6 +14,8 @@
  * Word 3 is lent to the kernel's corewatch: a core that finds another one
  * stopped writes there which, and where it was. A record with that word is
  * said without its battery and memory, and from then on nothing more is noted.
+ * A core that came back when it was called leaves such a word too (0x2b): then
+ * words 0 and 1 go on.
  *
  * And with -m it changes one thing from one start to the next, so a session
  * that stops says which of the two setups it had: the system and GPU supply
@@ -29,7 +31,8 @@
  *   word 1  31:24 CPU supply / 10 mV, 23:16 CPU clock / 8 MHz, 15:8 CPU C, 7:0 GPU C
  *   word 3  31:24 battery / 20 mV, 23:16 memory free / 4 MB, 15:8 GPU clock / 8 MHz,
  *           7:0 battery's current / 20 mA + 128. Or corewatch's, by 31:24
- *           being 0x2a, 0.84 V, which no battery has here: 23:22 the core,
+ *           being 0x2a, 0.84 V (0x2b for one that came back), which no
+ *           battery has here: 23:22 the core,
  *           21:16 its step, 15:8 its interrupt (255 none), 7:4 the cores
  *           that stood, 3 it still took interrupts, 2 the CPU's speed was
  *           changing, 1:0 the core that saw it
@@ -123,7 +126,8 @@ static bool rec_unpack(const uint32_t in[3], struct rec *r)
 static unsigned dcdc2_mv(unsigned code) { return code <= 70 ? 500 + code * 10 : 1220 + (code - 71) * 20; }
 
 /* corewatch's word, its steps as the kernel's include/linux/corewatch.h has them */
-static bool is_watch(uint32_t w) { return w >> 24 == 0x2a; }
+static bool is_back(uint32_t w) { return w >> 24 == 0x2b; }
+static bool is_watch(uint32_t w) { return w >> 24 == 0x2a || is_back(w); }
 
 static const char *step_name(unsigned step)
 {
@@ -138,7 +142,8 @@ static const char *step_name(unsigned step)
 static int watch_text(uint32_t w, char *out, size_t size)
 {
 	return snprintf(out, size, "core %u %s: %s; interrupt %u%s; cores standing 0x%x%s; seen by core %u (word %08x)",
-		(unsigned)(w >> 22 & 3), w & 8 ? "lost its timer and still took interrupts" : "stopped", step_name(w >> 16 & 63),
+		(unsigned)(w >> 22 & 3), is_back(w) ? "stood for 5 s and came back when it was called"
+		: w & 8 ? "lost its timer and still took interrupts" : "stopped", step_name(w >> 16 & 63),
 		(unsigned)(w >> 8 & 255), (w >> 8 & 255) == 255 ? " (none)" : "", (unsigned)(w >> 4 & 15),
 		w & 4 ? "; the CPU's speed was changing" : "", (unsigned)(w & 3), (unsigned)w);
 }
@@ -238,7 +243,7 @@ int main(int argc, char **argv)
 		rec_fields(w[0], w[1], 0, &r);
 		have = true;
 		watch_text(w[3], text, sizeof text);
-		say("the session before ended in a stopped core: %s", text);
+		say("the session before %s: %s", is_back(w[3]) ? "had a core that stood" : "ended in a stopped core", text);
 		say("the session before, last noted %u s after its start: system and GPU supply %u mV, %s; CPU %u mV "
 		    "at %u MHz, %u C; GPU %u C; battery and memory not kept", r.s, dcdc2_mv(r.dcdc2),
 		    r.pwm ? "always PWM" : "by the load", r.cpu_mv, r.cpu_mhz, r.cpu_c, r.gpu_c);
@@ -288,7 +293,10 @@ int main(int argc, char **argv)
 			.batt_ma = (int)(file_long(batt_i, 0) / 1000) };
 		rec_pack(&r, o);
 		/* A core stopped in this session: its word stays (the first round's is the session before's) */
-		if (i && pread(nv, w, 4, 12) == 4 && is_watch(w[0])) return 0;
+		if (i && pread(nv, w, 4, 12) == 4 && is_watch(w[0])) {
+			if (!is_back(w[0])) return 0;
+			o[2] = w[0];
+		}
 		if (pwrite(nv, &o[1], 4, 4) != 4 || pwrite(nv, &o[2], 4, 12) != 4 || pwrite(nv, &o[0], 4, 0) != 4) return 1;
 		if (!i) say("noted every %d s: CPU supply %s, heat %s %s, battery %s", EACH_S, cpu_uv, cpu_t, gpu_t, batt_v);
 		sleep(EACH_S);
