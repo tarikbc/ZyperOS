@@ -520,6 +520,17 @@ def r36ultrax():
     handheld_box("--device", "r36ultrax")
     lit_keys("r36ultrax", R36ULTRAX_LIT)
     lit_keys("r36ultrax", R36ULTRAX_BACK, ms=BRICK_BACK_MS, front=False)
+    # Lit where the drawing puts them is not yet on the handheld's own side
+    for th in ("light", "dark"):
+        for step, side in (("vol", "l"), ("power", "r")):
+            img = shot("r36ultrax-side-%s-%s" % (step, th), "--theme", th, "--device", "r36ultrax",
+                       "--tour", step, "2000")
+            if img is None:
+                continue
+            left, right = count(img, ACCENT, down(COLUMN_L, img)), count(img, ACCENT, down(COLUMN_R, img))
+            ck((left > 5, right > 5) == (side == "l", side == "r"),
+               "r36ultrax %s %s: the lit key is on the %s of the handheld (lit pixels left %d, right %d)"
+               % (th, step, "left" if side == "l" else "right", left, right))
 
 
 # The BatleXP G350 (--device g350, src/device/g350_model.c), its own
