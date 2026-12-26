@@ -24,7 +24,7 @@
  "The launcher, in C": "启动器（C 语言）",
  "Diatom, a copy of the launcher's": "Diatom，启动器那份的副本",
  "<code class=\"nb\">res/web/app.css</code> and <code class=\"nb\">res/web/play/frame.css</code>": "<code class=\"nb\">res/web/app.css</code> 和 <code class=\"nb\">res/web/play/frame.css</code>",
- "The File Transfer page and the page of NES Player 2": "文件传输页面和 NES 玩家 2 页面",
+ "The File Transfer page and the page of Player 2 on a phone": "文件传输页面和手机上的玩家 2 页面",
  "ZyperOS Installer for a computer": "电脑版 ZyperOS Installer",
  "The tables of <code class=\"nb\">design/DESIGN.md</code> marked as generated": "<code class=\"nb\">design/DESIGN.md</code> 中标注为自动生成的表格",
  "A person who reads the rules": "阅读规则的人",
@@ -38,7 +38,7 @@
  "Font": "字体",
  "Files": "文件",
  "Where it comes from": "来源",
- "Lexend, for every Latin text and Vietnamese": "Lexend，用于所有拉丁字母文字和越南语",
+ "Lexend, for Latin text and Vietnamese": "Lexend，用于拉丁字母文字和越南语",
  "<code class=\"nb\">design/fonts/menu.ttf</code> and <code class=\"nb\">design/fonts/title.ttf</code>, and the site's in <code class=\"nb\">design/fonts/web/</code>": "<code class=\"nb\">design/fonts/menu.ttf</code> 和 <code class=\"nb\">design/fonts/title.ttf</code>，网站用的字体在 <code class=\"nb\">design/fonts/web/</code>",
  "As its makers give it": "保持字体作者提供的原样",
  "Chinese and Japanese": "中文和日文",
@@ -62,6 +62,7 @@
  "How a thing looks is agreed before it is code. On the Board, an item with the mark Needs design is not ready to build yet: <a href=\"/docs/contributing/find-work/\">Find something to do</a> says how that goes.": "一样东西的外观要先商定，然后才写代码。在 Board 上，带有“需要设计”标记的条目还不能开始构建：<a href=\"/docs/contributing/find-work/\">找点事做</a>说明了具体流程。",
  "<strong>A color, a size or a duration:</strong> change it in <code class=\"nb\">design/tools/designdef.py</code>, run <code class=\"nb\">make design</code>, and commit everything it wrote. Then run <code class=\"nb\">make check-design</code>.": "<strong>颜色、尺寸或时长：</strong>在 <code class=\"nb\">design/tools/designdef.py</code> 中修改，运行 <code class=\"nb\">make design</code>，并提交它写出的所有内容。然后运行 <code class=\"nb\">make check-design</code>。",
  "<strong>A new sprite:</strong> add its text file to <code class=\"nb\">design/pixel/</code>, run <code class=\"nb\">make design</code>, and commit the pictures it wrote. Then run <code class=\"nb\">make check-design-export</code>.": "<strong>新的精灵图：</strong>把它的文本文件添加到 <code class=\"nb\">design/pixel/</code>，运行 <code class=\"nb\">make design</code>，并提交它写出的图片。然后运行 <code class=\"nb\">make check-design-export</code>。",
- "<strong>A new screen:</strong> build it from the tokens of <code class=\"nb\">src/design.h</code>, the places of <code class=\"nb\">src/ds/layout.h</code> and the parts in <code class=\"nb\">src/ds/</code>. A part that is missing goes into <code class=\"nb\">src/ds/</code> first. Section 13 of <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/design/DESIGN.md\">design/DESIGN.md</a> is the list a new screen is checked against: both themes, no text cut to fit, every word from <code class=\"nb\">res/strings/</code>.": "<strong>新的界面：</strong>用 <code class=\"nb\">src/design.h</code> 的 token、<code class=\"nb\">src/ds/layout.h</code> 的位置和 <code class=\"nb\">src/ds/</code> 中的部件来构建。缺少的部件要先添加到 <code class=\"nb\">src/ds/</code>。<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/design/DESIGN.md\">design/DESIGN.md</a> 的第 13 节是新界面的检查清单：两套主题都适用，没有任何文字为了放下而被截断，每个词都来自 <code class=\"nb\">res/strings/</code>。",
- "<strong>A new font file, model or sound:</strong> it goes into <code class=\"nb\">design/</code> and nowhere else. <code class=\"nb\">make check-design-files</code> fails on a second copy.": "<strong>新的字体文件、模型或音效：</strong>放进 <code class=\"nb\">design/</code>，不放在别处。出现第二份副本时，<code class=\"nb\">make check-design-files</code> 会失败。"
+ "<strong>A new screen:</strong> build it from the tokens of <code class=\"nb\">src/design.h</code>, the places of <code class=\"nb\">src/ds/layout.h</code> and the parts in <code class=\"nb\">src/ds/</code>. A part that is missing goes into <code class=\"nb\">src/ds/</code> first. Section 15 of <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/design/DESIGN.md\">design/DESIGN.md</a> lists the parts, and <code class=\"nb\">make check-ds</code> fails when a screen types the place of its key hints, or of Zyper beside a heading, as a number of its own. Section 13 is the list a new screen is checked against: both themes, no text cut to fit, every word from <code class=\"nb\">res/strings/</code>.": "<strong>新的界面：</strong>用 <code class=\"nb\">src/design.h</code> 的 token、<code class=\"nb\">src/ds/layout.h</code> 的位置和 <code class=\"nb\">src/ds/</code> 中的部件来构建。缺少的部件要先添加到 <code class=\"nb\">src/ds/</code>。<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/design/DESIGN.md\">design/DESIGN.md</a> 的第 15 节列出了这些部件；如果某个界面把按键提示的位置或标题旁 Zyper 的位置写成自己的数值，<code class=\"nb\">make check-ds</code> 就会失败。第 13 节是新界面的检查清单：两套主题都适用，没有任何文字为了放下而被截断，每个词都来自 <code class=\"nb\">res/strings/</code>。",
+ "<strong>A new font file, model or sound:</strong> it goes into <code class=\"nb\">design/</code> and nowhere else. <code class=\"nb\">make check-design-files</code> fails on a second copy.": "<strong>新的字体文件、模型或音效：</strong>放进 <code class=\"nb\">design/</code>，不放在别处。出现第二份副本时，<code class=\"nb\">make check-design-files</code> 会失败。",
+ "Caveat, for the handwriting on MP4's tape labels": "Caveat，用于 MP4 磁带标签上的手写字"
 }

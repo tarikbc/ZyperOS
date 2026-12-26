@@ -18,5 +18,9 @@ workarounds" is binding for every change here:
 - A pull request is ready once `make preflight` passes on main with it
   merged; one that adds a handheld, or a row of one in a shared file, also
   passes `make check-handhelds` (docs/building.md).
+- Before a change that shows something on a screen, read
+  [The design system](docs/system/design.md): use its tokens and the parts in
+  `src/ds/`, and run `make check-design` and `make check-ds`. How it looks is
+  agreed on the Board first.
 - Open no window on the computer you run on: the checks are headless, and
   desk mode driven from a shell is `tools/desk run --headless`.

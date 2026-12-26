@@ -24,7 +24,7 @@
  "Its fix is merged, and a test build has it.": "修复已合并，并且已包含在某个测试版本中。",
  "Released": "已发布",
  "A release has it.": "已包含在某个正式版中。",
- "An Accepted item with the mark <strong>Needs design</strong> is not ready for code yet: how it looks or works is not agreed.": "带有<strong>需要设计</strong>标记的已接受条目还不能开始写代码：它的外观或工作方式尚未商定。",
+ "An Accepted item with the mark <strong>Needs design</strong> is not ready for code yet: how it looks or works is not agreed. To help agree it, read <a href=\"/docs/system/design/\">The design system</a>, and put a picture or a sketch in a comment on the item.": "带有<strong>需要设计</strong>标记的已接受条目还不能开始写代码：它的外观或工作方式尚未商定。要帮助商定，请阅读<a href=\"/docs/system/design/\">设计系统</a>，并在该条目的评论中放一张图片或草图。",
  "Not ready to start, but you want an item? Press <strong>I'm interested</strong>. Others see your name on it, and the Board keeps a list of what you marked. It does not take the item.": "还没准备好开始，但想要某个条目？按<strong>我感兴趣</strong>。其他人会看到你的名字，Board 也会保存你标记过的条目列表。这并不等于认领。",
  "Nothing on the Board for what you want to do? <a href=\"https://zyperos.com/board/new\">Post it first</a>. A maintainer accepts it, and then you take it. A new handheld is an item too: <a href=\"/docs/contributing/pull-requests/#adding-a-device\">Contributing to ZyperOS</a> says what to put in it.": "Board 上没有你想做的事？<a href=\"https://zyperos.com/board/new\">先发布一个条目</a>。维护者接受后，你就可以认领。新的掌机也是一个条目：<a href=\"/docs/contributing/pull-requests/#adding-a-device\">为 ZyperOS 做贡献</a>说明了条目里要写什么。",
  "On an Accepted item, press <strong>Work on it</strong>. The item goes to In progress with your name, and everyone who follows it hears so.": "在已接受的条目上按<strong>认领</strong>。条目会带着你的名字进入进行中，所有关注它的人都会收到通知。",

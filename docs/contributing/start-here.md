@@ -72,6 +72,7 @@ Put the line back when you have seen it. A real change of a string needs all of 
 - [Find something to do](find-work.md) says how to pick an item on the Board, and how your pull request moves it.
 - [Contributing to ZyperOS](../../CONTRIBUTING.md) says what a pull request needs: an item on the Board, the cause of the problem, and the checks you ran.
 - [The parts](../system/parts.md) says what each folder of the repository is.
+- [The design system](../system/design.md) says where every color, size and picture comes from. Read it before you change how a screen looks.
 - [The checks](../reference/checks.md) lists every check. Run the ones that read what you changed: `make check-strings` after a change to a string.
 - The whole system, with its start, its battery and its lights, runs in the Simulator on a Mac: [docs/simulator.md](../simulator.md).
 - [Where to ask](ask.md) says where a question goes when you are stuck.

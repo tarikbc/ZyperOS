@@ -80,6 +80,26 @@ agree that what you contribute is under the same license and the same terms.
 Code you bring in from another project keeps its own license: say which in
 the pull request, and add it to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
+## If your change shows something on the screen
+
+Read [The design system](docs/system/design.md) first. It says where every
+color, size, font, sound and picture comes from, and what a new screen is
+checked against.
+
+- **Agree the look before the code.** Say on the Board item what will change,
+  with a picture or a sketch. An item with the mark Needs design waits until
+  its look is agreed.
+- **Use the tokens and the parts.** Colors, sizes and motion have names in
+  `src/design.h` and `src/ds/layout.h`, and a screen is built from the parts in
+  `src/ds/`. A value or a part that is missing is added to the design system
+  first, and then used.
+- **Show both themes.** Put a picture in Beard, the light theme, and one in
+  Salt & Pepper, the dark theme, in the pull request.
+- **Run `make check-design` and `make check-ds`.** The first compares every
+  copy of the tokens with their source and holds the colors to their contrast.
+  The second fails when a screen types the place of its key hints, or of
+  Zyper beside a heading, as a number of its own.
+
 ## Adding a device
 
 A new handheld follows [docs/porting.md](docs/porting.md): the steps in the
