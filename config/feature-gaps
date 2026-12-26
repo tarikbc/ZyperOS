@@ -10,8 +10,8 @@
 # untried   it is on in its image, and nobody has said it works on a real
 #           one: Not tried yet
 # unread    for the rows of Hardware and drivers alone: a fact that only a
-#           real unit can say, and no log pack of one was read for it (its
-#           line in config/handheld-facts is missing): Not read yet. The
+#           real unit can say, and no source says it yet (its
+#           line in config/handheld-facts is missing): Not known yet. The
 #           handheld runs ZyperOS all the same
 # part      it has some of it: Partly, or how much
 # choice    it is left out on purpose: No (by choice)
@@ -268,10 +268,8 @@ r36hpromax | LED Lights' Color | untried | not seen lit on one
 r36hpromax | Second card slot | untried | no card has been tried in it
 
 # ---- Hardware and drivers
-* | Memory | unread | no log pack from one was read for it yet
-rg35xxsp | GPU | unread | no log pack from one was read for it yet
-rg35xxsp | OpenGL ES | unread | no log pack from one was read for it yet
-* | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
+* | Memory | unread | nobody has read it from one yet
+* | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL // the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver)
 * | Vulkan | unbuilt | its graphics driver is built with no Vulkan part yet, and PSP on Vulkan brings it | pull/1091
 brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
 smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part

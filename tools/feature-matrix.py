@@ -102,7 +102,7 @@ SITE_DATA = HERE / "site" / "features.json"
 
 YES, PARTLY, NO = "Yes", "Partly", "No"
 HARDWARE, CHOICE = "No (hardware)", "No (by choice)"
-UNBUILT, UNTRIED, UNREAD = "Not built yet", "Not tried yet", "Not read yet"
+UNBUILT, UNTRIED, UNREAD = "Not built yet", "Not tried yet", "Not known yet"
 # config/feature-gaps' words for them. untried is on in its image; waiting is
 # off there until somebody has felt or measured it on a real one. unread is
 # no feature's word: a fact of the hardware that only a unit can say, with no
@@ -1283,7 +1283,8 @@ GPU_DRIVERS = [
     ("PVR_GE8300", "pvr-ge8300", "PowerVR", "the maker's", "PowerVR GE8300"),
     ("MALI_G57", "mali-g57", "Mali", "the maker's", "Mali-G57"),
 ]
-FACT_AT = re.compile(r"board/\d+$|log \d{4}-\d\d-\d\d, ZyperOS [\w.-]+$")
+FACT_AT = re.compile(r"board/\d+$|log \d{4}-\d\d-\d\d, ZyperOS [\w.-]+$|read \d{4}-\d\d-\d\d, (ZyperOS|Linux) [\w.-]+$|"
+                     r"docs/devices/\w+\.md$")
 FACT_KINDS = {"memory": r"\d+", "memory.clone": r"\d+", "gpu": r"[\w -]+", "gles": r"\d\.\d"}
 # A fact that a handheld has a line for each time it was seen
 FACT_MANY = {"memory.clone"}
@@ -1307,7 +1308,8 @@ def measured():
                 bad.append(f"{where}: {parts[2]} is no value of {parts[1]}")
             elif not FACT_AT.match(parts[3]):
                 bad.append(f"{where}: its log is a Board item's, as `board/243`, or `log 2026-12-14, ZyperOS 1.1.2`: "
-                           "the pack's day and version, never who sent it")
+                           "the pack's day and version, never who sent it; `read` in place of `log` for a handheld "
+                           "asked itself, or the page of docs/devices that says it")
             elif parts[1] in FACT_MANY:
                 out.setdefault((parts[0], parts[1]), []).append((parts[2], parts[3]))
             elif (parts[0], parts[1]) in out:
@@ -1319,7 +1321,8 @@ def measured():
 
 
 def log_of(at):
-    return f"Board item {at[6:]}" if at.startswith("board/") else f"a log pack of {at[4:]}"
+    return (f"Board item {at[6:]}" if at.startswith("board/") else f"`{at}`" if at.startswith("docs/") else
+            f"read from one on {at[5:]}" if at.startswith("read ") else f"a log pack of {at[4:]}")
 
 
 def unit_said(h, fact, own=False):
@@ -1328,7 +1331,7 @@ def unit_said(h, fact, own=False):
     facts = measured()[0]
     if (h.id, fact) in facts:
         value, at = facts[(h.id, fact)]
-        return value, f"a unit's log said it ({log_of(at)})"
+        return value, f"{'its page says it' if at.startswith('docs/') else 'a unit said it'} ({log_of(at)})"
     if not own and h.carried and (h.image_id, fact) in facts:
         value, at = facts[(h.image_id, fact)]
         other = h.profiles.get(h.image_id)
@@ -1338,7 +1341,7 @@ def unit_said(h, fact, own=False):
 
 
 def unsaid(what):
-    """No in the table's own terms, which config/feature-gaps' `unread` turns into Not read yet"""
+    """No in the table's own terms, which config/feature-gaps' `unread` turns into Not known yet"""
     return no(f"no line of `{rel(MEASURED)}` says {what}: no log pack of one was read for it")
 
 
@@ -1385,7 +1388,7 @@ def memory(h):
         return unsaid("how much memory its kernel sees")
     cell = yes(f"{round(int(value) / 1024)} GB")
     others = measured()[0].get((h.id, "memory.clone"), [])
-    cell.how = f"its kernel saw {value} MB: {how}" + (
+    cell.how = f"{'it has' if 'docs/' in how else 'its kernel saw'} {value} MB: {how}" + (
         "; clone boards that wear its profile can have another amount: " +
         " and ".join(f"{mb} MB ({log_of(at)})" for mb, at in others) + " were seen" if others else "")
     return cell
@@ -2562,6 +2565,8 @@ SITE = {
     "Desktop OpenGL in the driver": ("Desktop OpenGL", False),
     "Vulkan": ("Vulkan", True),
 }
+# Why a row matters, small under its name on the site, where its name alone does not say it
+SITE_NOTES = {"Desktop OpenGL in the driver": "Some ports need it"}
 # A group's name on the site, where it is another than the table's
 SITE_GROUPS = {"Hardware and drivers": "Under the hood"}
 
@@ -2617,6 +2622,7 @@ def site_states(hs, version):
                 cells[h.id] = ["works"] + ([cell.text] if shown[1] and cell.text != YES else [])
         if any(c[0] == "works" for c in cells.values()):
             rows.append({"id": row_id(r["name"]), "group": SITE_GROUPS.get(r["group"], r["group"]), "name": shown[0],
+                         **({"note": SITE_NOTES[r["name"]]} if r["name"] in SITE_NOTES else {}),
                          **({"facts": True} if facts else {}), "cells": cells,
                          **({"untried": why} if why else {})})
     inst = json.loads(INSTALLER_DATA.read_text())

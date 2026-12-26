@@ -227,8 +227,9 @@
  "Graphics driver": "Driver đồ họa",
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "OpenGL máy tính",
+ "Some ports need it": "Một số port cần nó",
  "Vulkan": "Vulkan",
- "Not read yet": "Chưa đọc",
+ "Not known yet": "Chưa rõ",
  "driver|open": "mã nguồn mở",
  "driver|the maker's": "của hãng chip",
  "driver|Mesa's": "từ Mesa"

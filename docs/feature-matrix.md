@@ -7,7 +7,7 @@ Every handheld in `config/handhelds`, one column each, and what it has, made by 
 - **Yes**, or how it has it: it is there.
 - **Partly**, or how much: it has some of it.
 - **Not tried yet**: it is built, and waits for somebody to try or measure it on a real one.
-- **Not read yet**: a fact of the hardware that only a real unit can say, and no log pack of one was read for it yet. The handheld runs ZyperOS all the same.
+- **Not known yet**: a fact of the hardware that only a real unit can say, and no log pack of one was read for it yet. The handheld runs ZyperOS all the same.
 - **Not built yet**: the handheld could have it, and ZyperOS does not do it there yet.
 - **No (hardware)**: the handheld lacks the part it needs.
 - **No (by choice)**: it is left out on purpose, on every handheld.
@@ -125,11 +125,11 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Chip | Rockchip RK3326 | Allwinner A133 | Allwinner A133 | Rockchip RK3326 | Allwinner H700 | Rockchip RK3326 | Allwinner A523 | Rockchip RK3326 | Rockchip RK3326 | Rockchip RK3326 | Allwinner A133 | Rockchip RK3326 |
-| Memory | Not read yet | 1 GB | 1 GB | 1 GB | Not read yet | 1 GB | 1 GB | 1 GB | 1 GB | Not read yet | Not read yet | Not read yet |
+| Memory | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | Not known yet |
 | Kernel | Linux 7.1.2 | Linux 4.9, the maker's | Linux 4.9, the maker's | Linux 7.1.2 | Linux 7.2 | Linux 7.1.2 | Linux 5.15, the maker's | Linux 7.1.2 | Linux 7.1.2 | Linux 7.1.2 | Linux 4.9, the maker's | Linux 7.1.2 |
-| GPU | Mali-G31 MC1 | PowerVR Rogue GE8300 | PowerVR Rogue GE8300 | Mali-G31 MC1 | Not read yet | Mali-G31 MC1 | Mali-G57 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | PowerVR Rogue GE8300 | Mali-G31 MC1 |
+| GPU | Mali-G31 MC1 | PowerVR Rogue GE8300 | PowerVR Rogue GE8300 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G57 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | PowerVR Rogue GE8300 | Mali-G31 MC1 |
 | GPU driver | Mesa Panfrost 26.2.6, open | PowerVR 1.19, the maker's | PowerVR 1.19, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mali r32p0, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | PowerVR 1.19, the maker's | Mesa Panfrost 26.2.6, open |
-| OpenGL ES | 3.1 | 3.2 | 3.2 | 3.1 | Not read yet | 3.1 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 |
+| OpenGL ES | 3.1 | 3.2 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 |
 | Desktop OpenGL in the driver | Yes | Not built yet | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
 | Vulkan | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 
@@ -1069,20 +1069,23 @@ The chip its image is built for: the `SOC` of its flavor (`plastron/buildroot/bo
 
 ### Memory
 
-- **GKD Pixel 2, Anbernic RG35XX SP, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max** (Not read yet): no log pack from one was read for it yet.
+- **R36H Pro Max** (Not known yet): nobody has read it from one yet.
 
 <details><summary>How the table knows</summary>
 
 What a unit's kernel saw, to the gigabyte: its `memory` line in `config/handheld-facts`, from a log pack. No file of the tree says it, and boards that wear one profile can differ.
 
-- GKD Pixel 2, Anbernic RG35XX SP, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max: no line of `config/handheld-facts` says how much memory its kernel sees: no log pack of one was read for it
-- TrimUI Brick: its kernel saw 976 MB: a unit's log said it (Board item 310)
-- TrimUI Smart Pro: its kernel saw 976 MB: a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
-- R36S: its kernel saw 988 MB: a unit's log said it (Board item 243); clone boards that wear its profile can have another amount: 1992 MB (a log pack of 2026-12-17, ZyperOS 1.1.2-rc.3) and 737 MB (a log pack of 2026-12-28, ZyperOS 1.1.2-rc.3) were seen
-- BatleXP G350: its kernel saw 988 MB: a unit's log said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
-- TrimUI Smart Pro S: its kernel saw 990 MB: a unit's log said it (Board item 325)
-- R36S Plus: its kernel saw 988 MB: a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
-- R36H: its kernel saw 988 MB: a unit's log said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- GKD Pixel 2: its kernel saw 988 MB: a unit said it (read from one on 2026-12-26, Linux 7.1.2)
+- TrimUI Brick: its kernel saw 976 MB: a unit said it (Board item 310)
+- TrimUI Smart Pro: its kernel saw 976 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S: its kernel saw 988 MB: a unit said it (Board item 243); clone boards that wear its profile can have another amount: 1992 MB (a log pack of 2026-12-17, ZyperOS 1.1.2-rc.3) and 737 MB (a log pack of 2026-12-28, ZyperOS 1.1.2-rc.3) were seen
+- Anbernic RG35XX SP: its kernel saw 979 MB: a unit said it (Board item 257)
+- BatleXP G350: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
+- TrimUI Smart Pro S: its kernel saw 990 MB: a unit said it (Board item 325)
+- R36S Plus, Powkiddy RGB20S: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36H: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- TrimUI Brick Pro: it has 1024 MB: its page says it (`docs/devices/brickpro.md`)
+- R36H Pro Max: no line of `config/handheld-facts` says how much memory its kernel sees: no log pack of one was read for it
 
 </details>
 
@@ -1102,20 +1105,20 @@ The Linux its image runs: `BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE` where plastron
 
 ### GPU
 
-- **Anbernic RG35XX SP** (Not read yet): no log pack from one was read for it yet.
+Every handheld has it.
 
 <details><summary>How the table knows</summary>
 
 The GPU as its driver names it on a unit: its `gpu` line in `config/handheld-facts`, from a log pack; without one, the GPU that its image's driver is for alone.
 
-- GKD Pixel 2: a unit's log said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)
-- TrimUI Brick: a unit's log said it (Board item 310)
-- TrimUI Smart Pro, R36S Plus: a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
-- R36S: a unit's log said it (Board item 243)
-- Anbernic RG35XX SP: no line of `config/handheld-facts` says which GPU its driver finds: no log pack of one was read for it
-- BatleXP G350: a unit's log said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
-- TrimUI Smart Pro S: a unit's log said it (Board item 325)
-- R36H: a unit's log said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- GKD Pixel 2: a unit said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)
+- TrimUI Brick: a unit said it (Board item 310)
+- TrimUI Smart Pro, R36S Plus: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S: a unit said it (Board item 243)
+- Anbernic RG35XX SP: a unit said it (Board item 257)
+- BatleXP G350: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
+- TrimUI Smart Pro S: a unit said it (Board item 325)
+- R36H: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
 - Powkiddy RGB20S, R36H Pro Max: its image is the R36S's, and a unit of that one said it (Board item 243); no log of its own yet
 - TrimUI Brick Pro: its image is the Brick's, and a unit of that one said it (Board item 310); no log of its own yet
 
@@ -1137,20 +1140,20 @@ The driver its image carries, its version and whose it is: Mesa (`package/mesa3d
 
 ### OpenGL ES
 
-- **Anbernic RG35XX SP** (Not read yet): no log pack from one was read for it yet.
+Every handheld has it.
 
 <details><summary>How the table knows</summary>
 
 The OpenGL ES version its driver gives on a unit: its `gles` line in `config/handheld-facts`, from a log pack.
 
-- GKD Pixel 2: a unit's log said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)
-- TrimUI Brick: a unit's log said it (Board item 310)
-- TrimUI Smart Pro, R36S Plus: a unit's log said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
-- R36S: a unit's log said it (Board item 243)
-- Anbernic RG35XX SP: no line of `config/handheld-facts` says which OpenGL ES its driver gives: no log pack of one was read for it
-- BatleXP G350: a unit's log said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
-- TrimUI Smart Pro S: a unit's log said it (Board item 325)
-- R36H: a unit's log said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- GKD Pixel 2: a unit said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)
+- TrimUI Brick: a unit said it (Board item 310)
+- TrimUI Smart Pro, R36S Plus: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S: a unit said it (Board item 243)
+- Anbernic RG35XX SP: a unit said it (Board item 257)
+- BatleXP G350: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
+- TrimUI Smart Pro S: a unit said it (Board item 325)
+- R36H: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
 - Powkiddy RGB20S, R36H Pro Max: its image is the R36S's, and a unit of that one said it (Board item 243); no log of its own yet
 - TrimUI Brick Pro: its image is the Brick's, and a unit of that one said it (Board item 310); no log of its own yet
 
@@ -1164,8 +1167,8 @@ The OpenGL ES version its driver gives on a unit: its `gles` line in `config/han
 
 Yes where its driver is Mesa built with desktop OpenGL (`-Dopengl=true` in `package/mesa3d-px2/mesa3d-px2.mk`). What a port gets of it is the row Desktop OpenGL for ports.
 
-- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its driver is `package/pvr-ge8300`, which brings OpenGL ES alone
-- TrimUI Smart Pro S: its driver is `package/mali-g57`, which brings OpenGL ES alone
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver); its driver is `package/pvr-ge8300`, which brings OpenGL ES alone
+- TrimUI Smart Pro S: the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver); its driver is `package/mali-g57`, which brings OpenGL ES alone
 
 </details>
 

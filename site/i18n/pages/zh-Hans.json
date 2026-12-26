@@ -227,8 +227,9 @@
  "Graphics driver": "图形驱动",
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "桌面版 OpenGL",
+ "Some ports need it": "部分移植游戏需要它",
  "Vulkan": "Vulkan",
- "Not read yet": "尚未读取",
+ "Not known yet": "尚不清楚",
  "driver|open": "开源",
  "driver|the maker's": "芯片原厂",
  "driver|Mesa's": "来自 Mesa"

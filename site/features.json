@@ -509,7 +509,7 @@
    "group": "Under the hood",
    "name": "Memory",
    "facts": true,
-   "cells": {"pixel2": ["unread"],"brick": ["works","1 GB"],"smartpro": ["works","1 GB"],"r36s": ["works","1 GB"],"rg35xxsp": ["unread"],"g350": ["works","1 GB"],"smartpros": ["works","1 GB"],"r36splus": ["works","1 GB"],"r36h": ["works","1 GB"],"rgb20s": ["unread"],"brickpro": ["unread"]}
+   "cells": {"pixel2": ["works","1 GB"],"brick": ["works","1 GB"],"smartpro": ["works","1 GB"],"r36s": ["works","1 GB"],"rg35xxsp": ["works","1 GB"],"g350": ["works","1 GB"],"smartpros": ["works","1 GB"],"r36splus": ["works","1 GB"],"r36h": ["works","1 GB"],"rgb20s": ["works","1 GB"],"brickpro": ["works","1 GB"]}
   },
   {
    "id": "kernel",
@@ -523,7 +523,7 @@
    "group": "Under the hood",
    "name": "Graphics chip",
    "facts": true,
-   "cells": {"pixel2": ["works","Mali-G31 MC1"],"brick": ["works","PowerVR Rogue GE8300"],"smartpro": ["works","PowerVR Rogue GE8300"],"r36s": ["works","Mali-G31 MC1"],"rg35xxsp": ["unread"],"g350": ["works","Mali-G31 MC1"],"smartpros": ["works","Mali-G57"],"r36splus": ["works","Mali-G31 MC1"],"r36h": ["works","Mali-G31 MC1"],"rgb20s": ["works","Mali-G31 MC1"],"brickpro": ["works","PowerVR Rogue GE8300"]}
+   "cells": {"pixel2": ["works","Mali-G31 MC1"],"brick": ["works","PowerVR Rogue GE8300"],"smartpro": ["works","PowerVR Rogue GE8300"],"r36s": ["works","Mali-G31 MC1"],"rg35xxsp": ["works","Mali-G31 MC1"],"g350": ["works","Mali-G31 MC1"],"smartpros": ["works","Mali-G57"],"r36splus": ["works","Mali-G31 MC1"],"r36h": ["works","Mali-G31 MC1"],"rgb20s": ["works","Mali-G31 MC1"],"brickpro": ["works","PowerVR Rogue GE8300"]}
   },
   {
    "id": "gpu-driver",
@@ -537,12 +537,13 @@
    "group": "Under the hood",
    "name": "OpenGL ES",
    "facts": true,
-   "cells": {"pixel2": ["works","3.1"],"brick": ["works","3.2"],"smartpro": ["works","3.2"],"r36s": ["works","3.1"],"rg35xxsp": ["unread"],"g350": ["works","3.1"],"smartpros": ["works","3.2"],"r36splus": ["works","3.1"],"r36h": ["works","3.1"],"rgb20s": ["works","3.1"],"brickpro": ["works","3.2"]}
+   "cells": {"pixel2": ["works","3.1"],"brick": ["works","3.2"],"smartpro": ["works","3.2"],"r36s": ["works","3.1"],"rg35xxsp": ["works","3.1"],"g350": ["works","3.1"],"smartpros": ["works","3.2"],"r36splus": ["works","3.1"],"r36h": ["works","3.1"],"rgb20s": ["works","3.1"],"brickpro": ["works","3.2"]}
   },
   {
    "id": "desktop-opengl-in-the-driver",
    "group": "Under the hood",
    "name": "Desktop OpenGL",
+   "note": "Some ports need it",
    "facts": true,
    "cells": {"pixel2": ["works"],"brick": ["not"],"smartpro": ["not"],"r36s": ["works"],"rg35xxsp": ["works"],"g350": ["works"],"smartpros": ["not"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["not"]}
   }

@@ -1,11 +1,14 @@
 # What a real unit said of itself, by hand: the facts that no file of the tree
 # holds. tools/feature-matrix.py reads it into the table's "Hardware and
 # drivers" group (docs/feature-matrix.md). Each line is from the Hardware block
-# of a log pack (Download logs, its about.txt), with where that log is:
+# of a log pack (Download logs, its about.txt), from the kernel's lines in its
+# zyperos.log, or read from the handheld itself, with where that is:
 #
-#   handheld | the fact | its value | board/N, or `log` with the pack's day and version
+#   handheld | the fact | its value | board/N, `log` with its day and version, `read` with the day
+#                                     and version, or the page of docs/devices that says it
 #
-#   memory          the megabytes its kernel sees; the chip keeps a little of each gigabyte
+#   memory          the megabytes its kernel sees (MemTotal, or twice the swap's size: the swap is
+#                   half of it); the chip keeps a little of each gigabyte
 #   memory.clone    for a handheld whose profile other boards wear: another amount seen on one of them,
 #                   a line for each
 #   gpu             the GPU, as its driver names it: the Graphics line to its comma, without
@@ -15,14 +18,16 @@
 # A log from a Board item is named by the item; one a tester sent another way
 # is named by its day and its ZyperOS, and never by who sent it. The day is the
 # pack's own, from the unit's clock, which can be wrong. A handheld
-# with no line for a fact is Not read yet there (`unread` in
-# config/feature-gaps): it runs ZyperOS, and no log from one was read for it. The GPU and its OpenGL ES are the
+# with no line for a fact is Not known yet there (`unread` in
+# config/feature-gaps): it runs ZyperOS, and no source says it. The GPU and its OpenGL ES are the
 # image's, so a handheld another's image carries has that handheld's until its
 # own log comes; the memory is each handheld's own.
 
+pixel2 | memory | 988 | read 2026-12-26, Linux 7.1.2
 pixel2 | gpu | Mali-G31 MC1 | log 2026-12-03, ZyperOS 1.1.1-link.1
 pixel2 | gles | 3.1 | log 2026-12-03, ZyperOS 1.1.1-link.1
 
+# The R36XX and the R36 Ultra start with this profile, and their logs of 2026-12-11 and 2026-12-13 say 1 GB too
 r36s | memory | 988 | board/243
 r36s | memory.clone | 1992 | log 2026-12-17, ZyperOS 1.1.2-rc.3
 r36s | memory.clone | 737 | log 2026-12-28, ZyperOS 1.1.2-rc.3
@@ -45,9 +50,19 @@ r46h | memory | 988 | log 2026-12-23, ZyperOS 1.1.2
 r46h | gpu | Mali-G31 MC1 | log 2026-12-23, ZyperOS 1.1.2
 r46h | gles | 3.1 | log 2026-12-23, ZyperOS 1.1.2
 
+rgb20s | memory | 988 | log 2026-12-14, ZyperOS 1.1.2-rc.2
+
+# Its kernel names a Mali-G31 (id 0x7093) with one core, the id and the core that Mesa calls Mali-G31 MC1 on the
+# R36S, and its image has the same Mesa
+rg35xxsp | memory | 979 | board/257
+rg35xxsp | gpu | Mali-G31 MC1 | board/257
+rg35xxsp | gles | 3.1 | board/257
+
 brick | memory | 976 | board/310
 brick | gpu | PowerVR Rogue GE8300 | board/310
 brick | gles | 3.2 | board/310
+
+brickpro | memory | 1024 | docs/devices/brickpro.md
 
 smartpro | memory | 976 | log 2026-12-14, ZyperOS 1.1.2-rc.2
 smartpro | gpu | PowerVR Rogue GE8300 | log 2026-12-14, ZyperOS 1.1.2-rc.2

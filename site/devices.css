@@ -176,9 +176,9 @@
 .dv-table td.dv-works { color: var(--text); font-weight: 600; }
 .dv-table td::before { margin-right: 10px; }
 .dv-table td.dv-cant::before { margin: 0 13px 0 3px; }
-/* A fact no log was read for: its words and no sign, as a question mark is Not tested's */
+/* A fact nobody knows yet: its words and no sign, as a question mark is Not tested's */
 .dv-table td.dv-unread::before { content: none; }
-.dv-table td.dv-val small { display: block; font-size: 12.5px; font-weight: 400; color: var(--text-soft); }
+.dv-table th[scope="row"] small, .dv-table td.dv-val small { display: block; font-size: 12.5px; font-weight: 400; color: var(--text-soft); }
 .dv-table table.dv-every { min-width: calc(220px + var(--dv-n, 12) * 62px); font-size: 15px; }
 .dv-every th[scope="row"], .dv-every .dv-corner { position: sticky; left: 0; z-index: 1; width: 220px; background: var(--surface); }
 .dv-table .dv-every td, .dv-table .dv-every thead [data-h] { padding-inline: 2px; text-align: center; }

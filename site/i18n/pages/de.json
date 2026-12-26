@@ -227,8 +227,9 @@
  "Graphics driver": "Grafiktreiber",
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "Desktop-OpenGL",
+ "Some ports need it": "Manche Ports brauchen es",
  "Vulkan": "Vulkan",
- "Not read yet": "Noch nicht ausgelesen",
+ "Not known yet": "Noch nicht bekannt",
  "driver|open": "quelloffen",
  "driver|the maker's": "vom Hersteller",
  "driver|Mesa's": "von Mesa"

@@ -473,7 +473,7 @@ def render(pages, feats, I, art, families, shelf):
                 # A fact's value (a chip's name, a version) is the same in every language; the word after it, which
                 # says whose a driver is, is each language's
                 whose = r["cells"][p["wears"]][2:]
-                words = esc(own or (I.tr("Not read yet") if state == "unread" else say[state]))
+                words = esc(own or (I.tr("Not known yet") if state == "unread" else say[state]))
                 tds.append('<td class="dv-%s%s" data-h="%s">%s%s</td>'
                            % (state, " dv-val" if own else "", p["own"], words if own else '<span class="dv-w">%s</span>' % words,
                               ' <small>%s</small>' % esc(I.tr(whose[0], ctx="driver")) if own and whose else ""))
@@ -486,7 +486,8 @@ def render(pages, feats, I, art, families, shelf):
             tds.append('<td class="dv-%s dv-val" data-h="%s"%s>%s</td>'
                        % (state, p["own"], why, esc(I.tr(", ").join(sizes) if sizes else own if own == unit or re.fullmatch(r"[\d .]+", own) else I.tr(own))) if own else
                        '<td class="dv-%s" data-h="%s"><span class="dv-w">%s</span></td>' % (state, p["own"], esc(say[state])))
-        body.append('<tr><th scope="row">%s</th>%s</tr>' % (esc(I.tr(r["name"])), "".join(tds)))
+        note = ' <small>%s</small>' % esc(I.tr(r["note"])) if r.get("note") else ""
+        body.append('<tr><th scope="row">%s%s</th>%s</tr>' % (esc(I.tr(r["name"])), note, "".join(tds)))
     opts = "".join('<option value="%s" data-short="%s">%s</option>' % (p["own"], esc(p["short"]), esc(p["name"])) for p in cols)
     picks = "".join('<select data-pick="%d" aria-label="%s" hidden>%s%s</select>'
                     % (i, esc(I.tr("Handheld {n}", n=i + 1)),
