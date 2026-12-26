@@ -33,7 +33,7 @@
  "Headphones": "이어폰",
  "[yes] Its headphone jack, on the R36S's lines": "[yes] R36S와 같은 배선으로 이어폰 잭이 동작해요",
  "Install ZyperOS on the RGB20S": "RGB20S에 ZyperOS 설치하기",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "컴퓨터에서 microSD 카드를 꽂고 ZyperOS Installer를 열어 첫 페이지에서 Powkiddy RGB20S를 고른 다음 카드를 고르세요.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "컴퓨터나 USB 카드 리더를 연결한 Android 휴대폰에서 microSD 카드를 꽂고 ZyperOS Installer를 열어 첫 페이지에서 Powkiddy RGB20S를 고른 다음 카드를 고르세요.",
  "Choose Erase and install. The installer writes the R36S's card with the RGB20S's two lines, for its panel and its motor.": "Erase and install을 누르세요. 설치 프로그램이 패널과 모터를 위한 RGB20S용 두 줄을 넣어 R36S 카드를 써요.",
  "Put the card in the TF1-OS slot and turn the RGB20S on.": "카드를 TF1-OS 슬롯에 꽂고 RGB20S를 켜세요.",
  "By hand, on a card written for the R36S: take the <code>#</code> off both lines under \"A POWKIDDY RGB20S?\" in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive.": "R36S용으로 쓴 카드를 직접 고치려면 <strong>R36SBOOT</strong> 드라이브의 <code>r36s-boot.txt</code>에서 \"A POWKIDDY RGB20S?\" 아래 두 줄의 <code>#</code>를 지우세요.",

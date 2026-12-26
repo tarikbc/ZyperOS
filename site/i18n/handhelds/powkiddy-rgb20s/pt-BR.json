@@ -33,7 +33,7 @@
  "Headphones": "Fones",
  "[yes] Its headphone jack, on the R36S's lines": "[yes] A saída de fones, nas linhas do R36S",
  "Install ZyperOS on the RGB20S": "Instalar o ZyperOS no RGB20S",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "Abra o ZyperOS Installer no computador, com um cartão microSD, e escolha Powkiddy RGB20S na primeira página e depois o cartão.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "Abra o ZyperOS Installer no computador, ou no celular Android com um leitor de cartão USB, com um cartão microSD, e escolha Powkiddy RGB20S na primeira página e depois o cartão.",
  "Choose Erase and install. The installer writes the R36S's card with the RGB20S's two lines, for its panel and its motor.": "Clique em Erase and install. O instalador grava o cartão do R36S com as duas linhas do RGB20S, para o painel e para o motor.",
  "Put the card in the TF1-OS slot and turn the RGB20S on.": "Coloque o cartão no slot TF1-OS e ligue o RGB20S.",
  "By hand, on a card written for the R36S: take the <code>#</code> off both lines under \"A POWKIDDY RGB20S?\" in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive.": "À mão, num cartão gravado para o R36S: tire o <code>#</code> das duas linhas sob \"A POWKIDDY RGB20S?\" no <code>r36s-boot.txt</code> do drive <strong>R36SBOOT</strong>.",

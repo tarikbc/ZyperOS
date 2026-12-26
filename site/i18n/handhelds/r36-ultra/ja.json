@@ -31,7 +31,7 @@
  "[yes] 2832 mAh, as its stock tree says": "[yes] 2832 mAh。純正のツリーのとおりです",
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "どのクローン機でも同じく、上のバーにヘッドホンのマークは出ません。メモリは 333 MHz で動き、純正システムより遅くなります。",
  "Install ZyperOS on the R36 Ultra": "R36 Ultra に ZyperOS をインストールする",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "パソコンで ZyperOS Installer を開き、microSD カードを入れて、R36S、続けてカードを選び、Erase and install を選びます。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "パソコン、または USB カードリーダーをつないだ Android スマホで ZyperOS Installer を開き、microSD カードを入れて、R36S、続けてカードを選び、Erase and install を選びます。",
  "At the Board step, open Clone boards and pick R36 Ultra · V1.": "Board ステップで Clone boards を開き、R36 Ultra · V1 を選びます。",
  "Put the card in the TF1-OS slot and turn the R36 Ultra on.": "カードを TF1-OS スロットに入れて、R36 Ultra の電源を入れます。",
  "If the screen flickers or tears, write the card again with R36 Ultra · V2.": "画面がちらついたり、ずれたりするときは、R36 Ultra · V2 でもう一度カードに書き込んでください。",

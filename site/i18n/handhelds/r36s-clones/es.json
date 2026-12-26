@@ -62,7 +62,7 @@
  "<strong>The memory</strong> runs at 333 MHz on the clone tree, where the stock systems run it at 528 MHz or more.": "<strong>La memoria</strong> corre a 333 MHz con el árbol de clon, donde los sistemas originales la corren a 528 MHz o más.",
  "Install ZyperOS on an R36S clone": "Instala ZyperOS en un clon de la R36S",
  "Find the name printed on your board, under the back cover, and the device tree on its stock card.": "Busca el nombre impreso en tu placa, bajo la tapa trasera, y el device tree de su tarjeta original.",
- "Download ZyperOS Installer for macOS, Windows or Linux, put a microSD card in your computer, and pick R36S, then the card.": "Descarga ZyperOS Installer para macOS, Windows o Linux, pon una tarjeta microSD en tu computadora y elige R36S y luego la tarjeta.",
+ "Download ZyperOS Installer for macOS, Windows, Linux or Android, put a microSD card in your computer, or in a USB card reader on your Android phone, and pick R36S, then the card.": "Descarga ZyperOS Installer para macOS, Windows, Linux o Android, pon una tarjeta microSD en tu computadora, o en un lector USB de tarjetas en tu celular Android, y elige R36S y luego la tarjeta.",
  "Choose Erase and install, and at the Board step open Clone boards and pick your board and panel.": "Escoge Erase and install, y en el paso Board abre Clone boards y elige tu placa y panel.",
  "Put the card in the TF1-OS slot and turn the handheld on.": "Pon la tarjeta en la ranura TF1-OS y enciende la consola.",
  "If the screen stays black, open r36s-boot.txt on the card's R36SBOOT drive on a computer: its lines say which row to try next.": "Si la pantalla se queda en negro, abre r36s-boot.txt de la unidad R36SBOOT de la tarjeta en una computadora: sus líneas dicen qué fila probar después.",

@@ -31,7 +31,7 @@
  "[yes] 2832 mAh, as its stock tree says": "[yes] 2832 mAh, come dice il suo albero originale",
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "Come su ogni clone, la barra in alto non mostra l'icona delle cuffie, e la memoria va a 333 MHz, più lenta di come la fa girare il sistema originale.",
  "Install ZyperOS on the R36 Ultra": "Installa ZyperOS sulla R36 Ultra",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Apri ZyperOS Installer sul computer con una scheda microSD inserita, scegli R36S, poi la scheda, e scegli Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Apri ZyperOS Installer sul computer, o sul telefono Android con un lettore di schede USB, con una scheda microSD inserita, scegli R36S, poi la scheda, e scegli Erase and install.",
  "At the Board step, open Clone boards and pick R36 Ultra · V1.": "Al passaggio Board apri Clone boards e scegli R36 Ultra · V1.",
  "Put the card in the TF1-OS slot and turn the R36 Ultra on.": "Inserisci la scheda nello slot TF1-OS e accendi la R36 Ultra.",
  "If the screen flickers or tears, write the card again with R36 Ultra · V2.": "Se lo schermo sfarfalla o si strappa, riscrivi la scheda con R36 Ultra · V2.",

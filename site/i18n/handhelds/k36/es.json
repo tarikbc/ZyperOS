@@ -38,7 +38,7 @@
  "[yes] 2353 mAh, as its stock tree says": "[yes] 2353 mAh, como dice su árbol original",
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "Como en todos los clones, la barra superior no muestra el ícono de audífonos, y la memoria corre a 333 MHz, más lento que en el sistema original.",
  "Install ZyperOS on the K36": "Instala ZyperOS en la K36",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Abre ZyperOS Installer en tu computadora con una tarjeta microSD puesta, elige R36S y luego la tarjeta, y escoge Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Abre ZyperOS Installer en tu computadora, o en tu celular Android con un lector USB de tarjetas, con una tarjeta microSD puesta, elige R36S y luego la tarjeta, y escoge Erase and install.",
  "At the Board step, open Clone boards and pick K36 · Panel 1.": "En el paso Board, abre Clone boards y elige K36 · Panel 1.",
  "Put the card in the TF1-OS slot and turn the K36 on.": "Pon la tarjeta en la ranura TF1-OS y enciende la K36.",
  "If the screen stays black, write the card again with K36 · Panel 4.": "Si la pantalla se queda en negro, escribe la tarjeta de nuevo con K36 · Panel 4.",

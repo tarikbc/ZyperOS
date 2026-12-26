@@ -25,7 +25,7 @@
  "USB cable to a computer": "Cáp USB nối máy tính",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] Truyền tệp và Ổ USB qua cáp, và USB tethering của điện thoại, với cài đặt cổng USB của R36S",
  "Install ZyperOS on the R36XX": "Cài ZyperOS lên R36XX",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Cắm thẻ microSD vào máy tính, mở ZyperOS Installer, chọn R36S, rồi chọn thẻ, và chọn Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Mở ZyperOS Installer trên máy tính, hoặc trên điện thoại Android có đầu đọc thẻ USB, với thẻ microSD cắm vào, chọn R36S, rồi chọn thẻ, và chọn Erase and install.",
  "At the Board step, pick R36XX-V21 (on another R36XX board, R36XX-V21 too, or its panel by name).": "Ở bước Board, chọn R36XX-V21 (trên bo R36XX khác, cũng chọn R36XX-V21, hoặc chọn panel theo tên).",
  "Put the card in the TF1-OS slot, turn the R36XX on, and open MENU &gt; Wi-Fi.": "Cắm thẻ vào khe TF1-OS, bật R36XX rồi mở MENU &gt; Wi-Fi.",
  "By hand, on a card already written for the R36S: in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive, add the line <code>zy_board=r36xx</code>.": "Làm tay, trên thẻ đã ghi cho R36S: trong <code>r36s-boot.txt</code> trên ổ <strong>R36SBOOT</strong>, thêm dòng <code>zy_board=r36xx</code>.",
