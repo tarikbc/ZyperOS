@@ -1137,7 +1137,6 @@
  "{ok} OK": "{ok} 个正常",
  "{page} lists every tool you connected, with Cancel.": "{page}列出了你连接的每个工具，并可取消。",
  "{percent}% like yours": "相似度 {percent}%",
- "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} 会把日志存到存储卡最上层的文件夹里，文件名是 {file}。把那个文件添加到这里。",
  "{set} have a Discord account set; {given} got their bones.": "{set} 人已设置 Discord 账号；{given} 人已拿到骨头。",
  "{status}: {reason}": "{status}：{reason}",
  "{v} release notes": "{v} 发布说明",

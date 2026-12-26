@@ -80,7 +80,7 @@ ZyperOS runs from a microSD card, with the same menus on each handheld, drawn fo
 ## <img src="site/pixel/icons/sd.png" height="20" alt="">&nbsp;Install in three steps
 
 1. **Download ZyperOS Installer** for macOS, Windows or Linux from [zyperos.com/download](https://zyperos.com/download/).
-2. **Write the card.** Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then **Erase and install**. It erases the card, so copy your games and saves to your computer first (on a ZyperOS card, the `Roms`, `Saves`, `Bios` and `Music` folders) and back after the card's first start. Save states don't come along. **Update card** keeps everything, for the same handheld or one that shares its card: the R36S, R36S Plus, R36H and RGB20S, or a Brick's card for a Brick Pro.
+2. **Write the card.** Put the microSD card in your computer. Pick your handheld, then the card, then **Erase and install**, then your board or screen panel, where it asks. It erases the card, so copy your games and saves to your computer first (on a ZyperOS card, the `Roms`, `Saves`, `Bios` and `Music` folders) and back after the card's first start. Save states don't come along. **Update card** keeps everything, for the same handheld or one that shares its card: the R36S, R36S Plus, R36H and RGB20S, or a Brick's card for a Brick Pro.
 3. **Play.** Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.
 
 No computer? [ZyperOS Installer for Android](android/README.md), by [Jason3x](https://github.com/Jason3x), writes the card from a phone with a USB card reader. Then add games over Wi-Fi, the USB cable or the card itself ([the guide](docs/guide.md#installing)).

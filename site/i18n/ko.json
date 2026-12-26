@@ -256,7 +256,7 @@
  "Download ZyperOS Installer.": "ZyperOS Installer 다운로드.",
  "For Windows, macOS or Linux. No computer? ZyperOS Installer for Android, by Jason3x, writes the card from a phone with a USB card reader.": "Windows, macOS, Linux용이에요. 컴퓨터가 없다면? Jason3x가 만든 Android용 ZyperOS Installer로, USB 카드 리더기만 있으면 휴대폰에서 카드에 쓸 수 있어요.",
  "Write the card.": "카드에 쓰기.",
- "Put the microSD card in your computer. Pick your handheld (and its board or screen panel, where it asks), then the card, then Erase and install.": "microSD 카드를 컴퓨터에 꽂아요. 게임기를 고르고(물어보면 보드나 화면 패널도), 카드를 고른 다음 ‘Erase and install’을 누르세요.",
+ "Put the microSD card in your computer. Pick your handheld, then the card, then Erase and install, then your board or screen panel, where it asks.": "microSD 카드를 컴퓨터에 꽂아요. 게임기를 고르고, 카드를 고른 다음 ‘Erase and install’을 누르고, 물어보면 보드나 화면 패널을 고르세요.",
  "Play.": "플레이.",
  "Put the card in the handheld and turn it on. The first start sets the card up in about a minute, then shows you each button.": "카드를 게임기에 넣고 전원을 켜세요. 처음 켤 때 약 1분 동안 카드를 준비한 다음, 버튼을 하나씩 알려 줘요.",
  "<b>Your way back stays.</b> ZyperOS runs from its own microSD card. Take it out (a TrimUI starts its own system), or put back the card your handheld came with.": "<b>언제든 되돌릴 수 있어요.</b> ZyperOS는 전용 microSD 카드에서 돌아가요. 카드를 빼거나(TrimUI는 원래 시스템으로 켜져요), 게임기에 들어 있던 카드를 다시 꽂으면 돼요.",

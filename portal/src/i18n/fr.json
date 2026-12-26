@@ -1159,7 +1159,6 @@
  "{ok} OK": "{ok} OK",
  "{page} lists every tool you connected, with Cancel.": "{page} liste chaque outil que vous avez connecté, avec Annuler.",
  "{percent}% like yours": "{percent} % similaire à la vôtre",
- "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} enregistre les journaux sur la carte sous le nom {file}, dans son dossier principal. Ajoutez ce fichier ici.",
  "{set} have a Discord account set; {given} got their bones.": "{set} ont un compte Discord associé ; {given} ont reçu leurs os.",
  "{status}: {reason}": "{status} : {reason}",
  "{v} release notes": "notes de version {v}",
