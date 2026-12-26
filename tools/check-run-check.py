@@ -15,6 +15,10 @@
 - check-i18n-shots says that it goes on: each run's line a minute apart at
   most, sooner than the runner's silence for a hang, none read as a half's
   line of what it shot
+- check-i18n-shots' passes kept for a gate (ZYPEROS_SHOTS_PASSES): the key
+  another one with a font, a string, a fixture, the tool, SDL, an argument
+  or the launcher changed; a kept pass read only green, whole and of that
+  key; a failed part not kept; a release's gate reading and writing none
 - the heavy slots: never more heavy checks at once than slots, in one run or
   across two; the rest go on while the heavy ones wait for one; a slot held
   by another process is waited for and taken once it ends, however it ends
@@ -1644,6 +1648,147 @@ def i18n_parts():
           'and none reads as a half\'s own line of what it shot')
 
 
+def i18n_passes():
+    """A gate's own passes (tools/i18n-shots.py, ZYPEROS_SHOTS_PASSES): the key
+    in a played tree with every kind of input changed once, and main() with a
+    stand-in for the run itself"""
+    import json
+    import shutil
+    import tempfile
+    s = i18n_tool()
+    root, env0, argv0, check0 = s.ROOT, dict(os.environ), sys.argv, s.check
+    signals = {n: signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGHUP)}
+    tmp = Path(tempfile.mkdtemp(prefix='zyperos-checkrun-passes-'))
+    try:
+        tree = tmp / 'tree'
+        files = {'res/strings/en.txt': 'a string\n', 'design/fonts/one.ttf': 'a font\n', 'tools/fixtures/game.rom': 'a fixture\n',
+                 'tools/i18n-shots.py': 'the tool\n', 'tools/readme-shots.py': 'the cards\n', 'tools/i18n.py': 'the strings\n',
+                 'tools/i18n-unshot.txt': 'none\n', 'config/systems.cfg': 'systems\n', 'design/brand/mark.png': 'a mark\n',
+                 'design/illustrations/one.png': 'one\n', 'design/systems/gb.png': 'gb\n', 'src/main.c': 'int main;\n',
+                 'docs/a.md': 'a document\n'}
+        for name, text in files.items():
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_text(text)
+        binary = tree / 'build-native' / 'zyperos'
+        binary.parent.mkdir()
+        binary.write_text('the launcher of int main;\n')
+        (tree / '.gitignore').write_text('build-native/\n')
+        git = ['git', '-c', 'user.name=check', '-c', 'user.email=check@localhost']
+        for c in (['init', '-q'], ['add', '-A'], ['commit', '-qm', 'one']):
+            subprocess.run(git + c, cwd=tree, check=True, stdout=subprocess.DEVNULL)
+        tool = tmp / 'bin'
+        tool.mkdir()
+        (tool / 'pkg-config').write_text('#!/bin/sh\ncat "%s"\n' % (tmp / 'sdl'))
+        (tool / 'pkg-config').chmod(0o755)
+        (tmp / 'sdl').write_text('2.30.0\n2.8.2\n2.22.0\n')
+        os.environ['PATH'] = '%s:%s' % (tool, env0['PATH'])
+        os.environ.update(SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software')
+        s.ROOT = tree
+        argv = ['--part', '1/6', '--jobs', '6']
+        first = s.verdict_key(binary, argv)
+        check(bool(first) and first == s.verdict_key(binary, argv), 'i18n, passes: the same launcher and inputs, the same key')
+
+        def changed(what, path, text=None, args=None, env=None):
+            old = path.read_text() if path else None
+            if path:
+                path.write_text(text)
+            if env:
+                os.environ.update(env)
+            key = s.verdict_key(binary, args or argv)
+            if path:
+                path.write_text(old)
+            os.environ.update(SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software')
+            check(bool(key) and key != first, f'i18n, passes: {what} changed, another key')
+
+        changed('a font', tree / 'design/fonts/one.ttf', 'another font\n')
+        changed('a string', tree / 'res/strings/en.txt', 'a longer string\n')
+        changed('a fixture', tree / 'tools/fixtures/game.rom', 'another fixture\n')
+        changed('the tool', tree / 'tools/i18n-shots.py', 'the tool, changed\n')
+        changed('the cards\' tool', tree / 'tools/readme-shots.py', 'the cards, changed\n')
+        changed('the list of strings no shot draws', tree / 'tools/i18n-unshot.txt', 'one\n')
+        changed('the systems', tree / 'config/systems.cfg', 'systems, one more\n')
+        changed('a picture of the design', tree / 'design/systems/gb.png', 'gb, drawn again\n')
+        changed('SDL', tmp / 'sdl', '2.32.0\n2.8.2\n2.22.0\n')
+        changed('the driver the pictures are drawn with', None, env={'SDL_RENDER_DRIVER': 'opengl'})
+        changed('an argument (the part)', None, args=['--part', '2/6', '--jobs', '6'])
+        changed('an argument (a language)', None, args=argv + ['--lang', 'de'])
+        changed('a source file, so the launcher built from it', binary, 'the launcher of int main; int more;\n')
+        (tree / 'res/strings/new.txt').write_text('a new file\n')
+        key = s.verdict_key(binary, argv)
+        (tree / 'res/strings/new.txt').unlink()
+        check(key != first, 'i18n, passes: a new file among the inputs, not committed, another key')
+        (tree / 'docs/a.md').write_text('a document, changed\n')
+        check(s.verdict_key(binary, argv) == first, 'i18n, passes: a document changed, the same key')
+
+        # main(), the run itself a stand-in that says what a part says
+        ran = []
+
+        def run(code=0):
+            def stand_in():
+                ran.append(1)
+                print('shots: part 1/6: 158 of 1606 screens: 41418 shots, sum 90c6')
+                return code
+            return stand_in
+
+        def main(code=0, **env):
+            del ran[:]
+            for k in (s.PASSES, s.RELEASE_GATE, 'ZYPEROS_SHOTS_GATE'):
+                os.environ.pop(k, None)
+            os.environ.update(ZYPEROS_SHOTS_CACHE='0', **env)
+            s.check, sys.argv = run(code), ['i18n-shots'] + argv
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = s.main()
+            return rc, len(ran), out.getvalue()
+
+        passes = tmp / 'passes'
+        rc, n, said = main()
+        check((rc, n) == (0, 1) and not passes.exists(), 'i18n, passes: no folder named, drawn and none kept')
+        rc, n, said = main(1, **{s.PASSES: str(passes)})
+        check((rc, n) == (1, 1) and not list(passes.glob('*.json')), 'i18n, passes: a part that failed is not kept')
+        rc, n, said = main(**{s.PASSES: str(passes), 'ZYPEROS_SHOTS_GATE': 'train 9'})
+        kept = list(passes.glob('*.json'))
+        check((rc, n) == (0, 1) and [k.stem for k in kept] == [first] and 'none kept, so every picture is drawn' in said,
+              f'i18n, passes: a part that passed is kept under its key ({[k.name for k in kept]})')
+        rc, n, again = main(**{s.PASSES: str(passes)})
+        check((rc, n) == (0, 0) and 'shots: part 1/6: 158 of 1606 screens: 41418 shots, sum 90c6\n' in again and
+              f'shots: passed before: the same launcher and inputs, key {first}' in again and 'in train 9' in again,
+              f'i18n, passes: the same again is not drawn, and says the part\'s own line and where it passed ({again!r})')
+        stamp = kept[0].stat().st_mtime_ns
+        rc, n, said = main(**{s.PASSES: str(passes), s.RELEASE_GATE: '1'})
+        check((rc, n) == (0, 1) and "a release's gate draws every picture" in said and 'passed before' not in said,
+              'i18n, passes: a release\'s gate draws anyway')
+        check(kept[0].stat().st_mtime_ns == stamp and len(list(passes.glob('*'))) == 1, 'i18n, passes: and writes none')
+        (tree / 'res/strings/en.txt').write_text('a longer string\n')
+        rc, n, said = main(**{s.PASSES: str(passes)})
+        check((rc, n) == (0, 1) and len(list(passes.glob('*.json'))) == 2, 'i18n, passes: a string changed, drawn again')
+        (tree / 'res/strings/en.txt').write_text('a string\n')
+        whole = json.loads(kept[0].read_text())
+        for what, change in (('not green', {'green': False}), ('green said in a word', {'green': 'true'}),
+                             ('another key\'s', {'key': 'f' * 64}), ('with a word changed', {'words': whole['words'] + 'ok\n'}),
+                             ('with no words', {'words': '', 'sum': s.words_sum('')}), ('with no sum', {'sum': None})):
+            kept[0].write_text(json.dumps(dict(whole, **change)))
+            rc, n, said = main(**{s.PASSES: str(passes)})
+            check((rc, n) == (0, 1) and 'passed before' not in said, f'i18n, passes: a kept pass {what} does not count: drawn')
+        kept[0].write_text('{ not json')
+        rc, n, said = main(**{s.PASSES: str(passes)})
+        check((rc, n) == (0, 1) and 'not read' in said, 'i18n, passes: a kept pass that cannot be read does not count: drawn')
+        rc, n, said = main(**{s.PASSES: str(passes)})
+        check((rc, n) == (0, 0), 'i18n, passes: and the pass drawn then counts again')
+        sys.argv = ['i18n-shots'] + argv + ['--keep', str(tmp / 'frames')]
+        del ran[:]
+        with contextlib.redirect_stdout(io.StringIO()):
+            s.main()
+        check(len(ran) == 1, 'i18n, passes: a run that keeps its frames is drawn')
+    finally:
+        s.ROOT, s.check, sys.argv = root, check0, argv0
+        for n, was in signals.items():
+            signal.signal(n, was)
+        os.environ.clear()
+        os.environ.update(env0)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def i18n_english_first():
     """tools/i18n-shots.py's run with stand-ins for the launcher and the
     pool: a shot run is one whose result was asked for"""
@@ -1768,6 +1913,7 @@ def main():
     skips_said(cr)
     i18n_parts()
     i18n_english_first()
+    i18n_passes()
     declarations(cr)
     slots(cr)
     limits_and_preflight(cr)

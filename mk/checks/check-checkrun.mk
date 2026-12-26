@@ -5,7 +5,7 @@ CHECKS += check-checkrun
 #| the longest check of each other; `check-i18n-shots`' own parts hold every language on every
 #| handheld, each with English on its handhelds and the first with English on both, within one
 #| Brick run of each other, a failure's reason said under its line as it comes, English judged first
-#| in the language pictures and a run it fails stopped there, a merge train's two halves together every shot, one left out named; never more heavy checks at once than `CHECK_HEAVY_SLOTS`, in one run or
+#| in the language pictures and a run it fails stopped there, a merge train's two halves together every shot, one left out named, a gate's kept pass of the language pictures another key with each kind of input changed, none read that is not green and whole, and none in a release's gate; never more heavy checks at once than `CHECK_HEAVY_SLOTS`, in one run or
 #| with another process holding a slot, the light ones going on meanwhile, a slot taken again once
 #| its holder dies, the wait said on the check's line; a check that says `#@ slots: all`
 #| (`check-i18n-shots`) with every slot and no other heavy check beside it, the light ones beside it,

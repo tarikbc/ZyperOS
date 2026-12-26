@@ -66,6 +66,7 @@ import concurrent.futures
 import fcntl
 import hashlib
 import importlib.util
+import json
 import multiprocessing
 import os
 from pathlib import Path
@@ -3209,8 +3210,53 @@ def verdict_key(binary, argv):
         return None
     libs = subprocess.run(["pkg-config", "--modversion", "sdl2", "SDL2_image", "SDL2_ttf"],
                           text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
-    h.update(("\n".join([listing, libs, sys.platform, repr(argv)])).encode())
+    drawn_with = [os.environ.get(k, "") for k in ("SDL_VIDEODRIVER", "SDL_RENDER_DRIVER")]
+    h.update(("\n".join([listing, libs, sys.platform, os.uname().machine, repr(drawn_with), repr(argv)])).encode())
     return h.hexdigest()
+
+
+# A gate's own passes (ZYPEROS_SHOTS_PASSES names their folder): KEY.json, a
+# part that passed with all it printed. Apart from the kept passes of
+# cache_dir(), which a gate turns off: these are read only where a gate asks
+# for them, and never in a release's gate
+PASSES = "ZYPEROS_SHOTS_PASSES"
+RELEASE_GATE = "CHECK_RELEASE_GATE"
+
+
+def words_sum(words):
+    import hashlib
+    return hashlib.sha256(words.encode("utf-8")).hexdigest()
+
+
+def pass_read(folder, key):
+    """A pass of this key in a gate's folder: (its words, when it passed, the
+    gate it is from), or None with why not. It counts only whole: green, of
+    this key, with every word it printed, as its sum says"""
+    path = Path(folder) / (key + ".json")
+    if not path.is_file():
+        return None, "none kept"
+    try:
+        r = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return None, "not read: %s" % e
+    if not isinstance(r, dict) or r.get("key") != key or r.get("green") is not True:
+        return None, "not a green pass of this key"
+    words = r.get("words")
+    if not isinstance(words, str) or not words.strip() or r.get("sum") != words_sum(words):
+        return None, "its words are not the ones it passed with"
+    return (words, str(r.get("when", "")), str(r.get("gate", ""))), ""
+
+
+def pass_write(folder, key, words, argv):
+    """A part that passed, kept with all it printed, whole or not at all"""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (key + ".json")
+    tmp = path.with_suffix(".%d.tmp" % os.getpid())
+    tmp.write_text(json.dumps({"key": key, "green": True, "argv": argv, "words": words, "sum": words_sum(words),
+                               "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                               "gate": os.environ.get("ZYPEROS_SHOTS_GATE", "")}, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 class Tee:
@@ -3319,6 +3365,10 @@ def main():
     i18n-shots on a Mac), and the same launcher and inputs again print it
     and pass at once (make check run again after a change to a document,
     a check or the device's system). ZYPEROS_SHOTS_CACHE=0 shoots anyway.
+    A gate's own passes, in the folder ZYPEROS_SHOTS_PASSES names, go first
+    and whatever that says: a part that passed there with this key is printed
+    whole and passes; a release's gate (CHECK_RELEASE_GATE) reads and writes
+    none.
     Kept only for a run that shoots and writes nothing (no --keep,
     --coverage, --write-unshot or --parts)."""
     def stop(signum, frame):
@@ -3334,6 +3384,19 @@ def main():
             binary = Path(argv[i + 1]).resolve()
         elif a.startswith("--binary="):
             binary = Path(a.split("=", 1)[1]).resolve()
+    passes = gate_key = None
+    if os.environ.get(PASSES) and os.environ.get(RELEASE_GATE):
+        print("shots: a release's gate draws every picture: %s is not read or written" % PASSES)
+    elif os.environ.get(PASSES) and not writes and binary.is_file():
+        passes, gate_key = Path(os.environ[PASSES]).expanduser(), verdict_key(binary, argv)
+        if gate_key:
+            got, why = pass_read(passes, gate_key)
+            if got:
+                sys.stdout.write(got[0])
+                print("shots: passed before: the same launcher and inputs, key %s, on %s%s; drawn again without %s"
+                      % (gate_key, got[1], " in " + got[2] if got[2] else "", PASSES))
+                return 0
+            print("shots: key %s: %s, so every picture is drawn" % (gate_key, why))
     if not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
         key = verdict_key(binary, argv)
         if key:
@@ -3356,6 +3419,8 @@ def main():
         sys.stdout = tee.out
         for d in SCRATCH:
             shutil.rmtree(d, ignore_errors=True)
+    if code == 0 and passes is not None and gate_key and not STOP.is_set():
+        pass_write(passes, gate_key, "".join(tee.kept), argv)
     if code == 0 and kept is not None:
         kept.parent.mkdir(parents=True, exist_ok=True)
         tmp = kept.with_suffix(".%d.tmp" % os.getpid())
