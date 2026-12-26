@@ -369,6 +369,16 @@ class Handler(BaseHTTPRequestHandler):
                         note("STIGNORE none")
             saved()
             return self.answer(200)
+        if p == "/rest/db/ignores" and method == "POST":
+            # As Syncthing does: the lines are the folder's .stignore
+            fid = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("folder", [""])[0]
+            if fid in folders:
+                try:
+                    with open(os.path.join(folders[fid]["path"], ".stignore"), "w") as ign:
+                        ign.write("".join(line + "\n" for line in json.loads(body)["ignore"]))
+                except OSError:
+                    pass
+            return self.answer(200)
         if p.startswith("/rest/config/folders/"):
             fid = urllib.parse.unquote(p.rsplit("/", 1)[1])
             if method == "PUT":
@@ -429,13 +439,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.answer(200, {"global": {"name": f, "modified": c[k + "_time"], "deleted": False},
                                              "local": {}, "availability": []})
             return self.answer(404)
-        if p == "/rest/db/ignores" and method == "POST":
-            f = folders.get((q.get("folder") or [""])[0])
-            if not f:
-                return self.answer(404)
-            with open(os.path.join(f["path"], ".stignore"), "w") as ign:
-                ign.write("\n".join(json.loads(body)["ignore"]) + "\n")
-            return self.answer(200, json.loads(body))
         if p == "/rest/db/completion":
             fid, did = (q.get("folder") or [""])[0], (q.get("device") or [""])[0]
             return self.answer(200, {"completion": 100, "needItems": 0, "needDeletes": 0,

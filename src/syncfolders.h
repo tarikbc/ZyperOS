@@ -62,6 +62,13 @@
 /* What Sync writes beside a file before it renames it in (src/syncfile.h):
  * never sent */
 #define SYNCFOLDERS_IGNORE_TMP "*.zyperos-new"
+/* A leftover kept because it may be its file's own data (src/leftover.h):
+ * the card's own, never sent */
+#define SYNCFOLDERS_IGNORE_KEPT ".*.zyperos-kept*"
+/* A file, or a folder being unpacked, the Files app has not finished: it has
+ * its name once it is whole, and one without it is the card's own */
+#define SYNCFOLDERS_FILES_PART ".files-part-"
+#define SYNCFOLDERS_IGNORE_PART SYNCFOLDERS_FILES_PART "*"
 
 typedef struct {
 	char id[SYNCFOLDERS_ID];        /* "zyperos-saves-game-boy-advance" */
@@ -110,9 +117,10 @@ bool syncfolders_json(const sync_folder *f, const char *self, const char *const 
  * folder, whose lines Sync writes itself (src/syncbios.h) */
 bool syncfolders_ignores_json(const sync_folder *f, const char *have, char *out, size_t n);
 
-/* Whether `have` holds every ignore line the folder needs: a folder shared
- * by an older version lacks the ones added since. True for the BIOS folder */
-bool syncfolders_ignores_right(const sync_folder *f, const char *have);
+/* Whether the folder's .stignore, `text` (NULL: none), has every one of those
+ * lines: one shared by an earlier version may lack a newer one. True for the
+ * BIOS folder. */
+bool syncfolders_ignored(const sync_folder *f, const char *text);
 
 /* A JSON string's inside for `s`, quotes not included */
 bool syncfolders_json_str(const char *s, char *out, size_t n);

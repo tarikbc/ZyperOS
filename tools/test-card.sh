@@ -4,7 +4,8 @@
 # as a GitHub pre-release of its own (docs/releases/README.md, "Test cards").
 #
 #   tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV]
-#                      [--version VERSION] IMAGE DEVICE NOTES
+#                      [--version VERSION] [--on-release TAG]
+#                      IMAGE DEVICE NOTES
 #
 #   IMAGE    the card image, ZyperOS-v<version>-<device>.img.xz. It is
 #            checked with xz -t, and against IMAGE.sha256 or a SHA256SUMS
@@ -21,6 +22,11 @@
 #                   HEAD, which then has to have no changes not committed)
 #   --version V     the card's version, when the image's name doesn't say it
 #                   (the image goes up as ZyperOS-v<V>-<device>.img.xz)
+#   --on-release TAG  the image is that release's (v1.1.2) with only the
+#                   change's files replaced, not a build of the commit: the
+#                   notes then end with that release and the change's last
+#                   commit, never "Built from" a commit whose other work is
+#                   not on the card. TAG has to be a published release
 #   --dry-run       check everything, change nothing, and print what it would
 #                   do
 #
@@ -54,17 +60,18 @@ set -eu
 REPO=tarikbc/ZyperOS
 die() { echo "test-card: $*" >&2; exit 1; }
 usage() {
-	echo "usage: tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version VERSION] IMAGE DEVICE NOTES" >&2
+	echo "usage: tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version VERSION] [--on-release TAG] IMAGE DEVICE NOTES" >&2
 	exit 2
 }
 
-DRY=0 DIR=. REV='' VERSION=''
+DRY=0 DIR=. REV='' VERSION='' BASE=''
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dry-run) DRY=1 ;;
 	--worktree) [ $# -ge 2 ] || usage; DIR=$2; shift ;;
 	--commit) [ $# -ge 2 ] || usage; REV=$2; shift ;;
 	--version) [ $# -ge 2 ] || usage; VERSION=$2; shift ;;
+	--on-release) [ $# -ge 2 ] || usage; BASE=$2; shift ;;
 	-h | --help) sed -n '3,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 	-*) usage ;;
 	*) break ;;
@@ -119,6 +126,8 @@ BRANCH=test/$VERSION
 ASSET=ZyperOS-v$VERSION-$DEVICE.img.xz
 git check-ref-format "refs/tags/$TAG" || die "$TAG is not a tag git takes"
 git check-ref-format "refs/heads/$BRANCH" || die "$BRANCH is not a branch git takes"
+[ -z "$BASE" ] || echo "$BASE" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
+	die "$BASE is not a release's tag (v<x.y.z>, like v1.1.2): --on-release names the release whose image the card was made from"
 
 # The notes: what changed, as a list; what to test; how to write it
 section() { awk -v h="## $1" '$0 == h { on = 1; next } /^## / { on = 0 } on' "$NOTES"; }
@@ -183,6 +192,10 @@ set +f
 [ $DRY = 1 ] || gh auth status >/dev/null 2>&1 || die "gh isn't signed in"
 ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || die "$TAG is already tagged on GitHub"
 ! gh release view "$TAG" --repo $REPO >/dev/null 2>&1 || die "$REPO already has a $TAG release (a draft counts)"
+# The release the image was made from: published, neither a draft nor a
+# pre-release
+[ -z "$BASE" ] || [ "$(gh release view "$BASE" --repo $REPO --json isPrerelease,isDraft --jq '"\(.isPrerelease) \(.isDraft)"' 2>/dev/null)" = "false false" ] ||
+	die "$REPO has no published release $BASE"
 PUSH=1
 TIP=$(git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{ print $1 }')
 if [ -n "$TIP" ]; then
@@ -208,12 +221,17 @@ printf '%s  %s\n' "$SUM" "$ASSET" > "$STAGE/SHA256SUMS"
 	echo
 	echo "---"
 	echo
-	echo "Built from $SHA on [$BRANCH](https://github.com/$REPO/tree/$BRANCH). SHA-256 of \`$ASSET\`: \`$SUM\`"
+	if [ -n "$BASE" ]; then
+		echo "Made from the released ${BASE#v} image, with only this change's files replaced. The change ends at $SHA on [$BRANCH](https://github.com/$REPO/tree/$BRANCH); other work on that branch is not on this card. SHA-256 of \`$ASSET\`: \`$SUM\`"
+	else
+		echo "Built from $SHA on [$BRANCH](https://github.com/$REPO/tree/$BRANCH). SHA-256 of \`$ASSET\`: \`$SUM\`"
+	fi
 } > "$STAGE/NOTES.md"
 
 echo
 echo "$TITLE"
 echo "  $TAG at $SHORT ($SHA), on $BRANCH"
+[ -z "$BASE" ] || echo "  made from the released ${BASE#v} image, with only the change's files replaced"
 echo "  $ASSET ($SIZE bytes) and SHA256SUMS"
 echo
 [ $DRY = 0 ] || echo "Dry run: nothing changes. It would run:"

@@ -346,12 +346,18 @@ wifi_adapter_on() {
 }
 
 # Running already? By the pid file and /proc, rather than pidof's walk of
-# every process. A pid reused after a crash is caught by the name.
+# every process. A pid reused after a crash is caught by the name. One that
+# start_resident has just forked counts too: until its exec has read the file
+# from the card it is a copy of this script, a child under this script's name.
+# The launcher asks the same (src/diatompid.h).
 diatom_running() {
-	local pid comm
+	local pid comm self state parent rest
 	[ -f /tmp/diatom.pid ] && read pid < /tmp/diatom.pid || return 1
 	[ -r "/proc/$pid/comm" ] && read comm < "/proc/$pid/comm" || return 1
-	[ "$comm" = diatom ]
+	[ "$comm" = diatom ] && return 0
+	read self < "/proc/$$/comm" && [ "$comm" = "$self" ] || return 1
+	read rest self state parent rest < "/proc/$pid/stat" || return 1
+	[ "$parent" = $$ ] && [ "$state" != Z ]
 }
 
 start_resident() {
@@ -1107,9 +1113,7 @@ while : ; do
 	fi
 	sleep 1
 	# Bring the emulator back if it died, before the launcher restarts. Here
-	# and not at the top of the loop: the first pass would ask the instant
-	# after the start above, while the new process is still a copy of this
-	# shell, and start a second Diatom. Measured 2026-10-01, two of them.
+	# and not at the top of the loop: the first pass has the start above.
 	start_resident
 done
 if [ $FAILS -ge 5 ]; then start_failed; else rm -f "$START_FAILED"; fi

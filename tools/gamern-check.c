@@ -68,6 +68,20 @@ static bool there(const char *rel)
 	return access(p, F_OK) == 0;
 }
 
+static bool reads(const char *rel, const char *text)
+{
+	char p[1200], got[64];
+	FILE *f;
+	size_t n;
+
+	snprintf(p, sizeof p, "%s/%s", root, rel);
+	if (!(f = fopen(p, "rb"))) return false;
+	n = fread(got, 1, sizeof got - 1, f);
+	got[n] = '\0';
+	fclose(f);
+	return !strcmp(got, text);
+}
+
 /* The name a directory lists for `rel`'s last part, exactly (a card that
  * ignores case finds either spelling) */
 static bool listed(const char *dir, const char *name)
@@ -102,13 +116,16 @@ static const shelf *ALL[] = { &GB, &GBC, &PS1, &ARC, &SCUMM, &NDS, &PRT, &PSP };
 /* Rename game `file` of `s` to `to`, against every other game on the card's
  * shelves as lib_scan_listing lists them; `p` holds the plan after */
 static gr_plan P;
+/* The rename stops where the file whose path ends so was to be moved, NULL for
+ * nowhere: the plan's steps before it are done, and no other */
+static const char *g_stop;
 
 static bool rename_game(const shelf *s, const char *file, const char *to, gr_why *why, gr_done *done)
 {
 	static game_list lists[NSHELVES];
 	static gd_other others[512];
 	int no = 0, i, k;
-	gd_card card = { roms, saves, states, cheats, false };
+	gd_card card = { roms, saves, states, cheats, false, true };
 	const game_entry *me = NULL;
 
 	for (i = 0; i < NSHELVES; i++) {
@@ -131,6 +148,11 @@ static bool rename_game(const shelf *s, const char *file, const char *to, gr_why
 		snprintf(old_name, sizeof old_name, "%s", me->name);
 		if (!gr_plan_make(&card, &g, others, no, to, &P)) { *why = P.why; return false; }
 		*why = GR_OK;
+		for (i = 0; g_stop && i < P.n; i++) {
+			size_t l = strlen(P.from[i]), c = strlen(g_stop);
+
+			if (l >= c && !strcmp(P.from[i] + l - c, g_stop)) P.n = i;
+		}
 		gr_plan_run(&P, done);
 		gr_follow(s->folder, s->tag, old_file, old_name, P.new_file, P.new_name);
 	}
@@ -281,6 +303,111 @@ int main(void)
 	CHECK(!db_has(db_lib(), "sess.100.100.GB\tTetris (World).gb"));
 	CHECK(db_has(db_lib(), "sess.300.300.GBC\tTetris (World).gbc"));       /* the other's */
 
+	printf("its saves in the console's folder, its clock and the installer's backups:\n");
+	put("Roms/Game Boy/Pokemon Gold.gb", "rom");
+	put("Saves/Game Boy/Pokemon Gold.srm", "save");
+	put("Saves/Game Boy/Pokemon Gold.rtc", "clock");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak", "older");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak3", "oldest");                    /* .bak2 restored */
+	put("Saves/Pokemon Gold.rtc", "flat clock");
+	put("Saves/Pokemon Gold.srm.bak", "flat older");
+	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state.bak", "state older");
+	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp.bak", "picture older");
+	/* not its backups: another game's, and names that only start like one */
+	put("Saves/Game Boy/Pokemon Gold (Rev 1).srm.bak", "the other's");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak1", "not a backup");
+	put("Saves/Game Boy/Pokemon Gold.srm.bakup", "not a backup");
+	put("Saves/Game Boy/Pokemon Gold.srm.bak02", "not a backup");
+	CHECK(rename_game(&GB, "Pokemon Gold.gb", "Pokemon Gold Test", &why, &done) && why == GR_OK);
+	CHECK(!done.failed && !done.copied);
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm") && !there("Saves/Game Boy/Pokemon Gold.srm"));
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.rtc") && !there("Saves/Game Boy/Pokemon Gold.rtc"));
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm.bak") && there("Saves/Game Boy/Pokemon Gold Test.srm.bak3"));
+	CHECK(!there("Saves/Game Boy/Pokemon Gold.srm.bak") && !there("Saves/Game Boy/Pokemon Gold.srm.bak3"));
+	CHECK(there("Saves/Pokemon Gold Test.rtc") && !there("Saves/Pokemon Gold.rtc"));
+	CHECK(there("Saves/Pokemon Gold Test.srm.bak") && !there("Saves/Pokemon Gold.srm.bak"));
+	CHECK(there("shared/.zyperos/Game Boy/Pokemon Gold Test.gb.1.state.bak") &&
+	      there("shared/.zyperos/Game Boy/Pokemon Gold Test.gb.1.bmp.bak"));
+	CHECK(there("Saves/Game Boy/Pokemon Gold (Rev 1).srm.bak") && there("Saves/Game Boy/Pokemon Gold.srm.bak1") &&
+	      there("Saves/Game Boy/Pokemon Gold.srm.bakup") && there("Saves/Game Boy/Pokemon Gold.srm.bak02"));
+	/* a backup under the new name already there: refused, nothing moved */
+	put("Saves/Game Boy/Lone Test.srm.bak", "someone else's");
+	CHECK(!rename_game(&GB, "Pokemon Gold Test.gb", "Lone Test", &why, &done) && why == GR_TAKEN);
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm.bak") && there("Roms/Game Boy/Pokemon Gold Test.gb"));
+
+	/* A game played before Sync was on has two saves: the old one at the top of
+	 * Saves/, and the one played since in the console's folder, which is read
+	 * first. Both take the new name, or the game starts from the old one */
+	printf("a save from before Sync, and the one played since:\n");
+	put("Roms/Game Boy/Kirby (USA).gb", "rom");
+	put("Saves/Kirby (USA).srm", "before Sync");
+	put("Saves/Game Boy/Kirby (USA).srm", "played since");
+	put("Saves/Game Boy/Kirby (USA).srm.unread", "old");
+	put("Saves/Game Boy/Kirby (USA).srm.tmp", "no name yet");
+	put("Saves/Game Boy/.Kirby (USA).srm.unread-newer", "newer");
+	put("Saves/Game Boy/.Kirby (USA).srm.zyperos-kept", "half");
+	CHECK(rename_game(&GB, "Kirby (USA).gb", "Kirby", &why, &done) && !done.failed && !done.copied);
+	CHECK(reads("Saves/Game Boy/Kirby.srm", "played since") && reads("Saves/Kirby.srm", "before Sync"));
+	CHECK(!there("Saves/Game Boy/Kirby (USA).srm") && !there("Saves/Kirby (USA).srm"));
+	CHECK(there("Saves/Game Boy/Kirby.srm.unread") && there("Saves/Game Boy/Kirby.srm.tmp") &&
+	      there("Saves/Game Boy/.Kirby.srm.unread-newer") && there("Saves/Game Boy/.Kirby.srm.zyperos-kept"));
+	CHECK(!there("Saves/Game Boy/Kirby (USA).srm.unread") && !there("Saves/Game Boy/Kirby (USA).srm.tmp") &&
+	      !there("Saves/Game Boy/.Kirby (USA).srm.unread-newer") &&
+	      !there("Saves/Game Boy/.Kirby (USA).srm.zyperos-kept"));
+	/* Stopped before either save: the new name has none, and never the old one
+	 * alone. Between the two: it has the one played since */
+	g_stop = "Saves/Game Boy/Kirby.srm";
+	CHECK(rename_game(&GB, "Kirby.gb", "Kirby A", &why, &done));
+	CHECK(!there("Saves/Kirby A.srm") && !there("Saves/Game Boy/Kirby A.srm"));
+	CHECK(reads("Saves/Game Boy/Kirby.srm", "played since") && reads("Saves/Kirby.srm", "before Sync"));
+	put("Roms/Game Boy/Kirby.gb", "rom");
+	g_stop = "Saves/Kirby.srm";
+	CHECK(rename_game(&GB, "Kirby.gb", "Kirby B", &why, &done));
+	CHECK(reads("Saves/Game Boy/Kirby B.srm", "played since") && !there("Saves/Kirby B.srm"));
+	CHECK(reads("Saves/Kirby.srm", "before Sync"));
+	g_stop = NULL;
+	/* The card refuses the console's folder: the one at the top stays too, or
+	 * the new name would start from it. The same when the console's is one with
+	 * no name yet. Said as files that stayed */
+	if (geteuid()) {
+		static const char *const HAS[] = { "Saves/Game Boy/Metroid.srm", "Saves/Game Boy/Metroid.srm.tmp" };
+		char dir[1200], at[1200];
+
+		snprintf(dir, sizeof dir, "%s/Game Boy", saves);
+		for (int k = 0; k < 2; k++) {
+			put("Roms/Game Boy/Metroid.gb", "rom");
+			put(HAS[k], "played since");
+			put("Saves/Metroid.srm", "before Sync");
+			put("Saves/Metroid.rtc", "its clock");
+			put("Saves/Metroid.srm.unread", "old");
+			chmod(dir, 0555);
+			CHECK(rename_game(&GB, "Metroid.gb", k ? "Metroid B" : "Metroid A", &why, &done) && done.failed == 4);
+			chmod(dir, 0755);
+			CHECK(reads(HAS[k], "played since") && reads("Saves/Metroid.srm", "before Sync"));
+			CHECK(there("Saves/Metroid.rtc") && there("Saves/Metroid.srm.unread"));
+			CHECK(!there("Saves/Metroid A.srm") && !there("Saves/Metroid B.srm") &&
+			      !there("Saves/Metroid A.rtc") && !there("Saves/Metroid B.rtc"));
+			snprintf(at, sizeof at, "%s/%s", root, HAS[k]);
+			unlink(at);
+		}
+	}
+	/* A save in the console's folder under the new name is another game's, or
+	 * one a deleted game left there: refused, both as they were */
+	put("Saves/Game Boy/Kirby C.srm", "another's");
+	CHECK(!rename_game(&GB, "Kirby B.gb", "Kirby C", &why, &done) && why == GR_TAKEN);
+	CHECK(reads("Saves/Game Boy/Kirby C.srm", "another's") && reads("Saves/Game Boy/Kirby B.srm", "played since"));
+	/* A game of the same stem on another shelf has its own in its folder: this
+	 * one's moves, the one at the top is both's and is copied */
+	put("Roms/Game Boy/Zelda.gb", "rom");
+	put("Roms/Game Boy Color/Zelda.gbc", "rom");
+	put("Saves/Zelda.srm", "both's");
+	put("Saves/Game Boy/Zelda.srm", "this one's");
+	put("Saves/Game Boy Color/Zelda.srm", "the other's");
+	CHECK(rename_game(&GB, "Zelda.gb", "Link", &why, &done) && !done.failed && done.copied == 1);
+	CHECK(reads("Saves/Game Boy/Link.srm", "this one's") && !there("Saves/Game Boy/Zelda.srm"));
+	CHECK(reads("Saves/Link.srm", "both's") && reads("Saves/Zelda.srm", "both's"));
+	CHECK(reads("Saves/Game Boy Color/Zelda.srm", "the other's") && !there("Saves/Game Boy Color/Link.srm"));
+
 	printf("refused, nothing moved:\n");
 	CHECK(!rename_game(&GB, "Tetris DX Test.gb", "a/b", &why, &done) && why == GR_BAD_NAME);
 	CHECK(!rename_game(&GB, "Tetris DX Test.gb", "Tetris DX Test", &why, &done) && why == GR_SAME);
@@ -400,6 +527,16 @@ int main(void)
 	put("Roms/PlayStation/Crash (USA).bin", "bin");
 	put("Roms/PlayStation/Crash (USA).sbi", "sbi");
 	put("Saves/Crash (USA).srm", "card");
+	/* files Diatom moved aside */
+	put("Saves/Crash (USA).srm.unread", "old");
+	put("Saves/Crash (USA).srm.unread2", "older");
+	put("Saves/Crash (USA).srm.tmp", "no name yet");
+	put("Saves/.Crash (USA).srm.unread-newer", "newer");
+	/* and kept as maybe its own data: named by it, so they go along, past one
+	 * that a game of the new name left */
+	put("Saves/.Crash (USA).srm.zyperos-kept", "half");
+	put("Saves/.Crash (USA).srm.zyperos-kept2", "half 2");
+	put("Saves/.Crash Bandicoot.srm.zyperos-kept", "another game's");
 	put("Roms/PlayStation/Final Fantasy VII/Final Fantasy VII.m3u", "FF7 (Disc 1).chd");
 	put("Roms/PlayStation/Final Fantasy VII/FF7 (Disc 1).chd", "chd");
 	put("shared/.zyperos/PlayStation/Final Fantasy VII.m3u.auto.state", "st");
@@ -408,6 +545,13 @@ int main(void)
 	CHECK(there("Roms/PlayStation/Crash Bandicoot.cue") && there("Roms/PlayStation/Crash Bandicoot.sbi"));
 	CHECK(there("Roms/PlayStation/Crash (USA).bin") && !there("Roms/PlayStation/Crash Bandicoot.bin"));
 	CHECK(there("Saves/Crash Bandicoot.srm") && !there("Saves/Crash (USA).srm"));
+	CHECK(there("Saves/Crash Bandicoot.srm.unread") && there("Saves/Crash Bandicoot.srm.unread2") &&
+	      there("Saves/.Crash Bandicoot.srm.unread-newer") && !there("Saves/.Crash (USA).srm.unread-newer") &&
+	      there("Saves/Crash Bandicoot.srm.tmp") && !there("Saves/Crash (USA).srm.tmp") &&
+	      !there("Saves/Crash (USA).srm.unread") && !there("Saves/Crash (USA).srm.unread2"));
+	CHECK(there("Saves/.Crash Bandicoot.srm.zyperos-kept") && there("Saves/.Crash Bandicoot.srm.zyperos-kept2") &&
+	      there("Saves/.Crash Bandicoot.srm.zyperos-kept3") && !there("Saves/.Crash (USA).srm.zyperos-kept") &&
+	      !there("Saves/.Crash (USA).srm.zyperos-kept2"));
 	CHECK(rename_game(&PS1, "Final Fantasy VII/Final Fantasy VII.m3u", "FF VII", &why, &done) && !done.failed);
 	CHECK(!strcmp(P.new_file, "FF VII/Final Fantasy VII.m3u"));
 	CHECK(there("Roms/PlayStation/FF VII/FF7 (Disc 1).chd") && !there("Roms/PlayStation/Final Fantasy VII"));
