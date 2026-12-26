@@ -40,6 +40,7 @@ card_folder
 cf_reset
 cf_stage
 cfg_load_systems
+cfg_two_sticks_set before cfg_load_systems, which takes a map2| line by it
 channels_load
 charge_boot_gate
 charge_dark_began
