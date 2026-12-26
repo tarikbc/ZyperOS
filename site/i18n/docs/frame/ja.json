@@ -91,5 +91,6 @@
  "Release and checks": "リリースとチェック",
  "With no handheld": "携帯ゲーム機がない場合",
  "ZyperOS Simulator": "ZyperOS Simulator",
- "ZyperOS in QEMU": "QEMU で動かす ZyperOS"
+ "ZyperOS in QEMU": "QEMU で動かす ZyperOS",
+ "Build for ZyperOS": "ZyperOS 向けに開発する"
 }

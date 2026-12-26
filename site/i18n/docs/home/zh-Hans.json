@@ -1,6 +1,5 @@
 {
  "The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.": "ZyperOS 开发者文档：系统工作原理、参与贡献、移植和参考资料。",
- "Build for ZyperOS": "为 ZyperOS 开发",
  "Change the system itself, bring ZyperOS to a new handheld, or find out how it works. Each page here answers one question, and a check holds every file, every command and every link that a page names.": "改进系统本身，把 ZyperOS 带到新的掌机上，或者了解它的工作原理。这里每一页回答一个问题，页面提到的每个文件、每条命令和每个链接都有检查把关。",
  "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Run it on your computer</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">在你的电脑上运行</a> <a class=\"btn alt\" href=\"/docs/system/start/\">了解工作原理</a>",
  "On a Mac or Linux. You need no handheld.": "在 Mac 或 Linux 上即可，不需要掌机。",
