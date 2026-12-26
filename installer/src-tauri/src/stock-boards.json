@@ -353,8 +353,7 @@
   },
   {
    "boards": [
-    "ssp2",
-    "ss2548"
+    "ssp2"
    ],
    "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
    "volume": "gpio3 PC6 low, gpio3 PC5 low",
@@ -365,7 +364,7 @@
    "sound": null,
    "mode": "40000 640,120,120,120 480,17,5,13",
    "native": true,
-   "jack": null
+   "jack": "gpio2 PC6 low"
   },
   {
    "boards": [
@@ -384,6 +383,7 @@
   },
   {
    "boards": [
+    "ss2548",
     "ssv06"
    ],
    "init": "9c18f362d851a4665e9701cdab0596b66535a7185039a77a8c3b1ef51371cb04",
