@@ -123,8 +123,9 @@ void stats_recover(void)
 
 	/* Collected before anything is written. Rewriting rows while enumerating
 	 * the same prefix is asking a question and changing the answer at once -
-	 * the same care fav_save needs for its deletions. */
-	db_each_prefix(db_lib(), "sess.", collect_open, &open);
+	 * the same care fav_save needs for its deletions. The open ones come from
+	 * an index of their own (db.h): a start does not read the history here. */
+	db_each_open_session(db_lib(), collect_open, &open);
 	while ((r = open)) {
 		open = r->next;
 		/* The seconds stay as they were: the last checkpoint is the most that

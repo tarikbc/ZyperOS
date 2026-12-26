@@ -76,7 +76,7 @@ int mp4keys_tag_migrate(db *d)
 	do {
 		f.n = 0;
 		gone = 0;
-		db_each_glob(d, "*." MP4_TAG_OLD "*", note_tag, &f);
+		db_each_second(d, MP4_TAG_OLD, note_tag, &f);
 		for (i = 0; i < f.n; i++) {
 			const char *t = strchr(f.key[i], '.') + 1;
 

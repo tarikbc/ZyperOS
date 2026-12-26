@@ -15,6 +15,7 @@
 #include "../src/db.h"
 #include "../src/stats.h"
 
+#include <sqlite3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -138,6 +139,125 @@ static void a_power_cut_is_recovered_at_the_checkpoint(void)
 
 	stats_recover();
 	ck(!strcmp(only_value(), "65\tlost"), "and running recovery twice is a no-op");
+}
+
+/* What stats_recover did when it read every session, written out here: the
+ * rows it must leave, for whatever the history holds */
+typedef struct { char *text; size_t n, max; } dump;
+
+static void dump_add(dump *o, const char *k, const char *v)
+{
+	size_t need = strlen(k) + strlen(v) + 3;
+
+	if (o->n + need > o->max && !(o->text = realloc(o->text, o->max = (o->max + need) * 2))) exit(2);
+	o->n += (size_t)snprintf(o->text + o->n, o->max - o->n, "%s=%s\n", k, v);
+}
+
+static bool as_it_is(const char *k, const char *v, void *ctx)
+{
+	dump_add(ctx, k, v);
+	return true;
+}
+
+static bool as_recovered(const char *k, const char *v, void *ctx)
+{
+	const char *tab = strchr(v, '\t');
+	char lost[96];
+
+	if (!tab || strcmp(tab + 1, "open")) return as_it_is(k, v, ctx);
+	snprintf(lost, sizeof lost, "%.*s\tlost", (int)(tab - v), v);
+	dump_add(ctx, k, lost);
+	return true;
+}
+
+/* stats_recover against that, row for row; the pages it looked at */
+static long recovered_as_before(const char *what)
+{
+	dump want = { NULL, 0, 0 }, got = { NULL, 0, 0 };
+	long looks;
+
+	db_each_prefix(db_lib(), "sess.", as_recovered, &want);
+	looks = db_looks(db_lib());
+	stats_recover();
+	looks = db_looks(db_lib()) - looks;
+	db_each_prefix(db_lib(), "sess.", as_it_is, &got);
+	ck(want.n == got.n && (!want.n || !strcmp(want.text, got.text)), what);
+	free(want.text);
+	free(got.text);
+	return looks;
+}
+
+static void a_long_history_is_not_read_for_it(void)
+{
+	/* What is open, and what only looks like it */
+	static const char *const odd[][2] = {
+		{ "sess.12.5.SNES\tBefore the clock was set.zip", "65\topen" },
+		{ "sess.1700000900.7.PRT\tStardew Valley.sh",      "0\topen" },
+		{ "sess.1700000901.7.GB\topen",                    "9\tquit" },
+		{ "sess.1700000902.7.GB\tNo tab.gb",               "open" },
+		{ "sess.1700000903.7.GB\tTwo tabs.gb",             "9\tx\topen" },
+		{ "sess.1700000904.7.GB\tReopen.gb",               "9\treopen" },
+		{ "sess.1700000905.7.GB\tUpper.gb",                "9\tOPEN" },
+		{ "sess.1700000906.7.GB\tAfter.gb",                "9\topen " },
+		{ "sess.1700000907.7.GB\tEmpty.gb",                "" },
+		{ "sess.1700000908.7.GB\tNo seconds.gb",           "\topen" },
+		{ "sess.1700000909.7.GBA\tCaf\xe9 \xff.gba",       "31\topen" },
+	};
+	char k[128], v[32], was[64];
+	long looks;
+	int i;
+
+	printf("the start after a cut, with a long history:\n");
+	scrub();
+	db_begin(db_lib());
+	for (i = 0; i < 4000; i++) {
+		snprintf(k, sizeof k, "sess.%d.%d.SFC\tA game with a name of its own, %d (USA).zip", 1700001000 + i, i * 7, i % 300);
+		snprintf(v, sizeof v, "%d\t%s", i, i % 9 ? "quit" : "lost");
+		db_set_str(db_lib(), k, v);
+	}
+	for (i = 0; i < (int)(sizeof odd / sizeof odd[0]); i++) db_set_str(db_lib(), odd[i][0], odd[i][1]);
+	db_set_str(db_lib(), "sessions", "5\topen");       /* the prefix's neighbors */
+	db_set_str(db_lib(), "sess", "5\topen");
+	db_set_str(db_lib(), "sess/x", "5\topen");
+	db_commit(db_lib());
+	db_shutdown();
+	db_init(DEV, LIB, NULL);
+	looks = recovered_as_before("the same rows as when every session was read");
+	db_get_str(db_lib(), odd[0][0], was, sizeof was, "");
+	ck(!strcmp(was, "65\tlost"), "one from before the clock was set is closed too");
+	db_get_str(db_lib(), "sess/x", was, sizeof was, "");
+	ck(!strcmp(was, "5\topen"), "a key that is no session left alone");
+	/* The table alone is some 100 pages; four rows written are a few each */
+	ck(looks > 0 && looks < 80, "it did not read the history for them");
+	if (looks >= 80) printf("       %ld pages\n", looks);
+
+	looks = recovered_as_before("a start with none open changes nothing");
+	ck(looks > 0 && looks < 8, "and looks at a handful of pages");
+	if (looks >= 8) printf("       %ld pages\n", looks);
+
+	stats_begin("GBA", "Sigma Star Saga.zip", 0);
+	stats_tick(STATS_MARK_MS);
+	recovered_as_before("a session cut after it is found as well");
+
+	scrub();
+	recovered_as_before("a new card: nothing, and nothing made");
+	ck(rows() == 0, "no row");
+}
+
+/* A card whose database could not take the index: read as before */
+static void no_index_reads_them_all(void)
+{
+	sqlite3 *h = NULL;
+
+	printf("a card without the index:\n");
+	scrub();
+	stats_begin("SNES", "Super Metroid.zip", 0);
+	stats_tick(STATS_MARK_MS);
+	ck(sqlite3_open(LIB, &h) == SQLITE_OK &&
+	   sqlite3_exec(h, "DROP INDEX sess_open;", NULL, NULL, NULL) == SQLITE_OK, "the index was there, and is gone");
+	sqlite3_close(h);
+	stats_recover();
+	ck(!strcmp(only_value(), "5\tlost"), "the open session is found all the same");
 }
 
 static void the_clock_wrapping_is_not_a_49_day_session(void)
@@ -532,6 +652,8 @@ int main(void)
 	a_short_session_leaves_no_marker();
 	a_long_session_marks_and_checkpoints();
 	a_power_cut_is_recovered_at_the_checkpoint();
+	a_long_history_is_not_read_for_it();
+	no_index_reads_them_all();
 	the_clock_wrapping_is_not_a_49_day_session();
 	two_systems_can_hold_the_same_filename();
 	summarize_folds_and_ranks();

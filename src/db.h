@@ -67,6 +67,10 @@ bool db_del(db *d, const char *key);
  * opened (sqlite3_total_changes): check-hover-sweep's proof that a list's
  * cursor wrote nothing. 0 for none. */
 long db_changes(db *d);
+/* Every page this connection has looked at since it opened, in memory or on
+ * the card: check-stats' and check-mp4keys' proof that a start's question
+ * does not go through the whole table. 0 for none. */
+long db_looks(db *d);
 
 /* Every key under a prefix, in key order, until the callback returns false.
  *
@@ -80,10 +84,15 @@ long db_changes(db *d);
  * another row, so there is nothing to preserve. */
 typedef bool (*db_each_fn)(const char *key, const char *value, void *ctx);
 void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx);
-/* Every key matching SQLite's GLOB `glob` (case kept; *, ? and [...] its
- * wildcards), in key order, as db_each_prefix: for a walk no prefix names,
- * a setting keyed by a shelf's tag whatever came before it */
-void db_each_glob(db *d, const char *glob, db_each_fn fn, void *ctx);
+/* Every key whose second part begins with `second`, whatever the first is
+ * (a setting keyed by a shelf's tag: sort.MUSE, fav.MUSE<tab><file>), in key
+ * order, as db_each_prefix. The second part begins after the key's first
+ * dot. It steps from one first part to the next, a dozen on a card, and
+ * reads none of the rows between: a start asks this of both databases. */
+void db_each_second(db *d, const char *second, db_each_fn fn, void *ctx);
+/* Every play session whose value ends in a tab and "open" (stats.h), in key
+ * order, as db_each_prefix: from an index of those alone. */
+void db_each_open_session(db *d, db_each_fn fn, void *ctx);
 
 /* --- what a scrape knows about one game -----------------------------------
  * A TABLE, not more settings rows. The settings namespace above is key/value

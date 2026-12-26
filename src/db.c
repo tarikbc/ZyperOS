@@ -158,6 +158,17 @@ static const char GAMES_SCHEMA[] =
 static const char GAMES_TITLES_INDEX[] =
 	"CREATE INDEX IF NOT EXISTS games_titles ON games(folder, file, title) WHERE title<>'';";
 
+/* The play sessions still open (stats.h), for stats_recover, which every
+ * start runs: nearly always none, and finding that out read every session
+ * there is, 57 pages on a card with 1215 of them. This index holds the open
+ * ones alone, one page. Library scope, where the sessions are. A card from before it
+ * gets it at its next open, which reads the table once; an older ZyperOS on
+ * that card keeps it current without knowing it. No reason to refuse a
+ * database: without it db_each_open_session reads them all. */
+#define SESS_OPEN "key>='sess.' AND key<'sess/' AND substr(value,-5)='\topen'"
+static const char SESS_OPEN_INDEX[] =
+	"CREATE INDEX IF NOT EXISTS sess_open ON settings(key) WHERE " SESS_OPEN ";";
+
 /* The names the player gave games whose file keeps its name (Rename on an
  * arcade set or a port, db.h's db_user_title). A table of its own and not a
  * column of games: a row there is a game the library has details on, which
@@ -357,6 +368,8 @@ static db *open_once(const char *path, db_scope scope, int *code)
 		return NULL;
 	}
 
+	if (scope == DB_LIBRARY) run(d, SESS_OPEN_INDEX);
+
 	/* The device database holds the RetroAchievements session token, so it
 	 * asks for 0600. Sidecars included: a -wal holding the same pages at 0644
 	 * would be the same secret in a different file. After the schema and not
@@ -507,6 +520,16 @@ bool db_del(db *d, const char *key)
 long db_changes(db *d)
 {
 	return d && d->h ? (long)sqlite3_total_changes(d->h) : 0;
+}
+
+long db_looks(db *d)
+{
+	int hit = 0, miss = 0, top;
+
+	if (!d || !d->h) return 0;
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_HIT, &hit, &top, 0);
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_MISS, &miss, &top, 0);
+	return (long)hit + miss;
 }
 
 /* --- the games table ------------------------------------------------------ */
@@ -981,24 +1004,101 @@ void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx)
 	sqlite3_finalize(st);
 }
 
-void db_each_glob(db *d, const char *glob, db_each_fn fn, void *ctx)
+/* The first key at or past `from`, copied over `*key` (grown as it needs);
+ * false for none, or when the read or the memory failed */
+static bool key_from(sqlite3_stmt *st, const char *from, size_t n, char **key)
+{
+	const char *k;
+	char *to;
+	bool got = false;
+
+	sqlite3_bind_text(st, 1, from, (int)n, SQLITE_TRANSIENT);
+	if (sqlite3_step(st) == SQLITE_ROW && (k = (const char *)sqlite3_column_text(st, 0)) &&
+	    /* two more than the key: what the walk writes after it */
+	    (to = realloc(*key, strlen(k) + 2))) {
+		strcpy(to, k);
+		*key = to;
+		got = true;
+	}
+	sqlite3_reset(st);
+	return got;
+}
+
+void db_each_second(db *d, const char *second, db_each_fn fn, void *ctx)
+{
+	sqlite3_stmt *next = NULL, *st = NULL;
+	const unsigned char *k, *v;
+	char *key = NULL, *dot, *lo, *hi;
+	size_t n;
+	bool more = true;
+
+	if (!d || !second || !*second || !fn) return;
+	if (sqlite3_prepare_v2(d->h, "SELECT key FROM settings WHERE key >= ? ORDER BY key LIMIT 1;",
+	                       -1, &next, NULL) != SQLITE_OK ||
+	    sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings "
+	                       "WHERE key >= ? AND key < ? ORDER BY key;", -1, &st, NULL) != SQLITE_OK) {
+		sqlite3_finalize(next);
+		return;
+	}
+	/* From one first part to the next: "sess." and all its rows are one step,
+	 * two looks down the primary key's index. Bytes and not characters, as
+	 * the index orders them: a file's name may be no UTF-8. */
+	more = key_from(next, "", 0, &key);
+	while (more) {
+		if (!(dot = strchr(key, '.'))) {
+			/* No second part: on to the next key there is */
+			n = strlen(key);
+			key[n++] = '\1';
+			more = key_from(next, key, n, &key);
+			continue;
+		}
+		dot[1] = '\0';
+		lo = sqlite3_mprintf("%s%s", key, second);
+		hi = sqlite3_mprintf("%s%s", key, second);
+		if (!lo || !hi) {
+			sqlite3_free(lo);
+			sqlite3_free(hi);
+			break;
+		}
+		hi[strlen(hi) - 1]++;
+		sqlite3_bind_text(st, 1, lo, -1, sqlite3_free);
+		sqlite3_bind_text(st, 2, hi, -1, sqlite3_free);
+		while (more && sqlite3_step(st) == SQLITE_ROW) {
+			k = sqlite3_column_text(st, 0);
+			v = sqlite3_column_text(st, 1);
+			more = fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx);
+		}
+		sqlite3_reset(st);
+		/* Past every key of this first part: the byte after the dot's */
+		*dot = '.' + 1;
+		more = more && key_from(next, key, strlen(key), &key);
+	}
+	sqlite3_finalize(next);
+	sqlite3_finalize(st);
+	free(key);
+}
+
+void db_each_open_session(db *d, db_each_fn fn, void *ctx)
 {
 	sqlite3_stmt *st = NULL;
 	const unsigned char *k, *v;
+	bool given = false;
+	int rc;
 
-	if (!d || !glob || !fn) return;
-	/* GLOB, not LIKE: its case is kept, and a key's own _ or % is no
-	 * wildcard there */
-	if (sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings WHERE key GLOB ? ORDER BY key;",
-	                       -1, &st, NULL) != SQLITE_OK)
-		return;
-	sqlite3_bind_text(st, 1, glob, -1, SQLITE_TRANSIENT);
-	while (sqlite3_step(st) == SQLITE_ROW) {
+	if (!d || !fn) return;
+	/* By name, so it is this index or an error */
+	rc = sqlite3_prepare_v2(d->h, "SELECT key,value FROM settings INDEXED BY sess_open WHERE " SESS_OPEN
+	                        " ORDER BY key;", -1, &st, NULL);
+	while (rc == SQLITE_OK && (rc = sqlite3_step(st)) == SQLITE_ROW) {
 		k = sqlite3_column_text(st, 0);
 		v = sqlite3_column_text(st, 1);
-		if (!fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx)) break;
+		given = true;
+		rc = fn(k ? (const char *)k : "", v ? (const char *)v : "", ctx) ? SQLITE_OK : SQLITE_DONE;
 	}
 	sqlite3_finalize(st);
+	/* No such index (a card that could not be written when it was opened),
+	 * or one that cannot be read: every session is, as before it */
+	if (rc != SQLITE_DONE && !given) db_each_prefix(d, "sess.", fn, ctx);
 }
 
 /* Whether a key's VALUE is a credential, by the name it was given.

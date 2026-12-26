@@ -5,4 +5,6 @@ CHECKS += check-mp4keys
 #| kept; a second start moves nothing; no shipped default under either name; and the shelf's
 #| tag, MUSE until 1.1.1: each setting whose second part it is (`sort.MUSE`, `pak.MUSE.<file>`,
 #| `fav.MUSE<tab><file>`) moved to MP4 with its value, an MP4 one there kept, keys only like it
-#| left alone, and a card's `.last` on MUSE written again with MP4, once
+#| left alone, and a card's `.last` on MUSE written again with MP4, once; the
+#| old tag asked for in a history of 20000 rows without reading it, the same rows left as when
+#| every key was read

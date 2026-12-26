@@ -4,6 +4,7 @@
  * start of 1.1.0 - each value kept, once, nothing reset. The old names are
  * written out here as 1.0.6 wrote them (src/main.c, src/shelfbuild.c,
  * src/nowplaying_looks.c before the rename), not taken from the header. */
+#include <sqlite3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -244,6 +245,133 @@ static void tag(void)
 	ck(!mp4keys_last_migrate(last), "no .last: nothing");
 }
 
+/* What mp4keys_tag_migrate leaves of these rows, asked of the whole table:
+ * the keys with the old tag for their second part, the new one there kept.
+ * In plain SQL, on a table of its own; now_mp4() is a key's new name or
+ * NULL, byte by byte, as a file's name may be no UTF-8 */
+static const char WANT[] =
+	"ATTACH ':memory:' AS w;"
+	"CREATE TABLE w.s AS SELECT key, value FROM settings;"
+	"CREATE TEMP TABLE m AS SELECT key AS old, now_mp4(key) AS new FROM w.s"
+	" WHERE key GLOB '*.MUSE*' AND now_mp4(key) IS NOT NULL;"
+	"DELETE FROM w.s WHERE key IN (SELECT old FROM temp.m WHERE new IN (SELECT key FROM w.s));"
+	"UPDATE w.s SET key=(SELECT new FROM temp.m WHERE old=key) WHERE key IN (SELECT old FROM temp.m);";
+
+static void now_mp4(sqlite3_context *c, int n, sqlite3_value **v)
+{
+	const char *key = (const char *)sqlite3_value_text(v[0]), *dot = key ? strchr(key, '.') : NULL;
+	char to[128];
+
+	(void)n;
+	if (!dot || strlen(key) >= 96 || strncmp(dot, ".MUSE", 5) || (dot[5] && dot[5] != '.' && dot[5] != '\t')) return;
+	snprintf(to, sizeof to, "%.*sMP4%s", (int)(dot + 1 - key), key, dot + 5);
+	sqlite3_result_text(c, to, -1, SQLITE_TRANSIENT);
+}
+
+static int count_sql(sqlite3 *h, const char *sql)
+{
+	sqlite3_stmt *st = NULL;
+	int n = -1;
+
+	if (sqlite3_prepare_v2(h, sql, -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW)
+		n = sqlite3_column_int(st, 0);
+	else printf("       %s\n", sqlite3_errmsg(h));
+	sqlite3_finalize(st);
+	return n;
+}
+
+/* The move against WANT, row for row, and the pages it looked at */
+static long tag_as_before(db *d, int moves, const char *what)
+{
+	sqlite3 *h = NULL;
+	long looks;
+	int left;
+
+	ck(sqlite3_open(DEV, &h) == SQLITE_OK &&
+	   sqlite3_create_function(h, "now_mp4", 1, SQLITE_UTF8, NULL, now_mp4, NULL, NULL) == SQLITE_OK &&
+	   sqlite3_exec(h, WANT, NULL, NULL, NULL) == SQLITE_OK, "the rows wanted");
+	looks = db_looks(d);
+	ck(mp4keys_tag_migrate(d) == moves, "as many moved");
+	looks = db_looks(d) - looks;
+	left = count_sql(h, "SELECT (SELECT count(*) FROM (SELECT key,value FROM w.s EXCEPT SELECT key,value FROM main.settings))"
+	                    " + (SELECT count(*) FROM (SELECT key,value FROM main.settings EXCEPT SELECT key,value FROM w.s));");
+	ck(left == 0, what);
+	sqlite3_close(h);
+	return looks;
+}
+
+static void history(db *d)
+{
+	char k[128];
+	int i;
+
+	for (i = 0; i < 20000; i++) {
+		snprintf(k, sizeof k, "sess.%d.%d.SFC\tA game with a name of its own, %d (USA).zip", 1700001000 + i, i * 7, i % 300);
+		db_set_str(d, k, "300\tquit");
+	}
+}
+
+/* Pages: the history's index alone is some 500, and what a handheld's
+ * settings have for first parts is a few steps each */
+#define FEW 200
+
+/* Every start asks both databases for the old tag, and a card's holds its
+ * whole history: the answer does not come from reading that */
+static void tag_long(void)
+{
+	static const char *const some[] = {
+		"sort.MUSE", "fav.MUSE\tAlbum/Song.mp3", "fav.MUSE\tCaf\xe9/\xff.mp3", "pak.MUSE.a.b.MUSE.mp3",
+		".MUSE", ".MUSE.x", "a-b.MUSE", "a.MUSE", "a", "a!", "zz.MUSE", "zz", "\x7f.MUSE", "\xe9t\xe9.MUSE",
+		"\xb4.MUSE", "x\xb4\xb4.MUSE", "\xc3.MUSE", "sess/.MUSE",
+		/* only like it */
+		"MUSE", "MUSE.sort", "x..MUSE", "sort.MUSEUM", "sort.MUS", "sort.muse", "sort.MUSF", "core.PS1.MUSE",
+		"sort.xMUSE", "sess.1.2.MUSE\tSong.mp3",
+		"pak.MUSE.a name of ninety-six bytes and more is left where it is, as it was before, whatever it holds.mp3",
+	};
+	char k[128];
+	db *d;
+	long looks;
+	int i;
+
+	printf("the shelf's tag, in a card's long history:\n");
+	d = restart(NULL);
+	db_begin(d);
+	history(d);
+	for (i = 0; i < 40; i++) {
+		snprintf(k, sizeof k, "fav.MUSE\tMore than a pass/%02d.mp3", i);
+		db_set_str(d, k, "1");
+	}
+	for (i = 0; i < (int)(sizeof some / sizeof some[0]); i++) db_set_str(d, some[i], i % 2 ? "one" : "two");
+	db_set_str(d, "a.MP4", "the player's");
+	db_commit(d);
+	d = restart(d);
+	tag_as_before(d, 40 + 14, "the same rows as when every key was read");
+	ck(is(d, "a.MP4", "the player's") && !db_has(d, "a.MUSE"), "the MP4 one kept among them");
+	d = restart(d);
+	tag_as_before(d, 0, "a second start changes nothing");
+	db_close(d);
+	wipe();
+
+	/* The families a card has, and a history: what finding nothing costs */
+	d = restart(NULL);
+	db_begin(d);
+	history(d);
+	db_set_str(d, "fav.SFC\tOne.zip", "1");
+	db_set_str(d, "turbo.SFC", "1");
+	db_set_str(d, "sort.MP4", "artist");
+	db_commit(d);
+	d = restart(d);
+	looks = tag_as_before(d, 0, "none there: nothing changes");
+	ck(looks > 0 && looks < FEW, "and the history is not read to say so");
+	if (looks >= FEW) printf("       %ld pages\n", looks);
+	db_close(d);
+	wipe();
+	d = restart(NULL);
+	tag_as_before(d, 0, "a new database: nothing, and nothing made");
+	db_close(d);
+	wipe();
+}
+
 int main(void)
 {
 	if (!mkdtemp(dir)) { perror("mkdtemp"); return 1; }
@@ -254,6 +382,7 @@ int main(void)
 	many();
 	defaults();
 	tag();
+	tag_long();
 	rmdir(dir);
 	printf("mp4keys: %d of %d checks pass\n", checks - fails, checks);
 	return fails ? 1 : 0;
