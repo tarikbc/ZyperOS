@@ -1,4 +1,5 @@
 CHECKS += check-files-index
+#@ handhelds
 #| the index of an image's ZyperOS folder (`ZyperOS/.files`, `board/zyperos/files-index.sh`): written
 #| after the programs and the cores are stripped, each line the sum and the size of the file that
 #| ships, itself not in it, and every board's `post-build.sh` ends with it, so System Update downloads
