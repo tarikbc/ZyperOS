@@ -133,7 +133,8 @@ bool usbport_drive_ask(bool drive, bool computer, bool xfer_on);
  * screen that row opens (main.c's xfer_link_up, xfer_screen.c's xs_open),
  * with the cable a way now (`cable`, plat_cable_way) and Wi-Fi on a network
  * (`wifi_net`). The cable, while it is a way - but on a port that is a host
- * by default and that nothing holds, a free port is only taken for a
+ * by default and that nothing holds, or a host on demand with a udc_peer
+ * and no computer on its link, a free port is only taken for a
  * computer's cable (no computer can be seen there, above), because Wi-Fi
  * used to come only through that port: an adapter in it, or a chip on its
  * lines. Wi-Fi of the board's own beside the port (an RK915 on the sdio, the
@@ -142,6 +143,14 @@ bool usbport_drive_ask(bool drive, bool computer, bool xfer_on);
  * there a network makes it Wi-Fi's, as on the Brick with no computer seen;
  * with none, the cable's. A port File Transfer holds stays the cable's. */
 bool usbport_cable_first(bool cable, bool wifi_net);
+/* Whether a computer can play over the cable now (Player 2's page). Where
+ * the port tells a computer itself (the Pixel 2's PHY: plat_usb_peer), one
+ * that is there. Where none can be seen until the link is bound (a host by
+ * default, the R36S's, or a host on demand with a udc_peer, a Y3506's),
+ * whenever nothing is plugged into the port, as File Transfer's cable is
+ * then (plat_cable_link), or while it is held: A binds the link, and the
+ * computer's browser opens the page. */
+bool usbport_cable_offer(void);
 /* At the launcher's start: a hold a launcher before this one left (a crash)
  * removed. Whether there was one. */
 bool usbport_reset(void);
