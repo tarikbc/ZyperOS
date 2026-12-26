@@ -323,9 +323,15 @@ UB=$(sh_code "$G" | grep -n '> UDC' | head -n 1 | cut -d: -f1)
 # pixel2.c: each bring-up of usb0 on the launcher's own request, and down when it lets go
 P=src/device/pixel2.c
 pfn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' $P; }
+# plat_usb_link's one bring-up stands inside the block of the launcher's own
+# request (1) for a link found on, and nowhere else in it
+link_answered() {
+	awk '/^\tif \(op == 1 && on && gadget_idle\(\)\) \{$/ { b = 1; next } b && /^\t\}/ { b = 0 }
+	     /net_ask\(NET_UP\)/ { n++; if (!b) out++ } END { exit !(n == 1 && out == 0) }'
+}
 [ "$(grep -c 'net_ask(NET_UP)' $P)" = 4 ] &&
 	pfn 'static void after_bind(void)' | grep -q 'if (gadget_ours()) net_ask(NET_UP);' &&
-	pfn 'bool plat_usb_link(int op)' | grep -q 'if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);' &&
+	pfn 'bool plat_usb_link(int op)' | link_answered &&
 	pfn 'bool plat_cable_sense(link_sense *o)' | grep -q 'if (o->configured && gadget_ours() &&' &&
 	pfn 'bool plat_cable_sense(link_sense *o)' | grep -q 'if (!o->address && gadget_ours() &&' &&
 	pfn 'void plat_cable_join(bool on)' | grep -q 'back = !on && net_dropped;' &&
