@@ -229,6 +229,26 @@ wait_for "hwdog: $T/dev12 armed" && ! said "$BEFORE" && [ "$(note_get)" = hwdA ]
 	bad "the respawn line's copy: $(cat "$T/kmsg"), the note \"$(note_get)\""
 kill -9 $h 2> /dev/null
 
+echo "a test card's time of the last pet (-t)"
+KEEP=$NOTE; NOTE=$T/note-pets; cp "$KEEP" "$NOTE"      # the cases after this one compare every other word
+pet_set() { printf "$1" | dd of="$NOTE" bs=1 seek=16 conv=notrunc 2> /dev/null; }
+pet_get() { dd if="$NOTE" bs=1 skip=16 count=4 2> /dev/null | od -An -tx1 | tr -d ' \n'; }
+: > "$T/dev13"; : > "$T/kmsg"; note_set hwdA; pet_set '\322\326\355\001'      # 493 x 2 s, 0xd6 and the sum of the three
+HWDOG_DEVICE=$T/dev13 HWDOG_KMSG=$T/kmsg HWDOG_PET_S=1 "$T/hwdog" -b -t -n "$NOTE:28"
+wait_for "hwdog: $T/dev13 armed" || bad "not armed: $(cat "$T/kmsg")"
+pids="$pids $(daemon dev13)"
+said "the session before: the watchdog last petted 986 s after its start" && ok "the session before's is said" ||
+	bad "the last pet before, not said: $(cat "$T/kmsg")"
+i=0; while [ $i -lt 40 ] && [ "$(pet_get)" = d2d6ed01 ]; do sleep 0.05; i=$((i + 1)); done
+[ "$(pet_get)" != d2d6ed01 ] && ok "and this session's takes its place" || bad "the word is still the old one"
+: > "$T/dev14"; : > "$T/kmsg"; note_set hwdA; pet_set '\000\000\000\000'
+HWDOG_DEVICE=$T/dev14 HWDOG_KMSG=$T/kmsg HWDOG_PET_S=1 "$T/hwdog" -b -t -n "$NOTE:28"
+wait_for "hwdog: $T/dev14 armed" || bad "not armed: $(cat "$T/kmsg")"
+pids="$pids $(daemon dev14)"
+said "the session before left no time of a last pet (00000000)" && ok "none left: said, no time made up" ||
+	bad "no word, not said: $(cat "$T/kmsg")"
+NOTE=$KEEP
+
 # POWER held (-p): the power key's events from a FIFO (a struct input_event
 # each, EV_KEY KEY_POWER), the mounts from a file that says read-only, and
 # sysrq's file: held past the time, "u" (read-only) then "o" (off, the

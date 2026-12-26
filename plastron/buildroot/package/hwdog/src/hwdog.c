@@ -273,15 +273,33 @@ static void note_put(const char *what)
 	}
 }
 
-/* The time of this pet, as railnote.c reads it (pet_at, sum) */
+/* The time of a pet in a word: half its seconds, 0xd6, and their sum */
+static uint32_t pet_word(unsigned half)
+{
+	uint32_t w = (half > 65535u ? 65535u : half) << 16 | 0xd600u;
+
+	return w | (uint8_t)(0x5au * 3u + (w >> 24) + (w >> 16) + (w >> 8));
+}
+
+/* The time of this pet, for the next start's pet_said */
 static void pet_put(void)
 {
-	unsigned s = mono_s() / 2u;
-	uint32_t w = (s > 65535u ? 65535u : s) << 16 | 0xd600u;
-	uint8_t sum = (uint8_t)(0x5au * 3u + (w >> 24) + (w >> 16) + (w >> 8));
+	uint32_t w = pet_word(mono_s() / 2u);
 
-	w |= sum;
 	if (g_note < 0 || pwrite(g_note, &w, 4, PET_WORD_AT) != 4) { /* the note says enough */ }
+}
+
+/* The last pet of the session before (-t). Read here, before this session's
+ * first one takes its place: a reader that comes later finds this start's */
+static void pet_said(void)
+{
+	uint32_t w;
+
+	if (g_note < 0 || pread(g_note, &w, 4, PET_WORD_AT) != 4) return;
+	if (w == pet_word(w >> 16))
+		say("the session before: the watchdog last petted %u s after its start", (unsigned)(w >> 16) * 2u);
+	else
+		say("the session before left no time of a last pet (%08x)", (unsigned)w);
 }
 
 /* How the session before ended, from its note, said once at the start */
@@ -504,6 +522,7 @@ int main(int argc, char **argv)
 	/* The session before's note, read in init's own line, before anything
 	 * of this session could write it */
 	if (background) note_said();
+	if (background && g_pet_note) pet_said();
 	if (background && test && !strncmp(test, "hang", 4)) {
 		say("zytest=hang: init held here, %s never opened: the kernel pets it until "
 		    "watchdog.open_timeout, then the chip resets (a test)", g_device);
