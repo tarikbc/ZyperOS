@@ -462,6 +462,9 @@ static void folders(systems_cfg *s)
 	CHECK(!card2_game_twice(arc, was2, was2, "cps2", "xmcota.zip") &&
 	      !card2_game_twice(arc, was2, was2, "cps1", "strider.zip"),
 	      "never its own folder's, nor the other card's");
+	CHECK(card2_game_taken(arc, was2, was2, "cps1", "ssf2t.zip") &&
+	      !card2_game_taken(arc, was2, was2, "cps1", "nowhere.zip"),
+	      "a name another folder has on either card is taken for a rename");
 	lib_free(&shelf);
 	card2_lib_hold(NULL);
 	card2_listing_free(&l);

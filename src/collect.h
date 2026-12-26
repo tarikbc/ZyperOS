@@ -91,7 +91,9 @@ int  coll_rename(int i, const char *name);
 bool coll_delete(int i);
 
 /* A game renamed (src/gamern.h) or deleted (src/gamedel.h): every list that
- * names it follows, and is written through. How many lists changed. */
+ * names it follows, and is written through. How many lists changed, or -1
+ * from coll_follow when one could not be written: that list keeps the old
+ * line, so that the same call can write it later. */
 int  coll_follow(const char *folder, const char *file, const char *new_file);
 int  coll_forget(const char *folder, const char *file);
 

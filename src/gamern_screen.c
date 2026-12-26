@@ -143,10 +143,10 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		}
 		if (gr_plan_make(&card, &gg, others, no, typed, plan)) {
 			/* A game at that name in another folder of its shelf
-			 * (src/library.h) is the same game to the shelf, which would
-			 * then list one of the two */
+			 * (src/library.h), on either card, is the same game to the
+			 * shelf, which would then list one of the two */
 			if (!strcasecmp(plan->new_file, file) ||
-			    !card2_game_twice(s, P_ROMS, roms, folder, plan->new_file)) break;
+			    !card2_game_taken(s, P_ROMS, roms, folder, plan->new_file)) break;
 			plan->why = GR_TAKEN;
 			snprintf(plan->bad, sizeof plan->bad, "%s", plan->new_file);
 		}
@@ -185,7 +185,10 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	fprintf(stderr, "rename: %d library rows\n",
 	        gr_follow(folder, tag, file, name, plan->new_file, plan->new_name));
 	/* and its lines in the collections (src/collect.h) */
-	fprintf(stderr, "rename: %d collection%s\n", coll_follow(folder, file, plan->new_file), "s followed");
+	const int colls = coll_follow(folder, file, plan->new_file);
+
+	if (colls < 0) fprintf(stderr, "rename: a collection could not be written\n");
+	else fprintf(stderr, "rename: %d collections followed\n", colls);
 	if (now) snprintf(now, nown, "%s", plan->new_file);
 	/* The one another folder of the shelf has at the old name comes onto it,
 	 * as after a delete (src/gamedel_screen.c) */
@@ -206,7 +209,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 					break;
 				}
 	}
-	if (done.failed) snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
+	if (done.failed || colls < 0) snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
 	free(plan);
 	return true;
 }
