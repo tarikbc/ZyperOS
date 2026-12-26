@@ -9351,6 +9351,8 @@ int main(int argc, char *argv[])
 	}
 	t_mark("databases");
 
+	cfg_two_sticks_set(plat_profile()->input.stick[DEV_STICK_L].present &&
+	                   plat_profile()->input.stick[DEV_STICK_R].present);
 	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
 	if (!cfg_load_systems(path, &a.sys)) {
 		fprintf(stderr, "no usable %s\n", path);

@@ -7774,7 +7774,11 @@ system's name** edits `map.<TAG>`, which reaches every game with no table of
 its own at its next start (and this one at once), its default ZyperOS's. A
 table is stored as the pairs in which it differs from its default, in SETMAP's
 form (`b:y,y:b,r1:b~3`) after a version, `1;`, so a later release's default
-still reaches the buttons a player never set. **No key equals its default**:
+still reaches the buttons a player never set. Where a system has a map of its
+own for two sticks (`map2|`, Doom's), the pairs are over its `map|` line on
+every handheld: a table made before that map, or without two sticks, is the
+same table with them, and two sticks' own default is only for a player who
+changed nothing. **No key equals its default**:
 when a change leaves a table equal to its default (Left and then Right again),
 its key is deleted, so undoing a change undoes "own buttons" too. "Own
 buttons" is the map alone: `stick.<TAG>.<file>` ("1" or "0"; absent is the
@@ -11334,7 +11338,9 @@ shelf names its games:
 - **Short**, as it ships, and nothing changes for anyone who never sets it:
   the downloaded name (MENU > Downloads' Names, or a gamelist.xml's), else
   the file's name less its brackets, its article in front (`lib_title`):
-  "Final Fantasy VII", "The Legend of Zelda - Link's Awakening".
+  "Final Fantasy VII", "The Legend of Zelda - Link's Awakening". Between the
+  two, a Doom game (`src/wadnames.h`): PrBoom and mods look an IWAD up by its
+  file name, so `freedoom1.wad` keeps it and is shown as "Freedoom: Phase 1".
 - **File Name**: the file's whole name, every bracket in it, less the
   extension, its article where the file has it: "Final Fantasy VII (USA)
   (Disc 1)", "Legend of Zelda, The - Link's Awakening (USA, Europe) (Rev 2)".
@@ -12491,7 +12497,8 @@ the few games with a wheel, a dial or a paddle still read the stick as that.
 Not the systems with a stick of their own (the Atari 5200's and the
 Vectrex's analog joysticks, the Saturn's 3D pad, the DualShock, the N64, the
 Dreamcast, NAOMI, Atomiswave, the PSP), nor a core that reads the stick as
-something else (PrBoom moves with it, freej2me's keypad, ScummVM's pointer).
+something else (PrBoom walks and steps sideways with it, by
+`mk/patches/prboom-sticks.patch`, freej2me's keypad, ScummVM's pointer).
 `check-lstick` fails on a system in neither list.
 
 **How it moves.** As the stick moves the launcher's lists
