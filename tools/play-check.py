@@ -131,6 +131,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1429,11 +1430,27 @@ def ended_message(tab, rig, fixture, say, browser, origin):
         full.close()
 
 
+def pin_in(address):
+    """Is the PIN in what a page can change of its address: the path, the
+    query, the hash? Not the host: the port is any free one, and one of them
+    is 40715, with the PIN's digits in it"""
+    u = urlsplit(address)
+    return any(PIN in part for part in (u.path, u.query, u.fragment))
+
+
+def pin_in_finds():
+    """The planted addresses of pin_in"""
+    for address, there in ((f'http://127.0.0.1:{PIN}5/play/', False), (f'http://127.0.0.1:1{PIN}/play/', False),
+                           (f'http://127.0.0.1:8080/play/#{PIN}', True), (f'http://127.0.0.1:{PIN}5/play/#{PIN}', True),
+                           (f'http://127.0.0.1:8080/play/?pin={PIN}', True), (f'http://127.0.0.1:8080/play/{PIN}', True)):
+        check(pin_in(address) == there, f'a PIN is {"" if there else "not "}seen in {address}')
+
+
 def no_pin_asked(tab, rig, fixture, say):
     """The page came up from /play/#PIN on a p2d with no --pin"""
     check(tab.until(f"document.getElementById('state').textContent === {json.dumps(player(say, 2))}"),
           f'a link with a PIN plays on a p2d that asks for none: {tab.state()!r}')
-    check(tab.js('location.hash') == '' and PIN not in tab.js(ADDRESS),
+    check(tab.js('location.hash') == '' and not pin_in(tab.js('location.href')),
           f"the PIN is out of the address bar: {tab.js('location.href')!r}")
     check(tab.js('window.__pins') == [], f"and never went on the socket: {tab.js('window.__pins')!r}")
     check(tab.js("document.getElementById('gate').hidden"), 'no gate')
@@ -1442,8 +1459,6 @@ def no_pin_asked(tab, rig, fixture, say):
 # ---- the PIN, on the network the handheld has joined ----------------------
 
 PIN = '4071'
-# What a page can put a PIN in. Not the host: a free port can have the PIN's digits in it (40715)
-ADDRESS = 'location.pathname + location.search + location.hash'
 PIN_KEY = 'zyperos.p2.pin'
 GATE_UP = "!document.getElementById('gate').hidden && document.getElementById('game').hidden"
 GATE_MSG = "document.getElementById('gatemsg').textContent"
@@ -1485,7 +1500,7 @@ def pin_from_the_link(browser, rig, say):
         check(tab.open(f'{rig.origin}/play/#{PIN}', before=RECORD), 'the page came up')
         plays(tab, say, "the code's link plays at once")
         check(tab.js('window.__pins') == [PIN], f"the PIN went on the socket once: {tab.js('window.__pins')!r}")
-        check(tab.js('location.hash') == '' and PIN not in tab.js(ADDRESS),
+        check(tab.js('location.hash') == '' and not pin_in(tab.js('location.href')),
               f"and is out of the address bar: {tab.js('location.href')!r}")
         check(kept(tab) == PIN, f'and kept for the tab: {kept(tab)!r}')
         # A reload: the address has no PIN now, the tab's has
@@ -1633,6 +1648,7 @@ def main():
         if not p.is_file():
             print(f'play: FAIL: {p.relative_to(ROOT)} is missing (make {p.relative_to(ROOT)})')
             return 1
+    pin_in_finds()
     say = words(LANG)
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-play-check-'))
     rig = browser = None
