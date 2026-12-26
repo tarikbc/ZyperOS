@@ -31,7 +31,9 @@ It ends by itself when nothing has asked anything of it for 20 s, so a check
 that is stopped leaves none behind."""
 import os
 import shutil
+import signal
 import socket
+import struct
 import sys
 from pathlib import Path
 
@@ -53,6 +55,13 @@ def games(root):
         else:
             cur.append(line)
     return out
+
+
+def peer(c):
+    """The number of the process at the other end of the socket"""
+    if sys.platform == 'darwin':
+        return struct.unpack('i', c.getsockopt(0, 2, 4))[0]        # SOL_LOCAL, LOCAL_PEERPID
+    return struct.unpack('3i', c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
 
 
 def main():
@@ -80,9 +89,18 @@ def main():
         except socket.timeout:
             return 0
         c.settimeout(20)
-        c.sendall(b'READY\tproto=14\tstate=idle\n')
         if (root / 'diatom-leaves').exists():
+            # The launcher stands still from before READY until the link is
+            # closed, or it would send a fast game into a link still open
+            who = peer(c)
+            os.kill(who, signal.SIGSTOP)
+            try:
+                c.sendall(b'READY\tproto=14\tstate=idle\n')
+                c.close()
+            finally:
+                os.kill(who, signal.SIGCONT)
             return 0
+        c.sendall(b'READY\tproto=14\tstate=idle\n')
         buf, playing, vulkan = b'', False, True
         while True:
             try:
