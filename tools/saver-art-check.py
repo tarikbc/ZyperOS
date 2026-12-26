@@ -149,7 +149,11 @@ def run(tmp, name, setup, wait_s=30.0):
                 while time.time() < end and 'saver: starts' not in logfile.read_text() \
                         and 'saver: nothing to show' not in logfile.read_text():
                     time.sleep(0.1)
-                time.sleep(0.3)
+                # Its first game is said after its start, once its cover is
+                # read: waited for too
+                while time.time() < end and 'saver: starts' in logfile.read_text() \
+                        and 'saver: SNES/' not in logfile.read_text():
+                    time.sleep(0.1)
                 ask(sock, 'quit')
                 p.wait(timeout=10)
         finally:

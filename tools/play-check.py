@@ -786,13 +786,13 @@ def keys_press(tab, rig, fixture, say):
                 k = keys[0]
                 down = tab.js(area % k)
                 tab.touch('touchMove', {0: (at[0] + 16, at[1] - 14)})
-                time.sleep(0.15)
+                # The page moves it at its next frame, however late that is
+                tab.until(f'(press.{k}.ox !== 0 || press.{k}.oy !== 0) && {area % k} !== {json.dumps(down)}')
                 out.append((rig.pad == want and tab.js(f'[press.{k}.ox, press.{k}.oy]') != [0, 0] and tab.js(area % k) != down,
                             f'{name}: dragged, the key moved with the finger: {tab.js(f"[press.{k}.ox, press.{k}.oy]")} cells, {rig.pad:#06x}'))
                 out.append((all(abs(v) <= 2 for v in tab.js(f'[press.{k}.ox, press.{k}.oy]')), f'{name}: two cells at the most'))
                 tab.touch('touchMove', {0: at})
-                time.sleep(0.15)
-                out.append((tab.js(area % k) == down, f'{name}: back on its middle, the key is where it was'))
+                out.append((tab.until(f'{area % k} === {json.dumps(down)}'), f'{name}: back on its middle, the key is where it was'))
             tab.touch('touchEnd', {})
             wait_for(lambda: rig.pad == 0, PAD_WAIT)
             out.append((tab.until(' && '.join(f"press.{k}.step === 0 && {area % k} === {rest[k]}" for k in keys), 5),

@@ -173,8 +173,8 @@ while :; do sleep 0.05; done
         # runs until it is ended (TERM), the second ends by itself
         put(zy / 'pico8/PICO-8.sh', f'''#!/bin/bash
 n=$(cat "{d}/pruns" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/pruns"
-echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
+echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 if [ $n = 1 ]; then i=0; while [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done; fi
 sleep 0.2
 exit 0

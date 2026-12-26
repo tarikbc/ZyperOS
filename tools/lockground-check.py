@@ -297,8 +297,11 @@ def to_shelf(L):
     L.key('select')
     ok = L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
     if ok:
-        L.key('down')
-        L.key('down')
+        # Each row waited for: two presses read in one late pass are one step
+        for row in ('Artists', 'Albums'):
+            L.key('down')
+            ok = ok and L.waited(lambda: L.state().get('focus') == row, f'DOWN: {row}')
+    if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
     return ok
@@ -405,8 +408,12 @@ def shelf_more(binary, desk, tmp):
         if not (L.waited(L.sock.exists, 'the launcher up') and L.waited(lambda: L.drawn('Open games'), 'the home drawn')
                 and to_now_playing(L)):
             return
-        L.key('b')                 # Now Playing: the album's page
-        L.key('b')                 # the shelf
+        # B: the album's page; B: the shelf. The next frame drawn after each,
+        # as desk mode's `state` keeps the shelf's name under both: a press
+        # read on the pass that closes the screen before is let go by
+        for _ in range(2):
+            L.key('b')
+            L.ask('wait-frames 1')
         k = L.locks()
         L.key('x')
         ok = L.waited(lambda: L.drawn('Lock Screen'), 'X on the shelf: More, with Lock Screen')

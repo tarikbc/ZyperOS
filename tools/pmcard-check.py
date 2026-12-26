@@ -220,12 +220,7 @@ def launcher(tmp):
         print('the launcher, Storage\'s Second Card tab:')
         w = start('one')
         check(w.up() and dw.until(lambda: w.at(ASK), 20) and w.step('a', 'systems'), 'its games added')
-        ok = w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-        for _ in range(8):
-            if not ok or w.at('System'):
-                break
-            w.step('r1', None)
-        check(ok and w.to('down', 'Storage', 'System', most=24) and w.step('a', 'System Card') and
+        check(w.leaves('menu') and w.tab('System') and w.to('down', 'Storage', 'System', most=24) and w.step('a', 'System Card') and
               w.step('r1', 'Second Card', 'Use for Games'), 'on it')
         check(w.step('down', 'Second Card', ROW), f'{ROW}, under Use for Games')
         check(drawn(w, 'PortMaster installs ports on the system card.'), 'Off at first, and it says so')

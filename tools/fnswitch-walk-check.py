@@ -67,12 +67,7 @@ def walk(binary, env, tmp, device, switch):
     w = dw.Walk(sock, proc, log)
     try:
         print(f'as the {device}, {"with" if switch else "without"} an FN switch:')
-        ok = w.up('systems') and w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-        for _ in range(8):
-            if not ok or w.at('System'):
-                break
-            w.step('r1', None)
-        check(ok and w.at('System'), 'MENU > System')
+        check(w.up('systems') and w.leaves('menu') and w.tab('System'), 'MENU > System')
         rows = w.rows(most=24)
         has = 'FN Switch' in rows
         check(has == switch, f'FN Switch {"there" if switch else "not there"} ({", ".join(rows)})')

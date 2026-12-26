@@ -25,19 +25,29 @@ launcher's own screens the lock is over the screen as it was, blurred
 build-native/zyperos must be built (make native)."""
 import json
 import os
+import re
 import shutil
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import deskwalk as dw  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 GAMES = ['Alpha', 'Bravo', 'Charlie']
 fails = []
+# Far beyond the slowest computer's answer: reached only when it never comes
+CEILING = 30
+# A tutorial step takes no press in its first moments (src/tour.c): this long
+# after its line in the log they are over
+DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000 + 0.01
 
 
 def check(ok, what):
@@ -95,10 +105,48 @@ def went(sock, key, field):
     panel drawn last, src/menu_runner.c) other than it was. A state read a
     fixed time after a tap can come before the frame that takes it, and a
     walk counted on it tapped again and went past its row (on a slow CI
-    runner System > Hotkeys landed on About, a tab further on)"""
+    runner System > Hotkeys landed on About, a tab further on). And the key
+    seen let go: a tap of one still down is no new press"""
     was = ask(sock, 'state').get(field)
     ask(sock, f'tap {key} 40')
-    return until(lambda: ask(sock, 'state').get(field), lambda v: v != was, 10.0)
+    got = until(lambda: ask(sock, 'state').get(field), lambda v: v != was, 10.0)
+    reads(sock, [])
+    return got
+
+
+def reads(sock, keys):
+    """Until the launcher has read `keys` down and no other: a chord's next
+    press sent before that can be read in the same late pass as its let-go"""
+    return until(lambda: sorted(ask(sock, 'state').get('held', [])), lambda h: h == sorted(keys), CEILING)
+
+
+def chord(sock, key):
+    """MENU held, `key` tapped under it, MENU let go; each seen to be read"""
+    ask(sock, 'press menu')
+    reads(sock, ['menu'])
+    ask(sock, f'press {key}')
+    reads(sock, ['menu', key])
+    ask(sock, f'release {key}')
+    reads(sock, ['menu'])
+    ask(sock, 'release menu')
+    reads(sock, [])
+
+
+def on(sock, screens):
+    """The screen in front, once it is one of `screens` (its first frame
+    drawn, so it takes presses: one sent before is let go by as the panel
+    over it closes)"""
+    return until(lambda: ask(sock, 'state').get('screen'), lambda x: x in screens, CEILING)
+
+
+def setting(base, key):
+    """`key` in the device's database while the launcher runs, None for none"""
+    try:
+        with closing(sqlite3.connect(f'file:{base / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5)) as db:
+            row = db.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+    except sqlite3.Error:
+        return None
+    return row[0] if row else None
 
 
 def png_size(path):
@@ -173,8 +221,17 @@ def tour(tmp, env):
         said = [l for l in logfile.read_text().splitlines() if l.startswith('tour: the ') and l.endswith(' step')]
         return said[-1][len('tour: the '):-len(' step')] if said else None
 
-    def to(name, secs=4.0):
-        return until(step, lambda s: s == name, secs)
+    def to(name, secs=CEILING):
+        """Until step `name` is on and takes a press; the step that is on"""
+        until(step, lambda s: s == name or p.poll() is not None, secs)
+        time.sleep(DEAF)
+        return step()
+
+    def tap(key):
+        """A press, and the launcher seen to have acted on it"""
+        ask(sock, f'tap {key} 40')
+        reads(sock, [])
+        ask(sock, 'wait-frames 2', CEILING)
 
     try:
         for _ in range(200):
@@ -184,34 +241,22 @@ def tour(tmp, env):
         check(sock.exists(), 'the tutorial\'s control socket is up')
         if not sock.exists():
             return
-        time.sleep(1.0)
+        until(step, bool, CEILING)
+        time.sleep(DEAF)
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
                           ('b', 'x'), ('x', 'y'), ('y', 'menu'), ('menu', 'quit')):
-            ask(sock, f'tap {key} 40')
+            tap(key)
             if then:
                 to(then)
-            time.sleep(0.35)
-        ask(sock, 'tap menu 40')
-        time.sleep(0.4)
-        ask(sock, 'tap x 40')
+        tap('menu')
+        tap('x')
         to('shot')
-        time.sleep(0.4)
-        ask(sock, 'press menu')
-        time.sleep(0.2)
-        ask(sock, 'tap l1 40')
-        time.sleep(0.2)
-        ask(sock, 'release menu')
+        chord(sock, 'l1')
         check(to('lock') == 'lock', f'pressed through Take a Screenshot to Lock the Screen ({step()})')
-        time.sleep(0.4)
-        ask(sock, 'press menu')
-        time.sleep(0.2)
-        ask(sock, 'tap l2 40')
-        time.sleep(0.2)
-        ask(sock, 'release menu')
+        chord(sock, 'l2')
         check(to('unlock') == 'unlock', f'MENU+L2 is the lock lesson\'s press ({step()})')
         check('lock: locked' not in logfile.read_text(),
               'and locks nothing but the stage: the launcher\'s lock never comes')
-        time.sleep(0.5)
         ask(sock, 'press select+start')
         time.sleep(1.0)
         ask(sock, 'release select+start')
@@ -220,16 +265,14 @@ def tour(tmp, env):
               'SELECT+START let go after 1 s: still locked')
         # Held until Music comes, then let go, as a player watching the bar
         # does: the launcher times the hold by its own frames, and a fixed
-        # 2.4 s seen through frames 470 ms apart came out short of 2 s. The
-        # same 6.4 s in all as before.
+        # 2.4 s seen through frames 470 ms apart came out short of 2 s.
         ask(sock, 'press select+start')
-        got = to('select', 6.4)
+        got = to('select')
         ask(sock, 'release select+start')
         check(got == 'select', f'held past Hold to Unlock: the unlock lesson\'s press, and Music comes ({got})')
         # a line of the lock's own, not the clock's ("clock: auto zone ...")
         check(not any(l.startswith('lock: ') for l in logfile.read_text().splitlines()),
               'and the launcher was never locked or unlocked')
-        time.sleep(0.5)
         for key in ('l1', 'l2', 'r2'):
             ask(sock, f'tap {key} 40')
             time.sleep(1.3)
@@ -450,19 +493,25 @@ def main():
         if not sock.exists():
             print(logfile.read_text()[-2000:])
             return 1
-        time.sleep(1.0)
+        on(sock, ('systems',))
         ask(sock, 'tap a 40')
-        until(lambda: ask(sock, 'state').get('screen'), lambda s: s == 'games', 10.0)
-        time.sleep(1.0)
-        before = frames(sock, tmp, 'before')
+        on(sock, ('games',))
+
+        def still():
+            """The shelf at rest: its art in, no pop-up of the music's song,
+            and two shots of it, frames apart, the same"""
+            st = ask(sock, 'state')
+            if st.get('art') is not True or st.get('songpop') is not False:
+                return False
+            a = frames(sock, tmp, 'before-1')
+            ask(sock, 'wait-frames 4', CEILING)
+            return apart(a, frames(sock, tmp, 'before')) < 0.01
+        check(until(still, bool, CEILING), 'the shelf at rest')
+        before = tmp / 'before.png'
 
         # MENU+L1: the screen on the card, and no menu as MENU is let go
-        ask(sock, 'press menu')
-        time.sleep(0.2)
-        ask(sock, 'tap l1 40')
-        time.sleep(0.2)
-        ask(sock, 'release menu')
-        got = until(lambda: sorted(shots.glob('ZyperOS *.png')) if shots.is_dir() else [], lambda l: l, 6.0)
+        chord(sock, 'l1')
+        got = until(lambda: sorted(shots.glob('ZyperOS *.png')) if shots.is_dir() else [], lambda l: l, CEILING)
         keep = os.environ.get('MENUKEYS_KEEP')      # a folder for the pictures, to look at
         if keep:
             time.sleep(0.4)
@@ -482,25 +531,22 @@ def main():
 
         # MENU alone: the menu, as it is let go
         ask(sock, 'press menu')
+        reads(sock, ['menu'])
         time.sleep(0.3)
-        held = frames(sock, tmp, 'held')
+        down = frames(sock, tmp, 'held')
         ask(sock, 'release menu')
-        k = apart(before, held)
+        k = apart(before, down)
         check(k < 0.05, f'MENU held alone opens nothing yet ({k:.1%} apart)')
         # The menu waited for as it is drawn, not read a fixed second after
         # the let-go: a busy machine drew it later (3.6% apart at 1 s)
         k = until(lambda: apart(before, frames(sock, tmp, 'opened')), lambda k: k > 0.15, 10.0)
         check(k > 0.15, f'MENU let go alone opens the menu ({k:.1%} apart)')
         ask(sock, 'tap b 40')
-        time.sleep(1.0)
+        on(sock, ('games',))
 
         # MENU+L2: locked; SELECT+START held 1 s keeps it, 2.5 s opens it
-        ask(sock, 'press menu')
-        time.sleep(0.2)
-        ask(sock, 'tap l2 40')
-        time.sleep(0.2)
-        ask(sock, 'release menu')
-        locked = until(lambda: 'lock: locked' in logfile.read_text(), lambda x: x, 4.0)
+        chord(sock, 'l2')
+        locked = until(lambda: 'lock: locked' in logfile.read_text(), lambda x: x, CEILING)
         check(locked, 'MENU+L2 locks')
         # What it is over is said once the picture under it is blurred,
         # after "locked" (src/menukeys_screen.c lock_run): waited for, as a
@@ -511,26 +557,30 @@ def main():
               f'on the launcher\'s own screen, over the screen as it was, blurred (no game\'s frame under it) ({over})')
         if keep:
             shutil.copy(frames(sock, tmp, 'locked'), Path(keep) / 'locked.png')
-        time.sleep(0.5)
         ask(sock, 'press select+start')
-        time.sleep(1.0)
         # The hold fills the settings pill at the top (src/osdbar.h's
         # OSDBAR_UNLOCK, desk's `osd`), where the panel had its own bar
-        st = ask(sock, 'state')
-        osd = st.get('osd')
+        # Let go as it is seen there: the lock times the hold by its own
+        # frames, so a fixed second here is another share of it there
+        end = time.time() + CEILING
+        while time.time() < end:
+            st = ask(sock, 'state')
+            osd = st.get('osd')
+            if osd and osd[0] == 5 and osd[1] >= 6:
+                break
+            time.sleep(0.01)
         ask(sock, 'release select+start')
         check(osd is not None and osd[0] == 5 and 6 <= osd[1] <= 14 and st.get('osd_done') is False,
-              f'SELECT+START held 1 s of 2: the unlock\'s pill about half full, its padlock shut ({osd}, {st.get("osd_done")})')
+              f'SELECT+START held short of 2 s: the unlock\'s pill about half full, its padlock shut ({osd}, {st.get("osd_done")})')
         osd = until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [0, 0], 2.0)
         check(osd == [0, 0], f'let go early, the pill goes at once ({osd})')
         time.sleep(0.5)
-        check('lock: unlocked' not in logfile.read_text(), 'SELECT+START held 1 s keeps it locked (Hold to Unlock 2 s)')
+        check('lock: unlocked' not in logfile.read_text(), 'SELECT+START let go halfway keeps it locked (Hold to Unlock 2 s)')
         # Held until it opens, then let go, as a player watching the bar
         # does: the lock times the hold by its own frames (src/mp4lock.c),
-        # and a fixed hold seen through late frames comes out short. The
-        # same 5.6 s in all as before.
+        # and a fixed hold seen through late frames comes out short.
         ask(sock, 'press select+start')
-        unlocked = until(lambda: 'lock: unlocked' in logfile.read_text(), lambda x: x, 5.6)
+        unlocked = until(lambda: 'lock: unlocked' in logfile.read_text(), lambda x: x, CEILING)
         ask(sock, 'release select+start')
         st = ask(sock, 'state')
         osd = st.get('osd')
@@ -553,21 +603,22 @@ def main():
         for _ in range(6):
             if ask(sock, 'state').get('focus') == 'SHOT':
                 break
-            ask(sock, 'tap left 40')
-            time.sleep(0.4)
+            went(sock, 'left', 'cursor')
         st = ask(sock, 'state')
         check(st.get('focus') == 'SHOT', f'the home has the Screenshots group ({st.get("screen")}, {st.get("focus")})')
         ask(sock, 'tap a 40')
         st = until(lambda: ask(sock, 'state'), lambda x: x.get('screen') == 'games', 5.0)
         check(st.get('focus') == 'ZyperOS', f'on it the launcher\'s shot, as ZyperOS ({st.get("focus")})')
+        shelf = frames(sock, tmp, 'shots-shelf')
         ask(sock, 'tap a 40')                      # the viewer, the shot whole
-        time.sleep(1.0)
+        k = until(lambda: apart(shelf, frames(sock, tmp, 'viewing')), lambda k: k > 0.15, CEILING)
+        check(k > 0.15, f'A opens it whole ({k:.1%} apart)')
         if keep:
             shutil.copy(frames(sock, tmp, 'viewer'), Path(keep) / 'viewer.png')
         ask(sock, 'tap x 40')                      # Delete Screenshot's question
-        time.sleep(0.8)
-        ask(sock, 'tap right 40')                  # from Cancel to Delete, beside it (#479)
-        time.sleep(0.4)
+        q = until(lambda: ask(sock, 'state'), lambda s: s.get('focus') == 'Cancel', CEILING)
+        check(q.get('focus') == 'Cancel', f'X asks, on Cancel ({q.get("screen")}, {q.get("focus")})')
+        went(sock, 'right', 'focus')               # from Cancel to Delete, beside it (#479)
         ask(sock, 'tap a 40')
         gone = until(lambda: sorted(shots.glob('ZyperOS *.png')), lambda l: not l, 5.0)
         check(not gone, f'X deletes it from the card ({[g.name for g in gone]})')
@@ -576,8 +627,9 @@ def main():
         # cursor is (the Pixel 2 test of 1.1.1-test.3: "Home Screen is
         # fixed" on every row); MENU's capture keeps MENU's glyph as it
         # leaves (it turned into SELECT's); Hold to Unlock has 0.5 s
+        on(sock, ('systems', 'games'))
         ask(sock, 'tap b 40')
-        time.sleep(0.6)
+        on(sock, ('systems',))
         ask(sock, 'tap menu 40')
         until(lambda: ask(sock, 'state').get('screen'), lambda x: x not in ('systems', 'games'), 4.0)
         for _ in range(8):
@@ -631,16 +683,24 @@ def main():
             went(sock, 'down', 'cursor')
         went(sock, 'up', 'cursor')
         mark = len(logfile.read_text().splitlines())
+
+        def captured():
+            return [l[len('hotkeys: the capture shows '):] for l in logfile.read_text().splitlines()[mark:]
+                    if l.startswith('hotkeys: the capture shows ')]
+        # The capture up (its first frame drawn, so it takes keys: MENU is a
+        # word of its own there), MENU seen in it, R1 seen in it, and MENU let
+        # go: kept once the screen has left, so every key it showed is said
         ask(sock, 'tap a 40')
-        time.sleep(0.8)
+        check(until(lambda: 'Waiting for the keys' in dw.drawn_lines(logfile.read_text()), bool, CEILING),
+              'A on Screenshot: its capture is up')
         ask(sock, 'press menu')
-        time.sleep(0.3)
-        ask(sock, 'tap r1 40')
-        time.sleep(0.3)
+        until(captured, lambda l: l[-1:] == ['MENU'], CEILING)
+        ask(sock, 'press r1')
+        until(captured, lambda l: l[-1:] == ['MENU+R1'], CEILING)
+        ask(sock, 'release r1')
         ask(sock, 'release menu')
-        time.sleep(1.2)
-        shown = [l[len('hotkeys: the capture shows '):] for l in logfile.read_text().splitlines()[mark:]
-                 if l.startswith('hotkeys: the capture shows ')]
+        until(lambda: setting(base, 'menukeys'), lambda v: v and 'shot:r1' in v.lower(), CEILING)
+        shown = captured()
         check(shown and shown[-1] == 'MENU+R1' and all(k.startswith('MENU') for k in shown),
               f'MENU+R1 captured, and its glyph stays MENU\'s as the screen leaves ({shown})')
 
@@ -649,24 +709,20 @@ def main():
             if ask(sock, 'state').get('focus') == 'Hold to Unlock':
                 break
             went(sock, 'down', 'cursor')
-        ask(sock, 'tap left 40')
-        time.sleep(0.3)
-        ask(sock, 'tap left 40')
-        time.sleep(0.3)
+        for _ in range(2):
+            was = setting(base, 'menukeys')
+            ask(sock, 'tap left 40')
+            until(lambda: setting(base, 'menukeys'), lambda v: v != was, CEILING)
+            reads(sock, [])
         ask(sock, 'tap menu 40')            # MENU closes every screen
-        until(lambda: ask(sock, 'state').get('screen'), lambda x: x in ('systems', 'games'), 4.0)
-        time.sleep(0.8)
+        on(sock, ('systems', 'games'))
         n0 = logfile.read_text().count('lock: unlocked')
-        ask(sock, 'press menu')
-        time.sleep(0.2)
-        ask(sock, 'tap l2 40')
-        time.sleep(0.2)
-        ask(sock, 'release menu')
-        time.sleep(0.6)
-        # Held until it opens, as above; the hold it took is the one set
-        # here. The same 2.8 s in all as before.
+        shut = logfile.read_text().count('lock: locked')
+        chord(sock, 'l2')
+        until(lambda: logfile.read_text().count('lock: locked'), lambda x: x > shut, CEILING)
+        # Held until it opens, as above; the hold it took is the one set here
         ask(sock, 'press select+start')
-        opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, 2.8)
+        opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, CEILING)
         ask(sock, 'release select+start')
         check(opened > n0 and logfile.read_text().count('lock: unlocked (Hold to Unlock 500 ms)') == 1,
               'Hold to Unlock at 0.5 s: SELECT+START held opens the lock, at 0.5 s')
@@ -696,12 +752,11 @@ def main():
                      lambda l: l and l[-1] == 'menubutton: select', 3.0)
         check(held and held[-1] == 'menubutton: select', f'MENU Button: Hold SELECT ({held[-1:] if held else held})')
         ask(sock, 'tap menu 40')
-        until(lambda: ask(sock, 'state').get('screen'), lambda x: x in ('systems', 'games'), 4.0)
-        time.sleep(0.8)
+        on(sock, ('systems', 'games'))
         done0 = logfile.read_text().count('osd: the hold done (MENU)')
         ask(sock, 'press select')
-        first = until(lambda: ask(sock, 'state'), lambda s: s.get('osd') and s['osd'][0] == 4, 1.0)
-        full = until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [4, 20], 3.0)
+        first = until(lambda: ask(sock, 'state'), lambda s: s.get('osd') and s['osd'][0] == 4, CEILING)
+        full = until(lambda: ask(sock, 'state').get('osd'), lambda o: o == [4, 20], CEILING)
         time.sleep(0.6)
         kept = ask(sock, 'state')
         ask(sock, 'release select')
@@ -718,16 +773,10 @@ def main():
               f'let go: MENU opens, the pill gone ({opened}, {osd})')
         check('menu: SELECT held as MENU, its pill up' in logfile.read_text(), 'the launcher says the pill came up')
         ask(sock, 'tap menu 40')
-        until(lambda: ask(sock, 'state').get('screen'), lambda x: x in ('systems', 'games'), 4.0)
-        time.sleep(0.8)
+        on(sock, ('systems', 'games'))
         n0 = logfile.read_text().count('lock: unlocked')
-        ask(sock, 'press menu')
-        time.sleep(0.2)
-        ask(sock, 'tap l2 40')
-        time.sleep(0.2)
-        ask(sock, 'release menu')
-        until(lambda: logfile.read_text().count('lock: locked'), lambda x: x >= 3, 4.0)
-        time.sleep(0.6)
+        chord(sock, 'l2')
+        until(lambda: logfile.read_text().count('lock: locked'), lambda x: x >= 3, CEILING)
         ask(sock, 'press select')
         time.sleep(1.3)
         osd = ask(sock, 'state').get('osd')
@@ -735,7 +784,7 @@ def main():
         check(osd == [0, 0], f'Hold SELECT under the lock: no MENU pill, MENU opens nothing there ({osd})')
         time.sleep(0.4)
         ask(sock, 'press select+start')
-        opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, 2.8)
+        opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, CEILING)
         ask(sock, 'release select+start')
         check(opened > n0, 'and SELECT+START held still opens it')
     finally:

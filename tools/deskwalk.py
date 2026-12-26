@@ -114,6 +114,25 @@ class Walk:
         return until(lambda: self.proc.poll() is not None or
                      (self.at(screen, focus) and (then is None or then())))
 
+    def leaves(self, key):
+        """`key`, then a wait until another panel than the one up is in
+        front (its name not known beforehand, MENU's first tab): True when
+        one is. A press sent while a panel opens or closes is let go by, as
+        a player's is, so the next one waits for this"""
+        was = self.state().get('screen')
+        self.press(key)
+        return until(lambda: self.proc.poll() is not None or
+                     self.state().get('screen', was) not in ('', was)) and self.proc.poll() is None
+
+    def tab(self, name, most=8):
+        """R1, each press waited for, until the tab `name` is up"""
+        for _ in range(most):
+            if self.at(name):
+                return True
+            if not self.leaves('r1'):
+                return False
+        return self.at(name)
+
     def to(self, key, focus, screen=None, most=12):
         """`key` until the row under the cursor says `focus`, each press
         waited for (the cursor on another row); True when it does"""

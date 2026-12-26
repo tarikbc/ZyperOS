@@ -39,6 +39,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 DELAY_MS = 3000
+# Far beyond the slowest computer's answer: reached only when it never comes
+CEILING = 30
 fails = []
 times = {}
 
@@ -107,6 +109,16 @@ def wait_for(logf, pattern, after=0, timeout=10.0):
     return None
 
 
+def until(get, ok):
+    """get() until ok(it) holds, or the ceiling; the last one got"""
+    end = time.time() + CEILING
+    got = get()
+    while not ok(got) and time.time() < end:
+        time.sleep(0.02)
+        got = get()
+    return got
+
+
 def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS):
     print(f'{name}:')
     card = tmp / f'card-{name}'
@@ -138,9 +150,17 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS)
         # The computer on the cable is asked about once the shelf is up
         m = wait_for(logf, r'usb: a computer is on the cable', timeout=15)
         check(m is not None, f'{name}: the computer on the cable is asked about')
-        time.sleep(1.0)                          # the question's panel up
+        # The question up and taking presses, then its next tile under the
+        # cursor: a press while it opens is let go by, and one that comes with
+        # Right's is A on the tile before
+        def tile():
+            s = ask(sock, 'state')
+            return s.get('focus') if s.get('screen') == 'Computer Connected' else None
+        first = until(tile, bool)
+        check(bool(first), f'{name}: Computer Connected is up ({first})')
         ask(sock, 'tap right')
-        time.sleep(0.3)
+        second = until(tile, lambda t: t not in (None, first))
+        check(second not in (None, first), f'{name}: Right steps to its next tile ({first}, {second})')
         mark = len(logf.read_text(errors='replace'))
         t_press = time.time()
         lat = ask(sock, 'latency a')
@@ -210,10 +230,11 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS)
                   f'{name}: the launcher ended {ms:.0f} ms after POWER, the bind ({delay} ms) still on its way')
             return
         elif expect == 'still':
-            time.sleep(1.5)
-            text = logf.read_text(errors='replace')[mark:]
-            check('usb: the computer answers over the cable: the link left as it is' in text,
+            check(wait_for(logf, r'usb: the computer answers over the cable: the link left as it is', after=mark,
+                           timeout=CEILING) is not None,
                   f'{name}: the computer answered, the link left as it is')
+            time.sleep(1.5)                      # any write would have come by now
+            text = logf.read_text(errors='replace')[mark:]
             check("the gadget's UDC" not in text and 'soft_connect' not in text,
                   f'{name}: nothing bound, unbound or toggled')
             check((root / 'udc/fake.udc/soft_connect').read_text() == '', f'{name}: soft_connect never written')

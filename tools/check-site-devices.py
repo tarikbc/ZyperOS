@@ -60,6 +60,9 @@ const __ce = console.error; console.error = (...a) => { __errs.push('console: ' 
 # The page's own checks, in the page; a list of problems
 CHECK = r"""(async () => {
   const P = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  // Until ok() holds, however late this computer draws; the ceiling is
+  // reached only when it never does, and what is wrong then is said
+  const until = async ok => { for (const end = performance.now() + 30000; !ok() && performance.now() < end;) await wait(50); return ok(); };
   const shown = e => e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
   if (scrollY > 0) P.push(`the page opened scrolled to ${scrollY}, not its top`);
   const W = innerWidth, data = JSON.parse(document.querySelector('#device-data').textContent).devices;
@@ -84,7 +87,8 @@ CHECK = r"""(async () => {
   // Player 2's handheld loads its model once the section is near: look at it
   // once, so each choice below must move that model to the chosen handheld
   document.querySelector('#player-two').scrollIntoView({ block: 'center' });
-  await wait(1500);
+  const p2State = () => document.querySelector('.p2-handheld').dataset.p2Model;
+  if (!await until(() => ['ready', 'fallback'].includes(p2State()))) P.push(`Player 2's handheld is still ${p2State()} with its section in view`);
   scrollTo(0, 0);
   await wait(300);
   const next = document.querySelector('.hero-next');
@@ -96,38 +100,59 @@ CHECK = r"""(async () => {
     next.click();
     await wait(700);
     if (scrollY !== y) P.push(`${d.id}: choosing it scrolled the page`);
-    if (middle() !== d.id) { P.push(`${d.id}: R1 put ${middle()} in the middle`); continue; }
-    if (document.documentElement.dataset.device !== d.id) P.push(`${d.id}: the page follows ${document.documentElement.dataset.device}`);
-    const name = document.querySelector('.hero-name b');
-    if (name.textContent !== d.title) P.push(`${d.id}: the hero names ${name.textContent}`);
-    if (name.scrollWidth > name.clientWidth + 1) P.push(`${d.id}: its name does not fit under the hero`);
-    if (Boolean(document.querySelector('.hero-test')) !== Boolean(d.test)) P.push(`${d.id}: the hero ${d.test ? 'does not say' : 'says'} In testing`);
-    const tour = document.querySelector('#tour-image').getAttribute('src');
-    if (d.captures && !tour.startsWith(`img/${d.captures}/`)) P.push(`${d.id}: the tour shows ${tour}`);
-    if (document.documentElement.scrollWidth > W) P.push(`${d.id}: sideways scroll`);
-    const address = new URLSearchParams(location.search).get('device');
-    if (address !== (d === data[0] ? null : d.id)) P.push(`${d.id}: the address says ?device=${address}`);
-    const marks = [...document.querySelectorAll('.not-yet')]
-      .filter(e => !e.dataset.devices.split(' ').includes(d.id) && getComputedStyle(e).display !== 'none');
-    if (marks.length) P.push(`${d.id}: another handheld's mark shown: ${marks[0].textContent}`);
-    const others = [...document.querySelectorAll('[data-for]')]
-      .filter(e => !e.dataset.for.split(' ').includes(d.id) && getComputedStyle(e).display !== 'none');
-    if (others.length) P.push(`${d.id}: another handheld's part shown: ${others.slice(0, 3).map(e => e.dataset.for + ' ' + e.className + ' ' + e.textContent.trim().slice(0, 40)).join(' | ')}`);
-    for (const [what, selector] of [['Player 2', '.p2-device'], ['the music section', '.music-device']]) {
-      const own = [...document.querySelectorAll(selector)].filter(e => getComputedStyle(e).display !== 'none');
-      if (own.length !== 1 || own[0].dataset.for !== d.id) P.push(`${d.id}: ${what} shows ${own.map(e => e.dataset.for).join(',') || 'nothing'}`);
-    }
-    // ... and draws it there: its poster, or its own model once ready
-    const p2 = document.querySelector(`.p2-device[data-model="${d.id}"]`);
-    const p2Poster = p2 && getComputedStyle(p2.querySelector('.p2-model-poster')).visibility === 'visible';
-    const p2Model = p2 && document.querySelector('.p2-handheld').dataset.p2Model === 'ready' && !p2.querySelector('[data-p2-model-view]').hasAttribute('aria-hidden');
-    if (!p2Poster && !p2Model) P.push(`${d.id}: Player 2 draws no handheld (no poster, and its model is not the one loaded)`);
-    const frame = document.querySelector('#tour-image').getBoundingClientRect();
-    if (Math.abs(frame.width / frame.height - d.screen[0] / d.screen[1]) > 0.02) P.push(`${d.id}: the tour's frame is ${frame.width}x${frame.height}, not its screen's shape ${d.screen.join('x')}`);
+    // What the choice changes, looked at until it is all there: a late page
+    // is not a wrong one
+    const wrong = () => {
+      const Q = [];
+      if (middle() !== d.id) { Q.push(`${d.id}: R1 put ${middle()} in the middle`); return Q; }
+      if (document.documentElement.dataset.device !== d.id) Q.push(`${d.id}: the page follows ${document.documentElement.dataset.device}`);
+      const name = document.querySelector('.hero-name b');
+      if (name.textContent !== d.title) Q.push(`${d.id}: the hero names ${name.textContent}`);
+      if (name.scrollWidth > name.clientWidth + 1) Q.push(`${d.id}: its name does not fit under the hero`);
+      if (Boolean(document.querySelector('.hero-test')) !== Boolean(d.test)) Q.push(`${d.id}: the hero ${d.test ? 'does not say' : 'says'} In testing`);
+      const tour = document.querySelector('#tour-image').getAttribute('src');
+      if (d.captures && !tour.startsWith(`img/${d.captures}/`)) Q.push(`${d.id}: the tour shows ${tour}`);
+      if (document.documentElement.scrollWidth > W) Q.push(`${d.id}: sideways scroll`);
+      const address = new URLSearchParams(location.search).get('device');
+      if (address !== (d === data[0] ? null : d.id)) Q.push(`${d.id}: the address says ?device=${address}`);
+      const marks = [...document.querySelectorAll('.not-yet')]
+        .filter(e => !e.dataset.devices.split(' ').includes(d.id) && getComputedStyle(e).display !== 'none');
+      if (marks.length) Q.push(`${d.id}: another handheld's mark shown: ${marks[0].textContent}`);
+      const others = [...document.querySelectorAll('[data-for]')]
+        .filter(e => !e.dataset.for.split(' ').includes(d.id) && getComputedStyle(e).display !== 'none');
+      if (others.length) Q.push(`${d.id}: another handheld's part shown: ${others.slice(0, 3).map(e => e.dataset.for + ' ' + e.className + ' ' + e.textContent.trim().slice(0, 40)).join(' | ')}`);
+      for (const [what, selector] of [['Player 2', '.p2-device'], ['the music section', '.music-device']]) {
+        const own = [...document.querySelectorAll(selector)].filter(e => getComputedStyle(e).display !== 'none');
+        if (own.length !== 1 || own[0].dataset.for !== d.id) Q.push(`${d.id}: ${what} shows ${own.map(e => e.dataset.for).join(',') || 'nothing'}`);
+      }
+      // ... and draws it there: its poster, or its own model once ready
+      const p2 = document.querySelector(`.p2-device[data-model="${d.id}"]`);
+      const p2Poster = p2 && getComputedStyle(p2.querySelector('.p2-model-poster')).visibility === 'visible';
+      const p2Model = p2 && document.querySelector('.p2-handheld').dataset.p2Model === 'ready' && !p2.querySelector('[data-p2-model-view]').hasAttribute('aria-hidden');
+      if (!p2Poster && !p2Model) Q.push(`${d.id}: Player 2 draws no handheld (no poster, and its model is not the one loaded)`);
+      const frame = document.querySelector('#tour-image').getBoundingClientRect();
+      if (Math.abs(frame.width / frame.height - d.screen[0] / d.screen[1]) > 0.02) Q.push(`${d.id}: the tour's frame is ${frame.width}x${frame.height}, not its screen's shape ${d.screen.join('x')}`);
+      return Q;
+    };
+    await until(() => !wrong().length);
+    P.push(...wrong());
   }
   await wait(500);
   return P.concat(window.__errs);
 })()"""
+
+
+def until(dt, expression, ceiling=30):
+    """Whether the page says true to `expression`, looked at every 50 ms; the
+    ceiling is reached only when it never does"""
+    end = time.monotonic() + ceiling
+    while True:
+        said = dt.call("Runtime.evaluate", returnByValue=True, expression=expression)
+        if said.get("result", {}).get("value") is True:
+            return True
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
 
 
 def fakes(count):
@@ -217,12 +242,15 @@ def run(chrome, extra, shots):
             for width, height, phone in ((1440, 900, False), (375, 812, True)):
                 dt.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=phone)
                 dt.call("Page.navigate", url=f"http://127.0.0.1:{server.server_port}/?check={width}")
-                for _ in range(200):
-                    state = dt.call("Runtime.evaluate", returnByValue=True, expression="document.readyState")
-                    if state.get("result", {}).get("value") == "complete":
-                        break
-                    time.sleep(0.1)
-                time.sleep(2.5)
+                # This page and not the one before it, its scripts run, its
+                # letters loaded and the community's numbers in. By its own
+                # word in the address and not the whole of it: the page adds
+                # the handheld it remembers from the one before
+                if not until(dt, f"new URLSearchParams(location.search).get('check') === '{width}' && document.readyState === 'complete'"
+                                 " && document.fonts.status === 'loaded'"
+                                 " && !!document.querySelector('.fan-item[data-o=\"0\"]')"
+                                 " && document.querySelector('.cta [data-count=\"stars\"]')?.textContent === '93'"):
+                    problems.append(f"{count} handhelds at {width}: the page did not come up with its handhelds and its numbers")
                 if shots:
                     clip = dt.call("Runtime.evaluate", returnByValue=True, expression=
                                    "(() => { const r = document.querySelector('.hero').getBoundingClientRect(); return r.bottom + scrollY; })()")["result"]["value"]
@@ -239,8 +267,12 @@ def run(chrome, extra, shots):
                 problems += [f"{count} handhelds at {width}: {p}" for p in found["result"]["value"]]
                 # A link with ?device= opens the page on that handheld
                 last = listed["devices"][-1]["id"]
-                dt.call("Page.navigate", url=f"http://127.0.0.1:{server.server_port}/?device={last}&check={width}")
-                time.sleep(2.5)
+                dt.call("Page.navigate", url=f"http://127.0.0.1:{server.server_port}/?device={last}&check={width}-link")
+                until(dt, f"new URLSearchParams(location.search).get('check') === '{width}-link'"
+                          f" && new URLSearchParams(location.search).get('device') === {json.dumps(last)}"
+                          " && document.readyState === 'complete'"
+                          f" && document.documentElement.dataset.device === {json.dumps(last)}"
+                          f" && document.querySelector('.fan-item[data-o=\"0\"]')?.dataset.model === {json.dumps(last)}")
                 opened = dt.call("Runtime.evaluate", returnByValue=True, expression=
                                  "document.querySelector('.fan-item[data-o=\"0\"]')?.dataset.model === document.documentElement.dataset.device"
                                  " && document.documentElement.dataset.device")["result"].get("value")

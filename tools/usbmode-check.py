@@ -206,13 +206,7 @@ def shelf(w):
 
 def to_row(w, row):
     """MENU from the shelf, R1 to Connections, Down to `row`: True there"""
-    if not w.step('menu', None, then=lambda: w.state().get('screen', '') not in ('', 'systems', 'games')):
-        return False
-    for _ in range(8):
-        if w.at('Connections'):
-            break
-        w.step('r1', None, then=lambda: True)
-    return w.at('Connections') and w.to('down', row, 'Connections', most=16)
+    return w.leaves('menu') and w.tab('Connections') and w.to('down', row, 'Connections', most=16)
 
 
 def asked(s, after):
@@ -347,7 +341,7 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
               f'{name}: the computer\'s network up: the way in, and not asked again')
         w.press('b')
         check(dw.until(lambda: s.said(r'xfer: closed', m)) and dw.until(lambda: not request.exists()) and
-              s.said(r'usb: the port let go', m),
+              dw.until(lambda: s.said(r'usb: the port let go', m)),
               f'{name}: B closes File Transfer and lets the port go (usbrole\'s request gone)')
         check(dw.until(back), f'{name}: back to MENU > Connections, the cursor on its row')
 
