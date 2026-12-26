@@ -1,16 +1,17 @@
 CHECKS += check-r36s-clones
 #| the R36S clone boards: each overlay in board/r36s/overlays/clone-*.dtbo is dtc's build of its
 #| .dts and holds its board's lines as the board's stock tree has them (the V12 clones' and the G80
-#| boards', or the K36's, the R36 Ultra's and the R36 Ultra X's own: the panel's mode and init
+#| boards', or the K36's, the XiFan R36 Pro's, the R36 Ultra's and the R36 Ultra X's own: the panel's mode and init
 #| commands, whether its clock lane rests while they go out, its reset, its
 #| power switch or RK817 rail, the sticks' enable and which axes turn round, a button on another line
 #| than the clone tree's (the R36 Ultra X's FN, L2 and R2), the speaker's amplifier
 #| line and sound card, the second slot, the battery, and the charge's voltage where it is lower than
 #| the stock tree's), written out by hand in the check, apart from
 #| the script that makes them; the card carries the clone tree and every overlay, boot-prelude.cmd's
-#| zy_clone= boots them, the installer's Clone boards are the same boards and the kernel has the
+#| zy_clone= boots them, the installer's Clone boards are the same boards, r36s-boot.txt's help lists
+#| them too, each id alone, and writes no setting out as a whole line, and the kernel has the
 #| amplifier's driver; the clone tree and its overlays name nothing for their one red LED, but the
-#| R36 Ultra's, the K36's and the EE clones', which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
+#| R36 Ultra's, the K36's, the R36 Pro's and the EE clones', which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
 #| Lights' Off), and the V12 Variant 2's, which name red alone and say the same, which no tree or overlay of a genuine R36S says, and
 #| the Y3506 tree deletes the genuine light with its colours and names its own blue one, on gpio0
 #| PA0, which goes dark (Color has Blue and Off there). Each

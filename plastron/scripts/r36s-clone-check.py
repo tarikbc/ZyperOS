@@ -11,6 +11,7 @@ Each board's lines are below as its stock tree has them (dArkOSen-R36S,
 djparentx/dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27, MIT,
 boot/dtb/clone/*/rk3326-r36s-linux.dtb; the K36's, the R36 Ultra's and the
 R36 Ultra X's own, rk3326-evb-lp3-v12-linux.dtb, and the R36S EE clone's, rf3536k3ka.dtb,
+and the XiFan R36 Pro's, of the same name, its panel the K36 Panel 4's,
 with their sticks' channels and orientation from lcdyk0517/arkos4clone at
 de38c910be11d9de9e287db0e80eecab5523ca24, MIT, boot/dArkOS/consoles/k36/,
 r36ultra/, r36ultrax/, "clone type1 panel1"/ and "clone type1 panel2"/),
@@ -34,8 +35,8 @@ from the script that makes the overlays, so a change to either shows.
       dArkOSen-R36S's folders, below), the same bytes as the one here.
   r36s-clone-check.py --vendor DIR --sticks DIR
       The same for the boards whose stock trees are their vendors' own (the
-      K36's, the R36 Ultra's, the R36 Ultra X's and the R36S EE clone's,
-      in DIR as their folders below), with
+      K36's, the R36 Pro's, the R36 Ultra's, the R36 Ultra X's and the R36S
+      EE clone's, in DIR as their folders below), with
       arkos4clone's boot/dArkOS/consoles/ for their sticks.
   r36s-clone-check.py --y3506-stock DIR
       The same for the Y3506 boards, from DIR's stock trees (a folder each,
@@ -101,7 +102,8 @@ BOTH = LEFT + ['invert-absrx', 'invert-absry']
 # give the same overlay but for the lines that name the trees (also). A
 # board on its vendor's stock tree (vendor) has it under that folder (as
 # VENDOR_FILE, or its own file name), and its sticks' tree (sticks) in
-# arkos4clone's consoles; one with no second
+# arkos4clone's consoles, and its panel from another board's stock tree, by
+# its folder, where its units have that one (screen); one with no second
 # card slot (slot False) has its sdio turned off, or set up for the Wi-Fi
 # chip soldered there: an RK915 (wifi, its host-wake line), as
 # board/r36s/dts/rk3326-rk915.dtsi sets the slot up. One with buttons on
@@ -191,6 +193,20 @@ BOARDS = {
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=151,
                   mode='30000 640,46,2,44 480,16,2,14'),
+    # The XiFan R36 Pro, for the units that run on K36 Panel 4: the K36's
+    # board, but its speaker is on an amplifier fed from the headphone output
+    # (its stock tree's use-ext-amplifier; a unit on k36p4, on 1.1.2, silent
+    # at SPK and playing at HP, Board 319), and its battery is its own. Its
+    # stock tree names Panel 1's screen, and that unit runs on Panel 4's, so
+    # the panel comes from the K36 Panel 4's tree (screen), on the same reset
+    # and power. No jack_proof: its logs read "out" at both starts, but say
+    # neither that the jack was empty then nor what a plug reads
+    'r36prop4': dict(stock='R36 Pro (emmc)/Stock', name='XiFan R36 Pro Panel 4', vendor=True, file='rf3536k3ka.dtb',
+                     also=['R36 Pro (emmc)/Gamely-Code Ver'], screen='K36/Stock (Panel4)',
+                     sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH, blue=P('gpio0 PA0'),
+                     reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                     amp=P('gpio3 PA7'), card=AMPLIFIED, mah=1848, init=151,
+                     mode='30000 640,46,2,44 480,16,2,14'),
     # The R36 Ultra: its two stock trees, the same 720x720 panel at 50 and
     # 45 MHz; its sdio is its RK915 Wi-Fi's, no second slot: both trees'
     # wireless-wlan, wifi_chip_type "rk915", its enable on gpio0 PA2
@@ -952,6 +968,15 @@ def check_wiring():
     check(all('--y3506 ' in read(rel) and Y3506_DTB in read(rel) for rel in (
         'plastron/buildroot/board/r36s/post-image.sh', 'plastron/scripts/build-r36s-kernel.sh')),
         'post-image.sh and build-r36s-kernel.sh lay the Y3506 boards on the built Y3506 tree')
+    # r36s-boot.txt's help names a board's id alone, never the whole line it
+    # goes on: a search for the card's own zy_clone= line, to change it, would
+    # stop at the help, where a change does nothing (Board 319). Every id is
+    # there, once
+    txt = read('plastron/buildroot/board/r36s/r36s-boot.txt').splitlines()
+    whole = [l for l in txt if re.match(r'#(\s|$)', l) and re.search(r'\bzy_[a-z_]+=\w', l)]
+    check(not whole, 'r36s-boot.txt\'s help writes no setting out as a line%s' % ''.join('\n         ' + l for l in whole))
+    table = [w for l in txt if l.startswith('#   ') for w in re.findall(r'[a-z0-9]+', l.rsplit('  ', 1)[-1])]
+    check(sorted(table) == sorted(BOARDS), 'r36s-boot.txt\'s help lists the boards above, once each: %s' % ' '.join(table))
     rs = read('installer/src-tauri/src/r36s.rs')
     ids = re.findall(r'^\s*clone\("([a-z0-9]+)",', rs, re.M)
     check(sorted(ids) == sorted(BOARDS), 'the installer\'s Clone boards are the boards above: %s' % ' '.join(ids))
@@ -1192,6 +1217,8 @@ def check_stock(stock, vendor=False, sticks=None):
             if b.get('vendor', False) != vendor or b.get('tree') == 'y3506':
                 continue
             extra = ['--sticks', os.path.join(sticks, b['sticks_tree'])] if vendor else []
+            if b.get('screen'):
+                extra += ['--screen', os.path.join(stock, b['screen'], VENDOR_FILE)]
             own = b.get('file', file)
             src = os.path.join(stock, b['stock'], own)
             if not check(os.path.isfile(src), '%s is there' % os.path.relpath(src, stock)):

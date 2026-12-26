@@ -130,6 +130,12 @@ stock cards' rf3536k3ka.dtb, the same way):
                  stock tree of a unit printed R36S-V20 2025-05-18 give the
                  same overlay
   clone-k36p4    the K36, Panel 4: K36, Stock (Panel4)
+  clone-r36prop4 the XiFan R36 Pro that runs on clone-k36p4: R36 Pro
+                 (emmc), Stock (rf3536k3ka.dtb), but its panel from K36,
+                 Stock (Panel4) (--screen): its own tree names the K36
+                 Panel 1's, and the unit of Board 319 runs on Panel 4's.
+                 It is clone-k36p4 but for the sound card and the
+                 battery's capacity, resistance and curve
   clone-ultrav1  the R36 Ultra: R36 Ultra, Stock
   clone-ultrav2  the R36 Ultra: R36 Ultra, Stock V2 (the same 720x720
                  panel as Stock, at 45 MHz for 50)
@@ -146,6 +152,13 @@ come from lcdyk0517/arkos4clone's own trees for them (MIT),
 commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
 
   k36/rk3326-k36-linux.dtb              channels 2 3 1 0, both sticks turned
+                                        (94,407 bytes, sha256 fdf46e3dc8a9
+                                        408edc254dd3006cc80cd4c752427f1248c7
+                                        6e49c6fa7d9cbe88); clone-r36prop4's too
+  r36pro/rk3326-r36pro-linux.dtb        channels 2 3 1 0, the left turned;
+                                        read, not used (94,467 bytes, sha256
+                                        9d42f53ee366acf4e888e5ebe7e87a48206c
+                                        9ce0a77fa8090c3240b41d98421c)
   r36ultra/rk3326-r36ultra-linux.dtb    channels 2 3 1 0, the left turned
   r36ultrax/rk3326-r36ultrax-linux.dtb  channels 2 3 1 0, the left turned,
                                         and FN on gpio3 PD2, R2 on PA0, L2
@@ -172,12 +185,14 @@ byte, on the same reset, power and sticks' lines, and the EE clone's
 battery), the left stick turned alone, and an R36S clone printed R36S-V20
 2025-05-18, whose stock tree is the EE clone's Panel 4 one, ran its right
 stick the wrong way on both axes on clone-k36p4 (1.1.2). So clone-eep4
-turns the left alone.
+turns the left alone. The R36 Pro of Board 319 ran clone-k36p4 (1.1.2) with
+everything right but the sound, so clone-r36prop4 keeps the K36's four, where
+arkos4clone's R36 Pro tree turns the left alone.
 
 Each board's sound card is where its stock kernel plays the speaker (the
 clone tree's dts says why): the card with the amplifier fed from the
 headphone output where the codec names use-ext-amplifier (Variant 1
-Panel 3 A, Variant 2 Panel 1 A), the class D behind the amplifier line where
+Panel 3 A, Variant 2 Panel 1 A, the R36 Pro), the class D behind the amplifier line where
 it names the line alone (Variant 3, the K36, the R36 Ultra), the class D
 alone where it names no line (Variant 2 Panel 1, the G80 boards). Variant 1
 Panel 8 A names use-ext-amplifier, but its speaker plays on the class D
@@ -190,19 +205,21 @@ board/r36s/dts/rk3326-rk915.dtsi does (the R36 Ultra's two), its enable
 line as the slot's power sequence and its interrupt the stock tree's
 host-wake line (docs/devices/r36s.md, "Built-in Wi-Fi: the RK915 clones").
 
-The R36 Ultra's two, the K36's two and the EE clones' two have a blue
-light as well, blue:status, beside the clone tree's red one, from their stock
+The R36 Ultra's two, the K36's two, the R36 Pro and the EE clones' two have a
+blue light as well, blue:status, beside the clone tree's red one, from their stock
 trees' charge_blue_gpio. The V12's Variant 2 names its red light alone, from
 its stock trees' bat_low_gpio.
 
 To make one again (NAME only for an overlay that serves several boards, or
-names a board its tree does not; --sticks for a vendor's tree):
+names a board its tree does not; --sticks for a vendor's tree; --screen for
+units with another panel than their stock tree names):
 
     python3 plastron/scripts/r36s-panel.py --clone STOCK.dtb \
-        plastron/buildroot/board/r36s/overlays/clone-ID.dtbo [NAME] [--sticks TREE]
+        plastron/buildroot/board/r36s/overlays/clone-ID.dtbo [NAME] \
+        [--sticks TREE] [--screen TREE]
 
 and all of them, compared with the ones here, from a copy of dArkOSen-R36S's
-boot/dtb/clone/, and of the K36's, the R36 Ultra's and the R36S-V12 EE
+boot/dtb/clone/, and of the K36's, the R36 Pro's, the R36 Ultra's and the R36S-V12 EE
 clone's stock trees (in the folders above) with arkos4clone's
 boot/dArkOS/consoles/:
 

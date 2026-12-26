@@ -15,7 +15,7 @@
 #zy_panel=plus
 #
 # AN R36H? A landscape case with no FN key; its board says HL-R36H-V20 or
-# HL-R36H-V21. Keep its panel line (zy_panel=4 on a V20, 4v22 on a V21) and
+# HL-R36H-V21. Keep its zy_panel line (4 on a V20, 4v22 on a V21) and
 # take the # off the line below too: ZyperOS then knows it is an R36H, and
 # its MENU is R3 (MENU > System > Hotkeys sets another).
 #zy_handheld=r36h
@@ -27,34 +27,38 @@
 # the Rockchip chip: a genuine R36S-V12 has two, the V12 clones one. A clone
 # takes its board's line here instead of a zy_panel line, named as the board
 # list of dArkOSen-R36S names it (its SELECT MODEL script), which the
-# installer's Clone boards list writes for you. Try the next if the screen
-# stays black:
-#   R36S-V12 2023-08-18 Variant 1 Panel 3 A    zy_clone=v1p3a
-#   R36S-V12 2023-08-18 Variant 1 Panel 8 A    zy_clone=v1p8a
-#   R36S-V12 2023-08-18 Variant 2 Panel 1      zy_clone=v2p1
-#   R36S-V12 2023-08-18 Variant 2 Panel 1 A    zy_clone=v2p1a
-#   R36S-V12 2023-08-18 Variant 3 Panel 3      zy_clone=v3p3
-#   R36S-V12 2023-08-18 Variant 3 Panel A      zy_clone=v3pa
-#   G80C-MB or G80CA-MB, Panel 8               zy_clone=g80p8
-#   G80C-MB or G80CA-MB, Panel 9               zy_clone=g80p9
-#   R36S-V12 EE clone, Panel 1                 zy_clone=eep1
-#   K36, Panel 1 (also its V2 and 2TF)         zy_clone=k36p1
-#   R36S EE clone, Panel 4                     zy_clone=eep4
-#   K36, Panel 4                               zy_clone=k36p4
-#   R36 Ultra, its first stock card            zy_clone=ultrav1
-#   R36 Ultra, its V2 stock card               zy_clone=ultrav2
-#   R36 Ultra X (GRC802-MB V1.1-20260305)      zy_clone=ultrax
-#   Y3506_V05_20251215, marked 2551 (Panel 3)  zy_clone=ss2551
-#   Y3506_V05_20251215, marked 2601 (Panel 5)  zy_clone=ss2601
-#   Y3506, its Panel 1, 2 or 4                 zy_clone=ssp1 (ssp2, ssp4)
-#   Y3506_V04_20250529, marked 2548 (Panel 2)  zy_clone=ss2548
-#   Y3506_V06_20260120 (Panel 2)               zy_clone=ssv06
+# installer's Clone boards list writes for you. To pick one yourself, change
+# the name after the = of the #zy_clone line below to one from this list and
+# take that line's # off. If the card has a zy_clone line with no # already,
+# change the name on that one instead: a line that starts with # does
+# nothing. Try the next if the screen stays black:
+#   R36S-V12 2023-08-18 Variant 1 Panel 3 A    v1p3a
+#   R36S-V12 2023-08-18 Variant 1 Panel 8 A    v1p8a
+#   R36S-V12 2023-08-18 Variant 2 Panel 1      v2p1
+#   R36S-V12 2023-08-18 Variant 2 Panel 1 A    v2p1a
+#   R36S-V12 2023-08-18 Variant 3 Panel 3      v3p3
+#   R36S-V12 2023-08-18 Variant 3 Panel A      v3pa
+#   G80C-MB or G80CA-MB, Panel 8               g80p8
+#   G80C-MB or G80CA-MB, Panel 9               g80p9
+#   R36S-V12 EE clone, Panel 1                 eep1
+#   K36, Panel 1 (also its V2 and 2TF)         k36p1
+#   R36S EE clone, Panel 4                     eep4
+#   K36, Panel 4                               k36p4
+#   XiFan R36 Pro that runs on K36, Panel 4    r36prop4
+#   R36 Ultra, its first stock card            ultrav1
+#   R36 Ultra, its V2 stock card               ultrav2
+#   R36 Ultra X (GRC802-MB V1.1-20260305)      ultrax
+#   Y3506_V05_20251215, marked 2551 (Panel 3)  ss2551
+#   Y3506_V05_20251215, marked 2601 (Panel 5)  ss2601
+#   Y3506, its Panel 1, 2 or 4                 ssp1 (ssp2, ssp4)
+#   Y3506_V04_20250529, marked 2548 (Panel 2)  ss2548
+#   Y3506_V06_20260120 (Panel 2)               ssv06
 # eep1 and k36p1 drive the same board, the right stick turned round on
 # k36p1 alone, as the K36 has it; eep4 and k36p4 the same with Panel 4
 # (eep4's stock tree came on a board printed R36S-V20 2025-05-18 too). If
 # the right stick runs the wrong way, take the other one.
-# ZyperOS has not been tried on a clone yet (ZyperOS's docs/devices/r36s.md,
-# "Clones", says what is known).
+# ZyperOS's docs/devices/r36s.md, "Clones", says which of them have run
+# ZyperOS and what is known of each.
 #zy_clone=v2p1
 #
 # AN R36XX? It is the R36S's board with a Wi-Fi chip of its own. Take the #
@@ -81,11 +85,10 @@
 #
 # AN R46H? A landscape case with a 4.0 in screen and no FN key; its board
 # says HL-R46H-V20 (its screen 1024x768) or HL-R46H-V22 (640x480, or the
-# V20's 1024x768: black with the V22's lines, take the V20's). It takes
-# three lines: on a V20 zy_panel=r46h and zy_board=r46h, on a V22
-# zy_panel=r46hv22 and zy_board=r46hv22, and on both zy_handheld=r46h (the
-# lines below, their # taken off). Its MENU is R3 (MENU > System > Hotkeys
-# sets another).
+# V20's 1024x768: black with the V22's lines, take the V20's). Take the #
+# off three of the lines below: on a V20 the zy_panel and the zy_board line
+# that say r46h, on a V22 the two that say r46hv22, and on both the
+# zy_handheld line. Its MENU is R3 (MENU > System > Hotkeys sets another).
 #zy_panel=r46h
 #zy_board=r46h
 #zy_panel=r46hv22
@@ -93,7 +96,7 @@
 #zy_handheld=r46h
 #
 # An R36H Pro Max with the HL-R45H-V22 board and 1024x768 panel uses
-# these two overlays and the R46H handheld profile (zy_handheld=r46h above).
+# these two overlays and the R46H handheld profile (its zy_handheld line above).
 #zy_panel=r45hv22
 #zy_board=r45hv22
 #
@@ -112,9 +115,9 @@
 # a panel none of them lights, make the unit's own from the device tree on
 # the card it came with
 # (plastron/scripts/r36s-panel.py, ZyperOS's docs/devices/r36s.md,
-# "Panels"), copy it here as overlays/panel-mine.dtbo and write
-# zy_panel=mine. An overlays/mipi-panel.dtbo here is used when no zy_panel
-# is set. Or any other file:
+# "Panels"), copy it here as overlays/panel-mine.dtbo and set zy_panel to
+# mine. An overlays/mipi-panel.dtbo here is used when no zy_panel is set. Or
+# any other file:
 #zy_overlay=overlays/my-panel.dtbo
 #
 # The sound output: HP (the default, the speaker and the headphones both
@@ -139,5 +142,5 @@
 # The board ZyperOS Installer made this card for, by its id there (v21,
 # v12-panel4, a clone's): MENU > About > Report a Bug names it, as a panel
 # fits several boards. The Installer sets it. On an R36S-V30 it also powers
-# the board's Wi-Fi chip: zy_board_id=v30.
+# the board's Wi-Fi chip (its id is v30).
 #zy_board_id=v21

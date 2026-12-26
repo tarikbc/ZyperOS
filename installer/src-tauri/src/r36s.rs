@@ -44,9 +44,9 @@ pub const PANELS: [&str; 11] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 22] = [
-    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "ultrav1",
-    "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
+pub const CLONES: [&str; 23] = [
+    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "r36prop4",
+    "ultrav1", "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -320,6 +320,9 @@ pub const BOARDS: [Board; 50] = [
     // R36S-V20 2025-05-18 too
     clone("eep4", "R36S EE clone · Panel 4", false),
     clone("k36p4", "K36 · Panel 4", false),
+    // For the R36 Pros that run on K36 · Panel 4: the same screen and sticks,
+    // their speaker on the headphone output and their own battery
+    clone("r36prop4", "XiFan R36 Pro (K36 · Panel 4 screen)", false),
     clone("ultrav1", "R36 Ultra · V1", false),
     clone("ultrav2", "R36 Ultra · V2", false),
     // GRC802-MB V1.1-20260305: its 1024x768 panel, FN, L2 and R2 on lines of
