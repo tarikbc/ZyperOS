@@ -16,7 +16,7 @@ on the game's, both until the next restart.
 
 The real host launcher in desk mode's dummy window, played with keys as a
 player does, on a card of three test shelves of two stand-in cores each,
-with a stand-in Diatom that runs for a second. From Middle Test, the game
+with a stand-in Diatom (tools/fakediatom.py) whose games last a second. From Middle Test, the game
 with its own core is started with A; then another game of its shelf, one of
 the shelf before it and one of the shelf after it, each on its own shelf's
 core, read from the launcher's "launch: <folder>/<file> on <core>" lines:
@@ -59,6 +59,8 @@ import zlib
 from contextlib import closing
 from pathlib import Path
 
+import fakediatom
+
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 _spec = importlib.util.spec_from_file_location('homekeys', ROOT / 'tools/homekeys-check.py')
@@ -88,6 +90,12 @@ def ctl_dir(base):
     return Path('/tmp') / f'zyshc-{os.getpid()}'
 
 
+def socks():
+    d = Path('/tmp') / f'zyshs-{os.getpid()}'
+    d.mkdir(exist_ok=True)
+    return d
+
+
 def px2_open(base, path, core):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
         c.settimeout(20)
@@ -109,14 +117,16 @@ def card(base, while_running):
         (base / 'Roms' / name).mkdir()
         for g in ('Own', 'Plain'):
             (base / 'Roms' / name / f'{g}.rom').write_bytes(b'\0' * 4096)
-    (root / 'diatom').write_text(f'#!/bin/sh\n[ -e "{base}/ran" ] || {{ : > "{base}/ran"; {while_running or ":"}; }}\n'
-                                 'sleep 1.2\nexit 0\n')
-    (root / 'diatom').chmod(0o755)
+    fakediatom.install(root)
+    (root / 'diatom-plays').write_text(f'[ -e "{base}/ran" ] || {{ : > "{base}/ran"; {while_running or ":"}; }}\n'
+                                       'sleep 1.2\n')
+    # Its own socket for each card: a stand-in outlives its launcher by some seconds
+    sock = socks() / base.name[:40]
     env = dict(os.environ, ZYPEROS_ROOT=str(root), ZYPEROS_CARD=str(base), ZYPEROS_ROMS=str(base / 'Roms'),
                ZYPEROS_USERDATA=str(base / 'userdata'), ZYPEROS_SHARED=str(base / 'shared'),
                ZYPEROS_WEB=str(base / 'web'), ZYPEROS_FONT=str(ROOT / 'design/fonts/menu.ttf'),
                ZYPEROS_FLAG_DIR=str(base / 'flags'), ZYPEROS_CTL_DIR=str(ctl_dir(base)),
-               ZYPEROS_DIATOM_SOCKET=str(base / 'none.sock'), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+               ZYPEROS_DIATOM_SOCKET=f'{sock}.sock', ZYPEROS_DIATOM_PIDFILE=f'{sock}.pid', SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                ZYPEROS_HEADLESS='1', SDL_RENDER_DRIVER='software')
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     subprocess.run([str(BIN), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL,
@@ -414,22 +424,21 @@ def question(tmp):
     lib = base / 'shared/.zyperos/library.db'
     put(lib, 'cheats.MID.Own.rom', '1')
     put(lib, 'cheats-crash.MID.Own.rom', '1')
-    diatom = base / 'ZyperOS/diatom'
-    diatom.write_text(diatom.read_text().replace('sleep 1.2', f'echo "$@" >> "{base}/args"\nsleep 1.2'))
+    given = base / 'ZyperOS/diatom-args.txt'
     sync.say(connected=[OTHER])
     with Up(base, sync.env) as up:
         check(sync.ready(), 'Sync runs')
         up.tap('a')
         up.screen('games')
         tap(up.sock, 'a')
-        check(up.said('launch: Middle Test/Own.rom') and not (base / 'args').exists(), 'the start asks first')
+        check(up.said('launch: Middle Test/Own.rom') and not given.exists(), 'the start asks first')
         settle(up.sock)
         sync.recents()
-        check(up.said('scan: Recents') and not (base / 'args').exists(), 'Recents comes under the question')
+        check(up.said('scan: Recents') and not given.exists(), 'Recents comes under the question')
         settle(up.sock)
         tap(up.sock, 'a')
         up.said('exit: back in')
-        args = (base / 'args').read_text() if (base / 'args').exists() else ''
+        args = given.read_text() if given.exists() else ''
         check('Middle Test/Own.rom' in args, f'it starts ({args.strip()})')
         check('First Test' not in args and 'FRS' not in args, 'with its own system\'s states and settings')
 
@@ -475,6 +484,7 @@ def main():
         question(tmp)
     finally:
         shutil.rmtree(ctl_dir(tmp), ignore_errors=True)
+        shutil.rmtree(socks(), ignore_errors=True)
         if os.environ.get('KEEP'):
             print(tmp)
         else:

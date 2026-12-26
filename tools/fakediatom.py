@@ -20,6 +20,8 @@ the root it is installed in:
 - diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
   a kill), or "quit" (played until STOP comes, then as "crash");
+- diatom-plays: a shell command, run as each game is played, before it ends: a
+  play that takes its time, or something done to the card meanwhile;
 - diatom-err.txt: what it says itself, a fault of its own among it.
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
@@ -27,6 +29,7 @@ that is stopped leaves none behind."""
 import os
 import shutil
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -119,6 +122,9 @@ def main():
                         if how != 'gone':
                             c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
                         os._exit(139)
+                    plays = root / 'diatom-plays'
+                    if verb == 'SETIDLE' and plays.exists():
+                        subprocess.run(['sh', str(plays)])
                     playing = False
                     c.sendall(b'EXIT\treason=user\n')
         c.close()
