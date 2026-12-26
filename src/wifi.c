@@ -59,6 +59,15 @@ bool wifi_freq_list(const char *caps, int band, char *out, size_t cap)
 	return used != 0;
 }
 
+int wifi_list_bands(const char *freqs)
+{
+	int bands = 0;
+
+	for (const char *p = freqs; p && *p; p += strcspn(p, " \n"), p += strspn(p, " \n"))
+		bands |= wifi_band(atoi(p));
+	return bands;
+}
+
 bool wifi_bssid_ok(const char *s)
 {
 	int i;
@@ -181,11 +190,11 @@ static void status_value(const char *text, const char *key, char *out, size_t ca
 	}
 }
 
-bool wifi_rejoin_parse(const char *status, char *scan, char *nets)
+bool wifi_rejoin_parse(const char *status, char *scan, char *nets, wifi_limit_fn limit)
 {
-	char state[64], addr[64], known[WIFI_MAX_NETS][WIFI_SSID_MAX], *line, *save;
+	char state[64], addr[64], known[WIFI_MAX_NETS][WIFI_SSID_MAX], id[WIFI_MAX_NETS][16], *line, *save;
 	wifi_net heard[WIFI_MAX_NETS];
-	int nknown = 0, n, i;
+	int nknown = 0, n, i, k;
 
 	if (!status) return false;
 	status_value(status, "wpa_state", state, sizeof state);
@@ -207,12 +216,20 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets)
 		if (strstr(line, "[DISABLED]") || strstr(line, "[TEMP-DISABLED]")) continue;
 		end = strchr(++ssid, '\t');
 		if (end) *end = '\0';
-		if (ssid[0] && nknown < WIFI_MAX_NETS) snprintf(known[nknown++], WIFI_SSID_MAX, "%s", ssid);
+		if (!ssid[0] || nknown >= WIFI_MAX_NETS) continue;
+		snprintf(id[nknown], sizeof id[0], "%.*s", (int)strcspn(line, "\t"), line);
+		snprintf(known[nknown++], WIFI_SSID_MAX, "%s", ssid);
 	}
 	if (!nknown || !scan) return false;
 	n = wifi_scan_parse(scan, known, nknown, NULL, heard, WIFI_MAX_NETS);
+	/* One kept to a band is still in the scan on the other, and the
+	 * supplicant never joins it there: no way back */
 	for (i = 0; i < n; i++)
-		if (heard[i].known) return true;
+		for (k = 0; heard[i].known && k < nknown; k++) {
+			int only = strcmp(known[k], heard[i].ssid) ? -1 : limit ? limit(id[k]) : 0;
+
+			if (!only || (only > 0 && (!heard[i].bands || (only & heard[i].bands)))) return true;
+		}
 	return false;
 }
 
@@ -599,6 +616,15 @@ wifi_state wifi_association(char *ssid, int cap, int *mhz)
 	return status_read(ssid, cap, NULL, 0, mhz, NULL);
 }
 
+/* The bands a saved network is kept to, 0 for any */
+static int saved_limit(const char *id)
+{
+	char out[1024];
+
+	if (wpa(out, sizeof out, "get_network", id, "freq_list", NULL) != 0) return 0;
+	return wifi_list_bands(out);
+}
+
 bool wifi_rejoining(void)
 {
 	char status[2048], scan[8192], nets[4096];
@@ -607,7 +633,7 @@ bool wifi_rejoining(void)
 	if (wpa(status, sizeof status, "status", NULL, NULL, NULL) != 0) return false;
 	if (wpa(scan, sizeof scan, "scan_results", NULL, NULL, NULL) != 0) scan[0] = '\0';
 	if (wpa(nets, sizeof nets, "list_networks", NULL, NULL, NULL) != 0) nets[0] = '\0';
-	return wifi_rejoin_parse(status, scan, nets);
+	return wifi_rejoin_parse(status, scan, nets, saved_limit);
 }
 
 bool wifi_signal_poll(char *out, int cap)

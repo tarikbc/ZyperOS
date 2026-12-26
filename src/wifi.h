@@ -27,6 +27,9 @@ int wifi_band(int mhz);
 /* Station frequencies that the supplicant reports for this radio. */
 bool wifi_freq_list(const char *caps, int band, char *out, size_t cap);
 bool wifi_dual_band(void);
+/* The bands of a network's freq_list ("5180 5240"), as wpa_cli prints it. 0
+ * for no limit: "0", "FAIL" or nothing. */
+int wifi_list_bands(const char *freqs);
 
 typedef struct {
 	char ssid[WIFI_SSID_MAX];
@@ -118,9 +121,13 @@ bool wifi_bssid_ok(const char *s);
  * Away from every network it holds, or with none: false, so nothing waits
  * on a rejoin that cannot come. `status` is wpa_cli status, `scan` its
  * scan_results and `nets` its list_networks. Destroys `scan` and `nets`.
- * Pure, and on every build, for the check. */
-bool wifi_rejoin_parse(const char *status, char *scan, char *nets);
-/* The same, asked of the supplicant: three wpa_cli forks, so a caller on a
+ * `limit` gives the bands a network id is kept to (0 any; NULL: none is),
+ * and is asked only of one that the scan hears: heard on the other band
+ * alone, it is no way back. Pure, and on every build, for the check. */
+typedef int (*wifi_limit_fn)(const char *id);
+bool wifi_rejoin_parse(const char *status, char *scan, char *nets, wifi_limit_fn limit);
+/* The same, asked of the supplicant: three wpa_cli forks, and one more for
+ * each saved network heard, so a caller on a
  * per-frame path keeps its own clock. False with no supplicant. */
 bool wifi_rejoining(void);
 

@@ -247,8 +247,11 @@ static bool rejoin(const char *status, const char *scan, const char *nets)
 
 	snprintf(sc, sizeof sc, "%s", scan);
 	snprintf(ne, sizeof ne, "%s", nets);
-	return wifi_rejoin_parse(status, sc, ne);
+	return wifi_rejoin_parse(status, sc, ne, NULL);
 }
+
+/* Network 0 kept to 5 GHz, as the Wi-Fi screen's band picker saves it */
+static int kept_to_5(const char *id) { return strcmp(id, "0") ? 0 : wifi_list_bands("5180 5240\n"); }
 
 static void rejoining(void)
 {
@@ -276,7 +279,25 @@ static void rejoining(void)
 	CHECK(!rejoin("wpa_state=SCANNING\n", scan, "network id / ssid / bssid / flags\n"));
 	CHECK(!rejoin("wpa_state=INACTIVE\n", scan, nets));
 	CHECK(!rejoin("wpa_state=INTERFACE_DISABLED\n", scan, nets));
-	CHECK(!wifi_rejoin_parse(NULL, NULL, NULL));
+	CHECK(!wifi_rejoin_parse(NULL, NULL, NULL, NULL));
+	/* kept to 5 GHz and heard on 2.4 GHz alone: it never joins there, so
+	 * nothing waits for it. Heard on 5 GHz too, or another network it
+	 * holds heard: on its way back */
+	{
+		char sc[512], ne[256];
+
+		snprintf(sc, sizeof sc, "%s", scan);
+		snprintf(ne, sizeof ne, "%s", nets);
+		CHECK(!wifi_rejoin_parse("wpa_state=SCANNING\n", sc, ne, kept_to_5));
+		snprintf(sc, sizeof sc, "%s78:3e:a1:c2:44:da\t5180\t-60\t[WPA2-PSK-CCMP][ESS]\tHome\n", scan);
+		snprintf(ne, sizeof ne, "%s", nets);
+		CHECK(wifi_rejoin_parse("wpa_state=SCANNING\n", sc, ne, kept_to_5));
+		snprintf(sc, sizeof sc, "%s", scan);
+		snprintf(ne, sizeof ne, "%s1\tNeighbour\tany\t\n", nets);
+		CHECK(wifi_rejoin_parse("wpa_state=SCANNING\n", sc, ne, kept_to_5));
+	}
+	CHECK(!wifi_list_bands("0\n") && !wifi_list_bands("FAIL\n") && !wifi_list_bands(""));
+	CHECK(wifi_list_bands("2412 2437") == WIFI_24 && wifi_list_bands("2412 5180\n") == (WIFI_24 | WIFI_5));
 }
 
 static void offered(void)
