@@ -1433,7 +1433,7 @@ def no_pin_asked(tab, rig, fixture, say):
     """The page came up from /play/#PIN on a p2d with no --pin"""
     check(tab.until(f"document.getElementById('state').textContent === {json.dumps(player(say, 2))}"),
           f'a link with a PIN plays on a p2d that asks for none: {tab.state()!r}')
-    check(tab.js('location.hash') == '' and PIN not in tab.js('location.href'),
+    check(tab.js('location.hash') == '' and PIN not in tab.js(ADDRESS),
           f"the PIN is out of the address bar: {tab.js('location.href')!r}")
     check(tab.js('window.__pins') == [], f"and never went on the socket: {tab.js('window.__pins')!r}")
     check(tab.js("document.getElementById('gate').hidden"), 'no gate')
@@ -1442,6 +1442,8 @@ def no_pin_asked(tab, rig, fixture, say):
 # ---- the PIN, on the network the handheld has joined ----------------------
 
 PIN = '4071'
+# What a page can put a PIN in. Not the host: a free port can have the PIN's digits in it (40715)
+ADDRESS = 'location.pathname + location.search + location.hash'
 PIN_KEY = 'zyperos.p2.pin'
 GATE_UP = "!document.getElementById('gate').hidden && document.getElementById('game').hidden"
 GATE_MSG = "document.getElementById('gatemsg').textContent"
@@ -1483,7 +1485,7 @@ def pin_from_the_link(browser, rig, say):
         check(tab.open(f'{rig.origin}/play/#{PIN}', before=RECORD), 'the page came up')
         plays(tab, say, "the code's link plays at once")
         check(tab.js('window.__pins') == [PIN], f"the PIN went on the socket once: {tab.js('window.__pins')!r}")
-        check(tab.js('location.hash') == '' and PIN not in tab.js('location.href'),
+        check(tab.js('location.hash') == '' and PIN not in tab.js(ADDRESS),
               f"and is out of the address bar: {tab.js('location.href')!r}")
         check(kept(tab) == PIN, f'and kept for the tab: {kept(tab)!r}')
         # A reload: the address has no PIN now, the tab's has
