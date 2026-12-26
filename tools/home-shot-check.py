@@ -196,38 +196,37 @@ assert len(REACH) == 4, 'a machine whose frames reach the row is gone from syste
 with ThreadPoolExecutor(4) as pool:
     wrong = [w for ws in pool.map(highlight, REACH) for w in ws]
 assert not wrong, 'Highlight on Spotlight: ' + '; '.join(wrong)
-# Zyper's song pop-up (DESIGN.md 11.22): under the header, its slab inside the
-# standard panel's 800 centered, nothing it draws above y 40 and only the
-# panel's faint shadow in the header row; nothing at its first instant, nor
-# once it has gone; a long name holds the slab at the panel's width; on the
-# games shelf too.
+# Zyper's song pop-up (DESIGN.md 11.22): a toast at the top (src/toastplace.h),
+# centered, no wider than 7/8 of the screen and off its top edge; nothing at
+# its first instant, nor once it has gone; a long name holds it at its widest;
+# on the games shelf too.
 def footprint(image, plain, floor=24):
     """The box of what changed by more than `floor`, the shadow left out"""
     d = ImageChops.difference(image.convert('RGB'), plain.convert('RGB')).convert('L')
     return d.point(lambda v: 255 if v > floor else 0).getbbox()
+def toast_box(b):
+    """A toast's place, Zyper mid-hop over its edge or not: its foot, the
+    shadow with it, is 32 cells of 3 under 15"""
+    return b and b[0] >= 64 and b[2] <= 960 and abs(b[0] + b[2] - 1024) <= 8 and b[1] >= 0 and 104 <= b[3] <= 118
 SONG = 'Batman|Stage 1 - Gotham City'
 for layout in ('spotlight','gallery'):
     for theme in ('light','dark'):
         plain=Image.open(OUT/f'{layout}-{theme}.png').convert('RGBA')
         up=shot(env,f'{layout}-{theme}-songpop','--home',layout,'--theme',theme,'--songpop',SONG)
         box=footprint(up,plain)
-        assert box and box[0] >= 112 and box[2] <= 912 and box[1] >= 82 and box[3] <= 216, \
-            f'{layout} {theme}: the pop-up at {box}'
-        assert same(up.crop((0,0,1024,40)),plain.crop((0,0,1024,40))), f'{layout} {theme}: over the top'
-        assert footprint(up.crop((0,0,1024,90)),plain.crop((0,0,1024,90)),16) is None, \
-            f'{layout} {theme}: more than a shadow in the header'
+        assert toast_box(box), f'{layout} {theme}: the pop-up at {box}'
         for ms in ('0','5000'):
             gone=shot(env,f'{layout}-{theme}-songpop-{ms}','--home',layout,'--theme',theme,'--songpop',SONG,ms)
             assert same(gone,plain), f'{layout} {theme}: the pop-up at {ms} ms'
 long=shot(env,'songpop-long','--home','spotlight','--theme','light','--songpop',
           'A game whose name runs on|A song title far too long for any panel, which scrolls')
 box=footprint(long,Image.open(OUT/'spotlight-light.png').convert('RGBA'))
-assert box and box[0] >= 112 and box[2] <= 912 and box[2] - box[0] > 700, f'a long name at {box}'
+assert toast_box(box) and box[2] - box[0] > 860, f'a long name at {box}'
 run(env,'--shot',str(OUT/'games-plain.png'),'--screen','games','--status',STATUS,'--theme','dark')
 run(env,'--shot',str(OUT/'games-songpop.png'),'--screen','games','--status',STATUS,'--theme','dark',
     '--songpop',SONG)
 box=footprint(Image.open(OUT/'games-songpop.png'),Image.open(OUT/'games-plain.png'))
-assert box and box[1] >= 82 and box[3] <= 216, f'the games shelf\'s pop-up at {box}'
+assert toast_box(box), f'the games shelf\'s pop-up at {box}'
 # The real settings handler changes the database; a new process restores it.
 shot(env,'setting-gallery','--menu','Home Screen','--press','right','--theme','light')
 saved=shot(env,'restored-gallery','--theme','light')

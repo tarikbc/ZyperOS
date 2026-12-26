@@ -1262,7 +1262,12 @@ static void lop_notice(link_news what, const char *peer)
 	if (what == LINK_NEWS_LINKED) snprintf(body, sizeof body, T(S_LINK_LINKED_WITH), peer);
 	else if (what == LINK_NEWS_LEFT) snprintf(body, sizeof body, T(S_LINK_LEFT), peer);
 	else snprintf(body, sizeof body, "%s", T(S_LINK_LOST));
-	notice_queue(NQ_SET, 0, 3000, T(S_LINK_ROW), body, NULL, 0, 0);
+	{
+		const bool lost = what != LINK_NEWS_LINKED && what != LINK_NEWS_LEFT;
+
+		notice_queue_art(NQ_SET, 3000, lost ? TOASTART_LINK_LOST : TOASTART_LINK,
+		                 lost ? TOAST_FAILED : TOAST_PLAIN, T(S_LINK_ROW), body);
+	}
 }
 
 static const link_ops g_link_ops = {

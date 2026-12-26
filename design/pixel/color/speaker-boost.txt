@@ -1,0 +1,16 @@
+................
+.......k.....H..
+......kWk.....H.
+.....k1Wk..H..H.
+.kkkk11Wk...H.H.
+k000111WkH..H.H.
+kddd111Wk.H.H.H.
+kddd111Wk.H.H.H.
+kddd111Wk.H.H.H.
+kddd111Wk.H.H.H.
+kddd111WkH..H.H.
+.kkkk11Wk...H.H.
+.....k1Wk..H..H.
+......kWk.....H.
+.......k.....H..
+................

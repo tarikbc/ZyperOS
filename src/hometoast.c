@@ -1,0 +1,365 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* See hometoast.h. */
+#include "hometoast.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app.h"
+#include "look.h"
+#include "mp4c.h"
+#include "platform.h"
+#include "songpop.h"
+#include "topbar.h"
+#include "ui.h"
+#include "uisound.h"
+
+/* The key's glyph, a foot hint's */
+#define KEY_SIZE 36
+
+typedef struct {
+	toastart_id art;
+	toast_tone tone;
+	bool gray, square, quiet, whole;
+	char head[256], body[512], picture[CFG_STR * 2], key[12], word[48];
+	unsigned hold;
+} item;
+
+static item g_q[1 + HOMETOAST_WAIT];   /* the one up, or next, first */
+static int g_n;
+static songpop g_life;                 /* the first one's: its times alone, no words */
+static bool g_said;                    /* the first one has come up */
+static Uint32 g_gone_at;               /* when the last one went; 0 none yet */
+
+/* A toast's pixels, for the theme and the words they were made for */
+typedef struct {
+	uint8_t *px;
+	toast_box box;
+	unsigned serial;               /* moves with px: the baked texture's key */
+	int theme;
+	char key[12];                  /* the button on it, "" none */
+} made;
+static made g_first, g_laid, g_live;   /* the queue's first, hometoast_lay's, hometoast_live's */
+
+static void made_drop(made *m)
+{
+	free(m->px);
+	m->px = NULL;
+}
+
+static void px_drop(void) { made_drop(&g_first); }
+
+static void first_gone(void)
+{
+	px_drop();
+	songpop_hide(&g_life);
+	g_said = false;
+	if (g_n > 0) memmove(g_q, g_q + 1, (size_t)--g_n * sizeof *g_q);
+}
+
+bool hometoast_on(void) { return g_n > 0; }
+
+void hometoast_clear(void)
+{
+	while (g_n > 0) first_gone();
+	redraw_now();
+}
+
+static bool px_make(void)
+{
+	const item *it = &g_q[0];
+	const notice n = { .head = it->head, .body = it->body, .art = it->art, .tone = it->tone,
+	                   .gray = it->gray, .picture = it->picture, .square = it->square, .whole = it->whole };
+
+	if (g_first.px && g_first.theme == theme_index()) return true;
+	px_drop();
+	g_first.theme = theme_index();
+	snprintf(g_first.key, sizeof g_first.key, "%s", it->key);
+	g_first.px = notice_pixels(&n, g_first.theme, it->key[0] ? ui_button_width(it->key, KEY_SIZE) : 0,
+	                           it->word, &g_first.box);
+	g_first.serial++;
+	return g_first.px != NULL;
+}
+
+/* How long the first one is held */
+static unsigned first_hold(void)
+{
+	int lines;
+
+	if (g_q[0].hold) return g_q[0].hold;
+	lines = px_make() ? g_first.box.lines : 1;
+	return lines < 2 ? DS_MS_HOLD_SHORT : DS_MS_HOLD_LONG + (unsigned)(lines - 2) * DS_MS_HOLD_LINE;
+}
+
+void hometoast_show(const notice *n, const char *key, const char *word, unsigned hold_ms)
+{
+	item it = { .art = n->art, .tone = n->tone, .gray = n->gray, .square = n->square,
+	            .quiet = n->quiet, .whole = n->whole, .hold = hold_ms };
+	int i;
+
+	snprintf(it.head, sizeof it.head, "%s", n->head ? n->head : "");
+	snprintf(it.body, sizeof it.body, "%s", n->body ? n->body : "");
+	snprintf(it.picture, sizeof it.picture, "%s", n->picture ? n->picture : "");
+	if (key && *key) {
+		snprintf(it.key, sizeof it.key, "%s", key);
+		snprintf(it.word, sizeof it.word, "%s", word ? word : "");
+	}
+	redraw_now();
+	for (i = 0; i < g_n; i++)
+		if ((g_q[i].quiet && it.quiet) || (!strcmp(g_q[i].head, it.head) && !strcmp(g_q[i].body, it.body))) {
+			g_q[i] = it;
+			if (i == 0) px_drop();
+			if (i == 0 && g_said) songpop_show(&g_life, NULL, NULL, first_hold(), plat_now_ms());
+			return;
+		}
+	if (g_n == 1 + HOMETOAST_WAIT) {
+		memmove(g_q + 1, g_q + 2, (HOMETOAST_WAIT - 1) * sizeof *g_q);
+		g_n--;
+	}
+	g_q[g_n++] = it;
+}
+
+/* The slab with its words, once, on a texture of the toast's own size in the
+ * panel's pixels */
+static const made *g_baking;
+
+static void bake(SDL_Renderer *r, int k, int w, int h)
+{
+	const made *m = g_baking;
+	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(m->px, w, h, 32, w * 4, SDL_PIXELFORMAT_ARGB8888);
+	SDL_Texture *t = s ? SDL_CreateTextureFromSurface(r, s) : NULL;
+
+	(void)k;
+	if (t) {
+		SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+		SDL_RenderCopy(r, t, NULL, NULL);
+		SDL_DestroyTexture(t);
+	}
+	if (s) SDL_FreeSurface(s);
+}
+
+/* `m` at `at`, whose size is its own; `what` is its name among the bakes */
+static bool put(SDL_Renderer *r, const char *what, const made *m, float alpha, const SDL_FRect *at)
+{
+	SDL_Texture *t;
+
+	g_baking = m;
+	if (!(t = ui_bake(r, what, (int)m->serial, m->box.w, m->box.h, bake))) return false;
+	SDL_SetTextureAlphaMod(t, (Uint8)(255 * alpha + 0.5f));
+	SDL_RenderCopyF(r, t, NULL, at);
+	/* The key as every hint has it, in units on the screen: its rows are a
+	 * unit each, and at under a pixel a unit some would be none on the slab */
+	if (m->key[0]) {
+		const float u = notice_scale();
+
+		ui_button_pressed(r, m->key, (int)lroundf(at->x + m->box.key_x / u) + ui_button_width(m->key, KEY_SIZE) / 2,
+		                  (int)lroundf(at->y + m->box.key_cy / u), KEY_SIZE, UI_BUTTON_PLAIN, 0.0f, 1.0f, alpha);
+	}
+	return true;
+}
+
+/* Where `m` stands, `rise` units above it: a whole pixel, or its cells blur
+ * as it slides */
+static SDL_FRect stands(const made *m, float rise)
+{
+	const float u = notice_scale();
+	SDL_FRect at = { 0, 0, m->box.w / u, m->box.h / u };
+	int kind = 0, level = 0;
+
+	plat_osd_now(&kind, &level);
+	notice_place(&at, kind != 0);
+	at.y -= roundf(rise * u) / u;
+	return at;
+}
+
+void hometoast_say(toastart_id art, toast_tone tone, const char *text, bool quiet)
+{
+	const char *nl = strchr(text, '\n');
+	char head[sizeof g_q[0].head];
+
+	snprintf(head, sizeof head, "%.*s", nl ? (int)(nl - text) : (int)strlen(text), text);
+	hometoast_show(&(notice){ .head = head, .body = nl ? nl + 1 : NULL, .art = art, .tone = tone,
+	                          .quiet = quiet, .whole = true }, NULL, NULL, 0);
+}
+
+void toast_sound(const notice *n, bool in_game)
+{
+	static uis_toasts last;
+	const uis_toast what = n->won ? UIS_TOAST_ACHIEVEMENT : n->tone == TOAST_FAILED ? UIS_TOAST_FAILED
+	                     : n->tone == TOAST_WARNING ? UIS_TOAST_WARNING : UIS_TOAST_NEWS;
+	uis_cue c;
+
+	if (n->quiet) return;
+	c = uisound_toast(&last, uisound_setting(), what, in_game, mp4c_heard(), plat_now_ms());
+	if (c.level <= 0.0f) return;
+	uisound_cue(c);
+	/* The output let go as it ends, not kept the usual quiet spell */
+	if (in_game) uisound_release();
+}
+
+/* The first one, `rise` units above its place at `alpha` of its opacity */
+static void draw_first(SDL_Renderer *r, float alpha, float rise)
+{
+	SDL_FRect at;
+
+	if (!px_make()) return;
+	at = stands(&g_first, rise);
+	put(r, "hometoast", &g_first, alpha, &at);
+}
+
+void hometoast_lay(SDL_Renderer *r, const notice *n, float alpha, int foot)
+{
+	static char said[512];
+	char now[sizeof said];
+	const float u = notice_scale();
+	SDL_FRect at;
+
+	snprintf(now, sizeof now, "%d %d %s\n%s", n->art, n->tone, n->head, n->body ? n->body : "");
+	if (!g_laid.px || g_laid.theme != theme_index() || strcmp(said, now)) {
+		made_drop(&g_laid);
+		g_laid.theme = theme_index();
+		g_laid.px = notice_pixels(n, g_laid.theme, 0, NULL, &g_laid.box);
+		g_laid.serial++;
+		memcpy(said, now, sizeof said);
+	}
+	if (!g_laid.px) return;
+	at = (SDL_FRect){ 0, 0, g_laid.box.w / u, g_laid.box.h / u };
+	notice_place(&at, false);
+	at.y = roundf(foot * u - g_laid.box.h) / u;
+	put(r, "hometoast-lay", &g_laid, alpha, &at);
+}
+
+/* The live toast as its last frame had it. It draws every frame it is up, so
+ * one this old is gone. */
+#define LIVE_GONE_MS 100
+static struct { int x0, x1; float k; Uint32 at; } g_live_over;
+
+float hometoast_over_bar(int *x0, int *x1)
+{
+	const Uint32 now = plat_now_ms();
+	float k = 0.0f, rise;
+
+	if (g_n) {
+		SDL_FRect at;
+
+		/* A shot's is at rest as it is drawn */
+		if (!g_said) k = shot_st.shot ? 1.0f : 0.0f;
+		else if (!songpop_at(&g_life, now, &k, &rise)) k = 0.0f;
+		if (k <= 0.0f || !px_make()) return 0.0f;
+		at = stands(&g_first, 0.0f);
+		/* Under the level bar it is under the clock's row too */
+		if (at.y >= TOPBAR_TOP + STATUS_ROW) return 0.0f;
+		*x0 = (int)floorf(at.x);
+		*x1 = (int)ceilf(at.x + at.w);
+		return k;
+	}
+	if (g_live_over.k <= 0.0f) return 0.0f;
+	if (now - g_live_over.at >= LIVE_GONE_MS) {
+		g_live_over.k = 0.0f;
+		return 0.0f;
+	}
+	/* Its last frame leaves a little of it, so the bar is drawn once more */
+	redraw_at(g_live_over.at + LIVE_GONE_MS);
+	*x0 = g_live_over.x0;
+	*x1 = g_live_over.x1;
+	return g_live_over.k;
+}
+
+int hometoast_over(const char *news, const char *detail, int stand_w)
+{
+	/* The news in the pixels it slides by: its own face's */
+	const int room = notice_room(stand_w);
+	const int n = (int)((notice_head_w(news) - room) / notice_head_k());
+	const int d = ui_text_width(ui_font(UI_F_META), detail) - room;
+
+	return n > d ? n : d;
+}
+
+bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w, unsigned phase,
+                    float alpha, float rise, toast_live *out)
+{
+	static char said[256];
+	static int was_stand, was_w;
+	TTF_Font *fh = ui_font(UI_F_TITLE), *fb = ui_font(UI_F_META);
+	const float u = notice_scale(), k = notice_head_k();
+	const int room = notice_room(stand_w), full = notice_head_w(news);
+	const bool slides = full > room;
+	const int head_w = slides ? room : full;
+	const toast_box *b = &g_live.box;
+	SDL_FRect at;
+
+	if (!fb) return false;
+	if (!fh) fh = fb;
+	if (detail_w > room) detail_w = room;
+	/* As wide as its longer line, so a count that grows a digit makes it
+	 * again only where that line is the longer one */
+	if (detail_w < head_w) detail_w = head_w;
+	ui_fit_drawn(news);
+	if (!g_live.px || g_live.theme != theme_index() || was_stand != stand_w || was_w != detail_w || strcmp(said, news)) {
+		made_drop(&g_live);
+		g_live.theme = theme_index();
+		g_live.px = notice_slab(slides ? NULL : news, stand_w, head_w, detail_w, g_live.theme, &g_live.box);
+		g_live.serial++;
+		was_stand = stand_w;
+		was_w = detail_w;
+		snprintf(said, sizeof said, "%s", news);
+	}
+	if (!g_live.px) return false;
+	at = stands(&g_live, rise);
+	if (!put(r, "hometoast-live", &g_live, alpha, &at)) return false;
+	g_live_over.x0 = (int)floorf(at.x);
+	g_live_over.x1 = (int)ceilf(at.x + at.w);
+	g_live_over.k = at.y + rise >= TOPBAR_TOP + STATUS_ROW ? 0.0f : alpha;
+	g_live_over.at = plat_now_ms();
+	if (slides) {
+		float sx, sy;
+
+		/* The title's face at the small one's size, as the slab has it */
+		SDL_RenderGetScale(r, &sx, &sy);
+		SDL_RenderSetScale(r, sx * k, sy * k);
+		ui_text_marquee(r, fh, news, (int)lroundf((at.x + b->text_x / u) / k),
+		                (int)lroundf((at.y + b->head_base / u) / k) - TTF_FontAscent(fh), (int)(room / k), phase,
+		                ui_fade(ui_col(theme()->text, 255), alpha));
+		SDL_RenderSetScale(r, sx, sy);
+	}
+	*out = (toast_live){ .x = (int)lroundf(at.x + b->text_x / u),
+	                     .top = (int)lroundf(at.y + b->body_base / u) - TTF_FontAscent(fb), .w = room,
+	                     .cx = at.x + (b->tile.x + b->tile.w / 2.0f) / u, .cy = at.y + b->slab_h / 2.0f / u };
+	return true;
+}
+
+void hometoast_draw(SDL_Renderer *r)
+{
+	const Uint32 now = plat_now_ms();
+	float alpha, rise;
+	unsigned wait;
+
+	if (!g_n) return;
+	if (!g_said) {
+		if (g_gone_at && now - g_gone_at < HOMETOAST_GAP_MS) {
+			redraw_at(g_gone_at + HOMETOAST_GAP_MS);
+			return;
+		}
+		songpop_show(&g_life, NULL, NULL, first_hold(), now);
+		g_said = true;
+		toast_sound(&(notice){ .tone = g_q[0].tone, .quiet = g_q[0].quiet }, false);
+	}
+	if (!songpop_at(&g_life, now, &alpha, &rise)) {
+		first_gone();
+		g_gone_at = now | 1;
+		if (g_n) redraw_at(now + HOMETOAST_GAP_MS);
+		return;
+	}
+	draw_first(r, alpha, rise);
+	wait = songpop_wait(&g_life, now);
+	redraw_at(now + (wait ? wait : 16));
+}
+
+void hometoast_shot(SDL_Renderer *r)
+{
+	if (!g_n) return;
+	draw_first(r, 1.0f, 0.0f);
+	first_gone();
+}

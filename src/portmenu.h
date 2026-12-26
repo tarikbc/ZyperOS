@@ -244,7 +244,7 @@ static inline bool port_resets(const char *tag)
  * with the shot itself in it (DESIGN.md 11.61's pop-up): the launcher cannot
  * draw while the port runs, so it renders the slab with the folder under the
  * heading and an empty square where the picture goes (notice.h's
- * NOTICE_SLOT, its place after the pixels), and portkeys lays the shot
+ * `slot`, its place after the pixels), and portkeys lays the shot
  * there. DTOV as the heat notice's, with that trailer. */
 #define PORT_SHOT_LIGHT "/tmp/zyperos-port-shot-light.dtov"
 #define PORT_SHOT_DARK  "/tmp/zyperos-port-shot-dark.dtov"

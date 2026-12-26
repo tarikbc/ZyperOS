@@ -10,9 +10,10 @@
 #include <string.h>
 
 #include "notice.h"
+#include "mp4look.h"
 #include "noticeart.h"
 #include "platform.h"
-#include "status.h"
+#include "toastplace.h"
 #include "ui.h"
 
 #define NOTICE_MAX_W 1024        /* Diatom refuses anything wider */
@@ -45,76 +46,61 @@ static void blend(uint8_t *dst, unsigned b, unsigned g, unsigned r, unsigned a)
 	dst[3] = (uint8_t)((out + 127) / 255);
 }
 
-static void draw_text(uint8_t *out, int ow, int oh, TTF_Font *f,
-                      const char *s, int x, int y, SDL_Color col)
+/* `s` in `f` with its baseline at `base`, `k` pixels a pixel of the face's:
+ * the launcher's faces are open at its canvas's size, and a panel of fewer
+ * pixels takes each of its own as the mean of those it covers. */
+static void draw_text(uint8_t *out, int ow, int oh, TTF_Font *f, const char *s, int x, int base,
+                      float k, SDL_Color col)
 {
 	SDL_Surface *t;
-	int sx, sy;
+	int w, h, top, dx, dy;
 
-	if (!f || !s || !*s) return;
+	if (!f || !s || !*s || k <= 0) return;
 	t = ui_text_surface(f, s, col);
 	if (!t) return;
-	y -= ui_text_overhang(f, s);
+	w = (int)ceilf(t->w * k);
+	h = (int)ceilf(t->h * k);
+	top = base - (int)lroundf((TTF_FontAscent(f) + ui_text_overhang(f, s)) * k);
+	for (dy = 0; dy < h; dy++) {
+		const float y0 = dy / k, y1 = (dy + 1) / k;
 
-	/* Blended gives ARGB8888 with per-pixel alpha - the antialiasing is IN
-	 * the alpha, so ignoring it would give the text hard jagged edges over
-	 * the game. */
-	for (sy = 0; sy < t->h; sy++) {
-		const uint8_t *row = (const uint8_t *)t->pixels + (size_t)sy * t->pitch;
-		int dy = y + sy;
+		if (top + dy < 0 || top + dy >= oh) continue;
+		for (dx = 0; dx < w; dx++) {
+			const float x0 = dx / k, x1 = (dx + 1) / k;
+			float sum = 0;
+			int sx, sy;
 
-		if (dy < 0 || dy >= oh) continue;
-		for (sx = 0; sx < t->w; sx++) {
-			int dx = x + sx;
+			if (x + dx < 0 || x + dx >= ow) continue;
+			for (sy = (int)y0; sy < t->h && sy < y1; sy++) {
+				const uint8_t *row = (const uint8_t *)t->pixels + (size_t)sy * t->pitch;
+				const float hy = fminf(y1, sy + 1) - fmaxf(y0, sy);
 
-			if (dx < 0 || dx >= ow) continue;
-			blend(out + ((size_t)dy * ow + dx) * 4,
-			      row[sx * 4 + 0], row[sx * 4 + 1],
-			      row[sx * 4 + 2], row[sx * 4 + 3]);
+				for (sx = (int)x0; sx < t->w && sx < x1; sx++)
+					sum += row[sx * 4 + 3] * hy * (fminf(x1, sx + 1) - fmaxf(x0, sx));
+			}
+			blend(out + ((size_t)(top + dy) * ow + x + dx) * 4, col.b, col.g, col.r,
+			      (unsigned)lroundf(fminf(255.0f, sum * k * k)));
 		}
 	}
 	SDL_FreeSurface(t);
 }
 
-/* A badge, `size` pixels square, ARGB8888 pixels to read from, or NULL. Drawn
- * with the corners of a row (DS_RADIUS_ROW), as a picture laid on the slab. */
-static SDL_Surface *badge_load(const char *path, int size)
-{
-	SDL_Surface *img, *argb, *out;
-
-	if (!path || !*path || size <= 0) return NULL;
-	if (!(img = IMG_Load(path))) return NULL;
-	argb = SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ARGB8888, 0);
-	SDL_FreeSurface(img);
-	if (!argb) return NULL;
-	out = SDL_CreateRGBSurfaceWithFormat(0, size, size, 32, SDL_PIXELFORMAT_ARGB8888);
-	if (out) {
-		SDL_SetSurfaceBlendMode(argb, SDL_BLENDMODE_NONE);
-		/* Linear where SDL has it: 64 pixels drawn at about 70 */
-		if (SDL_BlitScaled(argb, NULL, out, NULL) != 0) {
-			SDL_FreeSurface(out);
-			out = NULL;
-		}
-	}
-	SDL_FreeSurface(argb);
-	return out;
-}
-
-/* A picture `size` tall, as wide as its shape makes it (NOTICE_PICTURE) */
-static SDL_Surface *picture_load(const char *path, int size)
+/* A picture `h` pixels tall, as wide as its shape makes it or `square`, or
+ * NULL */
+static SDL_Surface *picture_load(const char *path, int h, bool square)
 {
 	SDL_Surface *img, *argb, *out;
 	int w;
 
-	if (!path || !*path || size <= 0) return NULL;
+	if (!path || !*path || h <= 0) return NULL;
 	if (!(img = IMG_Load(path))) return NULL;
 	argb = SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ARGB8888, 0);
 	SDL_FreeSurface(img);
 	if (!argb) return NULL;
-	w = argb->h > 0 ? (int)((long)size * argb->w / argb->h) : size;
+	w = square || argb->h <= 0 ? h : (int)((long)h * argb->w / argb->h);
 	if (w < 1) w = 1;
-	if (w > size * 3) w = size * 3;
-	out = SDL_CreateRGBSurfaceWithFormat(0, w, size, 32, SDL_PIXELFORMAT_ARGB8888);
+	if (w > h * 3) w = h * 3;
+	out = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (out) {
 		SDL_SetSurfaceBlendMode(argb, SDL_BLENDMODE_NONE);
 		if (SDL_BlitScaled(argb, NULL, out, NULL) != 0) {
@@ -126,36 +112,8 @@ static SDL_Surface *picture_load(const char *path, int size)
 	return out;
 }
 
-static void draw_badge(uint8_t *px, int w, int h, const SDL_Surface *b, int bx, int by)
-{
-	int corner = DS_RADIUS_ROW < b->w / 2 ? DS_RADIUS_ROW : b->w / 2, x, y;
-
-	for (y = 0; y < b->h; y++) {
-		const uint8_t *row = (const uint8_t *)b->pixels + (size_t)y * b->pitch;
-
-		if (by + y < 0 || by + y >= h) continue;
-		for (x = 0; x < b->w; x++) {
-			int dx = x < corner ? corner - x : (x >= b->w - corner ? x - (b->w - corner - 1) : 0);
-			int dy = y < corner ? corner - y : (y >= b->h - corner ? y - (b->h - corner - 1) : 0);
-			unsigned a = row[x * 4 + 3];
-
-			if (bx + x < 0 || bx + x >= w) continue;
-			if (dx || dy) {
-				double d = sqrt((double)dx * dx + (double)dy * dy) - corner;
-
-				if (d > 0.5) continue;
-				if (d > -0.5) a = (unsigned)(a * (0.5 - d));
-			}
-			blend(px + ((size_t)(by + y) * w + bx + x) * 4,
-			      row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], a);
-		}
-	}
-}
-
-/* A picture laid on the slab by what of the slab is under each of its
- * pixels: the slab is 85% (217) where it is, and nothing outside its
- * corners, so a soft shadow in `a` is cut to the slab's shape. */
-static void draw_art(uint8_t *px, int w, int h, const SDL_Surface *a, int ax, int ay)
+/* A picture laid on the slab as it is, only where the slab is */
+static void lay(uint8_t *px, int w, int h, const SDL_Surface *a, int ax, int ay)
 {
 	int x, y;
 
@@ -165,36 +123,10 @@ static void draw_art(uint8_t *px, int w, int h, const SDL_Surface *a, int ax, in
 		if (ay + y < 0 || ay + y >= h) continue;
 		for (x = 0; x < a->w; x++) {
 			uint8_t *dst;
-			unsigned under, al = row[x * 4 + 3];
 
-			if (!al || ax + x < 0 || ax + x >= w) continue;
+			if (ax + x < 0 || ax + x >= w) continue;
 			dst = px + ((size_t)(ay + y) * w + ax + x) * 4;
-			under = dst[3] > 217 ? 217 : dst[3];
-			al = (al * under + 108) / 217;
-			blend(dst, row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], al);
-		}
-	}
-}
-
-/* A bar of `color` from x to x+bw, `bh` tall, its ends round */
-static void draw_bar(uint8_t *px, int w, int h, int x0, int y0, int bw, int bh, ds_rgb c)
-{
-	int x, y;
-	double r = bh / 2.0;
-
-	for (y = 0; y < bh; y++) {
-		if (y0 + y < 0 || y0 + y >= h) continue;
-		for (x = 0; x < bw; x++) {
-			double ex = x < r ? r - x - 0.5 : (x >= bw - r ? x - (bw - r) + 0.5 : 0);
-			double ey = y + 0.5 - r, d = sqrt(ex * ex + ey * ey) - r;
-			unsigned a = 255;
-
-			if (x0 + x < 0 || x0 + x >= w) continue;
-			if (ex > 0) {
-				if (d > 0.5) continue;
-				if (d > -0.5) a = (unsigned)(255 * (0.5 - d));
-			}
-			blend(px + ((size_t)(y0 + y) * w + x0 + x) * 4, c.b, c.g, c.r, a);
+			if (dst[3] == 255) blend(dst, row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], row[x * 4 + 3]);
 		}
 	}
 }
@@ -258,302 +190,220 @@ SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill)
 	return s;
 }
 
-/* The status corner's battery mark (DESIGN.md 11.12) as the low battery
- * shows it, at the critical level off the charger: its outline and the
- * sliver of its fill in **warning** (status_marks_render's own drawing, as
- * the start with a battery too low has it, 11.24). In a square `size`
- * pixels on a side, the badge's place, as wide as the square and in the
- * middle of its height, the rest clear: ARGB8888, straight alpha. NULL when
- * it cannot be made. */
-static SDL_Surface *battery_mark(int size, int theme_ix)
+float notice_scale(void)
 {
-	const status_marks m = { .wifi = STATUS_WIFI_NONE, .batt = STATUS_BATT_CRITICAL };
-	SDL_Surface *s;
-	uint32_t *px;
-	int mw, mh, y;
-	float k;
+	const device_profile *p = plat_profile();
 
-	if (size <= 0) return NULL;
-	/* The mark's own buffer (STATUS_PAD round it) as wide as the square */
-	status_marks_size(&m, 1.0f, &mw, &mh);
-	k = (float)size / (float)mw;
-	status_marks_size(&m, k, &mw, &mh);
-	if (mw > size) mw = size;
-	if (mh > size) mh = size;
-	if (!(px = calloc((size_t)mw * (size_t)mh, 4))) return NULL;
-	status_marks_render(px, mw, mh, mw, k, theme_ix, &m);
-	s = SDL_CreateRGBSurfaceWithFormat(0, size, size, 32, SDL_PIXELFORMAT_ARGB8888);
-	if (s) {
-		SDL_FillRect(s, NULL, 0);
-		for (y = 0; y < mh; y++)
-			memcpy((uint8_t *)s->pixels + (size_t)((size - mh) / 2 + y) * s->pitch +
-			       (size_t)((size - mw) / 2) * 4, px + (size_t)y * mw, (size_t)mw * 4);
-	}
-	free(px);
-	return s;
+	return mp4t_px_per_unit(p->screen.panel_w, p->screen.panel_h, p->screen.turn, p->screen.active_h_mm);
 }
 
-static bool render(const char *heading, const char *body, const char *badge,
-                   notice_mark mark, unsigned look, int value, int target,
-                   const char *path, int theme_ix);
-
-bool notice_render(const char *heading, const char *body, const char *path,
-                   int theme_ix)
+void notice_place(SDL_FRect *at, bool bar_up)
 {
-	return render(heading, body, NULL, NOTICE_MARK_NONE, 0, 0, 0, path, theme_ix);
+	const float s = notice_scale();
+	const int w = (int)lroundf(at->w * s), surface = (int)lroundf(ZYPEROS_SCREEN_W * s);
+
+	at->x = toast_place_x(surface, w) / s;
+	at->y = toast_place_y(s, bar_up) / s;
 }
 
-bool notice_render_ex(const char *heading, const char *body, const char *badge,
-                      unsigned look, int value, int target, const char *path,
-                      int theme_ix)
+SDL_Texture *notice_texture(SDL_Renderer *r, const char *path, SDL_FRect *at)
 {
-	return render(heading, body, badge, NOTICE_MARK_NONE, look, value, target, path, theme_ix);
-}
+	FILE *f = fopen(path, "rb");
+	SDL_Texture *t = NULL;
+	SDL_Surface *s = NULL;
+	unsigned char hd[8];
 
-bool notice_render_mark(const char *heading, const char *body, notice_mark mark,
-                        const char *path, int theme_ix)
-{
-	return render(heading, body, NULL, mark, 0, 0, 0, path, theme_ix);
-}
+	if (!f) return NULL;
+	if (fread(hd, 1, 8, f) == 8 && !memcmp(hd, "DTOV", 4)) {
+		const int w = hd[4] | hd[5] << 8, h = hd[6] | hd[7] << 8;
 
-static bool render(const char *heading, const char *body, const char *badge,
-                   notice_mark mark, unsigned look, int value, int target,
-                   const char *path, int theme_ix)
-{
-	/* The NAME is the line worth reading, so it gets the larger face and the
-	 * brighter ink; "Achievement unlocked" is context and sits above it,
-	 * smaller and dimmer. These were the other way round in the first
-	 * version, which put the least interesting words in the biggest type -
-	 * obvious the moment it was rendered and looked at, and invisible while
-	 * it was only being reasoned about. DESIGN.md 11.7: the heading in
-	 * **meta** and **text-dim**, the body in **label** and **text**. */
-	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
-	int padx, pady, w, h, x, y, corner, maxw, slot[4] = { 0 };
-	char headfit[192], bodyfit[192];
-	uint8_t *px;
-	FILE *f;
-	unsigned char hdr[8];
-	/* The badge and the strip (notice_render_ex): the badge as tall as the
-	 * two lines, a gap of the horizontal padding after it */
-	bool prog = target > 0;
-	int bsize = 0, bgap = 0, tx0, th, l1, l2, sy = 0, sh = DS_BAR;
-	SDL_Surface *bs = NULL, *zs = NULL;
-	int zw = 0, zgap = 0, zpad = 0;
-	/* The theme the caller says, never one read once and kept: see notice.h */
-	const ds_theme *t = theme_at(theme_ix);
-	const ds_rgb slab = t->surface;
-
-	if (!fb) return false;
-	if (!fh) fh = fb;
-
-	/* Tighter than square. A notice sits over someone's game for four
-	 * seconds, so it should be the words and little else - the first version
-	 * used one padding value everywhere and read as a slab with text in the
-	 * middle of it.
-	 *
-	 * The vertical is smaller than the horizontal because the two lines carry
-	 * their own leading already, and a third of the body's descender room -
-	 * the quarter of its line under the baseline (ui_line_y) - comes off the
-	 * bottom: without it the gap under the last line is a descender deep even
-	 * when nothing descends. From the line and not from TTF_FontDescent, so
-	 * the slab is the shape it was whichever face is on the card. */
-	padx = ui_font_line(UI_F_MENU) / 3;
-	pady = ui_font_line(UI_F_MENU) / 6;
-
-	/* A margin off the panel edge as well as off Diatom's hard limit: a
-	 * notice that runs the full width of the screen stops reading as a thing
-	 * laid over the game and starts reading as part of it. */
-	maxw = ZYPEROS_SCREEN_W * 5 / 6;
-	/* With Zyper the slab may run a little wider, so a long name keeps the
-	 * room it had without him: still more than 60 units off each side */
-	if (look & NOTICE_ZYPER) maxw = ZYPEROS_SCREEN_W * 7 / 8;
-	if (maxw > NOTICE_MAX_W) maxw = NOTICE_MAX_W;
-	maxw -= padx * 2;
-	/* The text block: two lines, or for progress the name, the strip with a
-	 * padding over and under it, and the count in the small face */
-	l1 = ui_font_line(UI_F_META);
-	l2 = prog ? ui_font_line(UI_F_META) : ui_font_line(UI_F_LABEL);
-	th = l1 + l2 + (prog ? sh + pady * 2 : 0);
-	/* A mark is drawn here, as tall as a badge and as narrow as it is */
-	if (badge) bs = (look & NOTICE_PICTURE) ? picture_load(badge, th - pady) : badge_load(badge, th - pady);
-	/* The empty square another program fills (NOTICE_SLOT): clear pixels,
-	 * which draw_badge lays nothing of, in the place a square shot takes */
-	if (look & NOTICE_SLOT) {
-		if (bs) SDL_FreeSurface(bs);
-		bs = SDL_CreateRGBSurfaceWithFormat(0, th - pady, th - pady, 32, SDL_PIXELFORMAT_ARGB8888);
-		if (bs) SDL_FillRect(bs, NULL, 0);
-	}
-	if (!bs && mark == NOTICE_MARK_HEAT) bs = notice_heat_mark(th - pady, t->warning, t->warning);
-	if (!bs && mark == NOTICE_MARK_BATTERY) bs = battery_mark(th - pady, theme_ix);
-	/* No art on the card for it, or none yet: the plain badge, the badge's
-	 * own size and corners, so the slab is the same shape when the art lands.
-	 * A progress notice is of an achievement not won, and looks it. */
-	if (!bs && (look & NOTICE_ICON)) bs = noticeart_plain(th - pady, t, prog);
-	if (bs) {
-		bsize = bs->w;
-		bgap = padx;
-		maxw -= bsize + bgap;
-	}
-	/* Zyper at the other end, as tall as the badge. On Beard he casts the
-	 * shadow he casts in the menus (DESIGN.md 10): his beard is the slab's
-	 * own white there. */
-	if ((look & NOTICE_ZYPER) &&
-	    (zs = noticeart_zyper(th - pady, theme_ix == DS_LIGHT, t, &zpad))) {
-		zw = zs->w - zpad * 2;
-		zgap = padx;
-		maxw -= zw + zgap;
-	}
-	/* Not optional. Diatom REFUSES an overlay wider than the panel rather than
-	 * clipping it, which is the right call there and means a long name would
-	 * silently show nothing at all. 144 of the achievement titles in the
-	 * 180-ROM test library are over 40 characters and the longest is 64 -
-	 * "From Johnny, Harris, Brooklyn Bob, and Reggie! Yeah Even Reggie!" - so
-	 * this is the common case, not the edge. */
-	/* The count is in the small face, as the heading is */
-	if (prog) fb = fh;
-	ui_fit_drawn(body);
-	ui_fit_drawn(heading);
-	ui_fit_text(fb, body, bodyfit, sizeof bodyfit, maxw);
-	ui_fit_text(fh, heading, headfit, sizeof headfit, maxw);
-	body = bodyfit;
-	heading = headfit;
-
-	w = ui_text_width(fb, body);
-	x = ui_text_width(fh, heading);
-	if (x > w) w = x;
-	/* A strip as wide as the name, and never a stub under a short one */
-	if (prog && w < ui_font_line(UI_F_LABEL) * 4) w = ui_font_line(UI_F_LABEL) * 4;
-	tx0 = padx + bsize + bgap;
-	w += padx * 2 + bsize + bgap + zw + zgap;
-	h = th + pady * 2 - (prog ? 0 : ui_font_line(UI_F_LABEL) / 12);
-	if (w > NOTICE_MAX_W) w = NOTICE_MAX_W;
-	if (h > NOTICE_MAX_H) h = NOTICE_MAX_H;
-	if (w <= 0 || h <= 0) {
-		if (bs) SDL_FreeSurface(bs);
-		if (zs) SDL_FreeSurface(zs);
-		return false;
-	}
-
-	px = calloc((size_t)w * (size_t)h, 4);
-	if (!px) {
-		if (bs) SDL_FreeSurface(bs);
-		if (zs) SDL_FreeSurface(zs);
-		return false;
-	}
-
-	/* A slab of the theme's **surface** at 85%, rounded the way every menu
-	 * panel in the launcher is rounded, DS_RADIUS_PANEL (DESIGN.md 11.7). The
-	 * first version chamfered the corners - one comparison per pixel - and
-	 * the comment justified it as reading the same from a meter away. It does
-	 * not read the same. It reads as a different piece of software borrowing
-	 * the screen for a moment. Never more than half the slab's height, so a
-	 * short one is a pill and not a shape the corners overrun. */
-	corner = DS_RADIUS_PANEL < h / 2 ? DS_RADIUS_PANEL : h / 2;
-	for (y = 0; y < h; y++) {
-		for (x = 0; x < w; x++) {
-			int dx = x < corner ? corner - x : (x >= w - corner ? x - (w - corner - 1) : 0);
-			int dy = y < corner ? corner - y : (y >= h - corner ? y - (h - corner - 1) : 0);
-			unsigned a = 217;   /* 85% */
-
-			if (dx || dy) {
-				/* Coverage from the distance to the arc, so the curve is
-				 * antialiased rather than staircased. More than half a pixel
-				 * outside is nothing; more than half inside is solid. */
-				double d = sqrt((double)dx * dx + (double)dy * dy) - corner;
-
-				if (d > 0.5) continue;
-				if (d > -0.5) a = (unsigned)(a * (0.5 - d));
-			}
-			blend(px + ((size_t)y * w + x) * 4, slab.b, slab.g, slab.r, a);
+		s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+		if (s && fread(s->pixels, 4, (size_t)w * h, f) == (size_t)w * h) t = SDL_CreateTextureFromSurface(r, s);
+		if (t) {
+			SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+			SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest);
+			at->w = w / notice_scale();
+			at->h = h / notice_scale();
+			notice_place(at, false);
 		}
 	}
+	if (s) SDL_FreeSurface(s);
+	fclose(f);
+	return t;
+}
 
-	/* With a badge: the badge in the middle of the slab's height at the
-	 * left, and the lines left-aligned beside it, as the achievements lab
-	 * drew it. A progress notice is the name, the strip and the count. */
-	if (bs) {
-		slot[0] = padx;
-		slot[1] = (h - bs->h) / 2;
-		slot[2] = bs->w;
-		slot[3] = DS_RADIUS_ROW < bs->w / 2 ? DS_RADIUS_ROW : bs->w / 2;
-		SDL_LockSurface(bs);
-		draw_badge(px, w, h, bs, padx, (h - bs->h) / 2);
-		SDL_UnlockSurface(bs);
-		SDL_FreeSurface(bs);
-	}
-	if (zs) {
-		/* Right end of the slab, in the middle of its height. Laid by the
-		 * slab's own coverage, so his shadow never falls outside its
-		 * rounded corners */
-		SDL_LockSurface(zs);
-		draw_art(px, w, h, zs, w - padx - zw - zpad, (h - (zs->h - zpad * 2)) / 2 - zpad);
-		SDL_UnlockSurface(zs);
-		SDL_FreeSurface(zs);
-	}
-	if (prog) {
-		int sw = w - tx0 - padx - (zw ? zw + zgap : 0);
-		int fill = value <= 0 ? 0 : value >= target ? sw
-		         : (int)((long long)sw * value / target);
+static bool file_write(const char *path, const uint8_t *px, const toast_box *b, bool slot)
+{
+	const int head[2] = { b->w, b->h }, at[4] = { b->pic.x, b->pic.y, b->pic.w, 0 };
+	unsigned char hdr[8], tr[12];
+	FILE *f = fopen(path, "wb");
+	bool ok;
+	int k;
 
-		sy = pady + l1 + pady;
-		draw_text(px, w, h, fh, heading, tx0, ui_line_y(UI_F_META, pady),
-		          ui_col(t->text_dim, 255));
-		draw_bar(px, w, h, tx0, sy, sw, sh, t->track);
-		if (fill >= sh) draw_bar(px, w, h, tx0, sy, fill, sh, t->accent_ink);
-		draw_text(px, w, h, fb, body, tx0, ui_line_y(UI_F_META, sy + sh + pady),
-		          ui_col(t->text, 255));
-	} else if (bsize) {
-		draw_text(px, w, h, fh, heading, tx0, ui_line_y(UI_F_META, pady),
-		          ui_col(t->text_dim, 255));
-		draw_text(px, w, h, fb, body, tx0,
-		          ui_line_y(UI_F_LABEL, pady + ui_font_line(UI_F_META)),
-		          ui_col(t->text, 255));
-	} else {
-		/* Both lines centered, not left-aligned. The slab is as wide as its
-		 * wider line, so the shorter one sat against the left edge with a
-		 * gap after it - which reads as text that failed to fill rather
-		 * than as a caption. It is also what menu_draw does with a heading,
-		 * so the two agree. */
-		draw_text(px, w, h, fh, heading,
-		          (w - ui_text_width(fh, heading)) / 2,
-		          ui_line_y(UI_F_META, pady),
-		          ui_col(t->text_dim, 255));
-		draw_text(px, w, h, fb, body,
-		          (w - ui_text_width(fb, body)) / 2,
-		          ui_line_y(UI_F_LABEL, pady + ui_font_line(UI_F_META)),
-		          ui_col(t->text, 255));
-	}
-
-	f = fopen(path, "wb");
-	if (!f) { free(px); return false; }
+	if (!f) return false;
 	memcpy(hdr, "DTOV", 4);
-	hdr[4] = (unsigned char)w;  hdr[5] = (unsigned char)(w >> 8);
-	hdr[6] = (unsigned char)h;  hdr[7] = (unsigned char)(h >> 8);
-	if (fwrite(hdr, 1, sizeof hdr, f) != sizeof hdr ||
-	    fwrite(px, 4, (size_t)w * (size_t)h, f) != (size_t)w * (size_t)h) {
-		fclose(f);
-		free(px);
-		return false;
-	}
-	free(px);
-	/* And where the empty square is, for the program that fills it, in the
-	 * same little-endian words as the header (draw_badge's own corner) */
-	if ((look & NOTICE_SLOT) && slot[2] > 0) {
-		unsigned char tr[12];
-		int k;
-
-		memcpy(tr, "SLOT", 4);
-		for (k = 0; k < 4; k++) {
-			tr[4 + k * 2] = (unsigned char)slot[k];
-			tr[5 + k * 2] = (unsigned char)(slot[k] >> 8);
-		}
-		if (fwrite(tr, 1, sizeof tr, f) != sizeof tr) {
-			fclose(f);
-			return false;
-		}
-	}
+	memcpy(tr, "SLOT", 4);
+	for (k = 0; k < 2; k++) { hdr[4 + k * 2] = (unsigned char)head[k]; hdr[5 + k * 2] = (unsigned char)(head[k] >> 8); }
+	for (k = 0; k < 4; k++) { tr[4 + k * 2] = (unsigned char)at[k]; tr[5 + k * 2] = (unsigned char)(at[k] >> 8); }
+	ok = fwrite(hdr, 1, sizeof hdr, f) == sizeof hdr &&
+	     fwrite(px, 4, (size_t)b->w * b->h, f) == (size_t)b->w * b->h &&
+	     (!slot || fwrite(tr, 1, sizeof tr, f) == sizeof tr);
 	/* The close is where a buffered write lands, and where a full /tmp says
 	 * so. A file cut short is not one to hand Diatom: false, and the caller
 	 * sends no OVERLAY line for it. */
-	return fclose(f) == 0;
+	return fclose(f) == 0 && ok;
+}
+
+/* The toast at its widest, in panel pixels. Diatom refuses an overlay wider
+ * than the panel rather than clip it, so a long name must be cut here: 144 of
+ * the achievement titles in the 180-ROM test library are over 40 characters
+ * and the longest is 64. A margin off the panel's edges too, so it reads as
+ * laid over the game. */
+static int widest(float s)
+{
+	const int w = (int)(ZYPEROS_SCREEN_W * s) * 7 / 8;
+
+	return w > NOTICE_MAX_W ? NOTICE_MAX_W : w;
+}
+
+float notice_head_k(void)
+{
+	return ui_font(UI_F_TITLE) ? (float)ui_font_line(UI_F_META) / (float)ui_font_line(UI_F_TITLE) : 1.0f;
+}
+
+static TTF_Font *head_font(void) { return ui_font(UI_F_TITLE) ? ui_font(UI_F_TITLE) : ui_font(UI_F_META); }
+
+int notice_head_w(const char *s)
+{
+	return (int)ceilf(ui_text_width(head_font(), s) * notice_head_k());
+}
+
+static toast_want slab_want(int stand_w, float s)
+{
+	return (toast_want){ .pic_w = (int)lroundf(stand_w * s), .pic_h = stand_w > 0 ? toast_pic_h(s) : 0 };
+}
+
+int notice_room(int stand_w)
+{
+	const float s = notice_scale();
+	const toast_want q = slab_want(stand_w, s);
+
+	return (int)(toast_text_room(&q, s, widest(s)) / s);
+}
+
+uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int theme_ix, toast_box *b)
+{
+	const ds_theme *t = theme_at(theme_ix);
+	const float s = notice_scale();
+	toast_want q = slab_want(stand_w, s);
+	uint8_t *px;
+
+	q.head_w = (int)ceilf(head_w * s);
+	q.body_w = (int)ceilf(body_w * s);
+	toast_layout(&q, s, b);
+	if (!(px = malloc((size_t)b->w * b->h * 4))) return NULL;
+	toast_paint((uint32_t *)(void *)px, b->w, b, &q, t, theme_ix == DS_DARK);
+	if (head) draw_text(px, b->w, b->h, head_font(), head, b->text_x, b->head_base, s * notice_head_k(), ui_col(t->text, 255));
+	return px;
+}
+
+/* `text` into `out`: one line cut to `room`, or with `whole` each of its
+ * facts whole, on a line or two. How many lines, `max` at most. */
+static int lay_lines(TTF_Font *f, const char *text, int room, bool whole, char (*out)[LB_LINE], int max)
+{
+	const char *at = text;
+	char fact[512];
+	int n = 0;
+
+	if (!*text) return 0;
+	if (!whole) {
+		ui_fit_drawn(text);
+		ui_fit_text(f, text, out[0], LB_LINE, room);
+		return 1;
+	}
+	while (*at && n < max) {
+		const char *end = strchr(at, '\n');
+		const size_t len = end ? (size_t)(end - at) : strlen(at);
+
+		snprintf(fact, sizeof fact, "%.*s", (int)len, at);
+		ui_fit_drawn(fact);
+		n += ui_balance_lines(f, fact, room, max - n < 2 ? max - n : 2, out + n);
+		at += len + (end ? 1 : 0);
+	}
+	return n;
+}
+
+static int lines_w(TTF_Font *f, char (*lines)[LB_LINE], int n)
+{
+	int w = 0, i;
+
+	for (i = 0; i < n; i++)
+		if (ui_text_width(f, lines[i]) > w) w = ui_text_width(f, lines[i]);
+	return w;
+}
+
+uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *b)
+{
+	static const toastart_id SIGN[TOAST_TONES] = {
+		[TOAST_DONE] = TOASTART_S_OK, [TOAST_FAILED] = TOASTART_S_NO, [TOAST_WARNING] = TOASTART_S_WARN };
+	TTF_Font *fb = ui_font(UI_F_META), *fh = head_font();
+	const ds_theme *t = theme_at(theme_ix);
+	const float s = notice_scale(), kh = s * notice_head_k();
+	char lines[TOAST_LINES][LB_LINE];
+	SDL_Surface *pic = NULL, *zs = NULL;
+	toast_want q = { .tone = n->tone, .value = n->value, .target = n->target };
+	int room, zpad = 0, i;
+	uint8_t *px;
+
+	if (!fb || s <= 0) return NULL;
+	if (n->slot) q.pic_w = q.pic_h = toast_pic_h(s);
+	else if ((pic = picture_load(n->picture, toast_pic_h(s), n->square))) { q.pic_w = pic->w; q.pic_h = pic->h; }
+	q.art = toastart(n->art, n->gray);
+	q.sign = toastart(SIGN[n->tone], false);
+	if (n->zyper && (zs = noticeart_zyper(toast_pic_h(s), false, t, &zpad))) q.end_w = zs->w;
+
+	if (key_w > 0) {
+		q.key_w = (int)lroundf(key_w * s);
+		if (!word) word = "";
+		ui_fit_drawn(word);
+		q.word_w = (int)ceilf(ui_text_width(fb, word) * s);
+	}
+
+	room = toast_text_room(&q, s, widest(s));
+	q.heads = lay_lines(fh, n->head ? n->head : "", (int)(room / kh), n->whole, lines, 2);
+	q.bodies = lay_lines(fb, n->body ? n->body : "", (int)(room / s), n->whole, lines + q.heads, TOAST_LINES - q.heads);
+	q.head_w = (int)ceilf(lines_w(fh, lines, q.heads) * kh);
+	q.body_w = (int)ceilf(lines_w(fb, lines + q.heads, q.bodies) * s);
+	if (q.head_w > room) q.head_w = room;
+	if (q.body_w > room) q.body_w = room;
+
+	toast_layout(&q, s, b);
+	px = n->whole || b->h <= NOTICE_MAX_H ? malloc((size_t)b->w * b->h * 4) : NULL;
+	if (px) {
+		toast_paint((uint32_t *)(void *)px, b->w, b, &q, t, theme_ix == DS_DARK);
+		if (pic) lay(px, b->w, b->h, pic, b->pic.x, b->pic.y);
+		if (zs) lay(px, b->w, b->h, zs, b->end_x, (b->slab_h - zs->h) / 2);
+		for (i = 0; i < q.heads + q.bodies; i++) {
+			const bool h = i < q.heads;
+
+			draw_text(px, b->w, b->h, h ? fh : fb, lines[i], b->text_x, b->base[i], h ? kh : s,
+			          ui_col(h ? t->text : t->text_soft, 255));
+		}
+		if (key_w > 0) draw_text(px, b->w, b->h, fb, word, b->word_x, b->word_base, s, ui_col(t->text_soft, 255));
+		/* A sign over a drawing; a picture says it by itself */
+		if (!q.pic_w) toast_paint_sign((uint32_t *)(void *)px, b->w, b, &q);
+	}
+	if (pic) SDL_FreeSurface(pic);
+	if (zs) SDL_FreeSurface(zs);
+	return px;
+}
+
+bool notice_render(const notice *n, const char *path, int theme_ix)
+{
+	toast_box b;
+	uint8_t *px = notice_pixels(n, theme_ix, 0, NULL, &b);
+	const bool ok = px && file_write(path, px, &b, n->slot);
+
+	free(px);
+	return ok;
 }

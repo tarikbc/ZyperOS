@@ -20,6 +20,7 @@
 #include "menu.h"
 #include "menumotion.h"
 #include "menusnap.h"
+#include "notice.h"
 #include "noticeq.h"
 #include "p2.h"
 #include "platform.h"
@@ -427,7 +428,7 @@ extern int shot_press;
 extern bool shot_pressed;
 extern unsigned shot_t0;
 extern const char *const TOUR_STEP_NAMES[TOUR_STEPS];
-unsigned notice_look(nq_kind kind);
+notice notice_of(const nq_item *it);
 void menu_message(app *a, const char *heading, menu_row row,
                   unsigned accent);
 void zyperos_menu_draw(app *a, int sel);
@@ -527,6 +528,9 @@ typedef struct {
 extern dv_state g_dv;
 void notice_queue(nq_kind kind, int id, int ms, const char *head,
                   const char *body, const char *badge, int value, int target);
+/* The same queue, for one with a drawing of its own */
+void notice_queue_art(nq_kind kind, int ms, toastart_id art, toast_tone tone, const char *head,
+                      const char *body);
 void panel_show(app *a, int kind, const char *heading,
                 const menu_row *rows, int n, int sel, int fixed_w,
                 unsigned accent, const unsigned *vcolors,

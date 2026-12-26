@@ -56,6 +56,11 @@ typedef struct {
 	 * it rests at once, as a shot of one state wants */
 	uint32_t     start, now;
 	bool         still;
+	/* The toast over the bar (hometoast_over_bar): from where to where, and
+	 * how much of it there is, 0 for none. The clock, and the marks with the
+	 * battery, each go as it comes where it reaches them (toast_aside). */
+	int          toast_x0, toast_x1;
+	float        toast_k;
 } topbar;
 
 /* Where it drew, for the screens that place a line in its row

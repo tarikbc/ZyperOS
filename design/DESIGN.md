@@ -904,12 +904,13 @@ goes on to the end of its beat, so a held key that changes a setting every
 ## 9. Sound
 
 **Soft UI.** Short synthesized sounds, quiet, from the launcher only: never
-over a game or a port. Three exceptions. The sound of the press that starts or
+over a game or a port. Four exceptions. The sound of the press that starts or
 resumes a game, A's accept or Continue's back, is let finish, at most about
 100 ms over the game's first frames; cut, every launch's tick would be
 clipped. The Screenshot hotkey's **shutter** (11.61), heard over the game
 or your PICO-8 as the shot is taken. And a volume step's **pop** (11.6), in
-a game and over a port, mixed into the game's own sound. They play through
+a game and over a port, mixed into the game's own sound. And a toast's
+**toast-failed** and **achievement** (11.7), over the game. They play through
 the system volume, so the volume keys and the mute switch set them too.
 
 They play on the speaker, the headphone jack and a USB-C DAC, through the
@@ -969,6 +970,10 @@ audio rows.)*
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
+| **toast** | a toast that comes by itself, on the launcher's screens | sine 823.2-784 Hz 110 ms 0.04 at 0; sine 3136 Hz 6 ms 0.007 at 0; sine 1098.83-1046.5 Hz 190 ms 0.04 at 75; sine 4186 Hz 6 ms 0.007 at 75 | triangle 1318.5 Hz 90 ms 0.04 at 0; triangle 1760 Hz 190 ms 0.04 at 75 | sine 600-880 Hz 90 ms 0.04 at 0; sine 880-1318.5 Hz 170 ms 0.04 at 80 |
+| **toast-failed** | a toast that says something failed, over a game too | triangle 466.2 Hz 90 ms 0.052 at 0; triangle 349.2 Hz 170 ms 0.052 at 110 | square 392 Hz 80 ms 0.026 at 0; square 294 Hz 160 ms 0.026 at 110 | triangle 520-400 Hz 90 ms 0.052 at 0; triangle 400-290 Hz 160 ms 0.052 at 115 |
+| **toast-warning** | a toast that warns, on the launcher's screens | triangle 698.5 Hz 70 ms 0.044 at 0; triangle 698.5 Hz 150 ms 0.044 at 130 | triangle 988 Hz 60 ms 0.044 at 0; triangle 988 Hz 140 ms 0.044 at 130 | sine 640-880 Hz 70 ms 0.044 at 0; sine 640-880 Hz 130 ms 0.044 at 130 |
+| **achievement** | an achievement earned, over the game | sine 1098.83-1046.5 Hz 180 ms 0.05 at 0; sine 4186 Hz 8 ms 0.01 at 0; sine 1384-1318.5 Hz 180 ms 0.05 at 95; sine 5274 Hz 8 ms 0.009 at 95; sine 1646.4-1568 Hz 200 ms 0.05 at 190; sine 6272 Hz 8 ms 0.009 at 190; sine 2197.6-2093 Hz 470 ms 0.05 at 300; sine 1098.83-1046.5 Hz 470 ms 0.022 at 300 | triangle 1046.5 Hz 160 ms 0.05 at 0; triangle 1318.5 Hz 160 ms 0.05 at 95; triangle 1568 Hz 180 ms 0.05 at 190; triangle 2093 Hz 470 ms 0.05 at 300 | sine 760-1046.5 Hz 150 ms 0.05 at 0; sine 960-1318.5 Hz 150 ms 0.05 at 95; sine 1140-1568 Hz 170 ms 0.05 at 190; sine 1500-2093 Hz 440 ms 0.05 at 300 |
 | **snore** | Zyper asleep in the stick calibration's Try It, once a breath | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms |
 | **whoosh** | Zyper flying off in his cape in Try It (and softer as he comes back) | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms |
 <!-- /generated:sound -->
@@ -1004,8 +1009,15 @@ audio rows.)*
 - On the keyboard A types and plays **accept**, B deletes and plays
   **back**; the grid wraps at every edge, and its wrap plays **move**.
 - The Screenshot hotkey plays **shutter** as the shot is taken, in a game and
-  over your PICO-8 (11.61), and nothing under UI Sounds Off. It is the one
-  sound that plays beside a running game.
+  over your PICO-8 (11.61), and nothing under UI Sounds Off. It and a
+  toast's two are the sounds that play beside a running game.
+- A toast that comes by itself (11.7) plays **toast** as it comes up, or
+  **toast-failed** or **toast-warning** by what it says; an achievement earned
+  plays **achievement**. Over a game only a failure and an achievement are
+  heard, and over a port none. One that answers a press that had a sound (the
+  shutter, the MENU Button's) has none; nor has any while MP4 is heard, or
+  under UI Sounds Off. The same sound does not come again within 6 s, so
+  toasts one after another are heard once.
 - A step of the volume plays **move**, its **pop** (11.6), at the level it
   reached, at full level on every step, a held key's repeats too (the pop
   says how loud it is, so it is never softer), with the boost's gain where
@@ -1058,9 +1070,9 @@ menus:
   return he had booked and starts him back from where he is. He never
   covers a row. *(My pick in the Zyper lab, 2026-11-04.)*
 - **The menu music's new song** (11.22): on the home and the games shelf,
-  in a slab under the header with the song's name; he hops and pants as it
+  on a toast's tile with the song's name beside him; he hops and pants as it
   comes, and breathes and blinks while it stays. *(2026-11-06.)* The
-  same slab says MP4's track when L2/R2 move MP4 from the shelf.
+  same toast says MP4's track when L2/R2 move MP4 from the shelf.
 - **Getting hot** (11.23): on the home and the shelves when the chip passes
   85 C, up from under the bottom edge at the left with his own bubble, as in
   the tutorial; he hops and pants as he comes.
@@ -2241,14 +2253,44 @@ over the lock, K of the hold (`--osd unlock LEVEL` alone; at 20 it is done,
 open, as `--osd menu 20` has its check).
 
 ### 11.7 Notice (over a game)
-A slab of **surface** at 85%, **radius.panel**, at the bottom center; heading
-in **meta** **text-dim**, body in **label** **text**.
+**The toast.** One component says every short message that comes by itself
+(src/toast.h draws it, src/notice.h fills it for a game and a port). A slab of
+**surface** on cells of 3 units: stepped corners, one cell of **edge**, a flat
+shadow of **ink** two cells down. On a tile at its left, a full-color drawing
+(design/pixel/color) or the picture it is about: a screenshot, a badge. Beside
+it the news in the title's face and **text**, and under it the detail in
+**text-soft**, both at **meta**'s size.
 
-An achievement's notice carries its badge when the card has it: the badge as
-tall as the two lines, corners **radius.row**, at the left, and the lines
-left-aligned beside it. A progress notice is the achievement's name in
-**meta** **text-dim**, a strip **bar** high in **accent-ink** on **track**,
-and the count ("74 / 100") in **meta** **text** under it. Notices take turns:
+It says how it went three ways, so none is told by color alone: a sign on the
+drawing's corner (a check, a cross, a triangle), the edge, and the tile. Failed
+has the edge in **warning** and a red tile, a warning the edge in **light** and
+a yellow one; done has the check alone. A picture carries no sign.
+
+**One place**, for the launcher, Diatom and portkeys (src/toastplace.h): the
+top, in the middle, 15 units down. The level bar never moves; while it is up
+the toast stands under it and keeps its own time. The clock, and the marks
+with the battery, each fade out as a toast that reaches them comes, or one
+that would stand closer than 8 units, and back as it goes, so none is ever
+seen cut; one the toast does not reach stays. A cell is a whole number of
+the panel's own pixels, so the launcher draws the toast in those and the others
+lay it one to one.
+
+**On the launcher's own screens** (src/hometoast.h) it comes and goes as the
+level bar does: in over **quick** on **out**, sliding down 14 units, held, out
+over **fade-out**. Two do not share the place: the second waits for the first
+to go and 300 ms more, and the song and library pop-ups give way to one. One
+that answers a press ("Plays next") takes the place of another that did, where
+it is, with no second slide. Its own words are never cut: a line too long is
+two, balanced, and a further fact is a line of its own, the slab a line of 13
+cells taller for each past the second, six at most. Held **hold-short** for one
+line, **hold-long** for two and **hold-line** more for each after. Where
+a button leads on from what it says, the button and one word for it are at the
+right, past a line of cells: a hint, the screen under it reads the press. The
+button is left out, and the slab shorter, where it would lead nowhere.
+
+An achievement's notice carries its badge on the tile when the card has it. A
+progress notice is the achievement's name over the count ("74 / 100"), with a
+strip in **accent-ink** on **track** along the slab's foot. Notices take turns:
 each has its time and a 300 ms gap before the next; unlocks go ahead of
 progress. A count a set keeps at levels (Rayman 2's lums at 10, 30, 60...:
 achievements measuring the same value with only the target different, or
@@ -2268,9 +2310,10 @@ or never (a handheld with no network has none until a computer puts them
 there, `tools/ra-sets.py`), the place is not left empty: a trophy on a tile,
 the badge's size and corners, in the theme's own colors (src/noticeart.h).
 Earned, the trophy is **accent-ink** on **raised**; locked, as every row of
-the list not yet won and a progress notice, **text-dim** on **track**, faded
-as a badge is. So a list and a notice are the one shape whether the art is on
-the card or not, and nothing moves when a fetch lands it. Badges are fetched
+the list not yet won, **text-dim** on **track**, faded as a badge is. A notice
+has the toast's own trophy there, gray while it is a count moving. So a list
+and a notice are the one shape whether the art is on the card or not, and
+nothing moves when a fetch lands it. Badges are fetched
 on the shelf, never in a game, on a thread of their own in one curl for what
 is missing (src/rabadge.h); no frame waits on the network.
 
@@ -2289,14 +2332,11 @@ card shows the achievement's picture, and a long description scrolls.)* Host sho
 
 **Zyper on an unlock.** The notice an unlock makes, and the one for mastering
 a set, has Zyper at its right end, as tall as the badge, cocked and panting as
-he rests in the menus (10), in his own colors; on Beard with the
-**focus-small** shadow under him, since his beard is the slab's own white
-there, on Salt & Pepper with none. A count moving, the set's arrival and
+he rests in the menus (10), in his own colors. A count moving, the set's arrival and
 fast forward's word do not have him: he is for the achievement won. He is
 filled into the notice's pixels from the cells the menus draw him from
-(src/zyperhead.c, src/noticeart.c), so he is the same dog; the slab may run
-a little wider with him (7/8 of the screen, not 5/6) so a long name keeps its
-room.
+(src/zyperhead.c, src/noticeart.c), so he is the same dog. A toast is at most
+7/8 of the screen wide, and a longer name is cut.
 
 ### 11.8 One-line message
 A menu panel over **scrim.menu**. One row holds for **hold.short**;
@@ -3366,12 +3406,11 @@ keyed by the file, not the tag, and keep their names.
   decodes, or a decoder that gives not one picture, it says there is no
   picture. MP4 says so in words rather than
   show a slide show or a black box (2026-11-19: a size that cannot keep up
-  is said plainly): the notice's slab (11.7) centered over the
-  picture's foot, **inset** over the band, what the video is ("AV1 ·
-  1920x1080 · 60 fps", **meta** **text-dim**) over what that means in
-  **label** **text** ("Too big to play smoothly here.", "This video's
-  picture cannot play here."), on one line or two balanced (Chinese and
-  Japanese set their own break), no wider than a menu panel. Too big, the
+  is said plainly): a toast (11.7) with the television, centered over the
+  picture's foot, **inset** over the band, what it means ("Too big to play
+  smoothly here." as a warning, "This video's picture cannot play here." as
+  failed), on one line or two balanced (Chinese and Japanese set their own
+  break), over what the video is ("AV1 · 1920x1080 · 60 fps"). Too big, the
   controls come up as on a key when it is first said, and the notice comes
   and goes with them; no picture, it stands in the black whatever the
   controls do. With dav1d on the Pixel 2 (2026-11-19), AV1 plays whole up to
@@ -4573,18 +4612,12 @@ start's restart, Getting hot, news) is not said over it: it waits, and is
 said as he goes, if it still plays and the home kept the display meanwhile;
 after a menu or Report a Bug it is not said late.
 
-The notice's slab (11.7) with Zyper where an achievement's badge is:
-**surface** at 85%, **radius.panel**, its padding the notice's (a third of
-the **menu** line at the sides, a sixth above and below), lifted with
-**elevation.panel** since it lies over the shelf and not over a game.
-Centered, its top at y 96, where a panel's may be, clear of the header and
-the volume bar above it, which comes first where the two meet. Zyper at its
-left, 64 tall as in the menus, with his **focus-small** shadow on Beard;
-beside him where the song is from in **meta** **text-dim** (the album, which
-for a soundtrack rip is the game, else the artist, else "Now playing") over
-the song in **label** **text** (its title, else the file's name tidied:
-src/bgm_tags.h). As wide as its longer line and at most the standard panel's
-800; a line wider than that scrolls as a marquee does.
+A toast (11.7), in its place, with Zyper alive on its tile, 56 tall so that the
+top of his hop stays on the screen, with his **focus-small** shadow on Beard: the song (its title, else the
+file's name tidied: src/bgm_tags.h) over where it is from (the album, which
+for a soundtrack rip is the game, else the artist, else "Now playing"). As
+wide as its longer line and at most a toast's widest; a name wider than that
+scrolls as a marquee does. With Zyper off there is no tile.
 
 In over **quick** on **out**, sliding down 14 as it fades up (the bar's
 motion, 11.6); he hops and pants as each song comes, and breathes and blinks
@@ -4636,9 +4669,8 @@ the two lines, its outline in **ground** and its mercury in **warning**.
 Held **hold-heat**, then the bubble out over **fade-out** and Zyper down in
 **exit**. It takes no press, and it goes with the shelf when another screen
 takes the display. Due over a menu, MP4 or the tutorial, it waits for the
-home, and goes unsaid if the chip cools under 85 C first. Over a game it is the notice (11.7) with a thermometer in
-**warning** where an achievement's badge goes, the lines left-aligned
-beside it, held **hold-heat**, ahead of every pop-up waiting (an alert,
+home, and goes unsaid if the chip cools under 85 C first. Over a game it is the
+toast (11.7) as a warning, with the thermometer, held **hold-heat**, ahead of every pop-up waiting (an alert,
 src/noticeq.h). Over a port it is the same notice, put up by portkeys where
 11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms after he starts up) and
 `--notice "Slowing down to cool off." "Getting hot" --notice-heat`.
@@ -12778,20 +12810,11 @@ for Games turned off in Storage: its games leave; on, they join (Storage says
 so itself). What stops the listing's use of the card is registered with
 `card2_on_let_go` for Eject and Flash Drive.
 
-**The pop-up pill** (src/ds/pop.h): a mark and one line in **meta**
-**text**, in a pill of **surface** at 93% in its **edge**, lifted as
-**elevation.focus-small**, eight grid steps high at the inset under the top
-edge, centered, the mark 40 across in **text-soft**. A further fact (the
-folders a damaged card cannot read, to put the card in with the handheld off
-next time) is a line of its own under the first, three facts at most, the
-pill a line taller for each. As wide as its longest line and at most the
-standard panel (800), clear of the clock and the status corner; a fact
-longer than that is two lines, balanced: never cut nor sliding. In over
-**quick** on **out** sliding down 24, held **hold-short** for one line,
-**hold-long** for two and **hold-line** more for each line after, out over
-**fade-out**; a new line while it is up changes the words where it is. It
-takes no press; the volume bar comes first where the two meet. Storage's
-notices use it too.
+**What the card says** is a toast (11.7) with the card on its tile, gray for a
+card that is out: a further fact (the folders a damaged card cannot read, to
+put the card in with the handheld off next time) is a line of its own under the
+first. With folders it cannot read, it is a warning. Storage's notices are
+toasts too.
 
 Host shots: `ask-card2-ask` (and `-one`, `-top`, `-top-one`), `card2-pop-*`
 (each pop-up; a long line wraps to two in the standard panel's width;
@@ -12812,13 +12835,8 @@ launcher saves the game and its state as it powers off.)*
 
 **What.** Over any port (PortMaster's, OpenBOR, a standalone emulator) and
 your PICO-8, the notice over a game (11.7), as "Getting hot" is over a port
-(11.23): a slab of **surface** at 85%, **radius.panel**, at the bottom
-center, "Battery almost empty" in **meta** **text-dim** over "Save your game
-now." in **label** **text**, left-aligned beside a mark as tall as the two
-lines, where an achievement's badge goes. The mark is the status corner's
-battery (11.12), as wide as a badge, at the critical level off the charger:
-its outline and the sliver of its fill in **warning**, as the start with a
-battery too low draws it (11.24). Held **hold-save-now**, half again a
+(11.23): the toast as a warning, "Battery almost empty" over "Save your game
+now.", with the empty battery's drawing. Held **hold-save-now**, half again a
 notice's four seconds, since it comes in the middle of play and asks for
 something to be done. It takes no press, as no notice over a game does: in
 play there is a key down at almost every moment, and a press that took it
@@ -14306,7 +14324,7 @@ All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
 list of choices (11.3), New Playlist first; New Playlist asks its name with
 the keyboard (11.5), a capital first, and a name a file cannot have or a
 playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
-the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
+a toast (11.7) with the cassette: "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
 **Now Playing** keeps its looks (11.64). On a song, X is More, with

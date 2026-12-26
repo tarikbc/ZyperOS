@@ -189,13 +189,11 @@ void diatom_port_strength(int percent);
  * buffer in one place instead of one per port, which matters on a device where
  * a notice is 150KB and the whole process is meant to hold 8MB.
  *
- * In ZyperOS's 1024-unit screen, as the port's level bar is drawn: a port
- * whose surface is narrower scales it by the same factor (the Pixel 2's 640,
- * 0.625), and one whose surface is that screen (the Brick's) draws it as it
- * is.
+ * In the surface's own pixels, laid one to one: at the top, in the middle,
+ * and under the level bar while that is up.
  *
- * ms == 0, or bgra == NULL, clears it. An image larger than the surface, so
- * scaled, is refused rather than clipped: something drawn half off the
+ * ms == 0, or bgra == NULL, clears it. An image larger than the surface is
+ * refused rather than clipped: something drawn half off the
  * screen is a bug that looks like a design choice. */
 void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms);
 

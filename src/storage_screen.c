@@ -8,7 +8,7 @@
 #include "card2.h"
 #include "card2lib.h"
 #include "card2_shelf.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "gamedel_screen.h"
 #include "home.h"
 #include "i18n.h"
@@ -1401,7 +1401,6 @@ static void store_draw(app *a, store_view *v)
 		ui_scrim(a->r, 0);
 		menu_message(a, T(S_STORAGE_CARD2_REPAIR), row, MENU_ZYPEROS);
 	}
-	ds_pop_draw(a->r, plat_now_ms());
 }
 
 static void store_base(app *a, void *ctx)
@@ -1516,7 +1515,7 @@ static void store_act_second(store_view *v, sp_row *r)
 			break;
 		}
 		uisound_play(DS_SOUND_MOVE);
-		ds_pop_say(UI_GLYPH_CARD, T(on ? S_STORAGE_CARD2_JOINED : S_STORAGE_CARD2_LEFT), plat_now_ms());
+		hometoast_say(TOASTART_SD, TOAST_PLAIN, T(on ? S_STORAGE_CARD2_JOINED : S_STORAGE_CARD2_LEFT), true);
 		store_rows(v);
 		break;
 	}
@@ -1531,7 +1530,7 @@ static void store_act_second(store_view *v, sp_row *r)
 			break;
 		}
 		uisound_play(DS_SOUND_MOVE);
-		ds_pop_say(UI_GLYPH_CARD, T(on ? S_STORAGE_CARD2_PM_JOINED : S_STORAGE_CARD2_PM_LEFT), plat_now_ms());
+		hometoast_say(TOASTART_SD, TOAST_PLAIN, T(on ? S_STORAGE_CARD2_PM_JOINED : S_STORAGE_CARD2_PM_LEFT), true);
 		store_rows(v);
 		break;
 	}
@@ -1566,7 +1565,7 @@ static void store_act_second(store_view *v, sp_row *r)
 	case SR_C2_UNREAD:
 		/* Nothing here reads them: deny, and why */
 		uisound_play(DS_SOUND_DENY);
-		ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_UNREAD_WHY), plat_now_ms());
+		hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_STORAGE_CARD2_UNREAD_WHY), true);
 		break;
 	default:
 		/* The second card's systems and folders are only read here: its
@@ -1826,7 +1825,7 @@ static void store_card_moved(store_view *v)
 	if (v->ejecting) {
 		if (v->cs.state == CARD2_EJECTED) {
 			v->ejecting = false;
-			ds_pop_say(UI_GLYPH_CARD_OUT, T(S_STORAGE_CARD2_EJECTED), plat_now_ms());
+			hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
 		} else if (v->cs.state != CARD2_MOUNTED) {
 			/* pulled out, or read again, before the answer */
 			v->ejecting = false;
@@ -2386,21 +2385,20 @@ void storage_shot(app *a)
 		/* The pop-ups the second card's tab says, at rest: Use for Games
 		 * turned, Eject done */
 		if (v.card == STORE_SECOND && !strncmp(name, "card2-pop-", 10)) {
-			unsigned t = plat_now_ms() - DS_MS_QUICK;
-
 			if (!strcmp(name, "card2-pop-left")) {
 				v.fix_use = 0;
 				store_rows(&v);
 			}
-			if (!strcmp(name, "card2-pop-joined")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_JOINED), t);
-			else if (!strcmp(name, "card2-pop-pm")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_PM_JOINED), t);
-			else if (!strcmp(name, "card2-pop-pm-off")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_PM_LEFT), t);
-			else if (!strcmp(name, "card2-pop-unread")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_UNREAD_WHY), t);
-			else if (!strcmp(name, "card2-pop-left")) ds_pop_say(UI_GLYPH_CARD, T(S_STORAGE_CARD2_LEFT), t);
-			else ds_pop_say(UI_GLYPH_CARD_OUT, T(S_STORAGE_CARD2_EJECTED), t);
+			if (!strcmp(name, "card2-pop-joined")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_JOINED), true);
+			else if (!strcmp(name, "card2-pop-pm")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_PM_JOINED), true);
+			else if (!strcmp(name, "card2-pop-pm-off")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_PM_LEFT), true);
+			else if (!strcmp(name, "card2-pop-unread")) hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_STORAGE_CARD2_UNREAD_WHY), true);
+			else if (!strcmp(name, "card2-pop-left")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_LEFT), true);
+			else hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
 		}
 	}
 	store_draw(a, &v);
+	hometoast_shot(a->r);
 	if (v.card == STORE_SECOND && (!strcmp(name, "card2-both") || !strcmp(name, "card2-both-many"))) {
 		/* Games on Both Cards' question, over the second card's tab */
 		store_bytes(v.c.both, sz, sizeof sz);

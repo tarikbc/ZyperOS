@@ -25,6 +25,7 @@
 #include "panel.h"
 #include "platform.h"
 #include "shotname.h"
+#include "hometoast.h"
 #include "shots_screen.h"
 #include "ui.h"
 #include "uisound.h"
@@ -185,11 +186,6 @@ unsigned mk_tour_shots(void) { return g_tour_shots; }
 static SDL_atomic_t g_saved;
 static char g_saved_path[600];
 static bool g_writing;
-/* The notice up: its texture, made from the file notice_render_ex writes */
-static SDL_Texture *g_note;
-static SDL_Renderer *g_note_r;
-static int g_note_w, g_note_h;
-static Uint32 g_note_until;
 
 typedef struct {
 	SDL_Surface *s;
@@ -311,39 +307,15 @@ static void shoot(void)
 	grab(&g_grab_shot);
 }
 
-/* The notice made from its file: "Screenshot saved" over Screenshots/ZyperOS,
- * the picture small beside them, as a game's (DESIGN.md 11.7); or `said`
- * under the MENU Button's name */
-static void note_make(SDL_Renderer *r, const char *said)
+/* "Screenshot saved" over Screenshots/ZyperOS, the picture small beside them,
+ * as a game's (DESIGN.md 11.7) */
+static void note_saved(void)
 {
-	char dt[300], body[64];
-	unsigned char hd[8];
-	FILE *f;
+	char body[64];
 
-	snprintf(dt, sizeof dt, "/tmp/zyperos-mk-notice-%ld.dtov", (long)getpid());
 	snprintf(body, sizeof body, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
-	if (g_note) SDL_DestroyTexture(g_note);
-	g_note = NULL;
-	if (said ? !notice_render(T(S_HOTKEYS_MENU_BUTTON), said, dt, theme_index())
-	         : !notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), body, g_saved_path, NOTICE_PICTURE, 0, 0, dt, theme_index()))
-		return;
-	if ((f = fopen(dt, "rb"))) {
-		if (fread(hd, 1, 8, f) == 8 && !memcmp(hd, "DTOV", 4)) {
-			int w = hd[4] | hd[5] << 8, h = hd[6] | hd[7] << 8;
-			SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
-
-			if (s && fread(s->pixels, 4, (size_t)w * h, f) == (size_t)w * h &&
-			    (g_note = SDL_CreateTextureFromSurface(r, s))) {
-				SDL_SetTextureBlendMode(g_note, SDL_BLENDMODE_BLEND);
-				g_note_w = w;
-				g_note_h = h;
-				g_note_r = r;
-			}
-			if (s) SDL_FreeSurface(s);
-		}
-		fclose(f);
-	}
-	unlink(dt);
+	hometoast_show(&(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
+	                          .picture = g_saved_path, .quiet = true }, NULL, NULL, MK_NOTICE_MS);
 }
 
 void mk_rescue(bool game)
@@ -364,25 +336,14 @@ void mk_rescue(bool game)
 	}
 	uisound_play(DS_SOUND_REWARD);
 	if (game) {
-		popup_say(T(S_HOTKEYS_MENU_BUTTON), said);
+		popup_say(TOASTART_PAD, T(S_HOTKEYS_MENU_BUTTON), said);
 		uisound_release();
 		return;
 	}
 	if (!g_app) return;
-	note_make(g_app->r, said);
-	g_note_until = plat_now_ms() + DS_MS_HOLD_LONG;
-	redraw_now();
-}
-
-/* Where a notice stands over a screen: centered at the foot, as the shots
- * place a game's (src/shots.c) */
-static void note_draw(SDL_Renderer *r, Uint8 alpha)
-{
-	SDL_Rect at = { (ZYPEROS_SCREEN_W - g_note_w) / 2, ZYPEROS_SCREEN_H - g_note_h - ZYPEROS_SCREEN_H / 24,
-	                g_note_w, g_note_h };
-
-	SDL_SetTextureAlphaMod(g_note, alpha);
-	SDL_RenderCopy(r, g_note, NULL, &at);
+	hometoast_show(&(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD,
+	                          .quiet = true },
+	               NULL, NULL, DS_MS_HOLD_LONG);
 }
 
 void mk_overlay(SDL_Renderer *r)
@@ -395,8 +356,7 @@ void mk_overlay(SDL_Renderer *r)
 			/* ...and on the Screenshots group, read again on the shelf's
 			 * next pass (main.c) */
 			shots_taken();
-			note_make(r, NULL);
-			g_note_until = now + MK_NOTICE_MS;
+			note_saved();
 			g_writing = false;
 		} else if (said == 2) {
 			uisound_play(DS_SOUND_DENY);
@@ -405,19 +365,7 @@ void mk_overlay(SDL_Renderer *r)
 			redraw_at(now + 100);    /* looked at again until it is written */
 		}
 	}
-	if (!g_note || g_note_r != r) return;
-	if ((Sint32)(now - g_note_until) >= 0) {
-		SDL_DestroyTexture(g_note);
-		g_note = NULL;
-		return;
-	}
-	{
-		Uint32 left = g_note_until - now;
-		float k = left < DS_MS_FADE_OUT ? (float)left / DS_MS_FADE_OUT : 1.0f;
-
-		note_draw(r, (Uint8)(255 * k));
-		redraw_at(left < DS_MS_FADE_OUT ? now + 16 : g_note_until - DS_MS_FADE_OUT);
-	}
+	hometoast_draw(r);
 }
 
 /* ---- the lock -------------------------------------------------------------- */
@@ -812,12 +760,8 @@ void mk_lock_shot(app *a, float k)
 void mk_notice_shot(app *a)
 {
 	snprintf(g_saved_path, sizeof g_saved_path, "%s", "tools/fixtures/screenshot.png");
-	note_make(a->r, NULL);
-	if (g_note) {
-		note_draw(a->r, 255);
-		SDL_DestroyTexture(g_note);
-		g_note = NULL;
-	}
+	note_saved();
+	hometoast_shot(a->r);
 }
 
 /* ---- the hooks ------------------------------------------------------------- */

@@ -41,10 +41,10 @@ void pkshot_thumb(const uint8_t *rgb, int w, int h, uint8_t out[PKSHOT_BYTES]);
  * writes its screenshots; malloc'd, its length in `len`; NULL on no memory */
 uint8_t *pkshot_png(const uint8_t *rgb, int w, int h, size_t *len);
 
-/* The shot laid into the pop-up's empty square (notice.h's NOTICE_SLOT):
+/* The shot laid into the pop-up's empty square (notice.h's `slot`):
  * `notice` w x h premultiplied ARGB, `slot` x, y, side and corner radius in
- * its pixels; nearest pixels of the 128, the badge's own rounded corners
- * (src/notice.c's draw_badge) blended over the slab */
+ * its pixels; nearest pixels of the 128, rounded corners where the radius is
+ * not 0, blended over the slab */
 void pkshot_lay(uint32_t *notice, int w, int h, const int slot[4], const uint8_t rgb[PKSHOT_BYTES]);
 
 #endif

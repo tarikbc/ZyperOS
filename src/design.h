@@ -288,11 +288,15 @@ typedef enum {
 	DS_SOUND_SHUTTER,
 	DS_SOUND_TAPE_KEY,
 	DS_SOUND_TAPE_WIND,
+	DS_SOUND_TOAST,
+	DS_SOUND_TOAST_FAILED,
+	DS_SOUND_TOAST_WARNING,
+	DS_SOUND_ACHIEVEMENT,
 	DS_SOUND_SNORE,
 	DS_SOUND_WHOOSH,
 	DS_SOUNDS
 } ds_sound;
-static const char *const DS_SOUND_ID[DS_SOUNDS] = { "move", "edge", "accept", "back", "deny", "reward", "shutter", "tape-key", "tape-wind", "snore", "whoosh" };
+static const char *const DS_SOUND_ID[DS_SOUNDS] = { "move", "edge", "accept", "back", "deny", "reward", "shutter", "tape-key", "tape-wind", "toast", "toast-failed", "toast-warning", "achievement", "snore", "whoosh" };
 typedef enum {
 	DS_VOICE_WOOD,
 	DS_VOICE_GLASS,

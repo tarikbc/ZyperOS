@@ -467,7 +467,7 @@ void PORT_FN(overlay)(const uint8_t *bgra, int w, int h, unsigned ms)
 	if (!bgra || ms == 0 || w <= 0 || h <= 0) {
 		g_ov = NULL;
 		g_ov_until = 0;
-	} else if (roundf(w * unit_scale()) > g_surface_w || roundf(h * unit_scale()) > g_surface_h) {
+	} else if (w > g_surface_w || h > g_surface_h) {
 		/* Refused, not clipped: see diatom_port.h. */
 		diatom_port_log(DIATOM_LOG_WARN, "overlay larger than the surface; ignored");
 	} else {

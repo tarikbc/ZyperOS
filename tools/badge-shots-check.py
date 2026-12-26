@@ -52,11 +52,13 @@ STAND_IN = (200, 0, 200)            # the stand-in badge, a solid magenta
 TROPHY = {"light": (71, 107, 0), "dark": (190, 242, 60)}
 
 ROWS = 750
-# Where the notice lies: the bottom middle. Its left end is the badge, its
-# right end Zyper, divided at the middle of the screen
-NOTICE_Y = (620, 745)
-BADGE_X = (90, 300)
-ZYPER_X = (700, 960)
+# Where the notice lies: the top middle (src/toastplace.h). Its left end is the
+# badge, its right end Zyper, divided at the middle of the screen
+NOTICE_Y = (10, 115)
+BADGE_X = (60, 512)
+ZYPER_X = (512, 964)
+# The trophy a toast draws in a badge's place (design/pixel/color/trophy.txt)
+GOLD = (242, 196, 60)
 # The list's badge column, and the text to its right, under the first row, which
 # is the selected one: its highlight is accent, the color of Salt & Pepper's
 # trophy. Rows 2 and 3 are earned (in color), 4 and 5 are not (greyed)
@@ -145,7 +147,6 @@ def main():
           "a count's has the plain one; the set's arrival neither")
     for theme in ("light", "dark"):
         t = ("--theme", theme)
-        trophy = TROPHY[theme]
         bare = shot("bare-" + theme, *t)
         plain = shot("unlock-plain-" + theme, *t, "--notice-kind", "unlock", *unlocked)
         art = shot("unlock-art-" + theme, *t, "--notice-kind", "unlock", *unlocked,
@@ -156,25 +157,27 @@ def main():
         if None in (bare, plain, art, prog, arrival):
             continue
         base_tongue = count(bare, TONGUE, ZYPER_X, NOTICE_Y)
-        base_trophy = count(bare, trophy, BADGE_X, NOTICE_Y)
+        base_trophy = count(bare, GOLD, BADGE_X, NOTICE_Y)
         n = count(plain, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue
         ck(n >= 40, "%s: an unlock has Zyper at its right end (%d tongue pixels)" % (theme, n))
-        n = count(plain, trophy, BADGE_X, NOTICE_Y) - base_trophy
-        ck(n >= 100, "%s: an unlock with no badge on the card has the plain one (%d trophy pixels)"
+        n = count(plain, GOLD, BADGE_X, NOTICE_Y) - base_trophy
+        ck(n >= 100, "%s: an unlock with no badge on the card has the trophy (%d of its gold)"
            % (theme, n))
         ck(count(plain, STAND_IN, BADGE_X, NOTICE_Y) == 0, "%s: ...and no picture of a badge" % theme)
         ck(count(art, STAND_IN, BADGE_X, NOTICE_Y) >= 2500,
            "%s: with the card's badge it has that picture (%d pixels)"
            % (theme, count(art, STAND_IN, BADGE_X, NOTICE_Y)))
-        ck(count(art, trophy, BADGE_X, NOTICE_Y) - base_trophy <= 5,
+        ck(count(art, GOLD, BADGE_X, NOTICE_Y) - base_trophy <= 5,
            "%s: ...and not the plain one under it" % theme)
         ck(count(art, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue >= 40,
            "%s: ...and Zyper still" % theme)
         ck(count(prog, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue <= 0,
            "%s: a count moving has no Zyper: he is for the unlock" % theme)
+        ck(count(prog, GOLD, BADGE_X, NOTICE_Y) - base_trophy <= 0,
+           "%s: ...and its trophy is gray: not won yet" % theme)
         ck(count(arrival, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue <= 0,
            "%s: the set's arrival has no Zyper" % theme)
-        ck(count(arrival, trophy, BADGE_X, NOTICE_Y) - base_trophy <= 0,
+        ck(count(arrival, GOLD, BADGE_X, NOTICE_Y) - base_trophy <= 0,
            "%s: ...and no badge" % theme)
 
     print("the list has a badge in every row, the plain one until the card has the art, "

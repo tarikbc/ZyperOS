@@ -567,10 +567,9 @@ static void p2op_notice(p2_news what, int player)
 		snprintf(head, sizeof head, T(S_PLAYER2_PLAYER), player);
 		fprintf(stderr, "player 2: player %d %s\n", player, what == P2_JOINED ? "joined" : "left");
 	}
-	notice_queue(NQ_SET, 0, 3000, head,
-	             T(what == P2_STOPPED ? S_PLAYER2_STOPPED : what == P2_JOINED ? S_PLAYER2_JOINED
-	                                                                        : S_PLAYER2_LEFT),
-	             NULL, 0, 0);
+	notice_queue_art(NQ_SET, 3000, TOASTART_PAD, what == P2_JOINED ? TOAST_DONE : TOAST_PLAIN, head,
+	                 T(what == P2_STOPPED ? S_PLAYER2_STOPPED : what == P2_JOINED ? S_PLAYER2_JOINED
+	                                                                            : S_PLAYER2_LEFT));
 }
 
 /* The page's words in the language the handheld is in, as hare's /i18n.js */
