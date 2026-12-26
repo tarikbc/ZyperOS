@@ -5,6 +5,7 @@ import ctypes
 import json
 from pathlib import Path
 import runpy
+import signal
 import socket
 import subprocess
 import sys
@@ -296,10 +297,35 @@ int main(int argc, char **argv) {
     print("ok: classic and LE trust committed by BlueZ, unrelated service updates ignored")
 
 
+def check_stack(root):
+    """The stack's stop"""
+    service = runpy.run_path("plastron/buildroot/package/usbrole/src/bluetooth")
+    g, run = service["stop"].__globals__, root / "run"
+    run.mkdir()
+    g.update(RUN=run, END_S=0.3)
+
+    def up(name, script):
+        (root / name).write_text("#!/bin/sh\n" + script)
+        (root / name).chmod(0o755)
+        child = subprocess.Popen([root / name], start_new_session=True, stdout=subprocess.PIPE)
+        assert child.stdout.readline() == b"up\n"
+        stamp = Path(f"/proc/{child.pid}/stat").read_text().split()[21]
+        (run / (name + ".pid")).write_text(f"{child.pid} {stamp}")
+        return child
+
+    stays = "trap '' TERM; echo up; while :; do sleep 1; done\n"
+    child = up("usb-bt", stays)
+    service["stop"]()
+    assert child.wait(timeout=5) == -signal.SIGKILL and not list(run.glob("*.pid"))
+
+    print("ok: a program that will not end is killed")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check_bonds(Path(scratch))
         if sys.platform.startswith("linux"):
+            check_stack(Path(scratch))
             check_trust(Path(scratch))
             check_audio(Path(scratch))
             check_wifi(Path(scratch))

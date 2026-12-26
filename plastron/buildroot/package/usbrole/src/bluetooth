@@ -19,6 +19,7 @@ MAC = r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"
 # Store no discovery cache, temporary files or executable content from the card.
 ENTRY = re.compile(rf"{MAC}/(?:settings|identity|{MAC}/(?:info|attributes|ccc))")
 SERVICES = ("usb-bt", "bluealsa", "bluetoothd")
+END_S = 10  # what each has to end by itself
 
 
 def atomic(path, data):
@@ -102,8 +103,12 @@ def stop():
         if fd is not None:
             try:
                 signal.pidfd_send_signal(fd, signal.SIGTERM)
-                if not select.select([fd], [], [], 10)[0]:
-                    raise TimeoutError(name + " did not stop")
+                if not select.select([fd], [], [], END_S)[0]:
+                    # Each leads its own session, so what it started goes too
+                    print(f"bluetooth: {name} did not stop, killed", file=sys.stderr)
+                    os.killpg(int((RUN / (name + ".pid")).read_text().split()[0]), signal.SIGKILL)
+                    if not select.select([fd], [], [], 5)[0]:
+                        raise TimeoutError(name + " did not stop")
             finally:
                 os.close(fd)
         (RUN / (name + ".pid")).unlink(missing_ok=True)

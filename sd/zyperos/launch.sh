@@ -1055,10 +1055,10 @@ while : ; do
 	# included, hence the exec, from /, with nothing open on the card.
 	if [ "$HAS_USBDRIVE" = 1 ] && [ -f /tmp/zyperos_usbdrive ] && [ -x /usr/sbin/usbdrive ]; then
 		rm -f /tmp/zyperos_usbdrive
-		if [ "$ZYPEROS_USB_BT" = 1 ] && ! /etc/init.d/bluetooth stop >> "$LOG" 2>&1; then
-			echo "bt: could not release Bluetooth for Flash Drive" >> "$LOG"
-			continue
-		fi
+		# Bluetooth keeps no file of the card open, so a stop that fails
+		# is no reason to refuse the computer
+		[ "$ZYPEROS_USB_BT" = 1 ] && { "$BT_INIT" stop >> "$LOG" 2>&1 ||
+			echo "bt: Bluetooth did not stop for Flash Drive" >> "$LOG"; }
 		# The computer can write anything now: the start after sweeps
 		rm -f "$SWEPT"
 		kill $(jobs -p) 2> /dev/null

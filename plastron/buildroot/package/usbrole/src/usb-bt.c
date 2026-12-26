@@ -26,6 +26,8 @@ static char *current;
 static gboolean interactive, ready, powered;
 static guint settle;
 
+/* Below the 10 s that the init script waits for this program to end */
+#define POWER_MS 5000
 #define SETTLE_S 30
 
 /* crashlog reads these two lines after a reset (bt=usb), as init.d/
@@ -160,7 +162,7 @@ static void reconcile(void)
 			g_autoptr(GVariant) reply = g_dbus_proxy_call_sync(proxy,
 			    "org.freedesktop.DBus.Properties.Set",
 			    g_variant_new("(ssv)", ADAPTER, "Powered", g_variant_new_boolean(TRUE)),
-			    G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
+			    G_DBUS_CALL_FLAGS_NONE, POWER_MS, NULL, &error);
 			if (!reply || !addr) {
 				g_warning("usb-bt: %s", error ? error->message : "missing adapter address");
 			} else {
