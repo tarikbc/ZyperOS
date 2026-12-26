@@ -22,6 +22,9 @@
 # of the display address, even with no frame to skip: 30 or 20 a second from a
 # game that draws all 60 (mk/pcsx-frameskip-check.sh).
 #
+# mk/patches/pcsx_rearmed-discs.patch: 128 discs in an .m3u, not 8, as many
+# names as the launcher reads of a playlist (mk/pcsx-discs-check.sh).
+#
 # The patches are the only difference from the core ZyperOS shipped. The
 # buildbot's compiler (mk/pcsx-rearmed.Dockerfile: Ubuntu 22.04's gcc-12
 # 12.3.0, as the core's .comment says), its Makefile.libretro platform=unix
@@ -32,8 +35,8 @@
 # WITHOUT the patches builds the buildbot's file byte for byte, and this
 # script stops if it does not. Then the patched tree, which
 # mk/pcsx-memcard-check.sh checks against the unpatched one and
-# mk/pcsx-frameskip-check.sh on its own before it is installed, held to its
-# sha256 like every core ZyperOS builds.
+# mk/pcsx-frameskip-check.sh and mk/pcsx-discs-check.sh on their own before
+# it is installed, held to its sha256 like every core ZyperOS builds.
 #
 # Usage: mk/build-pcsx-rearmed.sh [work dir]
 set -e
@@ -42,7 +45,7 @@ WORK=${1:-/tmp/zyperos-pcsx-rearmed}
 PIN=7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e
 TAR_SHA=4f47bd98bac6cdf62dd4f7a56069b0b0d9999aa6800e636334d1788c5cf38ccf
 BUILDBOT_SHA=07cb263f1af645ea60906dbdc8d00ba32cd735bde60cf7d8fbc210118e169808   # PIN as the buildbot built it
-SHA=b780dc4721d4c96d1f13527a29f95d130e8e3dc959977cb83c1541de4f214406            # PIN with mk/patches/pcsx_rearmed-*
+SHA=90b507727445df60918fda5721e4c6c201cd1f0cb45d2d1c5cd8a91847460346            # PIN with mk/patches/pcsx_rearmed-*
 DESCRIBE=r26l-137-g7b0e8f8
 EPOCH=1793689647            # "build time: Nov  3 2026 07:07:27", the buildbot core's
 IMAGE=zyperos-pcsx-rearmed
@@ -93,6 +96,7 @@ echo "  same   without the patches, the buildbot's core byte for byte ($BUILDBOT
 build "$WORK/patched" patched
 sh "$ROOT/mk/pcsx-memcard-check.sh" "$WORK/patched/$SO" "$WORK/plain/$SO"
 sh "$ROOT/mk/pcsx-frameskip-check.sh" "$WORK/patched/$SO"
+sh "$ROOT/mk/pcsx-discs-check.sh" "$WORK/patched/$SO" "$WORK/plain/$SO"
 GOT=$(shasum -a 256 "$WORK/patched/$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! pcsx_rearmed sha256 $GOT, expected $SHA" >&2

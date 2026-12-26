@@ -182,7 +182,8 @@ fetch_core neocd             684caf31de3f1efe3c7fa583d0d5db61ce00097c6e8311fa34d
 # since 1.0.6: mk/build-pcsx-rearmed.sh builds it from the same commit with
 # the buildbot's toolchain and its patches, mk/patches/pcsx_rearmed-* (a game
 # saw a new memory card after every start from its auto state; one with no save
-# yet got the last game's card; the frameskip on "auto" lost pictures). Wants a
+# yet got the last game's card; the frameskip on "auto" lost pictures; a
+# playlist had eight discs at most). Wants a
 # BIOS in Bios/, scph5501.bin for US discs, which systems.cfg names as the
 # shelf's disc bios.
 
