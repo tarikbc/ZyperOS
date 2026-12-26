@@ -106,6 +106,22 @@ static unsigned lb_cp(const char *p, int *len)
 	return u[0];
 }
 
+/* Whether a line may end between two characters with no space there */
+static int lb_between(unsigned before, unsigned after)
+{
+	return (lb_cjk(before) || lb_cjk(after)) && !lb_closes(after) && !lb_opens(before);
+}
+
+int lb_breaks_at(const char *s, size_t at)
+{
+	size_t j = at;
+	int len;
+
+	if (!at || !s[at]) return 0;
+	do j--; while (j > 0 && ((unsigned char)s[j] & 0xC0) == 0x80);
+	return lb_between(lb_cp(s + j, &len), lb_cp(s + at, &len));
+}
+
 /* How many bytes of the run of `wl` at `p` (a run with no spaces) go before
  * the first place a line may break inside it: wl when there is none */
 static size_t lb_piece(const char *p, size_t wl)
@@ -117,8 +133,7 @@ static size_t lb_piece(const char *p, size_t wl)
 	while (at < wl) {
 		unsigned c = lb_cp(p + at, &len);
 
-		if (at && (lb_cjk(prev) || lb_cjk(c)) && !lb_closes(c) && !lb_opens(prev))
-			return at;
+		if (at && lb_between(prev, c)) return at;
 		prev = c;
 		at += (size_t)len;
 	}

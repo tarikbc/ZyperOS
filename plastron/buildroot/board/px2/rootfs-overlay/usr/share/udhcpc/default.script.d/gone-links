@@ -11,18 +11,32 @@
 #
 # default.script runs this after each lease, any interface's, so the Wi-Fi
 # joined next puts it right by itself; the launcher runs it when the phone
-# goes (src/device/usbhost.c, src/device/rg35xxsp.c). The Pixel 2's and those
+# goes (src/phoneclient.c). The Pixel 2's and those
 # that share its files, and the TrimUI ones' (board/brick/post-build.sh).
 #
-# RESOLV_CONF and NET_DIR are for tools/gone-links-check.sh.
+# A phone that stops sharing may keep its interface and only drop the link. The
+# kernel then takes no route over it (ignore_routes_with_linkdown, which the
+# launcher sets on the phone's), and its name servers go here by the same two.
+#
+# RESOLV_CONF, NET_DIR and CONF_DIR are for tools/gone-links-check.sh.
 CONF=${RESOLV_CONF:-/etc/resolv.conf}
 NET=${NET_DIR:-/sys/class/net}
+ROUTES=${CONF_DIR:-/proc/sys/net/ipv4/conf}
+
+gone() {
+	[ -e "$NET/$1" ] || return 0
+	[ "$(cat "$ROUTES/$1/ignore_routes_with_linkdown" 2> /dev/null)" = 1 ] &&
+		[ "$(cat "$NET/$1/carrier" 2> /dev/null)" = 0 ]
+}
 
 [ -s "$CONF" ] || exit 0
+# default.script's lock on the file
+exec 9>> "$CONF"
+! command -v flock > /dev/null || flock 9
 new=$(mktemp) || exit 0
 while IFS= read -r line || [ -n "$line" ]; do
 	case $line in
-	*" # "*) [ -e "$NET/${line##* # }" ] || continue ;;
+	*" # "*) ! gone "${line##* # }" || continue ;;
 	esac
 	printf '%s\n' "$line"
 done < "$CONF" > "$new"

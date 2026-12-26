@@ -22,6 +22,7 @@
 #include "clock_screen.h"
 #include "ctl_channel.h"
 #include "dlq.h"
+#include "devmode_screen.h"
 #include "emptyhome.h"
 #include "esmedia.h"
 #include "favorites.h"
@@ -38,6 +39,7 @@
 #include "place.h"
 #include "powerscreens.h"
 #include "rahash.h"
+#include "reportsend.h"
 #include "shelfbuild.h"
 #include "snaps.h"
 #include "shots_screen.h"
@@ -136,24 +138,41 @@ void theme_changed(app *a)
  * trial, and a third start without this word goes back to the version
  * before by itself. The word is ten seconds of a launcher whose screens are
  * running, asked from every screen's loop through tick_theme below. */
+static bool g_off_trial;   /* the word is given: this version stays */
+
 static void tick_update_trial(void)
 {
 	static bool done;
-	char p[512];
+	char p[512], cmd[1024] = "";
+	FILE *f;
 
 	if (done || plat_now_ms() - t_boot0 < 10000) return;
 	done = true;
+	if ((f = fopen("/proc/cmdline", "r"))) {
+		if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0;
+		fclose(f);
+	}
+	/* Not from a system that runs for one time only: the folder's trial is on
+	 * the system that starts next (update/apply.sh) */
 	snprintf(p, sizeof p, "%s/.trial", P_ROOT);
-	if (unlink(p) == 0) fprintf(stderr, "update: this version started: off trial\n");
+	if (!su_start_once(cmd) && unlink(p) == 0) fprintf(stderr, "update: this version started: off trial\n");
 	/* And on a card with two system slots (docs/updates.md, layer 2), the
 	 * system's word too: zyperos-update confirm keeps a new system U-Boot
 	 * is counting starts of, and says when U-Boot went back */
-	{
-		FILE *f = fopen("/proc/cmdline", "r");
-		char cmd[1024] = "";
-		if (f) { if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0; fclose(f); }
-		if (strstr(cmd, "zyperos.slot=")) up_spawn("confirm");
-	}
+	if (strstr(cmd, "zyperos.slot=")) up_spawn("confirm");
+	g_off_trial = !su_start_once(cmd);
+}
+
+/* Report a Bug's logs, where a version or an update before this one left
+ * them, once a start and as work that can wait (src/latework.h): only off
+ * trial, as a version that goes back takes its folder along */
+static void tick_report_logs(void)
+{
+	static bool done;
+
+	if (done || !g_off_trial || !late_work_may()) return;
+	done = true;
+	reportsend_card_tidy();
 }
 
 /* The boot screen in the chosen theme and brightness (src/boottheme.h,
@@ -331,7 +350,10 @@ bool tick_theme(app *a)
 	sync_tick(a, g_ctl_shelf_pass);
 	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
+	/* A device's own work that can wait, started once (src/latework.h) */
+	late_work_tick();
 	tick_update_trial();
+	tick_report_logs();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
 	 * is not kept (src/ds/hover.h): what keeps the boot screen's words, the
 	 * night's hours and Auto's zone waits for it to be undone, so none of
@@ -1588,7 +1610,8 @@ bool no_games(const app *a)
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
  * 4 for a Brick-like device (no shared port, Wi-Fi built in), 8 for a
- * host_demand port, and 16 for USB Accessories (host mode) on. */
+ * host_demand port, 16 for USB Accessories (host mode) on, and 32 for a
+ * port SSH over USB keeps. */
 static eh_state g_eh;
 int g_eh_shot = -1;
 static void eh_poll(bool force)
@@ -1611,6 +1634,7 @@ static void eh_poll(bool force)
 		s.builtin_wifi = !s.shared_port;
 		s.host_demand = (g_eh_shot & 8) != 0;
 		s.usb_host = (g_eh_shot & 16) != 0;
+		s.port_kept = (g_eh_shot & 32) != 0;
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s", s.shared_port ? "zyperos.local" : plat_cable_addr());
 		s.drive = s.shared_port;
 	} else {
@@ -1630,6 +1654,7 @@ static void eh_poll(bool force)
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s",
 		         s.shared_port && last_addr[0] ? "zyperos.local" : last_addr);
 		s.drive = usb_drive_offered();
+		s.port_kept = dev_usb_keeps_wifi_off();
 		/* Wi-Fi File Transfer shows its address on a network, or makes its
 		 * own where it can (xfer_wants_hotspot): only the first needs
 		 * wpa_cli, which forks, so it is asked every two seconds */

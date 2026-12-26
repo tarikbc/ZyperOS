@@ -23,16 +23,18 @@ check-proto does. SDL's dummy drivers: no window, no sound.
 
     python3 test/premap.py
 """
-import os, re, shutil, socket, subprocess, sys, tempfile, time
+import os, re, shutil, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-premap-")
+TMP = scratch.folder("diatom-premap-")
 CORES = f"{TMP}/ZyperOS/cores"
 NAMES = ["fceumm", "mgba", "gambatte", "genesis_plus_gx", "snes9x"]
 os.makedirs(CORES)
@@ -146,5 +148,4 @@ except subprocess.TimeoutExpired: p.kill()
 if fails:
     print(f"premap: {len(fails)} FAILED (log in {ERR})")
     sys.exit(1)
-shutil.rmtree(TMP, ignore_errors=True)
 print("ok: the premap maps the cores PREMAP names, and only those")

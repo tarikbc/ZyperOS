@@ -20,9 +20,10 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import urllib.parse
 import urllib.request
+
+import scratch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = os.path.join(ROOT, "build-native", "raset-check")
@@ -63,7 +64,7 @@ def main():
         print("  login failed")
         return 1
 
-    tmp = tempfile.mkdtemp(prefix="raset-check-")
+    tmp = scratch.folder("raset-check-")
     bad = 0
     for gid in GAMES:
         d = post(r="patch", u=user, t=tok, g=gid)

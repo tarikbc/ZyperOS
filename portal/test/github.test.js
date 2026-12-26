@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, call, signedIn, request, person } from "./helpers.js";
+import { wipe, call, signedIn, request, person, releaseTicks } from "./helpers.js";
 import { parseLinks } from "../src/github.js";
 
 const SECRET = "hooksecret";
@@ -10,7 +10,7 @@ beforeEach(async () => {
   releases = []; contains = {};
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const u = String(url);
-    let m = u.match(/^https:\/\/api\.github\.com\/repos\/tarikbc\/ZyperOS\/compare\/(\w+)\.\.\.(.+)$/);
+    let m = u.match(/^https:\/\/api\.github\.com\/repos\/tarikbc\/ZyperOS\/compare\/(\w+)\.\.\.([^?]+)\?per_page=1&page=2$/);
     if (m) return Response.json({ status: (contains[decodeURIComponent(m[2])] || []).includes(m[1]) ? "ahead" : "diverged" });
     if (u.startsWith("https://api.github.com/repos/tarikbc/ZyperOS/releases")) return Response.json(releases);
     throw new Error("unexpected fetch " + u);
@@ -31,6 +31,8 @@ async function hook(event, payload, { id = "d" + (++delivery), sig } = {}) {
     headers: { "X-GitHub-Event": event, "X-GitHub-Delivery": id, "X-Hub-Signature-256": sig || await sign(body), "content-type": "application/json" } }),
     { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" }, { waitUntil: p => waits.push(p) });
   await Promise.all(waits);
+  // The timer does a release's work (test/release.test.js)
+  if (event === "release") await releaseTicks({ ...env, ORIGIN: "https://zyperos.com", GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" });
   return r;
 }
 const pr = (number, body, o = {}) => ({ action: o.action || "opened", pull_request: { number, body, draft: !!o.draft, merged: !!o.merged, state: o.merged || o.closed ? "closed" : "open", merge_commit_sha: o.sha || null, merged_at: o.merged_at || null, user: { id: o.author || 7, login: "someone" } } });

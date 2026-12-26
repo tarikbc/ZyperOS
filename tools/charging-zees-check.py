@@ -23,9 +23,10 @@ import os
 import struct
 import subprocess
 import sys
-import tempfile
 import zlib
 from pathlib import Path
+
+import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 BEARD = (0xE4, 0xE2, 0xD8)
@@ -135,7 +136,7 @@ def main():
     if not binary.is_file():
         print(f'check-charging-zees: {binary} missing (make native)')
         return 1
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-chgz-'))
+    tmp = Path(scratch.folder('zyperos-chgz-'))
     # the first z with the cell round it, as zy_zee makes it: a cell of his
     # outline on each side of every white one (none at the box's corners,
     # which touch no white side to side: the ground, or his shadow on it)

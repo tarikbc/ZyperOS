@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define FOOTER 122
@@ -18,7 +19,8 @@
 bool dsv_import(const char *save_dir, const char *romfile)
 {
 	static const char cookie[] = "|-DESMUME SAVE-|";
-	char srm[1024], dsv[1024];
+	char srm[1024], dsv[1024], tmp[1024 + 8];
+	struct stat st;
 	const char *dot = strrchr(romfile, '.');
 	int stem = dot ? (int)(dot - romfile) : (int)strlen(romfile);
 	unsigned char *buf;
@@ -27,7 +29,11 @@ bool dsv_import(const char *save_dir, const char *romfile)
 
 	snprintf(srm, sizeof srm, "%s/%.*s.srm", save_dir, stem, romfile);
 	snprintf(dsv, sizeof dsv, "%s/%.*s.dsv", save_dir, stem, romfile);
-	if (access(srm, F_OK) == 0 ||
+	/* Nor beside a save Diatom wrote that has no name yet:
+	 * it is the newer one, and Diatom gives it its name as the game starts
+	 * (diatom_save_find) */
+	snprintf(tmp, sizeof tmp, "%s.tmp", srm);
+	if (access(srm, F_OK) == 0 || (stat(tmp, &st) == 0 && st.st_size > 0) ||
 	    !(buf = (unsigned char *)file_read(dsv, CHIP_MAX + FOOTER + 1L, &n)))
 		return false;
 

@@ -104,6 +104,60 @@ if [ -n "${PLASTRON_RELEASE:-}" ]; then
 	make -C "$OUTPUT" olddefconfig >/dev/null
 	export CCACHE_BASEDIR=$OUTPUT
 fi
+plastron_fp() {
+	# sha256 of every file under the paths, with its path below them
+	for p in "$@"; do
+		[ -e "$p" ] || continue
+		( cd "$p" 2>/dev/null && find . -type f -print0 | LC_ALL=C sort -z | xargs -0r sha256sum ) ||
+			sha256sum "$p"
+	done | sha256sum | cut -d' ' -f1
+}
+
+# The kernel, where Buildroot builds it (a TrimUI's is built outside it). Of
+# what it is built from, Buildroot sees only that a config file is newer: not
+# a patch, not a device tree, not a config whose time is an older checkout's.
+# So before every build all of it goes into one sum, by its contents: the
+# .config's kernel lines, the patches, the config and its fragments, and what
+# external.mk's hooks bring in (LINUX_PLASTRON_INPUTS, LINUX_PLASTRON_HOOKS).
+# When the sum is another, or was never taken, the kernel is dircleaned and
+# so built again, and with it each driver built against it as a package
+# (rk915, aic8800, rtl8188eu): they carry the kernel's structures as they
+# were.
+plastron_fresh_kernel() {
+	out=$1 state=$1/.plastron-src
+	grep -q '^BR2_LINUX_KERNEL=y' "$out/.config" || return 0
+	mkdir -p "$state"
+	vars=$(make -C "$out" -s --no-print-directory printvars QUOTED_VARS=YES \
+		VARS="BR2_GLOBAL_PATCH_DIR BR2_LINUX_KERNEL_PATCH BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE \
+		BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES LINUX_PLASTRON_INPUTS LINUX_PLASTRON_HOOKS")
+	eval "$vars"
+	# Buildroot's string options keep their quotes
+	files=$(printf '%s ' "${BR2_LINUX_KERNEL_PATCH:-}" "${BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE:-}" \
+		"${BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES:-}" "${LINUX_PLASTRON_INPUTS:-}" | tr -d '"')
+	for d in $(printf '%s' "${BR2_GLOBAL_PATCH_DIR:-}" | tr -d '"'); do files="$files $d/linux"; done
+	# shellcheck disable=SC2086 # paths, each a word
+	now=$({ grep '^BR2_LINUX_KERNEL' "$out/.config"; echo "${LINUX_PLASTRON_HOOKS:-}"; plastron_fp $files; } |
+		sha256sum | cut -d' ' -f1)
+	was=$(cat "$state/kernel" 2>/dev/null || true)
+	[ "$now" = "$was" ] && return 0
+	pkgs=linux
+	for mk in $(grep -lF '$(eval $(kernel-module))' /src/buildroot/package/*/*.mk "$BUILDROOT"/package/*/*.mk 2>/dev/null); do
+		pkg=${mk##*/}; pkg=${pkg%.mk}
+		grep -q "^BR2_PACKAGE_$(printf '%s' "$pkg" | tr 'a-z-' 'A-Z_')=y" "$out/.config" && pkgs="$pkgs $pkg"
+	done
+	set -- "$out"/build/linux-*
+	if [ ! -e "$1" ]; then :
+	elif [ -n "$was" ]; then
+		echo "plastron: the kernel's source changed since its last build: building it again ($pkgs)"
+	else
+		echo "plastron: the kernel has no record of its source yet: building it again ($pkgs)"
+	fi
+	# shellcheck disable=SC2046 # one target a package
+	make -C "$out" -s --no-print-directory $(for p in $pkgs; do echo "$p-dirclean"; done)
+	echo "$now" > "$state/kernel"
+}
+plastron_fresh_kernel "$OUTPUT"
+
 # Buildroot copies a local package's source (SITE_METHOD = local: the
 # launcher, Diatom, the gauge, the splash, ...) into the output once and never
 # looks at it again, so an image built after a change to that source still
@@ -191,9 +245,10 @@ plastron_fresh_locals "$OUTPUT"
 #   - every package of this tree's own (buildroot/package/<name>/: its .mk,
 #     patches and files), and every package's patches in BR2_GLOBAL_PATCH_DIR:
 #     a patch added to a version that did not change is never applied;
-#   - the kernel's patches, config and device trees, and busybox's config
-#     fragments: a new kernel patch was not applied on 2026-11-05, and the
-#     rumble motor of that test kernel was latched on from boot;
+#   - busybox's config fragments (the kernel's patches, config and device
+#     trees are plastron_fresh_kernel's, above, in every build: a new kernel
+#     patch was not applied on 2026-11-05, and the rumble motor of that test
+#     kernel was latched on from boot);
 #   - the .config itself (the defconfig and the fragments merged into it).
 #     A change to a package's option rebuilds that package; one to the
 #     toolchain or the architecture cannot be built over, and stops the build
@@ -203,15 +258,6 @@ plastron_fresh_locals "$OUTPUT"
 # files have their own times, and the same source must not be built twice.
 # Each changed package is dircleaned, all in one make, so it is built again
 # from what its source is now.
-plastron_fp() {
-	# sha256 of every file under the paths, with its path below them
-	for p in "$@"; do
-		[ -e "$p" ] || continue
-		( cd "$p" 2>/dev/null && find . -type f -print0 | LC_ALL=C sort -z | xargs -0r sha256sum ) ||
-			sha256sum "$p"
-	done | sha256sum | cut -d' ' -f1
-}
-
 plastron_fresh() {
 	out=$1 state=$1/.plastron-src why=
 	mkdir -p "$state"
@@ -240,7 +286,7 @@ plastron_fresh() {
 		# A package's own options: BR2_PACKAGE_<NAME>[_...], the longest name
 		# that is a package
 		for sym in $changed; do
-			case $sym in BR2_PACKAGE_*) ;; BR2_LINUX_KERNEL*) why="$why linux" ;; *) continue ;; esac
+			case $sym in BR2_PACKAGE_*) ;; *) continue ;; esac
 			rest=${sym#BR2_PACKAGE_}
 			while [ -n "$rest" ]; do
 				pkg=$(printf '%s' "$rest" | tr 'A-Z_' 'a-z-')
@@ -254,24 +300,18 @@ plastron_fresh() {
 
 	# Each enabled package's inputs Buildroot does not watch
 	eval "$(make -C "$out" -s --no-print-directory printvars QUOTED_VARS=YES \
-		VARS="BR2_GLOBAL_PATCH_DIR BR2_LINUX_KERNEL_PATCH BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE \
-		BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES BR2_LINUX_KERNEL_CUSTOM_DTS_PATH \
-		BR2_PACKAGE_BUSYBOX_CONFIG BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES \
+		VARS="BR2_GLOBAL_PATCH_DIR BR2_PACKAGE_BUSYBOX_CONFIG BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES \
 		BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE" 2>/dev/null)"
 	# Buildroot's string options keep their quotes
-	for v in BR2_GLOBAL_PATCH_DIR BR2_LINUX_KERNEL_PATCH BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE \
-		BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES BR2_LINUX_KERNEL_CUSTOM_DTS_PATH \
-		BR2_PACKAGE_BUSYBOX_CONFIG BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES \
+	for v in BR2_GLOBAL_PATCH_DIR BR2_PACKAGE_BUSYBOX_CONFIG BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES \
 		BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE; do
 		eval "$v=\$(printf '%s' \"\${$v:-}\" | tr -d '\"')"
 	done
 	pkgs=$( { ls /src/buildroot/package; for d in ${BR2_GLOBAL_PATCH_DIR:-}; do ls "$d" 2>/dev/null; done; } | LC_ALL=C sort -u)
-	for pkg in $pkgs linux; do
+	for pkg in $pkgs; do
 		var=$(printf '%s' "$pkg" | tr 'a-z-' 'A-Z_')
 		case $pkg in
-		linux) grep -q '^BR2_LINUX_KERNEL=y' "$out/.config" || continue
-			now=$(plastron_fp ${BR2_LINUX_KERNEL_PATCH:-} ${BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE:-} \
-				${BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES:-} ${BR2_LINUX_KERNEL_CUSTOM_DTS_PATH:-}) ;;
+		linux) continue ;; # plastron_fresh_kernel's
 		*) grep -q "^BR2_PACKAGE_$var=y" "$out/.config" || continue
 			extra=
 			[ "$pkg" = busybox ] && extra="${BR2_PACKAGE_BUSYBOX_CONFIG:-} ${BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES:-}"

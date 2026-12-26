@@ -35,6 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import scratch  # noqa: E402
 
 fails = []
 
@@ -134,7 +135,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-power-walk-'))
+    tmp = Path(scratch.folder('zyperos-power-walk-'))
     for device, reg, times in (
             ('pixel2', '06', [('Press', 100), ('Hold 0.5 s', 500)]),
             ('brick', '1e', [('Press', 128), ('Hold 0.5 s', 512), ('Hold 1 s', 1000), ('Hold 2 s', 2000)]),

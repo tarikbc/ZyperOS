@@ -195,7 +195,11 @@ def run(desk, tmp, device, shots):
     ctl = Path(tempfile.gettempdir()) / f'zlc-{os.getpid()}-{device}-ctl'
     ctl.mkdir(mode=0o700)
     env = desk.card_env(card, None)
-    env.update(ZYPEROS_DIATOM_SOCKET=str(dsock), ZYPEROS_DESK_FB=str(fb), DIATOM_DESKFB=str(fb),
+    # A pid file of its own: the launcher ends the Diatom that file names
+    # before it starts another, and /tmp/diatom.pid may name another check's
+    pidfile = tmp / device / 'diatom.pid'
+    env.update(ZYPEROS_DIATOM_SOCKET=str(dsock), ZYPEROS_DIATOM_PIDFILE=str(pidfile),
+               ZYPEROS_DESK_FB=str(fb), DIATOM_DESKFB=str(fb),
                DIATOM_SURFACE=f'{w}x{h}', SDL_AUDIODRIVER='dummy')
     env.pop('ZYPEROS_DESK_LINK_CABLE', None)
     dlog_path, llog_path = tmp / device / 'diatom.log', tmp / device / 'launcher.log'
@@ -203,6 +207,7 @@ def run(desk, tmp, device, shots):
     dp = subprocess.Popen([str(DIATOM), '--socket', str(dsock), '--cores', str(cores),
                            '--save', str(card / 'Saves'), '--system', str(card / 'Bios')],
                           env=dict(env, SDL_VIDEODRIVER='dummy'), stdout=dlog, stderr=subprocess.STDOUT)
+    pidfile.write_text(f'{dp.pid}\n')      # as launch.sh notes it
     flags = tmp / device / 'flags'
     flags.mkdir()
     env.update(SDL_VIDEODRIVER='dummy', ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(sock),

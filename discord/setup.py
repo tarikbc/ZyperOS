@@ -62,7 +62,7 @@ ROLES = [  # name, color, mentionable (by everyone; moderators can mention any r
 RENAMED_ROLES = {"Pixel 2 owner": "GKD Pixel 2"}  # old name -> new, members kept
 
 # category -> [(name, type, topic, options)]; a topic of None is left as it is.
-# options: ro (read-only), allow ({role: permissions} on top), tags (forum),
+# options: ro (read-only), closed (no new posts, replies stay open), allow ({role: permissions} on top), tags (forum),
 # react (forum's default reaction), staff (hidden), hand (made in Discord's app only)
 PLAN = [
     (None, [
@@ -75,7 +75,7 @@ PLAN = [
         ("releases", NEWS, "Every new ZyperOS release, with its notes and downloads", {"ro": True}),
     ]),
     ("Community", [
-        ("general", TEXT, "Talk about ZyperOS and your handhelds, and ask your questions", {}),
+        ("general", TEXT, "Talk about ZyperOS and your handhelds, and ask your questions. Bugs and ideas: https://zyperos.com/board", {}),
         ("what-are-you-playing", TEXT, "What are you playing this week, and on which handheld?", {}),
         ("show-your-setup", TEXT, "Screenshots, shelves, themes and your handheld setups", {}),
         ("share-your-pet", TEXT, "Photos and videos of your pets", {}),
@@ -97,14 +97,7 @@ PLAN = [
         ("dev-r36-family", TEXT, 'A forum to discuss ZyperOS development on the "original hardware" R36 device family', {}),
         ("dev-rk3326-clones", TEXT, 'A forum to discuss ZyperOS development on "clone" devices running the rk3326 SoC', {}),
         ("dev-anbernic-rgxx", TEXT, "A forum to discuss ZyperOS development on the Anbernic RG XX series of handhelds", {}),
-    ]),
-    ("Help", [
-        ("technical-support", FORUM, None, {"tags": []}),
-        # Closed: bugs and ideas live on the ZyperOS Board. The forums stay to read.
-        ("bug-reports", FORUM, "Closed. Bugs and ideas now go on the ZyperOS Board: https://zyperos.com/board . Post there, vote, and follow yours to the release.",
-         {"tags": ["Launcher", "Emulator", "Port", "File Transfer", "Update", "Fixed", "In progress"], "react": "👍", "ro": True}),
-        ("ideas", FORUM, "Closed. Bugs and ideas now go on the ZyperOS Board: https://zyperos.com/board . Post there, vote, and follow yours to the release.",
-         {"tags": ["Idea", "Planned", "Done", "In progress"], "react": "👍", "ro": True}),
+        ("dev-h700", TEXT, None, {}),
     ]),
     ("Testing and QA", [
         ("test-reports", FORUM, None, {"tags": []}),
@@ -116,6 +109,13 @@ PLAN = [
         ("mod-log", TEXT, "AutoMod alerts and moderator notes", {"staff": True}),
         ("discord-updates", TEXT, "Discord's own notes for Community servers", {"staff": True}),
     ]),
+    ("Help", [
+        # Closed to new posts: bugs and ideas live on the ZyperOS Board. The forums stay to read.
+        ("board", FORUM, "Bugs and ideas live on the ZyperOS Board now: https://zyperos.com/board . Post there, vote, and get a message from Zyper when yours moves. The posts below are the old archive.",
+         {"tags": ["Launcher", "Emulator", "Port", "File Transfer", "Update", "Fixed", "In progress"], "react": "👍", "closed": True}),
+        ("ideas", FORUM, "Ideas moved to the ZyperOS Board: https://zyperos.com/board/new?kind=idea . Post yours there and vote for the ones you want. The posts below are the old archive.",
+         {"tags": ["Idea", "Planned", "Done", "In progress"], "react": "👍", "closed": True}),
+    ]),
 ]
 
 # <#{name}> is the channel's mention
@@ -126,14 +126,18 @@ ZyperOS is a free and open source OS for retro handhelds: TrimUI, GKD, the R36S 
 Get it: https://zyperos.com/
 Code and releases: https://github.com/tarikbc/ZyperOS
 
+**Found a bug or have an idea?**
+It goes on the ZyperOS Board: https://zyperos.com/board
+Search and vote first, or post a new one. You get a message when yours moves.
+On a handheld with wifi, MENU > About > Report a Bug sends your logs and opens the form with a QR code, and Suggest an Idea right under it does the same for ideas. Without wifi, File Transfer > Download logs, then attach the file on the Board.
+
 **Where things are**
 • <#{general}> for questions and everything ZyperOS
-• <#{technical-support}> if something doesn't work the way you expect
-• The ZyperOS Board, https://zyperos.com/board, for bugs and ideas: post, vote, and follow each one to its release
+• <#1581350541471252612> if something doesn't work the way you expect
 • <#{test-reports}> to tell how a test build went on your handheld
 • <#{what-are-you-playing}>, <#{show-your-setup}>, <#{share-your-pet}>, <#{music-and-media}> and <#{off-topic}> to hang out, plus the Hangout voice channel
 • Device Discussion: a channel for each family (GKD, TrimUI, R36S and its variants, Anbernic, others) to talk about the handhelds themselves
-• Development: <#{dev-general}> if you'd like to help build or translate ZyperOS, and a channel for each family's test builds (GKD Pixel, TrimUI Brick, TrimUI Smart Pro, R36 family, RK3326 clones, Anbernic RG)
+• Development: <#{dev-general}> if you'd like to help build or translate ZyperOS (start here: https://zyperos.com/docs/), and a channel for each family's test builds (GKD Pixel, TrimUI Brick, TrimUI Smart Pro, R36 family, RK3326 clones, Anbernic RG)
 
 Pick your handheld and your roles in **Channels & Roles** at the top of the channel list. Have fun, and thanks for being here.
 """
@@ -142,10 +146,10 @@ RULES = """**Rules**
 
 1. **Be kind.** Everyone here was new once. No harassment, slurs or personal attacks.
 2. **No piracy.** ZyperOS ships no games and no BIOS. Don't post or ask for links to ROMs, BIOS files or anything you don't own.
-3. **Post bugs and ideas on the ZyperOS Board** (https://zyperos.com/board), one each, so answers stay findable. It shows similar ones as you type: vote for yours if it is there.
+3. **Bugs and ideas go on the ZyperOS Board** (https://zyperos.com/board), one per post, so answers stay findable. Search and vote first, someone may have posted it already.
 4. **Say your handheld and ZyperOS version** (MENU > About ZyperOS) when you ask for help or report a bug.
 5. **No spam or self-promotion.** Sharing your own ZyperOS mods, themes or ports is welcome.
-6. **English is the common language,** and every language is welcome. ZyperOS speaks eight of them.
+6. **Please write in English** in the channels, so everyone can follow along and help. Not your first language? No problem at all, a translator works great and nobody minds a typo. ZyperOS itself speaks many languages, so the handheld can stay in yours.
 7. **Keep it safe for work.**
 
 Breaking these can get your messages removed or you removed from the server. Questions about the rules go to the moderators.
@@ -247,7 +251,8 @@ def enable_community(gid, guild, ids):
     want = {"description": SERVER_DESCRIPTION, "verification_level": 1, "explicit_content_filter": 2,
             "default_message_notifications": 1, "rules_channel_id": ids["rules"],
             "public_updates_channel_id": ids["discord-updates"], "system_channel_id": ids["general"],
-            "system_channel_flags": 1 << 2 | 1 << 3}  # no boost or setup tips
+            # no setup tips, no sticker button on a join; the other flags stay as they are
+            "system_channel_flags": guild.get("system_channel_flags", 0) | 1 << 2 | 1 << 3}
     want = {k: v for k, v in want.items() if guild.get(k) != v}
     if not guild.get("icon"):
         want["icon"] = image("zyperos-bot-icon.png")
@@ -296,6 +301,8 @@ def sync_channels(gid, guild, everyone, roles):
             if opt.get("ro"):
                 over.append({"id": everyone, "type": 0, "allow": "0",
                              "deny": str(SEND | SEND_THREADS | CREATE_PUBLIC_THREADS)})
+            if opt.get("closed"):
+                over.append({"id": everyone, "type": 0, "allow": "0", "deny": str(SEND)})
             for role, allow in opt.get("allow", {}).items():
                 over.append({"id": roles[role]["id"], "type": 0, "allow": str(allow), "deny": "0"})
             body = {"name": name, "type": typ, "parent_id": cid, "permission_overwrites": over}
@@ -402,7 +409,7 @@ def finish(gid, guild, ids, roles, me):
     # Onboarding: questions that hand out roles. Options are matched to the
     # ones on the server by their role, so a renamed answer keeps its id
     def opt(title, desc, emoji, role, chans_=()):
-        return {"title": title, "description": desc, "emoji_name": emoji, "roles": [role], "channels": list(chans_)}
+        return {"title": title, "description": desc, "emoji_name": emoji, "roles": [role] if role else [], "channels": list(chans_)}
     prompts = [{
         "type": 0, "title": "Which handheld do you play on?", "single_select": False,
         "required": False, "in_onboarding": True,
@@ -415,13 +422,15 @@ def finish(gid, guild, ids, roles, me):
         "options": [
             opt("I'd like to test new builds", "Try things early and report what breaks", "🧪", "Tester"),
             opt("I write code", "Help build ZyperOS", "🛠️", "Developer", ("dev-general",)),
+            opt("Report a bug or suggest an idea", "They go on the ZyperOS Board, where you vote and follow yours",
+                "📋", None, ("board",)),
         ]}, {
         # One answer, and optional: nobody has to answer it to get in
         "type": 0, "title": "How did you find ZyperOS?", "single_select": True,
         "required": False, "in_onboarding": True,
         "options": [opt(s, None, emoji, SOURCE_ROLE.format(s)) for s, emoji in SOURCES]}]
     defaults = ["welcome", "rules", "announcements", "releases", "general", "what-are-you-playing",
-                "show-your-setup", "share-your-pet", "music-and-media", "off-topic"]
+                "show-your-setup", "share-your-pet", "music-and-media", "off-topic", "board", "ideas"]
 
     cur = api("GET", f"/guilds/{gid}/onboarding")
     role_name = {r["id"]: n for n, r in roles.items()}
@@ -490,6 +499,7 @@ def finish(gid, guild, ids, roles, me):
         "welcome_channels": [
             {"channel_id": ids["welcome"], "description": "Start here", "emoji_name": "👋"},
             {"channel_id": ids["general"], "description": "Ask a question", "emoji_name": "🙋"},
+            {"channel_id": ids["board"], "description": "Bugs and ideas: the Board", "emoji_name": "📋"},
             {"channel_id": ids["show-your-setup"], "description": "Show your setup", "emoji_name": "📸"},
             {"channel_id": ids["releases"], "description": "New releases", "emoji_name": "🚀"},
         ]}

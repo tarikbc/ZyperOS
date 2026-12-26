@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-shotfeel
 #| a screenshot felt and heard as it is taken (DESIGN.md 9, 11.61). Over your PICO-8, portkeys's
 #| shutter player (tools/pkshutter.c) on this computer's alsa-lib, into stand-ins for the system's

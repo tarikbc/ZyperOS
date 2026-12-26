@@ -34,16 +34,18 @@ check-now does. SDL's dummy drivers: no window, no sound.
 
     python3 test/displaylock.py
 """
-import os, re, subprocess, sys, tempfile
+import os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-lock-")
+TMP = scratch.folder("diatom-lock-")
 ROM = f"{TMP}/A Game (World).stub"
 with open(ROM, "wb") as f:
     f.write(b"STUB" + bytes(range(60)))

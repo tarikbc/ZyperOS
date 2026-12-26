@@ -34,15 +34,62 @@ GitHub, no network):
   main with each PR alone (a stand-in for the check here: a word in a file);
   the PR whose tree fails it named and left out; one main fails too, or one
   no PR fails alone, leaves out nothing
+- main moved during the gate, the merges on GitHub played here (a bare
+  repository for GitHub, a stand-in for gh): moved only in the files
+  RECHECKED lists, their checks run on the PRs merged again on the new
+  main, and the PRs merge, the Board's change kept; moved outside them, in
+  both, or by a rename from one side to the other, refused as before with
+  the file named and nothing merged; moved twice, before the first PR and
+  between two, looked at each time; a listed check that fails on the new
+  tree, or a gate that did not prove the list, refused; a kept gate on an
+  older main found again the same way
+- the list held to the gate: each path is in the repository and each check
+  in mk/checks; the Linux half's look at who reads those files (their
+  access times), played here: a check not listed that reads one is named,
+  the listed ones are not, and access times that do not move are said
+- another worktree's fetch holding the shared refs/remotes/origin/main: the
+  train reads main from a ref of its own, merges, and leaves none behind
+- a train that stopped between two of its merges: the PRs left go on from
+  there, the gate kept, as they make the tree it passed; another tree, or
+  one that failed since, has its gate run
+- which kept gate counts: one without its Linux half for a run without one
+  alone, none with these heads once a gate with them failed after it, and one
+  git dropped objects of is passed over
+- two runs of the same PRs started together: a name and refs each
+- the language pictures shared between the two halves: the real list's two
+  parts, asked of the tree before the gate; a gate played with stand-ins for
+  make and Docker gives each half its own part, through make and the runner
+  to the check, and says who shot what; without Docker's half this Mac's has
+  no part; a half that skipped, or shot another list or the other part,
+  fails the train, and a tree that cannot say its parts stops it before
+- when time is measured, said to others' small jobs (tools/calm.py), played
+  with a stand-in for Docker that runs the real runner on stand-in checks: a
+  gate's two halves say "off" while they build and "on" for each one's timing
+  checks, Ubuntu's too; "on" throughout for a tree whose runner cannot ask;
+  and a train killed in Ubuntu's timing checks leaves a file whose process is
+  gone, which counts for nothing
+- each half held to the tree's own list of checks, a gate played with the real
+  runner on stand-in checks and a stand-in for Docker: both whole, it passes
+  and says how many; a half that ends early with 0, or whose runner says
+  another count, fails it with the missing checks' names; CHECKS_SKIP and
+  CHECK_SHARD in the train's environment taken out, and said; a check whose
+  name begins another's is not taken for it
 
 make check-mergetrain.
 """
+import contextlib
 import importlib.util
+import io
+import json
+import multiprocessing
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 fails = []
@@ -53,6 +100,13 @@ def check(ok, what):
     if not ok:
         fails.append(what)
 
+
+# Never this user's own: a stand-in train would stop a real small job
+CALM = None
+if multiprocessing.parent_process() is None:
+    CALM = tempfile.mkdtemp(prefix='zyperos-mergetrain-calm-')
+    os.environ.update(CHECK_TIMING_DIR=CALM + '/timing', CHECK_LIGHT_LOCK=CALM + '/light.lock')
+os.environ.pop('CHECK_TIMING_BOX', None)
 
 spec = importlib.util.spec_from_file_location('merge_train', ROOT / 'tools' / 'merge-train.py')
 mt = importlib.util.module_from_spec(spec)
@@ -229,6 +283,18 @@ def flakes(tmp):
         hung = [l for l in said if ' check-hung ' in l]
         check(hung and '2026-12-10T08:00Z (train-3)' in hung[0] and '2026-12-01' not in hung[0],
               f'register: only the failures of the 14 days before count ({hung})')
+        crowded = tmp / 'crowded.log'
+        crowded.write_text('FAIL check-timed   2.0 s  (%spython3 look.py (pid 7))\nFAIL check-both   2.0 s  (%spython3 look.py (pid 7)%s)\n'
+                           '\n=== check-timed (x) ===\nok: no FAIL here\n\n=== check-both (x) ===\nFAIL: 3 is not 4\n'
+                           % (mt.calm.BESIDE, mt.calm.BESIDE, mt.calm.ALSO))
+        parts, size = [('make check (macOS)', False, 1.0, crowded)], mt.FAILURES.stat().st_size
+        said = mt.register('train-c', parts, when='2026-12-20T09:00Z')
+        look = mt.culprits('b' * 40, [pr(1, 'a' * 40), pr(2, 'a' * 40)], 'train-c', tmp, parts)
+        check(mt.FAILURES.stat().st_size == size and len(said) == 2 and
+              said[0].endswith('python3 look.py (pid 7): look at that job, not at the check') and
+              said[1].endswith('(pid 7); and it failed of itself: FAIL: 3 is not 4: look at that job first, then at the check') and
+              look[1] == [] and 'nothing to look for' in look[0][0],
+              f'register: a check a small job was measured beside is not in it, nor looked for ({said}, {look})')
         said = mt.register('train-5', [('make check (macOS)', False, 1.0, log)], when='2027-01-30T08:00Z')
         check(said == [], f'register: none of them within 14 days, nothing said ({said})')
     finally:
@@ -303,10 +369,982 @@ def bisect(tmp):
         mt.ROOT, mt.run_checks = old
 
 
+# GitHub's part of gh pr merge N --merge --match-head-commit HEAD: the head
+# merged onto the bare repository's main, in a clone of its own. A file
+# moves/N, when there, is a branch someone merged just before (main moved)
+GH = """#!/bin/sh
+set -e
+cd "$FAKE_GH/clone"
+git fetch -q origin
+git checkout -q -B main origin/main
+git merge-tree --write-tree --merge-base="$(git merge-base main "$6")" main "$6" > /dev/null || {
+  echo "GraphQL: Pull Request has merge conflicts (mergePullRequest)" >&2; exit 1; }
+git merge -q --no-ff -m "Merge pull request #$3" "$6"
+if [ -f "$FAKE_GH/race$3" ]; then git merge -q --no-ff -m "Merge a Board PR" "$(cat "$FAKE_GH/race$3")"; fi
+git push -q origin main
+echo "$3" >> "$FAKE_GH/merged"
+"""
+
+
+class Moved:
+    """A repository with two PRs whose gate passed, and a main to move"""
+
+    made = top = None
+
+    def __init__(self, tmp, what):
+        # Made once (moved), then copied: its remotes are named from beside it
+        self.tmp = tmp / ('moved-' + what)
+        shutil.copytree(tmp / 'moved', self.tmp, symlinks=True)
+        self.d = self.tmp / 'repo'
+        self.refs, self.base, self.after = Moved.made
+        self.prs = [pr(1, self.refs[0]), pr(2, self.refs[1])]
+        self.gated = sh(self.d, 'git', 'rev-parse', self.after[-1] + '^{tree}')
+        self.ran, self.bad, self.theirs, self.unknown = [], (), (), []
+
+    @staticmethod
+    def make(top):
+        top.mkdir()
+        d = repo(top)
+        (d / 'portal').mkdir()
+        (d / 'portal/page.js').write_text('one\n' * 20)
+        (d / 'portal/other.js').write_text('two\n' * 20)
+        (d / 'src/b.c').write_text('int b = 1;\n' * 20)
+        sh(d, 'git', 'add', '-A')
+        sh(d, 'git', 'commit', '-qm', 'the Board')
+        refs = [branch(d, 'b1', [('src/a.c', ('int a = 1;', 'int a = 5;'))]),
+                branch(d, 'b2', [('docs/building.md', ('Prose after the table.', 'Prose, said better.'))])]
+        sh(top, 'git', 'clone', '-q', '--bare', 'repo', 'origin.git')
+        sh(d, 'git', 'remote', 'add', 'origin', '../origin.git')
+        sh(top, 'git', 'clone', '-q', 'origin.git', 'clone')
+        sh(top / 'clone', 'git', 'remote', 'set-url', 'origin', '../origin.git')
+        for k in ('user.name', 'user.email'):
+            sh(top / 'clone', 'git', 'config', k, 'someone@localhost')
+        (top / 'gh').write_text(GH)
+        (top / 'gh').chmod(0o755)
+        for n, ref in enumerate(refs, 1):
+            sh(d, 'git', 'update-ref', 'refs/train/t/%d' % n, ref)
+        base = sh(d, 'git', 'rev-parse', 'main')
+        tree, after, err = train(d, top, refs, 't')
+        assert err is None, err
+        sh(d, 'git', 'worktree', 'remove', '--force', str(tree))
+        return refs, base, after
+
+    def move(self, *cmd, n=0):
+        """Someone's merge to main: cmd run in a clone and pushed; with n,
+        a branch that lands with PR n's merge"""
+        c = self.tmp / 'clone'
+        sh(c, 'git', 'fetch', '-q', 'origin')
+        sh(c, 'git', 'checkout', '-q', '-B', 'main', 'origin/main')
+        sh(c, 'sh', '-ec', ' '.join(cmd))
+        sh(c, 'git', 'add', '-A')
+        sh(c, 'git', 'commit', '-qm', 'moved')
+        if n:
+            (self.tmp / ('race%d' % n)).write_text(sh(c, 'git', 'rev-parse', 'HEAD'))
+        else:
+            sh(c, 'git', 'push', '-q', 'origin', 'main')
+
+    def github_says(self, n):
+        """Its `mergeable`, as GitHub was seen to answer: the merge on one
+        common ancestor, where git takes them all"""
+        main, head = sh(self.d, 'git', 'ls-remote', 'origin', 'refs/heads/main').split()[0], self.refs[n - 1]
+        sh(self.d, 'git', 'fetch', '-q', 'origin', main)
+        one = sh(self.d, 'git', 'merge-base', main, head)
+        return 'CONFLICTING' if subprocess.run(['git', 'merge-tree', '--write-tree', '--merge-base=' + one, main, head],
+                                               cwd=self.d, capture_output=True).returncode else 'MERGEABLE'
+
+    def merge(self, proved=True, between=None):
+        """merge_on_github, played: its lines or what stopped it"""
+        def gh_json(*args):
+            if between and args[2] == '2':
+                between.pop()()
+            return {'state': 'OPEN', 'headRefOid': self.refs[int(args[2]) - 1], 'headRefName': 'b' + args[2],
+                    'headRepository': {'name': 'repo'}}
+
+        def run_checks(tree, tmp, checks, where, prep=True):
+            self.ran.append((sorted(checks), (tree / 'portal/page.js').read_text().splitlines()[0]
+                             if (tree / 'portal/page.js').exists() else None, (tree / 'src/a.c').read_text()))
+            return {c: c in self.bad for c in checks}, tmp / 'x.log'
+        old = mt.ROOT, mt.gh_json, mt.run_checks, dict(os.environ)
+        mt.ROOT, mt.gh_json, mt.run_checks = self.d, gh_json, run_checks
+        os.environ.update(FAKE_GH=str(self.tmp), PATH='%s:%s' % (self.tmp, os.environ['PATH']))
+        try:
+            return mt.merge_on_github(self.prs, self.after, sh(self.d, 'git', 'rev-parse', self.base + '^{tree}'),
+                                      'me/repo', 't', self.tmp, proved), None
+        except mt.Stop as e:
+            return [], str(e)
+        finally:
+            mt.ROOT, mt.gh_json, mt.run_checks = old[:3]
+            os.environ.clear()
+            os.environ.update(old[3])
+
+    def run(self, *args, gate=None):
+        """merge-train.py itself with these arguments, GitHub and the gate
+        stood in: its exit code and what it said"""
+        def gh_json(*a):
+            if a[0] == 'repo':
+                return {'nameWithOwner': 'me/repo'}
+            n = int(a[2])
+            return {'number': n, 'title': 'PR %d' % n, 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main',
+                    'headRefName': 'b%d' % n, 'headRefOid': self.refs[n - 1], 'headRepository': {'name': 'repo'},
+                    'headRepositoryOwner': {'login': 'someone' if n in self.theirs else 'me'}, 'mergeable': self.unknown.pop() if self.unknown else self.github_says(n)}
+        for n, ref in enumerate(self.refs, 1):
+            sh(self.d, 'git', 'push', '-q', 'origin', '%s:refs/pull/%d/head' % (ref, n))
+        names = 'ROOT', 'KEPT', 'gh_json', 'gate'
+        old, env, argv, out = [getattr(mt, k) for k in names], dict(os.environ), sys.argv, io.StringIO()
+        for k, v in zip(names, (self.d, self.tmp / 'kept', gh_json, gate)):
+            setattr(mt, k, v)
+        os.environ.update(FAKE_GH=str(self.tmp), PATH='%s:%s' % (self.tmp, os.environ['PATH']))
+        sys.argv = ['merge-train.py', *args]
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                return mt.main(), out.getvalue()
+        finally:
+            for k, v in zip(names, old):
+                setattr(mt, k, v)
+            sys.argv = argv
+            os.environ.clear()
+            os.environ.update(env)
+
+    def refs_of(self, name):
+        return sh(self.d, 'git', 'for-each-ref', '--format=%(refname)', 'refs/train/' + name).split()
+
+    def merged(self):
+        p = self.tmp / 'merged'
+        return p.read_text().split() if p.exists() else []
+
+    def main_has(self, path):
+        return sh(self.tmp / 'origin.git', 'git', 'show', 'main:' + path)
+
+
+LISTED = {'portal/': ('check-one', 'check-two'), 'tools/report.py': ('check-two',)}
+
+
+PAGE = "sed -i.bak s/one/new/ portal/page.js && rm portal/page.js.bak"
+CODE = "sed -i.bak 's/int b/int c/' src/b.c && rm src/b.c.bak"
+
+
+def moved_as_it_was(tmp):
+    m = Moved(tmp, 'not')
+    said, err = m.merge()
+    check(err is None and m.merged() == ['1', '2'] and m.ran == [], f'main as it was: merged, nothing run ({err})')
+
+
+def moved_inside(tmp):
+    m = Moved(tmp, 'inside')
+    m.move(PAGE)
+    said, err = m.merge()
+    check(err is None and m.merged() == ['1', '2'], f'main moved only in listed files: both PRs merged ({err})')
+    check(m.ran == [(['check-one', 'check-two'], 'new', 'int a = 5;\n')],
+          f'their checks run once, on the new main with the PRs merged ({m.ran})')
+    check(m.main_has('portal/page.js').startswith('new') and m.main_has('src/a.c') == 'int a = 5;'
+          and 'said better' in m.main_has('docs/building.md'), 'main has the Board\'s change and both PRs\'')
+    check(any('portal/page.js' in l and 'check-one' in l for l in said), f'and the report says so ({said})')
+
+
+def moved_one_check(tmp):
+    m = Moved(tmp, 'one-check')
+    m.move("echo x > tools/report.py")
+    said, err = m.merge()
+    check(err is None and [r[0] for r in m.ran] == [['check-two']],
+          f'only the checks that read the file that moved ({err}, {m.ran})')
+
+
+def moved_stray(tmp):
+    for what, cmd, named in (
+            ('outside', CODE, 'src/b.c'),
+            ('both', PAGE + ' && ' + CODE, 'src/b.c'),
+            ('out', 'git mv portal/other.js src/other.js', 'src/other.js'),
+            ('in', 'git mv src/b.c portal/b.c', 'src/b.c')):
+        m = Moved(tmp, what)
+        m.move(cmd)
+        said, err = m.merge()
+        check(err is not None and named in err and 'moved' in err and m.merged() == [] and m.ran == [],
+              f'main moved ({what}): refused, {named} named, nothing merged ({err})')
+
+
+def moved_twice(tmp):
+    m = Moved(tmp, 'twice')
+    m.move(PAGE)
+    said, err = m.merge(between=[lambda: m.move("sed -i.bak s/two/2/ portal/other.js && rm portal/other.js.bak")])
+    check(err is None and m.merged() == ['1', '2'] and len(m.ran) == 2
+          and m.main_has('portal/other.js').startswith('2') and m.main_has('portal/page.js').startswith('new'),
+          f'moved twice inside the list: looked at each time, both merged ({err}, {len(m.ran)} runs)')
+
+
+def moved_then_out(tmp):
+    m = Moved(tmp, 'then-out')
+    m.move(PAGE)
+    said, err = m.merge(between=[lambda: m.move(CODE)])
+    check(err is not None and 'src/b.c' in err and m.merged() == ['1'],
+          f'moved inside, then outside between two PRs: stopped at the second ({err})')
+
+
+def moved_race(tmp):
+    m = Moved(tmp, 'race-last')
+    m.move(PAGE, n=2)
+    said, err = m.merge()
+    check(err is None and m.merged() == ['1', '2'] and len(m.ran) == 1,
+          f'a Board merge beside the last PR\'s: the checks run on main ({err}, {m.ran})')
+    m = Moved(tmp, 'race-out')
+    m.move(CODE, n=2)
+    said, err = m.merge()
+    check(err is not None and 'src/b.c' in err, f'another merge beside it: said ({err})')
+
+
+def moved_bad(tmp):
+    m = Moved(tmp, 'bad')
+    m.move(PAGE)
+    m.bad = ('check-two',)
+    said, err = m.merge()
+    check(err is not None and 'check-two' in err and m.merged() == [],
+          f'a listed check that fails there: refused, nothing merged ({err})')
+
+
+def half(where, ok=True):
+    """The parts of a gate's half that counted what it ran (ran_all)"""
+    what = mt.Counted('every check on the list ran (%s)' % where)
+    what.more = {'half': where, 'listed': 2, 'ran': 2, 'left_out': [], 'skipped': [], 'missing': []}
+    return [('make check', ok, 1.0, None), (what, True, 0.0, None)]
+
+
+def moved_unproved(tmp):
+    m = Moved(tmp, 'unproved')
+    m.move(PAGE)
+    said, err = m.merge(proved=False)
+    check(err is not None and 'moved' in err and m.merged() == [] and m.ran == [],
+          f'a gate that did not prove the list: refused ({err})')
+
+
+def moved_kept(tmp):
+    # The gate run alone, main moved, then --merge: its record found
+    m = Moved(tmp, 'kept')
+    kept, root = mt.KEPT, mt.ROOT
+    mt.KEPT, mt.ROOT = m.tmp / 'kept', m.d
+    try:
+        parts = half('macOS') + half('Ubuntu') + [mt.proof(True)]
+        with contextlib.redirect_stdout(None):
+            mt.keep(m.base, m.prs, 't', m.gated, [], parts, 'pass')
+        m.move(PAGE)
+        sh(m.d, 'git', 'fetch', '-q', 'origin')
+        now = sh(m.d, 'git', 'rev-parse', 'origin/main')
+        check(mt.passed_before(m.gated)['heads'] == {'1': m.refs[0], '2': m.refs[1]} and
+              mt.passed_before(sh(m.d, 'git', 'rev-parse', now + '^{tree}')) is None,
+              'a kept gate is its own tree\'s, not the new main\'s')
+        rec = mt.passed_on_older(now, m.prs)
+        check(rec is not None and rec['tree'] == m.gated, 'but found as one whose main moved in listed files only')
+        m.move(CODE)
+        sh(m.d, 'git', 'fetch', '-q', 'origin')
+        check(mt.passed_on_older(sh(m.d, 'git', 'rev-parse', 'origin/main'), m.prs) is None,
+              'and not once main moved outside them')
+        p = mt.record_path(m.base, m.prs).with_suffix('.json')
+        rec = json.loads(p.read_text())
+        for what, parts in (('did not prove the list', [q for q in rec['parts'] if q['what'] != mt.PROOF]),
+                            ('proved a shorter list than today\'s',
+                             [dict(q, rechecked={}) if 'rechecked' in q else q for q in rec['parts']]),
+                            ('did not count what ran in Ubuntu', [q for q in rec['parts'] if q.get('half') != 'Ubuntu'])):
+            p.write_text(json.dumps(dict(rec, parts=parts)))
+            check(mt.passed_on_older(now, m.prs) is None, 'nor one that ' + what)
+        p.write_text(json.dumps(rec))
+        check(mt.passed_on_older(now, m.prs) is not None, 'the record itself again: found')
+    finally:
+        mt.KEPT, mt.ROOT = kept, root
+
+
+def moved_shared_ref(tmp):
+    # Another worktree's fetch has refs/remotes/origin/main in hand
+    m = Moved(tmp, 'shared-ref')
+    was = sh(m.d, 'git', 'rev-parse', m.base + '~')
+    sh(m.d, 'git', 'update-ref', 'refs/remotes/origin/main', was)
+    lock = m.d / '.git/refs/remotes/origin/main.lock'
+    lock.write_text('')
+    r = subprocess.run(['git', 'fetch', '-q', 'origin', '+refs/heads/main:refs/mine'], cwd=m.d, capture_output=True,
+                       text=True)
+    check(r.returncode and "cannot lock ref 'refs/remotes/origin/main'" in r.stderr,
+          f'the shared main held by another stops a fetch into any ref ({r.stderr.strip()[:80]})')
+    sh(m.tmp / 'clone', 'git', 'push', '-q', 'origin', 'HEAD:refs/tags/v1')
+    said, err = m.merge()
+    check(err is None and m.merged() == ['1', '2'], f'the shared main held by another: both PRs merged ({err})')
+    check(sh(m.d, 'git', 'rev-parse', mt.main_ref('t')) == sh(m.tmp / 'origin.git', 'git', 'rev-parse', 'main') and
+          sh(m.d, 'git', 'rev-parse', 'origin/main') == was and not sh(m.d, 'git', 'tag', '-l'),
+          'main read from the train\'s own ref, the shared one and the tags left alone')
+    rc, out = m.run('--no-check', '--name', 'own', '2')
+    check(rc == 0 and m.refs_of('own') == [], f'a whole run beside it too, its refs gone after ({rc}, {out[-300:]})')
+    lock.unlink()
+
+
+def moved_go_on(tmp):
+    # The gate passed for both, the train stopped after the first one's merge
+    m = Moved(tmp, 'go-on')
+    ran, passes = [], [True]
+
+    def gate(tree, tmp_, name, docker):
+        ran.append(sh(tree, 'git', 'rev-parse', 'HEAD^{tree}'))
+        return half('macOS', passes[0]) + half('Ubuntu') + [mt.proof(True)]
+    rc, out = m.run('1', '2', gate=gate)
+    check(rc == 0 and ran == [m.gated], f'the gate run for both ({rc}, {ran})')
+    m.prs, m.after = m.prs[:1], m.after[:1]
+    said, err = m.merge()
+    check(err is None and m.merged() == ['1'], f'the first one merged alone ({err})')
+    rc, out = m.run('--merge', '2', gate=gate)
+    check(rc == 0 and m.merged() == ['1', '2'] and ran == [m.gated] and 'this very tree passed the gate' in out,
+          f'the one left goes on from there, the gate not run again ({rc}, {out[-300:]})')
+    m = Moved(tmp, 'go-on-moved')
+    ran.clear()
+    m.run('1', '2', gate=gate)
+    m.move(CODE)
+    rc, out = m.run('1', '2', gate=gate)
+    check(rc == 0 and len(ran) == 2 and ran[1] != ran[0], f'another tree: the gate runs ({rc}, {len(ran)})')
+    passes[0] = False
+    m.run('--recheck', '--no-bisect', '1', '2', gate=gate)
+    rc, out = m.run('--no-bisect', '1', '2', gate=gate)
+    check(rc == 1 and len(ran) == 4, f'the tree failed since it passed: the gate runs ({rc}, {len(ran)})')
+
+
+def moved_kept_counts(tmp):
+    # Which kept gate counts. A gate without its Linux half stands for a run
+    # without one alone
+    m = Moved(tmp, 'kept-counts')
+    ran, passes = [], [True]
+
+    def gate(tree, tmp_, name, docker):
+        ran.append(docker)
+        # Failed, it stopped at the preflight, before its Linux half
+        return half('macOS', passes[0]) + (half('Ubuntu') + [mt.proof(True)] if docker and passes[0] else [])
+
+    def runs(*args):
+        ran.clear()
+        rc, out = m.run('--no-bisect', *args, '1', '2', gate=gate)
+        return rc, list(ran)
+    got = [runs('--no-docker'), runs('--no-docker'), runs(), runs(), runs('--no-docker')]
+    check(got == [(0, [False]), (0, []), (0, [True]), (0, []), (0, [])],
+          f'a gate without its Linux half is kept for a run without one, not for a whole one ({got})')
+    alone, whole = [json.loads((m.tmp / 'kept' / (mt.record_path(m.base, m.prs, w).name + '.json')).read_text())
+                   for w in (False, True)]
+    check(not mt.proved(alone['parts']) and mt.proved(whole['parts']),
+          'each in a file of its own, a whole one kept by a run without the half too')
+    check((alone['kind'], whole['kind']) == ('no-docker', 'full') and
+          [p['half'] for p in whole['parts'] if 'listed' in p] == ['macOS', 'Ubuntu'],
+          'a run that rests on them leaves the kind and the count as the gate wrote them')
+    got = [runs('--recheck', '--no-docker'), runs()]
+    check(got == [(0, [False]), (0, [])], f'nor does it take the place of the whole one before it ({got})')
+
+    # Passed on one main, then on the next, which moved in listed files
+    # alone, whose checks pass: kept, until a whole gate there failed
+    looked, marks, old = [], [], mt.run_checks
+    mt.run_checks = lambda tree, tmp_, checks, where, prep=True: (
+        looked.append(checks) or marks.append((tmp_ / mt.RESTS_ON).read_text()) or {c: False for c in checks}, tmp / 'x.log')
+    try:
+        m.move(PAGE)
+        got = [runs()]
+        check(got == [(0, [])] and len(looked) == 1, f'an older main\'s gate kept, the listed checks run ({got})')
+        rec = [json.loads(p.read_text()) for p in (m.tmp / 'kept').glob('*.json')]
+        rec = [r for r in rec if r['kind'] == 'kept']
+        check(len(rec) == 1 and rec[0]['kept_from'] == mt.record_path(m.base, m.prs).name and
+              not any('listed' in p for p in rec[0]['parts']) and mt.whole_gate(rec[0]) and
+              marks == [rec[0]['kept_from'] + '\n'],
+              f'its record, and its folder as it looks, say which gate it rests on, and no count of its own ({[r["kept_from"] for r in rec]})')
+        got = [runs()]
+        check(got == [(0, [])] and len(looked) == 1, f'and stands for that tree itself ({got})')
+        passes[0] = False
+        got = [runs('--recheck'), runs()]
+        check(got == [(1, [True]), (1, [True])] and len(looked) == 1,
+              f'a gate that failed since hides the older main\'s pass ({got}, {looked})')
+        passes[0] = True
+        got = [runs('--no-docker')]
+        passes[0] = False
+        got += [runs()]
+        check(got == [(0, [False]), (1, [True])] and len(looked) == 1,
+              f'a pass without the Linux half does not hide that it failed ({got}, {looked})')
+        m.move("sed -i.bak s/new/newer/ portal/page.js && rm portal/page.js.bak")
+        got = [runs()]
+        check(got == [(1, [True])] and len(looked) == 1, f'on a third main too ({got}, {looked})')
+    finally:
+        mt.run_checks = old
+
+
+def moved_kept_lost(tmp):
+    # A kept record of a main some of whose objects git dropped
+    m = Moved(tmp, 'kept-lost')
+    kept, root = mt.KEPT, mt.ROOT
+    mt.KEPT, mt.ROOT = m.tmp / 'kept', m.d
+    try:
+        lost = subprocess.run(['git', 'mktree', '--missing'], input='040000 tree %s\tsrc\n' % ('1' * 40), cwd=m.d,
+                              text=True, capture_output=True, check=True).stdout.strip()
+        parts = half('macOS') + half('Ubuntu') + [mt.proof(True)]
+        mt.keep(lost, m.prs, 't', m.gated, [], parts, 'pass')
+        try:
+            rec = mt.passed_on_older(m.base, m.prs)
+        except mt.Stop as e:
+            rec = str(e)
+        check(rec is None, f'a kept gate git dropped objects of is passed over ({str(rec)[:80]})')
+    finally:
+        mt.KEPT, mt.ROOT = kept, root
+
+
+def moved_same_name(tmp):
+    # Two runs of the same PRs started together, neither with a branch yet
+    m = Moved(tmp, 'same-name')
+    root = mt.ROOT
+    mt.ROOT = m.d
+    try:
+        names = [mt.free_name('two'), mt.free_name('two')]
+        sh(m.d, 'git', 'branch', 'three', 'main')
+        names += [mt.free_name('three')]
+        check(names == ['two', 'two-2', 'three-2'] and m.refs_of('three') == [],
+              f'two runs started together have a name each, a branch\'s is not taken ({names})')
+        p = subprocess.Popen(['sleep', '60'])
+        for name, text in (('killed', '%d %s\n' % (p.pid, mt.calm.born(p.pid))), ('early', 'no pid\n')):
+            blob = subprocess.run(['git', 'hash-object', '-w', '--stdin'], input=text, cwd=m.d, text=True,
+                                  capture_output=True, check=True).stdout.strip()
+            sh(m.d, 'git', 'update-ref', mt.claim(name), blob)
+        names = [mt.free_name('killed')]
+        p.kill()
+        p.wait()
+        names += [mt.free_name('killed'), mt.free_name('killed'), mt.free_name('early')]
+        check(names == ['killed-2', 'killed', 'killed-3', 'early-2'],
+              f'a name is held while its train runs, and free once that was killed ({names})')
+    finally:
+        mt.ROOT = root
+
+
+def crossed(tmp, what):
+    """Three PRs, the second with two common ancestors with main: main took its
+    first commit, it took main's, and each went on in its own line. git joins
+    it, on both ancestors; on either one alone it is a conflict (#1302,
+    #1282, #1260 and #1265, 2026-12-25)"""
+    m = Moved(tmp, what)
+    d = m.d
+
+    def edit(path, old, new):
+        p = d / path
+        p.write_text(p.read_text().replace(old, new, 1))
+        sh(d, 'git', 'commit', '-qam', '%s: %s' % (path, new))
+    sh(d, 'git', 'checkout', '-q', '-b', 'cross', 'main')
+    edit('src/b.c', 'int b = 1;', 'int b = 2;')
+    first = sh(d, 'git', 'rev-parse', 'HEAD')
+    sh(d, 'git', 'checkout', '-q', 'main')
+    edit('portal/other.js', 'two', '2')
+    second = sh(d, 'git', 'rev-parse', 'HEAD')
+    sh(d, 'git', 'merge', '-q', '--no-ff', '-m', 'Merge its first commit', first)
+    edit('portal/other.js', '2', '3')
+    m.base = sh(d, 'git', 'rev-parse', 'HEAD')
+    sh(d, 'git', 'push', '-q', 'origin', 'main')
+    sh(d, 'git', 'checkout', '-q', 'cross')
+    sh(d, 'git', 'merge', '-q', '--no-ff', '-m', 'Merge main', second)
+    edit('src/b.c', 'int b = 2;', 'int b = 3;')
+    # The last PR of a train may get the generated files, and main with them:
+    # this one is in the middle
+    m.refs = [m.refs[0], sh(d, 'git', 'rev-parse', 'HEAD'), m.refs[1]]
+    sh(d, 'git', 'checkout', '-q', 'main')
+    m.prs = [pr(n, ref) for n, ref in enumerate(m.refs, 1)]
+    sh(d, 'git', 'push', '-q', 'origin', 'cross')
+    for n, ref in enumerate(m.refs, 1):
+        sh(m.tmp / 'origin.git', 'git', 'update-ref', 'refs/heads/b%d' % n, ref)
+    tree, m.after, err = train(d, m.tmp, m.refs, 'x')
+    assert err is None, err
+    sh(d, 'git', 'worktree', 'remove', '--force', str(tree))
+    m.gated = sh(d, 'git', 'rev-parse', m.after[-1] + '^{tree}')
+    assert len(sh(d, 'git', 'merge-base', '--all', m.base, m.refs[1]).split()) == 2
+    assert [m.github_says(n) for n in (1, 2, 3)] == ['MERGEABLE', 'CONFLICTING', 'MERGEABLE']
+    return m
+
+
+def moved_crossed(tmp):
+    m = crossed(tmp, 'crossed')
+    said, err = m.merge()
+    o = m.tmp / 'origin.git'
+    check(err is None and m.merged() == ['1', '2', '3'] and sh(o, 'git', 'rev-parse', 'main^{tree}') == m.gated,
+          f'GitHub finds a conflict where git finds none: main merged into the branch, all three merged ({err})')
+    if err is None:
+        b2 = sh(o, 'git', 'rev-parse', 'b2')
+        check(sh(o, 'git', 'rev-parse', b2 + '^1') == m.refs[1] and
+              sh(o, 'git', 'log', '-1', '--format=%s', b2 + '^2') == 'Merge pull request #1',
+              'its branch went on from its own head, main as it was then merged in')
+        check(any('#2' in l and 'GitHub' in l for l in said), f'and the report says so ({said})')
+
+
+def moved_crossed_theirs(tmp):
+    """Theirs has no push from here: said before the gate, nothing merged"""
+    gates = []
+
+    def gate(*a):
+        gates.append(a)
+        return half('macOS')
+    for what, mode in (('theirs', ['--merge']), ('theirs-look', [])):
+        m = crossed(tmp, 'crossed-' + what)
+        m.theirs, m.unknown = (2,), ['UNKNOWN'] if mode else []
+        del gates[:]
+        rc, out = m.run('1', '2', '3', *mode, '--no-docker', gate=gate)
+        if mode:
+            check(rc == 1 and '#2' in out and 'another repository' in out and not gates and m.merged() == [],
+                  f'such a one of a contributor\'s, GitHub first with no answer yet: the train stops before its gate and merges nothing ({rc}, '
+                  f'{len(gates)} gates, {m.merged()})')
+        else:
+            check(rc == 0 and len(gates) == 1, f'without --merge the gate runs all the same ({rc}, {out[-200:]!r})')
+
+
+def moved_crossed_said(tmp):
+    m = crossed(tmp, 'crossed-said')
+    rc, out = m.run('1', '2', '3', '--merge', '--no-docker', gate=lambda *a: half('macOS'))
+    first = out.find('GitHub finds a conflict')
+    check(rc == 0 and m.merged() == ['1', '2', '3'] and 0 <= first < out.find('merged on GitHub'),
+          f'one of our own is said before the first merge, and the train merges it ({rc}, {out[-300:]!r})')
+
+
+MOVED = [moved_crossed, moved_crossed_theirs, moved_crossed_said, moved_kept_counts, moved_kept_lost, moved_same_name, moved_shared_ref, moved_go_on, moved_as_it_was, moved_inside, moved_one_check, moved_stray,
+         moved_twice, moved_then_out, moved_race, moved_bad,
+         moved_unproved, moved_kept]
+
+
+def moved_case(k):
+    """One case in a process of its own: what it printed, what failed"""
+    said = io.StringIO()
+    del fails[:]
+    with contextlib.redirect_stdout(said):
+        MOVED[k](Moved.top)
+    return said.getvalue(), fails
+
+
+def moved(tmp):
+    """main moved while the gate ran: each case has a repository of its own,
+    so they run four at a time"""
+    old = mt.RECHECKED
+    mt.RECHECKED, Moved.top, Moved.made = LISTED, tmp, Moved.make(tmp / 'moved')
+    sys.stdout.flush()
+    try:
+        with multiprocessing.get_context('fork').Pool(4) as pool:
+            for said, bad in pool.imap(moved_case, range(len(MOVED)), chunksize=1):
+                print(said, end='')
+                fails.extend(bad)
+    finally:
+        mt.RECHECKED = old
+
+
+def listed(tmp):
+    """RECHECKED against the repository and the gate"""
+    for path, checks in mt.RECHECKED.items():
+        there = ROOT / path
+        check(there.is_dir() if path.endswith('/') else there.is_file(), f'{path} is in the repository')
+        for c in checks:
+            mk = ROOT / 'mk/checks' / (c + '.mk')
+            check(mk.is_file() and 'CHECKS += %s\n' % c in mk.read_text(), f'{c}, which reads {path}, is in the gate')
+
+    check(mt.leave_out('make check', ['a', 'b']) == 'make check CHECKS_SKIP="a b"', 'checks left out of a make line')
+    check(mt.leave_out('make check CHECKS_SKIP="x y"', ['a']) == 'make check CHECKS_SKIP="x y a"',
+          'beside those it leaves out already')
+
+    # The look at who reads the files, played: make and check-run stand-ins
+    old = mt.RECHECKED
+    mt.RECHECKED = LISTED
+    try:
+        for what, body, runs, want in (
+                ('no other check reads them', 'true', 'cat portal/a.js portal/b.js', []),
+                ('a check not listed reads one', 'cat portal/b.js > /dev/null', 'cat portal/a.js', ['portal/b.js']),
+                ('no read is seen, the listed checks\' neither', 'true', 'true', None)):
+            d = tmp / ('reads-%d' % len(list(tmp.glob('reads-*'))))
+            (d / 'portal').mkdir(parents=True)
+            (d / 'tools').mkdir()
+            sh(d, 'git', 'init', '-q')
+            (d / 'portal/a.js').write_text('a\n')
+            (d / 'portal/b.js').write_text('b\n')
+            (d / 'Makefile').write_text('check:\n\t@echo skip: $(CHECKS_SKIP)\n\t@%s\n' % body)
+            (d / 'tools/check-run.py').write_text('import subprocess, sys\nprint("ran", *sys.argv[1:])\n'
+                                                  'subprocess.run(%r, shell=True)\n' % (runs + ' > /dev/null'))
+            r = subprocess.run(['sh', '-c', 'set -e; ' + mt.reads_script(d, 'make check')], cwd=d, text=True,
+                               capture_output=True)
+            log = d / 'log'
+            log.write_text(r.stdout)
+            got = mt.unlisted_reads(log)
+            check(r.returncode == 0 and got == want, f'{what}: {got} (rc {r.returncode} {r.stderr.strip()})')
+            check('skip: check-one check-two' in r.stdout and 'ran check-one check-two' in r.stdout,
+                  'the listed checks left out of make check, then run')
+        (d / 'Makefile').write_text('check:\n\t@false\n')
+        r = subprocess.run(['sh', '-c', 'set -e; ' + mt.reads_script(d, 'make check')], cwd=d, text=True,
+                           capture_output=True)
+        check(r.returncode != 0 and 'ran check-one' in r.stdout, 'a failed make check fails it, the listed ones run too')
+        log.write_text('make: *** died\n')
+        check(mt.unlisted_reads(log) is None, 'a run that ended before the look proves nothing')
+    finally:
+        mt.RECHECKED = old
+
+
+# A tree to gate whose make check runs check-i18n-shots as the real one does,
+# by a runner that starts make again and empties the logs first; the check
+# says the part it was given, or what its file "says" holds
+SHARED = {
+    'Makefile': 'SHOTS_PART ?=\nCHECKS_SKIP ?=\nCHECKS = check-i18n-shots check-one check-two\n'
+                'preflight:\n\t@true\ncheck:\n\t@echo "given:$(SHOTS_PART):"; '
+                'python3 tools/check-run.py $(filter-out $(CHECKS_SKIP),$(CHECKS))\n'
+                'check-i18n-shots:\n\t@python3 tools/i18n-shots.py $(addprefix --part ,$(SHOTS_PART))\n'
+                'check-one check-two:\n\t@cat portal/a.js > /dev/null\n',
+    'tools/check-run.py': 'import pathlib, shutil, subprocess, sys\nlogs = pathlib.Path("build-native/check-logs")\n'
+                          'shutil.rmtree(logs, ignore_errors=True)\nlogs.mkdir(parents=True)\n'
+                          'rc = 0\nfor c in sys.argv[1:]:\n'
+                          '    with open(logs / (c + ".log"), "w") as f:\n'
+                          '        rc |= subprocess.call(["make", "--no-print-directory", c], stdout=f)\n'
+                          '    print("ok   %s  0.1 s" % c)\n'
+                          'print("ran: %d of %d checks" % ((len(sys.argv) - 1,) * 2))\nsys.exit(rc)\n',
+    'tools/i18n-shots.py': 'import pathlib, sys\na = sys.argv[1:]\nline = "shots: part %s: the shots of %s, sum ab%s"\n'
+                           'says = pathlib.Path("says")\n'
+                           'if a[:1] == ["--parts"]:\n'
+                           '    for i in (1, 2): print(line % ("%d/2" % i, i, i))\n'
+                           'elif says.exists(): print(says.read_text())\n'
+                           'elif a: print(line % (a[1], a[1][0], a[1][0]))\n',
+    'portal/a.js': 'a\n',
+}
+
+
+def shared(tmp):
+    """The language pictures, each shot in one of the two halves"""
+    want = mt.shots_plan(ROOT)
+    check(set(want) == {'Linux', 'macOS'} and want['Linux'].startswith('shots: part 1/2: ') and
+          want['macOS'].startswith('shots: part 2/2: '), f'the real list\'s two parts: {want}')
+
+    top = tmp / 'shared'
+    bins = top / 'bin'
+    bins.mkdir(parents=True)
+    (bins / 'docker').write_text('#!/bin/sh\nexit 0\n')
+    (bins / 'docker').chmod(0o755)
+
+    def linux_half(tree, tmp, log):
+        # The container's copy of the tree, its line run as the train has it
+        box = tmp / 'box'
+        subprocess.run(['cp', '-R', str(tree), str(box)], check=True)
+        if (box / 'says-linux').exists():
+            (box / 'says-linux').rename(box / 'says')
+        line = 'make check ' + mt.shots_arg('Linux')
+        r = subprocess.run(['sh', '-c', 'set -e; ' + mt.reads_script(box, line, mt.SHOTS_SAY)], cwd=box,
+                           stdout=log, stderr=subprocess.STDOUT)
+        return [('check-linux', 'make check', r.returncode, 0.0)]
+
+    def gate(what, docker=True, **files):
+        d = top / what
+        (d / 'tmp').mkdir(parents=True)
+        tree = d / 'tree'
+        for path, text in SHARED.items():
+            (tree / path).parent.mkdir(parents=True, exist_ok=True)
+            (tree / path).write_text(text)
+        for name, text in files.items():
+            (tree / name.replace('_', '-')).write_text(text)
+        sh(tree, 'git', 'init', '-q')
+        with contextlib.redirect_stdout(io.StringIO()):
+            parts = mt.gate(tree, d / 'tmp', 'train-shared', docker)
+        given = [l for l in (d / 'tmp/make-check.log').read_text().splitlines() if l.startswith('given:')]
+        return parts, [p for p in parts if p[0].startswith(mt.SHOTS_PROOF)], given
+
+    old = {k: getattr(mt, k) for k in ('take_slot', 'gblink_core', 'linux_half', 'ci_commands', 'RECHECKED')}
+    path, make = os.environ['PATH'], {k: os.environ.pop(k) for k in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'SHOTS_PART')
+                                      if k in os.environ}
+    os.environ['PATH'] = '%s:%s' % (bins, path)
+    mt.take_slot, mt.linux_half = lambda *a: None, linux_half
+    mt.gblink_core = lambda tree, tmp: ('Gambatte', True, 0.0, None)
+    mt.ci_commands = lambda tree: [('check-linux', 'make check')]
+    mt.RECHECKED = {'portal/': ('check-one', 'check-two')}
+    try:
+        parts, shots, given = gate('both')
+        check(all(ok for _, ok, _, _ in parts) and len(shots) == 1 and given == ['given:2/2:'] and
+              'Linux part 1/2: the shots of 1; macOS part 2/2: the shots of 2; together the whole list' in shots[0][0],
+              f'each half shoots its own part, and the report says which ({[p[:2] for p in parts]}, {given})')
+        parts, shots, given = gate('alone', docker=False)
+        check(all(ok for _, ok, _, _ in parts) and not shots and given == ['given::'],
+              f'without the Linux half, this one shoots them all ({given})')
+        for what, files, said in (
+                ('this one skipped', {'says': 'skipped: no SDL2', 'says_linux': 'shots: part 1/2: the shots of 1, sum ab1'},
+                 'macOS did not say what it shot'),
+                ('the Linux half skipped', {'says_linux': 'skipped: no SDL2'}, 'Linux did not say what it shot'),
+                ('the Linux half shot another list', {'says_linux': 'shots: part 1/2: the shots of 1, sum ab9'},
+                 'Linux said "shots: part 1/2: the shots of 1, sum ab9"'),
+                ('the Linux half shot this one\'s part', {'says_linux': 'shots: part 2/2: the shots of 2, sum ab2'},
+                 'Linux said "shots: part 2/2')):
+            parts, shots, _ = gate(what.replace(' ', '-').replace('\'', ''), **files)
+            check(len(shots) == 1 and not shots[0][1] and said in shots[0][0] and
+                  'whole list' not in shots[0][0], f'{what}: the train fails ({shots})')
+        for what, tool in (('fails', 'print("FAIL pixel2:fr/home is in no part"); raise SystemExit(1)'),
+                           ('has no such word', 'print("shots: part 1/2: x")')):
+            tree = top / ('plan ' + what)
+            (tree / 'tools').mkdir(parents=True)
+            (tree / 'tools/i18n-shots.py').write_text(tool + '\n')
+            try:
+                mt.shots_plan(tree)
+                err = None
+            except mt.Stop as e:
+                err = str(e)
+            check(err and '--parts 2' in err, f'a tree whose list of the parts {what}: stopped before the gate ({err})')
+    finally:
+        os.environ['PATH'] = path
+        os.environ.update(make)
+        for k, v in old.items():
+            setattr(mt, k, v)
+
+
+# A container for the stand-in tree: the shared folders at their places on this
+# computer, the line run in a copy of the tree
+DOCKER = r'''#!/usr/bin/env python3
+import os, subprocess, sys, tempfile
+a = sys.argv[1:]
+if a[0] != 'run':
+    sys.exit(0)
+env, at = dict(os.environ), {}
+for k, v in zip(a, a[1:]):
+    if k == '-e':
+        env[v.partition('=')[0]] = v.partition('=')[2]
+    if k == '-v':
+        at[v.split(':')[1]] = v.split(':')[0]
+env['CHECK_TIMING_DIR'] = env['HERE'] + '/inside'
+if 'CHECK_TIMING_BOX' in env:
+    env['CHECK_TIMING_BOX'] = at[env['CHECK_TIMING_BOX']]
+env['CHECK_TIMES_FILE'] = env['CHECK_TIMES_FILE'].replace('/times', at['/times'], 1)
+work = tempfile.mkdtemp(dir=env['HERE'])
+line = a[-1].replace('/home/ci/work', work).replace('/in/', at['/in'] + '/')
+sys.exit(subprocess.run(['bash', '-c', line], env=dict(env, WHERE='Linux')).returncode)
+'''
+
+# A stand-in check: what is said as it runs. The one that waits holds the lane
+SAYS = '''import glob, os, sys, time
+said = [open(f).read().splitlines()[1] for f in glob.glob(os.environ['HERE'] + '/timing/[0-9]*')]
+with open(os.environ['HERE'] + '/seen', 'a') as f:
+    f.write('%s %s %s\\n' % (os.environ.get('WHERE', 'macOS'), sys.argv[1], 'on' if 'on' in said else 'off'))
+while sys.argv[1] == 'check-timed' and os.path.exists(os.environ['HERE'] + '/hold-' + os.environ.get('WHERE', 'macOS')):
+    time.sleep(0.05)
+'''
+
+TRAIN = r'''
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location('merge_train', sys.argv[1])
+mt = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mt)
+here = Path(sys.argv[2])
+mt.take_slot = lambda *a: None
+mt.gblink_core = lambda tree, tmp: ('Gambatte', True, 0.0, None)
+mt.ubuntu_image, mt.seccomp_profile = lambda tree: 'ubuntu', lambda tree, tmp: 'none'
+mt.shots_plan = lambda tree: {'Linux': 'x', 'macOS': 'x'}
+mt.ci_commands = lambda tree: [('check-linux', 'make check')]
+mt.reads_script = lambda tree, line, after='': line
+mt.LINUX_TIMES = here / 'times'
+mt.SAY.off()
+try:
+    mt.gate(here / 'tree', here / 'tmp', 'train-said', True)
+finally:
+    mt.SAY.end()
+'''
+
+
+def said(tmp):
+    """When a gate measures time, said to others' small jobs, both halves"""
+    here = tmp / 'said'
+    tree, bins, timing = here / 'tree', here / 'bin', here / 'timing'
+    for d in (tree / 'tools', tree / 'mk/checks', bins, here / 'tmp'):
+        d.mkdir(parents=True)
+    (bins / 'docker').write_text(DOCKER)
+    (bins / 'docker').chmod(0o755)
+    for f in ('check-run.py', 'calm.py'):
+        shutil.copy(ROOT / 'tools' / f, tree / 'tools' / f)
+    (tree / 'tools/says.py').write_text(SAYS)
+    (tree / 'Makefile').write_text(
+        'CHECKS = check-plain check-timed\ncheck preflight:\n\tpython3 tools/check-run.py check-plain check-timed\n'
+        'check-plain check-timed:\n\t@python3 tools/says.py $@\n')
+    (tree / 'mk/checks/check-plain.mk').write_text('#| plain\n')
+    (tree / 'mk/checks/check-timed.mk').write_text('#@ quiet\n#| timed\n')
+    sh(tree, 'git', 'init', '-q')
+    sh(tree, 'git', 'add', '-A')
+    sh(tree, 'git', '-c', 'user.name=train', '-c', 'user.email=train@localhost', 'commit', '-qm', 'one')
+    env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'CI')}
+    env.update(HERE=str(here), PATH='%s:%s' % (bins, env['PATH']), CHECK_TIMING_DIR=str(timing),
+               CHECK_LIGHT_LOCK=str(here / 'light.lock'), CHECK_HEAVY_DIR=str(here / 'slots'),
+               CHECK_TIMES_FILE=str(here / 'times.tsv'), TMPDIR=str(here))
+
+    def train():
+        (here / 'seen').write_text('')
+        return subprocess.Popen([sys.executable, '-c', TRAIN, str(ROOT / 'tools/merge-train.py'), str(here)], env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def seen(where):
+        return [tuple(l.split()[1:]) for l in (here / 'seen').read_text().splitlines() if l.startswith(where)]
+
+    def left():
+        return {f.name: f.read_text().splitlines()[1] for f in timing.glob('[0-9]*')}
+
+    lane = [('check-plain', 'off'), ('check-timed', 'on')]
+    p = train()
+    rc = p.wait(timeout=120)
+    check(rc == 0 and seen('macOS') == lane * 2 and seen('Linux') == lane,
+          f'said "off" while each half builds and "on" for its timing checks (macOS {seen("macOS")}, Ubuntu {seen("Linux")})')
+    check(not left() and not (here / 'inside').exists(), f'nothing left as the gate ends ({left()})')
+
+    (here / 'hold-Linux').touch()
+    p = train()
+    try:
+        until = time.monotonic() + 120
+        while ('check-timed', 'on') not in seen('Linux') and time.monotonic() < until and p.poll() is None:
+            time.sleep(0.05)
+        during = left()
+        os.kill(p.pid, 9)
+        p.wait()
+        now = left()
+        check(during.get(str(p.pid)) == 'on' and all(not mt.calm.lives(n) for n in now),
+              f'a train killed in Ubuntu\'s timing checks: what it said names a process that is gone ({during}, {now})')
+    finally:
+        (here / 'hold-Linux').unlink()
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(p.pid, 15)
+
+    # A tree of before: its runner cannot ask from the container
+    (tree / 'tools/calm.py').unlink()
+    old = (mt.calm.DIR, mt.SAY.what)
+    mt.calm.DIR = timing
+    try:
+        with mt.SAY.in_box(tree) as args:
+            during = left().get(str(os.getpid()))
+        check(args == [] and during == 'on' and left().get(str(os.getpid())) == 'off',
+              f'a tree whose runner cannot ask: "on" for all of its Ubuntu half ({during})')
+    finally:
+        mt.SAY.end()
+        mt.calm.DIR, mt.SAY.what = old
+
+
+# CUT: the half that ends early, with 0, without the lines CUTS matches
+GATED = {
+    'Makefile': 'CHECKS_SKIP ?=\nCHECK_SHARD ?=\nCHECKS = check-a check-ab check-c check-mac\npreflight:\n\t@true\n'
+                'check:\n\t@python3 tools/check-run.py $(if $(CHECK_SHARD),--shard $(CHECK_SHARD)) '
+                '$(filter-out $(CHECKS_SKIP),$(CHECKS)) > said; rc=$$?; '
+                'if [ "$$CUT" = "$${WHERE:-macOS}" ]; then grep -v "$$CUTS" said; exit 0; fi; cat said; exit $$rc\n'
+                'check-a check-ab:\n\t@cat portal/a.js > /dev/null\ncheck-c check-mac:\n\t@true\n',
+    'mk/checks/check-a.mk': '#| a\n', 'mk/checks/check-ab.mk': '#| ab\n', 'mk/checks/check-c.mk': '#| c\n',
+    'mk/checks/check-mac.mk': '#| mac\n', 'portal/a.js': 'a\n',
+}
+
+
+def counted(tmp):
+    """Each half of a gate held to the tree's own list of checks"""
+    here = tmp / 'counted'
+    tree, bins = here / 'tree', here / 'bin'
+    for path, text in GATED.items():
+        (tree / path).parent.mkdir(parents=True, exist_ok=True)
+        (tree / path).write_text(text)
+    bins.mkdir()
+    (bins / 'docker').write_text(DOCKER)
+    (bins / 'docker').chmod(0o755)
+    (tree / 'tools').mkdir()
+    for f in ('check-run.py', 'calm.py'):
+        shutil.copy(ROOT / 'tools' / f, tree / 'tools' / f)
+    sh(tree, 'git', 'init', '-q')
+    sh(tree, 'git', 'add', '-A')
+    sh(tree, 'git', '-c', 'user.name=train', '-c', 'user.email=train@localhost', 'commit', '-qm', 'one')
+    (here / 'tmp').mkdir()
+    stand_ins = {'take_slot': lambda *a: None, 'gblink_core': lambda *a: ('Gambatte', True, 0.0, None),
+                 'ubuntu_image': lambda *a: 'ubuntu', 'seccomp_profile': lambda *a: 'none',
+                 'ci_commands': lambda tree: [('check-linux', 'make check CHECKS_SKIP="check-mac"'),
+                                              ('devices', 'make preflight')],
+                 'LINUX_TIMES': here / 'times', 'RECHECKED': {'portal/': ('check-a', 'check-ab')},
+                 'shots_plan': lambda tree: {'Linux': 'x', 'macOS': 'x'}, 'shots_said': lambda log: 'x',
+                 'SAY': mt.calm.Calm('a test', silent=True)}
+    old, env = {k: getattr(mt, k) for k in stand_ins}, dict(os.environ)
+    for k, v in stand_ins.items():
+        setattr(mt, k, v)
+    for k in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'CI'):
+        os.environ.pop(k, None)
+    os.environ.update(HERE=str(here), PATH='%s:%s' % (bins, env['PATH']), CHECK_HEAVY_DIR=str(here / 'slots'),
+                      CHECK_TIMES_FILE=str(here / 'times.tsv'))
+
+    def gate(**more):
+        os.environ.update(more)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                parts = mt.gate(tree, here / 'tmp', 'train-counted', True)
+        finally:
+            for k in more:
+                os.environ.pop(k, None)
+        return [p[:2] for p in parts if 'on the list ran' in p[0]], all(p[1] for p in parts), out.getvalue()
+
+    try:
+        got, ok, _ = gate()
+        check(ok and got == [('every check on the list ran (macOS): 4 of 4', True),
+                             ('every check on the list ran (Ubuntu): 3 of 3', True)], f'counted: both halves whole ({got})')
+        prs = [pr(7, 'a' * 40)]
+        kept, mt.KEPT = mt.KEPT, here / 'kept'
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                parts = mt.gate(tree, here / 'tmp', 'train-counted', True)
+            mt.keep('b' * 40, prs, 'train-counted', 't', [], parts, 'pass')
+            rec = mt.passed_before('t')
+            sums = [p['ran'] + p['left_out_n'] + p['missing_n'] for p in (rec or {'parts': []})['parts'] if 'half' in p]
+            check(sums == [4, 4], f'counted: ran, left out and missing are the list ({sums})')
+            halves = [{k: p[k] for k in ('half', 'listed', 'ran', 'left_out', 'skipped', 'missing')}
+                      for p in (rec or {'parts': []})['parts'] if 'half' in p]
+            none = {'skipped': [], 'missing': []}
+            check(rec and rec['kind'] == 'full' and halves == [
+                {'half': 'macOS', 'listed': 4, 'ran': 4, 'left_out': [], **none},
+                {'half': 'Ubuntu', 'listed': 4, 'ran': 3, 'left_out': ['check-mac'], **none}],
+                f'counted: the record has both halves\' numbers ({halves})')
+            mt.keep('b' * 40, prs, 'train-counted', 't', [], mt.kept_parts(rec), 'pass', ['#7 merged'], kept_from=rec['file'])
+            check(mt.passed_before('t') == dict(rec, merged=['#7 merged']),
+                  'counted: a merge that rests on it leaves the record as it is, but for what merged')
+            mt.keep('b' * 40, prs, 'train-counted', 't', [], [('make check (macOS)', True, 1.0, None), mt.proof(True)], 'pass')
+            check(mt.passed_before('t') is None and mt.passed_before('t', docker=False) is None,
+                  'counted: a kept gate that did not count what ran is not believed')
+        finally:
+            mt.KEPT = kept
+        for where, at, n in (('macOS', 'macOS', 4), ('Ubuntu', 'Linux', 3)):
+            got, ok, _ = gate(CUT=at, CUTS='check-c \\|^ran:')
+            bad = [w for w, fine in got if not fine]
+            check(not ok and len(bad) == 1 and bad[0].endswith('; no line for check-c') and
+                  bad[0].startswith('NOT every check on the list ran (%s): the list has %d, the run said ' % (where, n)),
+                  f'counted: {where} ends early with 0: the gate fails, the check named ({bad})')
+            got, ok, _ = gate(CUT=at, CUTS='.')
+            check(not ok and [fine for _, fine in got].count(False) == 1, f'counted: {where} says nothing, with 0: it fails')
+        got, ok, _ = gate(CUT='macOS', CUTS='check-a ')
+        check(not ok and 'no line for check-a' in got[0][0], f'counted: check-ab\'s line is not check-a\'s ({got[0][0]})')
+        got, ok, said = gate(CHECKS_SKIP="check-a", CHECK_SHARD="1/2", SHOTS_PART="1/2")
+        check(ok and '4 of 4' in got[0][0] and '3 of 3' in got[1][0] and
+              'CHECKS_SKIP=check-a in the environment is not the gate\'s: taken out' in said and
+              'CHECK_SHARD=1/2 in the environment is not the gate\'s: taken out' in said and
+              'SHOTS_PART=1/2 in the environment is not the gate\'s: taken out' in said,
+              f'counted: what makes a gate smaller, left in the shell, taken out, and said ({got})')
+        log = here / 'short.log'
+        log.write_text('ok   check-a  0.1 s\nok   check-ab  0.1 s\nran: 2 of 2 checks\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            short = [mt.ran_all(tree, 'macOS', want, log)[1] for want in (['check-a', 'check-ab', 'check-c'], ['check-a', 'check-ab'])]
+        check(short == [False, True], f'counted: a run content with a shorter list than the tree\'s fails ({short})')
+        # A check that skips, in a half its file names, in the other, in none
+        log.write_text('ok   check-a  0.1 s\nran: 1 of 1 checks\n1 passed but said they skipped\nskip check-a  skipped: no SDL\n')
+        got = []
+        for line in ('', '#@ skips: mac\n', '#@ skips: linux\n', '#@ skips: mac linux\n'):
+            (tree / 'mk/checks/check-a.mk').write_text('#| a\n' + line)
+            with contextlib.redirect_stdout(io.StringIO()):
+                got.append([mt.ran_all(tree, where, ['check-a'], log)[:2] for where in ('macOS', 'Ubuntu')])
+        check([[ok for _, ok in g] for g in got] == [[False, False], [True, False], [False, True], [True, True]] and
+              'says it may here: check-a' in got[0][0][0],
+              f'counted: a check that skips fails a half its file does not name ({got[0][0][0]})')
+        cmd = mt.run_group
+        mt.run_group = lambda c, cwd, to: (to.write_text('ok   check-ab  0.1 s\n'), 1)[1]
+        got = mt.run_checks(tree, here / 'tmp', ['check-a', 'check-ab'], 'macOS')[0]
+        mt.run_group = cmd
+        check(got == {'check-a': True, 'check-ab': True}, f'counted: checks run alone, a run that died among them ({got})')
+        (tree / 'Makefile').write_text('check:\n\t@true\n')
+        try:
+            mt.to_run(tree)
+            err = None
+        except mt.Stop as e:
+            err = str(e)
+        check(err and 'it is empty' in err, f'counted: a tree with no list stops the train ({err})')
+    finally:
+        os.environ.clear()
+        os.environ.update(env)
+        for k, v in old.items():
+            setattr(mt, k, v)
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mergetrain-'))
     try:
+        said(tmp)
+        counted(tmp)
         flakes(tmp)
+        listed(tmp)
+        shared(tmp)
+        moved(tmp)
         slot_wait(tmp)
         bisect(tmp)
         d = repo(tmp)
@@ -407,7 +1445,8 @@ def main():
             status = sh(tree, 'git', 'status', '--porcelain')
             check(status == '', f'and the train left as it was before that PR ({status!r})')
     finally:
-        subprocess.call(['rm', '-rf', str(tmp)])
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(CALM, ignore_errors=True)
     print(f'check-mergetrain: {"all passed" if not fails else f"{len(fails)} FAILED"}')
     return 1 if fails else 0
 

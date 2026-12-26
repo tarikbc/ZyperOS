@@ -18,11 +18,13 @@ CHECK_JOBS goes in as it is (8 unless it is set).
 
 make preflight runs it for its Linux half: GCC with -Werror fails what
 clang passes (a format-truncation a train found only in its Linux half,
-2026-12-13). Exit status the command's; 2 when Docker is not running.
+2026-12-13). Exit status the command's; 2 when Docker is not running. The
+command's words arrive as they are given (make check-linux-run).
 """
 import importlib.util
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -76,7 +78,8 @@ def main(argv):
         (tmp / 'in').mkdir()
         tree_tar(tmp / 'in' / 'tree.tar')
         mt.LINUX_TIMES.mkdir(parents=True, exist_ok=True)
-        line = ' '.join(subprocess.list2cmdline([c]) for c in cmd)
+        # Each word quoted for the bash that reads it: a $ in it is the command's own
+        line = shlex.join(cmd)
         script = ('set -e; mkdir -p /home/ci/work && cd /home/ci/work && tar -xf /in/tree.tar && '
                   'git init -q && git add -A && git -c user.name=tree -c user.email=tree@localhost '
                   'commit -qm tree && ' + line)
@@ -88,7 +91,13 @@ def main(argv):
         for e in env:
             args += ['-e', e]
         print(f'linux-run: {line} in {tag}', flush=True)
-        return subprocess.run(args + [tag, 'bash', '-c', script]).returncode
+        # Its runner measures time at its end; said here for it (tools/calm.py)
+        try:
+            mt.SAY.what = 'a preflight'
+            with mt.SAY.in_box(ROOT) as said:
+                return subprocess.run(args + said + [tag, 'bash', '-c', script]).returncode
+        finally:
+            mt.SAY.end()
 
 
 if __name__ == '__main__':

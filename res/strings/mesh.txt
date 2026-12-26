@@ -44,17 +44,17 @@ vi = Dùng tài khoản %s của chính bạn.
 ko = 내 %s 계정을 사용해요.
 
 [mesh.removed]
-note = Under the heading, after the player took this handheld off the network on another device: why it is signed out.
-en = This handheld was taken off your network.
-zh-Hans = 本掌机已从你的网络中移除。
-es = Esta consola se quitó de tu red.
-pt-BR = Este console foi removido da sua rede.
-fr = Cette console a été retirée de votre réseau.
-de = Diese Konsole wurde aus deinem Netzwerk entfernt.
-ja = この本体はネットワークから外されました。
-it = Questa console è stata rimossa dalla tua rete.
-vi = Máy này đã bị gỡ khỏi mạng của bạn.
-ko = 이 기기가 네트워크에서 제거됐어요.
+note = Under the heading, after the player took this handheld off the network on another device: why it is signed out, and what brings it back. Two lines at most.
+en = This handheld was taken off your network. Sign in to add it again.
+zh-Hans = 本掌机已从你的网络中移除。登录即可重新添加。
+es = Esta consola se quitó de tu red. Inicia sesión para agregarla de nuevo.
+pt-BR = Este console foi removido da sua rede. Entre para adicioná-lo de novo.
+fr = Cette console a été retirée de votre réseau. Connectez-vous pour l'ajouter à nouveau.
+de = Diese Konsole wurde aus deinem Netz entfernt. Melde dich an, um sie neu hinzuzufügen.
+ja = この本体はネットワークから外されました。もう一度追加するには、サインインしてください。
+it = Questa console è stata rimossa dalla tua rete. Accedi per aggiungerla di nuovo.
+vi = Máy này đã bị gỡ khỏi mạng của bạn. Hãy đăng nhập để thêm lại.
+ko = 이 기기가 네트워크에서 제거됐어요. 다시 추가하려면 로그인하세요.
 
 [mesh.nonet_heading]
 note = The heading when A is pressed with no network.
@@ -304,17 +304,17 @@ vi = Chưa thấy? Mở %s trên thiết bị kia.
 ko = 아직 안 보이나요? 다른 기기에서 %s을 여세요.
 
 [mesh.clash]
-note = Under the heading while this Wi-Fi's own addresses are the ones the private network uses.
-en = This Wi-Fi uses the same addresses. Try another one.
-zh-Hans = 此 Wi-Fi 使用了相同的地址。请换一个。
-es = Este Wi-Fi usa las mismas direcciones. Prueba otro.
-pt-BR = Este Wi-Fi usa os mesmos endereços. Tente outro.
-fr = Ce Wi-Fi utilise les mêmes adresses. Essayez-en un autre.
-de = Dieses WLAN nutzt dieselben Adressen. Nimm ein anderes.
-ja = この Wi-Fi は同じアドレスを使っています。別の Wi-Fi をお試しください。
-it = Questo Wi-Fi usa gli stessi indirizzi. Provane un altro.
-vi = Wi-Fi này dùng cùng địa chỉ. Hãy thử Wi-Fi khác.
-ko = 이 Wi-Fi는 같은 주소를 사용합니다. 다른 Wi-Fi를 쓰세요.
+note = Under the heading while this Wi-Fi's own network addresses are the ones the private network uses. Two lines at most.
+en = This Wi-Fi and your private network use the same addresses. Use another Wi-Fi.
+zh-Hans = 此 Wi-Fi 与你的专用网络使用相同的网络地址。请换用其他 Wi-Fi。
+es = Este Wi-Fi y tu red privada usan las mismas direcciones. Usa otro Wi-Fi.
+pt-BR = Este Wi-Fi e a sua rede privada usam os mesmos endereços. Use outro Wi-Fi.
+fr = Ce Wi-Fi et votre réseau privé utilisent les mêmes adresses. Utilisez un autre Wi-Fi.
+de = Dieses WLAN und dein privates Netz nutzen dieselben Adressen. Nimm ein anderes WLAN.
+ja = この Wi-Fi と専用ネットワークは同じアドレスを使っています。別の Wi-Fi をお使いください。
+it = Questo Wi-Fi e la tua rete privata usano gli stessi indirizzi. Usa un altro Wi-Fi.
+vi = Wi-Fi này và mạng riêng của bạn dùng cùng địa chỉ. Hãy dùng Wi-Fi khác.
+ko = 이 Wi-Fi와 내 사설 네트워크가 같은 주소를 사용합니다. 다른 Wi-Fi를 쓰세요.
 
 [mesh.again]
 note = Under the heading after the token ended: the devices it knows still connect.
@@ -343,30 +343,30 @@ vi = Không kết nối được
 ko = 연결하지 못했습니다
 
 [mesh.full]
-note = Why it could not join: the account has all the devices it may have. %s is Nord.
-en = Your %s account has no room for one more device.
-zh-Hans = 你的 %s 账户无法再添加设备。
-es = Tu cuenta de %s no admite más dispositivos.
-pt-BR = A sua conta %s não aceita mais aparelhos.
-fr = Votre compte %s n'accepte plus d'appareils.
-de = Dein %s-Konto hat keinen Platz für ein weiteres Gerät.
-ja = %s アカウントにこれ以上機器を追加できません。
-it = Il tuo account %s non accetta altri dispositivi.
-vi = Tài khoản %s của bạn không thêm được thiết bị nữa.
-ko = %s 계정에 기기를 더 추가할 수 없습니다.
+note = Why it could not join: the account has all the devices it may have. %s is Nord; one is removed in that account. Two lines at most.
+en = Your %s account has no room for one more device. Remove one there, then try again.
+zh-Hans = 你的 %s 账户无法再添加设备。请在账户中移除一台设备，然后重试。
+es = Tu cuenta de %s no admite más dispositivos. Quita uno ahí e inténtalo de nuevo.
+pt-BR = A sua conta %s não aceita mais aparelhos. Remova um lá e tente de novo.
+fr = Votre compte %s n'accepte plus d'appareils. Retirez-en un du compte, puis réessayez.
+de = Dein %s-Konto hat keinen Platz mehr. Entferne dort ein Gerät und versuche es erneut.
+ja = %s アカウントに機器を追加できません。1 台削除して、もう一度お試しください。
+it = Il tuo account %s non accetta altri dispositivi. Rimuovine uno da lì, poi riprova.
+vi = Tài khoản %s của bạn không thêm được thiết bị nữa. Hãy gỡ một thiết bị ở đó, rồi thử lại.
+ko = %s 계정에 기기를 더 추가할 수 없습니다. 계정에서 기기 하나를 제거한 뒤 다시 시도하세요.
 
 [mesh.tunnel]
-note = Why it could not join: the handheld's system could not open the private network.
-en = This handheld could not open the network.
-zh-Hans = 本掌机无法打开该网络。
-es = Esta consola no pudo abrir la red.
-pt-BR = Este console não conseguiu abrir a rede.
-fr = Cette console n'a pas pu ouvrir le réseau.
-de = Diese Konsole konnte das Netzwerk nicht öffnen.
-ja = この本体でネットワークを開けませんでした。
-it = Questa console non è riuscita ad aprire la rete.
-vi = Máy này không mở được mạng.
-ko = 이 기기에서 네트워크를 열지 못했습니다.
+note = Why it could not join: the handheld's system could not open the private network. A restart helps where the one before did not end well, or the memory was full.
+en = Private Network could not start. Restart the handheld and try again.
+zh-Hans = 专用网络无法启动。请重启掌机后重试。
+es = La Red privada no pudo iniciarse. Reinicia la consola e inténtalo de nuevo.
+pt-BR = A Rede privada não conseguiu iniciar. Reinicie o console e tente de novo.
+fr = Le Réseau privé n'a pas pu démarrer. Redémarrez la console, puis réessayez.
+de = Das Private Netz konnte nicht starten. Starte die Konsole neu und versuche es erneut.
+ja = 専用ネットワークを開始できませんでした。本体を再起動して、もう一度お試しください。
+it = La Rete privata non si è avviata. Riavvia la console e riprova.
+vi = Mạng riêng không khởi động được. Hãy khởi động lại máy, rồi thử lại.
+ko = 사설 네트워크를 시작하지 못했습니다. 기기를 다시 시작한 뒤 다시 시도하세요.
 
 [mesh.service]
 note = Why it could not join: the service answered with an error. %s is Nord.
@@ -383,16 +383,16 @@ ko = %s에 문제가 생겼습니다. 나중에 다시 시도하세요.
 
 [mesh.ended]
 note = Why it could not join: the program that keeps the private network stopped.
-en = The network stopped. Try again.
-zh-Hans = 网络已停止。请重试。
-es = La red se detuvo. Inténtalo de nuevo.
-pt-BR = A rede parou. Tente de novo.
-fr = Le réseau s'est arrêté. Réessayez.
-de = Das Netzwerk wurde beendet. Versuche es erneut.
-ja = ネットワークが停止しました。もう一度お試しください。
-it = La rete si è fermata. Riprova.
-vi = Mạng đã dừng. Hãy thử lại.
-ko = 네트워크가 중지됐습니다. 다시 시도하세요.
+en = Private Network stopped. Try again.
+zh-Hans = 专用网络已停止。请重试。
+es = La Red privada se detuvo. Inténtalo de nuevo.
+pt-BR = A Rede privada parou. Tente de novo.
+fr = Le Réseau privé s'est arrêté. Réessayez.
+de = Das Private Netz wurde beendet. Versuche es erneut.
+ja = 専用ネットワークが停止しました。もう一度お試しください。
+it = La Rete privata si è fermata. Riprova.
+vi = Mạng riêng đã dừng. Hãy thử lại.
+ko = 사설 네트워크가 중지됐습니다. 다시 시도하세요.
 
 [mesh.this_one]
 note = Under this handheld's own picture among the network's devices. tight: 208 units

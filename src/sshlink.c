@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "sshlink.h"
+#include "phonelink.h"
 #include "rmtree.h"
 #include "wipe.h"
 
@@ -538,7 +539,12 @@ static bool radio_named(char *ifname, size_t in)
 	return up;
 }
 
-static bool radio_up(void) { return radio_named(NULL, 0); }
+/* The guard for the cable's SSH: a radio, or a phone's network (phonelink.h),
+ * from which a packet for the cable's address is answered just the same */
+static bool radio_up(void)
+{
+	return radio_named(NULL, 0) || access("/sys/class/net/" PHONELINK_IF, F_OK) == 0;
+}
 
 bool sshlink_radio(char *ifname, size_t in, char *addr, size_t an)
 {

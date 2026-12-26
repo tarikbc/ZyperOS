@@ -1,6 +1,6 @@
 {
  "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the...": "完成的移植在仓库中是什么样子：R36S 自己的文件，从内核到它在安装器中的那一行，每个文件包含什么以及……",
- "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the step that writes it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#the-pieces-and-where-each-one-lives\">The pieces, and where each one lives</a> is the same list for any handheld.": "完成的移植在仓库中是什么样子：R36S 自己的文件，从内核到它在安装器中的那一行，每个文件包含什么以及由哪一步编写。<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#the-pieces-and-where-each-one-lives\">各个组成部分及其位置</a>是适用于任何掌机的同一份清单。",
+ "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the step that writes it. <a href=\"/docs/porting/adding-a-handheld/#the-pieces-and-where-each-one-lives\">The pieces, and where each one lives</a> is the same list for any handheld.": "完成的移植在仓库中是什么样子：R36S 自己的文件，从内核到它在安装器中的那一行，每个文件包含什么以及由哪一步编写。<a href=\"/docs/porting/adding-a-handheld/#the-pieces-and-where-each-one-lives\">各个组成部分及其位置</a>是适用于任何掌机的同一份清单。",
  "The least a handheld has": "一款掌机的最低要求",
  "The launcher&#x27;s side": "启动器部分",
  "Games": "游戏",

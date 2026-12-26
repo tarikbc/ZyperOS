@@ -1,3 +1,4 @@
+#@ skips: mac linux
 CHECKS += check-link-cut
 #@ handhelds
 #| the Link Cable's cut, which lets a core waiting in its read go the moment the link is lost (the

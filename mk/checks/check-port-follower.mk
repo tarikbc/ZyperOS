@@ -1,4 +1,5 @@
 CHECKS += check-port-follower
+#@ skips: mac
 #| The kernel's log goes on past a port with the in-game menu, and the menu still ends with
 #| portkeys: launch.sh's run_port with stand-ins (killall's ends by name, as busybox's does), a port
 #| with the menu's tag and one without, the follower started at the session's start

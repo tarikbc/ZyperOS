@@ -42,6 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import scratch  # noqa: E402
 
 fails = []
 SCAN = 'Scan it with your phone.'   # report.scan: drawn only by Report a Bug's screen
@@ -133,7 +134,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-restart-key-'))
+    tmp = Path(scratch.folder('zyperos-restart-key-'))
     card = tmp / 'card'
     rs.demo_card(card, None, {'artwork': {}})
     desk.card_sounds(card)

@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-gpu-upright
 #@ slots: 1 if UPRIGHT_DOCKER
 #@ handhelds

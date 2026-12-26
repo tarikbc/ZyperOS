@@ -28,9 +28,11 @@ the Board itself (portal/, /board/readme*.png).
 import argparse
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,9 +40,10 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 OUT = ROOT / "res/readme"
 
 # The counts the README states: systems (config/systems.cfg's shelves, as the
-# README's Supported systems lists them), handhelds (each model a card can
-# run, the R36S family's included) and languages (res/strings)
-COUNTS = {"systems": 45, "handhelds": 13, "languages": 10}
+# README's Supported systems lists them) and languages (res/strings). The
+# handhelds are the cards of the site's Devices page (mk/devices_page.py's
+# count), so a handheld that is not in a release yet is not in the picture.
+COUNTS = {"systems": 45, "languages": 10}
 
 # kind -> (width, height)
 PICTURES = {"hero": (1280, 600), "numbers": (1280, 230),
@@ -54,6 +57,21 @@ def glyphs(*names):
         rows = (ROOT / f"design/pixel/glyphs/{n}.txt").read_text().splitlines()
         out[n] = [r for r in rows if r and not r.startswith("#")]
     return out
+
+
+def handhelds():
+    sys.path.insert(0, str(ROOT / "mk"))
+    import blog
+    import devices_page
+    return devices_page.count(blog.load_handhelds(blog.load_posts()), devices_page.data())[0]
+
+
+def stamp(path, n):
+    """The number the picture shows, as a PNG text of its own, for the check that reads it (make check-blog)"""
+    png = path.read_bytes()
+    text = b"tEXtHandhelds\0" + str(n).encode()
+    chunk = struct.pack(">I", len(text) - 4) + text + struct.pack(">I", zlib.crc32(text))
+    path.write_bytes(png[:33] + chunk + png[33:])  # after the header, which is always the first 33 bytes
 
 
 def latest_version():
@@ -71,7 +89,8 @@ def main():
     a = ap.parse_args()
     version = a.version or latest_version()
     page = (ROOT / "tools/readme-art.html").as_uri()
-    query = {"v": version, "g": json.dumps(glyphs("bug", "idea"), separators=(",", ":")), **{k: str(v) for k, v in COUNTS.items()}}
+    counts = {**COUNTS, "handhelds": handhelds()}
+    query = {"v": version, "g": json.dumps(glyphs("bug", "idea"), separators=(",", ":")), **{k: str(v) for k, v in counts.items()}}
     from urllib.parse import urlencode
     with tempfile.TemporaryDirectory() as profile:
         for kind, (w, h) in PICTURES.items():
@@ -88,6 +107,8 @@ def main():
                 # Chrome can exit non-zero after it wrote the picture: judge by the file
                 if not out.exists() or out.stat().st_mtime <= before:
                     sys.exit(f"readme-art: Chrome did not draw {out.relative_to(ROOT)}")
+                if kind == "numbers":
+                    stamp(out, counts["handhelds"])
                 print(out.relative_to(ROOT))
 
 

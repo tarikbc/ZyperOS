@@ -516,6 +516,11 @@ int main(void)
 		      "auto: cut, from the card over a phone's link: goes on, nothing comes over it");
 	}
 
+	CHECK(su_start_once("root=/dev/mmcblk0p2 zyperos.slot=a zyperos.trial=0 zytheme=- zyperos.once=1 zycharge=0\n") &&
+	      su_start_once("zyperos.once=1") && !su_start_once("zyperos.slot=a zyperos.trial=0\n") &&
+	      !su_start_once("zyperos.once=10") && !su_start_once("xzyperos.once=1 zyperos.once=0") && !su_start_once(""),
+	      "a start on the other slot for one time, by the kernel's line");
+
 	if (fails) { printf("check-sysupdate: %d failed\n", fails); return 1; }
 	printf("check-sysupdate: all passed\n");
 	return 0;

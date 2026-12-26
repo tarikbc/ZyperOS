@@ -25,13 +25,13 @@ Two facts hold on every handheld:
 
 | Folder | What it holds, and who writes it |
 |---|---|
-| `ZyperOS/` | The launcher, Diatom, the cores, the pictures and sounds, the scripts. **Written by:** the first start, which copies it from the system image, and each update, which replaces it. |
+| `ZyperOS/` | The launcher, Diatom, the cores, the pictures and sounds, the scripts. **Written by:** the first start, which copies it from the system image, and each update, which replaces it. The launcher writes a damaged `diatom` or core again from the image's copy, and keeps the damaged file beside it as `<name>.damaged`. |
 | `ZyperOS.prev/` | The folder as it was before the last update, kept so that the update can be taken back. **Written by:** the update. |
-| `Roms/` | The games, in a folder for each system. **Written by:** the player. The folders are there, empty, from the first start. |
+| `Roms/` | The games, in a folder for each system. **Written by:** the player. The folders are there, empty, from the first start. The launcher keeps each game's cover and video in a `.media` folder beside the games. A cover of the player's own that another one replaced stays there as `<name>.png.kept`. |
 | `Bios/` | BIOS files, loose in the folder. **Written by:** the player. |
 | `Saves/` | The games' own saves, as a cartridge's battery kept them. **Written by:** Diatom, while a game runs, and a core or a port that keeps files of its own there. |
 | `.userdata/` | Settings, save states and achievements. It has a folder for each handheld the card was in, as `.userdata/pixel2`, with its settings, its Wi-Fi networks and its logs, and a folder `shared` for what belongs to the card: the favorites, for one. **Written by:** the launcher and Diatom. |
-| `Music/`, `Audiobooks/`, `Videos/` | The player's albums, books and films. **Written by:** the player. |
+| `Music/`, `Audiobooks/`, `Videos/` | The player's albums, books and films. **Written by:** the player, and the launcher for the playlists that the player makes in MP4: `Music/Playlists/<name>.m3u8`, a text file each. |
 | `Menu Music/` | Music of the player's own for the menus. **Written by:** the player. |
 | `Screenshots/` | The pictures that the Screenshot hotkey takes, in a folder for each system. **Written by:** Diatom, with the name the launcher gives. |
 | `Cheats/` | The cheats that were downloaded, in a folder for each system. **Written by:** the launcher. |
@@ -42,7 +42,7 @@ Two facts hold on every handheld:
 
 A card that was in a computer or a phone also has folders that those made. They are not ZyperOS's.
 
-`config/systems.cfg` names each system's folder under `Roms/`. A system with nothing in its folder is not on the home.
+`config/systems.cfg` names each system's folders under `Roms/`: ZyperOS's own, and the other names that a card can already have for the same system, as `famicom` for the NES. A shelf shows the games of all of them together, and each game keeps its save states, its cover and its video by the folder that it is in. A system with nothing in its folders is not on the home.
 
 Nothing of the player's is anywhere else. A card that is formatted has lost all of it.
 

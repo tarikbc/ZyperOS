@@ -7,7 +7,8 @@ CHECKS += check-resident
 #| told each step of its volume boost as its LEVEL line is read, before the pause or the end, and
 #| never a line from before Diatom took the launcher's cells; two screenshots in a running game
 #| each heard as it is taken (HOTKEY key=shot, for its shutter, once a shot) and the first again as
-#| its file is said (SHOT path=); a load's ERROR after its LOADING stopping the loading picture's
+#| its file is said (SHOT path=); the game's own save that the card did not take
+#| (ERROR code=srm_failed) heard in play and as the game ends, apart from a state's; a load's ERROR after its LOADING stopping the loading picture's
 #| drawing (`plat_resident_load_over`) as a RUNNING does, before it begins or at its next step; and
 #| the pid file a resident the launcher started again goes in
 #| (`plat_resident_note_pid`): launch.sh's own format, written over the crashed one's through a
@@ -18,4 +19,7 @@ CHECKS += check-resident
 #| and the last line of a Diatom whose core died as its game loaded, read though a send to it had
 #| failed or the loading picture had seen the socket's end, its connection let go so a new one is
 #| started; and a new one started for a game (`plat_resident_start`) waited for while it starts, by
-#| that and by a game asked for right after a restart, and not when it is gone or could not start
+#| that and by a game asked for right after a restart, and not when it is gone or could not start;
+#| and never two: the process in the pid file is a Diatom from its fork on (`src/diatompid.c`),
+#| while its exec waits for the card too, waited for by a game and ended by a restart (on Linux,
+#| with an exec held for 2 s), and another process that has the number is neither

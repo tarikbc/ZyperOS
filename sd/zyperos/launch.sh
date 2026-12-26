@@ -45,6 +45,8 @@ SDCARD=/mnt/SDCARD
 # named below, each nothing where device.sh does not say otherwise.
 device_card() { :; }       # before the card's folders are made
 device_log() { :; }        # once this boot's log is open
+device_late() { :; }       # once a boot, when the launcher says the start is over:
+                           # short work, as a game that starts a moment later has it beside it
 device_boot_mount() { return 1; }  # the boot partition readable at BOOT_DIR
 device_boot_unmount() { :; }       # and let go of again
 device_resident() { :; }   # just before Diatom starts
@@ -197,6 +199,41 @@ LOG=$LOGS_PATH/zyperos.log
 	[ -f "$LOG.prev" ] && mv -f "$LOG.prev" "$LOG.1"
 ) &
 device_log
+# Work of the device's that can wait (device_late): once a boot, when the
+# launcher says that the start is over: ten seconds after the home's first
+# frame, with no game running (src/latework.h). The job waits on a FIFO, and
+# the launcher writes it one line (late_work_tick): no clock and no polling,
+# and nothing of it runs while the launcher starts. Where the system has no
+# mkfifo, device_late does not run.
+# A launcher that ends with no home ever drawn (a panel or a driver that
+# fails) says no such line, and such a board is where a device's report
+# matters most: the loop below gives the word itself then (late_no_home).
+# Once a boot whatever happens: $LATE.done is there from the word on, so a
+# launcher that fails again and again, one that dies after its word, and this
+# script run again after USB Drive start nothing a second time.
+LATE=/run/zyperos-late
+late_wait() {
+	[ -e "$LATE.done" ] && return 0
+	rm -f "$LATE" "$LATE.home"
+	mkfifo "$LATE" 2> /dev/null || return 0
+	{ read -r _ < "$LATE"; : > "$LATE.done"; rm -f "$LATE"; device_late; } >> "$LOG" 2>&1 &
+}
+# Did the launcher that just ended draw its home? It leaves $LATE.home at its
+# first frame (src/latework.h, latework_home_mark); taken away here, so the
+# mark is never an older launcher's.
+late_home() {
+	[ -e "$LATE.home" ] || return 1
+	rm -f "$LATE.home"
+}
+# The word from this script, for a launcher that ended with no home drawn.
+# Nothing where the job has had its word (no FIFO). Opened for reading and
+# writing, so it never waits, also when the job is gone and nobody reads.
+late_no_home() {
+	[ -p "$LATE" ] || return 0
+	echo "launch: the launcher ended with no home drawn: the device's work that can wait runs now" >> "$LOG"
+	echo 1 1<> "$LATE"
+}
+late_wait
 # The kernel's log into this one for the whole session, every handheld's
 # the same way (zyperos.elf --kernel-follow, src/kfollow.h): its lines but
 # the debug ones, with the kernel's time, and a word when a burst went
@@ -309,12 +346,18 @@ wifi_adapter_on() {
 }
 
 # Running already? By the pid file and /proc, rather than pidof's walk of
-# every process. A pid reused after a crash is caught by the name.
+# every process. A pid reused after a crash is caught by the name. One that
+# start_resident has just forked counts too: until its exec has read the file
+# from the card it is a copy of this script, a child under this script's name.
+# The launcher asks the same (src/diatompid.h).
 diatom_running() {
-	local pid comm
+	local pid comm self state parent rest
 	[ -f /tmp/diatom.pid ] && read pid < /tmp/diatom.pid || return 1
 	[ -r "/proc/$pid/comm" ] && read comm < "/proc/$pid/comm" || return 1
-	[ "$comm" = diatom ]
+	[ "$comm" = diatom ] && return 0
+	read self < "/proc/$$/comm" && [ "$comm" = "$self" ] || return 1
+	read rest self state parent rest < "/proc/$pid/stat" || return 1
+	[ "$parent" = $$ ] && [ "$state" != Z ]
 }
 
 start_resident() {
@@ -970,6 +1013,7 @@ while : ; do
 	[ -n "$BACKLIGHT" ] && [ -x "$BACKLIGHT" ] && "$BACKLIGHT" on
 	now_s; START=$NOW
 	./zyperos.elf >> "$LOG" 2>&1
+	if late_home; then DREW=1; else DREW=0; fi
 	# Its heartbeat for the system's watchdog petter (src/wdog.h, plastron's
 	# hwdog) goes only now that it has ended: a launcher stuck on its way
 	# out keeps it there, unchanged, and is caught. What runs next (a port,
@@ -1053,6 +1097,12 @@ while : ; do
 		start_resident
 		continue
 	fi
+	# It ended on its own (not for a power-off, a restart, USB Drive or a
+	# port: those went their ways above). With no home drawn, no launcher
+	# may ever say that the start is over, so the device's work that can
+	# wait runs now, once a boot (late_no_home). One that drew its home and
+	# then ended leaves the word to the next.
+	[ "$DREW" = 1 ] || late_no_home
 	now_s; END=$NOW
 	if [ $((END - START)) -lt 5 ]; then
 		FAILS=$((FAILS + 1))
@@ -1063,9 +1113,7 @@ while : ; do
 	fi
 	sleep 1
 	# Bring the emulator back if it died, before the launcher restarts. Here
-	# and not at the top of the loop: the first pass would ask the instant
-	# after the start above, while the new process is still a copy of this
-	# shell, and start a second Diatom. Measured 2026-10-01, two of them.
+	# and not at the top of the loop: the first pass has the start above.
 	start_resident
 done
 if [ $FAILS -ge 5 ]; then start_failed; else rm -f "$START_FAILED"; fi

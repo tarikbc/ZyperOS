@@ -125,6 +125,7 @@ def main():
             (d / sub).mkdir(parents=True)
         shutil.copy(ROOT / "tools" / "pixel-gate.py", d / "tools" / "pixel-gate.py")
         shutil.copy(ROOT / "tools" / "i18n.py", d / "tools" / "i18n.py")
+        shutil.copy(ROOT / "tools" / "scratch.py", d / "tools" / "scratch.py")
         (d / "res/strings/a.txt").write_text(A_TXT, encoding="utf-8")
         (d / "res/strings/b.txt").write_text(B_TXT, encoding="utf-8")
         (d / "src/a.c").write_text(A_C, encoding="utf-8")

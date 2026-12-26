@@ -53,6 +53,8 @@
   .zy-site-header__links { flex: 0 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 4px 16px; margin: 16px 0 0; padding: 16px 0 4px; border-top: 1px solid var(--zh-edge); }
   .zy-site-header__links a { min-height: 48px; padding: 12px; border-radius: 8px; }
   .zy-site-header__links a[aria-current]:not(.zy-site-header__download) { background: var(--zh-surface); box-shadow: inset 3px 0 var(--zh-accent-ink); }
+  /* Download, the last one, has the whole row: the links above it fill theirs */
+  .zy-site-header__links > li:last-child { grid-column: 1 / -1; }
   .zy-site-header__links .zy-site-header__download { justify-content: space-between; height: 100%; padding-inline: 12px; }
   .zy-site-header__toggle:not([hidden]) { display: flex; }
 }
@@ -143,6 +145,7 @@
 .zy-site-header.is-crowded .zy-site-header__links { flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 4px 16px; margin: 16px 0 0; padding: 16px 0 4px; border-top: 1px solid var(--zh-edge); }
 .zy-site-header.is-crowded .zy-site-header__links a { min-height: 48px; padding: 12px; border-radius: 8px; }
 .zy-site-header.is-crowded .zy-site-header__links a[aria-current]:not(.zy-site-header__download) { background: var(--zh-surface); box-shadow: inset 3px 0 var(--zh-accent-ink); }
+.zy-site-header.is-crowded .zy-site-header__links > li:last-child { grid-column: 1 / -1; }
 .zy-site-header.is-crowded .zy-site-header__links .zy-site-header__download { justify-content: space-between; height: 100%; padding-inline: 12px; }
 .zy-site-header.is-crowded .zy-site-header__toggle:not([hidden]) { display: flex; }
 .zy-site-header.is-crowded .zy-site-header__social { display: flex; }

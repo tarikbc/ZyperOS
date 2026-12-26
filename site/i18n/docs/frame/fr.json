@@ -28,6 +28,8 @@
  "How a game starts": "Comment un jeu démarre",
  "Saves and save states": "Sauvegardes et sauvegardes d'état",
  "Ports": "Ports",
+ "The design system": "Le système de design",
+ "Translations": "Les traductions",
  "Where you are": "Vous êtes ici",
  "How it works": "Fonctionnement",
  "This page is": "Cette page est",
@@ -78,5 +80,16 @@
  "start": "démarrage",
  "slot": "slot",
  "pull request": "pull request",
- "card": "carte"
+ "card": "carte",
+ "Each step in detail": "Chaque étape en détail",
+ "Adding a handheld": "Ajouter une console",
+ "Boot, display and input": "Démarrage, affichage et commandes",
+ "The device profile": "Le profil de l'appareil",
+ "Games, sound and power": "Jeux, son et alimentation",
+ "The drawing, the controls and the words": "Le dessin, les commandes et les mots",
+ "The installer and the site": "L'installateur et le site",
+ "Release and checks": "Versions et vérifications",
+ "With no handheld": "Sans console",
+ "ZyperOS Simulator": "ZyperOS Simulator",
+ "ZyperOS in QEMU": "ZyperOS dans QEMU"
 }

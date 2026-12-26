@@ -4,6 +4,8 @@
  * GPU and the GL it gave the launcher, the Wi-Fi adapter's driver when one is
  * in, and the start's marks. It has no closed files. */
 #include "hwfacts.h"
+#include "bootread.h"    /* the setup record (plastron's setuplog) is on its boot partition */
+#include "rk3326_ddr.h"
 
 void plat_hw_facts(hw_facts *f)
 {
@@ -14,6 +16,7 @@ void plat_hw_facts(hw_facts *f)
 	f->closed_total = -1;
 	hwf_builtin_panel(f, NULL);
 	hwf_common(f);
+	rk3326_ddr_text(f->memory_type, sizeof f->memory_type);
 	hwf_klog(klog, sizeof klog);
 	if (hw_klog_line(klog, "panfrost", line, sizeof line))
 		hwf_copy(f->gpu_kernel, sizeof f->gpu_kernel, line);

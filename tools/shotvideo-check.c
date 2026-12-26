@@ -117,6 +117,8 @@ static SDL_Rect     pic;          /* the canvas on the panel (src/canvasfit.h) *
 static double       panel_turn;
 static bool         display_lost;
 static Uint32       display_lost_at;
+#define HELD_FRAME_MS 16
+#include "heldframe.h"
 static bool         video_shown = true;
 bool                g_port_menu;
 static void take_from_splash(void) { }

@@ -55,7 +55,7 @@ describe("the similar-items search", () => {
 });
 
 describe("Discord calls", () => {
-  it("give up after a time limit, and the shout waits for the next try", async () => {
+  it("give up after a time limit, and the shout, which may have arrived, is not posted again by itself", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((url, init = {}) => new Promise((_, reject) => { if (init.signal) init.signal.addEventListener("abort", () => reject(new Error("aborted"))); }));
     const p = await person("joshua");
     const E = { ...env, DISCORD_GUILD_ID: "G", DISCORD_GENERAL_ID: "GEN", DISCORD_TOKEN: "b", DISCORD_TIMEOUT_MS: "100" };
@@ -63,7 +63,7 @@ describe("Discord calls", () => {
     const t = Date.now();
     await deliverShouts(E);
     expect(Date.now() - t).toBeLessThan(3000);
-    expect((await one("SELECT sent_at FROM shouts")).sent_at).toBe(null);
+    expect((await one("SELECT sent_at FROM shouts")).sent_at).toBeLessThan(-1);
   });
 });
 

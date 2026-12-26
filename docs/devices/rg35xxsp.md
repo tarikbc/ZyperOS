@@ -362,6 +362,7 @@ what the kernel sends for it.
   (each start's `zyperos.log`).
 - With File Transfer, once the screen and the keys work: **Download logs** on
   its page. Wi-Fi is on the board (RTL8821CS), so no adapter is needed.
+  Both are in it.
 
 ### 5. Power behaviour
 

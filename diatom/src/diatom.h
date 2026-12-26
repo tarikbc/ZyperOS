@@ -692,8 +692,14 @@ void diatom_proto_emit_fatal(const char *line);
  * slot, a game or a system, and the launcher owns all three. */
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path);
 void diatom_save_tick(void);       /* once per frame; may schedule a write */
-void diatom_save_flush(void);      /* synchronous; exit and signal paths */
-void diatom_save_shutdown(void);
+/* Before the core loads the game: a save that had not got its name gets it */
+void diatom_save_find(const char *save_dir, const char *rom_path);
+void diatom_save_pause(void);      /* the frames stop for a while: write now, on its thread */
+void diatom_save_shutdown(void);   /* writes what is not written yet, and waits for it */
+/* The path of a game's save the card did not take or give whole,
+ * for the player to hear of: once, and again only after one it took; and
+ * after diatom_save_shutdown, for one that was never written. NULL else. */
+const char *diatom_save_failed(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 bool diatom_state_load(diatom_core *c, const char *path);
 

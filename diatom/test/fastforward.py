@@ -42,16 +42,18 @@ check-hotkeys does. SDL's dummy drivers: no window, no sound.
 
     python3 test/fastforward.py
 """
-import os, re, shutil, socket, subprocess, sys, tempfile, time
+import os, re, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-ff-")
+TMP = scratch.folder("diatom-ff-")
 fails = []
 def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
@@ -204,7 +206,6 @@ check("on the wall clock, a 1 ms core at 3x is never over the step",
       r is not None and r[0] == 3.0 and 0 < r[1] <= 3.0 * 1.03, r and (r, short_of(r)))
 if r: print(f"  --   on the wall clock this machine ran it at {r[1]:.2f}x ({short_of(r)}; not judged)")
 
-shutil.rmtree(TMP, ignore_errors=True)
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

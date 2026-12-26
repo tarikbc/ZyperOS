@@ -15,4 +15,6 @@ CHECKS += check-crashlog
 #| whose RAM was lost is a report with its last step and no time, one the home removed or a console
 #| that ends in a restart or power-off says nothing; and the RK817's reason for the
 #| start (its driver's "on 0x14"): the reset line pulled low, RESET or a dip of the power, is an E,
-#| the chip's own watchdog (0x04) a W, and a start by POWER or a charger neither
+#| the chip's own watchdog (0x04) a W, and a start by POWER or a charger neither; that
+#| word is in the kernel's whole log, read once when there is something to report and never at
+#| another start

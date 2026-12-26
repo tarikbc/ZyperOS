@@ -106,34 +106,38 @@ int main(void)
 		char t[1024];
 		bool metered = true;
 
-		CHECK(!phonelink_way_out(false, NULL, NULL), "a way out with no Wi-Fi and no table");
-		CHECK(!phonelink_way_out(false, "", &metered) && !metered, "a way out from an empty table");
-		CHECK(phonelink_way_out(true, NULL, &metered) && !metered, "Wi-Fi not a way out, or taken for the phone's");
-		CHECK(!phonelink_way_out(false, HDR, NULL), "the header taken for a route");
+		CHECK(!phonelink_way_out(false, NULL, true, NULL), "a way out with no Wi-Fi and no table");
+		CHECK(!phonelink_way_out(false, "", true, &metered) && !metered, "a way out from an empty table");
+		CHECK(phonelink_way_out(true, NULL, true, &metered) && !metered, "Wi-Fi not a way out, or taken for the phone's");
+		CHECK(!phonelink_way_out(false, HDR, true, NULL), "the header taken for a route");
 		snprintf(t, sizeof t, "%s%s", HDR, CABLE);
-		CHECK(!phonelink_way_out(false, t, NULL), "the cable to a computer taken for a way out");
+		CHECK(!phonelink_way_out(false, t, true, NULL), "the cable to a computer taken for a way out");
 		snprintf(t, sizeof t, "%s%s%s", HDR, CABLE, PHONE);
-		CHECK(phonelink_way_out(false, t, &metered), "the phone's lease not a way out");
+		CHECK(phonelink_way_out(false, t, true, &metered), "the phone's lease not a way out");
 		CHECK(metered, "the phone's way out not taken for its mobile data");
-		CHECK(phonelink_way_out(true, t, &metered) && metered, "Wi-Fi said while the route goes by the phone");
+		CHECK(phonelink_way_out(true, t, true, &metered) && metered, "Wi-Fi said while the route goes by the phone");
 		snprintf(t, sizeof t, "%seth0\t00000000\t0202000A\t0003\t0\t0\t100\t00000000\t0\t0\t0\n", HDR);
-		CHECK(phonelink_way_out(false, t, &metered) && !metered, "QEMU's network not a way out, or taken for a phone");
+		CHECK(phonelink_way_out(false, t, true, &metered) && !metered, "QEMU's network not a way out, or taken for a phone");
 		snprintf(t, sizeof t, "%swlan0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
 		         "phone0\t00000000\tF82F2C0A\t0003\t0\t0\t10\t00000000\t0\t0\t0\n", HDR);
-		CHECK(phonelink_way_out(true, t, &metered) && !metered, "the phone taken over Wi-Fi's lower metric");
+		CHECK(phonelink_way_out(true, t, true, &metered) && !metered, "the phone taken over Wi-Fi's lower metric");
 		/* the top bar's link mark asks with Wi-Fi left out (net_via_phone):
 		 * the route alone says whose it is */
-		CHECK(phonelink_way_out(false, t, &metered) && !metered, "the link mark over Wi-Fi's lower metric");
+		CHECK(phonelink_way_out(false, t, true, &metered) && !metered, "the link mark over Wi-Fi's lower metric");
 		snprintf(t, sizeof t, "%swlan0\t00000000\t0101A8C0\t0003\t0\t0\t20\t00000000\t0\t0\t0\n"
 		         "phone0\t00000000\tF82F2C0A\t0003\t0\t0\t10\t00000000\t0\t0\t0\n", HDR);
-		CHECK(phonelink_way_out(true, t, &metered) && metered, "the phone's lower metric not taken");
-		CHECK(phonelink_way_out(false, t, &metered) && metered, "no link mark on the phone's lower metric");
+		CHECK(phonelink_way_out(true, t, true, &metered) && metered, "the phone's lower metric not taken");
+		CHECK(phonelink_way_out(false, t, true, &metered) && metered, "no link mark on the phone's lower metric");
+		/* the phone shares no more and its link is down: the next one's */
+		CHECK(phonelink_way_out(false, t, false, &metered) && !metered, "a phone's link that is down taken");
+		snprintf(t, sizeof t, "%s%s", HDR, PHONE);
+		CHECK(!phonelink_way_out(false, t, false, &metered) && !metered, "a way out over a link that is down");
 		snprintf(t, sizeof t, "%slo\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n", HDR);
-		CHECK(!phonelink_way_out(false, t, NULL), "lo taken for a way out");
+		CHECK(!phonelink_way_out(false, t, true, NULL), "lo taken for a way out");
 		snprintf(t, sizeof t, "%sphone0\t00000000\tF82F2C0A\t0002\t0\t0\t0\t00000000\t0\t0\t0\n", HDR);
-		CHECK(!phonelink_way_out(false, t, NULL), "a route that is not up taken for a way out");
+		CHECK(!phonelink_way_out(false, t, true, NULL), "a route that is not up taken for a way out");
 		CHECK(phonelink_way_out(false, "phone0\t00000000\tF82F2C0A\t0003\t0\t0\t0\t00000000\t0\t0\t0",
-		                        &metered) && metered, "a last line with no newline not read");
+		                        true, &metered) && metered, "a last line with no newline not read");
 	}
 
 	/* a name server the phone's lease left (Buildroot's DHCP script's marks) */

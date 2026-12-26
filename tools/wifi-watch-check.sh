@@ -33,15 +33,23 @@ cleanup() {
 trap cleanup EXIT
 
 ok() { echo "  ok   $1"; }
-bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
+# Every wait ends at what it waits for. One that ends without it is a red row,
+# so it goes on for a minute, longer than a busy computer stalls; after a first
+# red row they are short
+tries=600
+bad() { echo "  FAIL $1"; fails=$((fails + 1)); tries=40; }
 
-# The stand-in: signal_poll answers what $T/signal holds; anything else is
-# written to $T/cli.log, one call a line
+# The stand-in: signal_poll answers what $T/signal holds and pktcnt_poll what
+# $T/pktcnt does; anything else is written to $T/cli.log, one call a line. Each
+# question for the signal is a line in $T/asked
 cat > "$T/wpa_cli" << EOF
 #!/bin/sh
 shift 2
 if [ "\$1" = signal_poll ]; then
+	echo >> "$T/asked"
 	cat "$T/signal"
+elif [ "\$1" = pktcnt_poll ]; then
+	cat "$T/pktcnt"
 else
 	echo "\$*" >> "$T/cli.log"
 	echo OK
@@ -50,14 +58,55 @@ EOF
 chmod +x "$T/wpa_cli"
 : > "$T/wifi.log"
 : > "$T/cli.log"
+: > "$T/asked"
+# The watcher's clock stands still between two ticks, so how busy the computer
+# is changes nothing: it looks at the signal once a tick (LOOK=1), and once at a
+# join, and EVERY is 4 ticks. It does one thing at a time: a look is over, with
+# the line it wrote, once the next one asks
+mkdir "$T/bin"
+printf '#!/bin/sh\ncat "%s"\n' "$T/clock" > "$T/bin/date"
+# The log is empty as the watcher starts: read from its first line, not from
+# where it ends once a slow tail has opened it, or the first join could be lost
+printf '#!/bin/sh\n[ "$1 $2 $3" = "-n 0 -F" ] && exec %s -n +1 -F "$4"\necho "tail: other words: $*" >&2\n' "$(command -v tail)" > "$T/bin/tail"
+chmod +x "$T/bin/date" "$T/bin/tail"
+clock=1000
+echo $clock > "$T/clock"
+asked() { grep -c '' "$T/asked"; }
+wait_asked() {
+	i=0
+	while [ "$(asked)" -lt "$1" ] && [ $i -lt $tries ]; do sleep 0.1; i=$((i + 1)); done
+	[ "$(asked)" -ge "$1" ] || bad "the watcher did not ask for the signal"
+}
+# $1 ticks at once: one look, begun when this returns
+tick() {
+	next=$(($(asked) + 1))
+	clock=$((clock + $1))
+	echo $clock > "$T/clock.new" && mv "$T/clock.new" "$T/clock"
+	wait_asked $next
+}
+join() {
+	next=$(($(asked) + 1))
+	say "CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed [id=0 id_str=]"
+	wait_asked $next
+}
 signal() { printf 'RSSI=%s\nLINKSPEED=72\nNOISE=9999\nFREQUENCY=2442\n' "$1" > "$T/signal"; }
+# The packets so far: sent, received (the interface's own counts, as
+# /sys/class/net has them) and failed. RXGOOD counts the router's beacons
+# too, so it goes up on a link that brings nothing
+STATS=$T/net/wlan0/statistics
+mkdir -p "$STATS"
+packets() {
+	echo "$1" > "$STATS/tx_packets"
+	echo "$2" > "$STATS/rx_packets"
+	printf 'TXGOOD=%s\nTXBAD=%s\nRXGOOD=%s\n' "$1" "$3" "$(($2 + 100000 + $1))" > "$T/pktcnt"
+}
 say() { printf '%s.000000: wlan0: %s\n' "$(date +%s)" "$1" >> "$T/wifi.log"; }
 
-# Wait up to $3 s for $1 lines matching $2 in the log
+# Wait for $1 lines matching $2 in the log
 lines() { grep -c -- "$1" "$T/wifi.log"; }
 wait_lines() {
 	i=0
-	while [ "$(lines "$2")" -lt "$1" ] && [ $i -lt $(($3 * 10)) ]; do
+	while [ "$(lines "$2")" -lt "$1" ] && [ $i -lt $tries ]; do
 		sleep 0.1
 		i=$((i + 1))
 	done
@@ -66,39 +115,54 @@ wait_lines() {
 calls() { grep -c -- "$1" "$T/cli.log"; }
 
 signal -60
+packets 1000 2000 5
 # shellcheck disable=SC2086
-WIFI_LOG="$T/wifi.log" WPA_CLI="$T/wpa_cli" WIFI_FIFO="$T/fifo" LOOK=1 EVERY=4 JUMP=8 \
-	$WSH "$WATCH" < /dev/null > "$T/out" 2>&1 &
+WIFI_LOG="$T/wifi.log" WPA_CLI="$T/wpa_cli" WIFI_FIFO="$T/fifo" WIFI_NET="$T/net" LOOK=1 EVERY=4 JUMP=8 \
+	PATH="$T/bin:$PATH" $WSH "$WATCH" < /dev/null > "$T/out" 2>&1 &
 pid=$!
-sleep 1
 
 echo "wifi-watch: under $WSH"
 # Not joined yet: no signal line, though the signal answers
-sleep 1.5
+wait_asked 1
+tick 1
+tick 1
 [ "$(lines 'zyperos: signal')" -eq 0 ] && ok "no signal line before a join" || bad "a signal line before any join"
 
-say "CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed [id=0 id_str=]"
-wait_lines 1 'zyperos: signal -60 dBm, 72 Mbps, 2442 MHz' 4 \
+join
+wait_lines 1 'zyperos: signal -60 dBm, 72 Mbps, 2442 MHz' \
 	&& ok "a signal line soon after the join" || bad "no signal line after the join"
+[ "$(lines 'MHz$')" -eq 1 ] && ok "the first one after a join counts no packets" || bad "packets counted from before the join"
 
+packets 1040 2035 7
 signal -75
-wait_lines 1 'zyperos: signal -75 dBm' 4 && ok "a jump of 15 dB is told at once" || bad "the jump was not told"
+tick 1
+wait_lines 1 'zyperos: signal -75 dBm' && ok "a jump of 15 dB is told at once" || bad "the jump was not told"
+[ "$(lines 'signal -75 dBm, 72 Mbps, 2442 MHz; since the last line 40 packets sent, 35 received, 2 failed$')" -eq 1 ] \
+	&& ok "with the packets since the last line" || bad "not the packets since the last line"
+packets 1052 2035 7
 
+# Two looks are over once the third asks, and the fourth is EVERY after the line
 signal -77
-sleep 2
+tick 1
+tick 1
+tick 1
 [ "$(lines 'zyperos: signal -77')" -eq 0 ] && ok "2 dB is not a jump" || bad "a 2 dB move was told before EVERY"
-wait_lines 1 'zyperos: signal -77 dBm' 6 && ok "a line again after EVERY" || bad "no line after EVERY"
+tick 1
+wait_lines 1 "^$clock.000000: zyperos: signal -77 dBm" && ok "a line again after EVERY" || bad "no line after EVERY"
+[ "$(lines 'signal -77 dBm, .*; since the last line 12 packets sent, 0 received, 0 failed$')" -eq 1 ] \
+	&& ok "a link that hears the router and gets no answer: 0 received" || bad "a link with no answer was not told"
 
 say "CTRL-EVENT-DISCONNECTED bssid=aa:bb:cc:dd:ee:ff reason=0"
-wait_lines 1 'zyperos: link lost; last look [0-9]* s before: -77 dBm, 72 Mbps' 3 \
+wait_lines 1 'zyperos: link lost; last look [0-9]* s before: -77 dBm, 72 Mbps' \
 	&& ok "the drop says the last look" || bad "no line for the drop"
 
 n=$(lines 'zyperos: signal')
-sleep 2
+tick 4
+tick 1
 [ "$(lines 'zyperos: signal')" -eq "$n" ] && ok "no signal lines while not joined" || bad "signal lines while not joined"
 
 say 'CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid="Home reason=WRONG_KEY" auth_failures=1 duration=10 reason=WRONG_KEY'
-wait_lines 1 'zyperos: network 0 joined with this password before' 3 \
+wait_lines 1 'zyperos: network 0 joined with this password before' \
 	&& ok "a cut handshake on a network that joined: tried again" || bad "the cut handshake was not tried again"
 [ "$(calls '^disable_network 0$')" -eq 1 ] && [ "$(calls '^enable_network 0$')" -eq 1 ] \
 	&& [ "$(sed -n 1p "$T/cli.log")" = "disable_network 0" ] \
@@ -116,23 +180,42 @@ say 'CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid="Home" auth_failures=1 duration=10 
 sleep 1.5
 [ "$(calls 'enable_network 0')" -eq 1 ] && ok "another reason keeps its wait" || bad "a CONN_FAILED wait was cut"
 
-say "CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed [id=0 id_str=]"
-sleep 1.5
+join
+wait_lines 2 'MHz$'
 say 'CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid="Home" auth_failures=1 duration=10 reason=WRONG_KEY'
-wait_lines 2 'zyperos: network 0 joined' 3 && [ "$(calls 'enable_network 0')" -eq 2 ] \
+wait_lines 2 'zyperos: network 0 joined' && [ "$(calls 'enable_network 0')" -eq 2 ] \
 	&& ok "a new join arms it again" || bad "not armed again after a join"
+[ "$(lines 'MHz$')" -eq 2 ] && ok "and its first line counts no packets" || bad "packets counted over a new join"
 
-signal -9999
-say "CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed [id=0 id_str=]"
+# The adapter taken out and put in again counts from nothing, and a driver
+# with no counts has the signal alone
+packets 3 2 0
+signal -50
+tick 1
+wait_lines 1 'signal -50 dBm, 72 Mbps, 2442 MHz$' && ok "counts begun again: none told" || bad "counts begun again were told"
+packets 10 6 0
+echo FAIL > "$T/pktcnt"
+signal -60
+tick 1
+wait_lines 1 'signal -60 dBm, .*; since the last line 7 packets sent, 4 received$' \
+	&& ok "no count of the failed ones: the other two" || bad "no line without the failed ones"
+rm -r "$T/net"
+signal -50
+tick 1
+wait_lines 2 'signal -50 dBm, 72 Mbps, 2442 MHz$' && ok "no counts at all: the signal alone" || bad "no line without counts"
+
 n=$(lines 'zyperos: signal')
-sleep 2
+signal -9999
+join
+tick 4
+tick 1
 [ "$(lines 'zyperos: signal')" -eq "$n" ] && ok "the drivers' -9999 is no signal" || bad "-9999 was told as a signal"
 
 ! grep 'zyperos:' "$T/wifi.log" | grep -q -i 'home\|cafe' && ok "no network name in its lines" || bad "a network name in its lines"
 
 say "CTRL-EVENT-TERMINATING"
 i=0
-while kill -0 "$pid" 2> /dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+while kill -0 "$pid" 2> /dev/null && [ $i -lt $tries ]; do sleep 0.1; i=$((i + 1)); done
 if kill -0 "$pid" 2> /dev/null; then bad "still running after the supplicant ended"; else ok "ends with the supplicant"; pid=; fi
 [ ! -e "$T/fifo" ] && ok "its pipe is gone" || bad "its pipe is left"
 [ ! -s "$T/out" ] && ok "nothing on its output" || bad "it printed: $(head -3 "$T/out")"

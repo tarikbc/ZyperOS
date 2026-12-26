@@ -4,7 +4,10 @@
 # temporary folder and a stand-in gh on PATH, so nothing reaches GitHub.
 #
 #   1. --dry-run checks and prints, and changes nothing: no branch, no
-#      release.
+#      release. With --on-release, the notes end with that release and the
+#      change's last commit, not "Built from"; a tag that is not a published
+#      release (1.1.0, a release candidate's, one GitHub doesn't have) is
+#      refused.
 #   2. It refuses a release's version, a release candidate's (1.1.1-rc.7, and
 #      the old 1.1.1-rc.1-smartpro-pads), a kit's, an image that is not
 #      whole xz, one its .sha256 or SHA256SUMS disagrees with, notes without
@@ -142,6 +145,23 @@ cp "$IMG" "$T/img/pads4.img.xz"
 card --dry-run --version 1.1.1-smartpro-pads.4 "$T/img/pads4.img.xz" pixel2 "$NOTES" || bad "--version: $(cat "$T/out")"
 has "ZyperOS-v1.1.1-smartpro-pads.4-pixel2.img.xz (" "--version's name"
 has "no checksum beside it" "--version's checksum"
+
+# A card made by replacing files in a release's image: the notes end with that
+# release and the change's last commit, never "Built from" a commit whose
+# other work is not on the card
+mkdir -p "$GH_STATE/v1.1.0" "$GH_STATE/v1.1.1-rc.7"
+echo "false false" > "$GH_STATE/v1.1.0/state"
+echo "true false" > "$GH_STATE/v1.1.1-rc.7/state"
+if card --dry-run --on-release v1.1.0 "$IMG" pixel2 "$NOTES"; then
+	has "| Made from the released 1.1.0 image, with only this change's files replaced. The change ends at $C2 on [test/1.1.1-memtest.2]" "--on-release's notes"
+	has "; other work on that branch is not on this card. SHA-256 of" "--on-release's notes"
+	! grep -qF "Built from" "$T/out" || bad "--on-release: the notes still say Built from"
+else
+	bad "--on-release: $(cat "$T/out")"
+fi
+refuses "is not a release's tag" --dry-run --on-release 1.1.0 "$IMG" pixel2 "$NOTES"
+refuses "is not a release's tag" --dry-run --on-release v1.1.1-rc.7 "$IMG" pixel2 "$NOTES"
+refuses "has no published release v1.0.9" --dry-run --on-release v1.0.9 "$IMG" pixel2 "$NOTES"
 
 # 2. What it refuses
 refuses "a release candidate's version" --dry-run --version 1.1.1-rc.7 "$IMG" pixel2 "$NOTES"

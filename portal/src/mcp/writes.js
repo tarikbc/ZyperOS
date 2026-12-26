@@ -24,7 +24,7 @@ import { recount } from "../kept.js";
 const MAX_WAITING = 200;
 const OPEN = ["new", "accepted", "progress", "ready"];
 const STEP = { works: ["ready", "released"], still_broken: ["ready", "released"], accept: ["new", "draft"], close: OPEN, merge: [...OPEN, "draft"], ask_reporter: ["new", "accepted", "progress"], comment: [...OPEN, "released", "closed"],
-  claim: ["accepted", "progress"], join: ["accepted", "progress"], plan_version: OPEN, done_item: [...OPEN, "released"] };
+  claim: ["accepted", "progress"], join: ["accepted", "progress"], plan_version: OPEN, done_item: [...OPEN, "released"], link_pr: ["accepted", "progress", "ready", "released"] };
 const n = v => { const x = Number(v); return Number.isInteger(x) && x > 0 && x < 1e9 ? x : 0; };
 const s = (v, max) => String(v ?? "").slice(0, max);
 // How long a text of a change may be: for a comment and a post, what the page
@@ -79,6 +79,14 @@ export const DEFS = {
     web: a => [(r, e, c) => maint.close(r, e, c, a.id), `/board/inbox/${a.id}/close`, a.other ? { other: a.other } : { reason: s(a.reason, 120) }] },
   merge: { public: true, maint: true, input: obj({ ...ID, into: { type: "integer", minimum: 1 } }, ["id", "into"]), title: "Merge", description: "Merge it into another item: votes and followers move. Works on a Draft too.",
     web: a => [(r, e, c) => maint.merge(r, e, c, a.id, n(a.into)), `/board/inbox/${a.id}/merge/${n(a.into)}`, {}] },
+  // It can move the item, tell its followers and pay the author's bones
+  link_pr: { public: true, maint: true, input: obj({ ...ID, number: { type: "integer", minimum: 1 }, rel: { type: "string", enum: ["fixes", "part"] } }, ["id", "number", "rel"]), title: "Link a pull request",
+    description: "Maintainers only: this moves an item in public, as a merge does. It writes its history, moves it to Ready to test or Released when a release has the merge (a site or Discord item at once), tells its followers and its reporter, and pays the author's bones. Use it for a pull request of ZyperOS that named the item in a form the Board did not read, or not at all: fixes when it does the whole item, part when it does a part. GitHub says its state, its merge and its author. The same link again does only what is missing.",
+    web: a => [(r, e, c) => maint.itemLink(r, e, c, a.id), `/board/${a.id}/pr`, { number: String(n(a.number)), rel: a.rel === "part" ? "part" : "fixes" }] },
+  // Taken out, it can free an item that only it held back, and that one moves with its followers told
+  unlink_pr: { public: true, maint: true, input: obj({ ...ID, number: { type: "integer", minimum: 1 } }, ["id", "number"]), title: "Remove a pull request's link",
+    description: "Maintainers only: this can move an item in public. It takes out a link that a maintainer made between an item and a pull request (link_pr, the item's page, or the review queue) and writes that in its history; an item that only this link held back moves on, with its followers told. Never one that the pull request's own text makes, nor one that moved the item to Ready to test or Released: then still_broken says that the fix is not in it.",
+    web: a => [(r, e, c) => maint.itemUnlink(r, e, c, a.id), `/board/${a.id}/pr/remove`, { number: String(n(a.number)) }] },
   ask_reporter: { public: true, maint: true, input: obj({ ...ID, needs: { type: "array", items: { type: "string", enum: Object.keys(NEEDS) } }, note: { type: "string", maxLength: 300 } }, ["id", "needs"]),
     title: "Ask the reporter", description: "Ask the reporter for logs, the board, the version or more.",
     web: a => [(r, e, c) => asks.ask(r, e, c, a.id), `/board/${a.id}/ask`, { need: (Array.isArray(a.needs) ? a.needs : []).filter(k => NEEDS[k]).join(","), ...(a.note ? { note: s(a.note, 300) } : {}) }], text: ["note"] },
@@ -86,7 +94,7 @@ export const DEFS = {
 
 function summary(name, a) {
   const t = { comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
-    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}` };
+    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 
@@ -120,7 +128,7 @@ export async function runCall(env, ctx, person, client, name, a) {
   }
   const [fn, path, fields] = d.web(a);
   const r = await act(env, ctx, person, client, fn, path, fields);
-  return r.ok ? { done: true, url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: r.error };
+  return r.ok ? { done: true, ...(r.code === "linked-already" ? { already: "It was linked already." } : {}), url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: r.error };
 }
 
 // Only the values that will run: numbers as numbers, text cut to what runs
@@ -128,6 +136,8 @@ export function clean(name, a) {
   const o = {};
   if (a.id !== undefined) o.id = n(a.id);
   if (a.into !== undefined) o.into = n(a.into);
+  if (a.number !== undefined) o.number = n(a.number);
+  if (a.rel !== undefined) o.rel = a.rel === "part" ? "part" : "fixes";
   for (const k of ["title", "body", "reason", "note", "version", "add"]) if (a[k] !== undefined) o[k] = s(a[k], maxOf(name, k));
   if (a.other !== undefined) o.other = oneLine(a.other);
   if (a.tick !== undefined) o.tick = n(a.tick);
@@ -174,6 +184,8 @@ export async function draftIt(env, person, client, name, raw, why = null) {
   // A draft runs only what its page shows: a line and a tick go in one call each
   if (name === "done_item" && a.add && a.tick !== undefined) return { error: "Add a line and tick a line in one call each." };
   if (name !== "post" && !a.id) return { error: "Give the item's number (id)." };
+  if (name === "unlink_pr" && !a.number) return { error: "Give the pull request's number." };
+  if (name === "link_pr" && !(a.number && ["fixes", "part"].includes(raw.rel))) return { error: "Give the pull request's number, and rel: fixes or part." };
   const waiting = (await env.DB.prepare("SELECT COUNT(*) AS c FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).c;
   if (!unlimited(person) && waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
   const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, why, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")

@@ -26,16 +26,18 @@ check-menu-tap does. SDL's dummy drivers: no window, no sound.
 
     python3 test/menubutton.py [BUILD]
 """
-import os, socket, subprocess, sys, tempfile, time
+import os, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BUILD = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else f"{ROOT}/build/desktop"
 BIN, STUB = f"{BUILD}/diatom", f"{BUILD}/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print(f"skipped: no {BUILD}/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-menubutton-")
+TMP = scratch.folder("diatom-menubutton-")
 
 # The stub reads RETRO_DEVICE_ID_JOYPAD_*: SELECT 2, R 11, R2 13
 SEL, R1, R2 = 1 << 2, 1 << 11, 1 << 13

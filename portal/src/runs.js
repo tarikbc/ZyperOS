@@ -36,14 +36,17 @@ function guessHandhelds(title) {
   // In the order the title names them
   return out.length ? out.sort((a, b) => a[0] - b[0]).map(x => x[1]).join(", ") : "all";
 }
+// The notes' "Please test" part, from its heading to the next: all that a run needs of them
+export function testsPart(body) {
+  const lines = String(body || "").split(/\r?\n/), start = lines.findIndex(l => /^#{1,4}\s*please test\b/i.test(l.trim()));
+  if (start < 0) return "";
+  const end = lines.findIndex((l, i) => i > start && /^#{1,4}\s/.test(l.trim()));
+  return lines.slice(start, end < 0 ? undefined : end).join("\n");
+}
 // The numbered list under a "Please test" heading: "N. **Title.** text"
 export function parseTests(body) {
-  const lines = String(body || "").split(/\r?\n/);
-  const start = lines.findIndex(l => /^#{1,4}\s*please test\b/i.test(l.trim()));
-  if (start < 0) return [];
   const out = [];
-  for (const l of lines.slice(start + 1)) {
-    if (/^#{1,4}\s/.test(l.trim())) break;
+  for (const l of testsPart(body).split("\n").slice(1)) {
     const m = l.trim().match(/^(\d{1,3})\.\s+\*\*(.+?)\*\*\s*(.*)$/);
     if (!m) continue;
     const title = m[2].trim().replace(/[.:]$/, "").trim().slice(0, 120);

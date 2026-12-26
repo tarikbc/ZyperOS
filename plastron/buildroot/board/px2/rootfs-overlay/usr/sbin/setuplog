@@ -62,6 +62,12 @@ running() {
 	[ -r $RUN/pid ] && read -r pid < $RUN/pid && kill -0 "$pid" 2> /dev/null
 }
 
+# No record this time, and why, in the kernel's log, which the launcher's log
+# takes in: a file that is missing then says what it was missing for
+no_record() {
+	echo "setuplog: no zyperos-setup.txt: $*" 2> /dev/null > "${KMSG:-/dev/kmsg}"
+}
+
 # Its folder gone, with nothing that was on the boot partition: never rm -r
 # here, the partition may still be mounted under it
 clean() {
@@ -291,10 +297,17 @@ start() {
 		return 0
 	fi
 	clean
-	[ -b "$BOOT" ] || return 0
-	blkid "$BOOT" | grep -q "LABEL=\"$BOOT_LABEL\"" || return 0
+	if ! [ -b "$BOOT" ]; then
+		no_record "there is no $BOOT"
+		return 0
+	fi
+	if ! blkid "$BOOT" | grep -q "LABEL=\"$BOOT_LABEL\""; then
+		no_record "$BOOT is not $BOOT_LABEL ($(blkid "$BOOT"))"
+		return 0
+	fi
 	mkdir -p $MNT
 	if ! mount -t vfat -o noatime,nosuid,nodev,noexec "$BOOT" $MNT; then
+		no_record "$BOOT does not mount"
 		clean
 		return 0
 	fi

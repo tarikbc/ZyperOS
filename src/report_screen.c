@@ -14,6 +14,7 @@
 #include "net.h"
 #include "panel.h"
 #include "platform.h"
+#include "reportcard.h"
 #include "reportlink.h"
 #include "reportpanel.h"
 #include "reportsend.h"
@@ -310,10 +311,12 @@ static int sends_rows(menu_row *rows, char *board, size_t bn, char *size, size_t
 		sys_menu_bytes((unsigned long long)reportsend_bytes(), size, sn);
 		rows[n++] = (menu_row){ T(S_REPORT_LOGS), size, false };
 	} else if (reportsend_stage() == RS_SAVED && !g_rl.page_sent) {
-		/* on the card (the screen's line says so): the file's name, to
-		 * find it there. A row, as the panel holds five rows and no more
-		 * on the R36S family's cards with a Last Restart code */
-		rows[n++] = (menu_row){ T(S_REPORT_LOGS), REPORT_CARD_PACK, false };
+		/* on the card (the screen's line says so): the folder, to find
+		 * them there. A row, as the panel holds five rows and no more
+		 * on the R36S family's cards with a Last Restart code; and the
+		 * folder alone, as with the file's name it is wider than the
+		 * panel */
+		rows[n++] = (menu_row){ T(S_REPORT_LOGS), REPORT_CARD_DIR, false };
 	}
 	return n;
 }

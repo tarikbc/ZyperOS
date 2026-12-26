@@ -144,3 +144,5 @@ void deskcable_reconnect(void)
 	setup();
 	gadget_fresh();
 }
+
+bool deskcable_no_radio(void) { return file_is("radio", "none"); }

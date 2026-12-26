@@ -8,8 +8,8 @@ own parts simulated. ZyperOS's first frame comes 0.85 s after QEMU starts, the
 menus move at up to 75 frames a second with a key held and a NES game at its
 full 60 (as the [simulator](simulator.md) gets them, 2026-11-19), and
 screenshots and button presses work over SSH, as on the device,
-so a launcher or OS flow can be tried without the Pixel 2, and by several
-sessions at once, each with its own VM.
+so a launcher or OS flow can be tried without the Pixel 2, and several at
+once, each in a VM of its own.
 
 [The simulator](simulator.md) shows a VM as a Pixel 2 in a window, with its
 buttons, its side lights and its battery.

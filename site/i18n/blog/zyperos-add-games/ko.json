@@ -87,7 +87,7 @@
  "BatleXP G350": "BatleXP G350",
  "Plug the computer in with a USB-A to USB-C cable.": "USB-A to USB-C 케이블로 컴퓨터를 연결하세요.",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
- "Plug the computer in.": "컴퓨터를 연결하세요.",
+ "Not in 1.1.2: use Wi-Fi File Transfer.": "1.1.2에서는 안 돼요. Wi-Fi 파일 전송을 쓰세요.",
  "Computer Connected: Charge Only, File Transfer or Flash Drive": "컴퓨터 연결됨: 충전만, 파일 전송, USB 저장 장치",
  "On most handhelds, a computer on the cable gets a question first. A wall charger never does.": "대부분의 게임기는 케이블로 컴퓨터에 연결하면 먼저 질문이 나와요. 벽면 충전기에서는 나오지 않아요.",
  "USB File Transfer when the computer takes no address: Address waiting, and a hint to check Network adapters in Device Manager": "컴퓨터가 주소를 받지 못할 때의 USB 파일 전송: 주소 대기 중, 장치 관리자의 네트워크 어댑터를 확인하라는 안내",

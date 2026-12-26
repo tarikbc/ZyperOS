@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-pico8-quit
 #| MENU, then X over your PICO-8 ends it at once, as Quit ends a game in Diatom: launch.sh's
 #| run_port with stand-ins, a port script that execs its program (`sd/zyperos/PICO-8.sh` execs

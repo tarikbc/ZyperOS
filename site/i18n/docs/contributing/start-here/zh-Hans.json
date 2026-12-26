@@ -45,6 +45,6 @@
  "<a href=\"/docs/contributing/pull-requests/\">Contributing to ZyperOS</a> says what a pull request needs: an item on the Board, the cause of the problem, and the checks you ran.": "<a href=\"/docs/contributing/pull-requests/\">为 ZyperOS 做贡献</a>说明 pull request 需要什么：Board 上的一个条目、问题的原因，以及你运行过的检查。",
  "<a href=\"/docs/system/parts/\">The parts</a> says what each folder of the repository is.": "<a href=\"/docs/system/parts/\">组成部分</a>说明仓库里每个文件夹是什么。",
  "<a href=\"/docs/reference/checks/\">The checks</a> lists every check. Run the ones that read what you changed: <code class=\"nb\">make check-strings</code> after a change to a string.": "<a href=\"/docs/reference/checks/\">检查</a>列出了所有检查。运行那些会读取你改动内容的检查：例如改了字符串后运行 <code class=\"nb\">make check-strings</code>。",
- "The whole system, with its start, its battery and its lights, runs in the Simulator on a Mac: <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/simulator.md\">docs/simulator.md</a>.": "包括启动过程、电池和指示灯在内的整个系统，可以在 Mac 上的 Simulator 中运行：<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/simulator.md\">docs/simulator.md</a>。",
+ "The whole system, with its start, its battery and its lights, runs in the Simulator on a Mac: <a href=\"/docs/contributing/simulator/\">docs/simulator.md</a>.": "包括启动过程、电池和指示灯在内的整个系统，可以在 Mac 上的 Simulator 中运行：<a href=\"/docs/contributing/simulator/\">docs/simulator.md</a>。",
  "<a href=\"/docs/contributing/ask/\">Where to ask</a> says where a question goes when you are stuck.": "<a href=\"/docs/contributing/ask/\">去哪里提问</a>说明卡住时问题该发到哪里。"
 }

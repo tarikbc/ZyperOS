@@ -320,18 +320,42 @@ version_of() {
 	v=$((((a * 1000 + b) * 1000 + c) * 10000 + r))
 }
 
-# Whether the image carries a newer ZyperOS than the card. A card with no
-# version has one older than any that says: every card written before
-# 2026-10-06, when the file began.
+# U-Boot started this system for one time: the slot that starts from now on
+# was not read (zyperos.once=1, start-refused.cmd). Builtins only.
+start_once() {
+	local cl=
+	read -r cl 2> /dev/null < "${ZYPEROS_UPDATE_CMDLINE:-/proc/cmdline}" || [ -n "$cl" ] || return 1
+	case " $cl " in *" zyperos.once=1 "*) return 0 ;; esac
+	return 1
+}
+
+# Whether the card's ZyperOS needs a newer system than this image's: its
+# MIN-SYSTEM, by the three numbers alone, as update/apply.sh. The other slot's
+# system was kept and its folder updated, and that slot is given up since.
+too_new() {
+	version_of "$CARD/ZyperOS/MIN-SYSTEM" && [ $((v / 10000)) -gt $((SEED_V / 10000)) ]
+}
+
+# Whether the image carries a newer ZyperOS than the card, or the card's does
+# not run on it (update/apply.sh puts the version before it back first, when
+# that one does). A card with no version has one older than any that says:
+# every card written before 2026-10-06, when the file began. Never in a start
+# for one time: the card's folder is the other system's, which starts again
+# next time, and one older than this image (a Roll Back) may not run this
+# image's folder.
 newer_seed() {
 	[ -n "$SEED_V" ] || return 1
-	version_of "$CARD/ZyperOS/VERSION" || return 0
-	[ "$SEED_V" -gt "$v" ]
+	if version_of "$CARD/ZyperOS/VERSION"; then
+		[ "$SEED_V" -ne "$v" ] || return 1
+		[ "$SEED_V" -gt "$v" ] || too_new || return 1
+	fi
+	! start_once
 }
 
 # System Update's switch has work to do: a staged update, a step back asked
-# for, a new version on trial, or a switch cut short. Builtins only, as
-# version_of: on most starts there is nothing, and the check is all it costs.
+# for, a new version on trial, a switch cut short, or a version that needs a
+# newer system with another beside it. Builtins only, as version_of: on most
+# starts there is nothing, and the check is all it costs.
 update_pending() {
 	local f
 	[ -e "$CARD/ZyperOS.next/.ready" ] || [ -e "$CARD/ZyperOS/.trial" ] ||
@@ -340,7 +364,7 @@ update_pending() {
 	for f in "$CARD"/.userdata/*/update/rollback; do
 		[ -e "$f" ] && return 0
 	done
-	return 1
+	[ -n "$SEED_V" ] && [ -d "$CARD/ZyperOS.prev" ] && too_new
 }
 
 # The image's ZyperOS as a staged update: copied into ZyperOS.next, marked
@@ -360,6 +384,8 @@ seed_staged() {
 		[ "${d##*/}" = ZyperOS ] && continue
 		cp -R "$d" "$CARD/" || { rm -rf "$next"; return 1; }
 	done
+	# Which system it came with, for update-apply.sh's trial
+	sed -n 's/^version //p' "${ZYPEROS_UPDATE_SYSTEM:-/etc/zyperos/system}" > "$next/.system" 2> /dev/null
 	sync
 	cp "$SEED/ZyperOS/VERSION" "$next/.ready" && sync || { rm -rf "$next"; return 1; }
 	sh /usr/lib/zyperos/update-apply.sh "$CARD"
@@ -551,6 +577,20 @@ steady_memory() {
 # At shutdown, ahead of init's TERM to everything: launch.sh first, or it
 # starts ZyperOS again the moment ZyperOS goes, then ZyperOS, MP4 and Diatom,
 # waiting up to 2 s for Diatom, which saves a running game on its TERM
+# "stop: Diatom still runs ..." into Diatom's own output, PID's, when that is
+# a file on the card. Nothing for one that has just ended
+still_there() {
+	local log t name at in=
+	log=$(readlink "/proc/$1/fd/2" 2> /dev/null)
+	case $log in "$CARD"/*) ;; *) return 0 ;; esac
+	for t in "/proc/$1"/task/*; do
+		name= at=
+		{ read -r name < "$t/comm"; read -r at < "$t/wchan"; } 2> /dev/null
+		[ -n "$name" ] && in="$in, $name in ${at:-?}"
+	done
+	echo "stop: Diatom still runs 2 s after it was asked to end: ${in#, }" 2> /dev/null >> "$log"
+}
+
 stop() {
 	local p kids said
 	if [ -f $PID ] && read p < $PID; then
@@ -562,7 +602,11 @@ stop() {
 		[ -n "$kids" ] && kill $kids 2>/dev/null
 	fi
 	killall -TERM zyperos.elf mp4d diatom 2>/dev/null
-	for i in $(seq 1 20); do pidof diatom > /dev/null || break; sleep 0.1; done
+	for i in $(seq 1 20); do p=$(pidof diatom) || break; sleep 0.1; done
+	# Still there: it keeps the card in use, so the unmount after this fails
+	# and the next start may check the card. One line in the log it writes
+	# itself, while the card is there, with where each of its threads waits
+	[ -n "$p" ] && still_there "${p%% *}"
 	# The battery's line at the power-off, with the game gone and the card
 	# still there (plastron's battlog; nothing on a board without its
 	# /etc/default/battlog): the level, the voltage and the power chip's word

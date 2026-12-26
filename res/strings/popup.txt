@@ -94,6 +94,32 @@ it = Impossibile salvare in
 vi = Không lưu được vào
 ko = 저장 실패
 
+[popup.srm_failed_head]
+note = Over a game, first line, when the game itself saved (its in-game save, not a save state in a slot) and the card did not take it (full, or a fault), or when that save was not read in whole as the game started; the game goes on and the save is tried again. Also alone, on the shelf, when the game ended and the save was never written. Under it popup.srm_failed_body. Short.
+en = The game's save failed
+zh-Hans = 游戏存档失败
+es = No se guardó la partida
+pt-BR = O save do jogo falhou
+fr = Échec de la sauvegarde
+de = Spielstand nicht gespeichert
+ja = ゲームのセーブに失敗しました
+it = Salvataggio non riuscito
+vi = Game không lưu được
+ko = 게임 저장 실패
+
+[popup.srm_failed_body]
+note = Under popup.srm_failed_head: what to do, the memory card may be full or faulty. Short: the large line, no full stop.
+en = Check the card
+zh-Hans = 请检查存储卡
+es = Revisa la tarjeta
+pt-BR = Verifique o cartão
+fr = Vérifiez la carte
+de = Prüfe die Karte
+ja = カードを確認してください
+it = Controlla la scheda
+vi = Hãy kiểm tra thẻ nhớ
+ko = 카드를 확인하세요
+
 [popup.load_failed]
 note = The pop-up when SELECT+L1 could not load the state (made by another version of the emulator), first line; under it the slot.
 en = Could not load

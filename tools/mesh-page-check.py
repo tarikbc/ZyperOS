@@ -94,7 +94,7 @@ def main():
             print('the code\'s link:')
             server = pc.Server(card, web, 'mesh')
             pc.fresh(page, f'{server.origin}/mesh#{server.pin}{KEY}')
-            check(page.until("!document.getElementById('mesh').hidden"), 'it signs in by itself')
+            check(page.until("document.readyState === 'complete' && !document.getElementById('mesh').hidden"), 'it signs in by itself')
             asked = page.js('__asked')
             check(asked[:2] == ['/api/mesh/token', '/api/auth'], f'the handheld hears of the scan before the PIN is sent: {asked}')
             check(page.js('location.href') == f'{server.origin}/mesh', 'and its PIN and key are out of the address')

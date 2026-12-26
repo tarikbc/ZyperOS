@@ -20,6 +20,8 @@ the devices.
 """
 import socket, subprocess, sys, time, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 # SDL's dummy drivers, as proto.py and conform.py run it: no window opens on
 # the desk of whoever runs `make check`, and no sound plays. The audio checks
 # read the tap, which records what the port is handed, so no device is needed.
@@ -324,8 +326,8 @@ send("STOP"); print("STOP ->", drain(2.0))
 send("DISC"); check("no disc once the game has stopped", drain(), ["DISC\tcount=0"])
 
 # --- Session persistence over the protocol ---------------------------------
-import tempfile, pathlib
-tmp = tempfile.mkdtemp(prefix="diatom-persist-")
+import pathlib
+tmp = scratch.folder("diatom-persist-")
 st, pv = f"{tmp}/game.state", f"{tmp}/game.bmp"
 
 send(f"RUN\tcore={ROOT}/build/desktop/stubcore.so\texit_state={st}\tpreview={pv}")
@@ -701,7 +703,7 @@ check_that("no step in the right channel going or coming back - it ramps",
 # Battery RAM that appears after load, as a DS game's save chip does when
 # DSperate's save list does not name the game: adopted and written, not lost.
 # Standalone, because nothing about it is the protocol's.
-late = tempfile.mkdtemp(prefix="diatom-late-")
+late = scratch.folder("diatom-late-")
 rom = f"{late}/Late Game.bin"
 open(rom, "wb").write(b"\0" * 16)
 envl = dict(ENV, STUBCORE_LATE_SRAM="30")

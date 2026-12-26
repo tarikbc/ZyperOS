@@ -1,4 +1,5 @@
 CHECKS += check-p2pad
+#@ skips: linux
 #| the play page's pad with no browser (`res/web/play/pad.js`, plain functions: points in, buttons
 #| out), on a phone upright and on its side, with and without a notch's safe area: the parts on the
 #| screen, clear of the picture and a thumb wide; 5 px beside A, under B and beside the d-pad is

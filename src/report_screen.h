@@ -24,7 +24,7 @@
  * hour from one network) says so: "Too many reports. Try again later."
  *
  * Where they cannot go (no radio, Not Now, no network joined), the same pack
- * is saved on the card, zyperos-logs.tar.gz in its top folder, and the line
+ * is saved on the card, zyperos-logs.tar.gz in ZyperOS/logs, and the line
  * says so (src/reportsend.h's reportsend_save). X then turns Wi-Fi on, or on
  * a handheld with no radio opens USB File Transfer, whose page sends the
  * pack through the computer and opens the same form (src/hare.c's

@@ -51,6 +51,41 @@ int menu_step_sel(const menu_row *rows, int n, int sel, int dir)
 	return sel;
 }
 
+int menu_sel_held(const unsigned char *ids, int n, int sel, int held)
+{
+	int k;
+
+	if (!ids || held < 0) return sel;
+	for (k = 0; k < n; k++)
+		if (ids[k] == held) return k;
+	return sel;
+}
+
+void menu_ids_keep(unsigned char *ids, int n, const unsigned char *was, int nwas,
+                   bool (*same)(const void *ctx, int i, int j), const void *ctx)
+{
+	bool used[256] = { true };
+	int i, j, next = 1;
+
+	/* The old list's ids too, gone rows and all: a new row under a gone
+	 * one's id would take the cursor that was on it */
+	for (j = 0; j < nwas; j++) used[was[j]] = true;
+	for (i = 0; i < n; i++) {
+		ids[i] = 0;
+		for (j = 0; j < nwas && !ids[i]; j++) {
+			int k;
+
+			if (!was[j] || !same(ctx, i, j)) continue;
+			for (k = 0; k < i && ids[k] != was[j]; k++) ;
+			if (k == i) ids[i] = was[j];
+		}
+		if (ids[i]) continue;
+		while (next < 255 && used[next]) next++;
+		used[next] = true;
+		ids[i] = (unsigned char)next;
+	}
+}
+
 int menu_step_round(const menu_row *rows, int n, int sel, int dir)
 {
 	int k, i;

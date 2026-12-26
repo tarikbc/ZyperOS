@@ -57,8 +57,13 @@ SERIAL2=1f6a00c3e2d4b809
 if real_sha=$(command -v sha256sum); then :; else real_sha="shasum -a 256"; fi
 
 cleanup() {
+	# Only what is still one of this check's (a stand-in by its folder, or
+	# the sleep it became): the number of one that ended long ago may be
+	# another program's by now
 	for p in $(cat "$TOP"/*/procs 2> /dev/null); do
-		kill -9 "$p" 2> /dev/null
+		case $(ps -ww -o command= -p "$p" 2> /dev/null) in
+		*"$TOP/"*|"sleep 60") kill -9 "$p" 2> /dev/null ;;
+		esac
 	done
 	rm -rf "$TOP"
 }

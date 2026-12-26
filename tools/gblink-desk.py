@@ -39,9 +39,6 @@ gbrom = gd.gbrom
 STANDIN_HOST = "127.0.0.1"
 # MENU's Game tab: its first row, and the row the walk goes down to
 FIRST_ROW, LINK_ROW = "Continue", "Link Cable"
-# ...four rows down (Continue, Save, Load, Quick Slot): tools/link-core-check.py
-# counts them
-ROW_DOWNS = 4
 # How long a wait for an event may take before it is called missing: far
 # beyond the slowest runner's answer, reached only when it never comes
 CEILING = 30

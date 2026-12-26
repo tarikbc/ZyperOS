@@ -27,6 +27,8 @@ function changeFields(tool, raw) {
   const f = [];
   if (Number.isInteger(a.id)) f.push([tk("Item"), `#${a.id}`]);
   if (Number.isInteger(a.into)) f.push([tk("Into"), `#${a.into}`]);
+  if (Number.isInteger(a.number)) f.push([tk("Pull request"), `#${a.number}`]);
+  if (a.rel) f.push([tk("How"), a.rel === "part" ? "Part of" : "Fixes"]);
   for (const [k, label, long] of [["kind", tk("Kind")], ["handheld", tk("Handheld")], ["title", tk("Title"), 1], ["body", tk("Text"), 1], ["reason", tk("Reason"), 1], ["other", tk("Reason"), 1], ["note", tk("Note"), 1], ["version", tk("Version")]])
     if (typeof a[k] === "string" && a[k] !== "") f.push([label, a[k], long]);
   if (a.add) f.push([tk("Done means line"), a.add, 1]);
@@ -37,14 +39,14 @@ function changeFields(tool, raw) {
 export function exactChange(tool, raw) {
   // Numbers as numbers; every text value quoted, so a line break inside it shows as \n
   const { f } = changeFields(tool, raw);
-  const lines = f.map(([label, v]) => label === "Item" || label === "Into" || label === "Ticks line" ? `${label}: ${v}` : `${label}: ${VISIBLE(JSON.stringify(v))}`);
+  const lines = f.map(([label, v]) => label === "Item" || label === "Into" || label === "Pull request" || label === "Ticks line" ? `${label}: ${v}` : `${label}: ${VISIBLE(JSON.stringify(v))}`);
   return `${(DEFS[tool] && DEFS[tool].title) || "Post"}\n${lines.join("\n")}`;
 }
 
 // The change card: what it does as the title, the item (or both, for a
 // merge) with its status, then every word that will run, marks made visible
 const ACT = { comment: a => tr("Comment on #{id}", { id: a.id }), merge: a => tr("Merge #{id} into #{into}", { id: a.id, into: a.into }), close: a => tr("Close #{id}", { id: a.id }), ask_reporter: a => tr("Ask the reporter of #{id}", { id: a.id }),
-  accept: a => tr("Accept #{id}", { id: a.id }), works: a => tr("Works for me on #{id}", { id: a.id }), still_broken: a => tr("Still broken on #{id}", { id: a.id }), done_item: a => tr("Add a Done means line to #{id}", { id: a.id }),
+  accept: a => tr("Accept #{id}", { id: a.id }), link_pr: a => tr("Link pull request #{n} to #{id}", { n: a.number, id: a.id }), unlink_pr: a => tr("Remove the link of pull request #{n} to #{id}", { n: a.number, id: a.id }), works: a => tr("Works for me on #{id}", { id: a.id }), still_broken: a => tr("Still broken on #{id}", { id: a.id }), done_item: a => tr("Add a Done means line to #{id}", { id: a.id }),
   post: a => {
     const bug = a.kind === "bug", site = a.for && (a.for.provider === "github" ? "GitHub" : "Discord");
     return !a.for ? (bug ? tr("Post a bug") : tr("Post an idea")) : bug ? tr("Post a bug for {name} ({site} {id})", { name: a.for.name, site, id: a.for.id }) : tr("Post an idea for {name} ({site} {id})", { name: a.for.name, site, id: a.for.id });
@@ -86,7 +88,7 @@ export async function runDraft(env, ctx, person, draftId, edited = {}, shown = n
 // what it does; its words show once, in their edit box, and words that
 // cannot be edited (a close's reason) as a quote. Two or more: Approve all.
 const EDIT = { body: tk("Text"), note: tk("Note"), add: tk("Done means line"), title: tk("Title") };
-const ROW = { merge: a => tr("Merge into #{into}", { into: a.into }), done_item: () => tr("Add a Done means line") };
+const ROW = { link_pr: ACT.link_pr, unlink_pr: ACT.unlink_pr, merge: a => tr("Merge into #{into}", { into: a.into }), done_item: () => tr("Add a Done means line") };
 const rowAct = (d, a) => !d.request_id ? (ACT[d.tool] || ACT.post)(a) : ROW[d.tool] ? ROW[d.tool](a) : tr((DEFS[d.tool] && DEFS[d.tool].title) || "Post");
 function draftRow(d, many) {
   const a = JSON.parse(d.args), { f } = changeFields(d.tool, a);

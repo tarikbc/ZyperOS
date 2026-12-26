@@ -211,7 +211,7 @@ export async function workParts(env, r, p, done = "") {
   const mine = p && who.some(w => w.id === p.id);
   const a = what => `/board/${r.id}/${what}`;
   const PRSTATE = { open: tk("open"), draft: tk("draft"), merged: tk("merged"), closed: tk("closed") };
-  const prs = (await env.DB.prepare("SELECT number, rel, state FROM prs WHERE request_id = ? ORDER BY number").bind(r.id).all()).results;
+  const prs = (await env.DB.prepare("SELECT number, rel, state, manual FROM prs WHERE request_id = ? ORDER BY number").bind(r.id).all()).results;
   const btn = (what, text, cls = "") => html`<form method="post" action="${a(what)}"><button class="btn ${cls}">${text}</button></form>`;
   let actions = "";
   if (isDev(p) && ["accepted", "progress"].includes(r.status)) {
@@ -235,7 +235,7 @@ export async function workParts(env, r, p, done = "") {
   const card = html`<div class="wk-who">${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<span>${who.length === 1 ? tr("{names} works on it", { names: html`<b>${team}</b>` }) : tr("{names} work on it", { names: html`<b>${team}</b>` })}${c.approved ? html`<span class="small"> · ${tr("last activity {when}", { when: dayTag(c.last_activity) })}</span>` : ""}</span></p>
 ${c.approved ? "" : html`<p class="wait">${r.needs_design ? tr("Asked to work on it. It needs design first, so it waits for a maintainer's OK.") : tr("Asked to work on it. It waits for a maintainer's OK.")}</p>`}`
   : html`<p class="small">${tr("Nobody works on it yet.")}${r.status === "new" ? html` ${tr("A maintainer accepts it first.")}` : ""}</p>${r.needs_design ? html`<p class="wait">${tr("Needs design: a maintainer OKs who works on it, after the design is agreed.")}</p>` : ""}`}
-${prs.length ? html`<p class="prs">${prs.map(x => html`<span class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? tr("Fixes") : tr("Part of")} <span class="chip">${PRSTATE[x.state] ? tr(PRSTATE[x.state]) : x.state}</span></span>`)}</p>` : ""}</div>
+${prs.length ? html`<p class="prs">${prs.map(x => html`<span class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? tr("Fixes") : tr("Part of")} <span class="chip">${PRSTATE[x.state] ? tr(PRSTATE[x.state]) : x.state}</span></span>`)}</p>${p && p.roles.has("maint") ? prs.filter(x => x.manual).map(x => html`<form method="post" action="${a("pr/remove")}"><input type="hidden" name="number" value="${x.number}"><button class="btn quiet">${tr("Remove the link to #{n}", { n: x.number })}</button></form>`) : ""}` : ""}</div>
 ${looking.length ? html`<p class="small wk-int">${tr("Interested: {names}", { names: names(looking.map(w => w.name)) })}</p>` : ""}
 ${done}
 ${fixes ? html`<p class="prline"><code>Fixes zyperos.com/board/${r.id}</code><button type="button" class="btn quiet" data-copy="${`Fixes zyperos.com/board/${r.id}`}">${tr("Copy")}</button></p>

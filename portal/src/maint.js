@@ -10,8 +10,8 @@ import { urgentField } from "./urgent.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted, waitingReports } from "./runs.js";
 import { html, redirect, done } from "./http.js";
-import { now, requestById, setStatus, addEvent, identitiesOf, createRequest } from "./db.js";
-import { linkPr, settle } from "./github.js";
+import { now, requestById, setStatus, addEvent, identitiesOf, createRequest, dbRefused } from "./db.js";
+import { linkPr, unlinkPr, askPull, settle } from "./github.js";
 import { inboxSeen } from "./discord.js";
 import { currentPerson } from "./auth/session.js";
 import { similar, versions, handhelds, cutTitle, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
@@ -142,6 +142,44 @@ export async function prLink(req, env, ctx, n) {
   await linkPr(env, ctx, u, id, f.get("rel") === "part" ? "part" : "fixes");
   return done("/board/inbox", "linked");
 }
+// A pull request linked on an item's own page (Manage), checked at GitHub: its
+// state, its merge and its author are GitHub's, never the form's. Not on an
+// item that is not on the board: one that is closed or merged into another
+// moves no more, and a link there would only say something wrong
+const LINKABLE = ["accepted", "progress", "ready", "released"];
+const pullNo = f => { const x = Number(String(f.get("number") || "").trim().replace(/^#/, "")); return Number.isInteger(x) && x > 0 && x < 1e9 ? x : 0; };
+const refuse = (id, status, words) => page({ title: words, status, body: html`<h1>${words}</h1><p><a href="${`/board/${id}`}">${tr("Back")}</a></p>` });
+export async function itemLink(req, env, ctx, id) {
+  if (!await maint(req, env)) return notFound();
+  const f = await req.formData(), n = pullNo(f), rel = f.get("rel") === "part" ? "part" : "fixes";
+  const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(id).first();
+  if (!r) return notFound();
+  if (!LINKABLE.includes(r.status)) return refuse(id, 409, tr("#{id} is not on the board now ({status}), so no pull request can be linked to it.", { id, status: tr(STATUS[r.status] || r.status) }));
+  const u = n ? await askPull(env, n) : { none: true };
+  if (!u) return refuse(id, 503, tr("GitHub did not answer, so nothing was linked. Try again in a minute."));
+  if (u.none) return refuse(id, 404, tr("ZyperOS has no pull request with that number."));
+  if (u.closed) return refuse(id, 409, tr("Pull request #{n} was closed without a merge, so it cannot be linked.", { n }));
+  let out;
+  try { out = await linkPr(env, ctx, u, id, rel); } catch (e) {
+    if (dbRefused(e)) throw e;
+    console.error("link", n, "to", id, e.message);
+    return refuse(id, 503, tr("Linking pull request #{n} was cut short. Link it again: that does only what is missing.", { n }));
+  }
+  if (out.own) return refuse(id, 409, tr("The text of pull request #{n} links it already, as: {how}.", { n, how: out.own === "fixes" ? tr("Fixes") : tr("Part of") }));
+  return done(`/board/${id}`, out.already ? "linked-already" : "linked");
+}
+export async function itemUnlink(req, env, ctx, id) {
+  if (!await maint(req, env)) return notFound();
+  const n = pullNo(await req.formData()), out = await unlinkPr(env, ctx, id, n);
+  if (out.none) return refuse(id, 404, tr("That pull request is not linked to #{id}.", { id }));
+  if (out.own) return refuse(id, 409, tr("The text of pull request #{n} makes this link, so it is not removed here.", { n }));
+  if (out.moved) return refuse(id, 409, tr("This link moved the item to {status}, so it stays. If the fix is not in it, press Still broken on the item.", { status: tr(STATUS[out.moved]) }));
+  return done(`/board/${id}`, "saved");
+}
+const linkField = r => (!LINKABLE.includes(r.status) ? "" : html`<form method="post" action="${`/board/${r.id}/pr`}" class="row2 linkpr"><label for="linkpr">${tr("Pull request")}</label><input id="linkpr" name="number" inputmode="numeric" pattern="#?[0-9]+" required placeholder="1234" autocomplete="off">
+<select name="rel" aria-label="${tr("How")}"><option value="fixes">${tr("Fixes")}</option><option value="part">${tr("Part of")}</option></select><button class="btn">${tr("Link")}</button></form>
+<p class="small">${tr("For maintainers only. It moves the item in public, as a merge does: its history, its step, its followers' messages and the author's bones.")}</p>`);
+
 // The item is the author's: theirs now when they signed in with that GitHub
 // account, else at their first sign-in (as the imports are)
 export async function prMake(req, env, ctx, n) {
@@ -444,6 +482,7 @@ export function manageItems(r, p, choices = []) {
 ${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="mi" title="${tr("Its reporter finds a secret toy")}">${tr("It was a crash")}</button></form>` : ""}
 <form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">${tr("Area")}</label><select id="area" name="area">${[["firmware", tk("Firmware")], ["site", tk("Site")], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${tr(t)}</option>`)}</select><button class="btn">${tr("Set")}</button></form>
 ${planField(r, choices)}
+${linkField(r)}
 ${urgentField(r)}
 <hr>${moderate}`;
 }

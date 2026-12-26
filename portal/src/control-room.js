@@ -22,6 +22,7 @@ import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
 import { forYou, forYouSources, dutyOf } from "./for-you.js";
 import { zone, dayStart, byDay } from "./zone.js";
 import { newestOf, lapsed, allHolds } from "./pull-holds.js";
+import { releaseNow, stoppedSince, releaseRows, isReleaseRow } from "./release.js";
 
 const MIN = 60000, DAY = 86400000;
 export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slots", "train", "main", "tests", "testers", "release"];
@@ -48,8 +49,8 @@ export const SPEC = {
 // (contributorHours, approveHours: the wait of a contributor, and of a run that
 // needs our approval, that turns their alarm red; labels: jobs of one session; askMin, askRedMin:
 // how long a session waits for a person; lostHours: how long one that is gone
-// is said)
-export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, rowMin: 1, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12 };
+// is said; partsMin: how long the parts of a release that is out stand still)
+export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, rowMin: 1, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12, partsMin: 60 };
 export const STAGES = ["none", "claimed", "draft", "review", "train", "merged", "ready"];
 
 // Where an item is on its way. The local train is the gate here, so an open
@@ -223,6 +224,12 @@ export function line(snap, zone = "UTC") {
   const paceDays = finalAt && relDone && rel.length > relDone ? Math.round((rel.length - relDone) / (relDone / Math.max(1, (t - finalAt) / DAY))) : null;
 
   // ---- the stations, in the order work flows
+  // out: a release that is out, while the Board still does its work in parts, or with items for a person
+  // (src/release.js). While it goes on, the station is of it, not of the next one. The parts wait while the
+  // day's reads are saved, which has an alarm of its own, and while a person stopped them (stopped: since when)
+  const out = snap.release || null, going = !!out && out.step !== "done", stopped = snap.stopped ?? null, cut = snap.cutShouts || 0, still = going && stopped == null && !(reads && reads.mode) && (t - out.went) / MIN >= ALARM.partsMin;
+  // cut: posts to #general that may not have arrived (src/discord.js), a release's thank-you among them
+  const news = { lamp: still ? "bad" : out && (out.stuck.length || out.failed) || stopped != null || cut ? "warn" : "ok", hands: (out ? out.stuck.length : 0) + cut };
   const mins = oldTrain ? (t - oldTrain) / MIN : 0;
   const S = {
     reports: { n: postsNow, lamp: "ok",
@@ -247,8 +254,8 @@ export function line(snap, zone = "UTC") {
       f: { avg: avg3(merges), trend: merges.slice(-5).map(d => d.n), red, open: prs.length, cycleH, running: gh.runs ? gh.runs.running : null } } : { n: null, lamp: "off", f: {} },
     tests: gh ? { n: cardList.length, lamp: "ok", f: { wait: mergedWait.length, version, rc: rcs.length ? Math.max(...rcs) : null } } : { n: null, lamp: "off", f: {} },
     testers: { n: asked.length, lamp: oldAsk && (t - oldAsk) / DAY >= ALARM.askDays ? "warn" : "ok", f: { oldAsk, onReporter, reports: snap.reports } },
-    release: version ? { n: version, lamp: "ok", lvl: rel.length ? relDone / rel.length : 0,
-      f: { done: relDone, total: rel.length, final: snap.final, finalAt, stages: Object.fromEntries(STAGES.map(s => [s, relN(s)])), nopr: relN("none") + relN("claimed"), paceDays } } : { n: null, lamp: "off", lvl: null, f: { final: snap.final, finalAt } },
+    release: version || going ? { n: going ? out.v : version, lamp: news.lamp, hands: news.hands, lvl: going ? (out.total ? out.done / out.total : 0) : rel.length ? relDone / rel.length : 0,
+      f: { done: relDone, total: rel.length, final: snap.final, finalAt, stages: Object.fromEntries(STAGES.map(s => [s, relN(s)])), nopr: relN("none") + relN("claimed"), paceDays, version, out, going, stopped, cut } } : { n: null, lamp: out || stopped != null || cut ? news.lamp : "off", hands: news.hands, lvl: null, f: { final: snap.final, finalAt, out, stopped, cut } },
   };
   const stations = STATION_IDS.map(id => {
     const s = S[id], spec = SPEC[id];
@@ -259,7 +266,7 @@ export function line(snap, zone = "UTC") {
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });
   const by = Object.fromEntries(stations.map(s => [s.id, s]));
 
-  // ---- the alarms: nineteen fixed tiles, each on at its own line. machine is
+  // ---- the alarms: twenty fixed tiles, each on at its own line. machine is
   // the one whose report lights it; the Board's and GitHub's have none
   const from = f => (live.find(f) || {}).id ?? null;
   const waits = m => m.state.lanes.filter(l => l.kind === "build").reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0), most1 = Math.max(0, ...live.map(waits));
@@ -298,6 +305,8 @@ export function line(snap, zone = "UTC") {
     { key: "kept", on: !!(snap.wrong || []).length, level: "warn", st: "backlog", f: { wrong: snap.wrong || [] } },
     // The Board's own rows read today, near its first step or past it (src/reads.js)
     { key: "reads", on: !!reads && reads.rows >= READS.warn * READS.careful, level: reads && reads.mode ? "bad" : "warn", st: "reports", f: { rows: reads ? reads.rows : 0 } },
+    // A release that is out stands still in the middle of its work (src/release.js)
+    { key: "parts", on: still, level: "bad", st: "release", f: going ? { v: out.v, done: out.done, total: out.total, since: out.went } : {} },
   ];
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
@@ -354,7 +363,7 @@ export function line(snap, zone = "UTC") {
   return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane, duty,
     autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
-    machines: snap.machines, gates, log, reads, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
+    machines: snap.machines, gates, log, reads, release: out, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
 }
 
 const OPEN = "('new', 'accepted', 'progress', 'ready')";
@@ -428,7 +437,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   const db = env.DB;
   const [board, sets, drafts, final, gh, machines, alarms, notes, waiting, holds] = await Promise.all([
     keptBoard(env, t, old),
-    db.prepare("SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person', 'kept_checked', ?)").bind(dayKey(t)).all(),
+    db.prepare(`SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person', 'kept_checked', 'shouts_cut', ?) OR ${releaseRows}`).bind(dayKey(t)).all(),
     // With no viewer (the timer, a machine's report): the most that wait for
     // one maintainer, so an alarm that any of them sees is on
     person ? null
@@ -452,7 +461,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items: board.items, states, linked: new Set(board.linked),
     bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone") },
     drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting, reports: board.reports, posts: board.posts, lastDay: { bugs: lastDay.filter(x => x.kind === "bug").length, ideas: lastDay.filter(x => x.kind === "idea").length, tickets: lastDay.filter(x => x.ticket).length },
-    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), reads: readsNow(env, set[dayKey(t)], t) };
+    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
 }
 
 // A short string that changes when what the page shows can have changed. An

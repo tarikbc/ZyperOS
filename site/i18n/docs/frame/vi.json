@@ -28,6 +28,8 @@
  "How a game starts": "Trò chơi khởi chạy thế nào",
  "Saves and save states": "Bản lưu và điểm lưu",
  "Ports": "Port",
+ "The design system": "Hệ thống thiết kế",
+ "Translations": "Bản dịch",
  "Where you are": "Bạn đang ở đâu",
  "How it works": "Cách hoạt động",
  "This page is": "Trang này là",
@@ -78,5 +80,16 @@
  "start": "khởi động",
  "slot": "slot",
  "pull request": "pull request",
- "card": "thẻ nhớ"
+ "card": "thẻ nhớ",
+ "Each step in detail": "Chi tiết từng bước",
+ "Adding a handheld": "Thêm một máy cầm tay",
+ "Boot, display and input": "Khởi động, màn hình và nhập liệu",
+ "The device profile": "Profile thiết bị",
+ "Games, sound and power": "Trò chơi, âm thanh và nguồn",
+ "The drawing, the controls and the words": "Hình vẽ, điều khiển và chữ",
+ "The installer and the site": "Trình cài đặt và trang web",
+ "Release and checks": "Phát hành và kiểm tra",
+ "With no handheld": "Khi không có máy cầm tay",
+ "ZyperOS Simulator": "ZyperOS Simulator",
+ "ZyperOS in QEMU": "ZyperOS trong QEMU"
 }

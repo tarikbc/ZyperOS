@@ -87,7 +87,7 @@
  "BatleXP G350": "BatleXP G350",
  "Plug the computer in with a USB-A to USB-C cable.": "Cắm máy tính bằng cáp USB-A sang USB-C.",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
- "Plug the computer in.": "Cắm máy tính vào.",
+ "Not in 1.1.2: use Wi-Fi File Transfer.": "Chưa có trong 1.1.2: hãy dùng Truyền tệp qua Wi-Fi.",
  "Computer Connected: Charge Only, File Transfer or Flash Drive": "Đã kết nối máy tính: Chỉ sạc, Truyền tệp hoặc Ổ USB",
  "On most handhelds, a computer on the cable gets a question first. A wall charger never does.": "Trên phần lớn máy cầm tay, máy tính cắm bằng cáp sẽ nhận được câu hỏi này trước. Sạc tường thì không bao giờ.",
  "USB File Transfer when the computer takes no address: Address waiting, and a hint to check Network adapters in Device Manager": "Truyền tệp qua USB khi máy tính không nhận địa chỉ: Đang chờ địa chỉ, kèm gợi ý kiểm tra Network adapters trong Device Manager",

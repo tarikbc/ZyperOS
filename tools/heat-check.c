@@ -146,24 +146,54 @@ int main(void)
 	CHECK(reads == 2, "two reads across the wrap");
 
 	printf("heat: Slow Down At's choices\n");
-	CHECK(throttle_choice(85, 0) == 85 && throttle_choice(85, 1) == 90 && throttle_choice(85, 2) == 95,
+	CHECK(throttle_choice(85, 0, 0, 0) == 85 && throttle_choice(85, 0, 0, 1) == 90 && throttle_choice(85, 0, 0, 2) == 95,
 	      "85, 90 and 95 C on a tree at 85 C");
-	CHECK(throttle_choice(85, 3) == 0 && throttle_choice(85, -1) == 0 && throttle_choice(0, 0) == 0,
+	CHECK(throttle_choice(85, 0, 0, 3) == 0 && throttle_choice(85, 0, 0, -1) == 0 && throttle_choice(0, 0, 0, 0) == 0,
 	      "nothing past them, and none with no tree trip");
-	CHECK(throttle_index(85, 85) == 0 && throttle_index(85, 95) == 2 && throttle_index(85, 87) == -1 &&
-	      throttle_index(0, 0) == -1, "each one's place, and none for another number");
-	CHECK(throttle_valid(85, 85, 90) == 90 && throttle_valid(85, 85, 95) == 95, "a saved choice is the one in force");
-	CHECK(throttle_valid(85, 85, 0) == 85, "nothing saved, a default of 85: the tree's own");
-	CHECK(throttle_valid(85, 90, 0) == 90 && throttle_valid(85, 90, 87) == 90, "a default of 90: 90 until a choice is saved");
-	CHECK(throttle_valid(85, 90, 85) == 85 && throttle_valid(85, 90, 95) == 95, "and a saved 85 or 95 over it");
-	CHECK(throttle_valid(85, 0, 0) == 85 && throttle_valid(85, 100, 0) == 85, "a default no choice has: the tree's own");
-	CHECK(throttle_valid(85, 85, 100) == 85 && throttle_valid(85, 85, 87) == 85 && throttle_valid(85, 85, -5) == 85,
+	CHECK(throttle_index(85, 0, 0, 85) == 0 && throttle_index(85, 0, 0, 95) == 2 && throttle_index(85, 0, 0, 87) == -1 &&
+	      throttle_index(0, 0, 0, 0) == -1, "each one's place, and none for another number");
+	CHECK(throttle_valid(85, 0, 0, 85, 90) == 90 && throttle_valid(85, 0, 0, 85, 95) == 95, "a saved choice is the one in force");
+	CHECK(throttle_valid(85, 0, 0, 85, 0) == 85, "nothing saved, a default of 85: the tree's own");
+	CHECK(throttle_valid(85, 0, 0, 90, 0) == 90 && throttle_valid(85, 0, 0, 90, 87) == 90, "a default of 90: 90 until a choice is saved");
+	CHECK(throttle_valid(85, 0, 0, 90, 85) == 85 && throttle_valid(85, 0, 0, 90, 95) == 95, "and a saved 85 or 95 over it");
+	CHECK(throttle_valid(85, 0, 0, 0, 0) == 85 && throttle_valid(85, 0, 0, 100, 0) == 85, "a default no choice has: the tree's own");
+	CHECK(throttle_valid(85, 0, 0, 85, 100) == 85 && throttle_valid(85, 0, 0, 85, 87) == 85 && throttle_valid(85, 0, 0, 85, -5) == 85,
 	      "a number no choice has: the tree's own");
-	CHECK(throttle_valid(0, 90, 90) == 0, "no tree trip: none, whatever is saved");
-	CHECK(throttle_step(85, 85, 1) == 90 && throttle_step(85, 90, 1) == 95 && throttle_step(85, 95, 1) == 85,
+	CHECK(throttle_valid(0, 0, 0, 90, 90) == 0, "no tree trip: none, whatever is saved");
+	CHECK(throttle_step(85, 0, 0, 85, 1) == 90 && throttle_step(85, 0, 0, 90, 1) == 95 && throttle_step(85, 0, 0, 95, 1) == 85,
 	      "Right goes round 85, 90, 95");
-	CHECK(throttle_step(85, 85, -1) == 95 && throttle_step(85, 95, -1) == 90, "Left the other way");
-	CHECK(throttle_step(85, 0, 1) == 90 && throttle_step(0, 85, 1) == 0, "from none, the step after the tree's");
+	CHECK(throttle_step(85, 0, 0, 85, -1) == 95 && throttle_step(85, 0, 0, 95, -1) == 90, "Left the other way");
+	CHECK(throttle_step(85, 0, 0, 0, 1) == 90 && throttle_step(0, 0, 0, 85, 1) == 0, "from none, the step after the tree's");
+	CHECK(throttle_count(0) == THROTTLE_CHOICES && throttle_count(2) == 2 && throttle_count(9) == THROTTLE_CHOICES,
+	      "how many: 0 is THROTTLE_CHOICES, the Brick's 2, never more");
+	CHECK(throttle_choice(63, THROTTLE_DOWN_C, 2, 0) == 58 && throttle_choice(63, THROTTLE_DOWN_C, 2, 1) == 63 &&
+	      throttle_choice(63, THROTTLE_DOWN_C, 2, 2) == 0, "the Brick's two, from the lowest: 58 and 63 C, the tree's own last");
+	CHECK(throttle_choice(80, THROTTLE_DOWN_C, 3, 0) == 70 && throttle_choice(80, THROTTLE_DOWN_C, 3, 2) == 80 &&
+	      throttle_choice(70, THROTTLE_DOWN_C, 3, 0) == 60, "  ...the Smart Pro's 70 to 80 C, the Smart Pro S's 60 to 70 C");
+	{
+		int i, over = 0, down = 0;
+
+		for (i = 0; i < THROTTLE_CHOICES; i++) {
+			if (throttle_choice(63, THROTTLE_DOWN_C, 2, i) > 63 || throttle_choice(80, THROTTLE_DOWN_C, 3, i) > 80 ||
+			    throttle_choice(70, THROTTLE_DOWN_C, 3, i) > 70)
+				over++;
+			if (i && (throttle_choice(80, THROTTLE_DOWN_C, 3, i) <= throttle_choice(80, THROTTLE_DOWN_C, 3, i - 1) ||
+			          throttle_choice(85, 0, 0, i) <= throttle_choice(85, 0, 0, i - 1)))
+				down++;
+		}
+		CHECK(over == 0, "  ...never one over the tree's own trip");
+		CHECK(down == 0, "  ...from the lowest to the highest on every handheld, so Right is higher");
+	}
+	CHECK(throttle_index(63, THROTTLE_DOWN_C, 2, 53) == -1 && throttle_index(63, THROTTLE_DOWN_C, 2, 68) == -1 &&
+	      throttle_index(63, THROTTLE_DOWN_C, 2, 63) == 1, "  ...no 53 on the Brick (nobody measured one), no step over its tree's");
+	CHECK(throttle_valid(63, THROTTLE_DOWN_C, 2, 63, 0) == 63 && throttle_valid(63, THROTTLE_DOWN_C, 2, 63, 58) == 58,
+	      "  ...the tree's own until a choice is saved, then the saved one");
+	CHECK(throttle_valid(63, THROTTLE_DOWN_C, 2, 63, 53) == 63 && throttle_valid(63, THROTTLE_DOWN_C, 2, 63, 90) == 63,
+	      "  ...a saved 53 (an older build's) or 90 (an R36S's): the tree's own");
+	CHECK(throttle_step(80, THROTTLE_DOWN_C, 3, 80, 1) == 70 && throttle_step(80, THROTTLE_DOWN_C, 3, 70, 1) == 75 &&
+	      throttle_step(80, THROTTLE_DOWN_C, 3, 80, -1) == 75, "  ...Right goes round 70, 75, 80 and Left the other way");
+	CHECK(throttle_step(63, THROTTLE_DOWN_C, 2, 0, 1) == 58 && throttle_step(63, THROTTLE_DOWN_C, 2, 58, 1) == 63,
+	      "  ...from none, the step after the tree's own: round to 58");
 
 	printf("heat: said at Slow Down At's trip\n");
 	heat_init(&h);

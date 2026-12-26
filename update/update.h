@@ -142,6 +142,7 @@ bool up_slots_init(void);              /* true on a card with slots, booted by t
 char up_slot_running(void);            /* 'a' or 'b'; 0 when not booted by slots */
 char up_slot_other(void);
 bool up_slot_trial(void);              /* this start is a trial (zyperos.trial=1) */
+bool up_slot_once(void);               /* this slot for one time (zyperos.once=1) */
 const char *up_slot_part(char slot);   /* its root partition */
 bool up_slot_size(char slot, uint64_t *out);  /* how many bytes it holds */
 const char *up_boot_open(char *err, size_t errn);  /* the boot partition, mounted */

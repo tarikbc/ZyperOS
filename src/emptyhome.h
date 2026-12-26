@@ -39,6 +39,9 @@ typedef struct {
 	bool host_demand;
 	/* Host mode (USB Accessories) is currently on for a host_demand port */
 	bool usb_host;
+	/* SSH over USB keeps the port a computer's (usbport_keep), so an adapter
+	 * in it has no power and is never seen: the switch comes first */
+	bool port_kept;
 	/* The address a computer browses to over the cable, "" when unknown */
 	char cable_addr[32];
 	/* MP4 has something to play, so the footer offers SELECT */

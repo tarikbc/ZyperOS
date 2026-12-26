@@ -10,7 +10,8 @@ away from each of them in turn, and the check must fail, name that handheld
 and that part and nothing else, and name a file the guide's Where cell does.
 Last, the lists themselves: a board no handheld has, a gap a new handheld
 gives itself, a gap that is closed, a handheld that is coming and then comes, a guide row with no look and a look with
-no row, a longer name read as a shorter one, another's model under a new name.
+no row, a longer name read as a shorter one, another's model under a new name,
+and a handheld whose page says that ZyperOS does not run right on it yet.
 """
 import contextlib
 import importlib.util
@@ -360,6 +361,18 @@ def list_cases(root, kept):
         if rc or 'testtwopro has come' not in out:
             fail(f'one that has come whole should pass, its line still there (exit {rc})', out)
         port.COMING.discard('testtwopro')
+    # A page that says ZyperOS does not run right on it yet: the lists of the
+    # handhelds it runs on leave it out, and one that names it fails
+    page = 'site/handhelds/test-two.html'
+    for lists, want in ((), None), (('place',), {'readme'}), (('readme',), {'place'}), (('place', 'readme'), set()):
+        with kept.case():
+            edit(root, page, lambda s: 'work: 1\n' + s)
+            for part in lists:
+                WITHOUT[part][0](root, 'testtwo')
+            rc, out = run(root)
+            want = {'place', 'readme'} if want is None else want
+            if rc != bool(want) or missing(out).get('testtwo', set()) != want or bool(want) != ('does not run right on it yet' in ' '.join(out.split())):
+                fail(f'one in work, out of {lists or "no list"}: wanted {want or "a pass"} (exit {rc})', out)
     # A gap an older handheld had, closed with its line out, passes
     with kept.case():
         put(root, 'docs/devices/brick.md', '# The Brick\n')
@@ -367,7 +380,7 @@ def list_cases(root, kept):
         rc, out = run(root)
     if rc:
         fail('a closed gap with its line out should pass', out)
-    return len(cases) + 5
+    return len(cases) + 9
 
 
 def main():

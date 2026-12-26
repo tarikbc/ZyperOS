@@ -5,6 +5,7 @@
  * Panfrost's line about the Mali GPU, and the kernel's lines about the
  * panel. It has no closed files. */
 #include "hwfacts.h"
+#include "bootread.h"    /* the setup record (plastron's setuplog) is on its boot partition */
 
 void plat_hw_facts(hw_facts *f)
 {

@@ -19,8 +19,8 @@
  * (.userdata/<handheld>/mesh/<service>/): with none, nothing is started and
  * nothing is written. Nothing here logs a name, an address or a token.
  *
- * The launcher's thread calls all of it; meshd_status, meshd_run and
- * mesh_carries may be asked from any. */
+ * The launcher's thread calls all of it; meshd_status, meshd_run,
+ * mesh_carries and mesh_network may be asked from any. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -36,8 +36,9 @@
 void meshd_init(const char *name, bool (*has)(const char *part));
 
 /* Every pass out of a game. Of the facts, only the ones from outside are
- * read: network, charging, hot, battery, lan_ip (meshd_lan_ip). True when
- * what the row or the page say changed. */
+ * read: network, charging, hot, battery, lan_ip (meshd_lan_ip) and
+ * starting. True when what the row or the page say changed. A sign-in, the
+ * page and the switch do not wait for the launcher's start. */
 bool meshd_tick(const mesh_facts *f, unsigned now_ms);
 /* This handheld's own address on the way out to the internet, 0 for none */
 uint32_t meshd_lan_ip(void);
@@ -68,7 +69,9 @@ void meshd_set_on(bool on);
  * itself */
 void meshd_refresh(void);
 void meshd_retry(void);
-/* Signed out here at once; the program tells the service and goes */
+/* Signed out here at once, and on the card before this returns; the program
+ * tells the service and goes. Cut in the middle, by a crash or with the power,
+ * the next start takes the rest off the card, and nobody tells the service. */
 void meshd_sign_out(void);
 
 void meshd_game_begin(void);
@@ -79,6 +82,13 @@ void meshd_quit(void);
 /* What is sent to host, an address, goes over the private network now
  * (meshrule_carries) */
 bool mesh_carries(const char *host);
+/* Which network carries it: every one of them gives out the same addresses, so
+ * an address alone can be another device after a sign-in elsewhere. A random
+ * word of 32 letters and digits, made when a sign-in is up and new for each,
+ * into the same service too; the same after a restart; and gone from the card
+ * with the sign-out. False, and empty, whenever nothing is carried. */
+#define MESH_WORD 33
+bool mesh_network(char *out, size_t n);
 /* A connection to File Transfer closes (httpd_on_close): how fast it was goes
  * into the log while the network is up (meshspeed.h) */
 void meshd_note_closed(int fd, const char *peer, unsigned open_ms);

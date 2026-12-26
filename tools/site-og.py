@@ -47,10 +47,10 @@ def device(id, shots, code, shot, x, y, w):
 
 
 def pictures(shots, code):
-    """name -> what tools/site-og.html draws"""
+    """name -> what tools/site-og.html draws, as a function: a picture that is not asked for needs no frames"""
     base = {"lang": code, "headline": said("", code, HEADLINE), "line": said("pages", code, blog.LINE)[len("ZyperOS. "):]}
     show = lambda id, shot, x, y, w: device(id, shots, code, shot, x, y, w)
-    yield "home", dict(base, edge=584, devices=[show("smartpros", "systems", 600, 14, 580),
+    yield "home", lambda: dict(base, edge=584, devices=[show("smartpros", "systems", 600, 14, 580),
                                                 show("rg35xxsp", "nowplaying-cassette", 590, 196, 310),
                                                 show("r36s", "systems", 742, 262, 290),
                                                 show("pixel2", "nowplaying-cassette", 890, 300, 300)])
@@ -58,16 +58,22 @@ def pictures(shots, code):
     for post in posts:
         if post.get("share"):
             brick, pixel2, r36s = post["share"].split()
-            yield post["slug"], dict(base, label=post["crumb"], headline=said("pages", code, post["share_headline"]), edge=584,
+            yield post["slug"], lambda: dict(base, label=post["crumb"], headline=said("pages", code, post["share_headline"]), edge=584,
                                      devices=[show("brick", brick, 600, 26, 290), show("pixel2", pixel2, 900, 26, 280),
                                               show("r36s", r36s, 752, 306, 290)])
     for page in blog.load_handhelds(posts):
-        # A handheld with no model of its own wears the R36S's poster, as on its page
-        id = page.get("device") if page.get("device") in DEVICES else "r36s"
+        # A handheld with no model of its own shows none, as on its page
+        id = page.get("device") or page.get("case")
+        # Its picture was drawn with its model, whose screen's corners come with its line in site/devices.json
+        if page.get("poster"):
+            continue
+        if not id:
+            yield page["slug"], lambda: dict(base, label=page["name"], edge=1160, devices=[])
+            continue
         pw, ph = DEVICES[id]["model"]["poster_px"]
         w = min(570, round(540 * pw / ph))
         x = 1180 - w if pw > ph else 890 - w // 2
-        yield page["slug"], dict(base, label=page["name"], edge=min(x - 20, 660),
+        yield page["slug"], lambda: dict(base, label=page["name"], edge=min(x - 20, 660),
                                  devices=[show(id, "systems", x, 315 - round(w * ph / pw / 2), w)])
 
 
@@ -86,7 +92,7 @@ def main():
                     continue
                 png, out = Path(tmp) / "og.png", ROOT / "site" / blog.og_file(name, lang["dir"])[1:]
                 png.unlink(missing_ok=True)
-                url = (ROOT / "tools/site-og.html").as_uri() + "#" + urllib.parse.quote(json.dumps(what))
+                url = (ROOT / "tools/site-og.html").as_uri() + "#" + urllib.parse.quote(json.dumps(what()))
                 subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
                                 "--force-device-scale-factor=1", "--virtual-time-budget=8000", "--user-data-dir=" + tmp + "/profile",
                                 "--window-size=1200,630", "--screenshot=" + str(png), url],

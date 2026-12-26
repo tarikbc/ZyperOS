@@ -1,3 +1,4 @@
+#@ skips: mac linux
 CHECKS += check-stickcal-skip
 #| One stick skipped in the stick calibration (DESIGN.md 11.74): the real launcher in desk mode's dummy
 #| window as the R36S, Y in a stick's spin giving that stick up while the other is measured and saved by

@@ -107,14 +107,15 @@ def run_ports(tmp, tag):
     put(bin_ / 'pidof', '#!/bin/sh\nexit 1\n')
     put(bin_ / 'dmesg', '#!/bin/sh\n:\n')
     # busybox's killall: the signal to every process whose name (comm) is
-    # one of the names
+    # one of the names, of those started here (bin_ is on their PATH): other
+    # checks run beside this one, with stand-ins of the same names
     put(bin_ / 'killall', f'''#!/bin/sh
 echo "killall $*" >> "{calls}"
 sig=TERM
 case $1 in -[A-Z0-9]*) sig=${{1#-}}; shift ;; esac
 for n in "$@"; do
 	for p in /proc/[0-9]*; do
-		[ "$(cat "$p/comm" 2> /dev/null)" = "$n" ] && kill -"$sig" "${{p#/proc/}}" 2> /dev/null
+		[ "$(cat "$p/comm" 2> /dev/null)" = "$n" ] && grep -qF "{bin_}:" "$p/environ" 2> /dev/null && kill -"$sig" "${{p#/proc/}}" 2> /dev/null
 	done
 done
 exit 0
@@ -127,7 +128,10 @@ exit 0
     put(port, f'#!/bin/bash\necho "port runs" >> "{calls}"\nsleep 0.3\n')
     request = tab.join((str(port), '', tag, 'aspect', ''))
     # The follower runs until it is TERMed, and says so; the launcher's first
-    # run asks for the port, its second looks at the follower, then powers off
+    # run asks for the port, its second looks at the follower, then powers off.
+    # launch.sh starts the follower beside it and goes on, so the first run
+    # looks once the follower has said its pid, or 5 s later: one that never
+    # starts is still a FAIL
     put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in
 --kernel-follow)
@@ -139,6 +143,7 @@ case $1 in
 --port-menu) exit 10 ;;
 esac
 n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
+i=0; while [ $n = 1 ] && [ ! -s "{d}/follower.pid" ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
 f=$(cat "{d}/follower.pid" 2> /dev/null)
 if [ -n "$f" ] && kill -0 "$f" 2> /dev/null; then echo "launcher $n: follower $f alive" >> "{calls}"
 else echo "launcher $n: follower gone" >> "{calls}"; fi

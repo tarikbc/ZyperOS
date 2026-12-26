@@ -33,7 +33,7 @@
  * as a check writes them (src/card2.h), and "space2=76.8/256" is its room as
  * "space=" is the system card's. "report=http://127.0.0.1:PORT/board" is
  * Report a Bug's logs on the card (hare_set_report) as the launcher answers
- * for them: CARD/zyperos-logs.tar.gz, its link in
+ * for them: CARD/ZyperOS/logs/zyperos-logs.tar.gz, its link in
  * CARD/.userdata/pixel2/report-logs.txt, the Board at that address; the
  * page's "sent" removes both. It prints the PIN and the port on one line, then
  * serves until stdin closes, or a line on it says to stop as the handheld's
@@ -80,6 +80,7 @@
 #include "../src/i18n.h"
 #include "../src/library.h"
 #include "../src/look.h"
+#include "../src/reportcard.h"
 #include "../src/xfer.h"
 
 #define MAX_SYS 64
@@ -321,7 +322,7 @@ static char g_report_card[1024], g_report_board[160];
 
 static void report_paths(char *pack, size_t pn, char *link, size_t ln)
 {
-	snprintf(pack, pn, "%s/zyperos-logs.tar.gz", g_report_card);
+	snprintf(pack, pn, "%s/" REPORT_CARD_DIR "/" REPORT_CARD_PACK, g_report_card);
 	snprintf(link, ln, "%s/.userdata/pixel2/report-logs.txt", g_report_card);
 }
 

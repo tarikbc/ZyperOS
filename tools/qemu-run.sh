@@ -135,9 +135,15 @@ default_image() {
 
 vm_dir() { echo "$STATE_HOME/$NAME"; }
 
+# The number in qemu.pid outlives a VM that ended with the computer or by
+# itself, and may be any other program's by now: it counts while it is this
+# VM's QEMU, or this script about to become it
 running() {
 	pid=$(cat "$(vm_dir)/qemu.pid" 2> /dev/null) || return 1
-	kill -0 "$pid" 2> /dev/null
+	case $(ps -ww -o command= -p "$pid" 2> /dev/null) in
+	*"ZyperOS ($NAME)"*|*qemu-run*) return 0 ;;
+	esac
+	return 1
 }
 
 port() { cat "$(vm_dir)/ssh.port" 2> /dev/null || die "no VM named $NAME (start it first)"; }

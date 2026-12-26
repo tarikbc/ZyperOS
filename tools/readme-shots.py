@@ -794,6 +794,9 @@ def web_dir(web):
     shutil.copytree(ROOT/'res/web',web)
     for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'design/fonts'/font,web/font)
 
+class PageError(RuntimeError):
+    """What was asked of a page threw there"""
+
 class DevTools:
     """Just enough of a WebSocket client for Chrome's DevTools protocol:
     text frames, one call at a time, events read past."""
@@ -838,6 +841,28 @@ class DevTools:
             if m.get('id')==self.n:
                 if 'error' in m: raise RuntimeError(f'{method}: {m["error"]}')
                 return m.get('result',{})
+    def js(self,expr):
+        """What expr is in the page, a promise's value once it has one"""
+        r=self.call('Runtime.evaluate',expression=expr,returnByValue=True,awaitPromise=True)
+        if 'exceptionDetails' in r: raise PageError(f'{expr[:80]}...: {r["exceptionDetails"]}')
+        return r.get('result',{}).get('value')
+    def until(self,expr,seconds=30,step=0.1):
+        """expr again until it holds, at most `seconds`, and once more at the
+        end: it returns as soon as it holds, so the ceiling is only how long
+        a loaded machine may take, never a guess at how long a step takes.
+        An expression that throws does not hold yet: a page on its way in has
+        no element of its own. One that still throws at the end is a fault,
+        and raises with the page's words. So a question only looks: the
+        page's own functions are called in a step before it, or what they
+        throw is lost here"""
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            try:
+                got=self.js(expr)
+                if got: return got
+            except PageError: pass
+            time.sleep(step)
+        return self.js(expr)
     def back(self):
         """Back, as the browser's button: asked of the browser, not of the
         page with history.back(), whose answer is lost when the page is gone

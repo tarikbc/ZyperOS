@@ -13,6 +13,7 @@
 #include <stdbool.h>
 
 #include "ds/tabs.h"
+#include "storage.h"
 
 #define SP_PARTS   8
 #define SP_VALUE   32
@@ -36,6 +37,7 @@ typedef struct {
 	bool ink;                   /* the value in **accent-ink**: a switch that is Off */
 	bool rule_after;            /* the recommendations end under it */
 	int kind, index;            /* the caller's: what A does here */
+	st_key key;                 /* and which row it is, in a list made again */
 } sp_row;
 
 /* A part of the bar, and its legend's dot */

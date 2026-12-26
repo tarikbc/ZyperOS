@@ -1758,7 +1758,7 @@ enum { TAG_SENDING = 1, TAG_RECEIVING = 2 };
  *
  * A part nobody goes on with goes HARE_KEEP_MS after its last byte; at once
  * when the page stops it (DELETE /api/upload), when another file goes to its
- * name, at Cancel now (hare_drop_paused), and the oldest when there are more
+ * name, at Cancel Now (hare_drop_paused), and the oldest when there are more
  * than KEPT_MAX. A file in place keeps its key as long, so a page that lost
  * the answer to its last PUT in the drop hears it is done rather than sending
  * it again. */

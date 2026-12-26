@@ -145,6 +145,12 @@ const device_profile device_profile_smartpros = {
 	.n_gpio = (int)(sizeof SMARTPROS_GPIO / sizeof SMARTPROS_GPIO[0]),
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = smartpros_zones,
+	/* The A523's slow-down trip: 70 C, passive, in each of the three zones,
+	 * their trip 0 since the tree drops TrimUI's 60 C one, which has no
+	 * map (critical 105 C). Slow Down At's three are 60, 65 and 70 C,
+	 * never over it (step_c THROTTLE_DOWN_C), the tree's own until the
+	 * player picks (src/throttle.h); "Getting hot" stays at 85 C (warn_c) */
+	.throttle = { .trip = 0, .tree_c = 70, .def_c = 70, .step_c = -5, .choices = 3, .warn_c = 85 },
 	/* 3.40 V, the Smart Pro's: the same AXP2202 and a 4.2 V cell
 	 * (TrimUI's tree: pmu_init_chgvol 4200), and TrimUI's U-Boot names a
 	 * safe voltage of 3.4 V (charger0's pmu_safe_vol). Not measured */

@@ -77,7 +77,8 @@ typedef struct {
 	bool fixture;                 /* a shot's stand-in card */
 	int fix_count[ST_MAX_SYS];    /* ...and its systems' games */
 	int page;                     /* -1 the card, else a system: its place in c.sys */
-	int main_sel;                 /* the card's cursor while a system's page is up */
+	int main_sel;                 /* the card's cursor while a system's page is up, */
+	st_key main_key;              /* and its row, as the sizes under it change */
 	sp_row *rows;
 	int nrows, cap;
 	sp_page pg;
@@ -843,16 +844,31 @@ static void store_rest(store_view *v, unsigned long long whole, unsigned long lo
 
 /* The page's rows from the numbers as they are, in the list's order (X's),
  * the cursor kept on the row it was on */
+/* Which row it is, by what names it on the card (st_key) */
+static st_key store_key(store_view *v, const sp_row *r)
+{
+	switch (r->kind) {
+	case SR_SYSTEM: return st_key_of(r->kind, v->c.sys[r->index].folder);
+	case SR_MEDIA:  return st_key_of(r->kind, v->med[r->index].rel);
+	case SR_ORPHAN: return st_key_of(r->kind, v->orph[r->index].folder);
+	case SR_GAME: {
+		int sh = store_shelf(v->a, v->c.sys[v->page].folder);
+
+		return st_key_of(r->kind, sys_games(&v->a->view[sh])->items[r->index].file);
+	}
+	default: return st_key_of(r->kind, NULL);   /* one of each */
+	}
+}
+
 static void store_rows(store_view *v)
 {
 	const st_card *c = &v->c;
-	int was_kind = -1, was_index = -1, i, n = 0;
+	bool was = v->nrows > 0 && v->pg.sel >= 0 && v->pg.sel < v->nrows;
+	st_key was_key = { 0, 0 };
+	int i, n = 0;
 	st_item *it;
 
-	if (v->nrows > 0 && v->pg.sel >= 0 && v->pg.sel < v->nrows) {
-		was_kind = v->rows[v->pg.sel].kind;
-		was_index = v->rows[v->pg.sel].index;
-	}
+	if (was) was_key = v->rows[v->pg.sel].key;
 	v->nrows = 0;
 	v->cap_for = -1;
 	v->sort = store_sort_mode(v);
@@ -1094,11 +1110,10 @@ static void store_rows(store_view *v)
 		if (all_sized) store_rest(v, whole, owned);
 	}
 	/* Back on the row it was on, or the nearest */
+	for (i = 0; i < v->nrows; i++) v->rows[i].key = store_key(v, &v->rows[i]);
 	if (v->pg.sel >= v->nrows) v->pg.sel = v->nrows ? v->nrows - 1 : 0;
-	if (was_kind >= 0)
-		for (i = 0; i < v->nrows; i++)
-			if (v->rows[i].kind == was_kind && v->rows[i].index == was_index) { v->pg.sel = i; break; }
 	if (v->pg.sel < 0) v->pg.sel = 0;
+	if (was && v->nrows > 0) v->pg.sel = st_key_at(&v->rows[0].key, sizeof v->rows[0], v->nrows, was_key, v->pg.sel);
 }
 
 static void store_part(sp_page *p, unsigned long long bytes, SDL_Color c, const char *name,
@@ -1578,6 +1593,7 @@ static void store_act(store_view *v)
 	case SR_SYSTEM:
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
+		v->main_key = r->key;
 		v->page = r->index;
 		v->pg.sel = 0;
 		memset(&v->m, 0, sizeof v->m);
@@ -1662,6 +1678,7 @@ static void store_act(store_view *v)
 		 * songs can be looked through in Storage too) */
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
+		v->main_key = r->key;
 		v->media = r->kind == SR_MUSIC ? STM_MUSIC : r->kind == SR_VIDEOS ? STM_VIDEOS : STM_BOOKS;
 		v->pg.sel = 0;
 		memset(&v->m, 0, sizeof v->m);
@@ -2007,7 +2024,9 @@ void storage_screen(app *a)
 			memset(&v->m, 0, sizeof v->m);
 			v->nrows = 0;
 			store_rows(v);
-			v->pg.sel = v->main_sel < v->nrows ? v->main_sel : 0;
+			/* The walk may have ended meanwhile, and the list is by size */
+			v->pg.sel = v->nrows ? st_key_at(&v->rows[0].key, sizeof v->rows[0], v->nrows,
+			                                 v->main_key, v->main_sel) : 0;
 		} else if (v->nrows > 0) {
 			/* A row a step, as every list: held, sooner the longer
 			 * it is held (in_repeat, DESIGN.md 11.3) */

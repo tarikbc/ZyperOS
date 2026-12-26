@@ -282,7 +282,7 @@ int  hare_inflight(void);
 #define HARE_KEEP_MS  (30u * 60u * 1000u)
 #define HARE_PAUSE_MS (10u * 60u * 1000u)
 int  hare_paused(void);            /* paused uploads younger than HARE_PAUSE_MS */
-/* Every paused upload's part, gone: File Transfer's Cancel now */
+/* Every paused upload's part, gone: File Transfer's Cancel Now */
 void hare_drop_paused(void);
 /* The clock the kept parts age by, for the checks; NULL is the real one */
 void hare_set_clock(unsigned (*now)(void));

@@ -61,6 +61,8 @@ libSDL2_gfx-1.0.so.0 sdl2_gfx    BR2_PACKAGE_SDL2_GFX    13 ports, FreeCiv among
 libpixman-1.so.0    pixman       BR2_PACKAGE_PIXMAN      RPG Maker ports' mkxp-z, Pokemon Reborn's and Hylics' among them (1.1.2: "./mkxp-z.aarch64: error while loading shared libraries: libpixman-1.so.0")
 libcairo.so.2       cairo        BR2_PACKAGE_CAIRO       the libtheora 19 ports carry from Debian and Ubuntu, To the Moon's and Bos Wars' among them
 libxml2.so.2        libxml2-compat BR2_PACKAGE_LIBXML2_COMPAT Armagetron Advanced (1.1.2: "./armagetronad.aarch64: error while loading shared libraries: libxml2.so.2"), X-Moto and mReader
+libfluidsynth.so.3  fluidsynth   BR2_PACKAGE_FLUIDSYNTH  Doom Engines' Crispy Doom, the engine that port starts with (1.1.2 has no libfluidsynth.so.3, and the port carries only .so.1 and .so.2)
+libgomp.so.1        libgomp      BR2_PACKAGE_LIBGOMP     Doom Engines' GZDoom and Icy Tower, built with GCC's OpenMP
 libmodplug.so.1     libmodplug   BR2_PACKAGE_LIBMODPLUG  Dodgin Diamonds 2D (1.1.0: "./dd2: error while loading shared libraries: libmodplug.so.1")
 libzstd.so.1        zstd         BR2_PACKAGE_ZSTD        the libtiff.so.5 ports carry from Ubuntu, so Yatka through its libSDL_image (1.1.1: "./yatka: error while loading shared libraries: libzstd.so.1")
 libpulse-simple.so.0 libpulse    BR2_PACKAGE_LIBPULSE    the FluidSynth and MikMod ports carry from Debian and Ubuntu, so Yatka through its libSDL_mixer

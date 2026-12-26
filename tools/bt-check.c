@@ -238,6 +238,51 @@ static void rows_are_shaped_like_the_others(void)
 	   "and the footer says how to fix it");
 }
 
+/* The list is read again every two seconds while a search adds to it, and it
+ * can be longer than its window: the cursor stays on its device, and the row
+ * marked is the device A and X act on */
+static void the_cursor_stays_on_its_device(void)
+{
+	bt_ui u = { 0 };
+	bt_device a[BT_MAX] = { 0 }, b[BT_MAX] = { 0 };
+	menu_row r[16];
+	bool same = true;
+	int sel, at, i;
+
+	printf("a list read again under the cursor:\n");
+	for (i = 0; i < 12; i++) {
+		snprintf(a[i].mac, BT_MAC_MAX, "02:00:00:00:00:%02X", i);
+		snprintf(a[i].name, BT_NAME_MAX, "Pad %d", i);
+	}
+	u.state = BT_READY;
+	ck(bt_menu_list(&u, a, 2, 0) == 0 && u.n == 2, "the toggle stays the toggle");
+	b[0] = a[5];
+	b[1] = a[0];
+	b[2] = a[1];
+	sel = bt_menu_list(&u, b, 3, 2);
+	ck(sel == 3 && !strcmp(u.dev[sel - 1].name, "Pad 1"), "a device found above it: the cursor goes with its own");
+	sel = bt_menu_list(&u, a, 2, sel);
+	ck(sel == 2 && !strcmp(u.dev[sel - 1].name, "Pad 1"), "and back as that one goes");
+	b[0] = a[0];
+	b[1] = a[7];
+	ck(bt_menu_list(&u, b, 2, 2) == 2, "its own gone: the cursor keeps its place");
+	bt_menu_list(&u, a, 1, 2);
+	ck(bt_menu_place(&u, 2, 7) == 1 && u.cursor == 0, "and the last one's where the list is shorter");
+
+	bt_menu_list(&u, a, 12, 0);
+	for (sel = 0; sel <= 12; sel++) {
+		at = bt_menu_place(&u, sel, 7);
+		bt_menu_build(&u, r, 16, 7);
+		if (u.cursor != sel - 1 || at > 7 || strcmp(r[at].label, sel ? a[sel - 1].name : "Bluetooth")) same = false;
+	}
+	for (sel = 12; sel >= 0; sel--) {
+		at = bt_menu_place(&u, sel, 7);
+		bt_menu_build(&u, r, 16, 7);
+		if (u.cursor != sel - 1 || at > 7 || strcmp(r[at].label, sel ? a[sel - 1].name : "Bluetooth")) same = false;
+	}
+	ck(same, "twelve devices, down and up: the row marked is the one acted on");
+}
+
 /* Every footer the screen can show that names a button is a key legend in
  * DESIGN.md 11.4's one form, as the Wi-Fi screen's and MENU > Controls' are:
  * three spaces between the pairs, a word with a capital first, and a button by the name
@@ -389,6 +434,7 @@ int main(void)
 	connections();
 	labels();
 	rows_are_shaped_like_the_others();
+	the_cursor_stays_on_its_device();
 	footers_are_legends();
 	sweep();
 	hold();

@@ -2,7 +2,7 @@
 // handheld, logs last, problems that become bugs, the grid and the quests.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, call, signedIn, person } from "./helpers.js";
+import { wipe, call, signedIn, person, releaseTicks } from "./helpers.js";
 import { parseTests, createRun } from "../src/runs.js";
 
 const NOTES = `## What's new
@@ -195,6 +195,8 @@ describe("for maintainers", () => {
     const worker = (await import("../src/index.js")).default;
     await worker.fetch(new Request("https://zyperos.com/board/hooks/github", { method: "POST", body, headers: { "X-GitHub-Event": "release", "X-GitHub-Delivery": "r1", "X-Hub-Signature-256": sig } }),
       { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t" }, ctx);
+    await releaseTicks({ ...env, GITHUB_TOKEN: "t" });
     expect((await one("SELECT COUNT(*) AS n FROM tests WHERE version = '1.1.4-rc.1'")).n).toBe(4);
+    expect(await one("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'release_notes:%'")).toEqual({ n: 0 });
   });
 });

@@ -29,7 +29,13 @@
  * second; nothing more is written unless it is asked.
  *
  * Written whole to a temporary name and renamed, so a reader never sees half
- * of one. */
+ * of one.
+ *
+ * Beside it, <file>.turns for as long: two 32-bit words, Diatom's pid and how
+ * many times its loop has come round in this game, the second in shared
+ * memory and one higher each turn. The launcher looks at it once a second
+ * (ZyperOS's src/gamestall.h): a loop that stands is where a stuck game
+ * shows. It costs an addition a turn, no call. */
 #ifndef DIATOM_NOW_H
 #define DIATOM_NOW_H
 
@@ -38,8 +44,8 @@
 /* The game is running: the file written, its counters 0 */
 void diatom_now_begin(const char *core, const char *rom, double fps);
 
-/* Once a turn, with the session's counters: written again when asked, at
- * most every 250 ms */
+/* Once a turn, with the session's counters: the turn counted, and the file
+ * written again when asked, at most every 250 ms */
 void diatom_now_turn(uint64_t now_us, long frames, uint64_t run_us,
                      double speed, uint64_t dropped);
 

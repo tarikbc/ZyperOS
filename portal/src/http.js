@@ -60,3 +60,10 @@ export function cookies(req) {
 export function setCookie(name, value, { maxAge, path = "/board" } = {}) {
   return `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; Secure; SameSite=Lax` + (maxAge != null ? `; Max-Age=${maxAge}` : "");
 }
+
+// A request to another service, counted when its caller counts them (env.asked):
+// Cloudflare's free plan has 50 for each call, and a release's part stops before (src/release.js)
+export function outside(env, url, init) {
+  if (env.asked) env.asked.n++;
+  return fetch(url, init);
+}

@@ -66,6 +66,7 @@ endef
 # Only for the Pixel 2's kernel: QEMU's builds none
 ifneq ($(findstring pixel2,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += PX2_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts
 endif
 
 # The R36S's device trees (board/r36s/dts: ROCKNIX's and ZyperOS's over it),
@@ -86,6 +87,7 @@ define R36S_LINUX_ADD_DTS
 endef
 ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += R36S_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts
 endif
 
 # The RG35XX SP's device trees (board/rg35xxsp/dts: ZyperOS's over ROCKNIX's
@@ -124,6 +126,8 @@ endef
 ifneq ($(findstring rg35xxsp,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 $(LINUX_DIR)/.stamp_configured: | linux-firmware wireless-regdb
 LINUX_PRE_BUILD_HOOKS += RG35XXSP_LINUX_ADD_FILES
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts \
+	$(BR2_EXTERNAL_PX2_PATH)/../scripts/fetch-rg35xxsp-panels.sh
 endif
 # The BatleXP G350's device trees (board/g350/dts: ROCKNIX's and ZyperOS's
 # over it), on the Pixel 2's rk3326.dtsi and the R36S's copy of ROCKNIX's
@@ -142,7 +146,17 @@ define G350_LINUX_ADD_DTS
 endef
 ifneq ($(findstring batlexp-g350,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += G350_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi \
+	$(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/g350/dts
 endif
+# What a kernel is built from that Buildroot's own settings do not name, for
+# scripts/build.sh, which builds it again when one changed: the files its
+# hooks above copy in (LINUX_PLASTRON_INPUTS, beside each hook), the list of
+# symbols the RK3326 config keeps for modules, and the hooks' own lines
+ifneq ($(findstring board/px2/linux.config,$(BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE)),)
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/linux-ksyms.txt
+endif
+LINUX_PLASTRON_HOOKS = $(foreach h,$(LINUX_PRE_BUILD_HOOKS),$(value $(h)))
 
 # The Brick's SDL2 draws through Imagination's EGL on the framebuffer, with
 # the video driver board/brick/patches/sdl2 adds (it is off unless asked for)
@@ -200,6 +214,15 @@ SQLITE_CONF_ENV = \
 SQLITE_CONF_OPTS += --enable-readline \
 	--with-readline-cflags=-I$(STAGING_DIR)/usr/include \
 	--with-readline-ldflags="-lreadline -lncurses"
+endif
+
+# SDL2_mixer as it was before FluidSynth came for the ports that load it
+# themselves (board/zyperos/ports.config): with FluidSynth in the image
+# Buildroot builds SDL2_mixer with it, and then each port that plays a sound
+# with SDL2_mixer, 139 of them, may load it and its GLib as well, where some
+# carry an older GLib. MIDI in SDL2_mixer stays Timidity's.
+ifeq ($(BR2_PACKAGE_FLUIDSYNTH),y)
+SDL2_MIXER_CONF_OPTS += --disable-music-midi-fluidsynth
 endif
 
 # Desktop OpenGL in SDL2, on the display through EGL, for PortMaster's ports:

@@ -10,6 +10,7 @@
 #include "device/profile.h"
 #include "inmodel.h"
 
+#include <sched.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -164,26 +165,86 @@ bool plat_night_here(void)           { return active->screen_colors; }
 /* The image's "has" line (/etc/zyperos/system, written by plastron at the
  * image's build: "has usbdrive hostapd"): 1 when it names `part`, 0 when it
  * does not, -1 where the file has no such line (an image from before it).
- * ZYPEROS_SYSTEM_FILE stands for the file in the checks. */
+ * ZYPEROS_SYSTEM_FILE stands for the file in the checks.
+ *
+ * Read once and kept. The file is the image's own, on a root that is read
+ * only, and the name in the environment is set before the launcher starts:
+ * neither changes while a launcher runs, and the home asks in every pass of
+ * its loop. So the line is kept with the file's name; another name reads
+ * again, and plat_system_forget() is for whoever does change the file under
+ * a running process (the checks). Asked from the scan's thread too, hence the
+ * lock, and no strtok. The lock is a flag and a yield, not a mutex: every
+ * tool and check that links this file then links as before, and it is held
+ * for a read of the file once and for a few compares after. */
+static char g_sys_busy;
+static void sys_lock(void)   { while (__atomic_test_and_set(&g_sys_busy, __ATOMIC_ACQUIRE)) sched_yield(); }
+static void sys_unlock(void) { __atomic_clear(&g_sys_busy, __ATOMIC_RELEASE); }
+static char g_sys_path[512];     /* the file the kept answer is of */
+static char g_sys_has[256];      /* its has line's words, a space between */
+static int  g_sys_state;         /* 0 not read, 1 a has line kept, -1 no file or no such line */
+static unsigned g_sys_reads;     /* how many times the file was opened */
+
+static void system_read(const char *path)
+{
+	char line[256];
+	FILE *f = fopen(path, "r");
+
+	g_sys_reads++;
+	g_sys_state = -1;
+	g_sys_has[0] = 0;
+	/* A name too long to keep is read at every ask */
+	if (snprintf(g_sys_path, sizeof g_sys_path, "%s", path) >= (int)sizeof g_sys_path) g_sys_path[0] = 0;
+	if (!f) return;
+	while (g_sys_state < 0 && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (strncmp(line, "has", 3) || (line[3] && line[3] != ' ')) continue;
+		g_sys_state = 1;
+		snprintf(g_sys_has, sizeof g_sys_has, "%s", line + 3);
+	}
+	fclose(f);
+}
+
 static int system_has_line(const char *part)
 {
 	const char *path = getenv("ZYPEROS_SYSTEM_FILE");
-	char line[256];
+	size_t n = strlen(part);
 	int said = -1;
-	FILE *f = fopen(path ? path : "/etc/zyperos/system", "r");
 
-	if (!f) return -1;
-	while (said < 0 && fgets(line, sizeof line, f)) {
-		char *w;
+	if (!path) path = "/etc/zyperos/system";
+	sys_lock();
+	if (!g_sys_state || !g_sys_path[0] || strcmp(path, g_sys_path)) system_read(path);
+	if (g_sys_state > 0) {
+		const char *w = g_sys_has;
 
-		line[strcspn(line, "\r\n")] = 0;
-		if (strncmp(line, "has", 3) || (line[3] && line[3] != ' ')) continue;
 		said = 0;
-		for (w = strtok(line + 3, " "); w; w = strtok(NULL, " "))
-			if (!strcmp(w, part)) said = 1;
+		while (*w && !said) {
+			size_t len;
+
+			while (*w == ' ') w++;
+			len = strcspn(w, " ");
+			if (len == n && !strncmp(w, part, n)) said = 1;
+			w += len;
+		}
 	}
-	fclose(f);
+	sys_unlock();
 	return said;
+}
+
+void plat_system_forget(void)
+{
+	sys_lock();
+	g_sys_state = 0;
+	sys_unlock();
+}
+
+unsigned plat_system_reads(void)
+{
+	unsigned n;
+
+	sys_lock();
+	n = g_sys_reads;
+	sys_unlock();
+	return n;
 }
 
 bool plat_system_has(const char *part)

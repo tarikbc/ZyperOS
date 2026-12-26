@@ -50,11 +50,12 @@ The core is GBLINK_CORE, or build-native/gblink/gambatte_libretro.{dylib,so},
 or the one tools/gblink-core.sh built into this user's cache. Diatom is diatom/build/gblink/diatom (make
 check-gblink builds it there).
 """
-import argparse, os, random, select, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
+import argparse, os, random, select, shutil, signal, socket, struct, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import importlib.util
+import scratch
 _spec = importlib.util.spec_from_file_location("gblink_rom", os.path.join(ROOT, "tools", "gblink-rom.py"))
 gbrom = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gbrom)
@@ -82,7 +83,7 @@ def free_port(but=None):
             continue
         finally:
             s.close()
-    raise SystemExit("gblink: no game port free in 56400 to 56420")
+    sys.exit("gblink: no game port free in 56400 to 56420")
 
 
 def opt_lines(role, addr, port=GAME_PORT, pause=True, numbers=True):
@@ -341,7 +342,7 @@ def check(args):
     if not os.path.exists(binary):
         print(f"check-gblink: skipped, no {binary} (make -C diatom BUILD=build/gblink)")
         return 0
-    tmp = tempfile.mkdtemp(prefix="gblink-")
+    tmp = scratch.folder("gblink-")
     rom = os.path.join(tmp, "linktest.gb")
     with open(rom, "wb") as f: f.write(gbrom.rom())
     print(f"gblink: two Diatoms, {os.path.basename(core)}, the test ROM, over 127.0.0.1")
@@ -528,7 +529,7 @@ def join(args):
     s.bind((me, BEAT_PORT))
     print(f"gblink: this computer is {me}, saying hello to {host}:{BEAT_PORT} as {name}")
     rom = args.rom
-    tmp = tempfile.mkdtemp(prefix="gblink-join-")
+    tmp = scratch.folder("gblink-join-")
     if not rom:
         rom = os.path.join(tmp, "linktest.gb")
         with open(rom, "wb") as f: f.write(gbrom.rom())

@@ -26,6 +26,11 @@ whose board is in and whose parts follow in a pull request of their own: what
 it lacks is said, and fails nothing, until config/handhelds has it. From then
 on it is asked for every part, as any other.
 
+A page in site/handhelds with a "work:" line says that ZyperOS does not run
+right on that handheld yet. Its place and its README name are then looked for
+the other way round: a list of the handhelds ZyperOS runs on that names it
+fails, until the page's line is out. Every other part is asked for as ever.
+
 config/port-gaps lists what the handhelds from before this check still lack.
 A part found that is listed there fails until its line is out, and a line that
 is not one of BEFORE fails, so the list only gets shorter.
@@ -85,6 +90,7 @@ class Handheld:
         self.coming = False # its parts follow in a pull request of their own
         self.short = name
         self.page = None    # its page's name in site/handhelds/
+        self.work = False   # its page says that ZyperOS does not run right on it yet
         self.row = None     # its row in site/devices.json
         self.boards = []    # its rows in the installer's Board list
 
@@ -237,6 +243,7 @@ class Tree:
             h = self.all.get(keys['device']) if 'device' in keys else by_name.get(keys.get('name'))
             if h:
                 h.page = path.stem
+                h.work = bool(keys.get('work'))
         names = {n: h.id for h in self.all.values() for n in (h.short, h.name)}
         # The longest first, so "R36S Plus" is not the R36S, nor "R36H Pro Max" the R36H
         self.names = names
@@ -305,8 +312,17 @@ def part_row(t, h):
     return [] if any((t.root / shots).glob('*.png')) else [f'its screenshots in {shots}/']
 
 
+def not_yet(h, where):
+    """What to do about a list that says ZyperOS runs on a handheld whose own page says it does not run right"""
+    return [f'"{h.short}" is {where}, and its page (site/handhelds/{h.page}.html, "work:") says that ZyperOS does not '
+            'run right on it yet: take it out there, or take "work:" out of the page once it does']
+
+
 def part_place(t, h):
-    if h.row or any(h.id in t.named(r.get('home', {}).get('line', '')) for r in t.rows):
+    there = h.row or any(h.id in t.named(r.get('home', {}).get('line', '')) for r in t.rows)
+    if h.work:
+        return not_yet(h, 'on the list of site/devices.json') if there else []
+    if there:
         return []
     return [f'a row in site/devices.json, or "{h.short}" in the "home" line of the handheld it sits with']
 
@@ -317,7 +333,10 @@ def says(t, h, text, where):
 
 def part_readme(t, h):
     cells = '\n'.join(line for line in section(t.read('README.md'), 'The handhelds').splitlines() if '<td' in line)
-    return says(t, h, cells, 'in README.md\'s table under "The handhelds"')
+    lacks = says(t, h, cells, 'in README.md\'s table under "The handhelds"')
+    if h.work:
+        return [] if lacks else not_yet(h, 'in README.md\'s table under "The handhelds"')
+    return lacks
 
 
 def part_guide(t, h):

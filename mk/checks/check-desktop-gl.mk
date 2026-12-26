@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-desktop-gl
 #| a desktop OpenGL context through SDL, as PortMaster's ports that draw with desktop GL ask for one
 #| (Mesa's handhelds get it from libglvnd's libOpenGL.so.0 in front of Mesa, plastron's

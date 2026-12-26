@@ -108,6 +108,9 @@ def card():
                         'ZYPEROS_USERDATA': str(OUT / 'userdata'), 'ZYPEROS_SHARED': str(OUT / 'shared'),
                         'ZYPEROS_WEB': str(OUT), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
                         'ZYPEROS_DIATOM_SOCKET': str(OUT / 'none.sock'),
+                        # Its own: each start here ends the Diatom that file
+                        # names, and /tmp/diatom.pid may name another check's
+                        'ZYPEROS_DIATOM_PIDFILE': str(OUT / 'diatom.pid'),
                         'ZYPEROS_FLAG_DIR': str(OUT / 'flags')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     return env

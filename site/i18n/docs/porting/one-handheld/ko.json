@@ -1,6 +1,6 @@
 {
  "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the...": "완성된 이식이 저장소에서 어떤 모습인지: 커널부터 설치 프로그램의 행까지 R36S의 파일, 각 파일에 담긴 것과...",
- "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the step that writes it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#the-pieces-and-where-each-one-lives\">The pieces, and where each one lives</a> is the same list for any handheld.": "완성된 이식이 저장소에서 어떤 모습인지 보여 드려요: 커널부터 설치 프로그램의 행까지 R36S의 파일, 각 파일에 담긴 것과 그것을 작성하는 단계예요. 어느 게임기에나 해당하는 같은 목록은 <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#the-pieces-and-where-each-one-lives\">구성 요소와 각각의 위치</a>에 있어요.",
+ "What a finished port looks like in the repository: the R36S's own files, from its kernel to its row in the installer, with what each one holds and the step that writes it. <a href=\"/docs/porting/adding-a-handheld/#the-pieces-and-where-each-one-lives\">The pieces, and where each one lives</a> is the same list for any handheld.": "완성된 이식이 저장소에서 어떤 모습인지 보여 드려요: 커널부터 설치 프로그램의 행까지 R36S의 파일, 각 파일에 담긴 것과 그것을 작성하는 단계예요. 어느 게임기에나 해당하는 같은 목록은 <a href=\"/docs/porting/adding-a-handheld/#the-pieces-and-where-each-one-lives\">구성 요소와 각각의 위치</a>에 있어요.",
  "The least a handheld has": "게임기에 최소한 필요한 것",
  "The launcher&#x27;s side": "런처 쪽",
  "Games": "게임",

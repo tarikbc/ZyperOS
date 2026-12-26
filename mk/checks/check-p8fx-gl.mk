@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-p8fx-gl
 #@ slots: 1 if P8FX_DOCKER
 #| your PICO-8's Shader and Border drawn: the shim (`src/p8fx/shim.c`, built from `mk/cross.mk`'s

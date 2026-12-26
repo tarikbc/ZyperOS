@@ -2,7 +2,7 @@
 // Board, shout-outs for big moments in #general, the release's thank-you,
 // and the welcome post. Nothing here may stop the Board: every call is
 // best-effort, and with no DISCORD_GUILD_ID (the try-out) it does nothing.
-import { html, done } from "./http.js";
+import { html, done, outside } from "./http.js";
 import { now } from "./db.js";
 import { reviewStates, ownCheck } from "./zyperbot-queue.js";
 import { currentPerson } from "./auth/session.js";
@@ -20,7 +20,7 @@ const TREAT = ["Treat Giver", 0xe8638b];
 async function ask(env, method, path, body) {
   try {
     // A slow Discord must not hold the Board: give up after a few seconds
-    return await fetch("https://discord.com/api/v10" + path, { method, headers: { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" },
+    return await outside(env, "https://discord.com/api/v10" + path, { method, headers: { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(Number(env.DISCORD_TIMEOUT_MS) || 5000) });
   } catch { return null; }
 }
@@ -66,8 +66,9 @@ export async function makeTreat(env) {
   return id || null;
 }
 
-// The person's rank role, and only it; none at all when blocked or deleted
-export async function syncRole(env, ctx, personId) {
+// The person's rank role, and only it; none at all when blocked or deleted.
+// rank: the one they are about to have (checkRank in src/bones.js), else the one kept
+export async function syncRole(env, ctx, personId, rank = null) {
   if (!ready(env)) return;
   const db = env.DB, g = env.DISCORD_GUILD_ID;
   const map = (await getSetting(db, "discord_roles")) || {}, treat = await treatRole(env);
@@ -77,7 +78,7 @@ export async function syncRole(env, ctx, personId) {
   const member = await api(env, "GET", `/guilds/${g}/members/${did}`);
   if (!member || !p) return;
   const gone = p.blocked || p.deleted_at;
-  const want = !gone && map[p.rank_role] ? map[p.rank_role] : null;
+  const want = !gone && map[rank || p.rank_role] ? map[rank || p.rank_role] : null;
   const ours = ROLES.map(([n]) => map[n]).filter(Boolean).concat(gone ? [map.season, treat].filter(Boolean) : []);
   for (const id of ours) if (id !== want && member.roles.includes(id)) await api(env, "DELETE", `/guilds/${g}/members/${did}/roles/${id}`);
   if (want && !member.roles.includes(want)) await api(env, "PUT", `/guilds/${g}/members/${did}/roles/${want}`);
@@ -105,23 +106,45 @@ export async function queueShout(env, ctx, personId, kind, ref, text) {
 }
 
 // Send what waits: one a day for one person; never for someone who said no
-// or is blocked (those are dropped: sent_at -1)
-export async function deliverShouts(env) {
+// or is blocked (those are dropped: sent_at -1). A release's thank-you is
+// nobody's own, and goes before those that may wait for days.
+// shouts.sent_at: NULL waits, a time is when it went, -1 is dropped, and below
+// that it is on its way since then (0: since an unknown time). Discord does not
+// say later if a message arrived, so one that is still on its way after CUT_MS
+// was cut short or got no answer, and is never posted again by itself: the
+// Control Room says so, and a maintainer answers on Zyper's Discord page
+const CUT_MS = 10 * 60000, CUT = "sent_at <= 0 AND sent_at != -1 AND sent_at > ?";
+const cutShouts = async (env, t = now()) => (await env.DB.prepare(`SELECT id, text, created_at FROM shouts WHERE ${CUT} ORDER BY id`).bind(CUT_MS - t).all()).results;
+// Their number, kept for the Control Room (the timer, and after an answer)
+export async function countCutShouts(env, t = now()) {
+  const n = (await cutShouts(env, t)).length;
+  await (n ? env.DB.prepare("INSERT INTO settings (key, value) VALUES ('shouts_cut', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(n)) : env.DB.prepare("DELETE FROM settings WHERE key = 'shouts_cut'")).run();
+}
+export async function shoutRoute(req, env) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint")) return notFound();
+  const f = await req.formData(), t = now(), again = f.get("do") === "again";
+  await env.DB.prepare(`UPDATE shouts SET sent_at = ? WHERE id = ? AND ${CUT}`).bind(again ? null : t, Number(f.get("id")) || 0, CUT_MS - t).run();
+  if (again) await deliverShouts(env, 5);
+  await countCutShouts(env);
+  return done("/board/discord", "saved");
+}
+export async function deliverShouts(env, limit = 20) {
   if (!ready(env) || !env.DISCORD_GENERAL_ID) return;
   const db = env.DB;
-  const rows = (await db.prepare("SELECT id, person_id, text FROM shouts WHERE sent_at IS NULL ORDER BY id LIMIT 20").all()).results;
+  const rows = (await db.prepare("SELECT id, person_id, text FROM shouts WHERE sent_at IS NULL ORDER BY person_id IS NOT NULL, id LIMIT ?").bind(limit).all()).results;
   const busy = new Set();
   const back = id => db.prepare("UPDATE shouts SET sent_at = NULL WHERE id = ?").bind(id).run();
   for (const s of rows) {
-    // Claimed first (sent_at 0: going), so two deliveries at once post it once
-    if (!(await db.prepare("UPDATE shouts SET sent_at = 0 WHERE id = ? AND sent_at IS NULL RETURNING id").bind(s.id).first())) continue;
+    // Claimed first, so two deliveries at once post it once
+    if (!(await db.prepare("UPDATE shouts SET sent_at = ? WHERE id = ? AND sent_at IS NULL RETURNING id").bind(-now(), s.id).first())) continue;
     let content, users;
     if (s.person_id) {
       const p = await db.prepare("SELECT name, blocked, deleted_at, shoutouts, seasoned_at FROM people WHERE id = ?").bind(s.person_id).first();
       if (!p || p.blocked || p.deleted_at || !p.shoutouts) { await db.prepare("UPDATE shouts SET sent_at = -1 WHERE id = ?").bind(s.id).run(); continue; }
       // A young account's moment waits until its bones count
       if (p.seasoned_at === null || p.seasoned_at > now()) { await back(s.id); continue; }
-      const today = await db.prepare("SELECT 1 FROM shouts WHERE person_id = ? AND id != ? AND (sent_at > ? OR sent_at = 0)").bind(s.person_id, s.id, now() - DAY).first();
+      const today = await db.prepare("SELECT 1 FROM shouts WHERE person_id = ? AND id != ? AND (sent_at > ? OR sent_at < ?)").bind(s.person_id, s.id, now() - DAY, DAY - now()).first();
       if (today || busy.has(s.person_id)) { await back(s.id); continue; }
       const did = await discordId(db, s.person_id);
       content = `${did ? `<@${did}>` : `**${safe(p.name)}**`}${s.text.startsWith("'s") ? "" : " "}${s.text}`;
@@ -132,8 +155,10 @@ export async function deliverShouts(env) {
       users = [...new Set([...s.text.matchAll(/<@(\w+)>/g)].map(m => m[1]))].slice(0, 100);
     }
     // flags 4: no link previews
-    const sent = await api(env, "POST", `/channels/${env.DISCORD_GENERAL_ID}/messages`, { content, allowed_mentions: { users }, flags: 4 });
-    if (sent) await db.prepare("UPDATE shouts SET sent_at = ? WHERE id = ?").bind(now(), s.id).run();
+    const sent = await ask(env, "POST", `/channels/${env.DISCORD_GENERAL_ID}/messages`, { content, allowed_mentions: { users }, flags: 4 });
+    // No answer: it may be there, so it stays on its way
+    if (!sent) continue;
+    if (sent.ok) await db.prepare("UPDATE shouts SET sent_at = ? WHERE id = ?").bind(now(), s.id).run();
     else await back(s.id);
   }
 }
@@ -211,9 +236,11 @@ export async function discordPage(req, env) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
   const map = await getSetting(env.DB, "discord_roles");
-  const waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM shouts WHERE sent_at IS NULL").first()).n;
+  const waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM shouts WHERE sent_at IS NULL").first()).n, cut = await cutShouts(env);
   return page({ title: "Discord", person: p, crumb: "Discord", body: html`<h1>${tr("Zyper on Discord")}</h1>
 ${ready(env) ? "" : html`<p class="sub">${tr("This Board has no Discord server set, so nothing here goes to Discord.")}</p>`}
+${cut.map(s => html`<section class="box"><h2>${tr("Is this in #general?")}</h2><p class="small">${tr("The Board was cut short while it posted this, so it does not know.")}</p><pre class="welcome">${s.text}</pre>
+<form method="post" action="/board/discord/shout" class="row2"><input type="hidden" name="id" value="${s.id}"><button class="btn" name="do" value="there">${tr("It is there")}</button><button class="btn" name="do" value="again">${tr("It is not there. Post it")}</button></form></section>`)}
 <section class="box"><h2>${tr("Roles")}</h2><p class="small">${map ? tr("Made: {names}, and the season role.", { names: ROLES.map(r => r[0]).join(", ") }) : tr("Not made yet.")} ${tr("Zyper gives one rank role from Fetcher up, and the season role to the season's top 3. Zyper's own role must sit above them in Server Settings, Roles.")}</p>
 <form method="post" action="/board/discord/roles"><button class="btn${map ? "" : " pri"}">${map ? tr("Check the roles") : tr("Make the roles")}</button></form></section>
 <section class="box"><h2>${tr("The welcome post")}</h2><p class="small">${tr("Zyper posts it in the channel you name and pins it.")}</p><pre class="welcome">${WELCOME(env.ORIGIN)}</pre>

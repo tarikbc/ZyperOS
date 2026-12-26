@@ -75,7 +75,9 @@ bool phonelink_new(char last[64], const char *ifname, const char *ip);
  * gives the handheld no route out, so File Transfer's cable link never
  * counts (it leads nowhere, 2026-11-09). *metered (may be NULL): the route
  * out with the lowest metric is the phone's, so its mobile data, likely,
- * and nothing large starts by itself over it. */
-bool phonelink_way_out(bool wifi, const char *route, bool *metered);
+ * and nothing large starts by itself over it. `phone_linked` is the phone's
+ * link having its carrier (phoneclient.h): the table lists its route without
+ * one too, and the kernel then goes by the next. */
+bool phonelink_way_out(bool wifi, const char *route, bool phone_linked, bool *metered);
 
 #endif

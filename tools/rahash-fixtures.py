@@ -33,11 +33,11 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import discfix  # noqa: E402
+import scratch  # noqa: E402
 
 OUT = os.path.join(HERE, "fixtures", "rahash")
 
@@ -124,7 +124,7 @@ def main():
 
     ver = subprocess.run([a.chdman], capture_output=True, text=True).stdout.splitlines()
     ver = next((l for l in ver if "chdman" in l), "chdman")
-    tmp = tempfile.mkdtemp(prefix="rahash-fix-")
+    tmp = scratch.folder("rahash-fix-")
     md5s = sources(tmp)
     hashes = {
         "ps1": ref(a.ref, PSX, os.path.join(tmp, "ps1.cue")),

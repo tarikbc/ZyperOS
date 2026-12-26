@@ -449,9 +449,10 @@ def translate(page, lang):
     out = re.sub(r'(<meta property="og:locale" content=")[^"]*(")', rf'\g<1>{lang["og"]}\2', out, count=1)
     # Shared with the picture in its language (tools/site-og.py)
     out = out.replace(f'{SITE}/og/en/', f'{SITE}/og/{lang["dir"]}/')
-    # Its other pictures, styles and scripts are the home page's; its own sections' links stay on it
+    # Its other pictures, styles and scripts are the home page's; its own sections' links stay on it. A <use> keeps its
+    # "#name": with an address in front, the browser looks in another page once this one's has a "?device=" on it
     out = out.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">', 1)
-    out = re.sub(r'href="/?#', f'href="{here}#', out)
+    out = re.sub(r'(?<!<use )href="/?#', f'href="{here}#', out)
     # The header's home is this language's home
     out = re.sub(r'(class="zy-site-header__home" href=")/(")', rf"\g<1>{here}\2", out)
     words_json = json.dumps(page_words, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

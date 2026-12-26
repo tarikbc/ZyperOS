@@ -7,14 +7,15 @@
  * critical trip, 115 C; the chip's own tsadc cuts it at 120 C, outside Linux.
  * ZyperOS said none of it: a game simply got slower. Now, at 85 C, the
  * second trip, where the slow-down is one a player sees, Zyper says so on
- * the home and a notice says so over a game. The Brick's device tree has
- * its passive trips sooner, at 58 and 63 C, and its critical trip at 90 C,
- * so there the same 85 C says it a little before the power-off.
+ * the home and a notice says so over a game.
  *
- * Where MENU > System > Slow Down At has moved that trip, to 90 or 95 C
- * (src/throttle.h), the warning moves with it (heat_set_trip): said at the
- * trip the kernel slows the chip at, and again once it has cooled 5 C under
- * it. Where the row is not, it stays at 85 C.
+ * Where MENU > System > Slow Down At gives the kernel its trip, 85, 90 or
+ * 95 C on the RK3326 handhelds (src/throttle.h), the warning moves with it
+ * (heat_set_trip): said at the trip the kernel slows the chip at, and again
+ * once it has cooled 5 C under it. On the TrimUI handhelds, whose trips
+ * (63 C on the Brick) are crossed in normal play, it stays at 85 C whatever
+ * the row says (the profile's throttle.warn_c), and where the row is not,
+ * at 85 C too.
  *
  * Read every HEAT_POLL_MS from the thermal zones (plat_chip_temp), the hotter
  * zone counting. Two readings in a row at or over the trip (HEAT_WARN_MC

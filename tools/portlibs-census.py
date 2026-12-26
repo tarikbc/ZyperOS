@@ -3,10 +3,18 @@
 """Which libraries PortMaster's ports load that an image does not have.
 
     python3 tools/portlibs-census.py LIBS [CACHE]
+    python3 tools/portlibs-census.py --write [CACHE]
 
 LIBS: a built root folder (plastron's target/), or a file with the names in
 its /lib and /usr/lib, one a line. CACHE: a folder kept between runs
 (build-native/portlibs-census), so a second run reads only new files.
+
+--write instead writes what the ports ask of any system, whoever has it, into
+plastron's board/zyperos/ports-asked.txt. The word beside a library there
+(what is done about it) is kept, and a library that is new gets "?", which
+make check-portlibs refuses until somebody has decided. Run it before each
+release: that is how a port that needs a new library is found here and not
+by a player.
 
 By hand, before a library is added to plastron's
 board/zyperos/ports-libs.txt: a tester's log names the first library one
@@ -40,6 +48,8 @@ RAW = "https://raw.githubusercontent.com/PortsMaster/PortMaster-New/%s/"
 # Other systems' files, and Android's, which the so-loader ports carry
 OTHER = re.compile(r"x86|armhf|arm32|i386|armeabi|\.armv7|android|arm64-v8a", re.I)
 NAMED = re.compile(r"\.so(\.|$)|aarch64|arm64", re.I)
+ASKED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "plastron/buildroot/board/zyperos/ports-asked.txt")
 
 
 def candidates(clone):
@@ -140,11 +150,31 @@ def missing(files, have):
     return out
 
 
+def write_asked(ports, path=ASKED):
+    """ports-asked.txt again: its words kept, the ports' libraries as they are now"""
+    with open(path, encoding="utf-8") as f:
+        old = f.read().splitlines()
+    words = {x.split()[0]: x.split()[1] for x in old if x.strip() and not x.startswith("#")}
+    asks = collections.defaultdict(set)
+    for port, found in ports.items():
+        for lib in missing(found, ()):
+            asks[lib].add(port)
+    rows = ["%-26s %-10s %4d  %s" % (lib, words.get(lib, "?"), len(who),
+                                     " ".join(sorted(who)[:4]) + (" ..." if len(who) > 4 else ""))
+            for lib, who in sorted(asks.items(), key=lambda x: (-len(x[1]), x[0]))]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join([x for x in old if x.startswith("#")] + rows) + "\n")
+    new, gone = sorted(set(asks) - set(words)), sorted(set(words) - set(asks))
+    print("%d libraries asked for by %d ports; new: %s; asked for no more: %s"
+          % (len(asks), len(set().union(*asks.values())), " ".join(new) or "none", " ".join(gone) or "none"))
+
+
 def main():
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    have = image(sys.argv[1])
-    if not have:
+    write = sys.argv[1] == "--write"
+    have = set() if write else image(sys.argv[1])
+    if not have and not write:
         sys.exit("portlibs-census: no library in " + sys.argv[1])
     cache = sys.argv[2] if len(sys.argv) == 3 else "build-native/portlibs-census"
     clone, known = os.path.join(cache, "PortMaster-New"), os.path.join(cache, "elf.json")
@@ -179,6 +209,10 @@ def main():
         if elfs.get(blob):
             for port, path in places:
                 ports[port].append((path, elfs[blob]))
+    if write:
+        if failed:
+            sys.exit("portlibs-census: %d files could not be read, %s left as it was" % (failed, ASKED))
+        return write_asked(ports)
     lacks = collections.defaultdict(set)
     for port, found in ports.items():
         for lib in missing(found, have):

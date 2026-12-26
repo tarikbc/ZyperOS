@@ -74,6 +74,14 @@ int lb_balance(const char *text, int maxw, int cap, lb_width_fn width,
 int lb_fill(const char *text, int maxw, int cap, lb_width_fn width,
             void *ctx, char lines[][LB_LINE]);
 
+/* Whether a line may end before the character at byte `at` of `s` with no
+ * space there: where that one or the one before it is Chinese or Japanese,
+ * but not before a mark that closes or a small kana, nor after a mark that
+ * opens. For a text broken by a loop of its own, the in-game menu's
+ * (src/ingame_screen.c, wrap_text), so the launcher has one such rule. `at`
+ * is where a character starts; 0 at the text's start and its end. */
+int lb_breaks_at(const char *s, size_t at);
+
 /* Where an edge `at` units into `text` falls between its characters: into
  * *in the end of the last character that ends at or before `at`, 0 when none
  * does, and into *out the end of the first that ends at or after it, the

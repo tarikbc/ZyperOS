@@ -212,8 +212,8 @@ vi = Gửi
 ko = 보내기
 
 # Without a way out (no Wi-Fi joined, no phone's data taken, or no radio at
-# all), the logs are saved on the card as zyperos-logs.tar.gz, in its top
-# folder, for File Transfer's page to send through a computer, or for the
+# all), the logs are saved on the card as zyperos-logs.tar.gz, in the folder
+# ZyperOS/logs, for File Transfer's page to send through a computer, or for the
 # person to add to the report themselves (DESIGN.md 11.84).
 
 [report.saving]

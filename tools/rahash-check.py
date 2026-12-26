@@ -18,6 +18,8 @@ import os
 import subprocess
 import sys
 
+import scratch
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = os.path.join(ROOT, "build-native", "rahash-check")
 
@@ -97,9 +99,8 @@ def disc_fixtures(rac):
     shorter than its own name. That one must be refused by
     both, and the C side runs under AddressSanitizer where the compiler has
     it, so an over-read past the sector fails here rather than on a card."""
-    import tempfile
     bad = 0
-    tmp = tempfile.mkdtemp(prefix="rahash-")
+    tmp = scratch.folder("rahash-")
     good = os.path.join(tmp, "good.iso")
     root = (_rec(18, 2048, b"\x00", 2) + _rec(18, 2048, b"\x01", 2)
             + _rec(20, 29, b"SYSTEM.CNF;1") + _rec(21, 4096, b"SLUS_000.01;1"))
@@ -153,9 +154,8 @@ def named_and_refused(rac):
     Dreamcast .cdi that is not one is refused once read; a PSP .pbp is
     hashed whole, whatever is in it (rc_hash_psp). Files made here, so this
     runs with no library."""
-    import tempfile
     bad = 0
-    tmp = tempfile.mkdtemp(prefix="rahash-")
+    tmp = scratch.folder("rahash-")
     cases = []
     for tag, name, want in (("NEOGEO", "mslug.zip", hashlib.md5(b"mslug").hexdigest()),
                             ("ARCADE", "ssf2.7z", hashlib.md5(b"ssf2").hexdigest()),
@@ -232,9 +232,8 @@ def headers_and_orders(rac):
     hash; a MAME set hashes as its name; a DS game as its header, code and
     icon (nds_cases). Each case's hash is known without either hasher
     (rcheevos's rc_hash_7800, _lynx, _nes, _n64, _arcade, _nintendo_ds)."""
-    import tempfile
     bad = 0
-    tmp = tempfile.mkdtemp(prefix="rahash-")
+    tmp = scratch.folder("rahash-")
     body = bytes(range(256)) * 16
     z64 = b"\x80\x37\x12\x40" + body
     v64 = bytearray(z64)
@@ -286,13 +285,12 @@ def containers(rac):
     AddressSanitizer where there is one."""
     import json
     import shutil
-    import tempfile
     bad = 0
     fixdir = os.path.join(ROOT, "tools", "fixtures", "rahash")
     man = json.load(open(os.path.join(fixdir, "manifest.json")))
     fx = load("rahash_fixtures", os.path.join(ROOT, "tools", "rahash-fixtures.py"))
     dfx = sys.modules["discfix"]
-    tmp = tempfile.mkdtemp(prefix="rahash-disc-")
+    tmp = scratch.folder("rahash-disc-")
     md5s = fx.sources(tmp)
     if md5s != man["sources"]:
         print(f"    tools/discfix.py builds other bytes than the fixtures were made from:\n"
@@ -457,7 +455,6 @@ def containers(rac):
                 print(f"    {tag} {name}: want {want} (python {pywant}), C {c}, python {py}")
             else:
                 print(f"  ok  {tag:<4} {name:<16} {want or 'refused by both'}")
-    shutil.rmtree(tmp, ignore_errors=True)
     return bad
 
 
@@ -473,10 +470,9 @@ def support(rac):
     shelves have no hash at all, what a refused file on a shelf that has one
     is, and that each kind it refuses both hashers refuse as a real file, so
     a row never says no hash for a game one of them would hash."""
-    import tempfile
     bad = 0
     systems = rac.systems_from_cfg(os.path.join(ROOT, "config", "systems.cfg"))
-    tmp = tempfile.mkdtemp(prefix="rahash-")
+    tmp = scratch.folder("rahash-")
     found = set()
     for folder, tag, exts in systems:
         names = [f"Game.{e}" for e in sorted(exts)]
