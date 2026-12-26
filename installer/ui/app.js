@@ -346,7 +346,7 @@ function choosable(c) {
 function describe(c) {
 	const parts = [];
 	if (c.unread) return ["Couldn't read this card. Take it out, and put it in again.", true];
-	if (isStock(c) && !stockAgreed(c)) return ["The card your R36S came with, read for its board", true];
+	if (isStock(c) && !stockAgreed(c)) return ["Your stock card, read for its board", true];
 	if (c.flash_drive && !c.handheld) return [FLASH_DRIVE, true];
 	if (c.flash_drive && c.handheld.off) return [c.handheld.off, true];
 	if (c.flash_drive)
@@ -644,7 +644,7 @@ function problem(step, card) {
 		return state.device ? null : { text: "Choose the handheld." };
 	case "card":
 		if (!card && inPlace()) return { text: isStock(inPlace()) && !stockAgreed(inPlace())
-			? "This is the card your R36S came with, which is only read. Take it out, and put in the card for ZyperOS."
+			? "This is your stock card, which is only read. Take it out, and put in the card for ZyperOS."
 			: state.cardLeft ? "The card was out of this computer, or another was in its place. Choose it again on the Card step."
 			: "The card in that reader changed. Choose the card again on the Card step.", warn: true };
 		if (!card && state.cardId) return { text: "The card isn't there anymore. Put it back in, or choose another.", warn: true };
@@ -959,7 +959,7 @@ function renderCards() {
 	$("stock-ok-row").hidden = !stock;
 	if (stock) {
 		$("stock-ok").checked = stockAgreed(stock);
-		$("stock-ok-text").textContent = "Use the card my R36S came with (" + cardName(stock) + ", " + size(stock.size_bytes) + ") for ZyperOS";
+		$("stock-ok-text").textContent = "Use my stock card for ZyperOS (" + cardName(stock) + ", " + size(stock.size_bytes) + ")";
 	}
 	$("no-card").hidden = !!state.cards.length;
 	$("no-card-title").textContent = state.listed ? "Put a microSD card in this computer" : "Looking for cards";
