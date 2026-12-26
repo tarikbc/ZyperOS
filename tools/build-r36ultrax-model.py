@@ -14,10 +14,10 @@ not in the repository. No maker's mark is modelled, and its label is blank.
 Every number below marked GUESS was not measured: picked to look right. A
 measured number replaces a GUESS here and in r36ultrax_measures.h.
 
-Its colour is that unit's green, with white keys, sticks and shoulders. The
-unit's shell is clear and the model's is solid: what shows through the
-plastic (boards, screw posts, the battery) is not modelled, only the light
-green lines round A B X Y, which are part of its look.
+Its colour is that unit's: a clear green shell, with white keys, sticks and
+shoulders. A dark board and a battery, plain blocks, are what shows through
+the plastic; its real boards and screw posts are not modelled. The light green
+lines round A B X Y are part of its look.
 
 Blender coordinates, as design/tools/build-pixel2-model.py's: x right, -y front,
 z up, millimetres, the body's middle at the origin. glTF export converts to
@@ -72,7 +72,7 @@ def coated(m, weight=.6, rough=.12):
     return m
 # The tester's unit: a clear green shell, white keys, sticks and shoulders, A B
 # X Y's letters in four colours, SELECT, START and FN clear green as the shell.
-SHELL = os.environ.get('R36ULTRAX_SHELL', '00785f')
+SHELL = os.environ.get('R36ULTRAX_SHELL', '004a3a')
 def shade(c, k): return ''.join('%02x' % min(255, round(int(c[i:i+2],16)*k)) for i in (0,2,4))
 shell = coated(material('Green plastic shell', SHELL, 0, .4), .35)
 seam = material('Seams', shade(SHELL,.45), 0, .6)
@@ -93,9 +93,10 @@ glass = material('Black glass', '07080b', .05, .12)
 LETTER = {'X': material('X blue', '0f3590', 0, .7), 'Y': material('Y green', '568f15', 0, .7),
           'A': material('A red', '9c0a28', 0, .7), 'B': material('B yellow', 'b88405', 0, .7)}
 for m in LETTER.values(): m.node_tree.nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.15
-# R36ULTRAX_CLEAR=1: a see-through shell, a try. The light goes through it, a
-# little scattered, over a dark board and battery (at the end of the back)
-CLEAR = os.environ.get('R36ULTRAX_CLEAR') == '1'
+# The shell is see-through, as the tester's: the light goes through it, a little
+# scattered, over a dark board and battery (at the end of the back).
+# R36ULTRAX_CLEAR=0 makes it solid, in SHELL's green
+CLEAR = os.environ.get('R36ULTRAX_CLEAR', '1') == '1'
 if CLEAR:
     q=shell.node_tree.nodes.get('Principled BSDF')
     q.inputs['Base Color'].default_value=(*(linear(int('0a9a74'[i:i+2],16)/255) for i in (0,2,4)),1)

@@ -51,13 +51,15 @@ runs | r36h-pro-max | R36H Pro Max, R36H ProMax | hl-r45h-v22
 runs | r36s-v12-clone | R36S-V12 clone, R36S-V12, R36S-V12 2023-08-18, R36S EE clone | v1p3a v1p8a v2p1 v2p1a v3p3 v3pa eep1 eep4 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 runs | g80ca-mb | G80CA-MB, G80C-MB, G80CA-MB V1.2-20250422, G80CA-MB V1.2-20250423, G80CA-MB V1.3-20251212, G80C-MB V1.1-20250319 | g80p8 g80p9 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 runs | k36 | K36 | k36p1 k36p4 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
-runs | r36-ultra | R36 Ultra | ultrav1 ultrav2 ultrax | wi-fi=Built in; screen=720x720; ultrax.screen=?; second-card-slot=cant; ultrax.second-card-slot=?; rumble=cant; rumble-in-ports=cant; headphones-noticed-when-they-go-in=not; link-cable-over-one-usb-c-cable=not; flash-drive=not; a-phones-internet-over-usb=not; file-transfer-over-the-cable=not
+runs | r36-ultra | R36 Ultra | ultrav1 ultrav2 | wi-fi=Built in; screen=720x720; second-card-slot=cant; rumble=cant; rumble-in-ports=cant; headphones-noticed-when-they-go-in=not; link-cable-over-one-usb-c-cable=not; flash-drive=not; a-phones-internet-over-usb=not; file-transfer-over-the-cable=not
+runs | r36-ultra-x | R36 Ultra X, R36 UltraX, GRC802-MB, GRC802-MB V1.1-20260305 | ultrax
 runs | r36s-clones | R36S clone, fake R36S, Soy Sauce, R36S Soy Sauce, Y3506_V03, Y3506_V04_20250529, Y3506_V05_20251215, 2548, 2551, 2601 | ss2551 ss2601 ssp1 ssp2 ssp4 ss2548 ssv06 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 
 same | - | R36S-V12 | Look at the board, beside the Rockchip chip. A genuine one has two memory chips at the top left. The clones that owners have opened have one.
 
 work | 91 | R36H Pro Max, R36H ProMax, HL-R45H-V22
 work | 91 | R36H Pro Max with an HL-R45H-V20 board, HL-R45H-V20
+work | 272 | R36 Ultra X, R36 UltraX, GRC802-MB
 work | 131 | R36S-V20 clone, R36S-V20 2025-05-18, R36S V20
 work | 319 | XiFan R36 Pro, XFR36PRO-V1-B703, R36 Pro
 
@@ -71,7 +73,6 @@ ask | 291 | Anbernic RG SP, RGSP
 ask | 86 | A10 Mini V4, A10 Mini
 ask | 139 | RX6H
 ask | 230 | R36Max, R36 Max
-ask | 272 | R36 Ultra X
 ask | 320 | R40XX
 
 no | - | K36S, AISLPC K36S | It is another board than the K36, with a Wi-Fi chip on other lines.
