@@ -190,8 +190,7 @@ SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill)
 	return s;
 }
 
-/* Panel pixels a unit on this handheld */
-static float notice_scale(void)
+float notice_scale(void)
 {
 	const device_profile *p = plat_profile();
 
@@ -255,7 +254,10 @@ static bool file_write(const char *path, const uint8_t *px, const toast_box *b, 
 	return fclose(f) == 0 && ok;
 }
 
-static bool render_at(const notice *n, const char *path, int theme_ix, float s)
+/* The toast's pixels, ARGB8888 with straight alpha, at `s` pixels a unit; the
+ * key's place left empty at its right where it is `key_w` wide, `word` beside
+ * it. NULL when it cannot be made; the caller frees it. */
+static uint8_t *pixels_at(const notice *n, int theme_ix, float s, int key_w, const char *word, toast_box *b)
 {
 	static const toastart_id SIGN[TOAST_TONES] = {
 		[TOAST_DONE] = TOASTART_S_OK, [TOAST_FAILED] = TOASTART_S_NO, [TOAST_WARNING] = TOASTART_S_WARN };
@@ -267,12 +269,10 @@ static bool render_at(const notice *n, const char *path, int theme_ix, float s)
 	char headfit[192], bodyfit[192];
 	SDL_Surface *pic = NULL, *zs = NULL;
 	toast_want q = { .tone = n->tone, .value = n->value, .target = n->target };
-	toast_box b;
 	int room, max_w, zpad = 0;
 	uint8_t *px;
-	bool ok;
 
-	if (!fb || s <= 0) return false;
+	if (!fb || s <= 0) return NULL;
 	if (fh) kh = s * (float)ui_font_line(UI_F_META) / (float)ui_font_line(UI_F_TITLE);
 	else fh = fb;
 
@@ -281,6 +281,12 @@ static bool render_at(const notice *n, const char *path, int theme_ix, float s)
 	q.art = toastart(n->art, n->gray);
 	q.sign = toastart(SIGN[n->tone], false);
 	if (n->zyper && (zs = noticeart_zyper(toast_pic_h(s), false, t, &zpad))) q.end_w = zs->w;
+
+	if (key_w > 0) {
+		q.key_w = key_w;
+		ui_fit_drawn(word);
+		q.word_w = (int)ceilf(ui_text_width(fb, word) * s);
+	}
 
 	/* Diatom refuses an overlay wider than the panel rather than clip it, so
 	 * a long name must be cut here: 144 of the achievement titles in the
@@ -298,21 +304,37 @@ static bool render_at(const notice *n, const char *path, int theme_ix, float s)
 	if (q.head_w > room) q.head_w = room;
 	if (q.body_w > room) q.body_w = room;
 
-	toast_layout(&q, s, &b);
-	ok = b.h <= NOTICE_MAX_H && (px = malloc((size_t)b.w * b.h * 4));
-	if (ok) {
-		toast_paint((uint32_t *)(void *)px, b.w, &b, &q, t, theme_ix == DS_DARK);
-		if (pic) lay(px, b.w, b.h, pic, b.pic.x, b.pic.y);
-		if (zs) lay(px, b.w, b.h, zs, b.end_x, (b.slab_h - zs->h) / 2);
-		draw_text(px, b.w, b.h, fh, headfit, b.text_x, b.head_base, kh, ui_col(t->text, 255));
-		draw_text(px, b.w, b.h, fb, bodyfit, b.text_x, b.body_base, s, ui_col(t->text_soft, 255));
+	toast_layout(&q, s, b);
+	px = b->h <= NOTICE_MAX_H ? malloc((size_t)b->w * b->h * 4) : NULL;
+	if (px) {
+		toast_paint((uint32_t *)(void *)px, b->w, b, &q, t, theme_ix == DS_DARK);
+		if (pic) lay(px, b->w, b->h, pic, b->pic.x, b->pic.y);
+		if (zs) lay(px, b->w, b->h, zs, b->end_x, (b->slab_h - zs->h) / 2);
+		draw_text(px, b->w, b->h, fh, headfit, b->text_x, b->head_base, kh, ui_col(t->text, 255));
+		draw_text(px, b->w, b->h, fb, bodyfit, b->text_x, b->body_base, s, ui_col(t->text_soft, 255));
+		if (key_w > 0) draw_text(px, b->w, b->h, fb, word, b->word_x, b->word_base, s, ui_col(t->text_soft, 255));
 		/* A sign over a drawing; a picture says it by itself */
-		if (!q.pic_w) toast_paint_sign((uint32_t *)(void *)px, b.w, &b, &q);
-		ok = file_write(path, px, &b, n->slot);
-		free(px);
+		if (!q.pic_w) toast_paint_sign((uint32_t *)(void *)px, b->w, b, &q);
 	}
 	if (pic) SDL_FreeSurface(pic);
 	if (zs) SDL_FreeSurface(zs);
+	return px;
+}
+
+uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *box)
+{
+	const float s = notice_scale();
+
+	return pixels_at(n, theme_ix, s, (int)lroundf(key_w * s), word ? word : "", box);
+}
+
+static bool render_at(const notice *n, const char *path, int theme_ix, float s)
+{
+	toast_box b;
+	uint8_t *px = pixels_at(n, theme_ix, s, 0, "", &b);
+	const bool ok = px && file_write(path, px, &b, n->slot);
+
+	free(px);
 	return ok;
 }
 

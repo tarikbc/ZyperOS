@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "hometoast.h"
 #include "ds/hover.h"
 #include "link_screen.h"
 #include "mesh_screen.h"
@@ -2112,7 +2113,8 @@ void song_popup_draw(app *a, unsigned now)
 {
 	float k, rise;
 
-	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise)) return;
+	/* One at a time at the top: a toast has the place while it is up */
+	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise) || hometoast_on()) return;
 	zyper_slab_draw(a, g_songpop.head, g_songpop.body, false, false, k, rise, &g_songpop_zyper,
 	                now - g_songpop.changed_at, now);
 	g_songpop_drawn = now;
@@ -2156,8 +2158,8 @@ void libpop_draw(app *a, unsigned now)
 	g_libpop_up = false;
 	if (!g_libpop.on) return;
 	redraw_at(libpop_due(&g_libpop));
-	/* The song's pop-up has the place while it is up */
-	if (g_songpop.on) return;
+	/* The song's pop-up has the place while it is up, and a toast */
+	if (g_songpop.on || hometoast_on()) return;
 	if (g_libpop_drawn && now - g_libpop_drawn > SONG_GAP_MS) libpop_again(&g_libpop, now);
 	what = libpop_at(&g_libpop, now, &k, &rise);
 	if (what == LIBPOP_NONE) {

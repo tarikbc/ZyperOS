@@ -111,6 +111,7 @@ extern int shot_stickcal;
 extern bool shot_glyph_warm;
 extern float shot_menu_lock;
 extern bool shot_menu_notice;
+extern int shot_cable_toast;   /* 1 with its button, 2 without */
 extern bool shot_hk_game;
 extern int shot_hk_ask;
 extern int shot_sgdb;

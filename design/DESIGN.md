@@ -2257,6 +2257,14 @@ the toast stands under it and keeps its own time. A cell is a whole number of
 the panel's own pixels, so the launcher draws the toast in those and portkeys
 lays it one to one.
 
+**On the launcher's own screens** (src/hometoast.h) it comes and goes as the
+level bar does: in over **quick** on **out**, sliding down 14 units, held, out
+over **fade-out**. Two do not share the place: the second waits for the first
+to go and 300 ms more, and the song and library pop-ups give way to one. Where
+a button leads on from what it says, the button and one word for it are at the
+right, past a line of cells: a hint, the screen under it reads the press. The
+button is left out, and the slab shorter, where it would lead nowhere.
+
 An achievement's notice carries its badge on the tile when the card has it. A
 progress notice is the achievement's name over the count ("74 / 100"), with a
 strip in **accent-ink** on **track** along the slab's foot. Notices take turns:

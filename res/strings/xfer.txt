@@ -16,6 +16,19 @@ it = Computer connesso
 vi = Đã kết nối máy tính
 ko = 컴퓨터 연결됨
 
+[xfer.toast_files]
+note = On the toast a computer on the USB cable brings up, beside the button that opens Quick Settings, where its files are a press away. One short word.
+en = Files
+zh-Hans = 文件
+es = Archivos
+pt-BR = Arquivos
+fr = Fichiers
+de = Dateien
+ja = ファイル
+it = File
+vi = Tệp
+ko = 파일
+
 [xfer.tile_charge_only]
 note = A tile, two lines (\n between): the cable only charges. tight: a tile is 248 units wide.
 en = Charge\nOnly

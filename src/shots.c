@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "hometoast.h"
 #include "jumppop.h"
 #include "lastboot.h"
 #include "ds/hover.h"
@@ -374,6 +375,7 @@ bool shot_glyph_warm;
  * unlock's hold that far (0 to 1); the screenshot's notice over the shelf */
 float shot_menu_lock = -1;
 bool shot_menu_notice;
+int shot_cable_toast;
 bool shot_hk_game;
 int shot_hk_ask;
 /* --sgdb [0|1|2]: MENU > SteamGridDB with no key, a key that works, or one
@@ -2359,6 +2361,12 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_menu_lock >= 0) mk_lock_shot(a, shot_menu_lock);
 	if (shot_menu_notice) mk_notice_shot(a);
+	if (shot_cable_toast) {
+		hometoast_show(&(notice){ .head = T(S_XFER_COMPUTER_CONNECTED), .body = T(S_KEYHINT_CHARGE_ONLY),
+		                          .art = TOASTART_CABLE },
+		               shot_cable_toast == 1 ? "SELECT" : NULL, T(S_XFER_TOAST_FILES), DS_MS_HOLD_LONG);
+		hometoast_shot(a->r);
+	}
 	if (shot_hotkeys >= 0) {
 		const system_cfg *hs = NULL;
 		const char *hf = NULL;

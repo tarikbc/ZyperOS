@@ -25,6 +25,7 @@
 #include "panel.h"
 #include "platform.h"
 #include "shotname.h"
+#include "hometoast.h"
 #include "shots_screen.h"
 #include "ui.h"
 #include "uisound.h"
@@ -185,11 +186,6 @@ unsigned mk_tour_shots(void) { return g_tour_shots; }
 static SDL_atomic_t g_saved;
 static char g_saved_path[600];
 static bool g_writing;
-/* The notice up: its texture, made from the file notice_render writes */
-static SDL_Texture *g_note;
-static SDL_Renderer *g_note_r;
-static SDL_FRect g_note_at;
-static Uint32 g_note_until;
 
 typedef struct {
 	SDL_Surface *s;
@@ -311,23 +307,15 @@ static void shoot(void)
 	grab(&g_grab_shot);
 }
 
-/* The notice made from its file: "Screenshot saved" over Screenshots/ZyperOS,
- * the picture small beside them, as a game's (DESIGN.md 11.7); or `said`
- * under the MENU Button's name */
-static void note_make(SDL_Renderer *r, const char *said)
+/* "Screenshot saved" over Screenshots/ZyperOS, the picture small beside them,
+ * as a game's (DESIGN.md 11.7) */
+static void note_saved(void)
 {
-	char dt[300], body[64];
+	char body[64];
 
-	snprintf(dt, sizeof dt, "/tmp/zyperos-mk-notice-%ld.dtov", (long)getpid());
 	snprintf(body, sizeof body, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
-	if (g_note) SDL_DestroyTexture(g_note);
-	g_note = NULL;
-	if (notice_render(said ? &(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD }
-	                       : &(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
-	                                    .picture = g_saved_path }, dt, theme_index()) &&
-	    (g_note = notice_texture(r, dt, &g_note_at)))
-		g_note_r = r;
-	unlink(dt);
+	hometoast_show(&(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
+	                          .picture = g_saved_path }, NULL, NULL, MK_NOTICE_MS);
 }
 
 void mk_rescue(bool game)
@@ -353,19 +341,8 @@ void mk_rescue(bool game)
 		return;
 	}
 	if (!g_app) return;
-	note_make(g_app->r, said);
-	g_note_until = plat_now_ms() + DS_MS_HOLD_LONG;
-	redraw_now();
-}
-
-static void note_draw(SDL_Renderer *r, Uint8 alpha)
-{
-	int kind = 0, level = 0;
-
-	plat_osd_now(&kind, &level);
-	notice_place(&g_note_at, kind != 0);
-	SDL_SetTextureAlphaMod(g_note, alpha);
-	SDL_RenderCopyF(r, g_note, NULL, &g_note_at);
+	hometoast_show(&(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD },
+	               NULL, NULL, DS_MS_HOLD_LONG);
 }
 
 void mk_overlay(SDL_Renderer *r)
@@ -378,8 +355,7 @@ void mk_overlay(SDL_Renderer *r)
 			/* ...and on the Screenshots group, read again on the shelf's
 			 * next pass (main.c) */
 			shots_taken();
-			note_make(r, NULL);
-			g_note_until = now + MK_NOTICE_MS;
+			note_saved();
 			g_writing = false;
 		} else if (said == 2) {
 			uisound_play(DS_SOUND_DENY);
@@ -388,19 +364,7 @@ void mk_overlay(SDL_Renderer *r)
 			redraw_at(now + 100);    /* looked at again until it is written */
 		}
 	}
-	if (!g_note || g_note_r != r) return;
-	if ((Sint32)(now - g_note_until) >= 0) {
-		SDL_DestroyTexture(g_note);
-		g_note = NULL;
-		return;
-	}
-	{
-		Uint32 left = g_note_until - now;
-		float k = left < DS_MS_FADE_OUT ? (float)left / DS_MS_FADE_OUT : 1.0f;
-
-		note_draw(r, (Uint8)(255 * k));
-		redraw_at(left < DS_MS_FADE_OUT ? now + 16 : g_note_until - DS_MS_FADE_OUT);
-	}
+	hometoast_draw(r);
 }
 
 /* ---- the lock -------------------------------------------------------------- */
@@ -795,12 +759,8 @@ void mk_lock_shot(app *a, float k)
 void mk_notice_shot(app *a)
 {
 	snprintf(g_saved_path, sizeof g_saved_path, "%s", "tools/fixtures/screenshot.png");
-	note_make(a->r, NULL);
-	if (g_note) {
-		note_draw(a->r, 255);
-		SDL_DestroyTexture(g_note);
-		g_note = NULL;
-	}
+	note_saved();
+	hometoast_shot(a->r);
 }
 
 /* ---- the hooks ------------------------------------------------------------- */

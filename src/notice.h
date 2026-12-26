@@ -59,6 +59,15 @@ bool notice_render(const notice *n, const char *path, int theme_ix);
  * units to the panel and lays it at the foot of the game */
 bool notice_render_game(const notice *n, const char *path, int theme_ix);
 
+/* Panel pixels a unit on this handheld */
+float notice_scale(void);
+
+/* The same pixels in memory, ARGB8888 with straight alpha, for the launcher's
+ * own screens (src/hometoast.h): `key_w` units left empty at the right for a
+ * key's glyph, where `box` says, with `word` drawn beside it; 0 for neither.
+ * NULL when it cannot be made; the caller frees it. */
+uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *box);
+
 /* The file `path` as a texture for the launcher's own screens, and where it
  * goes there in the canvas's units (src/toastplace.h): under the level bar
  * while `bar_up`. NULL when it cannot be read; the caller destroys it. */
