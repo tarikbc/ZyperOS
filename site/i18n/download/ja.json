@@ -48,7 +48,7 @@
  "Download the image": "イメージをダウンロード",
  "Ready to install?": "インストールの準備はできましたか？",
  "The first time you open ZyperOS Installer": "ZyperOS Installer をはじめて開くとき",
- "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows：</strong>Windows に「PC が保護されました」と表示されたら、<strong>More info</strong>、続けて <strong>Run anyway</strong> を選びます。インストーラーは管理者としての実行を求めます。これはカードへの書き込みに必要です。",
+ "<strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.": "<strong>Windows：</strong>Windows に「PC が保護されました」と表示されたら、<strong>詳細情報</strong>、続けて <strong>実行</strong> を選びます。インストーラーは管理者としての実行を求めます。これはカードへの書き込みに必要です。",
  "<strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.": "<strong>macOS：</strong>ファイルを展開して、ZyperOS Installer を開きます。開くかどうかを macOS が一度だけ聞きます。",
  "<strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.": "<strong>Linux：</strong>DEB か RPM のパッケージをインストールします。アプリ一覧から ZyperOS Installer を開きます。",
  "<strong>Android:</strong> Open the APK on your phone and allow the install.": "<strong>Android：</strong>スマホで APK を開いて、インストールを許可します。",

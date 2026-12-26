@@ -15,7 +15,7 @@
  "<strong>Erase and install erases the selected card.</strong> Check its name and capacity before you confirm.": "<strong>Erase and install は、選んだカードを消去します。</strong>確定する前に、カードの名前と容量を確認してください。",
  "Open the installer": "インストーラーを開く",
  "<strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.": "<strong>macOS：</strong>ファイルを展開して、ZyperOS Installer を開きます。開くかどうかを macOS が一度だけ聞きます。",
- "<strong>Windows:</strong> Open the downloaded EXE. If Windows shows its protection message, select <strong>More info</strong>, then <strong>Run anyway</strong>. Allow administrator access when asked.": "<strong>Windows：</strong>ダウンロードした EXE を開きます。Windows の保護メッセージが出たら、<strong>More info</strong>、続けて <strong>Run anyway</strong> を選びます。聞かれたら、管理者アクセスを許可してください。",
+ "<strong>Windows:</strong> Open the downloaded EXE. If Windows shows its protection message, select <strong>More info</strong>, then <strong>Run anyway</strong>. Allow administrator access when asked.": "<strong>Windows：</strong>ダウンロードした EXE を開きます。Windows の保護メッセージが出たら、<strong>詳細情報</strong>、続けて <strong>実行</strong> を選びます。聞かれたら、管理者アクセスを許可してください。",
  "<strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.": "<strong>Linux：</strong>DEB か RPM のパッケージをインストールします。アプリ一覧から ZyperOS Installer を開きます。",
  "<strong>Android:</strong> Open the APK on your phone and allow the install.": "<strong>Android：</strong>スマホで APK を開いて、インストールを許可します。",
  "Writing a card needs permission. macOS and Linux ask for your password. macOS can also ask for access to removable volumes.": "カードへの書き込みには許可が必要です。macOS と Linux ではパスワードを聞かれます。macOS では、リムーバブルボリュームへのアクセスも聞かれることがあります。",
