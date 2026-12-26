@@ -57,7 +57,8 @@ before the index came and said after it), and
 available from it. The world's "kept" ({"folder", "file", "version"}) is a
 file as this one has it and no device has newer: /rest/db/file answers that
 version as both global and local. The world's "devices" are more devices of its config
-({"deviceID", "name"}).
+({"deviceID", "name"}). The world's "arrived" lists the folders another device's
+file came into, one ItemFinished event for each added to it.
 
 Its devices are paused and resumed as Syncthing's /rest/system/pause and
 /rest/system/resume do (a change of its config each, saved as any is); a
@@ -158,6 +159,9 @@ def world_events():
     for did in sorted(was - conn):
         add_event("DeviceDisconnected", {"id": did, "error": "gone"})
     state["#conn"] = conn
+    for fid in (world("arrived") or [])[len(state.get("#arrived", [])):]:
+        state.setdefault("#arrived", []).append(fid)
+        add_event("ItemFinished", {"folder": fid, "item": "", "error": None, "type": "file", "action": "update"})
     pend = set(world("cc_pending") or [])
     was_pend = state.setdefault("#pend", set())
     for did in sorted(was_pend - pend):

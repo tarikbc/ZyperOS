@@ -622,6 +622,13 @@ int shelf_coll_at(const app *a)
 	return group_at(a, HOMESYS_COLL);
 }
 
+int sys_at_tag(const app *a, const char *tag)
+{
+	for (int i = 0; i < sys_kept(a); i++)
+		if (!a->view[i].owner && !strcmp(a->sys.systems[i].tag, tag)) return i;
+	return -1;
+}
+
 int shelf_recents_at(const app *a)
 {
 	return group_at(a, HOMESYS_RECENT);

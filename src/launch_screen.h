@@ -37,6 +37,14 @@ void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *fai
                        bool crashed);
 void pm_after_run(app *a);
 void launch(app *a);
+/* A system on another of its cores for one launch, and back on its own after:
+ * by its tag, as the play can put a shelf on the home or take one off it
+ * (sys_at_tag), and only while it is still on the one it was lent. */
+typedef struct {
+	char tag[CFG_STR], was[CFG_STR], lent[CFG_STR];
+} core_loan;
+void core_lend(app *a, int sys, const char *core, core_loan *l);
+void core_return(app *a, const core_loan *l);
 /* A resume that will not be gone on from, kept from the auto state the game
  * writes as it ends: one the start does not hand Diatom, or one its core
  * refused (Diatom's REFUSED, on_game_tick) */

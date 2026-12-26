@@ -4730,6 +4730,12 @@ check-game-start: native
 check-core-takes: native
 	@python3 tools/core-takes-check.py
 
+# A game with a core of its own changes no shelf's core, a shelf coming or
+# going while it ran too (src/launch_screen.c core_lend, core_return)
+.PHONY: check-shelfcore
+check-shelfcore: native
+	@python3 tools/shelfcore-check.py
+
 # The song's name in the top bar slides when too long, and Now Playing's foot
 # is a row of hints (src/home.c, src/main.c)
 .PHONY: check-np-footer
