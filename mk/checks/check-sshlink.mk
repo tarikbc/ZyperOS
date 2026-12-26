@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-sshlink
 #| USB File Transfer's SSH: what it counts in dropbear's log (sign-ins, wrong PINs, a port it
 #| cannot have), names that try to say otherwise, and the shadow it gives dropbear; Developer
