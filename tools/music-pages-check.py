@@ -58,6 +58,7 @@ quit_check = module('mp4quit_check', ROOT / 'tools/mp4quit-check.py')
 walk = quit_check.walk
 CEILING = walk.CEILING
 FOOT = quit_check.FOOT
+NAME_ASKED = 'Playlist Name'                          # mp4.pl_name, the keyboard's title
 NAME_BAD = 'That name cannot be used. Try another.'   # res/strings/mp4.txt, mp4.pl_name_bad
 
 
@@ -99,16 +100,6 @@ def run(desk, tmp, card):
             return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
         return ok
 
-    def on_screen_not(tag, was):
-        """As on_screen, and its foot is no longer `was`: the screen before
-        the key went, and the next one stands"""
-        seen = []
-
-        def ok():
-            seen.append(quit_check.rows(shot(tag), *FOOT))
-            return any(seen[-1]) and seen[-1] != was and len(seen) > 1 and seen[-2] == seen[-1]
-        return ok
-
     def foot_of(tag):
         want = quit_check.rows(shots[tag], *FOOT)
         return lambda: all(abs(a - b) <= quit_check.NEAR for a, b in zip(quit_check.rows(shot('now'), *FOOT), want))
@@ -145,6 +136,11 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        desk_walk = walk.Walk(dsock, p, logp)
+
+        def cursor():
+            return desk_walk.state().get('cursor')
+
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
@@ -282,21 +278,25 @@ def run(desk, tmp, card):
                 # name, and what was not read must not be freed
                 key('up')
                 key('a')
-                ok = waited(lambda: drawn('Playlist Name'), 'A on New Playlist: the keyboard')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED), 'A on New Playlist: the keyboard')
             if ok:
-                asked = quit_check.rows(shot('name'), *FOOT)
+                # The message goes by itself after its hold (DS_MS_HOLD_LONG), and a shot on a
+                # busy computer can come after that: no shot is asked to catch it. The log keeps
+                # what it said. The keyboard that asks again is a new one, its cursor on the key
+                # each keyboard opens on: this one's cursor is moved off that key first
+                opens_on = cursor()
+                key('right')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED) and cursor() != opens_on, 'Right on the keyboard: the next key')
+            if ok:
                 key('start')
-                ok = (waited(lambda: drawn(NAME_BAD), 'START with no name: said') and
-                      waited(on_screen_not('name-bad', asked), 'the message over the keyboard'))
+                ok = waited(lambda: drawn(NAME_BAD), 'START with no name: said')
             check(ok, 'New Playlist says a name a file cannot have')
             if ok:
-                said = quit_check.rows(shots['name-bad'], *FOOT)
-                key('a')
-                ok = waited(on_screen_not('name-again', said), 'A on the message: the keyboard again')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED) and cursor() == opens_on, 'after the message: the keyboard again')
             if ok:
-                again = quit_check.rows(shots['name-again'], *FOOT)
                 key('menu')
-                ok = waited(on_screen_not('lists-again', again), 'MENU on the keyboard: the playlists again')
+                ok = waited(lambda: desk_walk.at('Music / Playlists', 'New Playlist'), 'MENU on the keyboard: the playlists again')
+            check(ok, 'and asks for the name again, until MENU gives the playlist up')
             if ok:
                 key('up')
                 key('a')
