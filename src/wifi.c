@@ -474,6 +474,10 @@ int wifi_scan_poll(void)
 			const char *event = strchr(msg, '>');
 			if (!event) continue;
 			event++;
+			/* The supplicant's own scan, refused by the driver and
+			 * tried again: ours is answered by the next one */
+			if (strstr(event, "CTRL-EVENT-SCAN-FAILED") == event && strstr(event, "retry=1"))
+				continue;
 			if (strstr(event, "CTRL-EVENT-TERMINATING") == event ||
 			    strstr(event, "CTRL-EVENT-INTERFACE-DISABLED") == event ||
 			    strstr(event, "CTRL-EVENT-SCAN-FAILED") == event) break;

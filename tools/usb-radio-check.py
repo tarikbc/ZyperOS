@@ -134,6 +134,9 @@ int read_lab(void) {
             # Measured on an associated G350 RTL8821CU. No wall-clock sleep.
             client.radio_advance_ms(11630)
             assert client.wifi_scan_poll() == 0 and not calls.read_text()
+            # The driver was busy and the supplicant scans again by itself
+            server.sendto(b"<3>CTRL-EVENT-SCAN-FAILED ret=-16 retry=1", addr)
+            assert client.wifi_scan_poll() == 0 and not calls.read_text()
             if event:
                 server.sendto(b"<3>CTRL-EVENT-" + event, addr)
             else:
