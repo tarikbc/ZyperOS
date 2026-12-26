@@ -257,7 +257,8 @@ void p8_keys_save(const system_cfg *s, const char *file, const char *shots)
 
 				snprintf(path, sizeof path, PORT_SHADER_POPUP, names[i], t == DS_DARK ? "dark" : "light");
 				if (shots == kept && access(plat_flag(path), F_OK) == 0) continue;
-				notice_render(T(S_HOTKEYS_POPUP_SHADER), T(p8fx_shader_text(names[i])), plat_flag(path), t);
+				notice_render(&(notice){ .head = T(S_HOTKEYS_POPUP_SHADER), .body = T(p8fx_shader_text(names[i])),
+				                         .art = TOASTART_TV }, plat_flag(path), t);
 			}
 	}
 }
@@ -443,12 +444,21 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* "Getting hot" for portkeys to show over the port, which this process
 	 * is not there to render then (src/portmenu.h), in either theme, as Auto
 	 * can turn it while the port runs */
-	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
-	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
+	{
+		const notice hot = { .head = HEAT_HEAD, .body = HEAT_BODY, .art = TOASTART_HOT, .tone = TOAST_WARNING };
+
+		notice_render(&hot, PORT_HEAT_LIGHT, DS_LIGHT);
+		notice_render(&hot, PORT_HEAT_DARK, DS_DARK);
+	}
 	/* And "Battery almost empty", for portkeys to show at the critical
 	 * battery: a port has no save state, so the player saves in it */
-	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
-	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
+	{
+		const notice low = { .head = BATTSAVE_HEAD, .body = BATTSAVE_BODY, .art = TOASTART_BATTERY_LOW,
+		                     .tone = TOAST_WARNING };
+
+		notice_render(&low, PORT_BATT_LIGHT, DS_LIGHT);
+		notice_render(&low, PORT_BATT_DARK, DS_DARK);
+	}
 	/* Your PICO-8's hotkeys and buttons (src/portmenu.h, src/p8pad.h): what
 	 * portkeys and PICO-8.sh are handed, and "Screenshot saved" with room
 	 * for the shot, in both themes, as Diatom's pop-up has it (on_hotkey) */
@@ -480,10 +490,12 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		} else {
 			port_shots_save(shots);
 		}
-		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_LIGHT),
-		                 DS_LIGHT);
-		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_DARK),
-		                 DS_DARK);
+		{
+			const notice shot = { .head = T(S_HOTKEYS_SHOT_SAVED), .body = folder, .slot = true };
+
+			notice_render(&shot, plat_flag(PORT_SHOT_LIGHT), DS_LIGHT);
+			notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
+		}
 		/* MENU's lock over it needs nothing rendered now: portkeys starts
 		 * the launcher for it, and the lock is this one's (port_lock) */
 	}
@@ -1640,6 +1652,8 @@ static void launch_on_run(app *a)
 		snprintf(it.body, sizeof it.body, "%s",
 		         ds_fresh ? T(S_POPUP_DSLANG_BODY) : core_fresh ? T(S_POPUP_CORESTATE_BODY) :
 		         bios_fresh ? T(S_POPUP_BIOS_BODY) : T(S_POPUP_SAVECHANGED_BODY));
+		it.art = ds_fresh || core_fresh || bios_fresh ? TOASTART_CASSETTE : TOASTART_FLOPPY;
+		it.tone = ds_fresh || core_fresh || bios_fresh ? TOAST_PLAIN : TOAST_WARNING;
 		nq_push(&g_nq, &it);
 	}
 	if (active[0] || (chv_count() > 0 && !first_play)) {

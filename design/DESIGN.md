@@ -2238,14 +2238,28 @@ over the lock, K of the hold (`--osd unlock LEVEL` alone; at 20 it is done,
 open, as `--osd menu 20` has its check).
 
 ### 11.7 Notice (over a game)
-A slab of **surface** at 85%, **radius.panel**, at the bottom center; heading
-in **meta** **text-dim**, body in **label** **text**.
+**The toast.** One component says every short message that comes by itself
+(src/toast.h draws it, src/notice.h fills it for a game and a port). A slab of
+**surface** on cells of 3 units: stepped corners, one cell of **edge**, a flat
+shadow of **ink** two cells down. On a tile at its left, a full-color drawing
+(design/pixel/color) or the picture it is about: a screenshot, a badge. Beside
+it the news in the title's face and **text**, and under it the detail in
+**text-soft**, both at **meta**'s size.
 
-An achievement's notice carries its badge when the card has it: the badge as
-tall as the two lines, corners **radius.row**, at the left, and the lines
-left-aligned beside it. A progress notice is the achievement's name in
-**meta** **text-dim**, a strip **bar** high in **accent-ink** on **track**,
-and the count ("74 / 100") in **meta** **text** under it. Notices take turns:
+It says how it went three ways, so none is told by color alone: a sign on the
+drawing's corner (a check, a cross, a triangle), the edge, and the tile. Failed
+has the edge in **warning** and a red tile, a warning the edge in **light** and
+a yellow one; done has the check alone. A picture carries no sign.
+
+**One place**, for the launcher and portkeys (src/toastplace.h; over a game
+Diatom has it at the foot): the top, in the middle, 15 units down. The level bar never moves; while it is up
+the toast stands under it and keeps its own time. A cell is a whole number of
+the panel's own pixels, so the launcher draws the toast in those and portkeys
+lays it one to one.
+
+An achievement's notice carries its badge on the tile when the card has it. A
+progress notice is the achievement's name over the count ("74 / 100"), with a
+strip in **accent-ink** on **track** along the slab's foot. Notices take turns:
 each has its time and a 300 ms gap before the next; unlocks go ahead of
 progress. A count a set keeps at levels (Rayman 2's lums at 10, 30, 60...:
 achievements measuring the same value with only the target different, or
@@ -2265,9 +2279,10 @@ or never (a handheld with no network has none until a computer puts them
 there, `tools/ra-sets.py`), the place is not left empty: a trophy on a tile,
 the badge's size and corners, in the theme's own colors (src/noticeart.h).
 Earned, the trophy is **accent-ink** on **raised**; locked, as every row of
-the list not yet won and a progress notice, **text-dim** on **track**, faded
-as a badge is. So a list and a notice are the one shape whether the art is on
-the card or not, and nothing moves when a fetch lands it. Badges are fetched
+the list not yet won, **text-dim** on **track**, faded as a badge is. A notice
+has the toast's own trophy there, gray while it is a count moving. So a list
+and a notice are the one shape whether the art is on the card or not, and
+nothing moves when a fetch lands it. Badges are fetched
 on the shelf, never in a game, on a thread of their own in one curl for what
 is missing (src/rabadge.h); no frame waits on the network.
 
@@ -2286,14 +2301,11 @@ card shows the achievement's picture, and a long description scrolls.)* Host sho
 
 **Zyper on an unlock.** The notice an unlock makes, and the one for mastering
 a set, has Zyper at its right end, as tall as the badge, cocked and panting as
-he rests in the menus (10), in his own colors; on Beard with the
-**focus-small** shadow under him, since his beard is the slab's own white
-there, on Salt & Pepper with none. A count moving, the set's arrival and
+he rests in the menus (10), in his own colors. A count moving, the set's arrival and
 fast forward's word do not have him: he is for the achievement won. He is
 filled into the notice's pixels from the cells the menus draw him from
-(src/zyperhead.c, src/noticeart.c), so he is the same dog; the slab may run
-a little wider with him (7/8 of the screen, not 5/6) so a long name keeps its
-room.
+(src/zyperhead.c, src/noticeart.c), so he is the same dog. A toast is at most
+7/8 of the screen wide, and a longer name is cut.
 
 ### 11.8 One-line message
 A menu panel over **scrim.menu**. One row holds for **hold.short**;
@@ -4633,9 +4645,8 @@ the two lines, its outline in **ground** and its mercury in **warning**.
 Held **hold-heat**, then the bubble out over **fade-out** and Zyper down in
 **exit**. It takes no press, and it goes with the shelf when another screen
 takes the display. Due over a menu, MP4 or the tutorial, it waits for the
-home, and goes unsaid if the chip cools under 85 C first. Over a game it is the notice (11.7) with a thermometer in
-**warning** where an achievement's badge goes, the lines left-aligned
-beside it, held **hold-heat**, ahead of every pop-up waiting (an alert,
+home, and goes unsaid if the chip cools under 85 C first. Over a game it is the
+toast (11.7) as a warning, with the thermometer, held **hold-heat**, ahead of every pop-up waiting (an alert,
 src/noticeq.h). Over a port it is the same notice, put up by portkeys where
 11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms after he starts up) and
 `--notice "Slowing down to cool off." "Getting hot" --notice-heat`.
@@ -12808,13 +12819,8 @@ launcher saves the game and its state as it powers off.)*
 
 **What.** Over any port (PortMaster's, OpenBOR, a standalone emulator) and
 your PICO-8, the notice over a game (11.7), as "Getting hot" is over a port
-(11.23): a slab of **surface** at 85%, **radius.panel**, at the bottom
-center, "Battery almost empty" in **meta** **text-dim** over "Save your game
-now." in **label** **text**, left-aligned beside a mark as tall as the two
-lines, where an achievement's badge goes. The mark is the status corner's
-battery (11.12), as wide as a badge, at the critical level off the charger:
-its outline and the sliver of its fill in **warning**, as the start with a
-battery too low draws it (11.24). Held **hold-save-now**, half again a
+(11.23): the toast as a warning, "Battery almost empty" over "Save your game
+now.", with the empty battery's drawing. Held **hold-save-now**, half again a
 notice's four seconds, since it comes in the middle of play and asks for
 something to be done. It takes no press, as no notice over a game does: in
 play there is a key down at almost every moment, and a press that took it

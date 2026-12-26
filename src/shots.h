@@ -41,7 +41,7 @@ extern const char *shot_notice_badge;
 extern int shot_notice_target;
 extern int shot_notice_value;
 extern nq_kind shot_notice_kind;
-extern int shot_notice_mark;
+extern bool shot_notice_heat;
 extern const char *shot_popup;
 extern int shot_popup_half;
 extern int shot_lowbatt;

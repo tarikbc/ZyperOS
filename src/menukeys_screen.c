@@ -185,10 +185,10 @@ unsigned mk_tour_shots(void) { return g_tour_shots; }
 static SDL_atomic_t g_saved;
 static char g_saved_path[600];
 static bool g_writing;
-/* The notice up: its texture, made from the file notice_render_ex writes */
+/* The notice up: its texture, made from the file notice_render writes */
 static SDL_Texture *g_note;
 static SDL_Renderer *g_note_r;
-static int g_note_w, g_note_h;
+static SDL_FRect g_note_at;
 static Uint32 g_note_until;
 
 typedef struct {
@@ -317,32 +317,16 @@ static void shoot(void)
 static void note_make(SDL_Renderer *r, const char *said)
 {
 	char dt[300], body[64];
-	unsigned char hd[8];
-	FILE *f;
 
 	snprintf(dt, sizeof dt, "/tmp/zyperos-mk-notice-%ld.dtov", (long)getpid());
 	snprintf(body, sizeof body, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
 	if (g_note) SDL_DestroyTexture(g_note);
 	g_note = NULL;
-	if (said ? !notice_render(T(S_HOTKEYS_MENU_BUTTON), said, dt, theme_index())
-	         : !notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), body, g_saved_path, NOTICE_PICTURE, 0, 0, dt, theme_index()))
-		return;
-	if ((f = fopen(dt, "rb"))) {
-		if (fread(hd, 1, 8, f) == 8 && !memcmp(hd, "DTOV", 4)) {
-			int w = hd[4] | hd[5] << 8, h = hd[6] | hd[7] << 8;
-			SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
-
-			if (s && fread(s->pixels, 4, (size_t)w * h, f) == (size_t)w * h &&
-			    (g_note = SDL_CreateTextureFromSurface(r, s))) {
-				SDL_SetTextureBlendMode(g_note, SDL_BLENDMODE_BLEND);
-				g_note_w = w;
-				g_note_h = h;
-				g_note_r = r;
-			}
-			if (s) SDL_FreeSurface(s);
-		}
-		fclose(f);
-	}
+	if (notice_render(said ? &(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD }
+	                       : &(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
+	                                    .picture = g_saved_path }, dt, theme_index()) &&
+	    (g_note = notice_texture(r, dt, &g_note_at)))
+		g_note_r = r;
 	unlink(dt);
 }
 
@@ -364,7 +348,7 @@ void mk_rescue(bool game)
 	}
 	uisound_play(DS_SOUND_REWARD);
 	if (game) {
-		popup_say(T(S_HOTKEYS_MENU_BUTTON), said);
+		popup_say(TOASTART_PAD, T(S_HOTKEYS_MENU_BUTTON), said);
 		uisound_release();
 		return;
 	}
@@ -374,15 +358,14 @@ void mk_rescue(bool game)
 	redraw_now();
 }
 
-/* Where a notice stands over a screen: centered at the foot, as the shots
- * place a game's (src/shots.c) */
 static void note_draw(SDL_Renderer *r, Uint8 alpha)
 {
-	SDL_Rect at = { (ZYPEROS_SCREEN_W - g_note_w) / 2, ZYPEROS_SCREEN_H - g_note_h - ZYPEROS_SCREEN_H / 24,
-	                g_note_w, g_note_h };
+	int kind = 0, level = 0;
 
+	plat_osd_now(&kind, &level);
+	notice_place(&g_note_at, kind != 0);
 	SDL_SetTextureAlphaMod(g_note, alpha);
-	SDL_RenderCopy(r, g_note, NULL, &at);
+	SDL_RenderCopyF(r, g_note, NULL, &g_note_at);
 }
 
 void mk_overlay(SDL_Renderer *r)

@@ -163,6 +163,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "look.h"
 #include "theme.h"
 #include "osdbar.h"
+#include "toastplace.h"
 #include "panelgamma.h"
 #include "p8draw.h"
 #include "p8fx.h"
@@ -539,8 +540,6 @@ static bool held(void)
 /* The launcher's units on the panel, seen landscape lw x lh (pk_s), and
  * everything made at them, made again when the panel is not the one they
  * were made for */
-static void notices_fit(void);
-
 static void panel_fit(int lw, int lh)
 {
 	if (lw == pk_lw && lh == pk_lh) return;
@@ -549,7 +548,6 @@ static void panel_fit(int lw, int lh)
 	pk_canvas = canvasfit_for(lw, lh, pk_lit_h_mm);
 	pk_s = canvasfit_scale(pk_canvas, lw, lh);
 	osdbar_size(pk_s, &bw, &bh);
-	notices_fit();
 	O.hw = O.hh = 0;             /* the line painted again at it (hud_update) */
 	fprintf(stderr, "portkeys: the %dx%d panel, %.1f mm high, the launcher's %dx%d units at %.4f\n", lw, lh,
 	        pk_lit_h_mm, pk_canvas.w, pk_canvas.h, pk_s);
@@ -982,7 +980,7 @@ static void bar_fade_kind(int kind)
  * panel is known (panel_fit). When src/heat.h's rules say so -
  * two readings at 85 C or more, 5 s apart, then quiet until the chip has
  * cooled under 80 C and five minutes have passed - it goes up for
- * DS_MS_HOLD_HEAT where Diatom puts it, at the bottom, centered, on the
+ * DS_MS_HOLD_HEAT where Diatom puts it (src/toastplace.h), on the
  * cursor window the bar uses, in the same frame as the bar when a volume key
  * is pressed under it (scene_put). The chip is read with the battery, every
  * 5 s, so it costs the port nothing it was not already paying. */
@@ -992,9 +990,7 @@ static bool batt_level(int *pct, bool *charging);   /* the same */
 
 static heat_state H;
 static struct {
-	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
-	int uw[DS_THEMES], uh[DS_THEMES];
-	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, the panel's pixels */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool live;                   /* up */
 	long until;
@@ -1020,9 +1016,7 @@ static struct {
  * notice with nowhere to go is let go (bar_tick_now). It takes no key: a
  * press in play would take it down before it was read. */
 static struct {
-	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
-	int uw[DS_THEMES], uh[DS_THEMES];
-	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, the panel's pixels */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool due;                    /* said by a reading, not up yet */
 } BN;
@@ -1067,9 +1061,9 @@ static int heat_trip_c(int saved, const char *sysroot)
 	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
-/* A notice from the launcher's file, in its units, premultiplied; malloc'd,
- * NULL when there is none. With `slot`, the empty square a "SLOT" trailer
- * names (notice.h's NOTICE_SLOT: x, y, side, corner), or all 0 for none. */
+/* A notice from the launcher's file, in the panel's pixels (src/notice.h),
+ * premultiplied; malloc'd, NULL when there is none. With `slot`, the empty
+ * square a "SLOT" trailer names (x, y, side, 0), or all 0 for none. */
 static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
 {
 	FILE *f = fopen(path, "rb");
@@ -1103,58 +1097,10 @@ done:
 	return src;
 }
 
-/* A notice read by dtov_read, `sw` x `sh` units, scaled by `k` with a
- * bilinear sample of the premultiplied pixels, which keeps the text's edges
- * as Diatom's GPU does; malloc'd, NULL for none. With `slot`, its square in
- * units scaled the same way into `out`. */
-static uint32_t *dtov_scale(const uint32_t *src, int sw, int sh, float k, int *pw, int *ph,
-                            const int slot[4], int out[4])
-{
-	uint32_t *dst;
-	int w, h, x, y;
-
-	if (out) memset(out, 0, 4 * sizeof *out);
-	if (!src || k <= 0) return NULL;
-	w = (int)(sw * k + 0.5f);
-	h = (int)(sh * k + 0.5f);
-	if (w < 2 || h < 2 || !(dst = malloc((size_t)w * h * 4))) return NULL;
-	if (slot && out)
-		for (x = 0; x < 4; x++) out[x] = (int)(slot[x] * k + 0.5f);
-	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
-			float fx = (x + 0.5f) / k - 0.5f, fy = (y + 0.5f) / k - 0.5f;
-			int x0 = fx < 0 ? 0 : (int)fx, y0 = fy < 0 ? 0 : (int)fy;
-			int x1 = x0 + 1 < sw ? x0 + 1 : x0, y1 = y0 + 1 < sh ? y0 + 1 : y0;
-			float tx = fx - x0, ty = fy - y0;
-			uint32_t c00 = src[y0 * sw + x0], c10 = src[y0 * sw + x1];
-			uint32_t c01 = src[y1 * sw + x0], c11 = src[y1 * sw + x1], o = 0;
-			int b;
-
-			if (tx < 0) tx = 0;
-			if (ty < 0) ty = 0;
-			for (b = 0; b < 32; b += 8) {
-				float v = (((c00 >> b) & 255) * (1 - tx) + ((c10 >> b) & 255) * tx) * (1 - ty) +
-				          (((c01 >> b) & 255) * (1 - tx) + ((c11 >> b) & 255) * tx) * ty;
-
-				o |= (uint32_t)(v + 0.5f) << b;
-			}
-			dst[(size_t)y * w + x] = o;
-		}
-	*pw = w;
-	*ph = h;
-	return dst;
-}
-
-/* One theme's heat notice, in its units (notices_fit scales it) */
+/* One theme's heat notice */
 static void notice_load(int theme, const char *path)
 {
-	int w = 0, h = 0;
-	uint32_t *u = dtov_read(path, &w, &h, NULL);
-
-	if (!u) return;
-	N.u[theme] = u;
-	N.uw[theme] = w;
-	N.uh[theme] = h;
+	N.px[theme] = dtov_read(path, &N.w[theme], &N.h[theme], NULL);
 }
 
 /* The most either theme's notice needs of a buffer, turned, in rows of its own
@@ -1188,7 +1134,7 @@ static void heat_check(long now)
 	heat_poll(&H, (unsigned)now, chip_temp);
 	if (!heat_take(&H, (unsigned)now)) return;
 	N.theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
-	if (!N.u[N.theme]) {
+	if (!N.px[N.theme]) {
 		fprintf(stderr, "portkeys: getting hot (%d mC), but no notice to show\n", H.mc);
 		return;
 	}
@@ -1542,7 +1488,8 @@ static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, fl
 		const uint32_t *px = N.own ? N.own : N.px[N.theme];
 		int nw = N.own ? N.own_w : N.w[N.theme], nh = N.own ? N.own_h : N.h[N.theme];
 
-		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, (lw - nw) / 2, lh - nh - lh / 24, nw, nh };
+		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, toast_place_x(lw, nw),
+		                                                 toast_place_y(pk_s, look && a > 0), nw, nh };
 	}
 	if (look && a > 0) {
 		/* In the theme bar_show resolved at the last press, the one the
@@ -3150,48 +3097,17 @@ static void shot_pick(const frame_map *m)
 }
 
 /* The pop-up, "Screenshot saved" and the folder, with the shot laid in the
- * square the launcher left for it (PORT_SHOT_LIGHT, NOTICE_SLOT): nearest
- * pixels, and the badge's own rounded corners (src/notice.c's draw_badge)
- * cut over the slab, at the theme the bar would be in now */
+ * square the launcher left for it (PORT_SHOT_LIGHT, src/notice.h's `slot`):
+ * nearest pixels, at the theme the bar would be in now */
 static struct {
-	uint32_t *u[DS_THEMES];      /* in the launcher's units, its square in them */
-	int uw[DS_THEMES], uh[DS_THEMES], uslot[DS_THEMES][4];
-	uint32_t *px[DS_THEMES], *show;   /* in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES], *show;   /* as the launcher left it, and with the shot */
 	int w[DS_THEMES], h[DS_THEMES], slot[DS_THEMES][4];
 } SN;
 
 static void shot_notice_load(void)
 {
-	SN.u[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.uw[DS_LIGHT], &SN.uh[DS_LIGHT], SN.uslot[DS_LIGHT]);
-	SN.u[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.uw[DS_DARK], &SN.uh[DS_DARK], SN.uslot[DS_DARK]);
-}
-
-/* The heat notice, the battery's and the screenshot's pop-up in the panel's
- * pixels, at pk_s (panel_fit): made again only when the panel is a new one.
- * Nothing holds the old pixels past this: a frame up is put again from N's
- * (its pointer changed, scene_put), the battery's notice up goes on with its
- * new pixels, and the pop-up shows a copy (SN.show). */
-static void notices_fit(void)
-{
-	int t;
-
-	for (t = 0; t < DS_THEMES; t++) {
-		const bool batt_up = N.own && N.own == BN.px[t];
-
-		free(N.px[t]);
-		N.px[t] = dtov_scale(N.u[t], N.uw[t], N.uh[t], pk_s, &N.w[t], &N.h[t], NULL, NULL);
-		free(BN.px[t]);
-		BN.px[t] = dtov_scale(BN.u[t], BN.uw[t], BN.uh[t], pk_s, &BN.w[t], &BN.h[t], NULL, NULL);
-		if (batt_up) {
-			N.own = BN.px[t];
-			N.own_w = BN.w[t];
-			N.own_h = BN.h[t];
-			if (!N.own) N.live = false;
-		}
-		free(SN.px[t]);
-		SN.px[t] = dtov_scale(SN.u[t], SN.uw[t], SN.uh[t], pk_s, &SN.w[t], &SN.h[t], SN.uslot[t],
-		                      SN.slot[t]);
-	}
+	SN.px[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.w[DS_LIGHT], &SN.h[DS_LIGHT], SN.slot[DS_LIGHT]);
+	SN.px[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.w[DS_DARK], &SN.h[DS_DARK], SN.slot[DS_DARK]);
 }
 
 /* Its size in a theme, 0 x 0 for none, for the buffers (notice_bytes) */
@@ -4362,8 +4278,8 @@ int main(int argc, char **argv)
 	notice_load(DS_LIGHT, PORT_HEAT_LIGHT);
 	notice_load(DS_DARK, PORT_HEAT_DARK);
 	/* ...and the battery's, the same way (batt_save_up) */
-	BN.u[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.uw[DS_LIGHT], &BN.uh[DS_LIGHT], NULL);
-	BN.u[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.uw[DS_DARK], &BN.uh[DS_DARK], NULL);
+	BN.px[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.w[DS_LIGHT], &BN.h[DS_LIGHT], NULL);
+	BN.px[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.w[DS_DARK], &BN.h[DS_DARK], NULL);
 	/* The low-battery disc and On-Screen Stats over your PICO-8 (over_tick) */
 	O.allowed = menu_tag && port_menu_overlays(menu_tag);
 	pkover_fps_init(&O.fps);

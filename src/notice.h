@@ -4,7 +4,9 @@
 
 #include <stdbool.h>
 
-#include "design.h"
+#include <SDL.h>
+
+#include "toastart.h"
 
 /* A line of text, rendered to the file Diatom composites over a running game.
  *
@@ -22,75 +24,51 @@
  * and filtering it checks should not need a window to be tested.
  */
 
+/* What a toast over a game or a port says. All but `head` may be left 0. */
+typedef struct {
+	const char *head;        /* the news: "Saved" */
+	const char *body;        /* its detail: "Slot 2"; NULL or "" for one line */
+	toastart_id art;         /* the drawing on its tile */
+	toast_tone tone;         /* its sign, edge and tile (src/toast.h) */
+	bool gray;               /* the drawing without its colors: not won yet */
+	const char *picture;     /* a PNG in the drawing's place, `art` where it
+	                          * will not load */
+	bool square;             /* the picture cut square: an achievement's badge */
+	bool slot;               /* the picture's place left empty for another
+	                          * program: portkeys puts a port's screenshot
+	                          * there, where this process cannot draw
+	                          * (src/portmenu.h, PORT_SHOT_LIGHT) */
+	bool zyper;              /* Zyper at the right end */
+	int value, target;       /* progress, a strip at the foot; target 0 none */
+} notice;
+
 /* Writes `path` in Diatom's overlay format: "DTOV", uint16 w, uint16 h, then
- * w*h BGRA rows. False if there is no font or the file cannot be written.
+ * w*h BGRA rows, and with `slot` the square's place after them: "SLOT", then
+ * x, y, the side and 0 as uint16. All little-endian, and in the PANEL'S
+ * pixels: whoever shows it lays it one to one, or its cells blur. Where it
+ * goes is src/toastplace.h's. False if there is no font or the file cannot
+ * be written.
  *
- * Drawn in theme `theme_ix`, DS_LIGHT or DS_DARK (DESIGN.md 11.7: a slab of
- * **surface**, its heading **text-dim** and its body **text**), which the
- * caller reads as it asks: a notice is rendered while a game runs, and Auto
- * can have turned the theme at the Night Hours since the game started, so the
- * theme is the one on at this moment and never one this file kept. The
- * launcher's theme_index() is that, ticked through the game (on_game_tick),
- * and it is what THEME_FILE says to Diatom's bar beside the notice. */
-bool notice_render(const char *heading, const char *body, const char *path,
-                   int theme_ix);
+ * Drawn in theme `theme_ix`, DS_LIGHT or DS_DARK, which the caller reads as
+ * it asks: a notice is rendered while a game runs, and Auto can have turned
+ * the theme at the Night Hours since the game started, so the theme is the
+ * one on at this moment and never one this file kept. */
+bool notice_render(const notice *n, const char *path, int theme_ix);
 
-/* What an achievement's notice carries besides its words (`look`, below): the
- * plain badge where the card has no art for it, and Zyper. Notice kinds that
- * are not about an achievement - the set's arrival, fast forward, "Getting
- * hot" - carry neither. */
-#define NOTICE_ICON  1   /* a trophy on a tile when `badge` is NULL or will
-                          * not load, so the slab has the badge's shape
-                          * whether the card has the art or not */
-#define NOTICE_ZYPER 2   /* Zyper at the right end, DESIGN.md 11.7 */
-#define NOTICE_PICTURE 4 /* `badge` is a picture, a screenshot: kept in its
-                          * own shape, as tall as the two lines, where a
-                          * badge is made square (my pick in the Controls
-                          * lab, 2026-11-19: the shot itself, small, beside
-                          * "Screenshot saved") */
-#define NOTICE_SLOT 8    /* a square of the picture's size left empty where
-                          * `badge` would go, for another program to fill:
-                          * portkeys puts your PICO-8's screenshot there over
-                          * the program, where this process cannot draw
-                          * (src/portmenu.h, PORT_SHOT_LIGHT). The file gets
-                          * the square's place after its pixels: "SLOT", then
-                          * x, y, the side and the corner's radius as uint16
-                          * little-endian, in the notice's pixels. `badge` is
-                          * not read. */
+/* The same for Diatom, which scales what it is handed from the launcher's
+ * units to the panel and lays it at the foot of the game */
+bool notice_render_game(const notice *n, const char *path, int theme_ix);
 
-/* The same slab with an achievement's badge at its left, the lines
- * left-aligned beside it - `badge` a PNG, NULL or one that will not load for
- * none, which is notice_render unless `look` has NOTICE_ICON, which puts the
- * plain badge there (noticeart_plain), locked-looking for a progress notice,
- * whose achievement is not won. With `target` above 0 it is a progress
- * notice: the heading (the achievement's name) over a strip in
- * **accent-ink** on **track**, `value` of `target` filled, and `body` (the
- * count, "74 / 100") under it in **meta** **text**. My picks in the
- * achievements lab, 2026-11-05. */
-bool notice_render_ex(const char *heading, const char *body, const char *badge,
-                      unsigned look, int value, int target, const char *path,
-                      int theme_ix);
-
-/* A mark the launcher draws itself, where a badge goes */
-typedef enum {
-	NOTICE_MARK_NONE,
-	NOTICE_MARK_HEAT,   /* a thermometer in **warning**: "Getting hot" */
-	NOTICE_MARK_BATTERY, /* the status corner's battery mark at the critical
-	                      * level, in **warning**: "Battery almost empty"
-	                      * over a port (DESIGN.md 11.78) */
-} notice_mark;
-
-/* The slab with `mark` at its left as tall as the two lines, the lines
- * left-aligned beside it, as a badge's (DESIGN.md 11.23: "Getting hot" over
- * a game). NOTICE_MARK_NONE is notice_render. */
-bool notice_render_mark(const char *heading, const char *body, notice_mark mark,
-                        const char *path, int theme_ix);
+/* The file `path` as a texture for the launcher's own screens, and where it
+ * goes there in the canvas's units (src/toastplace.h): under the level bar
+ * while `bar_up`. NULL when it cannot be read; the caller destroys it. */
+SDL_Texture *notice_texture(SDL_Renderer *r, const char *path, SDL_FRect *at);
+void notice_place(SDL_FRect *at, bool bar_up);
 
 /* The thermometer alone, `size` pixels tall and half as wide: its outline in
  * `ink` and its mercury in `fill`, ARGB8888 with straight alpha, for a
  * texture (Zyper's bubble on the home, DESIGN.md 11.23). The caller frees
  * it; NULL when it cannot be made. */
-struct SDL_Surface;
-struct SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill);
+SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill);
 
 #endif

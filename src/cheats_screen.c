@@ -164,7 +164,7 @@ void cheats_game_started(void)
 
 	if (g_cg.count <= 0) return;
 	snprintf(body, sizeof body, TN(S_CHEATS_POPUP, g_cg.count), g_cg.count);
-	popup_say(T(S_CHEATS_ROW), body);
+	popup_say(TOASTART_CHECK, T(S_CHEATS_ROW), body);
 }
 
 static void crash_key(const char *tag, const char *file, char *out, size_t n)
