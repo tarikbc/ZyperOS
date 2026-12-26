@@ -87,7 +87,7 @@
  "BatleXP G350": "BatleXP G350",
  "Plug the computer in with a USB-A to USB-C cable.": "用 USB-A 转 USB-C 数据线接上电脑。",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
- "Plug the computer in.": "接上电脑。",
+ "Not in 1.1.2: use Wi-Fi File Transfer.": "1.1.2 中不可用：请使用 Wi-Fi 文件传输。",
  "Computer Connected: Charge Only, File Transfer or Flash Drive": "已连接电脑：仅充电、文件传输或 U 盘",
  "On most handhelds, a computer on the cable gets a question first. A wall charger never does.": "在大多数掌机上，接上数据线的电脑会先收到一个询问。充电头从来不会。",
  "USB File Transfer when the computer takes no address: Address waiting, and a hint to check Network adapters in Device Manager": "电脑没有获取地址时的 USB 文件传输：地址等待中，并提示在设备管理器中查看网络适配器",

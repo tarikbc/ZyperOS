@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-diatom-ports
 #| each Diatom port's power ceilings, On-Screen Stats zones and sound controls are its own device's
 #| (`tools/diatom-ports-check.py`): `port/pixel2.c`, `r36s.c` and `rg35xxsp.c` preprocessed with

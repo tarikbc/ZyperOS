@@ -64,11 +64,13 @@ static bool link_on;
 #include "device.h"
 #include "displayback.h"
 #include "fileio.h"
+#include "heldframe.h"
 #include "hwput.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
 #include "nightkeep.h"
 #include "levels.h"
 #include "panelgamma.h"
+#include "phoneclient.h"
 #include "phonelink.h"
 #include "platform.h"
 #include "portmenu.h"
@@ -236,6 +238,9 @@ static int           drm_fd = -1;      /* SDL's, for passing the display to Diat
 static displayback_panel px_panel;
 static bool          display_lost;
 static Uint32        display_lost_at;
+/* How long a frame that is held back asks for the display: a frame's time,
+ * which the flip it does not have would have taken */
+#define HELD_FRAME_MS 16
 
 SDL_Renderer *plat_renderer(void) { return ren; }
 
@@ -322,7 +327,7 @@ static bool take_back(unsigned max_ms, int *err)
 	int waited = displayback_master(drm_fd, max_ms, err), lit;
 
 	if (waited < 0) return false;
-	if (waited > 0)
+	if (waited > 0 && max_ms > HELD_FRAME_MS)       /* a held frame says its own */
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	display_held = true;
@@ -467,9 +472,10 @@ static void show_screen(void)
  * had put the logo back up at power-off.
  *
  * With the display not ours after a game (device_display_take gave up on its
- * bound), master is asked for once a frame, and the frame is held back until
- * it comes: SDL's flip would only be refused (EACCES), once a frame, in the
- * log. The frame stays in screen_tex and goes up the moment master does. */
+ * bound), master is asked for at each frame, for a frame's time, and the
+ * frame is held back until it comes: SDL's flip would only be refused
+ * (EACCES), once a frame, in the log. The frame is drawn in screen_tex all the
+ * same (heldframe.h), and goes up the moment master comes. */
 void plat_present(void)
 {
 	Uint8 r, g, b, a;
@@ -489,7 +495,8 @@ void plat_present(void)
 	} else if (display_lost) {
 		int err = 0;
 
-		if (take_back(0, &err)) {
+		heldframe_send(ren);    /* no present sends this frame's drawing on */
+		if (take_back(HELD_FRAME_MS, &err)) {
 			display_lost = false;
 			fprintf(stderr, "video: took the display back at a frame, %u ms after the game\n",
 			        (unsigned)(SDL_GetTicks() - display_lost_at));
@@ -2073,71 +2080,6 @@ bool plat_usb_power_mode(bool automatic)
 	return ok;
 }
 
-/* A phone's USB tethering (phonelink.h). The phone's network interface, by
- * its driver, renamed PHONELINK_IF while still down (the kernel gave it
- * "usb0" when that was free, and USB File Transfer's gadget needs that
- * name), brought up, and a lease asked of the phone's DHCP server once, as
- * Wi-Fi's is (plastron's wifi-dhcp): udhcpc stays and renews, its script
- * sets the address and a default route through the phone (whose internet the
- * handheld then has: the clock syncs, as on Wi-Fi). When the interface goes
- * (the cable out, tethering off), the client goes too. All that only with
- * `act` (the plug answered Phone); otherwise it is only looked at. A few
- * small reads; asked twice a second at most. */
-#define PHONE_DHCP_PID "/var/run/udhcpc." PHONELINK_IF ".pid"
-
-static pid_t phone_dhcp_running(void)
-{
-	char buf[16] = "";
-	pid_t pid;
-
-	if (!read_small(PHONE_DHCP_PID, buf, sizeof buf)) return 0;
-	pid = (pid_t)atoi(buf);
-	return pid > 0 && kill(pid, 0) == 0 ? pid : 0;
-}
-
-/* The phone's network is gone: its client ended, and its name server taken
- * out of /etc/resolv.conf, which the client, ended by SIGTERM or stopped by
- * the interface going, leaves there (gone-links says what that did). Asked
- * for a phone that went under a port or a game too, whose launcher is
- * another one now, so the files say whether there is anything to do. */
-static void phone_gone(void)
-{
-	char resolv[1024];
-	pid_t pid = phone_dhcp_running();
-
-	if (pid) {
-		kill(pid, SIGTERM);
-		unlink(PHONE_DHCP_PID);
-		fprintf(stderr, "usb: the phone's network went\n");
-	}
-	if (read_small("/etc/resolv.conf", resolv, sizeof resolv) && phonelink_left(resolv)) {
-		char *argv[] = { "/bin/sh", PHONELINK_GONE, "deconfig", NULL };
-
-		fprintf(stderr, "usb: the phone's name server taken out (%d)\n", spawn_capture(argv, NULL, 0, 3));
-	}
-}
-
-static void phone_dhcp_start(const char *ifname)
-{
-	pid_t pid = fork();
-
-	if (pid < 0) return;
-	if (pid == 0) {
-		if (fork() == 0) {
-			char *argv[] = { "/sbin/udhcpc", "-i", (char *)ifname, "-S", "-t", "10", "-T", "3",
-			                 "-b", "-p", PHONE_DHCP_PID, NULL };
-			int null = open("/dev/null", O_RDWR);
-
-			if (null >= 0) { dup2(null, 1); dup2(null, 2); }
-			execv(argv[0], argv);
-			_exit(127);
-		}
-		_exit(0);
-	}
-	waitpid(pid, NULL, 0);
-	fprintf(stderr, "usb: the phone's network %s: asking it for an address\n", ifname);
-}
-
 static bool netdev_up(const char *ifname)
 {
 	char path[96], buf[32];
@@ -2146,6 +2088,16 @@ static bool netdev_up(const char *ifname)
 	return read_small(path, buf, sizeof buf) && (strtoul(buf, NULL, 16) & 1);   /* IFF_UP */
 }
 
+/* A phone's USB tethering (phonelink.h). The phone's network interface, by
+ * its driver, renamed PHONELINK_IF while still down (the kernel gave it
+ * "usb0" when that was free, and USB File Transfer's gadget needs that
+ * name), brought up, and a lease asked of the phone's DHCP server once, as
+ * Wi-Fi's is (phoneclient.h): udhcpc stays and renews, its script sets the
+ * address and a default route through the phone, before Wi-Fi's (whose
+ * internet the handheld then has: the clock syncs, as on Wi-Fi). When the
+ * interface goes (the cable out, tethering off), the client goes too. All
+ * that only with `act` (the plug answered Phone); otherwise it is only looked
+ * at. A few small reads; asked twice a second at most. */
 bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 {
 	char names[16][IFNAMSIZ], drivers[16][32], name[IFNAMSIZ];
@@ -2174,24 +2126,21 @@ bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 	}
 	if (d) closedir(d);
 	if ((k = phonelink_pick(np, dp, count)) < 0) {
-		if (act) phone_gone();
+		if (act) phoneclient_gone();
 		return false;
 	}
 	snprintf(name, sizeof name, "%s", names[k]);
-	if (act && strcmp(name, PHONELINK_IF) && !netdev_up(name)) {
-		char *argv[] = { "/sbin/ip", "link", "set", "dev", name, "name", PHONELINK_IF, NULL };
-		int r = spawn_capture(argv, NULL, 0, 3);
-
-		fprintf(stderr, "usb: the phone's network (%s, %s) renamed %s (%d)\n", name, drivers[k],
-		        PHONELINK_IF, r);
-		if (r == 0) snprintf(name, sizeof name, "%s", PHONELINK_IF);
+	if (act) {
+		if (!phoneclient_name(name)) return false;
+		snprintf(name, sizeof name, "%s", PHONELINK_IF);
 	}
 	if (act && !netdev_up(name)) {
 		char *argv[] = { "/sbin/ip", "link", "set", name, "up", NULL };
 
+		phoneclient_prepare(name);
 		fprintf(stderr, "usb: the phone's network up (%d)\n", spawn_capture(argv, NULL, 0, 3));
 	}
-	if (act && !phone_dhcp_running()) phone_dhcp_start(name);
+	if (act) phoneclient_follow(name);
 	if (ifname && in) snprintf(ifname, in, "%s", name);
 	if (ip && n && (fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0)) >= 0) {
 		struct ifreq ifr;

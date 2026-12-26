@@ -6,7 +6,7 @@ import { refreshSeasoned } from "./trust.js";
 
 export const now = () => Date.now();
 // The tool that made a change, kept beside the history line (src/mcp/act.js)
-const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
+export const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
 // Names only the Board's own accounts carry (ZyperBot, src/zyperbot.js), so
 // nobody passes for it. Read without case, width or accents, with the letters

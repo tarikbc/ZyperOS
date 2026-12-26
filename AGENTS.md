@@ -1,5 +1,8 @@
 # Notes for coding agents
 
+The developer docs start at [docs/index.md](docs/index.md), and
+[docs/nav.txt](docs/nav.txt) lists every page and its file.
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Its rule "Root cause, not
 workarounds" is binding for every change here:
 

@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, person } from "./helpers.js";
-import { makeRoles, syncRole, deliverShouts, queueShout, seasonRoles } from "../src/discord.js";
+import { makeRoles, syncRole, deliverShouts, queueShout, seasonRoles, countCutShouts } from "../src/discord.js";
 import { award, endSeason } from "../src/bones.js";
 
 const E = () => ({ ...env, DISCORD_GUILD_ID: "G", DISCORD_GENERAL_ID: "GEN", DISCORD_TOKEN: "b", ORIGIN: "https://zyperos.com" });
@@ -59,6 +59,18 @@ describe("roles", () => {
     await award(E(), p, "bug_fixed", "req:1", 200);
     expect(memberRoles.D1).toEqual(["R0"]);
   });
+  it("a rank whose role was cut short is seen at the next look: the rank is kept after its role", async () => {
+    await makeRoles(E());
+    const p = await withDiscord("joshua", "D1"), { checkRank } = await import("../src/bones.js");
+    await award(E(), p, "bug_ok", "req:1", 10);
+    await env.DB.prepare("INSERT INTO bones (person_id, amount, kind, ref, status, created_at) VALUES (?, 300, 'bug_fixed', 'req:2', 'ok', 1)").bind(p).run();
+    const DB = { prepare: sql => { if (sql.includes("SET rank_role")) throw new Error("cut short"); return env.DB.prepare(sql); }, batch: l => env.DB.batch(l) };
+    await expect(checkRank({ ...E(), DB }, null, p)).rejects.toThrow("cut short");
+    expect(await env.DB.prepare("SELECT rank_role FROM people WHERE id = ?").bind(p).first()).toEqual({ rank_role: "Pup" });
+    memberRoles.D1 = [];
+    await checkRank(E(), null, p);
+    expect(memberRoles.D1).toEqual(["R0"]);
+  });
 });
 
 describe("shout-outs", () => {
@@ -86,6 +98,38 @@ describe("shout-outs", () => {
     await queueShout(E(), null, b, "rank", "Tracker", "is a **Tracker** now!");
     await deliverShouts(E());
     expect(posts()).toEqual([]);
+  });
+  it("one that was cut short is never posted again by itself: a maintainer says if it is there, and the person's next ones go on after a day", async () => {
+    const p = await withDiscord("joshua", "D1"), [m] = await signedIn("tarik", { github: "tarikbc", maint: true }), HOUR = 3600000;
+    const cut = async () => (await env.DB.prepare("SELECT value FROM settings WHERE key = 'shouts_cut'").first() || {}).value || null, at = t => env.DB.prepare("UPDATE shouts SET sent_at = ? WHERE kind = 'rank'").bind(t).run();
+    await queueShout(E(), null, p, "rank", "Tracker", "is a **Tracker** now!");
+    // It may still be on its way: nobody is asked yet
+    await at(-Date.now()); await countCutShouts(E());
+    expect(await cut()).toBe(null);
+    await at(-(Date.now() - HOUR)); await deliverShouts(E()); await countCutShouts(E());
+    expect([posts().length, await cut()]).toEqual([0, "1"]);
+    let t = await (await call("/board/discord", { cookie: m, envOver: E() })).text();
+    expect(t).toContain("Is this in #general?");
+    const { controlRoomData } = await import("../src/control-room.js"), { words } = await import("../src/pages/control-room.js");
+    const st = words(await controlRoomData(env, null)).stations.find(s => s.id === "release");
+    expect(st).toMatchObject({ lamp: "warn", for_you: 1 });
+    expect(st.says).toContain("Posts to #general that may not have arrived: 1.");
+    // A day for the person's next one, not for ever, with an unknown time too
+    await queueShout(E(), null, p, "toy", "duck", "found a secret toy!");
+    await deliverShouts(E()); expect(posts()).toHaveLength(0);
+    await at(-(Date.now() - 25 * HOUR)); await deliverShouts(E()); expect(posts()).toHaveLength(1);
+    await env.DB.prepare("UPDATE shouts SET sent_at = 1 WHERE kind = 'toy'").run();
+    const id = (await env.DB.prepare("SELECT id FROM shouts WHERE kind = 'rank'").first()).id, say = (what, cookie = m) => call("/board/discord/shout", { method: "POST", cookie, envOver: E(), form: { id: String(id), do: what } });
+    const [other] = await signedIn("other");
+    expect((await say("again", other)).status).toBe(404);
+    expect(posts()).toHaveLength(1);
+    await say("again");
+    expect(posts()).toHaveLength(2);
+    // Answered twice posts once
+    await say("again");
+    expect([posts().length, await cut()]).toEqual([2, null]);
+    await at(0); await say("there");
+    expect([posts().length, await cut()]).toEqual([2, null]);
   });
   it("someone with no Discord is named in bold, with no ping", async () => {
     const p = await person("kai");
