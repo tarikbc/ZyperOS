@@ -13,7 +13,7 @@
 #include "atomic.h"
 #include "resumesave.h"
 #include "syncconfl.h"
-#include "safemove.h"
+#include "syncolder.h"
 
 /* "Moss Knight.srm" into its base and its extension (".srm", or "") */
 static void split(const char *file, char *base, size_t bn, const char **ext)
@@ -95,61 +95,7 @@ bool syncconfl_pair(const char *dir, const char *file, syncconfl_file out[2])
 	return true;
 }
 
-void syncconfl_version_name(const char *file, time_t t, char *out, size_t n)
-{
-	char base[SYNCCONFL_NAME], stamp[32];
-	const char *ext;
-	struct tm tm;
-
-	split(file, base, sizeof base, &ext);
-	localtime_r(&t, &tm);
-	strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tm);
-	snprintf(out, n, "%s~%s%s", base, stamp, ext);
-}
-
-/* `vdir` and the folders above it that are not there yet */
-static bool mkdirs(const char *vdir)
-{
-	char p[1200];
-	size_t i;
-
-	if (snprintf(p, sizeof p, "%s", vdir) >= (int)sizeof p) return false;
-	for (i = 1; p[i]; i++)
-		if (p[i] == '/') {
-			p[i] = '\0';
-			if (mkdir(p, 0755) && errno != EEXIST) return false;
-			p[i] = '/';
-		}
-	return !mkdir(p, 0755) || errno == EEXIST;
-}
-
-/* `name` in `dir` into `vdir` under its version name for `file` at `t`, as
- * Syncthing's versioning names one it puts there (the time it goes there);
- * a name taken already (two copies of one second) gets the next second */
-static bool to_versions_in(const char *dir, const char *vdir, const char *file, const char *name, time_t t)
-{
-	char from[1200], to[1800], vname[SYNCCONFL_NAME + 32];
-	int k;
-
-	if (snprintf(from, sizeof from, "%s/%s", dir, name) >= (int)sizeof from) return false;
-	if (!mkdirs(vdir)) return false;
-	for (k = 0; k < 60; k++) {
-		struct stat st;
-
-		syncconfl_version_name(file, t + k, vname, sizeof vname);
-		if (snprintf(to, sizeof to, "%s/%s", vdir, vname) >= (int)sizeof to) return false;
-		if (stat(to, &st)) break;
-	}
-	return rename(from, to) == 0;
-}
-
-static bool to_versions(const char *dir, const char *file, const char *name, time_t t)
-{
-	char vdir[1200];
-
-	snprintf(vdir, sizeof vdir, "%s/.stversions", dir);
-	return to_versions_in(dir, vdir, file, name, t);
-}
+void syncconfl_version_name(const char *file, time_t t, char *out, size_t n) { syncolder_name(file, t, out, n); }
 
 /* The name `file` has in `dir` on the card (its case may not be the
  * caller's: src/synccase.h), else `fallback` */
@@ -186,32 +132,32 @@ bool syncconfl_resolve_into(const char *dir, const char *vdir, const char *file,
 	int n = syncconfl_find(dir, file, c, SYNCCONFL_MAX), i;
 	bool ok = true, have = fill(dir, file, &cur);
 	char from[1200], to[1200], name[SYNCCONFL_NAME], shared[SYNCCONFL_NAME];
-	time_t now = time(NULL);
 
 	/* Nothing kept: the file and every copy of it into the older copies */
 	if (!keep) {
-		if (have) ok &= to_versions_in(dir, vdir, file, file, now);
-		for (i = 0; i < n; i++) ok &= to_versions_in(dir, vdir, file, c[i].name, now);
+		if (have) ok &= syncolder_aside(dir, file, vdir, file);
+		for (i = 0; i < n; i++) ok &= syncolder_aside(dir, c[i].name, vdir, file);
 		return ok;
 	}
 	if (!strcmp(keep, file)) {
-		for (i = 0; i < n; i++) ok &= to_versions_in(dir, vdir, file, c[i].name, now);
+		for (i = 0; i < n; i++) ok &= syncolder_aside(dir, c[i].name, vdir, file);
 		return ok;
 	}
 	/* A conflict copy kept: the save as it was goes first, then the copy
 	 * takes its name, as the card has it (else as Sync shares it: never
-	 * renamed to another case), then the rest */
+	 * renamed to another case), then the rest. Where one cannot go, the
+	 * copy does not take its name: that would be over it. */
 	shared_name(keep, shared, sizeof shared);
 	card_name(dir, file, shared, name, sizeof name);
-	if (have) ok &= to_versions_in(dir, vdir, file, file, now);
+	if (have && !syncolder_aside(dir, file, vdir, file)) return false;
 	/* and a save under that name still there (a disk that tells case
 	 * apart): the older copies too, never written over */
-	if (strcmp(name, file) && fill(dir, name, &cur)) ok &= to_versions_in(dir, vdir, name, name, now);
+	if (strcmp(name, file) && fill(dir, name, &cur) && !syncolder_aside(dir, name, vdir, name)) return false;
 	if (snprintf(from, sizeof from, "%s/%s", dir, keep) >= (int)sizeof from ||
 	    snprintf(to, sizeof to, "%s/%s", dir, name) >= (int)sizeof to || rename(from, to))
 		return false;
 	for (i = 0; i < n; i++)
-		if (strcmp(c[i].name, keep)) ok &= to_versions_in(dir, vdir, file, c[i].name, now);
+		if (strcmp(c[i].name, keep)) ok &= syncolder_aside(dir, c[i].name, vdir, file);
 	return ok;
 }
 
@@ -227,22 +173,12 @@ bool syncconfl_set_aside(const char *dir, const char *vdir, const char *file)
 {
 	syncconfl_file cur;
 
-	return fill(dir, file, &cur) && to_versions_in(dir, vdir, file, file, time(NULL));
+	return fill(dir, file, &cur) && syncolder_aside(dir, file, vdir, file);
 }
 
 bool syncconfl_older(const char *vdir, const char *name, const char *file)
 {
-	int at = open(vdir, O_RDONLY | O_DIRECTORY | O_CLOEXEC), k, r = SAFEMOVE_NOT;
-	char vname[SYNCCONFL_NAME + 32];
-	time_t now = time(NULL);
-
-	if (at < 0) return false;
-	for (k = 0; k < 60; k++) {
-		syncconfl_version_name(file, now + k, vname, sizeof vname);
-		if ((r = safemove_new_at(at, name, at, vname)) != SAFEMOVE_NOT || errno != EEXIST) break;
-	}
-	close(at);
-	return r == SAFEMOVE_DONE;
+	return syncolder_aside(vdir, name, vdir, file);
 }
 
 /* ---- who played a version ------------------------------------------------ */
@@ -430,24 +366,15 @@ int syncconfl_game_versions(const syncconfl_game *g, const syncconfl_session *s,
 
 int syncconfl_versions(const char *dir, const char *file, syncconfl_file *out, int max)
 {
-	char vdir[1200], base[SYNCCONFL_NAME], head[SYNCCONFL_NAME + 2];
-	const char *ext;
+	char vdir[1200];
 	DIR *d;
 	struct dirent *e;
 	int n = 0;
 
-	split(file, base, sizeof base, &ext);
-	snprintf(head, sizeof head, "%s~", base);
 	snprintf(vdir, sizeof vdir, "%s/.stversions", dir);
 	if (!(d = opendir(vdir))) return 0;
-	while ((e = readdir(d)) && n < max) {
-		size_t hl = strlen(head), el = strlen(ext), l = strlen(e->d_name);
-
-		/* <base>~YYYYMMDD-HHMMSS<ext>, the base in any case */
-		if (l != hl + 15 + el || strncasecmp(e->d_name, head, hl) || strcasecmp(e->d_name + l - el, ext)) continue;
-		if (e->d_name[hl + 8] != '-') continue;
-		if (fill(vdir, e->d_name, &out[n])) n++;
-	}
+	while ((e = readdir(d)) && n < max)
+		if (syncolder_of(file, e->d_name) && fill(vdir, e->d_name, &out[n])) n++;
 	closedir(d);
 	qsort(out, (size_t)n, sizeof *out, newest_first);
 	return n;
@@ -455,24 +382,19 @@ int syncconfl_versions(const char *dir, const char *file, syncconfl_file *out, i
 
 bool syncconfl_put_back(const char *dir, const char *file, const char *version)
 {
-	char from[1800], to[1200], held[1800], name[SYNCCONFL_NAME];
+	char vdir[1200], from[1800], to[1200], name[SYNCCONFL_NAME];
 	syncconfl_file cur;
 	struct stat st;
 
-	if (snprintf(from, sizeof from, "%s/.stversions/%s", dir, version) >= (int)sizeof from || stat(from, &st))
+	if (snprintf(vdir, sizeof vdir, "%s/.stversions", dir) >= (int)sizeof vdir ||
+	    snprintf(from, sizeof from, "%s/%s", vdir, version) >= (int)sizeof from || stat(from, &st))
 		return false;
 	/* Back under the name the save has on the card */
 	card_name(dir, file, file, name, sizeof name);
-	/* The version out of the way under a name of its own first, so the
-	 * save now can take its place in the older copies even at that second */
-	if (snprintf(held, sizeof held, "%s/.stversions/.%s.zyperos-new", dir, version) >= (int)sizeof held ||
-	    rename(from, held))
-		return false;
-	if (fill(dir, file, &cur) && !to_versions(dir, file, file, time(NULL))) {
-		rename(held, from);
-		return false;
-	}
-	if (snprintf(to, sizeof to, "%s/%s", dir, name) >= (int)sizeof to || rename(held, to)) return false;
+	/* The save now goes into the older copies first: never over this one,
+	 * nor over another of them (src/syncolder.h) */
+	if (fill(dir, file, &cur) && !syncolder_aside(dir, file, vdir, file)) return false;
+	if (snprintf(to, sizeof to, "%s/%s", dir, name) >= (int)sizeof to || rename(from, to)) return false;
 	/* Put back now: its time says so, and Syncthing sends it on as this
 	 * handheld's newest change */
 	utimes(to, NULL);
