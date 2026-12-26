@@ -49,6 +49,13 @@ the shelf asks, on Cancel; B keeps the pick and a second start that dies the
 same way asks nothing (the shelf back without the line the launcher writes
 before it asks); a pick more and it asks again, Reset forgets both, and
 the game starts.
+
+And beside them once more, as the Pixel 2 (the page is one on every
+handheld), rows the core hides (STUBCORE_DISPLAY; `--device hidden-rows` is
+that walk alone): an option with no row now is left out; the cursor stays on
+the option that was changed as the rows over it come and go, from its list
+too; a hidden option keeps its pick, the next start has it, and Reset forgets
+it.
 """
 import argparse
 import importlib.machinery
@@ -80,6 +87,8 @@ BORDERS = 'Use Super Game Boy Borders (Restart)'
 SHELF = ('games', 'systems')
 PROBE, START = 'coreopt.NES.stubcore_probe', 'coreopt.NES.stubcore_start'
 DIES, ASKED = 'dying as the game loads', 'ended before its first frame'
+HIDDEN = 'hidden-rows'      # the walk of the rows a core hides, as the Pixel 2
+WALKS = [*ids(), HIDDEN]
 
 
 class Stopped(Exception):
@@ -387,6 +396,85 @@ def start_fail_walk(h, game, core):
     h.ends_game()
 
 
+def hidden_walk(h, game, core):
+    """Rows a core hides (STUBCORE_DISPLAY): Under has a row while the Probe
+    is at its default, Above while it is not, and Above is over the Probe, so
+    the Probe's own row moves as its value does"""
+    above, under = 'coreopt.NES.stubcore_above', 'coreopt.NES.stubcore_under'
+
+    def opens(what, ran=None):
+        n = h.said(ran) if ran else 0
+        h.runs(game, core, what)
+        if ran:
+            h.check(h.more(ran, n), f'the core was started with {ran.split(": ")[1]}')
+        h.menu()
+        h.page(SETTINGS)
+        h.must(h.until(lambda: h.state().get('focus') not in (None, '', 'No options.')), f'its options {h.on()}')
+
+    def shown(want, what):
+        got = h.rows()
+        h.check(got == want, f'{what} ({got})')
+
+    def moves(act, focus, what):
+        """act(), the cursor on another row place, and still on `focus`"""
+        was = h.state().get('cursor')
+        act()
+        h.must(h.until(lambda: h.is_at(SETTINGS, focus) and h.state().get('cursor') != was), f'{what} {h.on()}')
+
+    opens(f'{SETTINGS} with rows the core hides: the game runs')
+    shown(['Probe', 'Under'], 'the page leaves out the option the core hides')
+    h.must(h.to('down', 'Under'), f'Down to Under {h.on()}')
+    h.press('right')
+    h.must(h.kept(under, 'on'), f'a pick of Under is kept ({h.rows_kept()})')
+    h.must(h.to('up', 'Probe'), f'Up to the Probe {h.on()}')
+
+    # From its list, two steps away: the first step already moves the rows
+    place = h.state().get('cursor')
+    h.press('a')
+    h.must(h.until(lambda: h.is_at('Probe', 'probe-default')), f'A opens the Probe\'s list {h.on()}')
+    h.must(h.to('down', 'probe-third'), f'Down to its third value {h.on()}')
+    h.press('a')
+    h.must(h.until(lambda: h.is_at(SETTINGS, 'Probe') and h.state().get('cursor') != place),
+           f'a pick from the list leaves the cursor on the Probe, its row one lower {h.on()}')
+    h.check(h.rows_kept() == {PROBE: 'probe-third', under: 'on'},
+            f'both steps went to the Probe, and the hidden Under keeps its pick ({h.rows_kept()})')
+    shown(['Probe', RESET, 'Above'], 'Above has come and Under gone')
+
+    # Above, which has just come, given a value and hidden again below
+    h.must(h.to('up', 'Above'), f'Up to Above {h.on()}')
+    h.press('right')
+    h.must(h.kept(above, 'on'), f'a pick of Above, just come, is kept ({h.rows_kept()})')
+    h.must(h.to('down', 'Probe'), f'Down to the Probe {h.on()}')
+
+    # Left and Right, there and back
+    h.press('left')
+    h.must(h.kept(PROBE, 'probe-other'), f'Left on the Probe ({h.rows_kept()})')
+    moves(lambda: h.press('left'), 'Probe', 'Left to the default, the cursor still on the Probe')
+    shown(['Probe', 'Under', RESET], 'Under is back and Above gone')
+    h.ends_game()
+
+    opens('the next start', 'stubcore: above=on')
+    shown(['Probe', 'Under', RESET], 'the start had the pick of Above, which stays hidden')
+    moves(lambda: h.press('right'), 'Probe', 'Right, the same')
+    h.ends_game()
+
+    # A hidden option's pick goes to the core at the next start
+    opens('a start with Under hidden', 'stubcore: under=on')
+    got = h.rows()
+    h.check(sorted(got) == sorted(['Above', 'Probe', RESET]), f'the page opens with Above and no Under ({got})')
+
+    # Reset takes the hidden pick too
+    h.must(h.to('down', RESET), f'Down to {RESET} {h.on()}')
+    back = h.said('coreopts: stubcore_under back to off')
+    h.press('a')
+    h.asks('A asks first, on Cancel')
+    h.resets('coreopts: Reset Core Settings, 3 rows of NES forgotten', 'Reset forgets all three, the hidden one\'s too')
+    h.check(h.more('coreopts: stubcore_under back to off', back), 'the running core has the hidden one\'s default')
+    h.must(h.until(lambda: h.is_at(SETTINGS, 'Under')),
+           f'{RESET} quiet again, the cursor on the last option, Under, which is back {h.on()}')
+    h.ends_game()
+
+
 def seed_pick(card):
     """The NES's own pick of the borders, ON, in the card's library before
     the launcher starts, as a pick made in an earlier session is"""
@@ -399,8 +487,11 @@ def seed_pick(card):
     con.close()
 
 
-def walk(h, nes, gb):
+def walk(h, nes, gb, hidden):
     h.must(h.up() and h.until(lambda: h.state().get('screen') in SHELF), f'the launcher up, on its shelf {h.on()}')
+    if hidden:
+        hidden_walk(h, nes, 'fceumm')
+        return
     page_x(h, nes, 'fceumm', SETTINGS, 'coreopts: X on the page, Quit')
     page_x(h, nes, 'fceumm', 'Player 2', 'player 2: X on the page, Quit')
     pick_walk(h, nes, 'fceumm')
@@ -430,7 +521,10 @@ def end_programs(folder):
             return
 
 
-def run(desk, tmp, device):
+def run(desk, tmp, name):
+    hidden = name == HIDDEN
+    device = 'pixel2' if hidden else name
+    stub = {'STUBCORE_DISPLAY': '1'} if hidden else {'STUBCORE_MGBA': '1'}
     card = tmp / device / 'card'
     desk.make_card(card, device, False)
     desk.card_sounds(card)
@@ -470,24 +564,25 @@ def run(desk, tmp, device):
     dlog = open(dlog_path, 'w')
     dp = subprocess.Popen([str(DIATOM), '--socket', str(dsock), '--cores', str(cores),
                            '--save', str(card / 'Saves'), '--system', str(card / 'Bios')],
-                          env=dict(env, SDL_VIDEODRIVER='dummy', STUBCORE_MGBA='1'), stdout=dlog,
+                          env=dict(env, SDL_VIDEODRIVER='dummy', **stub), stdout=dlog,
                           stderr=subprocess.STDOUT)
     pidfile.write_text(f'{dp.pid}\n')      # as launch.sh notes it
     flags = tmp / device / 'flags'
     flags.mkdir()
     # The Diatom the launcher starts again after a crash declares the same
-    env.update(STUBCORE_MGBA='1')
+    env.update(stub)
     env.update(SDL_VIDEODRIVER='dummy', ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(sock),
                ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(ctl))
     env.pop('ZYPEROS_HEADLESS', None)
-    seed_pick(card)
+    if not hidden:
+        seed_pick(card)
     llog = open(llog_path, 'w')
     p = subprocess.Popen([str(BINARY), '--device', device], env=env, stdout=llog, stderr=subprocess.STDOUT)
-    h = Handheld(device, card, ctl, sock, p, llog_path, dlog_path)
+    h = Handheld(name, card, ctl, sock, p, llog_path, dlog_path)
     try:
-        walk(h, nes, gb)
+        walk(h, nes, gb, hidden)
     except Stopped:
-        print(f'  {device}: the steps after it not walked', flush=True)
+        print(f'  {name}: the steps after it not walked', flush=True)
     finally:
         try:
             if p.poll() is None:
@@ -558,9 +653,10 @@ def beside(devices, jobs):
 
 def main():
     ap = argparse.ArgumentParser(description='X is Quit on the in-game menu\'s own pages, and Reset Core Settings')
-    ap.add_argument('--device', action='append', choices=ids(), help='this handheld (more than once; default all)')
+    ap.add_argument('--device', action='append', choices=WALKS,
+                    help=f'this handheld, or {HIDDEN} (more than once; default all)')
     ap.add_argument('--jobs', type=int, default=BESIDE, help=f'handhelds beside each other ({BESIDE})')
-    ap.add_argument('--one', choices=ids(), help=argparse.SUPPRESS)
+    ap.add_argument('--one', choices=WALKS, help=argparse.SUPPRESS)
     a = ap.parse_args()
     if not BINARY.is_file() or not DIATOM.is_file() or not STUB.is_file():
         print('check-coreopts-x: skipped, no build-native/zyperos or Diatom\'s desktop build and stub')
@@ -570,7 +666,7 @@ def main():
         signal.signal(sig, lambda n, _: sys.exit(128 + n))
     if a.one:
         return one(a.one)
-    failed = beside(a.device or ids(), max(1, a.jobs))
+    failed = beside(a.device or WALKS, max(1, a.jobs))
     print('check-coreopts-x:', f'FAIL on {", ".join(failed)}' if failed else 'ok')
     return 1 if failed else 0
 

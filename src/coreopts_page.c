@@ -111,6 +111,27 @@ static void gather(coreopts_ui *ui)
 	find_own(ui);
 }
 
+/* A core that hides some of its options (codefs_hides) hides or shows them as
+ * others change: PPSSPP's Pro Ad Hoc server address has its rows only while
+ * the server is one the player types. So the list is asked for again after a
+ * change, before the rows are next built, and not between the steps of a pick
+ * from a list, which are sent to one row by its place. The cursor stays on
+ * its option (row_id). */
+static void follow_core(coreopts_ui *ui)
+{
+	codefs *now;
+
+	if (!ui->sent) return;
+	ui->sent = false;
+	if (!codefs_hides(&ui->defs)) return;
+	now = calloc(1, sizeof *now);
+	if (!now) return;
+	plat_resident_options(on_option_line, now, 400);
+	codefs_follow(&ui->defs, now);
+	codefs_clear(now);
+	free(now);
+}
+
 static void keep(coreopts_ui *ui, int i)
 {
 	char key[160];
@@ -132,6 +153,7 @@ static void keep(coreopts_ui *ui, int i)
 		db_set_str(db_lib(), key, ui->cur[i]);
 	plat_coreopts_invalidate();
 	plat_resident_line("SETOPT\tkey=%s\tvalue=%s", o->key, ui->cur[i]);
+	ui->sent = true;
 	find_own(ui);
 }
 
@@ -151,17 +173,19 @@ void coreopts_ui_finish(coreopts_ui *ui)
 int coreopts_ui_count(const coreopts_ui *ui)
 {
 	if (!ui || ui->empty) return 0;
-	return ui->defs.n;
+	return ui->nopt;
 }
 
 int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 {
-	int i, n = 0;
+	int n = 0;
 
+	ui->nopt = codefs_rows(&ui->defs, ui->opt);
 	memset(ui->sound, 0, sizeof ui->sound);
 	memset(ui->choice, 0, sizeof ui->choice);
 
-	if (ui->empty || ui->defs.n == 0) {
+	if (ui->empty || ui->nopt == 0) {
+		ui->row_id[0] = CODEFS_MAX;
 		if (max > 0) rows[n++] = MENU_NOTE(T(S_SYSMENU_CORE_SETTINGS_EMPTY));
 		return n;
 	}
@@ -169,7 +193,8 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 	/* Options, then Reset Core Settings: no rule/note footer. The row's
 	 * label is already the option's words; a pinned caption that repeated
 	 * them said nothing. */
-	for (i = 0; i < ui->defs.n && n < max; i++) {
+	while (n < ui->nopt && n < max) {
+		const int i = ui->opt[n];
 		codef *o = &ui->defs.opt[i];
 		int v, k;
 
@@ -181,6 +206,7 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 		rows[n] = (menu_row){ o->desc[0] ? o->desc : o->key,
 		                      o->nvals ? codef_label(o, v) : ui->cur[i], true };
 		ui->sound[n] = MENU_SND_RING;
+		ui->row_id[n] = (unsigned char)i;
 		for (k = 0; k < o->nvals && k < CODEFS_VALUES_MAX; k++)
 			ui->labels[i][k] = codef_label(o, k);
 		ui->choice[n] = (menu_choice){
@@ -193,7 +219,10 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 	/* Last, as Cheats' Turn All Off is: live while some option has a pick
 	 * of the player's, quiet otherwise, as Reset Buttons is; no value and
 	 * no choices, so A is the page's, which asks first (11.65) */
-	if (n < max) rows[n++] = (menu_row){ T(S_SYSMENU_CORE_SETTINGS_RESET), NULL, ui->own };
+	if (n < max) {
+		ui->row_id[n] = CODEFS_MAX;
+		rows[n++] = (menu_row){ T(S_SYSMENU_CORE_SETTINGS_RESET), NULL, ui->own };
+	}
 	return n;
 }
 
@@ -202,7 +231,7 @@ bool coreopts_ui_key(coreopts_ui *ui, in_button key, int sel)
 	int d = 0;
 
 	if (ui->empty) return false;
-	if (sel < 0 || sel >= ui->defs.n) return false;
+	if (sel < 0 || sel >= ui->nopt) return false;
 	/* A is the runner's (menu_choice): two values flip, more open a list,
 	 * each applied as Left/Right here. */
 	if (key == IN_LEFT) d = -1;
@@ -210,20 +239,21 @@ bool coreopts_ui_key(coreopts_ui *ui, in_button key, int sel)
 	else return false;
 
 	{
-		codef *o = &ui->defs.opt[sel];
-		int cur = codef_value_index(o, ui->cur[sel]);
+		const int i = ui->opt[sel];
+		codef *o = &ui->defs.opt[i];
+		int cur = codef_value_index(o, ui->cur[i]);
 		int to = codef_value_step(o, cur < 0 ? 0 : cur, d);
 
 		if (o->nvals <= 0) return true;
-		snprintf(ui->cur[sel], sizeof ui->cur[sel], "%s", o->vals[to]);
-		keep(ui, sel);
+		snprintf(ui->cur[i], sizeof ui->cur[i], "%s", o->vals[to]);
+		keep(ui, i);
 	}
 	return true;
 }
 
 bool coreopts_ui_is_reset(const coreopts_ui *ui, int sel)
 {
-	return ui && !ui->empty && sel == ui->defs.n;
+	return ui && !ui->empty && ui->nopt > 0 && sel == ui->nopt;
 }
 
 int coreopts_ui_reset(coreopts_ui *ui)
@@ -254,6 +284,7 @@ int coreopts_ui_reset(coreopts_ui *ui)
 	n = opt_keys(ui, keys);
 	gone = coreopts_reset(db_lib(), ui->tag, keys, n);
 	plat_coreopts_invalidate();
+	ui->sent = true;
 	find_own(ui);
 	fprintf(stderr, "coreopts: Reset Core Settings, %d rows of %s forgotten\n", gone, ui->tag);
 	return gone;
@@ -272,6 +303,7 @@ static int cop_build(void *ctx, menu_row *rows, int max, const char **heading)
 	cop_page *pg = ctx;
 
 	*heading = T(S_SYSMENU_CORE_SETTINGS);
+	follow_core(&pg->ui);
 	return coreopts_ui_rows(&pg->ui, rows, max);
 }
 
@@ -336,6 +368,7 @@ bool coreopts_page(app *a, const system_cfg *s, SDL_Texture *bg)
 	st.sound = pg->ui.sound;
 	st.choices = pg->ui.choice;
 	st.sel_out = &pg->ui.sel;
+	st.ids = pg->ui.row_id;
 	st.backdrop = cop_backdrop;
 	st.on_power = cop_power;
 	menu_run(a, &st, cop_build, cop_key, pg);

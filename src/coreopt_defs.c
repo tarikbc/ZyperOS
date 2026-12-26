@@ -237,6 +237,9 @@ bool codef_parse_line(const char *line, codef *o)
 	copy_field(vals, sizeof vals, line, "more");
 	o->more = atoi(vals);
 	if (o->more < 0) o->more = 0;
+	copy_field(vals, sizeof vals, line, "hidden");
+	o->hides = vals[0] != '\0';
+	o->hidden = !strcmp(vals, "1");
 	return true;
 }
 
@@ -482,6 +485,39 @@ void codefs_filter(codefs *io,
 		w++;
 	}
 	io->n = w;
+}
+
+bool codefs_hides(const codefs *s)
+{
+	int i;
+
+	for (i = 0; s && i < s->n; i++)
+		if (s->opt[i].hides) return true;
+	return false;
+}
+
+int codefs_rows(const codefs *s, int *opt)
+{
+	int i, n = 0;
+
+	for (i = 0; s && i < s->n; i++)
+		if (!s->opt[i].hidden) opt[n++] = i;
+	return n;
+}
+
+bool codefs_follow(codefs *s, const codefs *now)
+{
+	bool moved = false;
+	int i, k;
+
+	for (i = 0; s && now && i < s->n; i++)
+		for (k = 0; k < now->n; k++) {
+			if (strcmp(s->opt[i].key, now->opt[k].key)) continue;
+			if (s->opt[i].hidden != now->opt[k].hidden) moved = true;
+			s->opt[i].hidden = now->opt[k].hidden;
+			break;
+		}
+	return moved;
 }
 
 int codef_value_index(const codef *o, const char *value)
