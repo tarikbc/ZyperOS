@@ -147,8 +147,10 @@ def is_clone(page, feats):
 
 def is_board(page, feats):
     """A clone board: no body of its own to show, and it does what the R36S
-    does. They stand together, by what is printed on them."""
-    return is_clone(page, feats) and all(v in ("?", "cant") for v in page["line"]["differs"].values())
+    does. They stand together, by what is printed on them. A thing seen on
+    one of them that is Not tested on the R36S makes it no other handheld."""
+    r36s = {r["id"]: r["cells"][page["wears"]][0] for r in feats["rows"]}
+    return is_clone(page, feats) and all(v in ("?", "cant") or r36s.get(row) == "untried" for row, v in page["line"]["differs"].items())
 
 
 ROW = re.compile(r'<tr(?P<attrs>[^>]*)>\s*<th scope="row">(?P<title>.*?)</th>\s*<td>(?P<td>.*?)</td>\s*</tr>', re.S)
