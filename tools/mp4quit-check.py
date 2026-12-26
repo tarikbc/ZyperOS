@@ -182,8 +182,7 @@ def run(desk, tmp, card, name, paused, by):
         return False
 
     def key(k):
-        walk.ask(dsock, f'press {k}')
-        walk.ask(dsock, f'release {k}')
+        walk.tap(dsock, k)
 
     def sent(verb):
         return lambda: any(l.split('\t')[0] == verb for l in daemon.got)

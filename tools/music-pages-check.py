@@ -122,8 +122,7 @@ def run(desk, tmp, card):
         return False
 
     def key(k):
-        walk.ask(dsock, f'press {k}')
-        walk.ask(dsock, f'release {k}')
+        walk.tap(dsock, k)
 
     def plays():
         """The songs the daemon was told to play, in order, by their files' names"""

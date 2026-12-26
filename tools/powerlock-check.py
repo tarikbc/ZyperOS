@@ -198,8 +198,7 @@ class Launcher:
         return False
 
     def key(self, k):
-        self.ask(f'press {k}')
-        self.ask(f'release {k}')
+        walk.tap(self.sock, k)
 
     def click(self):
         """POWER pressed and let go 40 ms later, timed by desk mode itself,
