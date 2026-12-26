@@ -108,7 +108,10 @@ if [ -d "$SEED_CARD" ]; then
 	L=$SEED_CARD/Licenses
 	mkdir -p "$L"
 	cp "$BR2_EXTERNAL_PX2_PATH/../THIRD-PARTY.md" "$L/plastron.md"
-	cp "$BR2_EXTERNAL_PX2_PATH/board/px2/third-party-packages.md" "$L/plastron-packages.md"
+	# The board's own list (the defconfig's BR2_ROOTFS_POST_SCRIPT_ARGS). None
+	# is taken for it: five systems share this script
+	cp "$BR2_EXTERNAL_PX2_PATH/board/${2:?the board whose package list the image carries, from BR2_ROOTFS_POST_SCRIPT_ARGS}/third-party-packages.md" \
+		"$L/plastron-packages.md"
 	[ -f /zyperos/diatom/THIRD-PARTY.md ] && cp /zyperos/diatom/THIRD-PARTY.md "$L/Diatom.md"
 	[ -f "$SEED_CARD/ZyperOS/THIRD-PARTY-LICENSES.md" ] && cp "$SEED_CARD/ZyperOS/THIRD-PARTY-LICENSES.md" "$L/ZyperOS.md"
 	ls "$L"

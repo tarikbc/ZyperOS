@@ -73,6 +73,13 @@ if ! cmp -s /tmp/third-party-$DEVICE.md "/src/buildroot/board/$BOARD/third-party
 	exit 1
 fi
 
+# And it is the one on the card, where the image carries ZyperOS's folder
+LICENSES=$OUTPUT/target/usr/share/zyperos/card/Licenses
+if [ -d "$LICENSES" ] && ! cmp -s "$LICENSES/plastron-packages.md" "/src/buildroot/board/$BOARD/third-party-packages.md"; then
+	echo "release: the image's Licenses/plastron-packages.md is not buildroot/board/$BOARD/third-party-packages.md (BR2_ROOTFS_POST_SCRIPT_ARGS): $(sed -n 1p "$LICENSES/plastron-packages.md")" >&2
+	exit 1
+fi
+
 # Checked, not trusted: the build has no key of its own to leave behind, but a
 # leftover in the output from a development build would ship to everyone
 if [ -e "$OUTPUT/target/root/.ssh" ]; then

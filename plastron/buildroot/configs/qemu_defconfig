@@ -28,6 +28,9 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay $(BR2_EXTERNAL_PX2_PATH)/board/qemu/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh $(BR2_EXTERNAL_PX2_PATH)/board/qemu/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/qemu/post-image.sh"
+# The board whose package list board/px2/post-build.sh puts in the card's
+# Licenses folder, the Pixel 2's packages here
+BR2_ROOTFS_POST_SCRIPT_ARGS="px2"
 # The network: virtio-net, its address from QEMU's DHCP (ifup at S40network)
 BR2_SYSTEM_DHCP="eth0"
 

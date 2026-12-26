@@ -28,6 +28,9 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/post-image.sh"
+# The board whose package list board/px2/post-build.sh puts in the card's
+# Licenses folder
+BR2_ROOTFS_POST_SCRIPT_ARGS="rg35xxsp"
 
 # Kernel: kernel.org 7.2.0 with ROCKNIX's H700 patches (board/rg35xxsp/
 # patches/linux), the unit's own config with board/rg35xxsp/

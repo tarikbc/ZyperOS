@@ -24,6 +24,9 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-image.sh"
+# The board whose package list board/px2/post-build.sh puts in the card's
+# Licenses folder
+BR2_ROOTFS_POST_SCRIPT_ARGS="px2"
 
 # Kernel: kernel.org 7.1.2 with ROCKNIX's patches, config and device tree
 # from their 20260901 release (the one that passed phase 0)
