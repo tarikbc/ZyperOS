@@ -12,6 +12,7 @@
  * picture's drawing (plat_resident_load_over) as a RUNNING does. And the pid
  * file a resident the launcher started again is written to
  * (plat_resident_note_pid). No SDL window: SDL_GetTicks only. */
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,7 @@
 #include <unistd.h>
 
 #include "../src/device.h"
+#include "../src/diatompid.h"
 #include "../src/i18n.h"
 #include "../src/osdbar.h"
 #include "../src/platform.h"
@@ -500,7 +502,207 @@ static void check_start(void)
 	unlink(elf); unlink(path); unlink(pidfile); rmdir(root);
 }
 
-int main(void)
+/* ---- the process in the pid file (src/diatompid.h) ------------------------ */
+
+/* One process of a /proc of the check's own */
+static void put_proc(const char *proc, long pid, const char *name, char state, long parent,
+                     long long ticks, const char *cmd, size_t cmdlen)
+{
+	char path[160];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%ld", proc, pid);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/%ld/stat", proc, pid);
+	if ((f = fopen(path, "w"))) {
+		fprintf(f, "%ld (%s) %c %ld 5 5 0 -1 4194304 1 0 0 0 3 4 0 0 20 0 1 0 %lld 1 2 3\n",
+		        pid, name, state, parent, ticks);
+		fclose(f);
+	}
+	snprintf(path, sizeof path, "%s/%ld/cmdline", proc, pid);
+	if ((f = fopen(path, "w"))) { fwrite(cmd, 1, cmdlen, f); fclose(f); }
+}
+
+#define SCRIPT 900
+#define SH_CMD  "/bin/sh\0/mnt/SDCARD/ZyperOS/launch.sh"
+#define DIA_CMD "/mnt/SDCARD/ZyperOS/diatom\0--socket\0/tmp/diatom.sock"
+#define PUT(pid, name, state, parent, ms, cmd) \
+	put_proc(proc, pid, name, state, parent, (100000 - (ms)) * hz / 1000, cmd, sizeof cmd)
+
+static void check_pid_is(void)
+{
+	static const long there[] = { SCRIPT, 1907, 1908, 1909, 1910, 1911, 1912, 1913, 1914, 1915, 1 };
+	static const char *const files[] = { "stat", "cmdline" };
+	const long long hz = sysconf(_SC_CLK_TCK);
+	char proc[64], path[160];
+	unsigned age = 0, i, j;
+	FILE *f;
+
+	snprintf(proc, sizeof proc, "/tmp/zyperos-resident-proc-%d", (int)getpid());
+	mkdir(proc, 0755);
+	snprintf(path, sizeof path, "%s/uptime", proc);
+	if ((f = fopen(path, "w"))) { fprintf(f, "100.00 350.12\n"); fclose(f); }
+	PUT(1, "init", 'S', 0, 100000, "init");
+	PUT(SCRIPT, "launch.sh", 'S', 1, 90000, SH_CMD);
+	PUT(1907, "diatom", 'S', SCRIPT, 2500, DIA_CMD);
+	PUT(1908, "launch.sh", 'D', SCRIPT, 400, SH_CMD);
+	PUT(1909, "launch.sh", 'S', 77, 400, SH_CMD);
+	PUT(1910, "sleep", 'S', SCRIPT, 400, "sleep\0" "8");
+	PUT(1911, "launch.sh", 'Z', SCRIPT, 400, "");
+	PUT(1912, "init", 'S', 1, 400, "init");
+	PUT(1913, "Web (a) b", 'S', SCRIPT, 400, "web");
+	put_proc(proc, 1914, "diatom", 'D', SCRIPT, (100000 - 400) * hz / 1000, "", 0);
+	put_proc(proc, 1915, "diatom", 'Z', SCRIPT, (100000 - 400) * hz / 1000, "", 0);
+
+	printf("the process in the pid file:\n");
+	CHECK(diatom_pid_is(proc, 1907, SCRIPT, &age), "a Diatom");
+	CHECK(age >= 2480 && age <= 2520, "and its age, from its fork");
+	CHECK(diatom_pid_is(proc, 1907, 1, NULL), "whoever started it");
+	CHECK(diatom_pid_is(proc, 1908, SCRIPT, &age),
+	      "one launch.sh has just started, still a copy of launch.sh until its file is read");
+	CHECK(age >= 380 && age <= 420, "and its age");
+	CHECK(diatom_pid_is(proc, 1914, SCRIPT, NULL), "and in its exec, named diatom, its command line not there yet");
+	CHECK(!diatom_pid_is(proc, 1915, SCRIPT, NULL), "not one that has ended");
+	CHECK(!diatom_pid_is(proc, 1909, SCRIPT, &age) && age == UINT_MAX,
+	      "not another launch.sh's child: a number some other process has by now");
+	CHECK(!diatom_pid_is(proc, 1910, SCRIPT, NULL), "nor a child of launch.sh's that is a program of its own");
+	CHECK(!diatom_pid_is(proc, 1911, SCRIPT, NULL), "nor a copy that has ended");
+	CHECK(!diatom_pid_is(proc, SCRIPT, SCRIPT, NULL), "nor launch.sh itself");
+	CHECK(!diatom_pid_is(proc, 1912, 1, NULL), "nor anything for a launcher whose launch.sh is gone (init its parent)");
+	CHECK(!diatom_pid_is(proc, 1913, SCRIPT, NULL), "nor one whose name has spaces and brackets");
+	CHECK(!diatom_pid_is(proc, 1999, SCRIPT, NULL) && !diatom_pid_is(proc, 0, SCRIPT, NULL) &&
+	      !diatom_pid_is(proc, -1, SCRIPT, NULL), "nor a process that is gone, or no number");
+	unlink(path);
+	CHECK(diatom_pid_is(proc, 1908, SCRIPT, &age) && age == UINT_MAX, "with no clock to read: there, its age not known");
+
+	for (i = 0; i < sizeof there / sizeof *there; i++) {
+		for (j = 0; j < 2; j++) {
+			snprintf(path, sizeof path, "%s/%ld/%s", proc, there[i], files[j]);
+			unlink(path);
+		}
+		snprintf(path, sizeof path, "%s/%ld", proc, there[i]);
+		rmdir(path);
+	}
+	rmdir(proc);
+}
+
+#ifdef __linux__
+/* launch.sh's Diatom, for real: this check is launch.sh, its first child the
+ * Diatom, a copy of the check for `exec_ms` and then a program named diatom
+ * (this one again, --fake-diatom), and its second the launcher. What an exec
+ * that waits for the card does to the process list is just that: the copy
+ * stays, under the script's name. */
+static void named_diatom(const char *sock)
+{
+	struct sockaddr_un a;
+	char buf[256];
+	int c, l = socket(AF_UNIX, SOCK_STREAM, 0);
+
+	memset(&a, 0, sizeof a);
+	a.sun_family = AF_UNIX;
+	snprintf(a.sun_path, sizeof a.sun_path, "%s", sock);
+	if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 1) != 0) _exit(1);
+	while ((c = accept(l, NULL, NULL)) >= 0) {
+		if (write(c, "READY\tproto=14\tstate=idle\n", 26) != 26) _exit(1);
+		while (read(c, buf, sizeof buf) > 0) { }
+		close(c);
+	}
+	_exit(1);
+}
+
+static int others_started;
+static long count_start(char *const argv[]) { others_started++; return slow_diatom(argv); }
+
+static pid_t copy_then_diatom(const char *elf, const char *sock, unsigned exec_ms)
+{
+	pid_t pid = fork();
+
+	if (pid == 0) {
+		usleep(exec_ms * 1000);
+		execl(elf, elf, "--fake-diatom", sock, (char *)NULL);
+		_exit(127);
+	}
+	return pid;
+}
+
+/* The launcher's half: `restart` ends whatever is there and starts another;
+ * else a game asks for the resident, as game_resident does. Its exit code:
+ * bit 0 answered, bit 1 another was started, bit 2 within 1.5 s */
+static int as_launcher(bool restart)
+{
+	int st = 0;
+	pid_t pid;
+
+	fflush(stdout);
+	if ((pid = fork()) == 0) {
+		unsigned waited = 0, t0 = plat_now_ms();
+		bool up;
+
+		signal(SIGCHLD, SIG_IGN);
+		new_diatom = count_start;
+		up = restart ? plat_resident_start() : plat_resident_await(1000, &waited);
+		_exit((up ? 1 : 0) | (others_started ? 2 : 0) | (plat_now_ms() - t0 < 1500 ? 4 : 0));
+	}
+	waitpid(pid, &st, 0);
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
+static bool is_there(pid_t pid) { return waitpid(pid, NULL, WNOHANG) == 0; }
+static void end(pid_t pid) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); }
+
+static void check_one_diatom(void)
+{
+	char root[64], elf[80], sock[80], pidfile[80], self[256];
+	const char *was_root = P_ROOT;
+	ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+	pid_t pid;
+	int r;
+
+	snprintf(root, sizeof root, "/tmp/zyperos-resident-one-%d", (int)getpid());
+	snprintf(elf, sizeof elf, "%s/diatom", root);
+	snprintf(sock, sizeof sock, "%s/d.sock", root);
+	snprintf(pidfile, sizeof pidfile, "%s/d.pid", root);
+	self[n > 0 ? n : 0] = '\0';
+	mkdir(root, 0755);
+	if (symlink(self, elf) != 0) { printf("  FAIL no %s\n", elf); failures++; return; }
+	setenv("ZYPEROS_DIATOM_SOCKET", sock, 1);
+	setenv("ZYPEROS_DIATOM_PIDFILE", pidfile, 1);
+	P_ROOT = root;
+
+	printf("a game right after launch.sh started Diatom, on a card that is slow to read it:\n");
+	pid = copy_then_diatom(elf, sock, 2000);
+	plat_resident_note_pid(pid);
+	r = as_launcher(false);
+	CHECK((r & 1) && !(r & 2), "the one that is on its way is waited for");
+	CHECK(is_there(pid), "and is still there");
+	end(pid);
+	unlink(sock);
+
+	printf("a restart in that moment (MENU > Language, a game it refused):\n");
+	pid = copy_then_diatom(elf, sock, 60000);
+	plat_resident_note_pid(pid);
+	r = as_launcher(true);
+	CHECK((r & 3) == 3, "another is started, and answers");
+	CHECK(!is_there(pid), "and the first has ended: never two");
+	unlink(sock);
+
+	printf("a pid file that names another process by now:\n");
+	if ((pid = fork()) == 0) { execlp("sleep", "sleep", "60", (char *)NULL); _exit(127); }
+	usleep(300 * 1000);
+	plat_resident_note_pid(pid);
+	r = as_launcher(false);
+	CHECK(!(r & 1) && (r & 4), "a game does not wait for it");
+	r = as_launcher(true);
+	CHECK((r & 3) == 3 && is_there(pid), "and a restart leaves it alone");
+	end(pid);
+
+	P_ROOT = was_root;
+	unsetenv("ZYPEROS_DIATOM_PIDFILE");
+	unlink(elf); unlink(sock); unlink(pidfile); rmdir(root);
+}
+#endif
+
+int main(int argc, char **argv)
 {
 	char path[64], out[256];
 	struct sockaddr_un a;
@@ -508,6 +710,10 @@ int main(void)
 	pid_t pid;
 	unsigned t0;
 
+#ifdef __linux__
+	if (argc == 3 && !strcmp(argv[1], "--fake-diatom")) named_diatom(argv[2]);
+#endif
+	(void)argc; (void)argv;
 	snprintf(path, sizeof path, "/tmp/zyperos-resident-check-%d.sock", (int)getpid());
 	unlink(path);
 	listener = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -820,6 +1026,10 @@ int main(void)
 	}
 
 	check_start();
+	check_pid_is();
+#ifdef __linux__
+	check_one_diatom();
+#endif
 
 	if (failures) { printf("%d resident check(s) failed\n", failures); return 1; }
 	printf("ok: the resident's answers\n");

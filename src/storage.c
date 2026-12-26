@@ -1870,12 +1870,30 @@ static void walk_done(st_store *w)
 	pthread_mutex_unlock(&g_mu);
 }
 
+#ifdef ZYPEROS_DESK
+/* A card's walk held at its beginning while the file that `env` names is
+ * there, or until it is stopped, so a check acts before the walk's end at no
+ * chance of it ending first: the second card pulled out while it is read
+ * (ZYPEROS_STORAGE_HOLD, tools/storage-walk-check.py), the system card's
+ * page with no rows yet (ZYPEROS_STORAGE_HOLD_SYSTEM,
+ * tools/listhold-games-check.py) */
+static void walk_held(const st_store *w, const char *env)
+{
+	const char *hold = getenv(env);
+
+	while (hold && *hold && !w->cancel && !access(hold, F_OK)) usleep(5000);
+}
+#endif
+
 static void *worker(void *arg)
 {
 	job *jb = arg;
 	st_store *w = jb->w;
 
 	walk_behind();
+#ifdef ZYPEROS_DESK
+	walk_held(w, "ZYPEROS_STORAGE_HOLD_SYSTEM");
+#endif
 	refresh(w, &jb->v, jb->use_cache);
 	job_free(jb);
 	walk_done(w);
@@ -2534,19 +2552,6 @@ static void refresh2(st_store *w, const job2 *j)
 	if (!w->cancel) atomic_fetch_add(&g_walks2, 1);
 }
 
-#ifdef ZYPEROS_DESK
-/* The walk of the second card held at its beginning while the file
- * ZYPEROS_STORAGE_HOLD names is there, or until it is stopped: the card
- * pulled out while it is read, at no chance of the walk ending first
- * (tools/storage-walk-check.py) */
-static void walk_held(const st_store *w)
-{
-	const char *hold = getenv("ZYPEROS_STORAGE_HOLD");
-
-	while (hold && *hold && !w->cancel && !access(hold, F_OK)) usleep(5000);
-}
-#endif
-
 static void *worker2(void *arg)
 {
 	job2 *j = arg;
@@ -2554,7 +2559,7 @@ static void *worker2(void *arg)
 
 	walk_behind();
 #ifdef ZYPEROS_DESK
-	walk_held(w);
+	walk_held(w, "ZYPEROS_STORAGE_HOLD");
 #endif
 	refresh2(w, j);
 	job2_free(j);

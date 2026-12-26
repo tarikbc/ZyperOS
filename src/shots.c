@@ -12,6 +12,7 @@
 
 #include "about_screen.h"
 #include "app.h"
+#include "wifi_menu.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
 #include "ds/pop.h"
@@ -359,6 +360,8 @@ int shot_language = -2;
  * cursor, the note pinned under the rows as a card's footer is, so a check
  * can measure it whatever the window shows */
 int shot_music_page = -2, shot_music_steps;
+/* --wifi-page: the Wi-Fi page, on, two networks of its own */
+bool shot_wifi_page;
 /* --update: MENU > System Update's page as the status file in
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
@@ -1955,6 +1958,23 @@ static void shot_compose_once(app *a)
 		}
 	}
 	draw_shelf(a);
+	if (shot_wifi_page) {
+		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
+		menu_row rows[8];
+		const char *heading;
+		int n;
+
+		snprintf(w.nets[0].ssid, sizeof w.nets[0].ssid, "Tortoise");
+		w.nets[0].known = true;
+		snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
+		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "Hare");
+		w.nets[1].secured = true;
+		snprintf(w.vals[1], sizeof w.vals[1], "%s", wifi_strength(-70));
+		n = wifi_build(&w, rows, 8, &heading);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, n, 1, menu_std_width(a), MENU_ZYPEROS);
+		return;
+	}
 	if (shot_music_page > -2) {
 		bgm_view v;
 		menu_row rows[BGM_ROWS + 3];

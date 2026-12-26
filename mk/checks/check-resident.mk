@@ -19,4 +19,7 @@ CHECKS += check-resident
 #| and the last line of a Diatom whose core died as its game loaded, read though a send to it had
 #| failed or the loading picture had seen the socket's end, its connection let go so a new one is
 #| started; and a new one started for a game (`plat_resident_start`) waited for while it starts, by
-#| that and by a game asked for right after a restart, and not when it is gone or could not start
+#| that and by a game asked for right after a restart, and not when it is gone or could not start;
+#| and never two: the process in the pid file is a Diatom from its fork on (`src/diatompid.c`),
+#| while its exec waits for the card too, waited for by a game and ended by a restart (on Linux,
+#| with an exec held for 2 s), and another process that has the number is neither

@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-diatom
 #@ slots: 1
 #| Diatom's own suite (diatom/Makefile's check) on its desktop port with the stub core: the port

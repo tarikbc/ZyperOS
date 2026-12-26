@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The checks' scratch folders go when the checks pass (tools/scratch.py).
+"""The checks' scratch folders go when the checks pass (tools/scratch.py),
+and no two checks share a Diatom's pid file.
 
     make check-scratch
 
@@ -16,10 +17,18 @@ tempfile.mkdtemp has to be one that its own function takes away in a finally
 or at exit, or be inside another (dir=). Any other comes from
 scratch.folder. And a script that uses scratch.folder never ends by raise
 SystemExit or os._exit, which the helper cannot see.
+
+Last, whatever in tools/ and diatom/test names a Diatom's socket
+(ZYPEROS_DIATOM_SOCKET), or is a program built with the launcher's
+src/resident.c, names a pid file of its own beside it
+(ZYPEROS_DIATOM_PIDFILE). Without one it is /tmp/diatom.pid for all of them,
+and the launcher ends the Diatom that file names before it starts another: on
+Linux one check ended another's game.
 """
 import ast
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -152,10 +161,80 @@ def rule():
     check(seen > 50 and not bad, f'every scratch folder of {seen} Python files goes')
 
 
+SOCKET, PIDFILE = 'ZYPEROS_DIATOM_SOCKET', 'ZYPEROS_DIATOM_PIDFILE'
+PID_WHAT = f'{SOCKET} with no {PIDFILE} of its own beside it: /tmp/diatom.pid, which every check shares'
+
+
+def given(n):
+    """The environment names a Python node gives a value, each with the value"""
+    if isinstance(n, ast.Call):
+        return {k.arg: k.value for k in n.keywords}
+    if isinstance(n, ast.Dict):
+        return {k.value: v for k, v in zip(n.keys, n.values) if isinstance(k, ast.Constant)}
+    if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Subscript) and \
+            isinstance(n.targets[0].slice, ast.Constant):
+        return {n.targets[0].slice.value: n.value}
+    return {}
+
+
+def shared_pid(name, text, resident=False):
+    """The lines of a file that name a Diatom's socket and no pid file of
+    their own with it. In Python in the same call or dict, for an assignment
+    in the same file; in C and shell in the same file. `resident`: a program
+    built with src/resident.c, which reads the pid file whatever it sets"""
+    if name.endswith('.py') or text.startswith('#!/usr/bin/env python3'):
+        sets = [(n, given(n)) for n in ast.walk(ast.parse(text))]
+        own = {type(n) for n, g in sets if PIDFILE in g and not isinstance(g[PIDFILE], ast.Constant)}
+        return [n.lineno for n, g in sets if SOCKET in g and
+                (ast.Assign not in own if isinstance(n, ast.Assign) else
+                 isinstance(g.get(PIDFILE, ast.Constant(None)), ast.Constant))]
+    sets = r'setenv\("%s"' if name.endswith('.c') else r'(?m)^[^#\n]*\b%s='
+    first = re.search(sets % SOCKET, text)
+    if not (first or resident) or re.search(sets % PIDFILE, text):
+        return []
+    return [text.count('\n', 0, first.start()) + 1 if first else 1]
+
+
+def pid_rule():
+    both = f"env.update({SOCKET}=str(s), {PIDFILE}=str(p))\n"
+    for name, text, resident, n, what in (
+            ('a.py', f'env.update({SOCKET}=str(s))\n', False, 1, 'a socket with no pid file is found'),
+            ('a.py', f"env = {{'{SOCKET}': str(s)}}\n", False, 1, 'so is one in a dict'),
+            ('a.py', f"env['{SOCKET}'] = str(s)\n", False, 1, 'and one assigned'),
+            ('a.py', both + f'env.update({SOCKET}=str(s))\n', False, 1, 'and a second launcher\'s, the first\'s fine'),
+            ('a.py', f"env.update({SOCKET}=str(s), {PIDFILE}='/tmp/diatom.pid')\n", False, 1,
+             'and one with the same file for every run'),
+            ('a.py', both, False, 0, 'one with its own is fine'),
+            ('a.c', f'setenv("{SOCKET}", s, 1);\n', False, 1, 'a C program\'s is found'),
+            ('a.c', 'int main(void) {}\n', True, 1, 'so is one built with src/resident.c that sets neither'),
+            ('a.c', f'setenv("{SOCKET}", s, 1);\nsetenv("{PIDFILE}", p, 1);\n', True, 0, 'one with its own is fine'),
+            ('a.sh', f'{SOCKET}=$D/d.sock ./zyperos\n', False, 1, 'a shell script\'s is found')):
+        check(len(shared_pid(name, text, resident)) == n, what)
+    make = ''.join(p.read_text(errors='replace') for p in (ROOT / 'Makefile', *(ROOT / 'mk').rglob('*.mk')))
+    resident = {c for rule in re.findall(r'(?m)^build-native/[^\n:]*:(?:[^\n]*\\\n)*[^\n]*', make)
+                if 'src/resident.c' in rule.split() for c in re.findall(r'tools/[\w-]+\.c\b', rule)}
+    files = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z', '--',
+                            'tools', 'diatom/test'], stdout=subprocess.PIPE, check=True).stdout.decode().split('\0')
+    seen, bad = 0, []
+    for f in files:
+        path = ROOT / f
+        if not f or f == 'tools/scratch-check.py' or not path.is_file():
+            continue
+        text = path.read_text(encoding='utf-8', errors='replace')
+        if SOCKET in text or f in resident:
+            seen += 1
+            bad += [f'{f}:{line}: {PID_WHAT}' for line in shared_pid(f, text, f in resident)]
+    for b in bad:
+        print('       ' + b)
+    check(seen > 20 and len(resident) > 1 and not bad,
+          f'every Diatom of {seen} scripts and programs has a pid file of its own')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='zyperos-scratch-check-') as top:
         helper(Path(top).resolve())
     rule()
+    pid_rule()
     print('check-scratch:', f'FAIL {len(fails)}' if fails else 'ok')
     return 1 if fails else 0
 

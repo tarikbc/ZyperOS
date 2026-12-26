@@ -1246,7 +1246,8 @@ static bool game_resident(void)
 
 	/* A game resumed at boot waited 71 and 47 ms for the resident on the
 	 * Pixel 2 (2026-10-05, a DAC plugged in). A second is ten times that,
-	 * and only ever spent on a Diatom that is running but stuck; with none
+	 * and only ever spent on a Diatom that is running but stuck; one still
+	 * starting has the time its start may take (d_starting), and with none
 	 * running a new one is started at once. */
 	if (plat_resident_await(1000, &waited)) {
 		if (waited)

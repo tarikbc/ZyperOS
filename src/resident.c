@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Diatom transport: the launcher's side of the socket to the resident
  * emulator. Nothing in it knows which device it runs on. */
+#include "diatompid.h"
 #include "gamestall.h"
 #include "device.h"
 #include "fnswitch.h"   /* the FN switch: read in the game's wait, its Fast Forward at RUN */
@@ -232,29 +233,19 @@ bool plat_resident_note_pid(long pid)
 }
 
 /* launch.sh writes the pid when it starts Diatom, and the launcher when it
- * starts one again (plat_resident_note_pid). Verified against
- * /proc/<pid>/cmdline before any signal is sent: a file left naming a Diatom
- * that crashed would otherwise aim SIGTERM at whoever inherited the number. */
-static pid_t diatom_pid(void)
+ * starts one again (plat_resident_note_pid). Verified against /proc before
+ * any signal is sent (diatompid.h): a file left naming a Diatom that crashed
+ * would otherwise aim SIGTERM at whoever inherited the number. *age_ms (or
+ * NULL) is how long it has been there. */
+static pid_t diatom_pid(unsigned *age_ms)
 {
-	char path[64], cmd[256];
 	FILE *f = fopen(plat_resident_pidfile(), "r");
 	long v = 0;
-	int fd, n;
 
 	if (!f) return -1;
 	if (fscanf(f, "%ld", &v) != 1) v = 0;
 	fclose(f);
-	if (v <= 0) return -1;
-
-	snprintf(path, sizeof path, "/proc/%ld/cmdline", v);
-	fd = open(path, O_RDONLY);
-	if (fd < 0) return -1;
-	n = (int)read(fd, cmd, sizeof cmd - 1);
-	close(fd);
-	if (n <= 0) return -1;
-	cmd[n] = '\0';
-	return strstr(cmd, "diatom") ? (pid_t)v : -1;
+	return diatom_pid_is("/proc", v, getppid(), age_ms) ? (pid_t)v : -1;
 }
 
 static char d_audio_dev[128];
@@ -324,14 +315,16 @@ bool plat_resident_ready(void)
 	return dconnect();
 }
 
-/* Is a Diatom running at all? Only the resident can be, at a launch: the
- * standalone fallback runs one game at a time, from here. */
+/* Is a Diatom running at all? The one in the pid file, which has no name of
+ * its own yet while its exec waits for the card, or any under that name. */
 static bool diatom_running(void)
 {
-	DIR *proc = opendir("/proc");
+	DIR *proc;
 	struct dirent *e;
 	bool found = false;
 
+	if (diatom_pid(NULL) > 0) return true;
+	proc = opendir("/proc");
 	while (proc && !found && (e = readdir(proc))) {
 		char path[300], comm[32] = { 0 };
 		int fd;
@@ -370,11 +363,17 @@ bool plat_resident_wait_gone(unsigned max_ms)
 static long d_started;
 static unsigned d_started_at;
 
-/* It is there and still within its time: starting, not stuck */
+/* It is there and still within its time: starting, not stuck. The same for
+ * the one launch.sh started, by its age, for a game that resumes at the
+ * start: ended after a second and started again, it has the same file to
+ * read from the same card. */
 static bool d_starting(void)
 {
-	return d_started > 0 && plat_now_ms() - d_started_at < RESIDENT_START_MS &&
-	       kill((pid_t)d_started, 0) == 0;
+	unsigned age;
+
+	if (d_started > 0)
+		return plat_now_ms() - d_started_at < RESIDENT_START_MS && kill((pid_t)d_started, 0) == 0;
+	return diatom_pid(&age) > 0 && age < RESIDENT_START_MS;
 }
 
 void plat_resident_restart(void)
@@ -385,7 +384,7 @@ void plat_resident_restart(void)
 	long started;
 	const char *sock;
 
-	pid = diatom_pid();
+	pid = diatom_pid(NULL);
 	dclose();
 	d_started = 0;
 	if (pid > 0) {
@@ -1590,7 +1589,7 @@ static int diatom_wait(void)
 		/* A game whose Diatom stopped while it runs: where, into the log
 		 * once, written to the card (src/gamestall.h); not while it is
 		 * being stopped */
-		if (!sent_stop && d_got_running) gamestall_watch(&stall, diatom_pid(), plat_now_ms());
+		if (!sent_stop && d_got_running) gamestall_watch(&stall, diatom_pid(NULL), plat_now_ms());
 
 		/* A press, or a hold done (MENU > Power Button) */
 		power = device_power_pressed() || power;
@@ -1640,7 +1639,7 @@ static int diatom_wait(void)
 		 * is the end of the line and reports the emulator dead. */
 		if (sent_stop && stop_at) {
 			unsigned waited = plat_now_ms() - stop_at;
-			pid_t pid = diatom_pid();
+			pid_t pid = diatom_pid(NULL);
 			if (waited > 5000) {
 				if (pid > 0) kill(pid, SIGKILL);
 				dclose();

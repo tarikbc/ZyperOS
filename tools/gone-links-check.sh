@@ -11,7 +11,7 @@ fails=0
 mkdir "$T/net"
 # is NAME WANT: resolv.conf after the hook, its lines joined by |
 is() {
-	RESOLV_CONF=$T/resolv.conf NET_DIR=$T/net sh "$HOOK" bound
+	RESOLV_CONF=$T/resolv.conf NET_DIR=$T/net CONF_DIR=$T/conf sh "$HOOK" bound
 	got=$(tr '\n' '|' < "$T/resolv.conf")
 	if [ "$got" = "$2" ]; then echo "  ok   $1"
 	else echo "  FAIL $1: '$got', not '$2'"; fails=$((fails + 1)); fi
@@ -32,6 +32,19 @@ printf 'search casa # phone0\nnameserver 10.0.0.1 # phone0\nnameserver 192.168.1
 touch "$T/net/phone0"
 is "both there: nothing goes, the order kept" \
 	"search casa # phone0|nameserver 10.0.0.1 # phone0|nameserver 192.168.1.1 # wlan0|"
+
+# the phone shares no more and keeps its interface: only the link is down
+rm "$T/net/phone0"; mkdir -p "$T/net/phone0" "$T/conf/phone0" "$T/conf/wlan0"
+echo 1 > "$T/conf/phone0/ignore_routes_with_linkdown"
+echo 1 > "$T/net/phone0/carrier"
+is "a phone with its link up stays" \
+	"search casa # phone0|nameserver 10.0.0.1 # phone0|nameserver 192.168.1.1 # wlan0|"
+echo 0 > "$T/net/phone0/carrier"
+is "its link down: its lines go, as the kernel takes no route over it" "nameserver 192.168.1.1 # wlan0|"
+echo 0 > "$T/conf/wlan0/ignore_routes_with_linkdown"
+rm "$T/net/wlan0"; mkdir "$T/net/wlan0"; echo 0 > "$T/net/wlan0/carrier"
+is "Wi-Fi between two access points: its lines stay" "nameserver 192.168.1.1 # wlan0|"
+rm "$T/net/phone0/carrier"; rmdir "$T/net/phone0"; touch "$T/net/phone0"
 
 printf '# from the player\nnameserver 9.9.9.9\noptions timeout:1\nnameserver 10.0.0.1 # phone0' > "$T/resolv.conf"
 rm "$T/net/phone0"
