@@ -25,8 +25,9 @@
 #
 # What differs: a board the R36S's card runs is as the R36S but for this, by
 # the feature's id in site/features.json: its words where it has it, cant, not
-# (Not yet: nobody has seen it there), or ? where it depends on the unit, so
-# the page says nothing. One board of the line can have its own word, as
+# (Not yet: it is not built there), untried: and why (Not tested: the image has
+# it, and nobody has said it works there; the file or driver that makes it
+# possible), or ? where it depends on the unit, so the page says nothing. One board of the line can have its own word, as
 # ultrax.second-card-slot=?: once the release has that board, the page's
 # boards differ there, and it says nothing.
 #
@@ -45,13 +46,13 @@ runs | powkiddy-rgb20s | Powkiddy RGB20S, RGB20S | rgb20s
 runs | r36s | R36S, R36S-V12, R36S-V12 2023-08-18, 2534, 2537, 2547 | v12-panel4 v12-panel0 v21 v21-2537 v22 v22-2534 v30 y02 rk3326-d3 | screen=640x480
 runs | r36s-plus | R36S Plus, R36Plus | plus-v20
 runs | r36h | R36H | hl-r36h-v20 hl-r36h-v21
-runs | r36xx | R36XX | r36xx-v21 | wi-fi=Built in; screen=640x480; rumble=cant; rumble-in-ports=cant; link-cable-over-one-usb-c-cable=not; flash-drive=not; a-phones-internet-over-usb=not; file-transfer-over-the-cable=not
+runs | r36xx | R36XX | r36xx-v21 | wi-fi=Built in; screen=640x480; rumble=cant; rumble-in-ports=cant; link-cable-over-one-usb-c-cable=untried: link_cable is on in the R36S's profile and its port is a host, with the Wi-Fi chip on the same lines; flash-drive=untried: usbdrive is in the R36S's image, with the Wi-Fi chip on the port's lines; a-phones-internet-over-usb=untried: CONFIG_USB_NET_RNDIS_HOST=m in the R36S's kernel and its port is a host, with the Wi-Fi chip on the same lines; file-transfer-over-the-cable=untried: the R36S's image gives the cable its network (S40usbgadget), with the Wi-Fi chip on the port's lines
 runs | r46h | R46H | hl-r46h-v20 hl-r46h-v22
 runs | r36h-pro-max | R36H Pro Max, R36H ProMax | hl-r45h-v22
 runs | r36s-v12-clone | R36S-V12 clone, R36S-V12, R36S-V12 2023-08-18, R36S EE clone | v1p3a v1p8a v2p1 v2p1a v3p3 v3pa eep1 eep4 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 runs | g80ca-mb | G80CA-MB, G80C-MB, G80CA-MB V1.2-20250422, G80CA-MB V1.2-20250423, G80CA-MB V1.3-20251212, G80C-MB V1.1-20250319 | g80p8 g80p9 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 runs | k36 | K36 | k36p1 k36p4 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
-runs | r36-ultra | R36 Ultra | ultrav1 ultrav2 ultrax | wi-fi=Built in; screen=720x720; ultrax.screen=?; second-card-slot=cant; ultrax.second-card-slot=?; rumble=cant; rumble-in-ports=cant; headphones-noticed-when-they-go-in=not; link-cable-over-one-usb-c-cable=not; flash-drive=not; a-phones-internet-over-usb=not; file-transfer-over-the-cable=not
+runs | r36-ultra | R36 Ultra | ultrav1 ultrav2 ultrax | wi-fi=Built in; screen=720x720; ultrax.screen=?; second-card-slot=cant; ultrax.second-card-slot=?; rumble=cant; rumble-in-ports=cant; headphones-noticed-when-they-go-in=not; link-cable-over-one-usb-c-cable=untried: link_cable is on in the R36S's profile and its port is a host, with the Wi-Fi chip on the same lines; flash-drive=untried: usbdrive is in the R36S's image, with the Wi-Fi chip on the port's lines; a-phones-internet-over-usb=untried: CONFIG_USB_NET_RNDIS_HOST=m in the R36S's kernel and its port is a host, with the Wi-Fi chip on the same lines; file-transfer-over-the-cable=untried: the R36S's image gives the cable its network (S40usbgadget), with the Wi-Fi chip on the port's lines
 runs | r36s-clones | R36S clone, fake R36S, Soy Sauce, R36S Soy Sauce, Y3506_V03, Y3506_V04_20250529, Y3506_V05_20251215, 2548, 2551, 2601 | ss2551 ss2601 ssp1 ssp2 ssp4 ss2548 ssv06 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 
 same | - | R36S-V12 | Look at the board, beside the Rockchip chip. A genuine one has two memory chips at the top left. The clones that owners have opened have one.
