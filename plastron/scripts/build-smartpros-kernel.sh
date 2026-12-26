@@ -54,6 +54,12 @@ IMAGES=$KDIR/images
 # One kernel build in a folder at a time (scripts/lock.sh)
 . /src/scripts/lock.sh
 plastron_lock "$KDIR"
+# The sum of what it is built from, taken before the first file is read and
+# written beside the finished kernel, for the image build to compare
+# (scripts/kernel-inputs.sh)
+. /src/scripts/kernel-inputs.sh
+INPUTS=$(kernel_inputs_sum "$(flavor_of_device "$DEV")")
+rm -f "$IMAGES/inputs.sum"
 mkdir -p /work/dl "$IMAGES"
 
 fetch() {
@@ -130,3 +136,4 @@ if [ "$DEV" = smartpros ]; then
 	python3 -I /src/scripts/smartpros-motor-check.py --dtb "$IMAGES/$DEV.dtb" --dtc "$OUT/scripts/dtc/dtc"
 fi
 strings "$IMAGES/Image" | grep -m1 "^Linux version"
+echo "$INPUTS" > "$IMAGES/inputs.sum"
