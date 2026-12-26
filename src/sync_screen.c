@@ -1236,7 +1236,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 	const game_entry *ge;
 	char stem[512], rel[1024], base[1024], from[SYNCD_NAME], line[256], tag[16], bios[512];
 	const char *folder, *slash;
-	unsigned t0 = plat_now_ms();
+	unsigned t0 = plat_now_ms(), join_at = 0;
 	int pct;
 
 	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
@@ -1252,13 +1252,18 @@ bool sync_before_game(app *a, int sys, int cursor)
 	 * of a few seconds stops Syncthing, and a start in it would read
 	 * nothing on its way and start the older save (an R36S, 2026-12-18:
 	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
-	 * already announced). */
+	 * already announced). A join that does not come is given up after 20 s
+	 * (wifi_join_waits), or every start would wait there until B. */
 	for (;;) {
 		bool joining;
 		int coming = 0;
 
 		sync_tick(a, false);
 		joining = plat_has_wifi() && (menu_wifi(NULL, 0) == WIFI_CONNECTING || (!g_network && rejoin_now()));
+		if (joining && !wifi_join_waits(&join_at, joining, plat_now_ms())) {
+			fprintf(stderr, "sync: Wi-Fi did not join: the start goes on without it\n");
+			joining = false;
+		}
 		if (!joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
 		if (!joining && !coming) break;
 		plat_input_poll(&a->in);

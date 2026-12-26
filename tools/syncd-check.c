@@ -735,7 +735,8 @@ int main(int argc, char **argv)
 			fclose(o);
 		}
 		syncd_set_group(SG_STATES, true);
-		for (i = 0; i < 100 && log_count(GBA, NULL) == one; i++) pass(&f, 50);
+		/* asked first, on the card a moment after: the file is waited for */
+		for (i = 0; i < 100 && (log_count(GBA, NULL) == one || !has_text(p, "*.srm.tmp\n")); i++) pass(&f, 50);
 		CHECK(has_text(p, "*.zyperos-new\n") && has_text(p, "*.srm.unread*\n") && has_text(p, "*.srm.tmp\n"), "the lines it had not are there");
 		syncd_set_group(SG_STATES, true);
 		pass(&f, 600);
