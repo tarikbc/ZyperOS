@@ -3256,10 +3256,10 @@ check-resident:
 		echo "check-resident: skipped, no SDL2"; \
 	fi
 
-build-native/resident-check: tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
+build-native/resident-check: tools/resident-check.c src/resident.c src/lid.c src/lid.h src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/resident-check.c src/resident.c src/lid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 # The launcher never stops on the USB controller, and says where it would
 # have (tools/usbhang-check.c): the controller's writes in a child with a
@@ -3294,10 +3294,10 @@ build-native/spawn-check: tools/spawn-check.c src/spawn.c src/spawn.h FORCE
 # The launcher's resident.c, the device stubbed, against a real Diatom: the
 # zone chosen in Date & Time reaches a game's clock (tools/gamezone-check.c).
 # Run by check-diatom, after Diatom's own build.
-build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
+build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/lid.c src/lid.h src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/gamezone-check.c src/resident.c src/lid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 build-native/clock-check: tools/clock-check.c src/clock.c src/clock.h src/menu.h $(I18N_SRC) FORCE
 	@mkdir -p build-native

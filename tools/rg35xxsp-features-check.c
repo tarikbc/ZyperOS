@@ -168,7 +168,7 @@ int main(int argc, char **argv)
 	         "0054-watchdog-sunxi-stop-the-watchdog-across-a-system-sleep.patch",
 	         "sp-features: the patch that stops the watchdog for a sleep is applied");
 	has_file(root, "plastron/buildroot/board/rg35xxsp/patches/linux/0054-watchdog-sunxi-stop-the-watchdog-across-a-system-sleep.patch",
-	         ".pm = pm_sleep_ptr(&sunxi_wdt_pm)",
+	         ".pm\t\t= pm_sleep_ptr(&sunxi_wdt_pm_ops)",
 	         "sp-features: the watchdog's driver has its sleep");
 	has_file(root, "plastron/buildroot/board/rg35xxsp/linux-rg35xxsp.config", "CONFIG_SUSPEND=y", "sp-features: the kernel sleeps");
 	has_file(root, "plastron/buildroot/board/rg35xxsp/linux-rg35xxsp.config", "CONFIG_RTC_DRV_SUN6I=y",
