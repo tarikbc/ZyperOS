@@ -505,7 +505,8 @@ def wait_for(cond, seconds=CEILING):
 # Every string the launcher says it drew, wherever its line begins: the
 # reading the desk walks share (tools/deskwalk.py's drawn_lines; ALSA's lines
 # on a runner with no sound card can come first on a drawn string's line)
-drawn_lines = module('deskwalk', ROOT / 'tools/deskwalk.py').drawn_lines
+deskwalk = module('deskwalk', ROOT / 'tools/deskwalk.py')
+drawn_lines = deskwalk.drawn_lines
 
 
 def boost_db_cell():
@@ -601,16 +602,15 @@ def launcher(tmp):
                 wait_for(lambda: ready in drawn_lines(logged(name))))
 
     def key(k, last=False):
-        """`k` pressed and let go, each said back once the launcher's loop
-        has taken it, then the next frame drawn: the pass that read them is
-        over, whatever it did, before anything more is sent. Without that a
-        press sent at once could be read on the same pass as this let-go -
+        """`k` pressed and let go (deskwalk.tap), then the next frame drawn:
+        the pass that read them is over, whatever it did, before anything
+        more is sent. Without that a press sent at once could be read on the
+        same pass as this let-go -
         Now Playing reads B before SELECT's let-go, the menu B before SELECT
         - and no press is still down at the next. Events, not a time.
         `last`: the key that ends the launcher (B, Continue), whose event is
         its end (ended), with no frame after it to wait for"""
-        ask(dsock, f'press {k}')
-        ask(dsock, f'release {k}')
+        deskwalk.tap(dsock, k)
         if not last:
             ask(dsock, 'wait-frames 1')
 

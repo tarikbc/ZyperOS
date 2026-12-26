@@ -14,7 +14,7 @@
  "<strong>To go back,</strong> set Update Channel to Stable. Stable never offers an older version. So after a test build, the next update is the first release that is newer than it.": "<strong>되돌아가려면</strong> 업데이트 채널을 안정판으로 설정하세요. 안정판은 이전 버전을 제공하지 않아요. 그래서 테스트 빌드를 설치한 뒤의 다음 업데이트는 그보다 새로운 첫 릴리스예요.",
  "Each handheld's channel on <a href=\"/docs/contributing/ask/#the-development-channels\">the ZyperOS Discord</a> says when a test build for it is out.": "<a href=\"/docs/contributing/ask/#the-development-channels\">ZyperOS Discord</a>의 기종별 채널에서 그 기종의 테스트 빌드가 나왔는지 알려 줘요.",
  "The first time a test build starts, it says \"This Is a Test Build\". Choose Start Testing, or Later.": "테스트 빌드를 처음 켜면 “테스트 빌드입니다”라고 나와요. 테스트 시작이나 나중에를 고르세요.",
- "Later, the tests are in <kbd class=\"key\">MENU</kbd>, About, Test This Build. It is the first row, and its value is the build's name, for example rc.2. The screen shows a code and three steps:": "테스트는 나중에 <kbd class=\"key\">MENU</kbd>, 정보, 이 빌드 테스트에서 열 수 있어요. 첫 번째 행이고, 값에는 rc.2처럼 빌드 이름이 나와요. 화면에는 코드와 세 단계가 보여요.",
+ "Later, the tests are in <kbd class=\"key\">MENU</kbd>, Help, Test This Build. It is the first row, and its value is the build's name, for example rc.2. The screen shows a code and three steps:": "테스트는 나중에 <kbd class=\"key\">MENU</kbd>, 도움말, 이 빌드 테스트에서 열 수 있어요. 첫 번째 행이고, 값에는 rc.2처럼 빌드 이름이 나와요. 화면에는 코드와 세 단계가 보여요.",
  "Scan: your tests open.": "스캔: 테스트가 열립니다.",
  "Test, answer on the phone.": "테스트하고 휴대폰에서 답하기.",
  "Back here: I'm Done.": "여기로 돌아와: 완료.",

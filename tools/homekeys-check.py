@@ -179,10 +179,8 @@ def run(tmp, n, cols):
         if not sock.exists():
             print((tmp / f'{n}.log').read_text()[-2000:])
             return
-        for _ in range(100):
-            if ask(sock, 'state').get('screen') == 'systems':
-                break
-            time.sleep(0.05)
+        home = until(lambda: ask(sock, 'state').get('screen'), lambda s: s == 'systems', 30.0)
+        check(home == 'systems', f'{n} systems: the home is up ({home})')
         rows = (n + cols - 1) // cols
         last_row = (rows - 1) * cols
         settle(sock)

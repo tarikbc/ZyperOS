@@ -47,7 +47,8 @@ CHECKS += check-sync
 #| are not shared with holding nothing; a newer save on the confirmed device, an index the folder's
 #| summary has not counted, a summary begun before the index came, and a device just connected
 #| still holding it; a newer save waited for that turned out made apart from this one's own, held
-#| until its conflict copy is on the card, and not held with its device gone; and Syncthing in every image a release builds
+#| until its conflict copy is on the card, and not held with its device gone; a start that went on
+#| without the network and a newer save after it, both kept for Two Saves; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it
@@ -59,7 +60,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE

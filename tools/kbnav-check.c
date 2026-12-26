@@ -441,6 +441,14 @@ int main(void)
 		   "a press let go within one frame still deletes once");
 	}
 
+	/* B on a search's keyboard: with nothing left to delete a press of its
+	 * own closes it, never the hold that cleared the field */
+	printf("B on an empty search:\n");
+	ck(kb_back_closes(true, 0, true), "a press with nothing left closes a search");
+	ck(!kb_back_closes(true, 1, true), "with a letter left it deletes");
+	ck(!kb_back_closes(true, 0, false), "the hold that cleared the field stops there");
+	ck(!kb_back_closes(false, 0, true), "a name's or a password's keyboard stays");
+
 	/* A name's keyboard (a collection's): Shift for its first letter only */
 	{
 		bool first = true;

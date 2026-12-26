@@ -119,8 +119,15 @@ typedef struct {
 	/* The buttons, where this system's core reads the pad its own way: a
 	 * Diatom map (`a:b,b:a`, the SETMAP form), applied after RUN and
 	 * joined with the system's turbo. Empty is the pad as it is. From a
-	 * `map|tag|spec` line. */
+	 * `map|tag|spec` line, or on a handheld with two sticks from its
+	 * `map2|tag|spec` line where it has one (cfg_two_sticks_set). */
 	char map[96];
+	/* The map| line's own where a map2| line is over it (map_two): what a
+	 * player's kept buttons are pairs over on every handheld, so a layout
+	 * kept before the map2 line, or on a handheld without two sticks, reads
+	 * the same on both (src/remapstore.c). */
+	char map_one[96];
+	bool map_two;
 	/* The libretro controller type the core gets for port 0, 0 for its
 	 * plain joypad; sent with RUN as controller=. From a
 	 * `controller|tag|n` line. */
@@ -198,6 +205,11 @@ typedef struct {
 	int nfirmware;
 } systems_cfg;
 
+
+/* Whether this handheld has both sticks, told once before the first
+ * cfg_load_systems: a system with a `map2|tag|spec` line then has that as
+ * its map, and its map| line on every other handheld. False until told. */
+void cfg_two_sticks_set(bool both);
 
 bool cfg_load_systems(const char *path, systems_cfg *out);
 

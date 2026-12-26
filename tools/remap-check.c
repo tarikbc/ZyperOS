@@ -532,6 +532,35 @@ static void game_copies_system(void)
 	report(ok && back.b[RM_B].to == RT_Y && back.b[RM_R1].to == RT_L1, "game_copies_system");
 }
 
+/* A map2| line's handheld: a layout kept over the map| line reads as it was,
+ * there and on a handheld without two sticks, whichever of them kept it */
+static void two_sticks_keep_old_layouts(void)
+{
+	system_cfg one = sys_of("DOOM", "b:x,x:b", "", false), two = sys_of("DOOM", "b:x,x:b,r1:x,l1:a", "", false);
+	rm_table was, now, t;
+	bool ok;
+
+	snprintf(two.map_one, sizeof two.map_one, "%s", one.map);
+	two.map_two = true;
+	/* Nothing kept: each has its own default */
+	rms_game(&two, "doom.wad", &t);
+	ok = t.b[RM_R1].to == RT_X && t.b[RM_L1].to == RT_A;
+	/* Fire on R1, swapped by the player before the line was there */
+	rms_default(&one, &was);
+	rm_set(&was, &was, RM_R1, (rm_choice){ RT_X, 0 });
+	rms_put(&one, NULL, &was);
+	ok = ok && rms_system(&two, &now) && rm_equal(&now, &was) && now.b[RM_L1].to == RT_L1;
+	/* And one kept with two sticks, read without */
+	rms_default(&two, &was);
+	rm_set(&was, &was, RM_START, (rm_choice){ RT_SELECT, 0 });
+	rms_put(&two, "doom.wad", &was);
+	ok = ok && rms_game(&one, "doom.wad", &now) && rm_equal(&now, &was);
+	/* Back to its own default: nothing is kept */
+	rms_default(&two, &was);
+	rms_put(&two, NULL, &was);
+	report(ok && !db_has(db_lib(), "map.DOOM"), "two_sticks_keep_old_layouts");
+}
+
 static void game_ignores_later_system_change(void)
 {
 	system_cfg s = sys_of("SAT", "", "", false);
@@ -817,6 +846,7 @@ static int store_checks(void)
 	game_key_deleted_when_equal_system();
 	system_key_deleted_when_equal_default();
 	game_copies_system();
+	two_sticks_keep_old_layouts();
 	game_ignores_later_system_change();
 	stick_default_n64_on_dc_off();
 	stick_put_default_deletes();

@@ -61,6 +61,16 @@ minute, on every core: a few minutes); one that adds a handheld, or a row of
 one in a shared file, also runs `make check-handhelds`. The merge runs every
 check (docs/building.md, "Merging several pull requests").
 
+A new feature is planned for every handheld. Its pull request says which ones
+it covers, and for each other one why not: the part it lacks, or what is left
+to build or to try there. You do not need to own them all: "not tried yet" is
+a fine answer, and someone who has that handheld can take it from there.
+[What each handheld has](docs/feature-matrix.md) keeps the list: add the
+feature's row in `tools/feature-matrix.py` and its lines in
+`config/feature-gaps`, run `make feature-matrix`, then
+`make check-feature-matrix`, which fails while a profile field, a build helper
+or a plastron package has no row, or a cell that is no Yes has no reason.
+
 ## The license of what you contribute
 
 ZyperOS is under the GPL, version 3, with the additional terms in
@@ -74,7 +84,8 @@ the pull request, and add it to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.m
 
 A new handheld follows [docs/porting.md](docs/porting.md): the steps in the
 order a port is done, which handheld to copy for each part, the files and
-checks of each step, and what makes a port mergeable. Post it on the
+checks of each step, what each feature needs, and what makes a port
+mergeable. Post it on the
 [ZyperOS Board](https://zyperos.com/board) first, with its chip, its boards
 and its stock firmware, and say what already works on a real unit. Every hardware fact in a port says where it
 comes from, and its device code stays in its own files.

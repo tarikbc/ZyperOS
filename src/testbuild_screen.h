@@ -2,9 +2,9 @@
 #ifndef ZYPEROS_TESTBUILD_SCREEN_H
 #define ZYPEROS_TESTBUILD_SCREEN_H
 
-/* MENU > About > Test This Build (DESIGN.md 11.85): on a test build only, a
+/* MENU > Help > Test This Build (DESIGN.md 11.85): on a test build only, a
  * release candidate or a test card's build (report_test_build, src/
- * reportlink.h), the first row of About, its value the build's name (rc.3)
+ * reportlink.h), the first row of Help, its value the build's name (rc.3)
  * in **accent-ink**. One screen, Report a Bug's panel (src/reportpanel.h)
  * with three numbered steps beside the code in place of its line:
  *

@@ -209,6 +209,13 @@ ck(got is not None and got[0] == ALL - 1, f'...and off All Games ({got})')
 
 
 # In desk mode: the places follow the SNES's games as its shelf is sorted
+def kept(base, key):
+    """`key` in the device's database while the launcher runs, None for none"""
+    with closing(sqlite3.connect(f'file:{base / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5)) as dev:
+        row = dev.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+    return row[0] if row else None
+
+
 def walk(base, env, name):
     sock = SOCKS / f'{name}.sock'
     sock.unlink(missing_ok=True)
@@ -238,8 +245,10 @@ try:
     ck(w.step('menu', 'SNES'), f'MENU, the SNES\'s menu ({w.state()})')
     ck(w.to('down', 'Sort By', 'SNES'), 'Down to Sort By')
     for _ in range(3):              # Name -> Play Time -> Last Played -> Recently Added
+        # Kept as it is taken: two presses read in one late pass are one step
+        was = kept(base, 'sort.SFC')
         w.press('right')
-        dw.until(lambda: False, 0.3)
+        ck(dw.until(lambda: kept(base, 'sort.SFC') != was), f'Right: the next order ({kept(base, "sort.SFC")})')
     w.press('menu')
     ck(dw.until(lambda: w.at('games')), 'MENU closes the menu')
     ck(w.step('b', 'systems'), 'B to the home')
@@ -268,11 +277,12 @@ try:
     ck(w.up('systems') and w.step('a', 'games'), 'All Games open')
     ck(w.step('up', 'games', 'Tetris Attack'), f'Up from the first game to the last ({w.state()})')
     ck(w.state().get('cursor') == ALL - 1, '...the second Tetris Attack')
-    ck(w.step('b', 'systems') and w.step('menu'), 'MENU on the home')
+    ck(w.step('b', 'systems') and w.leaves('menu'), 'MENU on the home')
     ck(w.step('r1', 'Display'), 'its Display tab')
     ck(w.to('down', 'Home Systems', 'Display', 24) and w.step('a', 'Home Systems'), f'Home Systems ({w.state()})')
     ck(w.to('down', 'Neo Geo Pocket Color', 'Home Systems', 24), f'Down to the Neo Geo Pocket Color ({w.state()})')
     w.press('a')
+    ck(dw.until(lambda: 'NGPC' in (kept(base, 'home.hidden') or '')), 'A turns it off')
     ck(w.step('b', 'Display') and w.step('b', 'systems'), f'turned off, and back on the home ({w.state()})')
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev:
         off = dev.execute("SELECT value FROM settings WHERE key='home.hidden'").fetchone()

@@ -90,7 +90,7 @@ static bool search_run(app *a, bool places, sr_item *got, bool *fresh)
 		int at = 0;
 
 		if (end == SPG_KEYBOARD) {
-			const kb_result kr = keyboard_prompt(a, T(S_SEARCH_TITLE), g_query, (int)sizeof g_query);
+			const kb_result kr = keyboard_search(a, T(S_SEARCH_TITLE), g_query, (int)sizeof g_query);
 
 			if (kr == KB_POWER) { power_off(a); break; }
 			if (kr != KB_ACCEPT || !g_query[0]) break;

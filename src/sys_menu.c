@@ -106,10 +106,10 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
-	case PM_DEVELOPER:
+	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
-	case PM_TEST: case PM_ABOUT: case PM_REPORT: case PM_IDEA: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
-		return PT_ABOUT;
+	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_REPORT: case PM_IDEA:
+		return PT_HELP;
 	case PM_ROWS:
 		break;
 	}
@@ -124,7 +124,7 @@ const char *sys_menu_tab_name(pm_tab t)
 	case PT_SOUND:       return T(S_SYSMENU_TAB_SOUND);
 	case PT_CONNECTIONS: return T(S_SYSMENU_TAB_CONNECTIONS);
 	case PT_SYSTEM:      return T(S_SYSMENU_TAB_SYSTEM);
-	case PT_ABOUT:       return T(S_SYSMENU_TAB_ABOUT);
+	case PT_HELP:        return T(S_SYSMENU_TAB_HELP);
 	case PT_TABS:        break;
 	}
 	return "ZyperOS";
@@ -202,18 +202,33 @@ const char *const SNAP_SOUND_NAME[3] = { "muted", "quiet", "full" };
 /* What the Sound row says for each: the words above are the database's */
 static const str_id SNAP_SOUND_TEXT[3] = { S_SYSMENU_SN_MUTED, S_SYSMENU_SN_QUIET, S_SYSMENU_SN_FULL };
 
-void sys_menu_bytes(unsigned long long v, char *out, size_t n)
+/* Bytes from a gigabyte up, in the unit that keeps three digits at most
+ * before the point: from where a tenth rounds up to 1000.0 GB it is 1.0 TB.
+ * `whole` leaves out a tenth of zero */
+static void size_large(unsigned long long v, bool whole, char *out, size_t n)
 {
+	bool tb = v >= 999950ull * 1000 * 1000;
 	char num[32], *dot;
 
-	if (v < 1000ull * 1000)            snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
+	/* %.1f writes a point; the language may write a comma */
+	snprintf(num, sizeof num, "%.1f", (double)v / (tb ? 1e12 : 1e9));
+	dot = strchr(num, '.');
+	if (dot && whole && !strcmp(dot, ".0")) *dot = '\0';
+	else if (dot && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
+	snprintf(out, n, T(tb ? S_SYSMENU_SIZE_TB : S_SYSMENU_SIZE_GB), num);
+}
+
+void sys_menu_bytes(unsigned long long v, char *out, size_t n)
+{
+	if (v < 1000ull * 1000)             snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
 	else if (v < 1000ull * 1000 * 1000) snprintf(out, n, T(S_SYSMENU_SIZE_MB), (v + 500000) / 1000000);
-	else {
-		/* %.1f writes a point; the language may write a comma */
-		snprintf(num, sizeof num, "%.1f", (double)v / 1e9);
-		if ((dot = strchr(num, '.')) && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
-		snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
-	}
+	else                                size_large(v, false, out, n);
+}
+
+void sys_menu_card_size(unsigned long long v, char *out, size_t n)
+{
+	if (v < 1000ull * 1000 * 1000) sys_menu_bytes(v, out, n);
+	else                           size_large(v, true, out, n);
 }
 
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,
@@ -703,7 +718,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		 * nothing could ever change it. Games and Core are dead rows too and
 		 * they stay, because what they report is true - the shelf's count and
 		 * the core that will run it. The filter Show promised is on the shelf
-		 * already: Y marks a favorite and Favorites is its own shelf. */
+		 * already: a game's details mark a favorite and Favorites is its own shelf. */
 		/* full[SM_BUTTONS] = (menu_row){ "Button Mapping", NULL,    false }; */
 		/* Just this system: Downloads, the same page for this console (my
 		 * pick in the downloads lab: Box Art becomes Downloads). Live with no
@@ -898,7 +913,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
-	/* Its name in the language on, as About's other rows; its pages stay
+	/* Its name in the language on, as System's other rows; its pages stay
 	 * English (src/devtools.h): a tool for people who use SSH */
 	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	/* A development image's is a switch (the link always up, usblink.h);
@@ -940,7 +955,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * while Wi-Fi is on (src/report_screen.h). Needs nothing to open: no
 	 * Wi-Fi is the code alone. */
 	full[PM_REPORT]       = (menu_row){ T(S_REPORT_ROW), NULL, true  };
-	/* On a test build, About's first: its tests on the Board and the logs
+	/* On a test build, Help's first: its tests on the Board and the logs
 	 * at the end (src/testbuild_screen.h), its value the build's name */
 	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
 	/* The Board's form on an idea, every build (src/report_screen.h) */

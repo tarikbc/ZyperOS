@@ -3,7 +3,7 @@
  * linked only into a kit, never into a release. What kit 1.0.7-kit.1's
  * tester runs, from the Brick parity plan:
  *
- *   - Hardware Check, which was Y on MENU > About here, is a page of
+ *   - Hardware Check, which was Y on About ZyperOS here, is a page of
  *     Developer Tools on every handheld now (src/devtools_hwcheck.c): the
  *     motor's buzz through Rumble's own (plat_rumble_buzz), the lights' walk
  *     (src/ledwalk.h) with the Brick's LEDs' 5 V from its device file

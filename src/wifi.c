@@ -179,6 +179,19 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets)
 	return false;
 }
 
+bool wifi_join_waits(unsigned *since, bool joining, unsigned now_ms)
+{
+	if (!joining) {
+		*since = 0;
+		return false;
+	}
+	if (!*since) {
+		*since = now_ms ? now_ms : 1;
+		return true;
+	}
+	return now_ms - *since < WIFI_JOIN_WAIT_MS;
+}
+
 #ifdef __linux__
 
 #include <unistd.h>
@@ -584,7 +597,7 @@ bool wifi_connect(const char *ssid, const char *psk)
 	 * slow one until the supplicant gives up, so this waits rather than
 	 * reporting a success the moment the command was accepted. CONNECTED is
 	 * with the address the join's DHCP client got (see wifi_status). */
-	for (i = 0; i < 20; i++) {
+	for (i = 0; i < (int)(WIFI_JOIN_WAIT_MS / 1000); i++) {
 		sleep(1);
 		if (wifi_status(NULL, 0, NULL, 0) == WIFI_CONNECTED) break;
 	}

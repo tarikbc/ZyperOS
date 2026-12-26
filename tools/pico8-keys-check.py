@@ -528,10 +528,13 @@ def launcher(tmp):
         w.step('l1', 'Display', 'Display')
         # The Display list open on the mode on (its focus a mode's, no more
         # the row's), and the mode before it
-        w.step('a', 'Display', then=lambda: w.state().get('focus') not in (None, 'Display'))
-        w.press('up')
-        w.step('a', RESTART_Q, 'Cancel')
-        w.step('right', RESTART_Q, 'Start Again')
+        opened = w.step('a', 'Display', then=lambda: w.state().get('focus') not in (None, 'Display'))
+        on = w.state().get('focus')
+        asked = (opened and w.step('up', 'Display', then=lambda: w.state().get('focus') != on) and
+                 w.step('a', RESTART_Q, 'Cancel') and w.step('right', RESTART_Q, 'Start Again'))
+        check(asked, f'the Display list, Up to the mode before, A: "{RESTART_Q}", its Start Again ({w.state().get("focus")})')
+        if not asked:
+            w.proc.kill()
         rc = w.ends('a')
         pad = pad_file.read_text().split('\n')[0] if pad_file.exists() else ''
         check(rc == RESTART and restart.exists() and pad.startswith(GUID) and pad != SWAPPED,

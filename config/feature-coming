@@ -1,0 +1,117 @@
+# What is in work and not in main yet, by hand: the features that people ask
+# about before they are merged. tools/feature-matrix.py reads it into the
+# table's "Coming in" group, and the Board's Control Room draws it.
+#
+# A feature is a block:
+#
+#   + its name | the group it joins | where it is made | the file that says it is in main
+#   handheld handheld | none, choice, unbuilt or tried | the reason, or who tried it | its record
+#
+# - where it is made: its pull request (pull/1162) or, with none yet, its
+#   branch (branch/mesh-net); its Board item after it (board/246).
+# - the file: one that the feature adds, or file:words for a file that is
+#   there already and gets those words. Once it is in the tree the feature
+#   is in main, and make check-feature-matrix fails until the feature has its
+#   own row and its rule in tools/feature-matrix.py and its block is out of
+#   here. So a row cannot stay "coming" by mistake. A feature that is only
+#   planned has its Board item alone and "-" here: every cell is Not built
+#   yet until it has a branch.
+# - a handheld with no line is In work, as the feature is: shared code is the
+#   same everywhere. A line says what is so on that handheld alone:
+#     none     its hardware cannot
+#     choice   it is left out there on purpose, or it does not apply to it
+#     unbuilt  it is not built for it yet
+#     has      it has it already
+#     tried    somebody tried it on one. Only from a record, which the last
+#              part names: a test on a Board item or the handheld's line in
+#              the pull request. Never a guess.
+#   The words are one plain sentence for people who test, with no full stop;
+#   a file or an option goes after " // ".
+
+# ---- Connections
+
++ Private Network with Tailscale | Connections | branch/mesh-tailscale board/246 | src/meshsvc_tailscale.c
+
++ An iPhone's internet over USB | Connections | branch/iphone-internet | src/phonelink.h:phonelink_says_ready
+rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pairs with an iPhone // BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone
+
++ Share Screen | Connections | branch/cast board/96 | src/screenshare.c
+brick brickpro smartpro | unbuilt | nothing reads its display to share it yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c
+smartpros | unbuilt | what reads its display to share it is not in its image yet, and nobody has tried it there // its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c
+rg35xxsp | unbuilt | what reads its display to share it is not in its image yet, and the launcher has no layer for the sign there // its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c
+
++ Share Screen on a TV | Connections | branch/cast board/96 | src/device/pixel2_build.c:DEV_HELPER_ZYCAST
+pixel2 r36s g350 r36splus r36h rgb20s r46h | unbuilt | it is left out of the image until a share to a real TV was tried on it // DEV_HELPER_ZYCAST is in no handheld's build (src/device/build.h), and screenshare_tv_here() says no without its program; `speaker_quiet` is not proven on any, so the sound would play on both
+brick brickpro smartpro smartpros rg35xxsp | unbuilt | it has no Share Screen yet, which this is a part of
+
++ Player 2 on a phone in Super Nintendo games | Connections | branch/p2-snes board/394 | src/p2.c:snes9x2010
+rg35xxsp | unbuilt | it has no Player 2 yet // `player2` is false in its profile
+
++ Share Games | Connections | pull/901 board/19 | src/sendplan.c
+
++ Album backup to Immich | Connections | branch/album-pr4 board/57 | src/album_immich.c
+
++ Album on Wi-Fi File Transfer's page | Connections | pull/1162 board/281 | res/strings/web.txt:[web.album]
+
+# ---- Controls
+
+# ---- Display
+
++ Album | Display | pull/1162 board/57 | src/album.c
+pixel2 | tried | an earlier build was measured on one, with 10,031 pictures | pull/1162
+
++ Recording the whole screen: the home, menus, heavier games and ports | Display | pull/1333 board/343 | src/zycap/zycap.c
+brick brickpro smartpro | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c)
+smartpros rg35xxsp | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone
+pixel2 | tried | the whole screen was recorded on one, and a heavy game still lost about 1 picture in 10 | board/343
+
++ Clock screensaver | Display | branch/clock-scenes board/57 board/403 | src/clock_saver.c
+
++ PSP on Vulkan, with OpenGL ES to fall back on | Display | pull/1091 board/140 board/95 | diatom/src/vkhw.c
+brick brickpro smartpro smartpros rg35xxsp | unbuilt | it draws PSP with OpenGL ES, as before
+pixel2 r36s | tried | PSP's menu opened 12 times on one | pull/1091
+
++ Russian language | Display | pull/1209 pull/1066 board/235 | design/fonts/ru-menu.ttf
+
+# ---- Sound
+
++ MP4 shows | Sound | branch/mp4-shows | src/vidwatch.h
+
+# ---- Power and lights
+
++ A kernel that starts sooner | Power and lights | branch/r36s-lz4-kernel board/353 | plastron/buildroot/board/r36s/r36s.flavor:SYSTEM_BOOT_LZ4
+pixel2 | has | Packed this way already
+r36s | tried | its kernel started 0.19 s sooner on one | board/353
+brick brickpro smartpro smartpros rg35xxsp | unbuilt | this work is for the R36S's and the G350's images
+
+# ---- Storage
+
+# ---- Games and ports
+
++ App store | Games and ports | branch/apps-113 board/124 pull/1221 | src/store_screen.c
+rg35xxsp | unbuilt | its image cannot start apps yet // no portkeys there, so no zyapp (docs/apps.md on the branch)
+
++ Files, with its text editor | Games and ports | branch/tarikbc/app-files-551081 board/22 | apps/files/main.c
+rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
+
++ Book reader | Games and ports | branch/tarikbc/app-reader-17a8c8 board/253 | apps/reader/src/main.c
+rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
+
++ A screenshot as a game's cover | Games and ports | pull/1162 board/21 | src/album_screen.c
+
++ Starter games | Games and ports | branch/free-games-113 board/292 | src/starter.c
+
++ MSX2 cartridges start with no BIOS brought | Games and ports | pull/1174 board/316 | mk/msx-bios-check.sh
+
++ Beehive packs | Games and ports | pull/860 | mk/build-beehive.sh
+
++ Vulkan for ports | Games and ports | branch/ports-vulkan | src/portgfx.c
+brick brickpro smartpro smartpros rg35xxsp g350 | unbuilt | its image does not build the part that these ports draw with // FNA3D is in px2_defconfig and r36s_defconfig alone
+
++ Save states for Java games | Games and ports | pull/1263 branch/trimui-java-states board/80 | diatom/src/procstate.c
+pixel2 | tried | a Java test game was saved and loaded on one, after a restart too | pull/1263
+rg35xxsp | unbuilt | its image has no part that saves a running program yet // CRIU is in the six other defconfigs on the branch; the four TrimUI handhelds get it there, with a clock library for the A133's Linux 4.9
+
++ Save states in ports | Games and ports | branch/port-states-launcher branch/portstate board/80 | src/portstates.h
+rg35xxsp | unbuilt | it runs no ports yet | board/117
+brick brickpro smartpro smartpros | unbuilt | its image has no part that saves a running port yet // CRIU is in the px2, r36s and g350 defconfigs there

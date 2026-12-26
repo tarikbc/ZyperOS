@@ -236,16 +236,16 @@ def main():
 
         mounted = "seq 3\nstate mounted\nslot TF2\nfs exfat\nkind exFAT\nserial 1A2B-3C4D\nsize 255869321216\n"
         two = menu_value("r36s", mounted)
-        if two is not None and not re.fullmatch(r"[0-9.]+ \+ [0-9.]+ GB free", two):
+        if two is not None and not re.fullmatch(r"[0-9.]+( [GT]B)? \+ [0-9.]+ [GT]B free", two):
             fail("menu/r36s, a second card in: the Storage row says %r, not both cards' room" % two)
         alone = menu_value("r36s", "seq 4\nstate absent\nslot TF2\n")
-        if alone is not None and not re.fullmatch(r"[0-9.]+ GB free", alone):
+        if alone is not None and not re.fullmatch(r"[0-9.]+ [GT]B free", alone):
             fail("menu/r36s, the slot empty: the Storage row says %r, not the system card's alone" % alone)
         one = menu_value("pixel2", mounted)
-        if one is not None and not re.fullmatch(r"[0-9.]+ GB free", one):
+        if one is not None and not re.fullmatch(r"[0-9.]+ [GT]B free", one):
             fail("menu/pixel2, one slot: the Storage row says %r" % one)
         older = menu_value("r36s", mounted, system=without)
-        if older is not None and not re.fullmatch(r"[0-9.]+ GB free", older):
+        if older is not None and not re.fullmatch(r"[0-9.]+ [GT]B free", older):
             fail("menu/r36s, no cardslot in the system: the Storage row says %r" % older)
     if fails:
         print("storage-pages: %d FAILED" % fails)
