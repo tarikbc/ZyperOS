@@ -1,0 +1,62 @@
+{
+ "key": "SCREENSHOTS",
+ "name": "Album",
+ "description": "Two prints, a picture and a video: the front one is pulled out and goes behind, the other comes forward, and back again",
+ "region": [
+  22,
+  40,
+  186,
+  184
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "a1",
+   70
+  ],
+  [
+   "a2",
+   70
+  ],
+  [
+   "a3",
+   70
+  ],
+  [
+   "a4",
+   70
+  ],
+  [
+   "a5",
+   90
+  ],
+  [
+   "turned",
+   1100
+  ],
+  [
+   "b1",
+   70
+  ],
+  [
+   "b2",
+   70
+  ],
+  [
+   "b3",
+   70
+  ],
+  [
+   "b4",
+   70
+  ],
+  [
+   "b5",
+   90
+  ]
+ ]
+}

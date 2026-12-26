@@ -607,12 +607,5 @@
       40
     ]
   },
-  "design_count": 62,
-  "placeholders": {
-    "SG1000": {
-      "name": "SG-1000",
-      "renderer": "placeholders/sg1000.py",
-      "method": "Drawn by script on a 128-pixel grid from simple shapes, every pixel doubled for the 256-pixel cell; three poses; no image generation, no other artist's work, no photograph"
-    }
-  }
+  "design_count": 62
 }

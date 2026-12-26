@@ -22,7 +22,10 @@ CHECKS += check-mergetrain
 #| going on with its gate kept, a kept gate without its Linux half or failed since not counted; two
 #| runs started together with a name each, one held by a train that was killed free again;
 #| and the language pictures shared between a gate's two halves, played with stand-ins for make and
-#| Docker: each half given its own part, one that skipped or shot another list failing the train;
+#| Docker: each half given its own part, one that skipped or shot another list failing the train, and a
+#| failed train's look for its pull request asking for them in English alone when that is all that
+#| failed; every screen in English before the preflight, a failure ending the gate there; a failed
+#| check said with its reason while the gate goes on;
 #| and when time is measured, said for both halves (`tools/calm.py`), played with a stand-in for
 #| Docker: "off" while each half builds, "on" for its timing checks, nothing that counts left by a
 #| train killed in them;
@@ -30,4 +33,8 @@ CHECKS += check-mergetrain
 #| a half that ends early with 0 fails it with the missing checks' names, a `CHECKS_SKIP` or
 #| `CHECK_SHARD` left in the shell is taken out, a check that skips where its `#@ skips` does not say
 #| so fails it, a record that did not count what ran is no gate that
-#| passed
+#| passed; and the Linux half's jobs, the devices job first; and a gate that goes on, once, from one of
+#| the same tree that stopped with no verdict (`--go-on DIR`): the checks with no verdict there run, the
+#| rest taken from its logs, the two held together to the list; one that went on already, a check or the
+#| devices job that failed there of itself, and a release's gate refused; and `tools/release.sh` sets
+#| `CHECK_RELEASE_GATE` for all it runs, before its first check

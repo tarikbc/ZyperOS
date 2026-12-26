@@ -1,177 +1,237 @@
 {
   "key": "PCE",
-  "name": "TurboGrafx-16",
-  "description": "TurboChip slides into the front card channel",
+  "name": "PC Engine",
+  "description": "The card is pulled out of the front slot, put back and pushed home; the power switch locks it",
   "cell": 256,
   "cols": 8,
-  "rows": 4,
-  "unique": 26,
+  "rows": 3,
+  "unique": 22,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 22,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    130,
-    121,
-    70,
-    55
+    26,
+    125,
+    162,
+    96
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 800
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 50
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 150
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 100
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 210
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 280
+    },
+    {
+      "tile": 10,
+      "ms": 210
+    },
+    {
+      "tile": 9,
+      "ms": 80
+    },
+    {
+      "tile": 7,
+      "ms": 60
+    },
+    {
+      "tile": 6,
+      "ms": 60
+    },
+    {
+      "tile": 5,
+      "ms": 60
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 170
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 70
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 60
     },
     {
-      "tile": 15,
-      "ms": 94
+      "tile": 2,
+      "ms": 150
     },
     {
-      "tile": 16,
-      "ms": 94
-    },
-    {
-      "tile": 17,
-      "ms": 94
-    },
-    {
-      "tile": 18,
-      "ms": 93
-    },
-    {
-      "tile": 19,
-      "ms": 94
-    },
-    {
-      "tile": 20,
-      "ms": 94
-    },
-    {
-      "tile": 21,
-      "ms": 94
-    },
-    {
-      "tile": 22,
-      "ms": 93
-    },
-    {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "tile": 1,
+      "ms": 50
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 200
+    },
+    {
+      "tile": 15,
+      "ms": 320
+    },
+    {
+      "tile": 16,
+      "ms": 90
+    },
+    {
+      "tile": 15,
+      "ms": 80
+    },
+    {
+      "tile": 16,
+      "ms": 90
+    },
+    {
+      "tile": 15,
+      "ms": 80
+    },
+    {
+      "tile": 16,
+      "ms": 150
+    },
+    {
+      "tile": 17,
+      "ms": 320
+    },
+    {
+      "tile": 18,
+      "ms": 480
+    },
+    {
+      "tile": 19,
+      "ms": 190
+    },
+    {
+      "tile": 20,
+      "ms": 120
+    },
+    {
+      "tile": 19,
+      "ms": 150
+    },
+    {
+      "tile": 0,
+      "ms": 190
+    },
+    {
+      "tile": 21,
+      "ms": 270
+    },
+    {
+      "tile": 0,
+      "ms": 310
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 8388608,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 6291456,
   "inputs": [
-    "source/PCE.png",
-    "source/32X-cartridge-v2.png",
-    "source/A2600-cartridge.png",
-    "source/A5200-cartridge.png",
-    "source/A7800-cartridge.png",
-    "source/GENESIS-cartridge.png",
-    "source/N64-cartridge.png",
-    "source/NEOGEO-cartridge.png",
-    "source/PCE-cartridge.png",
-    "source/SMS-cartridge.png",
-    "source/VB-cartridge.png",
-    "source/COLECO-cartridge.png",
-    "source/MSX2-cartridge.png"
+    "pixel/PCE/palette.txt",
+    "pixel/PCE/case.txt",
+    "pixel/PCE/scene.json",
+    "pixel/PCE/poses/deep+.txt",
+    "pixel/PCE/poses/half.txt",
+    "pixel/PCE/poses/l1+.txt",
+    "pixel/PCE/poses/l16+.txt",
+    "pixel/PCE/poses/l2+.txt",
+    "pixel/PCE/poses/l24+.txt",
+    "pixel/PCE/poses/l26+.txt",
+    "pixel/PCE/poses/l27+.txt",
+    "pixel/PCE/poses/l28+.txt",
+    "pixel/PCE/poses/l29+.txt",
+    "pixel/PCE/poses/l3+.txt",
+    "pixel/PCE/poses/l4+.txt",
+    "pixel/PCE/poses/l7+.txt",
+    "pixel/PCE/poses/off.txt",
+    "pixel/PCE/poses/on-down.txt",
+    "pixel/PCE/poses/on-down+two.txt",
+    "pixel/PCE/poses/on-left.txt",
+    "pixel/PCE/poses/on-left+two.txt",
+    "pixel/PCE/poses/on-one.txt",
+    "pixel/PCE/poses/on-up.txt",
+    "pixel/PCE/poses/on-up+two.txt",
+    "pixel/PCE/poses/seated.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/consoles.js",
-    "groups/console-cartridges.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/PCE.png": "5496e99011cc5f8601ea848b9ca428c467050e551042dc97400a1cb305473c2f",
-    "source/32X-cartridge-v2.png": "026839d6b7cb7919324d7cf2395ab775fb432a487eaef5d5433f50fd85589cc7",
-    "source/A2600-cartridge.png": "ee583f605ea139d888cecd4018531d8e2e950ee68e68b8a7f784f9771628cd12",
-    "source/A5200-cartridge.png": "73358c522814d74da6ea41e6c33793fbe64a6ec5cfb7ef40bd652c9fab5f9f08",
-    "source/A7800-cartridge.png": "536203323500f6056e67657bc70a56197b6fe2b9c3095b4ae7439443a1f1e278",
-    "source/GENESIS-cartridge.png": "396f65dcf37b94e99c45feeca12b99bfb14be6e48de7d1f1a1c9627bbc9c6d8b",
-    "source/N64-cartridge.png": "015f9fd24ecc0060373e9aad49c561b7258411d959052a958c53f3c2122654e7",
-    "source/NEOGEO-cartridge.png": "05b029fdeca0b9734becf4510e0bcca1536cc99e3f3179130a1a3622e69ee22b",
-    "source/PCE-cartridge.png": "43c6a972fed4cdb7c973042dc10f3890b7a571380cfee8ec918b5d43d1814758",
-    "source/SMS-cartridge.png": "63f0c2de91c37a4c2c87cdbf79a62a151ce58181dbef23ee1884169f12a65c2d",
-    "source/VB-cartridge.png": "eef72ac9b6797bf8e49b326c1176b34f5cc4e0bce1e2a29935d0b0c0eaed0fe5",
-    "source/COLECO-cartridge.png": "b2531b7565029682ceeafc974b53aa8aa3dd0d37d8a1c8f858fde8007833963f",
-    "source/MSX2-cartridge.png": "21a03826de9347f1e2c9401dcb1f63662c3257355d72304abc08e1e5869d39cb"
+    "pixel/PCE/palette.txt": "2e90437c2b6a00ad96feeb672344b5166bd750ee9cb4cd618b8114707cfc3d70",
+    "pixel/PCE/case.txt": "0ae87dd603f16bb78eaa4be6c94daa42f1f44d2609ee6783804468fcd53f2dc6",
+    "pixel/PCE/scene.json": "436e34285e919c3ca7efed31c963c3aad927fb1d55d9de08e4d04b13369f7358",
+    "pixel/PCE/poses/deep+.txt": "43813f98bb9270e1ddbdbad549ff88df11df0e7bd8ee823277f687033d189e25",
+    "pixel/PCE/poses/half.txt": "3ed96212e4e5eea78aa22e9c4024440d89f7545896c5e0e929dc0bd1dc0cba8e",
+    "pixel/PCE/poses/l1+.txt": "430999d043126b8d878e07f0f60226a126bc2fe66a910a33dd3251a58a63fdc7",
+    "pixel/PCE/poses/l16+.txt": "9a058734fab02c00fc95e8372bcc1508da195b84ff3282157d197918dd7309dd",
+    "pixel/PCE/poses/l2+.txt": "eb2b3953810f7ab74f1e7024d4dd70b8c6ad0d5a0a5e8478f32552cbb17d9607",
+    "pixel/PCE/poses/l24+.txt": "6e314ee000a2ca57ad6153c5b2528b62d081ca49d7e764eb89a65a73c17a8ffa",
+    "pixel/PCE/poses/l26+.txt": "c9b4b450b289122158ba094236e8a5b56984661662718e07622e7e2db9fdb008",
+    "pixel/PCE/poses/l27+.txt": "2f48593e937da60f151ac92532dcd2753832a471373a0bac929f5252c4a39579",
+    "pixel/PCE/poses/l28+.txt": "98a5af5954f8de1d3edcf855fbc14c4ec8ed6204408cd600ded20763691fe46d",
+    "pixel/PCE/poses/l29+.txt": "565a242cd3a24e3884ee166e9eafb765fdf0795b4534683f1f7b216d82878423",
+    "pixel/PCE/poses/l3+.txt": "aa360d217c5472c6643e44aae2ccc770478a95de61706294c162c60847a7d40f",
+    "pixel/PCE/poses/l4+.txt": "78aff6f6fd4d13ca6cfbfab0d27fa9edb8b533daf9aeb9f8544116f4c6aabe49",
+    "pixel/PCE/poses/l7+.txt": "73d9e0c2091583283a5a43622bde430ec3f656fffd56a74c2b80f4b464679ab1",
+    "pixel/PCE/poses/off.txt": "8dacfa174544d480405704571112dd52a29e068054838570c4b938a3bb035f58",
+    "pixel/PCE/poses/on-down.txt": "78b328dda159b218c574bdc500b27be6b769ee431a783125671844432adb190e",
+    "pixel/PCE/poses/on-down+two.txt": "2d3f2f4b88607300dbd1fde8357b9126462c76214a1355ea7a4896ab2d06a1fc",
+    "pixel/PCE/poses/on-left.txt": "1aa47774fd26082ec071e6c119c582b21a31779b0d63be68b1f9878c0be6831e",
+    "pixel/PCE/poses/on-left+two.txt": "e3bcc9a77053d087ac165d69956fc9fb1b0a514dd94e7ede2924bb6a0281d37f",
+    "pixel/PCE/poses/on-one.txt": "51cd0bb6a95d8bf90e8c34315e40cfefca40ce4797df5259eee51194c7a9e8d7",
+    "pixel/PCE/poses/on-up.txt": "c3ec3399c8a16aca78167e36bf1e5aea88aa14bf4a289468432e87e9dd4dc5ea",
+    "pixel/PCE/poses/on-up+two.txt": "bce24db59c4529f4b927cbca1d3efad001c90986acdaf00f536393fb940955dd",
+    "pixel/PCE/poses/seated.txt": "86ae010cecf0296162f4f82bac31a7b4bb5455993e4494bba7a7c31fcf72ef64"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/consoles.js": "a103191b346682f962f9fb7031856ce9ba78f60ae750ad6e13d517fd813c4a4c",
-    "groups/console-cartridges.js": "54ac3803340cc8bd98ff46363d8c3334560c7570387725ad9fc998946a875976"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "PCE.png",
   "still": "PCE-still.png",
-  "atlas_sha256": "50ba047852523eacd35f9c3ba5e902baf919de648d08ef542f7c1533fca5eb75",
-  "still_sha256": "ea5e2224430266c641fc87fee81b230cce4625d09bda5f707acd1edbb981d48f"
+  "atlas_sha256": "c47a917b90e5bb536a2c59a4c4635bc3713da4c1fc45efdc7ae94ef6bd62cc22",
+  "still_sha256": "af8ec477eb0a09bc921f7b94d6433a356a58017dbc569941b0b7aa426f4a5aa7"
 }

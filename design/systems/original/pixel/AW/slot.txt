@@ -1,0 +1,92 @@
+# a dark gap and a lit lip where the bay wall cuts the cartridge
+cell 63 111 I
+cell 63 112 F
+row 112 64 67 I
+row 113 64 67 F
+row 113 67 71 I
+row 114 67 71 F
+row 114 71 74 I
+row 115 71 74 F
+row 115 74 78 I
+row 116 74 78 F
+row 116 78 81 I
+row 117 78 81 F
+row 117 81 85 I
+row 118 81 85 F
+row 118 85 88 I
+row 119 85 88 F
+row 119 88 92 I
+row 120 88 92 F
+row 120 92 95 I
+row 121 92 95 F
+row 121 95 97 I
+row 122 95 97 F
+# the connector: a dark slot with gold contacts, clean plastic, a guide pin at each end
+row 99 145 148 a
+cell 144 100 a
+row 100 145 147 t
+cell 147 100 a
+cell 144 101 a
+cell 145 101 s
+row 101 146 148 n
+cell 148 101 a
+row 102 144 148 a
+cell 146 103 s
+cell 144 105 G
+cell 145 105 a
+cell 143 106 K
+cell 144 106 a
+cell 142 107 G
+cell 143 107 a
+cell 141 108 K
+cell 142 108 a
+cell 140 109 G
+cell 141 109 a
+cell 139 110 K
+cell 140 110 a
+cell 139 111 G
+cell 140 111 a
+cell 137 112 K
+cell 138 112 a
+cell 137 113 G
+cell 138 113 a
+cell 144 113 s
+cell 136 114 K
+cell 137 114 a
+cell 143 114 s
+cell 141 115 G
+cell 142 115 a
+cell 135 116 K
+cell 136 116 a
+cell 134 117 G
+cell 135 117 a
+cell 133 118 K
+cell 134 118 a
+row 123 129 133 a
+cell 128 124 a
+row 124 129 131 t
+cell 131 124 s
+cell 132 124 a
+cell 128 125 a
+cell 129 125 s
+row 125 130 132 n
+cell 132 125 a
+row 126 129 132 a
+# the back edge of the floor: one line
+cell 100 85 B
+cell 100 86 B
+row 87 100 105 I
+cell 104 88 B
+row 88 105 110 I
+cell 110 88 B
+row 89 106 109 B
+row 89 110 115 I
+row 89 115 117 B
+cell 113 90 B
+row 90 115 120 I
+row 90 120 123 B
+row 91 116 119 B
+row 91 120 125 I
+row 91 125 129 B
+row 92 125 130 I
+row 93 127 130 B

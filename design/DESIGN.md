@@ -1148,7 +1148,9 @@ The home uses pixel console sprites on **ground**, without slabs,
 perspective cards, reflections, decorative frames, or overlays. The sprites
 are ZyperOS's own system art (`design/systems/original`, 2026-11-12): every
 console and handheld drawn for ZyperOS, 256 units square, with a motion of
-its own. *(2026-11-13: no trace of the old art left behind.)*
+its own; all but the Game Boy, Game Boy Color and Game Boy Advance are cells
+on one grid of 256, written as text in `pixel/`. *(2026-11-13: no
+trace of the old art left behind.)*
 
 MENU > Home Screen offers **Spotlight** (default), **Gallery** and **Grid**
 (below); Right steps on, Left back, and A opens the three as a list (11.3's option rows). Old `cards` and `cards_dir` settings have no effect. Fancy Pants,
@@ -1275,14 +1277,15 @@ while MP4 plays behind the shelf, MP4's track before and the next instead
 (11.14). *(2026-11-06.)*
 
 Only the focused sprite animates, in the motion drawn for it: a handheld its
-startup, a console its cartridge going in or its lid or tray, a symbol its two
-poses of 400 ms each (Favorites' heart beats, MP4's note moves beside its
-video). Each frame keeps its timing, colors and transparency. The asset
+startup, a console its cartridge or its lid or tray, with its keys, lights and
+pad, a symbol a loop of its own (Favorites' heart beats twice, MP4's film runs
+while its note hops). Ports, Doom, PICO-8 and TIC-80 have two poses.
+Each frame keeps its timing, colors and transparency. The asset
 compiler (design/tools/systemart.py) writes, for each design, its first pose whole
 and the moving region of every pose packed under it, and a still 128 units
 square; the renderer keeps the focused design's first pose as a texture and
 writes the region of the pose due into it, and only the focus's atlas and its
-two neighbors' are decoded, at most 2.1 MiB each. The row and every other
+two neighbors' are decoded, at most 4 MiB each. The row and every other
 place draw the stills. Movement uses **ms.move** and **out**, including
 interrupted reversals.
 
@@ -8489,9 +8492,9 @@ page of switches in MENU, and a new group, Recents, beside Favorites.)*
 play time's sessions (src/stats.h, `stats_recent`), newest first, from every
 system with games, on the home or turned off it. It sits right after Favorites, first when there is
 none, and is named **Recents** in the language that is on. Its card is a
-placeholder until a real design comes: a pixel-art clock with ZyperOS's lime
-rim, its minute hand stepping between twelve and one in two poses of 400 ms,
-as Favorites' heart beats (design/systems/original/placeholders/recents.py).
+pixel-art desk clock with ZyperOS's lime rim: its hands wind back an hour,
+pass their stop and settle, then run forward again
+(design/systems/original/pixel/RECENTS).
 Its shelf's order is **Last Played** as it ships, so the game just played is
 first; it is built again when a game ends, and MENU > Sort By sorts it
 otherwise, kept by its tag as Favorites' is. Its MENU is Favorites': Games,
@@ -9002,7 +9005,8 @@ Cover or Video opens its Cover and Video page (11.34); A on Names or
 Achievements gets them, and Get What's Missing everything it lacks, in the
 panel, each value `Getting…` until its file lands: names with the cover and
 the video in one ScreenScraper request, the set by the game's hash as a
-first play gets it.
+first play gets it. A cover that is there, under any name or kind the shelf
+shows, stays: no run writes over one, and only Cover and Video changes it.
 
 **Settings** (START), a panel: **SteamGridDB** with its key, **Video
 Snaps** (11.19's page), **Names and Details** (On or Off), **On the Card**
@@ -9480,10 +9484,10 @@ the keyboard comes back on what was typed, as Rename's (11.41).
 (first when there are neither), once a collection has a game on the
 shelves: a collection whose games are all off the card is not there, as a
 folder with no game is left out (11.39). A game of a system turned off the
-home stays in its collections, as it stays on Favorites and Recents (11.48). Its card is a placeholder until a real design comes: a stack of
-three cartridges, the top one's label lime, lifted off the stack and put
-back in two poses of 400 ms each, as Favorites' heart beats
-(`design/systems/original/placeholders/collections-card.py`). Under its
+home stays in its collections, as it stays on Favorites and Recents (11.48). Its card is a stack of
+three cartridges, each with its own label: a night sky, a list and a
+landscape. One after the other lifts, falls and settles
+(`design/systems/original/pixel/COLLECTIONS`). Under its
 name, its games, each once however many lists name it. Home Systems (11.48)
 can hide it, its row there once the card has a collection; it is On as it
 ships.
@@ -11102,9 +11106,9 @@ src/shots_screen.h's list.)*
 (first when there are none of the three), once the card has a shot: no shot,
 no card, as an empty Favorites shows none. Named **Screenshots** in the
 language that is on, "5 screenshots" under its name, A's hint **Open**. Its
-card is a placeholder until a real design comes: a pixel camera, its lens
-ringed in lime, its flash firing, two poses of 400 ms each as Favorites'
-heart beats (`design/systems/original/placeholders/screenshots-card.py`).
+card is two prints, a picture and a video: the front one is pulled out and
+goes behind, the other comes forward, and they change back
+(`design/systems/original/pixel/SCREENSHOTS`).
 Home Systems (11.48) has its row once the card has a shot, On as it ships;
 its tag is SHOT.
 
@@ -14047,10 +14051,10 @@ Screenshots, **after them** and before the first system (first when there
 is none of them): the last of the groups, where the games of many systems
 end and one system's begin. Favorites stays first. Named **All Games** in
 the language that is on, its count under it ("10312 games"), A's hint
-**Open games**. Its card is a placeholder until a real design comes, made
-as Collections' is: a crate of games, a cartridge in ZyperOS's lime popping
-up out of it and back, two poses of 400 ms each, as Favorites' heart beats
-(`design/systems/original/placeholders/allgames-card.py`). On the Grid it
+**Open games**. Its card is a crate of games, two cartridges, a game card
+and a disc: the disc turns half a turn while the tall cartridge, its label
+in ZyperOS's lime, comes up out of the crate, falls back and settles
+(`design/systems/original/pixel/ALLGAMES`). On the Grid it
 is a tile like any other, and its tile glides in and out as Home Systems
 turns it on and off (11.1).
 

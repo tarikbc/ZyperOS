@@ -6,6 +6,8 @@
 #include "../device.h"
 #include "../db.h"         /* db_reads: `stats`' lib_reads */
 #include "../texload.h"    /* texload_idle: `state`'s art */
+#include "../ui.h"         /* ui_fit_afresh */
+#include "../kbtype.h"     /* `type`: its text, kept for the on-screen keyboard */
 #include "deskface.h"
 #include "keymap.h"
 #include "profile.h"
@@ -17,6 +19,7 @@
 #endif
 
 #include "../../diatom/include/diatom_deskfb.h"
+#include "../textadd.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -31,6 +34,10 @@
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+
+/* ui.h's: a screen cleared is a new frame to the host's check. What desk mode
+ * clears is the window */
+#undef SDL_RenderClear
 
 static SDL_Window   *g_win;
 static SDL_Renderer *g_ren;
@@ -303,6 +310,24 @@ static bool g_dirty;    /* desk mode's own picture changed: help, lights, zoom *
 static char g_wshot[512];
 static int  g_wshot_fd = -1;
 static void reply(int fd, const char *fmt, ...);
+
+/* tools/desk's `type`: its text, while the on-screen keyboard is open
+ * (desk_text), until src/keyboard.c takes it (src/kbtype.h) */
+static bool g_text_on;
+static char g_typed[256];
+static int g_typed_n;
+
+void desk_text(bool on)
+{
+	g_text_on = on;
+	g_typed_n = 0;
+	kbtype_wipe(g_typed, sizeof g_typed);
+}
+
+int desk_text_take(char *out, int cap)
+{
+	return kbtype_take(g_typed, &g_typed_n, out, cap);
+}
 
 static void window_shot(SDL_Renderer *r)
 {
@@ -1114,7 +1139,7 @@ static void held_json(char *out, size_t cap)
 	out[0] = '\0';
 	for (int b = 0; b < IN_COUNT; b++)
 		if ((g_held >> b & 1) && btn_name(b))
-			used += (size_t)snprintf(out + used, used < cap ? cap - used : 0, "%s\"%s\"", used ? "," : "", btn_name(b));
+			text_addf(out, cap, &used, "%s\"%s\"", used ? "," : "", btn_name(b));
 }
 
 static char g_focus_screen[96] = "", g_focus_name[96] = "";
@@ -1163,7 +1188,7 @@ static void trail_json(char *out, size_t cap)
 
 	out[0] = '\0';
 	for (int i = 0; i < g_ntrail; i++)
-		used += (size_t)snprintf(out + used, used < cap ? cap - used : 0, "%s%d", i ? "," : "", g_trail[i]);
+		text_addf(out, cap, &used, "%s%d", i ? "," : "", g_trail[i]);
 	g_ntrail = 0;
 }
 
@@ -1223,6 +1248,18 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
 		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN]);
+	} else if (!strcmp(verb, "type")) {
+		/* The rest of the line as typed on a keyboard, spaces and all */
+		const char *text = line + strlen(verb);
+
+		if (*text == ' ') text++;
+		if (!g_text_on) {
+			reply(fd, "{\"ok\":false,\"error\":\"no on-screen keyboard is open\"}");
+		} else {
+			int n = kbtype_add(g_typed, (int)sizeof g_typed, &g_typed_n, text);
+
+			reply(fd, "{\"ok\":true,\"typed\":%d}", n);
+		}
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);
@@ -1264,8 +1301,8 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		size_t used = 0;
 		unsigned n = g_nlat < 16 ? g_nlat : 16;
 		for (unsigned i = 0; i < n; i++)
-			used += (size_t)snprintf(lat + used, sizeof lat - used, "%s%.1f", i ? "," : "",
-			                         g_lat[(g_nlat - n + i) % 16]);
+			text_addf(lat, sizeof lat, &used, "%s%.1f", i ? "," : "",
+			          g_lat[(g_nlat - n + i) % 16]);
 		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld}",
 		      fps_last_second(), g_presents, lat, db_reads(db_lib()));
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
@@ -1293,6 +1330,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		ok = ok && stick_put(st, i, 0, x) && stick_put(st, i, 1, y);
 		g_dirty = true;
 		reply(fd, ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"stick l|r X Y (-1800..1800), on a handheld with that stick\"}");
+	} else if (!strcmp(verb, "afresh")) {
+		/* Drawn again, so what is on the screen now is said too */
+		ui_fit_afresh();
+		g_dirty = true;
+		reply(fd, "{\"ok\":true}");
 	} else if (!strcmp(verb, "power-clock") && (*a1 == '0' || *a1 == '1')) {
 		/* POWER's hold stands still at 0 and goes on at 1 (plat_power_clock) */
 		plat_power_clock(*a1 == '1');
@@ -1307,7 +1349,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	} else {
 		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | latency BUTTON | "
 		          "shot FILE.png [window] | wait-frames N | stats | zoom N | frame 0|1 | hints [0|1] | help [0|1] | "
-		          "stick l|r X Y | power-clock 0|1 | quit\"}");
+		          "stick l|r X Y | afresh | power-clock 0|1 | quit\"}");
 	}
 	free(line);
 }

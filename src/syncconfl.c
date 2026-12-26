@@ -13,6 +13,7 @@
 #include "atomic.h"
 #include "resumesave.h"
 #include "syncconfl.h"
+#include "safemove.h"
 
 /* "Moss Knight.srm" into its base and its extension (".srm", or "") */
 static void split(const char *file, char *base, size_t bn, const char **ext)
@@ -227,6 +228,21 @@ bool syncconfl_set_aside(const char *dir, const char *vdir, const char *file)
 	syncconfl_file cur;
 
 	return fill(dir, file, &cur) && to_versions_in(dir, vdir, file, file, time(NULL));
+}
+
+bool syncconfl_older(const char *vdir, const char *name, const char *file)
+{
+	int at = open(vdir, O_RDONLY | O_DIRECTORY | O_CLOEXEC), k, r = SAFEMOVE_NOT;
+	char vname[SYNCCONFL_NAME + 32];
+	time_t now = time(NULL);
+
+	if (at < 0) return false;
+	for (k = 0; k < 60; k++) {
+		syncconfl_version_name(file, now + k, vname, sizeof vname);
+		if ((r = safemove_new_at(at, name, at, vname)) != SAFEMOVE_NOT || errno != EEXIST) break;
+	}
+	close(at);
+	return r == SAFEMOVE_DONE;
 }
 
 /* ---- who played a version ------------------------------------------------ */

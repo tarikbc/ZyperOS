@@ -1,0 +1,37 @@
+a #11111e
+b #1c1c2a
+c #27283a
+d #3e3d4f
+e #44445b
+f #4c4a5c
+g #4d4c66
+h #5c4c4c
+i #76524a
+j #62607c
+k #646173
+l #776b67
+m #6f6c85
+n #886864
+o #7b7689
+p #88839c
+q #9a94a9
+r #bcb4aa
+s #beb8ca
+t #fcedd2
+A #fa8528
+B #fce8cb
+C #e27d2c
+D #fb861e
+E #7c5449
+F #f58832
+G #996e5d
+H #d0793a
+I #f86b10
+J #bf7241
+K #9e674c
+L #b17048
+M #895341
+N #ef352d
+O #ff6a5a  power light, bright
+P #5a1a22  power light, off
+Q #0a0a12  a key that is down

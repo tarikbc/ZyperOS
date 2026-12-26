@@ -131,6 +131,14 @@ static char state_of(long pid)
 	return out[0];
 }
 
+/* The system stops a program when that next has the processor, which on a
+ * busy computer is after kill() is back: looked at until then */
+static bool stopped(long pid)
+{
+	for (int i = 0; i < 200 && state_of(pid) != 'T'; i++) usleep(10000);
+	return state_of(pid) == 'T';
+}
+
 /* Never to 0, which is this check and everything that runs beside it */
 static void signal_it(long pid, int sig)
 {
@@ -247,6 +255,7 @@ static void game(void)
 	pid = meshd_pid();
 	OK(now_status().state == MS_JOINING, "joining");
 	meshd_game_begin();
+	OK(stopped(pid), "goes on in a game");
 	for (int i = 0; i < 20; i++) {
 		OK(state_of(pid) == 'T', "runs in a game");
 		pass();
@@ -271,14 +280,14 @@ static void waits(void)
 	join('a');
 	pid = meshd_pid();
 	OK(meshd_address(at, sizeof at) && !strcmp(at, "100.101.7.42"), "its address from away: %s", at);
-	facts.battery = 4;       pass(); OK(state_of(pid) == 'T' && meshd_run() == MR_WAIT_BATTERY, "4%%");
+	facts.battery = 4;       pass(); OK(stopped(pid) && meshd_run() == MR_WAIT_BATTERY, "4%%");
 	OK(!meshd_address(at, sizeof at) && !at[0], "an address nobody can reach now: %s", at);
 	facts.charging = true;   pass(); OK(state_of(pid) != 'T', "4%% on the charger");
-	good(); facts.hot = true; pass(); OK(state_of(pid) == 'T' && meshd_run() == MR_WAIT_HEAT, "hot");
+	good(); facts.hot = true; pass(); OK(stopped(pid) && meshd_run() == MR_WAIT_HEAT, "hot");
 	good();                  pass(); OK(state_of(pid) != 'T', "cool again");
 	PASSES(20);
 	starts = logged("network");
-	facts.network = false; facts.lan_ip = 0; pass(); OK(state_of(pid) == 'T', "no network");
+	facts.network = false; facts.lan_ip = 0; pass(); OK(stopped(pid), "no network");
 	good();                  pass(); OK(state_of(pid) != 'T', "the network back");
 	UNTIL(logged("network") == starts + 1);
 	facts.lan_ip = IP(10, 0, 0, 9);
@@ -400,7 +409,7 @@ static void deaf(void)
 	OK(meshd_pid() == pid, "not given its time to tell Nord");
 	/* a game in that time stops it too, and its time goes on after it */
 	meshd_game_begin();
-	OK(state_of(pid) == 'T', "runs in a game");
+	OK(stopped(pid), "runs in a game");
 	skip += 60000;
 	meshd_game_end();
 	PASSES(5);
@@ -438,7 +447,7 @@ static void launcher_ends(void)
 	pid = meshd_pid();
 	facts.battery = 1;
 	pass();
-	OK(state_of(pid) == 'T', "waits");
+	OK(stopped(pid), "waits");
 	meshd_quit();
 	OK(state_of(pid) == '?', "goes on without the launcher");
 	OK(on_card(), "signed out by the launcher's end");

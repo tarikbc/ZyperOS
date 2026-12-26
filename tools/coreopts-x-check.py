@@ -231,14 +231,15 @@ def page_x(h, game, core, row, quit_line):
 
 def pick_walk(h, game, core):
     """A system's own pick shows on the page over an every-system default
-    (seed_pick's row): the page's words for it are said once in the log,
-    whichever opening of the page drew them first"""
+    (seed_pick's row): the page's words for it as this opening of it draws
+    them. page_x opened it before, with the same words"""
     ran = h.said('borders=ON')
     h.runs(game, core, 'the game runs with the NES\'s own pick')
     h.check(h.more('borders=ON', ran), 'the core runs the NES\'s own pick, the borders ON, over every system\'s OFF')
     h.menu()
+    h.afresh()
     h.page(SETTINGS)
-    h.check(h.more('fit: value: enabled', 0),
+    h.check(h.until(lambda: 'fit: value: enabled\n' in dw.fresh(h.text())),
             'the page shows the borders as the core runs them (enabled), not every system\'s default (disabled)')
     # Back to every system's OFF on the page: the NES's row is forgotten
     h.must(h.to('down', BORDERS), f'Down to the borders {h.on()}')

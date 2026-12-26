@@ -1,48 +1,117 @@
 {
   "key": "SCREENSHOTS",
-  "name": "Screenshots",
-  "description": "The camera's flash fires (a placeholder drawn by script)",
+  "name": "Album",
+  "description": "Two prints, a picture and a video: the front one is pulled out and goes behind, the other comes forward, and back again",
   "cell": 256,
-  "cols": 2,
-  "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "cols": 8,
+  "rows": 2,
+  "unique": 12,
+  "duration_ms": 3140,
   "kind": "system",
   "static": false,
-  "placeholder": true,
-  "expected_poses": 2,
+  "expected_poses": 12,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    8,
-    56,
-    112,
-    88
+    22,
+    40,
+    186,
+    184
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1300
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 70
+    },
+    {
+      "tile": 2,
+      "ms": 70
+    },
+    {
+      "tile": 3,
+      "ms": 70
+    },
+    {
+      "tile": 4,
+      "ms": 70
+    },
+    {
+      "tile": 5,
+      "ms": 90
+    },
+    {
+      "tile": 6,
+      "ms": 1100
+    },
+    {
+      "tile": 7,
+      "ms": 70
+    },
+    {
+      "tile": 8,
+      "ms": 70
+    },
+    {
+      "tile": 9,
+      "ms": 70
+    },
+    {
+      "tile": 10,
+      "ms": 70
+    },
+    {
+      "tile": 11,
+      "ms": 90
     }
   ],
   "still_time_ms": 0,
-  "decoded_atlas_bytes": 524288,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "placeholders/screenshots-card.py"
+    "pixel/SCREENSHOTS/palette.txt",
+    "pixel/SCREENSHOTS/case.txt",
+    "pixel/SCREENSHOTS/scene.json",
+    "pixel/SCREENSHOTS/poses/a1.txt",
+    "pixel/SCREENSHOTS/poses/a2.txt",
+    "pixel/SCREENSHOTS/poses/a3.txt",
+    "pixel/SCREENSHOTS/poses/a4.txt",
+    "pixel/SCREENSHOTS/poses/a5.txt",
+    "pixel/SCREENSHOTS/poses/b1.txt",
+    "pixel/SCREENSHOTS/poses/b2.txt",
+    "pixel/SCREENSHOTS/poses/b3.txt",
+    "pixel/SCREENSHOTS/poses/b4.txt",
+    "pixel/SCREENSHOTS/poses/b5.txt",
+    "pixel/SCREENSHOTS/poses/rest.txt",
+    "pixel/SCREENSHOTS/poses/turned.txt"
   ],
   "renderers": [
-    "placeholders/screenshots-card.py"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "placeholders/screenshots-card.py": "d643210ec63d5ae5287721e5a8133cc20a69ee1dfac8027a56dab5679c978a03"
+    "pixel/SCREENSHOTS/palette.txt": "a804087bc412811f6e1a946c8a3ec4e60578df45ee60cc43d933451b91bda485",
+    "pixel/SCREENSHOTS/case.txt": "e947e004c873a89942f059fd27466d7783f7a7aaa0fe63fdd94b7e389162f5f1",
+    "pixel/SCREENSHOTS/scene.json": "88e03be71fda46ead3096a16e7a45132c7e3284605f652f1afd682df17925ebd",
+    "pixel/SCREENSHOTS/poses/a1.txt": "66364b9fe190f68dcd0ae9987a91487a4da802e65baace23e456837abbfc6d13",
+    "pixel/SCREENSHOTS/poses/a2.txt": "4539809efed791cdbcc2b5e3feb2e306bc02c9f1631bebf0babd650b7cbd9b96",
+    "pixel/SCREENSHOTS/poses/a3.txt": "159e9846aa574c7a653214b2e331f28f68185296cb1a305a2e7114af535ccc4d",
+    "pixel/SCREENSHOTS/poses/a4.txt": "d2817dbda1f49c38ebf99930cc80978fa279a4e347b111dfb01fefaffc9a3eaf",
+    "pixel/SCREENSHOTS/poses/a5.txt": "76d74ac144382e6d8d3e8f966a6b5cfebf1bf301ae3ebf59087a0cb9d35fa815",
+    "pixel/SCREENSHOTS/poses/b1.txt": "caa6187dbb2a0f916f8a6d7e357a25479665233b64aaa70d706b008572a5434f",
+    "pixel/SCREENSHOTS/poses/b2.txt": "92fc3cf677a767f6ea43c305303f091a48effdc8a4f9af883b56af7875291330",
+    "pixel/SCREENSHOTS/poses/b3.txt": "880a4079ccc23ecc21e527ae758942faa597ee5e738f291fee9ac6c395184eb8",
+    "pixel/SCREENSHOTS/poses/b4.txt": "b224b933f535bb1222809377cf96e37676df74f423ce4ffa15876c0895bb1cbf",
+    "pixel/SCREENSHOTS/poses/b5.txt": "e7583997da1afbf56c2dd48083a2eba632476f87ec698b523644ef5dcf5bda6f",
+    "pixel/SCREENSHOTS/poses/rest.txt": "3b2a60d66632da660037a6f03f71122de7f5d6e6181e3ac9ed5b1bc91f5fb621",
+    "pixel/SCREENSHOTS/poses/turned.txt": "a7f5e12a21b55e662a839ad798de677a2991ba40f6591fd704e8669576ce3ce1"
   },
   "renderer_sha256": {
-    "placeholders/screenshots-card.py": "d643210ec63d5ae5287721e5a8133cc20a69ee1dfac8027a56dab5679c978a03"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "SCREENSHOTS.png",
   "still": "SCREENSHOTS-still.png",
-  "atlas_sha256": "3b8cd2b6149e480ff1eb03f02503c3f112253b3a4451324c0827fa8f21189f50",
-  "still_sha256": "b00c819d3ba430ecfde22f29a1344246f0a8c7c1761749f767a694b5bd8b9efb"
+  "atlas_sha256": "389270c53e30ef17987ba36dd92a34f7f6169d346887b896b955a13da9c93fc2",
+  "still_sha256": "d86823f1988a3ba178234b790f599fce4d466af95db54b86040001c4925ba760"
 }

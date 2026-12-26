@@ -1,0 +1,516 @@
+# VECTREX hand repair
+# the word Vectrex
+rect 67 31 108 40 e
+row 32 68 72 s
+row 32 74 76 s
+row 33 68 72 s
+row 33 73 75 s
+row 34 69 75 s
+row 35 69 74 s
+row 36 70 74 s
+row 37 70 73 s
+row 38 71 73 s
+row 34 77 80 s
+row 35 76 78 s
+row 35 79 81 s
+row 36 76 81 s
+row 37 76 78 s
+row 38 77 81 s
+row 34 83 86 s
+row 35 82 84 s
+row 36 82 84 s
+row 37 82 84 s
+row 38 83 86 s
+row 32 88 89 s
+row 33 87 89 s
+row 34 87 91 s
+row 35 87 89 s
+row 36 87 89 s
+row 37 87 89 s
+row 38 88 91 s
+row 34 92 96 s
+row 35 92 96 s
+row 36 92 94 s
+row 37 92 94 s
+row 38 92 94 s
+row 34 98 101 s
+row 35 97 99 s
+row 35 100 102 s
+row 36 97 102 s
+row 37 97 99 s
+row 38 98 102 s
+row 34 103 105 s
+row 34 106 108 s
+row 35 104 107 s
+row 36 105 106 s
+row 37 104 107 s
+row 38 103 105 s
+row 38 106 108 s
+# the small lamp at the right end of the bar
+rect 176 35 187 40 e
+rect 178 36 185 38 s
+# vent: ten equal slots with their lit feet
+rect 80 181 131 204 g
+rect 82 181 84 202 a
+row 202 82 84 j
+rect 87 181 89 202 a
+row 202 87 89 j
+rect 92 181 94 202 a
+row 202 92 94 j
+rect 97 181 99 202 a
+row 202 97 99 j
+rect 102 181 104 202 a
+row 202 102 104 j
+rect 107 181 109 202 a
+row 202 107 109 j
+rect 112 181 114 202 a
+row 202 112 114 j
+rect 117 181 119 202 a
+row 202 117 119 j
+rect 122 181 124 202 a
+row 202 122 124 j
+rect 127 181 129 202 a
+row 202 127 129 j
+# four equal keys on the controller
+rect 110 222 174 235 i
+cell 116 223 a
+cell 117 223 a
+cell 118 223 a
+cell 119 223 a
+cell 120 223 a
+cell 121 223 a
+cell 114 224 a
+cell 115 224 a
+cell 116 224 i
+cell 117 224 i
+cell 118 224 i
+cell 119 224 i
+cell 120 224 i
+cell 121 224 i
+cell 122 224 a
+cell 123 224 a
+cell 113 225 a
+cell 114 225 a
+cell 115 225 i
+cell 116 225 i
+cell 117 225 i
+cell 118 225 i
+cell 119 225 i
+cell 120 225 i
+cell 121 225 i
+cell 122 225 i
+cell 123 225 a
+cell 124 225 a
+cell 113 226 a
+cell 114 226 l
+cell 115 226 i
+cell 116 226 i
+cell 117 226 i
+cell 118 226 i
+cell 119 226 i
+cell 120 226 i
+cell 121 226 i
+cell 122 226 i
+cell 123 226 a
+cell 124 226 a
+cell 113 227 a
+cell 114 227 l
+cell 115 227 i
+cell 116 227 i
+cell 117 227 i
+cell 118 227 i
+cell 119 227 i
+cell 120 227 i
+cell 121 227 i
+cell 122 227 i
+cell 123 227 a
+cell 124 227 a
+cell 113 228 a
+cell 114 228 i
+cell 115 228 l
+cell 116 228 l
+cell 117 228 l
+cell 118 228 k
+cell 119 228 k
+cell 120 228 k
+cell 121 228 k
+cell 122 228 j
+cell 123 228 a
+cell 124 228 a
+cell 113 229 a
+cell 114 229 a
+cell 115 229 e
+cell 116 229 k
+cell 117 229 k
+cell 118 229 k
+cell 119 229 k
+cell 120 229 k
+cell 121 229 k
+cell 122 229 d
+cell 123 229 a
+cell 124 229 a
+cell 113 230 a
+cell 114 230 a
+cell 115 230 a
+cell 116 230 c
+cell 117 230 c
+cell 118 230 d
+cell 119 230 d
+cell 120 230 c
+cell 121 230 c
+cell 122 230 a
+cell 123 230 a
+cell 124 230 a
+cell 114 231 a
+cell 115 231 a
+cell 116 231 a
+cell 117 231 a
+cell 118 231 a
+cell 119 231 a
+cell 120 231 a
+cell 121 231 a
+cell 122 231 a
+cell 123 231 a
+cell 115 232 a
+cell 116 232 a
+cell 117 232 a
+cell 118 232 a
+cell 119 232 a
+cell 120 232 a
+cell 121 232 a
+cell 122 232 a
+cell 131 223 a
+cell 132 223 a
+cell 133 223 a
+cell 134 223 a
+cell 135 223 a
+cell 136 223 a
+cell 129 224 a
+cell 130 224 a
+cell 131 224 i
+cell 132 224 i
+cell 133 224 i
+cell 134 224 i
+cell 135 224 i
+cell 136 224 i
+cell 137 224 a
+cell 138 224 a
+cell 128 225 a
+cell 129 225 a
+cell 130 225 i
+cell 131 225 i
+cell 132 225 i
+cell 133 225 i
+cell 134 225 i
+cell 135 225 i
+cell 136 225 i
+cell 137 225 i
+cell 138 225 a
+cell 139 225 a
+cell 128 226 a
+cell 129 226 l
+cell 130 226 i
+cell 131 226 i
+cell 132 226 i
+cell 133 226 i
+cell 134 226 i
+cell 135 226 i
+cell 136 226 i
+cell 137 226 i
+cell 138 226 a
+cell 139 226 a
+cell 128 227 a
+cell 129 227 l
+cell 130 227 i
+cell 131 227 i
+cell 132 227 i
+cell 133 227 i
+cell 134 227 i
+cell 135 227 i
+cell 136 227 i
+cell 137 227 i
+cell 138 227 a
+cell 139 227 a
+cell 128 228 a
+cell 129 228 i
+cell 130 228 l
+cell 131 228 l
+cell 132 228 l
+cell 133 228 k
+cell 134 228 k
+cell 135 228 k
+cell 136 228 k
+cell 137 228 j
+cell 138 228 a
+cell 139 228 a
+cell 128 229 a
+cell 129 229 a
+cell 130 229 e
+cell 131 229 k
+cell 132 229 k
+cell 133 229 k
+cell 134 229 k
+cell 135 229 k
+cell 136 229 k
+cell 137 229 d
+cell 138 229 a
+cell 139 229 a
+cell 128 230 a
+cell 129 230 a
+cell 130 230 a
+cell 131 230 c
+cell 132 230 c
+cell 133 230 d
+cell 134 230 d
+cell 135 230 c
+cell 136 230 c
+cell 137 230 a
+cell 138 230 a
+cell 139 230 a
+cell 129 231 a
+cell 130 231 a
+cell 131 231 a
+cell 132 231 a
+cell 133 231 a
+cell 134 231 a
+cell 135 231 a
+cell 136 231 a
+cell 137 231 a
+cell 138 231 a
+cell 130 232 a
+cell 131 232 a
+cell 132 232 a
+cell 133 232 a
+cell 134 232 a
+cell 135 232 a
+cell 136 232 a
+cell 137 232 a
+cell 146 223 a
+cell 147 223 a
+cell 148 223 a
+cell 149 223 a
+cell 150 223 a
+cell 151 223 a
+cell 144 224 a
+cell 145 224 a
+cell 146 224 i
+cell 147 224 i
+cell 148 224 i
+cell 149 224 i
+cell 150 224 i
+cell 151 224 i
+cell 152 224 a
+cell 153 224 a
+cell 143 225 a
+cell 144 225 a
+cell 145 225 i
+cell 146 225 i
+cell 147 225 i
+cell 148 225 i
+cell 149 225 i
+cell 150 225 i
+cell 151 225 i
+cell 152 225 i
+cell 153 225 a
+cell 154 225 a
+cell 143 226 a
+cell 144 226 l
+cell 145 226 i
+cell 146 226 i
+cell 147 226 i
+cell 148 226 i
+cell 149 226 i
+cell 150 226 i
+cell 151 226 i
+cell 152 226 i
+cell 153 226 a
+cell 154 226 a
+cell 143 227 a
+cell 144 227 l
+cell 145 227 i
+cell 146 227 i
+cell 147 227 i
+cell 148 227 i
+cell 149 227 i
+cell 150 227 i
+cell 151 227 i
+cell 152 227 i
+cell 153 227 a
+cell 154 227 a
+cell 143 228 a
+cell 144 228 i
+cell 145 228 l
+cell 146 228 l
+cell 147 228 l
+cell 148 228 k
+cell 149 228 k
+cell 150 228 k
+cell 151 228 k
+cell 152 228 j
+cell 153 228 a
+cell 154 228 a
+cell 143 229 a
+cell 144 229 a
+cell 145 229 e
+cell 146 229 k
+cell 147 229 k
+cell 148 229 k
+cell 149 229 k
+cell 150 229 k
+cell 151 229 k
+cell 152 229 d
+cell 153 229 a
+cell 154 229 a
+cell 143 230 a
+cell 144 230 a
+cell 145 230 a
+cell 146 230 c
+cell 147 230 c
+cell 148 230 d
+cell 149 230 d
+cell 150 230 c
+cell 151 230 c
+cell 152 230 a
+cell 153 230 a
+cell 154 230 a
+cell 144 231 a
+cell 145 231 a
+cell 146 231 a
+cell 147 231 a
+cell 148 231 a
+cell 149 231 a
+cell 150 231 a
+cell 151 231 a
+cell 152 231 a
+cell 153 231 a
+cell 145 232 a
+cell 146 232 a
+cell 147 232 a
+cell 148 232 a
+cell 149 232 a
+cell 150 232 a
+cell 151 232 a
+cell 152 232 a
+cell 161 223 a
+cell 162 223 a
+cell 163 223 a
+cell 164 223 a
+cell 165 223 a
+cell 166 223 a
+cell 159 224 a
+cell 160 224 a
+cell 161 224 i
+cell 162 224 i
+cell 163 224 i
+cell 164 224 i
+cell 165 224 i
+cell 166 224 i
+cell 167 224 a
+cell 168 224 a
+cell 158 225 a
+cell 159 225 a
+cell 160 225 i
+cell 161 225 i
+cell 162 225 i
+cell 163 225 i
+cell 164 225 i
+cell 165 225 i
+cell 166 225 i
+cell 167 225 i
+cell 168 225 a
+cell 169 225 a
+cell 158 226 a
+cell 159 226 l
+cell 160 226 i
+cell 161 226 i
+cell 162 226 i
+cell 163 226 i
+cell 164 226 i
+cell 165 226 i
+cell 166 226 i
+cell 167 226 i
+cell 168 226 a
+cell 169 226 a
+cell 158 227 a
+cell 159 227 l
+cell 160 227 i
+cell 161 227 i
+cell 162 227 i
+cell 163 227 i
+cell 164 227 i
+cell 165 227 i
+cell 166 227 i
+cell 167 227 i
+cell 168 227 a
+cell 169 227 a
+cell 158 228 a
+cell 159 228 i
+cell 160 228 l
+cell 161 228 l
+cell 162 228 l
+cell 163 228 k
+cell 164 228 k
+cell 165 228 k
+cell 166 228 k
+cell 167 228 j
+cell 168 228 a
+cell 169 228 a
+cell 158 229 a
+cell 159 229 a
+cell 160 229 e
+cell 161 229 k
+cell 162 229 k
+cell 163 229 k
+cell 164 229 k
+cell 165 229 k
+cell 166 229 k
+cell 167 229 d
+cell 168 229 a
+cell 169 229 a
+cell 158 230 a
+cell 159 230 a
+cell 160 230 a
+cell 161 230 c
+cell 162 230 c
+cell 163 230 d
+cell 164 230 d
+cell 165 230 c
+cell 166 230 c
+cell 167 230 a
+cell 168 230 a
+cell 169 230 a
+cell 159 231 a
+cell 160 231 a
+cell 161 231 a
+cell 162 231 a
+cell 163 231 a
+cell 164 231 a
+cell 165 231 a
+cell 166 231 a
+cell 167 231 a
+cell 168 231 a
+cell 160 232 a
+cell 161 232 a
+cell 162 232 a
+cell 163 232 a
+cell 164 232 a
+cell 165 232 a
+cell 166 232 a
+cell 167 232 a
+# one black speck on the controller highlight
+cell 71 228 s
+# screen latches, both alike
+# top highlights in one tone each
+rect 161 11 172 13 n
+row 23 74 183 o
+# ragged bottom edge of the case
+rect 73 212 112 213 .
+rect 131 212 182 213 .
+# right pillar, one straight edge
+rect 185 181 190 210 i
+rect 190 181 193 210 m
+# controller top highlight in one tone
+rect 101 219 114 220 o
+rect 126 219 173 220 o
+# the glass has no glare patch in its corner: a lit screen is one dark field
+rect 89 58 107 72 c

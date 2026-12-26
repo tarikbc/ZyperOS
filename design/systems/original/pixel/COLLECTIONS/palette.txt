@@ -1,0 +1,19 @@
+a #161b30 the outline
+b #3f8f8a the back cartridge
+c #62b8ae the back cartridge, lit
+d #2a6468 the back cartridge, in shade
+e #d9573f the middle cartridge
+f #f58a6a the middle cartridge, lit
+g #a23a34 the middle cartridge, in shade
+h #6a55b8 the front cartridge
+i #9a86e0 the front cartridge, lit
+j #463b83 the front cartridge, in shade
+k #fbf2d0 a label
+l #d8cdaa a label, in shade
+m #3a4160 the lines of a list
+n #a6d23a the front label's ground
+o #6c9a2b the front label's hills
+p #fbcf33 a sun, a star, the pins
+q #c8922a a pin, in shade
+r #2b3a67 the back label's night
+s #232a47 a cartridge's foot, round its pins

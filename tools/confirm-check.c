@@ -2,20 +2,27 @@
 /* check-confirm, without a screen (src/confirmq.h): every question with two
  * answers, in every language.
  *
- *   - The 38 questions of the confirm panels lab's inventory (2026-11-22),
- *     Bluetooth's Forget, which asks since (my call, 2026-11-23), Storage's
- *     Unpacked DS Games (src/dscache.h, 2026-11-23), the Link Cable's
- *     Restart on Gambatte on mGBA (my call, 2026-11-27) and Reset Sticks
- *     (the stick calibration lab's, 2026-12-01), and Sync's two (2026-12-12:
- *     Stop Syncing, which loses nothing, both devices keep their saves, and
- *     Delete Game with Sync on), each named once.
- *   - The answer that loses something marked on exactly the 36 that lose
- *     something (the inventory's 32, Bluetooth's Forget, Unpacked DS Games,
- *     the Link Cable's restart and Reset Sticks), and on no other.
- *   - B: the safe answer (the left) everywhere but the four where it leaves
- *     with nothing done: the two whose answers both go on, the USB offer
- *     (whose Keep Asking is kept for good) and PICO-8's new buttons (whose
- *     Later closes the menu). B never gives the right answer.
+ *   - Every question of src/confirmq.h's table, each named once: the ones
+ *     of the confirm panels lab's inventory (2026-11-22) and every one
+ *     added since.
+ *   - The answer that loses something marked on exactly the questions the
+ *     list LOSES names, and on no other.
+ *   - B: the safe answer (the left) everywhere but on the questions the list
+ *     B_NONE names, where it leaves with nothing done: the two whose answers
+ *     both go on, the USB offer (whose Keep Asking is kept for good) and
+ *     PICO-8's new buttons (whose Later closes the menu). B never gives the
+ *     right answer.
+ *   - The two lists themselves: each name a question's, and there once.
+ *
+ * NO NUMBER OF QUESTIONS IS WRITTEN HERE. This held "60 questions" and "43
+ * lose something" as numbers to be raised by hand. Two changes that each
+ * added a question each raised them by one, from the same number: joined,
+ * the two said the same number, with no conflict, and it was one short. Each
+ * change was green alone, and the join failed. What the numbers guarded is
+ * held by name now: every question against the lists (the loop in main), and
+ * every name in the lists against the questions (names_stand), which is
+ * where a name of a question renamed or taken out, or a name there twice,
+ * shows. tools/confirm-lists-check.py plants each fault and sees it fail.
  *   - A second card not seen yet (2026-12-10), whose question alone starts
  *     on its right answer (CQ_START_RIGHT: Add Its Games, which loses
  *     nothing) and whose heading names the slot (CQ_HEAD_SLOT2, "TF2").
@@ -45,6 +52,9 @@ static void check(int ok, const char *what, const char *more)
 }
 
 static const char *const LOSES[] = {
+#ifdef CONFIRM_PLANT_LOSES
+	CONFIRM_PLANT_LOSES,       /* tools/confirm-lists-check.py: a name put here to see this fail */
+#endif
 	"wifi-forget", "wifi-forget-joined", "pico8-restart-display", "pico8-restart-buttons",
 	"pico8-reset", "game-reset", "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every",
 	"storage-unused-art", "storage-old-states", "storage-system-snaps", "storage-media-folder",
@@ -57,7 +67,13 @@ static const char *const LOSES[] = {
 	/* Sync on, Delete Game still deletes the game (its saves stay) */
 	"game-delete-sync",
 };
-static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer" };
+static const char *const B_NONE[] = {
+#ifdef CONFIRM_PLANT_B_NONE
+	CONFIRM_PLANT_B_NONE,      /* as CONFIRM_PLANT_LOSES */
+#endif
+	"pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer",
+};
+#define COUNT_OF(list) (sizeof (list) / sizeof *(list))
 
 static bool listed(const char *const *list, size_t n, const char *name)
 {
@@ -66,6 +82,23 @@ static bool listed(const char *const *list, size_t n, const char *name)
 	for (i = 0; i < n; i++)
 		if (!strcmp(list[i], name)) return true;
 	return false;
+}
+
+/* Every name of `list` is a question's, and is in the list once. The loop in
+ * main holds each question to the lists by its name, so a name here that no
+ * question has (one renamed, or taken out) is held by nothing there, and a
+ * name twice is one question: both show only here. */
+static void names_stand(const char *const *list, size_t n, const char *which)
+{
+	char what[160];
+	size_t i, k;
+
+	for (i = 0; i < n; i++) {
+		snprintf(what, sizeof what, "%s names a question that is in the table", which);
+		check(cq_named(list[i]) != CQ_COUNT, what, list[i]);
+		snprintf(what, sizeof what, "%s names a question once", which);
+		for (k = 0; k < i; k++) check(strcmp(list[k], list[i]) != 0, what, list[i]);
+	}
 }
 
 static bool ends_in_question(const char *s)
@@ -127,7 +160,8 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 60, "60 questions with two answers", NULL);
+	names_stand(LOSES, COUNT_OF(LOSES), "LOSES");
+	names_stand(B_NONE, COUNT_OF(B_NONE), "B_NONE");
 	/* A second card not seen yet: its cursor on Add Its Games, the only
 	 * one that starts on the right; B is Not Now; its heading names the
 	 * slot as the handheld prints it */
@@ -164,12 +198,12 @@ int main(void)
 
 		check(d->name && cq_named(d->name) == (cq_id)q, "each question named once", d->name);
 		snprintf(what, sizeof what, "%s marked as losing something", d->name);
-		check(!(d->flags & CQ_LOSES) == !listed(LOSES, sizeof LOSES / sizeof *LOSES, d->name), what,
+		check(!(d->flags & CQ_LOSES) == !listed(LOSES, COUNT_OF(LOSES), d->name), what,
 		      d->flags & CQ_LOSES ? "it is marked, and the inventory says it loses nothing"
 		                         : "it is not marked, and the inventory says it loses something");
 		snprintf(what, sizeof what, "%s: B", d->name);
-		check(!(d->flags & CQ_B_NONE) == !listed(B_NONE, sizeof B_NONE / sizeof *B_NONE, d->name), what,
-		      "gives the left answer on every question but the four that leave with nothing");
+		check(!(d->flags & CQ_B_NONE) == !listed(B_NONE, COUNT_OF(B_NONE), d->name), what,
+		      "gives the left answer on every question but those of B_NONE, which leave with nothing");
 		check(d->right != d->left, "two answers, not one twice", d->name);
 		check(!(d->flags & CQ_START_RIGHT) == (q != CQ_CARD2_ASK && q != CQ_REPORT_METERED && q != CQ_REPORT_WIFI &&
 		                                       q != CQ_TEST_START && q != CQ_TEST_DONE && q != CQ_TEST_DONE_OFF),
@@ -180,8 +214,12 @@ int main(void)
 		loses += !!(d->flags & CQ_LOSES);
 		bnone += !!(d->flags & CQ_B_NONE);
 	}
-	check(loses == 43, "43 questions lose something", NULL);
-	check(bnone == 4, "4 questions where B gives no answer", NULL);
+	/* As many marked as each list names: with every question held to the
+	 * lists above, a difference is a name in a list that marks no question */
+	snprintf(what, sizeof what, "%d questions marked, %d names", loses, (int)COUNT_OF(LOSES));
+	check(loses == (int)COUNT_OF(LOSES), "as many questions lose something as LOSES names", what);
+	snprintf(what, sizeof what, "%d questions marked, %d names", bnone, (int)COUNT_OF(B_NONE));
+	check(bnone == (int)COUNT_OF(B_NONE), "as many questions where B gives no answer as B_NONE names", what);
 	keys();
 
 	for (l = 0; l < LANG_COUNT; l++) {
@@ -240,9 +278,9 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 60 questions, 43 marked as losing something, B the safe answer or "
-		       "none, the second card's, Report a Bug's and Test This Build's starting on their right answer, the keys, "
+		printf("check-confirm: %d questions, %d marked as losing something, B the safe answer or "
+		       "none (%d), the second card's, Report a Bug's and Test This Build's starting on their right answer, the keys, "
 		       "and the words in %d "
-		       "languages\n", LANG_COUNT);
+		       "languages\n", (int)CQ_COUNT, loses, bnone, LANG_COUNT);
 	return fails ? 1 : 0;
 }
