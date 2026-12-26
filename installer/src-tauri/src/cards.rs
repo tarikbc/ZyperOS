@@ -1738,7 +1738,17 @@ mod tests {
         let disks = |json: &str| {
             let cards = system::cards_in(json, &|name| name == "mmcblk0");
             for c in &cards {
-                assert_eq!(writable_in(&cards, &c.id, c.size_bytes, &c.key).is_ok(), !c.fixed, "{c:?}");
+                let written = writable_in(&cards, &c.id, c.size_bytes, &c.key);
+                match c.id.as_str() {
+                    _ if c.fixed => assert_eq!(written, Err(FIXED_REFUSED.into()), "{c:?}"),
+                    // Two blank 64 GiB cards, in a reader and in the slot:
+                    // twins, so neither is written (alone)
+                    "/dev/sdc" | "/dev/mmcblk0" => {
+                        assert!(written.is_err(), "{c:?}");
+                        assert_eq!(written, alone(&cards, c));
+                    }
+                    _ => assert_eq!(written, Ok(()), "{c:?}"),
+                }
             }
             let ids = |fixed| cards.iter().filter(|c| c.fixed == fixed).map(|c| c.id.clone()).collect::<Vec<_>>();
             (ids(false), ids(true))
@@ -1863,8 +1873,8 @@ mod tests {
         assert_eq!((cards[0].name.as_str(), cards[0].device, cards[0].volume.as_deref()),
                    ("ZYPEROS", None, Some("/media/user/ZYPEROS")));
         assert!(!cards[1].flash_drive, "a card in a reader with a ZYPEROS partition is a card");
-        assert_eq!(writable_in(&cards, "/dev/sdb", 59861106688, ""), Err(flash_drive_refused()));
-        assert_eq!(writable_in(&cards, "/dev/sdc", 62534975488, ""), Ok(()));
+        assert_eq!(writable_in(&cards, "/dev/sdb", 59861106688, &cards[0].key), Err(flash_drive_refused()));
+        assert_eq!(writable_in(&cards, "/dev/sdc", 62534975488, &cards[1].key), Ok(()));
         assert!(system::unmounted(json).is_empty(), "nothing of the Flash Drive's is mounted by the installer");
         // A handheld from before, whose drive said it was the card
         let old = json.replace(r#""model":"Games partition""#, r#""model":"R36S card""#);
