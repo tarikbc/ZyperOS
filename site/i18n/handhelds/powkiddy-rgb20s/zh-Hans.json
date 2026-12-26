@@ -33,7 +33,7 @@
  "Headphones": "耳机",
  "[yes] Its headphone jack, on the R36S's lines": "[yes] 耳机孔，沿用 R36S 的线路",
  "Install ZyperOS on the RGB20S": "在 RGB20S 上安装 ZyperOS",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "在电脑上打开 ZyperOS Installer，插入一张 microSD 卡，在第一页选择 Powkiddy RGB20S，再选择这张卡。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "在电脑上打开 ZyperOS Installer，或者在 Android 手机上配合 USB 读卡器打开，插入一张 microSD 卡，在第一页选择 Powkiddy RGB20S，再选择这张卡。",
  "Choose Erase and install. The installer writes the R36S's card with the RGB20S's two lines, for its panel and its motor.": "选择 Erase and install。安装器会把 R36S 的存储卡连同 RGB20S 专用的两行设置一起写入，分别对应它的屏幕面板和马达。",
  "Put the card in the TF1-OS slot and turn the RGB20S on.": "把卡放进 TF1-OS 卡槽，再打开 RGB20S。",
  "By hand, on a card written for the R36S: take the <code>#</code> off both lines under \"A POWKIDDY RGB20S?\" in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive.": "手动操作，在为 R36S 写好的卡上：打开 <strong>R36SBOOT</strong> 盘里的 <code>r36s-boot.txt</code>，去掉“A POWKIDDY RGB20S?”下面两行前面的 <code>#</code>。",

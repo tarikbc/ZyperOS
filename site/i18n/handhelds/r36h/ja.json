@@ -30,7 +30,7 @@
  "[yes] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[yes] ケーブル経由のファイル転送と USB メモリ、スマホの USB テザリング。R36S の USB ポートの設定のままです",
  "Install ZyperOS on the R36H": "R36H に ZyperOS をインストールする",
  "Read the board's name under the back cover: HL-R36H-V20 or HL-R36H-V21.": "背面カバーを開けて、ボードの名前（HL-R36H-V20 か HL-R36H-V21）を確認します。",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "パソコンで ZyperOS Installer を開き、microSD カードを入れて、R36S、続けてカードを選び、Erase and install を選びます。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "パソコン、または USB カードリーダーをつないだ Android スマホで ZyperOS Installer を開き、microSD カードを入れて、R36S、続けてカードを選び、Erase and install を選びます。",
  "At the Board step, pick HL-R36H-V21 or HL-R36H-V20. It writes the R36H's two lines on the card.": "Board ステップで HL-R36H-V21 か HL-R36H-V20 を選びます。カードには R36H 用の 2 行が書き込まれます。",
  "Put the card in the TF1-OS slot, turn the R36H on, and follow the tutorial: it shows R3 as MENU.": "カードを TF1-OS スロットに入れて、R36H の電源を入れ、チュートリアルに従ってください。MENU は R3 と表示されます。",
  "A card written for 1.1.1 has no MENU on an R36H, so no System Update: write it again with ZyperOS Installer, or choose <strong>Update card</strong> there.": "1.1.1 用に書き込んだカードは、R36H では MENU がなく、アップデートも使えません。ZyperOS Installer でもう一度書き込むか、そこで <strong>Update card</strong> を選んでください。",

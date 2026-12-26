@@ -49,6 +49,22 @@
   const cards = own.map(key => grid?.querySelector(`[data-download="${key}"]`)).filter(Boolean);
   if (cards.length) grid.prepend(...cards);
   if (cards.length === 1) cards[0].classList.add('platform-own');
+  // On a phone, the way to a computer: an iPhone or an iPad has no installer,
+  // and an Android phone needs a card reader. The button is the phone's own
+  // share sheet, with this page's address and nothing else; a browser with
+  // none has the line alone
+  const way = panel.querySelector('[data-phone-way]');
+  const phone = /Android/.test(agent) ? 'android'
+    : /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1) ? 'iphone' : '';
+  if (way && phone) {
+    for (const line of way.querySelectorAll('[data-phone]')) line.hidden = line.dataset.phone !== phone;
+    const send = way.querySelector('[data-phone-send]');
+    send.hidden = typeof navigator.share !== 'function';
+    send.addEventListener('click', () => {
+      navigator.share({ title: document.title, url: location.origin + location.pathname }).catch(() => {});
+    });
+    way.hidden = false;
+  }
   let pending = false;
 
   function releaseFiles(release) {

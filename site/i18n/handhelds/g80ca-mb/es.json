@@ -38,7 +38,7 @@
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "Como en todos los clones, la barra superior no muestra el ícono de audífonos, y la memoria corre a 333 MHz, más lento que en el sistema original.",
  "Install ZyperOS on a G80CA-MB": "Instala ZyperOS en una G80CA-MB",
  "Read the board's name under the back cover.": "Lee el nombre de la placa bajo la tapa trasera.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Abre ZyperOS Installer en tu computadora con una tarjeta microSD puesta, elige R36S y luego la tarjeta, y escoge Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Abre ZyperOS Installer en tu computadora, o en tu celular Android con un lector USB de tarjetas, con una tarjeta microSD puesta, elige R36S y luego la tarjeta, y escoge Erase and install.",
  "At the Board step, open Clone boards and pick G80C-MB or G80CA-MB · Panel 8.": "En el paso Board, abre Clone boards y elige G80C-MB or G80CA-MB · Panel 8.",
  "Put the card in the TF1-OS slot and turn it on; if the screen stays black, write the card again with Panel 9.": "Pon la tarjeta en la ranura TF1-OS y enciéndela; si la pantalla se queda en negro, escribe la tarjeta de nuevo con el Panel 9.",
  "Every other clone board is on the <a href=\"/handhelds/r36s-clones/\">R36S clones page</a>.": "Todas las demás placas clon están en la <a href=\"/handhelds/r36s-clones/\">página de clones de la R36S</a>.",

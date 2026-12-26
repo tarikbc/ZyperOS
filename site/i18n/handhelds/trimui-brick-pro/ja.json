@@ -32,7 +32,7 @@
  "[no] None": "[no] 使えません",
  "Install ZyperOS on the Brick Pro": "Brick Pro に ZyperOS をインストールする",
  "Check the label on the back says TG4040.": "背面のラベルが TG4040 になっているか確認します。",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick TrimUI Brick Pro, then the card.": "パソコンで ZyperOS Installer を開き、microSD カードを入れて、TrimUI Brick Pro、続けてカードを選びます。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick TrimUI Brick Pro, then the card.": "パソコン、または USB カードリーダーをつないだ Android スマホで ZyperOS Installer を開き、microSD カードを入れて、TrimUI Brick Pro、続けてカードを選びます。",
  "Choose Erase and install. The installer writes the Brick's card, the Brick Pro's line on it, and the closed files.": "Erase and install を選びます。インストーラーが、Brick のカード、その上の Brick Pro の行、非公開ファイルを書き込みます。",
  "Put the card in the Brick Pro and turn it on.": "カードを Brick Pro に入れて、電源を入れます。",
  "Questions": "よくある質問",

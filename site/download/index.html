@@ -55,6 +55,11 @@
       <h2 id="choose-computer">Choose your computer or phone.</h2>
       <p class="release-label">Release <strong data-download-version>v1.1.2</strong></p>
     </div>
+    <div class="phone-way" data-phone-way hidden>
+      <p data-phone="android">No USB card reader? Open this page on your computer.</p>
+      <p data-phone="iphone">ZyperOS Installer doesn’t run on an iPhone or an iPad. Open this page on your computer.</p>
+      <button type="button" data-phone-send>Send this page to your computer</button>
+    </div>
     <div class="platform-grid">
       <a class="platform-download" data-download="macos" href="https://github.com/tarikbc/ZyperOS/releases/download/v1.1.2/ZyperOS-Installer-1.1.2-macOS.zip">
         <span class="platform-name">Download for <strong>macOS</strong></span>
@@ -124,6 +129,14 @@
   <section class="install-next" aria-labelledby="install-title">
     <div class="install-guidance">
       <h2 id="install-title">Ready to install?</h2>
+      <h3>The first time you open ZyperOS Installer</h3>
+      <ul class="first-open">
+        <li><strong>Windows:</strong> If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It asks to run as administrator, which writing a card needs.</li>
+        <li><strong>macOS:</strong> Unzip the file and open ZyperOS Installer. macOS asks once whether to open it.</li>
+        <li><strong>Linux:</strong> Install the DEB or RPM package. Open ZyperOS Installer from your apps.</li>
+        <li><strong>Android:</strong> Open the APK on your phone and allow the install.</li>
+      </ul>
+      <h3>Before you write the card</h3>
       <p>Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong></p>
       <p>Check the card name and capacity before you confirm.</p>
     </div>
