@@ -152,7 +152,7 @@ bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
 /* A file sent as a POST's body, byte for byte, with one request header
  * (its type: "Content-Type: application/gzip"), the reply landing at `path`
  * as net_get_async's does: only once it came whole with a 2xx, through a
- * temporary. MENU > About > Report a Bug's logs to the Board (src/report.h),
+ * temporary. MENU > Help > Report a Bug's logs to the Board (src/report.h),
  * on its own slot (NET_SLOT_REPORT), so nothing else waits for it. The file
  * is read by curl, named in the 0600 config, never in argv. */
 bool net_post_file_async(const char *url, const char *file, const char *header,

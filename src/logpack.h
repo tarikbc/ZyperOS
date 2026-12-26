@@ -9,13 +9,14 @@
  * usb.log (the USB port's last plugs, src/usblog.h), wifi.log and
  * wifi.log.1 (the Wi-Fi supplicant's joins and drops, on the Pixel 2),
  * syncthing.log (Sync's engine's own, src/syncd.c, its end),
+ * board-tests.log (Board Tests' results, src/boardtest.h, its end),
  * card-check.txt (what the card check after a dirty power-off found, from
  * plastron's datapart), second-card-check.txt (the same for the second
  * card, from plastron's cardslot), crash-*.txt (a panic's or a reset's report, from
  * plastron's crashlog), an about.txt the caller writes, the ports' own logs
  * (LOGPACK_PORT_LOGS below), gzipped into one tar by the device's own tar.
  * Over The Hare's Download logs button, Developer Tools' Logs page and
- * MENU > About > Report a Bug (src/report_screen.c) are its callers.
+ * MENU > Help > Report a Bug (src/report_screen.c) are its callers.
  *
  * MASKED ON THE WAY OUT, never on the card. A log names the Wi-Fi network,
  * the headset, and the RetroAchievements and ScreenScraper accounts - nothing
@@ -25,7 +26,10 @@
  * addresses are found by their shape instead, since a log can name a device
  * nobody paired, and keep only their last byte. So are the serial numbers in
  * the kernel's lines, the chip's own and a USB device's. The files on the card are
- * copied, not touched: they are what the device's owner reads.
+ * copied, not touched: they are what the device's owner reads. In
+ * board-tests.log, what a test's script printed (the lines set in two spaces)
+ * is masked as the system log's lines are too (logpack_syslog), IPv6
+ * addresses with them.
  *
  * No SDL, so tools/logpack-check.c can hand it a folder and look. */
 
@@ -70,7 +74,8 @@ void logpack_mask_syncthing(char *line, size_t cap);
 int logpack_syslog(const char *raw, char *out, size_t cap,
                    const char *const *secrets, int n);
 
-/* The most of each wifi.log a pack takes: its last 256 KB, from a whole line */
+/* The most of each wifi.log a pack takes: its last 256 KB, from a whole line.
+ * The same of syncthing.log and board-tests.log */
 #define LOGPACK_WIFI_TAIL (256L * 1024)
 
 /* The system's own logs outside the logs folder, each packed under its own
@@ -156,7 +161,7 @@ void logpack_setup_free(logpack_setup *s);
  * that is not there for none), and the setup record, `setup` (NULL
  * on a handheld that keeps none). The staging happens under /tmp and is removed
  * again. False with a reason in `err` when it could not. Any thread, one
- * pack at a time: a second waits for the first (MENU > About > Report a
+ * pack at a time: a second waits for the first (MENU > Help > Report a
  * Bug packs on a thread of its own). */
 bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
                    const char *about, const char *syslog, const char *const *secrets, int n,

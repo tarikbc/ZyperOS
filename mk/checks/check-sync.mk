@@ -64,7 +64,7 @@ SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -o $@ tools/sync-check.c $(SYNC_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread
 
 # The engine around a game with tools/sync-fake.py as Syncthing: started on,

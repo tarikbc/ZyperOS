@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > About > Report a Bug, and Suggest an Idea. See report_screen.h;
+/* MENU > Help > Report a Bug, and Suggest an Idea. See report_screen.h;
  * the panel is src/reportpanel.c's, the link src/reportlink.c's, the logs
  * src/reportsend.c's. */
 #include "report_screen.h"

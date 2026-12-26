@@ -19,7 +19,7 @@ bool report_ticket(const char *body, char *out, size_t n);
 
 #endif
 
-/* MENU > About > Report a Bug's link: the Board's short report address,
+/* MENU > Help > Report a Bug's link: the Board's short report address,
  * zyperos.com/board/r, with one-letter keys, so the QR code a phone reads
  * off a 2.4-inch screen has few, large squares (33 a side with a board and a
  * restart code, 37 with a logs ticket). The Board opens its bug form filled
@@ -35,10 +35,10 @@ typedef struct {
 	const char *restart;   /* lastboot's code ("K1W · 0.6 s"), or NULL */
 	const char *ticket;    /* the Board's ticket for the logs sent, or NULL */
 	/* The Board's page: NULL or "r" its report form; "t" a test build's
-	 * tests (MENU > About > Test This Build), which takes the board as b=
-	 * alone, never an older card's panel or clone */
+	 * tests (Tests and Fixes > Test This Build), which takes the board as
+	 * b= alone, never an older card's panel or clone */
 	const char *page;
-	/* k=: the form's kind, "i" an idea (MENU > About > Suggest an Idea), or
+	/* k=: the form's kind, "i" an idea (MENU > Help > Suggest an Idea), or
 	 * NULL for a bug */
 	const char *kind;
 } report_facts;
@@ -63,8 +63,8 @@ bool report_ticket(const char *body, char *out, size_t n);
  * of 1.1.2-rc.3, "r36s-test.7" of 1.1.1-r36s-test.7. A test build is a
  * release candidate (-rc.N) or a test card's build whose last word is test
  * (-...-test.N, tools/test-card.sh); a release, a kit and any other
- * pre-release are not: false, and "" in `out`. MENU > About > Test This
- * Build (src/testbuild_screen.h) is there only on one. */
+ * pre-release are not: false, and "" in `out`. MENU > Help > Tests and
+ * Fixes > Test This Build (src/testbuild_screen.h) is there only on one. */
 bool report_test_build(const char *version, char *out, size_t n);
 
 #endif

@@ -137,7 +137,7 @@
 #zy_pmicrst=0
 #
 # The board ZyperOS Installer made this card for, by its id there (v21,
-# v12-panel4, a clone's): MENU > About > Report a Bug names it, as a panel
+# v12-panel4, a clone's): MENU > Help > Report a Bug names it, as a panel
 # fits several boards. The Installer sets it. On an R36S-V30 it also powers
 # the board's Wi-Fi chip: zy_board_id=v30.
 #zy_board_id=v21

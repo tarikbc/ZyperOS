@@ -220,6 +220,8 @@
 #include "player2_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
+#include "boardtest.h"
+#include "boardtest_screen.h"
 #include "link_screen.h"
 #include "tour_screen.h"
 #include "devmode_screen.h"
@@ -4372,6 +4374,8 @@ void usb_auto_save(bool on)
 bool g_usb_offer_due;
 /* A test build's first start: its question due (src/testbuild_screen.h) */
 static bool g_testbuild_due;
+/* The question about a Board Test that was cut short (boardtest_early) */
+static bool g_boardtest_due;
 
 void usb_offer_count(void)
 {
@@ -4974,6 +4978,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	s->side = (void *)g_menu_side;
 	s->side_w = g_menu_side_w;
 	s->pin_foot = g_menu_pin_foot;
+	s->close = g_menu_close;
 	if (panel_is_tiles(kind) || kind == PANEL_CONFIRM) {
 		int i;
 
@@ -5040,7 +5045,7 @@ void snap_draw(app *a, mm_pose pose)
 		void (*head)(app *, const SDL_Rect *) = g_menu_header;
 		void (*side)(app *, const menu_side *) = g_menu_side;
 		int head_h = g_menu_header_h, side_w = g_menu_side_w;
-		bool pin = g_menu_pin_foot;
+		bool pin = g_menu_pin_foot, close = g_menu_close;
 
 		g_row_mark = (void (*)(app *, const menu_row *, int, int, float))s->row_mark;
 		g_menu_header = (void (*)(app *, const SDL_Rect *))s->header;
@@ -5048,6 +5053,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_side = (void (*)(app *, const menu_side *))s->side;
 		g_menu_side_w = s->side_w;
 		g_menu_pin_foot = s->pin_foot;
+		g_menu_close = s->close;
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
 		           s->has_vcolors ? s->vcolors : NULL, s->visits_all, s->loop_at,
@@ -5059,6 +5065,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_side = side;
 		g_menu_side_w = side_w;
 		g_menu_pin_foot = pin;
+		g_menu_close = close;
 	}
 	g_menu_tabs = tabs;
 	g_menu_zyper = z;
@@ -5174,6 +5181,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_side = st->side;
 	g_menu_side_w = st->side_w;
 	g_menu_pin_foot = st->pin_foot;
+	g_menu_close = st->close;
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
 	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
@@ -5181,6 +5189,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
 	g_menu_pin_foot = false;
+	g_menu_close = false;
 	g_menu_header = NULL;
 	g_row_mark = NULL;
 	g_menu_tabs = NULL;
@@ -7786,7 +7795,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--menu-steps") && i + 1 < argc)
 			shot_menu_steps = atoi(argv[++i]);
-		/* --menu-tab N: MENU on tab N (pm_tab, 0 Games to 5 About), and
+		/* --menu-tab N: MENU on tab N (pm_tab, 0 Games to 5 Help), and
 		 * --menu-tab-from M MS on its way there from tab M, MS into the
 		 * move (DESIGN.md 11.3) */
 		else if (!strcmp(argv[i], "--look") && i + 1 < argc)
@@ -8395,16 +8404,24 @@ int main(int argc, char *argv[])
 		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
-		/* MENU > About > Report a Bug: off, sending, sent, failed, limit,
+		/* MENU > Help > Report a Bug: off, sending, sent, failed, limit,
 		 * what; idea, Suggest an Idea */
 		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
-		/* MENU > About > Test This Build: start, sending, failed, limit,
-		 * last, last-off */
+		/* MENU > Help > Tests and Fixes > Test This Build: start,
+		 * sending, failed, limit, last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
+		/* MENU > Help > Tests and Fixes, a signed test's screens: list,
+		 * empty, reading, unread, page, script, sends, starting, step,
+		 * ask, ask-long, ask-seven, undo, answers, answers-none, -many,
+		 * -timeout, -failed and -restart, keeping, clearing, kept,
+		 * not-kept, early-first, early-restart, early-first-restart,
+		 * done-restart, and why none starts: battery, game, update,
+		 * busy, no-start, changed */
+		else if (!strcmp(argv[i], "--boardtest") && i + 1 < argc) shot_boardtest = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
-		 * test build's About tab and screen on a build that is not one */
+		 * test build's rows and screen on a build that is not one */
 		else if (!strcmp(argv[i], "--test-build") && i + 1 < argc) setenv("ZYPEROS_DESK_VERSION", argv[++i], 1);
 #endif
 		else if (!strcmp(argv[i], "--about")) {
@@ -9942,6 +9959,8 @@ int main(int argc, char *argv[])
 	if (!shot_path) unlink(PM_RAN);
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
+	/* And a Board Test's that this start found stopped halfway */
+	g_boardtest_due = !shot_path && boardtest_early_due();
 
 	/* Drawing only when something changed. See g_redraw_at.
 	 *
@@ -10156,10 +10175,20 @@ int main(int argc, char *argv[])
 		 * here or in MENU > USB Device: here, so never over a game */
 		if (g_usb_offer_due && a.running) usb_offer_show(&a);
 		/* A test build's first start: its one-time question, on the shelf
-		 * after the tutorial or a game the start went back into */
-		if (g_testbuild_due && a.running) {
+		 * after the tutorial or a game the start went back into. This one
+		 * and the next wait for a pass in which no menu is closing: MENU
+		 * in the question before closes every panel up to the shelf, and one
+		 * opened then would never be drawn, and take keys unseen */
+		if (g_testbuild_due && a.running && !menu_closing()) {
 			g_testbuild_due = false;
 			testbuild_offer(&a);
+		}
+		/* A Board Test whose answers wait, once a start: after a restart at the
+		 * shelf's first turn; after a launcher that crashed, once the
+		 * test left behind has put everything back */
+		if (g_boardtest_due && a.running && !menu_closing() && !btest_running()) {
+			g_boardtest_due = false;
+			boardtest_early(&a);
 		}
 		/* A phone's USB tethering (phonelink.h): its link set up and its
 		 * lease asked for, the phone message gone once it has its address,

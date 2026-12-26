@@ -76,6 +76,7 @@ const char *task_holding(const task_asked *asked, unsigned now_ms)
 		if (lanes && asked->cheats)       return "Cheats download";
 		if (asked->portmaster)            return "PortMaster install";
 		if (asked->library)               return "Library update";
+		if (asked->board_test)            return "Board test";
 	}
 	return task_noted(now_ms, &which) ? task_name(which) : NULL;
 }

@@ -6,6 +6,6 @@ ZYDEV_MCPU = cortex-a53
 ZYDEV_CPU = cortex-a55
 ZYDEV_BACKEND = smartpros
 ZYDEV_DIATOM_PORT = smartpros
-ZYDEV_HELPERS = portkeys zyhome update p2d ports btplayer btalsa p8fx sppad
+ZYDEV_HELPERS = portkeys zyhome update p2d ports btplayer btalsa p8fx sppad tests
 ZYDEV_STICKS = sppad
 ZYDEV_SHADERDEMO = 1280x720

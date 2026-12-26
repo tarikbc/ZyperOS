@@ -166,6 +166,10 @@ typedef struct {
 	 * list sets it, so what the choice under the cursor does stays in view
 	 * (menu_pick); elsewhere a long list's footer goes round with it. */
 	bool     pin_foot;
+	/* Where the rows do not all fit, the panel gives its air first: its
+	 * footer's, then its rows' (DESIGN.md 11.3); only a list longer than
+	 * that scrolls. A question whose answers must all be in sight sets it. */
+	bool     close;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still
@@ -281,6 +285,8 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
  * around a screen's fixed rows, rules and notes */
 int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
+/* ...and in a panel with menu_style's close, under a header that high */
+int  menu_close_fit(int header_h);
 /* One line on a panel over the shelf, before something that blocks */
 void wait_panel(app *a, const char *heading, const char *msg);
 /* What a screen with its own page draws first: the theme's ground */
@@ -508,9 +514,10 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > About > Report a Bug's screen (src/reportpanel.h),
+/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > About > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
+ * (src/testbuild_screen.h) */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
        PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
 typedef struct {

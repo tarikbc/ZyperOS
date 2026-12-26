@@ -294,6 +294,26 @@ static void fifo(void)
 	buf[got > 0 ? got : 0] = '\0';
 	CHECK(!strcmp(buf, "level volume 3 20\ndone\n"), "the lines, whole, a newline each: \"%s\"", buf);
 
+	/* A Board Test holds the lights: a glance is lost, a state is kept and
+	 * said at the end, as it is by then */
+	side_lights_hold(true);
+	CHECK(!side_lights_say_to(path, "level volume 4 20") && !side_lights_say_to(path, SIDE_LIGHTS_DONE) &&
+	      !side_lights_say_to(path, SIDE_LIGHTS_CHEER) && !side_lights_say_to(path, SIDE_LIGHTS_DARK_ON) &&
+	      !side_lights_say_to(path, "move 100 0") && !side_lights_say_to(path, "move 0 0"),
+	      "held: nothing is sent");
+	got = read(rd, buf, sizeof buf - 1);
+	CHECK(got < 0 && errno == EAGAIN, "and nothing reached the reader");
+	side_lights_hold(false);
+	got = read(rd, buf, sizeof buf - 1);
+	buf[got > 0 ? got : 0] = '\0';
+	CHECK(!strcmp(buf, "dark on\nmove 0 0\n"), "let go: the states' last lines, no glance: \"%s\"", buf);
+	side_lights_hold(true);
+	side_lights_hold(false);
+	CHECK(side_lights_say_to(path, SIDE_LIGHTS_DONE), "and lines go again");
+	got = read(rd, buf, sizeof buf - 1);
+	buf[got > 0 ? got : 0] = '\0';
+	CHECK(!strcmp(buf, "done\n"), "with nothing said twice: \"%s\"", buf);
+
 	CHECK(!side_lights_say_to(path, ""), "an empty line is not sent");
 	memset(buf, 'x', 100);
 	buf[100] = '\0';

@@ -9,7 +9,8 @@ ZYPEROS_SITE = /zyperos
 ZYPEROS_SITE_METHOD = local
 # diatom too: its binary goes on the card with ZyperOS's (see the install)
 ZYPEROS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg sqlite alsa-lib zlib xz diatom
-# System Update's program (zyperos-update): its download, its signature check
+# System Update's program (zyperos-update): its download, its signature check.
+# Board Tests' (zyperos-tests) has the same signature check
 ZYPEROS_DEPENDENCIES += libcurl openssl
 # libdbus for btplayer, where the device's payload carries it (below)
 ZYPEROS_DEPENDENCIES += $(if $(filter btplayer,$(ZYDEV_HELPERS)),dbus)
@@ -69,14 +70,15 @@ endef
 # portkeys, System Update (update/), zyhome (MENU+START home), p2d (NES
 # Player 2's server, src/p2d/; zlib, which it links, is in the dependencies
 # above) and p8fx.so (your PICO-8's Shader and Border, src/p8fx/, a library
-# its script loads before SDL). Each helper's program goes into the payload
-# the same way:
+# its script loads before SDL). Board Tests (boardtest/) too. Each helper's
+# program goes into the payload the same way:
 ZYPEROS_HELPER_ENV_portkeys = PORTKEYS_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/portkeys
 ZYPEROS_HELPER_ENV_zyhome = ZYHOME_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zyhome
 ZYPEROS_HELPER_ENV_update = UPDATE_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zyperos-update
 ZYPEROS_HELPER_ENV_p2d = P2D_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/p2d
 ZYPEROS_HELPER_ENV_btplayer = BTPLAYER_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/btplayer
 ZYPEROS_HELPER_ENV_p8fx = P8FX_SO=$(@D)/$(ZYPEROS_BUILD_DIR)/p8fx.so
+ZYPEROS_HELPER_ENV_tests = TESTS_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zyperos-tests
 
 # ZyperOS runs from the card's games partition, as on the Brick, so it can be
 # updated by copying files onto the card. What goes there is ZyperOS's own

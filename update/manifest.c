@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The release manifest: reading it, and checking its signature.
+/* The release manifest: reading it. Its signature is checked in sign.c.
  *
  * The format is text, one record a line, so it reads the same in C, in the
  * shell and in the installer, and nothing in it needs a JSON parser on the
@@ -29,15 +29,10 @@
  * an updater from before it would switch without it, to a system that
  * cannot start. */
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <unistd.h>
-
-#include <openssl/evp.h>
-#include <openssl/pem.h>
 
 #include "update.h"
 
@@ -177,21 +172,6 @@ static char *word(char **p)
 	return s;
 }
 
-static bool b64_64(const char *in, unsigned char out[64])
-{
-	unsigned char buf[96];
-	size_t n = strlen(in);
-	int got;
-
-	/* 64 bytes are 88 characters with two '=' of padding; EVP_DecodeBlock
-	 * counts the padding as two zero bytes, which are dropped here */
-	if (n != 88 || in[86] != '=' || in[87] != '=') return false;
-	got = EVP_DecodeBlock(buf, (const unsigned char *)in, (int)n);
-	if (got != 66) return false;
-	memcpy(out, buf, 64);
-	return true;
-}
-
 bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, size_t errn)
 {
 	char *copy, *line, *next;
@@ -236,7 +216,7 @@ bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, 
 			if (strcmp(kw, "sign")) { fail(err, errn, "%s after end", kw, lineno); free(copy); return false; }
 			id = word(&p);
 			sig = word(&p);
-			if (!id || !sig || *p || strlen(id) != 16 || !b64_64(sig, m->sig)) {
+			if (!id || !sig || *p || strlen(id) != 16 || !up_b64_sig(sig, m->sig)) {
 				free(copy);
 				return fail(err, errn, "bad sign line", NULL, lineno);
 			}
@@ -378,101 +358,10 @@ void up_manifest_free(up_manifest *m)
 	memset(m, 0, sizeof *m);
 }
 
-void up_sha256_hex(const unsigned char d[32], char out[UP_SHA_HEX + 1])
-{
-	static const char hx[] = "0123456789abcdef";
-	int i;
-	for (i = 0; i < 32; i++) {
-		out[2 * i] = hx[d[i] >> 4];
-		out[2 * i + 1] = hx[d[i] & 15];
-	}
-	out[UP_SHA_HEX] = 0;
-}
-
-static EVP_PKEY *read_key(const char *path)
-{
-	FILE *f = fopen(path, "r");
-	EVP_PKEY *k;
-	if (!f) return NULL;
-	k = PEM_read_PUBKEY(f, NULL, NULL, NULL);
-	fclose(f);
-	if (k && EVP_PKEY_id(k) != EVP_PKEY_ED25519) { EVP_PKEY_free(k); k = NULL; }
-	return k;
-}
-
-static bool key_id_of(EVP_PKEY *k, char out[17])
-{
-	unsigned char raw[32], d[32];
-	size_t n = sizeof raw;
-	unsigned int dn = 0;
-	char hex[UP_SHA_HEX + 1];
-
-	if (EVP_PKEY_get_raw_public_key(k, raw, &n) != 1 || n != 32) return false;
-	if (EVP_Digest(raw, 32, d, &dn, EVP_sha256(), NULL) != 1) return false;
-	up_sha256_hex(d, hex);
-	memcpy(out, hex, 16);
-	out[16] = 0;
-	return true;
-}
-
-bool up_key_id(const char *pem_path, char out[17])
-{
-	EVP_PKEY *k = read_key(pem_path);
-	bool ok = k && key_id_of(k, out);
-	EVP_PKEY_free(k);
-	return ok;
-}
-
 bool up_manifest_verify(const up_manifest *m, const char *keys_dir, char *err, size_t errn)
 {
-	char path[512], id[17];
-	EVP_PKEY *k;
-	EVP_MD_CTX *ctx;
-	bool ok;
+	char what[160];
 
-	snprintf(path, sizeof path, "%s/%s.pem", keys_dir, m->keyid);
-	k = read_key(path);
-	if (!k) return fail(err, errn, "signed with key %s, which this system does not have", m->keyid, 0);
-	/* The file's name is only where to look: the key inside must be the one
-	 * the manifest names */
-	if (!key_id_of(k, id) || strcmp(id, m->keyid)) {
-		EVP_PKEY_free(k);
-		return fail(err, errn, "key file %s holds another key", m->keyid, 0);
-	}
-	ctx = EVP_MD_CTX_new();
-	ok = ctx && EVP_DigestVerifyInit(ctx, NULL, NULL, NULL, k) == 1 &&
-	     EVP_DigestVerify(ctx, m->sig, 64, (const unsigned char *)m->text, m->body_len) == 1;
-	EVP_MD_CTX_free(ctx);
-	EVP_PKEY_free(k);
-	if (!ok) return fail(err, errn, "the signature does not match", NULL, 0);
-	return true;
-}
-
-bool up_sha256_file(const char *path, char out[UP_SHA_HEX + 1], bool drop)
-{
-	unsigned char buf[1 << 16], d[32];
-	unsigned int dn = 0;
-	EVP_MD_CTX *ctx;
-	ssize_t r;
-	int fd = open(path, O_RDONLY);
-	bool ok = false;
-
-	if (fd < 0) return false;
-#ifdef POSIX_FADV_DONTNEED
-	if (drop) posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
-#else
-	(void)drop;
-#endif
-	ctx = EVP_MD_CTX_new();
-	if (ctx && EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) == 1) {
-		while ((r = read(fd, buf, sizeof buf)) > 0)
-			if (EVP_DigestUpdate(ctx, buf, (size_t)r) != 1) break;
-		if (r == 0 && EVP_DigestFinal_ex(ctx, d, &dn) == 1) {
-			up_sha256_hex(d, out);
-			ok = true;
-		}
-	}
-	EVP_MD_CTX_free(ctx);
-	close(fd);
-	return ok;
+	if (up_verify(m->text, m->body_len, m->sig, m->keyid, keys_dir, what, sizeof what)) return true;
+	return fail(err, errn, "%s", what, 0);
 }

@@ -169,6 +169,7 @@ int main(void)
 			{ { .cheats = true },       "Cheats download" },
 			{ { .portmaster = true },   "PortMaster install" },
 			{ { .library = true },      "Library update" },
+			{ { .board_test = true },   "Board test" },
 		};
 		const task_asked none = { 0 };
 		const char *got;

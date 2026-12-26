@@ -785,7 +785,7 @@ vi = Chế độ nhà phát triển
 ko = 개발자 모드
 
 [sysmenu.devtools]
-note = About's last MENU row while Developer Mode is on: the pages for looking inside the handheld. Only the row is translated; its pages stay in English, a tool for people who use SSH
+note = System's last MENU row while Developer Mode is on: the pages for looking inside the handheld. Only the row is translated; its pages stay in English, a tool for people who use SSH
 en = Developer Tools
 zh-Hans = 开发者工具
 es = Herramientas de desarrollador
@@ -890,18 +890,18 @@ it = Sistema
 vi = Hệ thống
 ko = 시스템
 
-[sysmenu.tab_about]
-note = A MENU tab: About ZyperOS, Controls, Show Tutorial
-en = About
-zh-Hans = 关于
-es = Acerca de
-pt-BR = Sobre
-fr = À propos
-de = Info
-ja = 情報
-it = Info
-vi = Giới thiệu
-ko = 정보
+[sysmenu.tab_help]
+note = A MENU tab: help, or something is wrong (Controls, Show Tutorial, Report a Bug, Suggest an Idea). The short word a phone's settings use for help
+en = Help
+zh-Hans = 帮助
+es = Ayuda
+pt-BR = Ajuda
+fr = Aide
+de = Hilfe
+ja = ヘルプ
+it = Aiuto
+vi = Trợ giúp
+ko = 도움말
 
 [sysmenu.night_mode]
 note = A MENU row on Display, under Screen Colors: warmer colors on the whole screen for the night. Its value Off, On (menu.off_title, menu.on_title) or By Hours (sysmenu.night_by_hours); A opens its page, which has this as its heading and its first row. Title Case in English

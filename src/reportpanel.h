@@ -5,7 +5,7 @@
 #include <SDL.h>
 #include <stdbool.h>
 
-/* MENU > About > Report a Bug's screen (DESIGN.md 11.84), a panel with one
+/* MENU > Help > Report a Bug's screen (DESIGN.md 11.84), a panel with one
  * job, sized for the smallest panel ZyperOS runs on, the GKD Pixel 2's 2.4
  * inches: no heading, the QR code on a tile at its left (drawn as Wi-Fi File
  * Transfer's, src/hotpanel.h), and beside it a column lined up with the

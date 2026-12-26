@@ -110,7 +110,7 @@ static void pack(void)
 	char err[128];
 	FILE *f;
 	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_batt = false, found_upd = false,
-	     found_upd1 = false;
+	     found_upd1 = false, found_test = false;
 	int files = 0;
 
 	printf("a whole pack, unpacked again\n");
@@ -133,6 +133,9 @@ static void pack(void)
 	 * errors is what a damaged second card is found by */
 	snprintf(p, sizeof p, "%s/logs/second-card-check.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("--- /dev/mmcblk1p1 (TF2) was not unmounted cleanly; fsck.exfat -p: status 4\n", f); fclose(f); }
+	/* Board Tests' results (src/boardtest.h), with what a script printed */
+	snprintf(p, sizeof p, "%s/logs/board-tests.log", dir);
+	if ((f = fopen(p, "w"))) { fputs("=== Test 220: Which Light ===\nlog:\nwifi ReinFi\n", f); fclose(f); }
 	/* The battery's log (plastron's battlog): its lines at a start and at a
 	 * power-off, whether the battery ran down while the handheld was off */
 	snprintf(p, sizeof p, "%s/logs/battery.log", dir);
@@ -196,11 +199,13 @@ static void pack(void)
 			if (strstr(line, "off capacity=51 voltage=3712000")) found_batt = true;
 			if (strstr(line, "no-rollback: ZyperOS 0.2.0 needs system 0.2.0")) found_upd = true;
 			if (strstr(line, "apply: went back from 0.2.0 to 0.1.0")) found_upd1 = true;
+			if (strstr(line, "Test 220: Which Light")) found_test = true;
 		}
 		pclose(f);
 	}
-	CHECK(files == 13, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, the battery's log, "
-	      "a crash report, sppad.log, System Update's two logs and about.txt, not the other files: %d", files);
+	CHECK(files == 14, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, the battery's log, a crash report, sppad.log, "
+	      "System Update's two logs, the tests' results and about.txt, not the other files: %d", files);
+	CHECK(found_test, "the tests' results went in");
 	CHECK(found_sys, "the system's log from outside the folder went in");
 	CHECK(found_card2, "the second card's checks went in");
 	CHECK(found_batt, "the battery's log went in (battery.log, plastron's battlog)");
@@ -382,9 +387,34 @@ static void tail(void)
 		fclose(f);
 	}
 	logpack_system_logs[0] = NULL;
+	/* Board Tests' results are cut the same way */
+	snprintf(p, sizeof p, "%s/logs/board-tests.log", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("FIRSTTEST\n", f);
+		for (i = 0; i < 20000; i++) fprintf(f, "answer %d: Red on ReinFi\n", i);
+		fputs("LASTTEST\n", f);
+		fclose(f);
+	}
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
 	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
+	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/board-tests.log && cat t/board-tests.log", dir);
+	{
+		bool old = false, end = false, name = false;
+		long len = 0;
+
+		if ((f = popen(cmd, "r"))) {
+			if (fgets(line, sizeof line, f)) len = atol(line);
+			while (fgets(line, sizeof line, f)) {
+				if (strstr(line, "FIRSTTEST")) old = true;
+				if (strstr(line, "LASTTEST")) end = true;
+				if (strstr(line, "ReinFi")) name = true;
+			}
+			pclose(f);
+		}
+		CHECK(len > 0 && len <= LOGPACK_WIFI_TAIL && !old && end && !name,
+		      "board-tests.log: its end, masked: %ld bytes, old %d end %d name %d", len, old, end, name);
+	}
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/wifi.log && cat t/wifi.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(line, sizeof line, f)) size = atol(line);
@@ -397,6 +427,55 @@ static void tail(void)
 	}
 	CHECK(size > 0 && size <= LOGPACK_WIFI_TAIL, "at most the cap: %ld bytes", size);
 	CHECK(!first && last && whole, "its end, from a whole line: first %d last %d whole %d", first, last, whole);
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+	if (system(cmd) != 0) { }
+}
+
+/* Board Tests' results (src/boardtest.h): what the script printed, set in two
+ * spaces, is masked as the system log's lines are; the test's own lines are
+ * not */
+static void board_tests(void)
+{
+	char dir[] = "/tmp/logpack-bt.XXXXXX", p[600], out[600], cmd[1400], got[2048];
+	char err[128];
+	static const char raw[] =
+		"=== Test 220: Which \"Light\" ===\nid 220-lights-1\nZyperOS 1.1.3\nended done\n"
+		"answer light: Red\nanswer name: Name: none\nlog:\n"
+		"  wlan0 inet 192.168.1.5/24\n"
+		"  inet6 fe80::1c2:abff:fe3d:1234%wlan0\n"
+		"  Device C0:86:B3:A7:48:7F\n"
+		"  Name: Marys Pad\n"
+		"  [new] Device 'Johns AirPods' connected to ReinFi\n"
+		"  GPIO:2:1 on at 12:00:00, ZyperOS 1.1.3\n\n";
+	static const char want[] =
+		"=== Test 220: Which \"Light\" ===\nid 220-lights-1\nZyperOS 1.1.3\nended done\n"
+		"answer light: Red\nanswer name: Name: none\nlog:\n"
+		"  wlan0 inet x.x.x.x/24\n"
+		"  inet6 x:x\n"
+		"  Device XX:XX:XX:XX:XX:7F\n"
+		"  Name: M...d\n"
+		"  [new] Device 'J...s' connected to R...i\n"
+		"  GPIO:2:1 on at 12:00:00, ZyperOS 1.1.3\n\n";
+	FILE *f;
+	size_t n = 0;
+
+	printf("Board Tests' results: what the script printed masked, the test's own lines kept\n");
+	if (!mkdtemp(dir)) { perror("mkdtemp"); failures++; return; }
+	snprintf(p, sizeof p, "%s/logs", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/logs/board-tests.log", dir);
+	if ((f = fopen(p, "w"))) { fputs(raw, f); fclose(f); }
+	logpack_system_logs[0] = NULL;
+	snprintf(p, sizeof p, "%s/logs", dir);
+	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
+	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "bt", out, err, sizeof err), "built: %s", err);
+	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && cat bt/board-tests.log", dir);
+	if ((f = popen(cmd, "r"))) {
+		n = fread(got, 1, sizeof got - 1, f);
+		pclose(f);
+	}
+	got[n] = 0;
+	CHECK(!strcmp(got, want), "masked:\n%s", got);
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
 	if (system(cmd) != 0) { }
 }
@@ -769,6 +848,7 @@ int main(void)
 	tail();
 	setup_record();
 	syncthing();
+	board_tests();
 	ports();
 	if (failures) {
 		printf("\n%d failure%s\n", failures, failures == 1 ? "" : "s");

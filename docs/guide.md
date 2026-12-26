@@ -566,7 +566,7 @@ console inside it, the running game in a game. Inside any of them MENU closes
 the whole menu at once - from Play Time or Wi-Fi straight back to where you
 were, or back into the game - and B goes back one screen at a time.
 
-**MENU is in six tabs:** Games, Display, Sound, Connections, System and About,
+**MENU is in six tabs:** Games, Display, Sound, Connections, System and Help,
 with **L1** and **R1** going round them. MENU opens on the tab you left it on,
 and every list goes round: Down on the last row goes to the first, and a long
 list carries on past its end, while a held button stops at the end.
@@ -808,7 +808,7 @@ controller's full-charge capacity divided by its design capacity, rounded and
 capped at 100%. It is an estimate, not an independent battery-wear measurement.
 A device that does not report the capacities shows "unknown" instead. The page
 refreshes its storage and capacity readings every two seconds; the charge state
-uses the status corner's shared fast cache. About also tells the story of the name beside a photo of Zyper ([the name](../README.md#the-name)), and thanks the projects ZyperOS is built on ([credits](../README.md#credits)).
+uses the status corner's shared fast cache. It also tells the story of the name beside a photo of Zyper ([the name](../README.md#the-name)), and thanks the projects ZyperOS is built on ([credits](../README.md#credits)).
 
 The ZyperOS menu opens from the systems row and is about the device rather
 than any one console:
@@ -840,16 +840,16 @@ than any one console:
 | **Achievements** | the RetroAchievements account, or `Sign in`. **A** opens its page, which downloads every game's achievements for offline play - see **Achievements** below |
 | **Shader** | `Off`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid` for ZyperOS's own screens: the home, the shelves, the menus and every screen while no game is on. A opens the list, and the choice under the cursor shows on the whole screen until you choose. Each system's games keep their own shader, set in the system's menu or in a game. `Off` on a new device and after an upgrade |
 | **Strength** | right under Shader while it is an old screen: `10%` to `100%`, how dark its lines and grid are on ZyperOS's screens. Left and right step it 10% at a time and stop at the ends. `100%` on a new device and after an upgrade |
-| **Controls** | every button and what it does, a page per place |
-| **Show Tutorial** | the tutorial a new handheld starts with, again - see [The first start](#the-first-start) |
-| **Developer Mode** | System's last row, there once you unlock it (hold **L2** and **R2** together for five seconds on About's first page; the same hold turns it off again): its page has SSH over Wi-Fi and, on the R36S and its kin, SSH over USB; on a development image, `On` keeps the USB link to a computer always up, `Off` asks when one is plugged in - see **Plugging into a computer** |
+| **Developer Mode** | System's last row, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and, on the R36S and its kin, SSH over USB; on a development image, `On` keeps the USB link to a computer always up, `Off` asks when one is plugged in - see **Plugging into a computer** |
 | **ScreenScraper** | in Connections, under USB Accessories: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
-| **Test This Build** | on a test build (a release candidate or a test card) alone, About's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
-| **About ZyperOS** | six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
-| **Report a Bug** | under About ZyperOS: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **X** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **X** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **Y** shows what goes with the report |
-| **Suggest an Idea** | under About ZyperOS and Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
-| **Developer Tools** | About's last row, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
+| **About ZyperOS** | in System, under Update Channel: six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
+| **Developer Tools** | in System, under About ZyperOS, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
+| **Controls** | in Help: every button and what it does, a page per place |
+| **Show Tutorial** | the tutorial a new handheld starts with, again - see [The first start](#the-first-start) |
+| **Report a Bug** | in Help, under Show Tutorial: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **X** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **X** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **Y** shows what goes with the report |
+| **Suggest an Idea** | under Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
+| **Tests and Fixes** | Help's last row: small tests that find why something does not work on your handheld. Put a test you were given in the card's `Tests` folder and it is a row here, with the number of its Board item; one that is not for your handheld or your version says so. **A** opens it: what it does, its whole script to read, and what it sends. Nothing runs until you choose **Start Test**. It shows each step and asks what you see, with **Not Sure** always an answer and **X** to see the step again. **B** stops it, and everything goes back as it was, as it does when the test ends. Then you see your answers: **A** keeps them on the card, and **Report a Bug** sends them with your logs. After a restart or **POWER** in the middle of a test, or before you chose, ZyperOS asks at the next start whether to keep the answers you gave. On a test build (a release candidate or a test card) the first row is **Test This Build**, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. A test build's first start asks once, with **Start Testing** to open it |
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
@@ -862,6 +862,12 @@ there. With an adapter in, any Wi-Fi network will do, a hotspot too: a
 phone's, an Android handheld's or a laptop's. USB tethering from an Android
 phone or handheld is internet too, with no adapter (see **File transfer**):
 while it is on, Album Art is back, and Downloads' download works.
+
+A test in **Tests and Fixes** is a file with the `.zytest` ending that was
+signed for ZyperOS; no other file runs. While one runs, your games, saves and
+settings on the cards are read-only to it, and ZyperOS puts back the lights
+it turned on. If it asks you to restart the handheld, do: something was not
+put back. To write a test, see [Writing a test](board-tests.md).
 
 ### A game that takes a moment to start
 
@@ -2081,7 +2087,7 @@ is kept, so the offer never comes back.
 
 **Developer Mode** is a shell on your own handheld, on the Pixel 2 and the
 Brick alike. It stays hidden until you unlock it: on the first page of
-**MENU > About ZyperOS**, hold **L2** and **R2** together for five seconds.
+**MENU > System > About ZyperOS**, hold **L2** and **R2** together for five seconds.
 **MENU > System > Developer Mode** then opens its page; the same hold on
 About turns it off again. While it is on and a computer is on the USB cable, the link stays up
 and SSH listens on the cable's address (the handheld's own, on the File
@@ -2109,7 +2115,7 @@ no games say **Turn off SSH over USB first**; A on that row opens the switch,
 and B brings you back to Wi-Fi. Developer Mode turned off turns it off too.
 
 On a development image (one built with the developer's key, whose SSH
-starts at boot), **Developer Mode** (MENU, under Show Tutorial) keeps the
+starts at boot), **Developer Mode** (MENU > System) keeps the
 link on whenever a computer is plugged in, with no question, so
 `ssh root@` and the handheld's cable address, with the developer's key,
 always works (`tools/cable-host` prints the address of each handheld on the
@@ -2118,7 +2124,7 @@ default, and kept on the card as `.userdata/pixel2/developer` (`brick` on the Br
 system reads at boot. A release image never turns the link on at boot,
 whatever that file says.
 
-**Developer Tools**, the last row of **MENU > About** while Developer Mode
+**Developer Tools**, in **MENU > System** under About ZyperOS while Developer Mode
 is on, holds pages for looking inside the handheld, in English on every
 handheld. L1/R1 go round its groups, A opens a page, and in a page L1/R1 go
 to the group's next one; B goes back. **Y** on any page saves a snapshot:

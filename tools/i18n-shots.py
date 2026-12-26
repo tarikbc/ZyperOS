@@ -325,7 +325,7 @@ EXTRA = {
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
-    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # MENU > Help > Report a Bug: the code alone (no Wi-Fi), its logs
     # going, sent and not sent, and Y's What It Sends
     "report-off": ("demo", "PS1", ["--report", "off"]),
     "report-sending": ("demo", "PS1", ["--report", "sending"]),
@@ -338,12 +338,53 @@ EXTRA = {
     "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
     "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
-    # MENU > About > Suggest an Idea: the code alone, B alone
+    # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
-    # MENU > About > Test This Build, as a release candidate: About's tab
-    # with it first, its name in accent-ink; its screen at step 1, sending,
+    # MENU > Help > Tests and Fixes: the card's tests, each way one does not
+    # run here, none, being read and not read; as a release candidate, Test
+    # This Build first, its name in accent-ink
+    "boardtest-list": ("demo", "PS1", ["--boardtest", "list"]),
+    "boardtest-list-build": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--boardtest", "list"]),
+    "boardtest-empty": ("demo", "PS1", ["--boardtest", "empty"]),
+    "boardtest-empty-build": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--boardtest", "empty"]),
+    "boardtest-reading": ("demo", "PS1", ["--boardtest", "reading"]),
+    "boardtest-unread": ("demo", "PS1", ["--boardtest", "unread"]),
+    # A test's page, its script, what it sends, and why it cannot start
+    "boardtest-page": ("demo", "PS1", ["--boardtest", "page"]),
+    "boardtest-script": ("demo", "PS1", ["--boardtest", "script"]),
+    "boardtest-sends": ("demo", "PS1", ["--boardtest", "sends"]),
+    "boardtest-battery": ("demo", "PS1", ["--boardtest", "battery"]),
+    "boardtest-game": ("demo", "PS1", ["--boardtest", "game"]),
+    "boardtest-update": ("demo", "PS1", ["--boardtest", "update"]),
+    "boardtest-busy": ("demo", "PS1", ["--boardtest", "busy"]),
+    "boardtest-no-start": ("demo", "PS1", ["--boardtest", "no-start"]),
+    "boardtest-changed": ("demo", "PS1", ["--boardtest", "changed"]),
+    # The test: before its first step, a step, a question, one longer than a
+    # heading, putting it back
+    "boardtest-starting": ("demo", "PS1", ["--boardtest", "starting"]),
+    "boardtest-step": ("demo", "PS1", ["--boardtest", "step"]),
+    "boardtest-ask": ("demo", "PS1", ["--boardtest", "ask"]),
+    "boardtest-ask-seven": ("demo", "PS1", ["--boardtest", "ask-seven"]),
+    "boardtest-ask-long": ("demo", "PS1", ["--boardtest", "ask-long"]),
+    "boardtest-undo": ("demo", "PS1", ["--boardtest", "undo"]),
+    # Its answers, none, more than the panel holds, after too long a time and
+    # after its script failed; kept or not; and one cut short before a step
+    "boardtest-answers": ("demo", "PS1", ["--boardtest", "answers"]),
+    "boardtest-answers-none": ("demo", "PS1", ["--boardtest", "answers-none"]),
+    "boardtest-answers-many": ("demo", "PS1", ["--boardtest", "answers-many"]),
+    "boardtest-answers-timeout": ("demo", "PS1", ["--boardtest", "answers-timeout"]),
+    "boardtest-answers-failed": ("demo", "PS1", ["--boardtest", "answers-failed"]),
+    "boardtest-keeping": ("demo", "PS1", ["--boardtest", "keeping"]),
+    "boardtest-kept": ("demo", "PS1", ["--boardtest", "kept"]),
+    "boardtest-not-kept": ("demo", "PS1", ["--boardtest", "not-kept"]),
+    "boardtest-early-first": ("demo", "PS1", ["--boardtest", "early-first"]),
+    "boardtest-early-restart": ("demo", "PS1", ["--boardtest", "early-restart"]),
+    "boardtest-early-first-restart": ("demo", "PS1", ["--boardtest", "early-first-restart"]),
+    "boardtest-done-restart": ("demo", "PS1", ["--boardtest", "done-restart"]),
+    "boardtest-clearing": ("demo", "PS1", ["--boardtest", "clearing"]),
+    "boardtest-answers-restart": ("demo", "PS1", ["--boardtest", "answers-restart"]),
+    # Test This Build, as a release candidate: its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
-    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
     "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
     "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
     "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
@@ -864,6 +905,7 @@ CONFIRM_QUESTIONS = (
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "mesh-sign-out", "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "boardtest-stop", "boardtest-early", "boardtest-done",
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
@@ -1344,7 +1386,7 @@ SOME_HANDHELDS.add("menu-throttle")
 EXTRA.setdefault("menu-throttle-list", ("demo", "PS1", ["--menu", "Slow Down At", "--press", "a"]))
 SHOT_SETTINGS["menu-throttle-list"] = {"throttle": "90"}
 SOME_HANDHELDS.add("menu-throttle-list")
-# MENU > About on its last row while Developer Mode is on: Developer Tools
+# MENU > System on Developer Tools, there while Developer Mode is on
 # (src/devtools.h), the row in the language on, its pages in English
 EXTRA.setdefault("menu-devtools", ("demo", "PS1", ["--menu", "Developer Tools"]))
 SHOT_SETTINGS["menu-devtools"] = {"devmode": "1"}

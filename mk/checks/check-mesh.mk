@@ -29,7 +29,7 @@ MESH_NET_SRC := src/net.c src/urlenc.c
 
 build-native/mesh-check: tools/mesh-check.c $(MESH_CHECK_SRC) $(MESH_CHECK_SRC:.c=.h) $(MESH_NET_SRC) src/net.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 	      -DZYPEROS_VERSION='"check"' \
 	      -o $@ tools/mesh-check.c $(MESH_CHECK_SRC) $(MESH_NET_SRC) $(I18N_SRC)
 
@@ -37,5 +37,5 @@ MESHD_CHECK_SRC := $(MESH_CHECK_SRC) src/meshd.c src/meshsvc.c src/meshsvc_meshn
 
 build-native/meshd-check: tools/meshd-check.c tools/meshd-waits.h $(MESHD_CHECK_SRC) src/meshd.h src/meshsvc.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) $(shell sdl2-config --cflags 2>/dev/null) \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) $(shell sdl2-config --cflags 2>/dev/null) \
 	      -include tools/meshd-waits.h -o $@ tools/meshd-check.c $(MESHD_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread

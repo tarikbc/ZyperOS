@@ -75,7 +75,7 @@ typedef struct {
 
 /* Parse a manifest. On failure, err says why, in words for the log. */
 bool up_manifest_parse(const char *text, size_t len, up_manifest *m, char *err, size_t errn);
-/* The signature, against <keys_dir>/<keyid>.pem. */
+/* The list's signature: up_verify of the bytes it covers. */
 bool up_manifest_verify(const up_manifest *m, const char *keys_dir, char *err, size_t errn);
 void up_manifest_free(up_manifest *m);
 /* A closed file's name on the card: its sum's first 16 digits, a dash, and
@@ -105,6 +105,16 @@ bool up_releases_pick(const char *json, size_t len, const char *asset, up_pick *
 /* 1 a stable release's tag (v1.1.0), 2 a release candidate's (v1.1.1-rc.3),
  * 0 anything else */
 int up_tag_kind(const char *tag);
+/* Signatures and sums (update/sign.c), which needs nothing of the list's.
+ *
+ * sig over len bytes of text, against <keys_dir>/<keyid>.pem, whose key's
+ * own id must be keyid; a keyid that is not 16 lower case hex digits is
+ * refused before any file is opened. On failure, err says why, in words for
+ * the log. */
+bool up_verify(const void *text, size_t len, const unsigned char sig[64], const char *keyid,
+               const char *keys_dir, char *err, size_t errn);
+/* A signature as a sign line writes it: 64 bytes in 88 characters of base64 */
+bool up_b64_sig(const char *in, unsigned char out[64]);
 /* The key id of a raw Ed25519 public key: the first 8 bytes of its SHA-256,
  * in hex. Used for the manifest's sign line and the key's file name. */
 bool up_key_id(const char *pem_path, char out[17]);

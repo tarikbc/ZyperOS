@@ -79,6 +79,7 @@ static bool ends_in_question(const char *s)
 static void sample(cq_id q, char *out, size_t n)
 {
 	if (cq_of(q)->flags & CQ_COUNTED) cq_text(q, out, n, 14, "860 MB");
+	else if (q == CQ_BT_EARLY) cq_text(q, out, n, 4);
 	else cq_text(q, out, n, "PlayStation", "Tobu Tobu Girl", "Faster", "SELECT+L1");
 }
 
@@ -127,10 +128,9 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 60, "60 questions with two answers", NULL);
-	/* A second card not seen yet: its cursor on Add Its Games, the only
-	 * one that starts on the right; B is Not Now; its heading names the
-	 * slot as the handheld prints it */
+	check(CQ_COUNT == 63, "63 questions with two answers", NULL);
+	/* A second card not seen yet: its cursor on Add Its Games; B is Not Now;
+	 * its heading names the slot as the handheld prints it */
 	check(cq_start(cq_of(CQ_CARD2_ASK), true).sel == 1, "the second card's question starts on Add Its Games", NULL);
 	check(cq_of(CQ_CARD2_ASK)->right == S_CARD2_ADD && cq_of(CQ_CARD2_ASK)->left == S_CARD2_NOT_NOW &&
 	      !(cq_of(CQ_CARD2_ASK)->flags & (CQ_LOSES | CQ_B_NONE)),
@@ -159,6 +159,19 @@ int main(void)
 	      cq_of(CQ_TEST_DONE_OFF)->right == S_REPORT_TEST_SEND_WITHOUT &&
 	      cq_of(CQ_TEST_DONE_OFF)->left == S_REPORT_TEST_NOT_YET,
 	      "Test This Build's questions: Later or Start Testing, Not Yet or Send Logs or Send Without", NULL);
+	/* A Board Test's three: Stop the Test, the cursor on Go On, so A pressed
+	 * by habit stops nothing; and the two about answers not decided about,
+	 * of a test that ended early and of one that was done, as Your Answers
+	 * asks: B Don't Keep, and the cursor on Keep */
+	check(cq_of(CQ_BT_STOP)->left == S_BOARDTEST_GO_ON && cq_of(CQ_BT_STOP)->right == S_KEYHINT_STOP &&
+	      !cq_start(cq_of(CQ_BT_STOP), true).sel && !(cq_of(CQ_BT_STOP)->flags & (CQ_LOSES | CQ_B_NONE)),
+	      "Stop the Test: Go On, where the cursor starts and B's, or Stop", NULL);
+	for (q = CQ_BT_EARLY; q <= CQ_BT_DONE; q++)
+		check(cq_of((cq_id)q)->left == S_BOARDTEST_DONT_KEEP && cq_of((cq_id)q)->right == S_BOARDTEST_KEEP &&
+		      cq_start(cq_of((cq_id)q), true).sel && !(cq_of((cq_id)q)->flags & (CQ_LOSES | CQ_B_NONE)),
+		      "a test's answers: Don't Keep, B's, or Keep, where the cursor starts", cq_of((cq_id)q)->name);
+	check(cq_of(CQ_BT_EARLY)->heading == S_BOARDTEST_EARLY_HEADING && cq_of(CQ_BT_DONE)->heading == S_BOARDTEST_ANSWERS,
+	      "The Test Stopped Early, or Your Answers", NULL);
 	for (q = 0; q < CQ_COUNT; q++) {
 		const cq_def *d = cq_of((cq_id)q);
 
@@ -172,9 +185,10 @@ int main(void)
 		      "gives the left answer on every question but the four that leave with nothing");
 		check(d->right != d->left, "two answers, not one twice", d->name);
 		check(!(d->flags & CQ_START_RIGHT) == (q != CQ_CARD2_ASK && q != CQ_REPORT_METERED && q != CQ_REPORT_WIFI &&
-		                                       q != CQ_TEST_START && q != CQ_TEST_DONE && q != CQ_TEST_DONE_OFF),
-		      "the cursor on the left answer but on the second card's question, Report a Bug's two and "
-		      "Test This Build's three", d->name);
+		                                       q != CQ_TEST_START && q != CQ_TEST_DONE && q != CQ_TEST_DONE_OFF &&
+		                                       q != CQ_BT_EARLY && q != CQ_BT_DONE),
+		      "the cursor on the left answer but on the second card's question, Report a Bug's two, "
+		      "Test This Build's three and a test's answers", d->name);
 		check(cq_start(d, true).sel == !!(d->flags & CQ_START_RIGHT) &&
 		      cq_start(d, false).sel == !!(d->flags & CQ_START_RIGHT), "where the cursor starts", d->name);
 		loses += !!(d->flags & CQ_LOSES);
@@ -240,8 +254,9 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 60 questions, 43 marked as losing something, B the safe answer or "
-		       "none, the second card's, Report a Bug's and Test This Build's starting on their right answer, the keys, "
+		printf("check-confirm: 63 questions, 43 marked as losing something, B the safe answer or "
+		       "none, the second card's, Report a Bug's, Test This Build's, an early-ended test's and "
+		       "a done test's starting on their right answer, the keys, "
 		       "and the words in %d "
 		       "languages\n", LANG_COUNT);
 	return fails ? 1 : 0;

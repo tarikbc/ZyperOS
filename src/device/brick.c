@@ -2594,6 +2594,7 @@ static int read_avg_or_now(const char *avg, const char *now)
 #define CHARGE_START      AXP_BATTERY "/charge_control_start_threshold"
 #define CHARGE_LIMIT_GAP  2
 #define CHARGE_LIMIT_FAKE "/tmp/zyperos_fake_charge_limit"
+#define FAKE_CHARGE       "/tmp/zyperos_fake_charge"
 
 bool plat_charge_limit_supported(void)
 {
@@ -2646,7 +2647,9 @@ void plat_charge_limit_set(int pct)
  * shot or a check can draw the screen; the host has no gauge. */
 bool plat_charge_read(ch_reading *r)
 {
-	FILE *f = fopen(plat_flag("/tmp/zyperos_fake_charge"), "r");
+	/* plat_flag: the path itself on the handheld; on a computer a check's
+	 * launcher reads its own */
+	FILE *f = fopen(plat_flag(FAKE_CHARGE), "r");
 	char line[64] = "";
 
 	if (f) {
@@ -2755,7 +2758,22 @@ bool plat_battery(int *pct, bool *charging)
 	}
 	return pct != NULL;
 #else
+	/* A computer has no charger: the fake gauge's line in this launcher's
+	 * own flag folder (plat_flag) stands in for the cable, so a check's
+	 * charger is its launcher's alone */
 	(void)pct;
+	if (charging && getenv("ZYPEROS_FLAG_DIR") && (fake = fopen(plat_flag(FAKE_CHARGE), "r"))) {
+		char line[64] = "";
+		ch_reading r;
+
+		bool ok = fgets(line, sizeof line, fake) != NULL && ch_fake_parse(line, &r);
+
+		fclose(fake);
+		if (ok) {
+			*charging = r.online;
+			return true;
+		}
+	}
 	return false;
 #endif
 }

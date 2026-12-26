@@ -20,6 +20,9 @@
 # Shader and Border (src/p8fx.h). Without it those rows would change nothing
 # over your PICO-8, with nothing to say why.
 #
+# TESTS_ELF for every device with Board Tests, and needed there: without
+# zyperos-tests (boardtest/) the launcher's menu would have nothing to run.
+#
 # TrimUI's own firmware is no longer supported, so there is one Brick payload,
 # plastron's. NATIVE=1, which used to choose it, is accepted and ignored. And
 # no release zip: it was the Brick's install for TrimUI's firmware, and both
@@ -52,6 +55,10 @@ if has_helper p2d && [ ! -f "${P2D_ELF:-}" ]; then
 	echo "payload: no p2d for $DEVICE's Player 2 (set P2D_ELF)" >&2
 	exit 1
 fi
+if has_helper tests && [ ! -f "${TESTS_ELF:-}" ]; then
+	echo "payload: no zyperos-tests for $DEVICE's Board Tests (set TESTS_ELF)" >&2
+	exit 1
+fi
 if has_helper p8fx && [ ! -f "${P8FX_SO:-}" ]; then
 	echo "payload: no p8fx.so for $DEVICE's PICO-8 Shader and Border (set P8FX_SO)" >&2
 	exit 1
@@ -68,6 +75,7 @@ cp "$MP4D_ELF" "$P/mp4d"                  # the audio player's engine; MP4 canno
 [ -n "${PORTKEYS_ELF:-}" ] && cp "$PORTKEYS_ELF" "$P/portkeys" # the volume keys during a port
 [ -n "${ZYHOME_ELF:-}" ] && cp "$ZYHOME_ELF" "$P/zyhome"     # MENU+START, back to the home (src/device/<id>_build.c)
 [ -n "${UPDATE_ELF:-}" ] && cp "$UPDATE_ELF" "$P/zyperos-update"  # System Update (update/, docs/updates.md)
+[ -n "${TESTS_ELF:-}" ] && cp "$TESTS_ELF" "$P/zyperos-tests"  # Board Tests (boardtest/)
 # NES Player 2's server, where the launcher looks for it: beside itself, at
 # P_ROOT/p2d (src/main.c's p2_setup). It serves the page from res/web/play,
 # below.
@@ -297,6 +305,7 @@ chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d"
 [ -f "$P/portkeys" ] && chmod +x "$P/portkeys"
 [ -f "$P/zyhome" ] && chmod +x "$P/zyhome"
 [ -f "$P/zyperos-update" ] && chmod +x "$P/zyperos-update"
+[ -f "$P/zyperos-tests" ] && chmod +x "$P/zyperos-tests"
 [ -f "$P/p2d" ] && chmod +x "$P/p2d"
 
 # PortMaster's control.txt for the Ports shelf, which launch.sh puts in place

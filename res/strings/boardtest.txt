@@ -1,0 +1,709 @@
+# Board Tests (src/boardtest.h): signed tests from the card's Tests folder.
+# The player's word for one is "test".
+
+# ---- MENU > Help > Tests and Fixes: the row, the page --------------------------
+
+[boardtest.row]
+note = MENU's Help tab: the last row, and the name of the page it opens, which lists the signed tests on the card (and, on a test build, Test This Build). A named row: Title Case in English, as the language writes a row. The question report.test_ask names it.
+en = Tests and Fixes
+zh-Hans = 测试与修复
+es = Pruebas y correcciones
+pt-BR = Testes e correções
+fr = Tests et correctifs
+de = Tests und Korrekturen
+ja = テストと修正
+it = Test e correzioni
+vi = Bài thử và bản sửa
+ko = 테스트와 수정
+
+[boardtest.reading]
+note = The page while the card's tests are read, which can take seconds. A sentence.
+en = Reading the card's tests.
+zh-Hans = 正在读取存储卡上的测试。
+es = Leyendo las pruebas de la tarjeta.
+pt-BR = Lendo os testes do cartão.
+fr = Lecture des tests de la carte.
+de = Tests auf der Karte werden gelesen.
+ja = カードのテストを読み込んでいます。
+it = Lettura dei test sulla scheda.
+vi = Đang đọc các bài thử trên thẻ.
+ko = 카드의 테스트를 읽고 있어요.
+
+[boardtest.unread]
+note = The page when the list of the card's tests could not be made. A sentence.
+en = The card's tests could not be read.
+zh-Hans = 无法读取存储卡上的测试。
+es = No se pudieron leer las pruebas de la tarjeta.
+pt-BR = Não foi possível ler os testes do cartão.
+fr = Impossible de lire les tests de la carte.
+de = Die Tests auf der Karte konnten nicht gelesen werden.
+ja = カードのテストを読み込めませんでした。
+it = Impossibile leggere i test sulla scheda.
+vi = Không đọc được các bài thử trên thẻ.
+ko = 카드의 테스트를 읽을 수 없었어요.
+
+[boardtest.nothing_runs]
+note = Under the list of tests: opening this page or a test starts nothing. A sentence; "it" is a test.
+en = Nothing runs until you start it.
+zh-Hans = 你不启动，就不会运行任何测试。
+es = Nada se ejecuta hasta que lo inicies.
+pt-BR = Nada roda até você iniciar.
+fr = Rien ne se lance sans vous.
+de = Nichts läuft, bis du es startest.
+ja = 自分で始めるまで何も実行されません。
+it = Non parte nulla finché non lo avvii.
+vi = Không có gì chạy cho đến khi bạn bắt đầu.
+ko = 직접 시작하기 전에는 아무것도 실행되지 않아요.
+
+[boardtest.empty]
+note = The page with no test on the card: how one gets there. Tests is the folder's name on the card, never translated. A sentence.
+en = Copy a test into the card's Tests folder.
+zh-Hans = 将测试复制到存储卡的 Tests 文件夹。
+es = Copia una prueba en la carpeta Tests de la tarjeta.
+pt-BR = Copie um teste para a pasta Tests do cartão.
+fr = Copiez un test dans le dossier Tests de la carte.
+de = Kopiere einen Test in den Ordner Tests auf der Karte.
+ja = カードの Tests フォルダーにテストをコピーしてください。
+it = Copia un test nella cartella Tests della scheda.
+vi = Hãy chép một bài thử vào thư mục Tests trên thẻ.
+ko = 카드의 Tests 폴더에 테스트를 복사하세요.
+
+# ---- a test that does not run here: the row's value ----------------------------
+
+[boardtest.fit_other]
+note = The value of a test for another handheld, or another board of it. A status: its first letter a capital. tight
+en = Other handheld
+zh-Hans = 其他掌机
+es = Otra consola
+pt-BR = Outro console
+fr = Autre console
+de = Andere Konsole
+ja = 別の本体用
+it = Altra console
+vi = Máy khác
+ko = 다른 기기용
+
+[boardtest.fit_old]
+note = The value of a test that needs a newer ZyperOS: what to do. An action, Title Case in English. tight
+en = Update ZyperOS
+zh-Hans = 请更新 ZyperOS
+es = Actualiza ZyperOS
+pt-BR = Atualize o ZyperOS
+fr = MàJ de ZyperOS
+de = ZyperOS updaten
+ja = ZyperOS を更新
+it = Aggiorna ZyperOS
+vi = Cập nhật ZyperOS
+ko = ZyperOS 업데이트
+
+[boardtest.fit_new]
+note = The value of a test made for an older ZyperOS than this one. Title Case in English. tight
+en = Older ZyperOS
+zh-Hans = 旧版 ZyperOS
+es = ZyperOS anterior
+pt-BR = ZyperOS mais antigo
+fr = Ancien ZyperOS
+de = Älteres ZyperOS
+ja = 古い ZyperOS 用
+it = ZyperOS precedente
+vi = ZyperOS cũ hơn
+ko = 이전 ZyperOS용
+
+[boardtest.fit_ended]
+note = The value of a test whose last day has passed. One word. tight
+en = Ended
+zh-Hans = 已结束
+es = Terminada
+pt-BR = Encerrado
+fr = Terminé
+de = Beendet
+ja = 終了
+it = Terminato
+vi = Đã kết thúc
+ko = 종료됨
+
+[boardtest.fit_damaged]
+note = The value of a test file that is not whole, or not signed by ZyperOS. One word. tight
+en = Damaged
+zh-Hans = 已损坏
+es = Dañada
+pt-BR = Danificado
+fr = Endommagé
+de = Beschädigt
+ja = 破損
+it = Danneggiato
+vi = Bị hỏng
+ko = 손상됨
+
+# ---- a test's page, its script and what it sends -------------------------------
+
+[boardtest.start]
+note = The page's first row: runs the test. Its value is the longest it can take ("5 min"). An action, Title Case in English.
+en = Start Test
+zh-Hans = 开始测试
+es = Iniciar la prueba
+pt-BR = Iniciar o teste
+fr = Lancer le test
+de = Test starten
+ja = テストを始める
+it = Avvia il test
+vi = Bắt đầu bài thử
+ko = 테스트 시작
+
+[boardtest.minutes]
+note = Start Test's value: the longest the test can take, in minutes. tight
+en = %d min
+zh-Hans = %d 分钟
+es = %d min
+pt-BR = %d min
+fr = %d min
+de = %d Min.
+ja = %d 分
+it = %d min
+vi = %d phút
+ko = %d분
+
+[boardtest.read]
+note = The row that opens the test's script, to read it before running it. Its value is how long it is ("11 lines"). An action, Title Case in English.
+en = Read the Script
+zh-Hans = 查看脚本
+es = Leer el script
+pt-BR = Ler o script
+fr = Lire le script
+de = Skript lesen
+ja = スクリプトを読む
+it = Leggi lo script
+vi = Đọc kịch bản
+ko = 스크립트 읽기
+
+[boardtest.lines]
+note = The value of Read the Script: how many lines it has. tight
+en.one = %d line
+en.other = %d lines
+zh-Hans = %d 行
+es.one = %d línea
+es.other = %d líneas
+pt-BR.one = %d linha
+pt-BR.other = %d linhas
+fr.one = %d ligne
+fr.other = %d lignes
+de.one = %d Zeile
+de.other = %d Zeilen
+ja = %d 行
+it.one = %d riga
+it.other = %d righe
+vi = %d dòng
+ko = %d줄
+
+[boardtest.script]
+note = The heading over the test's script. Title Case in English.
+en = The Script
+zh-Hans = 脚本
+es = El script
+pt-BR = O script
+fr = Le script
+de = Das Skript
+ja = スクリプト
+it = Lo script
+vi = Kịch bản
+ko = 스크립트
+
+[boardtest.your_answers]
+note = What It Sends: a row: what the player answered goes with it.
+en = Your answers
+zh-Hans = 你的回答
+es = Tus respuestas
+pt-BR = Suas respostas
+fr = Vos réponses
+de = Deine Antworten
+ja = あなたの回答
+it = Le tue risposte
+vi = Câu trả lời của bạn
+ko = 내 답변
+
+[boardtest.log]
+note = What It Sends: a row: the log this one test writes goes with it.
+en = This test's log
+zh-Hans = 此测试的日志
+es = El registro de esta prueba
+pt-BR = O log deste teste
+fr = Le journal de ce test
+de = Das Protokoll dieses Tests
+ja = このテストのログ
+it = Il log di questo test
+vi = Nhật ký của bài thử này
+ko = 이 테스트의 로그
+
+[boardtest.privacy]
+note = What It Sends, under its rows: what is never in it, and that nothing is kept unseen. Two short sentences.
+en = No name, no Wi-Fi, no games. You see the answers before you keep them.
+zh-Hans = 没有姓名、没有 Wi-Fi、没有游戏。保留之前你会先看到回答。
+es = Sin nombre, sin Wi-Fi, sin juegos. Ves las respuestas antes de guardarlas.
+pt-BR = Sem nome, sem Wi-Fi, sem jogos. Você vê as respostas antes de guardar.
+fr = Ni nom, ni Wi-Fi, ni jeux. Vous voyez les réponses avant de les garder.
+de = Kein Name, kein WLAN, keine Spiele. Du siehst die Antworten, bevor du sie behältst.
+ja = 名前、Wi-Fi、ゲームは含まれません。回答は保存する前に確認できます。
+it = Niente nome, Wi-Fi o giochi. Vedi le risposte prima di conservarle.
+vi = Không có tên, Wi-Fi hay trò chơi. Bạn xem câu trả lời trước khi giữ lại.
+ko = 이름, Wi-Fi, 게임은 포함되지 않아요. 답변은 보관하기 전에 볼 수 있어요.
+
+# ---- while a test runs ---------------------------------------------------------
+
+[boardtest.starting]
+note = The panel before the test's first step. A sentence with no full stop, as a step's words.
+en = Starting the test
+zh-Hans = 正在启动测试
+es = Iniciando la prueba
+pt-BR = Iniciando o teste
+fr = Lancement du test
+de = Test wird gestartet
+ja = テストを開始しています
+it = Avvio del test
+vi = Đang bắt đầu bài thử
+ko = 테스트를 시작하는 중
+
+[boardtest.step]
+note = The heading while a test runs: the step it is at and how many there are. Title Case in English.
+en = Step %d of %d
+zh-Hans = 第 %d 步，共 %d 步
+es = Paso %d de %d
+pt-BR = Passo %d de %d
+fr = Étape %d sur %d
+de = Schritt %d von %d
+ja = ステップ %d / %d
+it = Passo %d di %d
+vi = Bước %d trên %d
+ko = %d단계 / 총 %d단계
+
+[boardtest.not_sure]
+note = The last answer of every question a test asks: the player did not see, or does not know. Title Case in English.
+en = Not Sure
+zh-Hans = 不确定
+es = No lo sé
+pt-BR = Não sei
+fr = Je ne sais pas
+de = Nicht sicher
+ja = わからない
+it = Non so
+vi = Không chắc
+ko = 잘 모르겠어요
+
+[boardtest.again]
+note = X's hint on a question: do it again (light the light again), then ask again. One word, a capital first.
+en = Again
+zh-Hans = 再来一次
+es = Otra vez
+pt-BR = De novo
+fr = Encore
+de = Nochmal
+ja = もう一度
+it = Ancora
+vi = Lại
+ko = 다시
+
+[boardtest.stop_heading]
+note = The heading of the question on B or MENU while a test runs. Title Case in English, a heading, never a question.
+en = Stop the Test
+zh-Hans = 停止测试
+es = Detener la prueba
+pt-BR = Parar o teste
+fr = Arrêter le test
+de = Test stoppen
+ja = テストを停止
+it = Interrompi il test
+vi = Dừng bài thử
+ko = 테스트 중단
+
+[boardtest.stop_ask]
+note = The question's words: stopping leaves nothing changed. A sentence.
+en = Everything goes back as it was.
+zh-Hans = 一切都会恢复原样。
+es = Todo vuelve a como estaba.
+pt-BR = Tudo volta a ser como era.
+fr = Tout redevient comme avant.
+de = Alles wird wieder wie vorher.
+ja = すべて元に戻ります。
+it = Tutto torna com'era.
+vi = Mọi thứ trở lại như cũ.
+ko = 모든 것이 원래대로 돌아가요.
+
+[boardtest.go_on]
+note = The question's left answer, and B's: the test goes on. An action in a button, Title Case in English. tight
+en = Go On
+zh-Hans = 继续
+es = Seguir
+pt-BR = Continuar
+fr = Continuer
+de = Weiter
+ja = 続ける
+it = Continua
+vi = Tiếp tục
+ko = 계속
+
+[boardtest.undo]
+note = The heading while the test undoes what it changed. Title Case in English.
+en = Putting It Back
+zh-Hans = 正在恢复原样
+es = Dejando todo como estaba
+pt-BR = Desfazendo as mudanças
+fr = Remise en état
+de = Wird zurückgesetzt
+ja = 元に戻しています
+it = Ripristino in corso
+vi = Đang khôi phục
+ko = 원래대로 되돌리는 중
+
+[boardtest.undo_note]
+note = Under that heading. A sentence.
+en = This takes a few seconds.
+zh-Hans = 这需要几秒钟。
+es = Tarda unos segundos.
+pt-BR = Isso leva alguns segundos.
+fr = Cela prend quelques secondes.
+de = Das dauert ein paar Sekunden.
+ja = 数秒かかります。
+it = Ci vuole qualche secondo.
+vi = Việc này mất vài giây.
+ko = 몇 초 걸려요.
+
+# ---- after it: the answers, kept or not ----------------------------------------
+
+[boardtest.answers]
+note = The heading over what the player answered, before keeping it. Title Case in English.
+en = Your Answers
+zh-Hans = 你的回答
+es = Tus respuestas
+pt-BR = Suas respostas
+fr = Vos réponses
+de = Deine Antworten
+ja = あなたの回答
+it = Le tue risposte
+vi = Câu trả lời của bạn
+ko = 내 답변
+
+[boardtest.not_run]
+note = The value of a question the test did not reach.
+en = Not run
+zh-Hans = 未运行
+es = Sin hacer
+pt-BR = Não feito
+fr = Non fait
+de = Nicht gelaufen
+ja = 未実行
+it = Non eseguito
+vi = Chưa chạy
+ko = 실행 안 됨
+
+[boardtest.no_answers]
+note = Your Answers for a test with no answer: it asked nothing, or it ended before the first one. A sentence.
+en = There are no answers.
+zh-Hans = 没有回答。
+es = No hay respuestas.
+pt-BR = Não há respostas.
+fr = Il n'y a aucune réponse.
+de = Es gibt keine Antworten.
+ja = 回答はありません。
+it = Non ci sono risposte.
+vi = Không có câu trả lời.
+ko = 답변이 없습니다.
+
+[boardtest.timeout]
+note = Over the note on Your Answers: the test was ended at its time limit. A sentence.
+en = The test took too long and was stopped.
+zh-Hans = 测试时间过长，已停止。
+es = La prueba tardó demasiado y se detuvo.
+pt-BR = O teste demorou demais e foi parado.
+fr = Le test a duré trop longtemps et a été arrêté.
+de = Der Test dauerte zu lange und wurde gestoppt.
+ja = 時間がかかりすぎたため、テストを停止しました。
+it = Il test durava troppo ed è stato interrotto.
+vi = Bài thử chạy quá lâu nên đã bị dừng.
+ko = 테스트가 너무 오래 걸려 중단되었어요.
+
+[boardtest.failed]
+note = Over the note on Your Answers: the test's script had a mistake, or something went wrong in the run. A sentence.
+en = The test had a problem and was stopped.
+zh-Hans = 测试出现问题，已停止。
+es = La prueba tuvo un problema y se detuvo.
+pt-BR = O teste teve um problema e foi parado.
+fr = Le test a eu un problème et a été arrêté.
+de = Der Test hatte ein Problem und wurde gestoppt.
+ja = 問題が起きたため、テストを停止しました。
+it = Il test ha avuto un problema ed è stato interrotto.
+vi = Bài thử gặp lỗi nên đã bị dừng.
+ko = 문제가 생겨 테스트가 중단되었어요.
+
+[boardtest.restart]
+note = Over Your Answers, in place of the line about Report a Bug: the test could not put back everything it changed, and a restart does. A sentence.
+en = Restart the handheld to put all back as it was.
+zh-Hans = 重启掌机即可恢复原样。
+es = Reinicia la consola para dejar todo como estaba.
+pt-BR = Reinicie o console para tudo voltar a ser como era.
+fr = Redémarrez la console pour tout remettre comme avant.
+de = Starte die Konsole neu, damit alles wieder wie vorher ist.
+ja = 本体を再起動すると、すべて元に戻ります。
+it = Riavvia la console per far tornare tutto com'era.
+vi = Hãy khởi động lại máy để mọi thứ trở lại như cũ.
+ko = 기기를 다시 시작하면 모두 원래대로 돌아가요.
+
+[boardtest.report]
+note = Under the answers: how they get to us. Report a Bug is the row of that name in MENU's Help tab (report.row). A sentence; "them" is the answers.
+en = Report a Bug sends them with your logs.
+zh-Hans = “报告问题”会将它们与日志一起发送。
+es = Informar un error las envía con tus registros.
+pt-BR = Relatar um bug as envia com seus logs.
+fr = Signaler un bug les envoie avec vos journaux.
+de = Fehler melden sendet sie mit deinen Protokollen.
+ja = 「不具合を報告」でログと一緒に送られます。
+it = Segnala un bug le invia con i tuoi log.
+vi = Báo lỗi sẽ gửi chúng cùng nhật ký của bạn.
+ko = 버그 신고를 하면 로그와 함께 보내져요.
+
+[boardtest.keep]
+note = A's hint on Your Answers, and the right answer of the question after a test that stopped early: the answers go on the card. An action, Title Case in English. tight
+en = Keep
+zh-Hans = 保留
+es = Guardar
+pt-BR = Guardar
+fr = Garder
+de = Behalten
+ja = 保存する
+it = Conserva
+vi = Giữ lại
+ko = 보관
+
+[boardtest.dont_keep]
+note = B's hint on Your Answers, and the left answer of the question about answers nobody has decided about yet: they are thrown away. An action, Title Case in English. tight
+en = Don't Keep
+zh-Hans = 不保留
+es = No guardar
+pt-BR = Não guardar
+fr = Ne pas garder
+de = Nicht behalten
+ja = 保存しない
+it = Non conservare
+vi = Không giữ
+ko = 보관 안 함
+
+[boardtest.keeping]
+note = The panel while the answers are written to the card. A sentence with no full stop.
+en = Keeping them on the card
+zh-Hans = 正在保存到存储卡
+es = Guardándolas en la tarjeta
+pt-BR = Guardando no cartão
+fr = Enregistrement sur la carte
+de = Werden auf der Karte gespeichert
+ja = カードに保存しています
+it = Salvataggio sulla scheda
+vi = Đang lưu vào thẻ
+ko = 카드에 저장하는 중
+
+[boardtest.clearing]
+note = The panel while answers that are not kept are taken off the card. A sentence with no full stop.
+en = Clearing them from the card
+zh-Hans = 正在从存储卡中清除
+es = Borrándolas de la tarjeta
+pt-BR = Apagando do cartão
+fr = Suppression de la carte
+de = Werden von der Karte gelöscht
+ja = カードから削除しています
+it = Eliminazione dalla scheda
+vi = Đang xóa khỏi thẻ
+ko = 카드에서 지우는 중
+
+[boardtest.kept]
+note = The panel once they are written. A sentence.
+en = Kept on the card.
+zh-Hans = 已保存到存储卡。
+es = Guardadas en la tarjeta.
+pt-BR = Guardadas no cartão.
+fr = Enregistrées sur la carte.
+de = Auf der Karte gespeichert.
+ja = カードに保存しました。
+it = Salvate sulla scheda.
+vi = Đã lưu vào thẻ.
+ko = 카드에 저장했어요.
+
+[boardtest.not_kept]
+note = The panel when the card did not take them (full, or cannot be written). Two short sentences.
+en = Not kept. The card did not take it.
+zh-Hans = 未保存。存储卡无法写入。
+es = No se guardaron. La tarjeta no los aceptó.
+pt-BR = Não foi guardado. O cartão não aceitou.
+fr = Non enregistré. La carte ne l'a pas accepté.
+de = Nicht gespeichert. Die Karte hat es nicht angenommen.
+ja = 保存できませんでした。カードに書き込めません。
+it = Non salvate. La scheda non le ha accettate.
+vi = Chưa lưu được. Không ghi được vào thẻ.
+ko = 저장하지 못했어요. 카드에 쓸 수 없었어요.
+
+[boardtest.early_heading]
+note = The heading of the question after a test that was cut short (the handheld restarted, or the test's program ended). Title Case in English, a heading, never a question.
+en = The Test Stopped Early
+zh-Hans = 测试提前停止了
+es = La prueba se detuvo antes
+pt-BR = O teste parou antes do fim
+fr = Le test s'est arrêté trop tôt
+de = Der Test endete zu früh
+ja = テストが途中で止まりました
+it = Il test si è interrotto prima
+vi = Bài thử dừng sớm
+ko = 테스트가 일찍 멈췄어요
+
+[boardtest.early_ask]
+note = The question's words: the step it was at (%d), that nothing is left changed, and whether the answers so far are kept. Three short sentences.
+en = The test stopped at step %d. All is back as it was. Keep the answers?
+zh-Hans = 测试停在第 %d 步。一切已恢复原样。要保留回答吗？
+es = La prueba se detuvo en el paso %d. Todo está como antes. ¿Guardar las respuestas?
+pt-BR = O teste parou no passo %d. Tudo voltou a ser como era. Guardar as respostas?
+fr = Le test s'est arrêté à l'étape %d. Tout est redevenu comme avant. Garder les réponses ?
+de = Der Test endete bei Schritt %d. Alles ist wieder wie vorher. Antworten behalten?
+ja = テストはステップ %d で止まりました。すべて元に戻っています。回答を保存しますか？
+it = Il test si è interrotto al passo %d. Tutto è tornato com'era. Conservare le risposte?
+vi = Bài thử dừng ở bước %d. Mọi thứ đã trở lại như cũ. Giữ lại câu trả lời?
+ko = 테스트가 %d단계에서 멈췄어요. 모두 원래대로 돌아왔어요. 답변을 보관할까요?
+
+[boardtest.early_first]
+note = The same words for a test that stopped before its first step.
+en = The test stopped before its first step. All is back as it was. Keep the answers?
+zh-Hans = 测试在第一步之前就停止了。一切已恢复原样。要保留回答吗？
+es = La prueba se detuvo antes del primer paso. Todo está como antes. ¿Guardar las respuestas?
+pt-BR = O teste parou antes do primeiro passo. Tudo voltou a ser como era. Guardar as respostas?
+fr = Le test s'est arrêté avant la première étape. Tout est redevenu comme avant. Garder les réponses ?
+de = Der Test endete vor dem ersten Schritt. Alles ist wieder wie vorher. Antworten behalten?
+ja = テストは最初のステップの前に止まりました。すべて元に戻っています。回答を保存しますか？
+it = Il test si è interrotto prima del primo passo. Tutto è tornato com'era. Conservare le risposte?
+vi = Bài thử dừng trước bước đầu tiên. Mọi thứ đã trở lại như cũ. Giữ lại câu trả lời?
+ko = 첫 단계 전에 테스트가 멈췄어요. 모두 원래대로 돌아왔어요. 답변을 보관할까요?
+
+[boardtest.early_ask_restart]
+note = The same question where the test could not put back everything it changed, and a restart does: the step it was at (%d), what to do, and whether the answers so far are kept. Three short sentences.
+en = The test stopped at step %d. Restart the handheld to put all back as it was. Keep the answers?
+zh-Hans = 测试停在第 %d 步。重启掌机即可恢复原样。要保留回答吗？
+es = La prueba se detuvo en el paso %d. Reinicia la consola para dejar todo como estaba. ¿Guardar las respuestas?
+pt-BR = O teste parou no passo %d. Reinicie o console para tudo voltar a ser como era. Guardar as respostas?
+fr = Le test s'est arrêté à l'étape %d. Redémarrez la console pour tout remettre comme avant. Garder les réponses ?
+de = Der Test endete bei Schritt %d. Starte die Konsole neu, damit alles wieder wie vorher ist. Antworten behalten?
+ja = テストはステップ %d で止まりました。本体を再起動すると、すべて元に戻ります。回答を保存しますか？
+it = Il test si è interrotto al passo %d. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
+vi = Bài thử dừng ở bước %d. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
+ko = 테스트가 %d단계에서 멈췄어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
+
+[boardtest.early_first_restart]
+note = The same words for a test that stopped before its first step.
+en = The test stopped before its first step. Restart the handheld to put all back as it was. Keep the answers?
+zh-Hans = 测试在第一步之前就停止了。重启掌机即可恢复原样。要保留回答吗？
+es = La prueba se detuvo antes del primer paso. Reinicia la consola para dejar todo como estaba. ¿Guardar las respuestas?
+pt-BR = O teste parou antes do primeiro passo. Reinicie o console para tudo voltar a ser como era. Guardar as respostas?
+fr = Le test s'est arrêté avant la première étape. Redémarrez la console pour tout remettre comme avant. Garder les réponses ?
+de = Der Test endete vor dem ersten Schritt. Starte die Konsole neu, damit alles wieder wie vorher ist. Antworten behalten?
+ja = テストは最初のステップの前に止まりました。本体を再起動すると、すべて元に戻ります。回答を保存しますか？
+it = Il test si è interrotto prima del primo passo. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
+vi = Bài thử dừng trước bước đầu tiên. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
+ko = 첫 단계 전에 테스트가 멈췄어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
+
+[boardtest.done_ask]
+note = The question at the next start when the test was done and the handheld went off before its answers were kept or not. Its heading is Your Answers. Two short sentences.
+en = The test is done. Keep the answers?
+zh-Hans = 测试已完成。要保留回答吗？
+es = La prueba terminó. ¿Guardar las respuestas?
+pt-BR = O teste terminou. Guardar as respostas?
+fr = Le test est terminé. Garder les réponses ?
+de = Der Test ist fertig. Antworten behalten?
+ja = テストは終わりました。回答を保存しますか？
+it = Il test è finito. Conservare le risposte?
+vi = Bài thử đã xong. Giữ lại câu trả lời?
+ko = 테스트가 끝났어요. 답변을 보관할까요?
+
+[boardtest.done_ask_restart]
+note = The same question where the test could not put back everything it changed, and a restart does: that the test is done, what to do, and whether the answers are kept. Three short sentences.
+en = The test is done. Restart the handheld to put all back as it was. Keep the answers?
+zh-Hans = 测试已完成。重启掌机即可恢复原样。要保留回答吗？
+es = La prueba terminó. Reinicia la consola para dejar todo como estaba. ¿Guardar las respuestas?
+pt-BR = O teste terminou. Reinicie o console para tudo voltar a ser como era. Guardar as respostas?
+fr = Le test est terminé. Redémarrez la console pour tout remettre comme avant. Garder les réponses ?
+de = Der Test ist fertig. Starte die Konsole neu, damit alles wieder wie vorher ist. Antworten behalten?
+ja = テストは終わりました。本体を再起動すると、すべて元に戻ります。回答を保存しますか？
+it = Il test è finito. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
+vi = Bài thử đã xong. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
+ko = 테스트가 끝났어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
+
+# ---- why a test cannot start now: each one short sentence --------------------
+
+[boardtest.battery]
+note = Why a test cannot start: the battery is under 20% and no charger is on. A sentence.
+en = Plug in a charger to start a test.
+zh-Hans = 请连接充电器后再开始测试。
+es = Conecta un cargador para iniciar una prueba.
+pt-BR = Conecte um carregador para iniciar um teste.
+fr = Branchez un chargeur pour lancer un test.
+de = Schließe ein Ladegerät an, um einen Test zu starten.
+ja = テストを始めるには充電器を接続してください。
+it = Collega un caricabatterie per avviare un test.
+vi = Hãy cắm sạc để bắt đầu bài thử.
+ko = 테스트를 시작하려면 충전기를 연결하세요.
+
+[boardtest.game]
+note = Why a test cannot start: a game is open (left with MENU, still running behind the menu). A sentence.
+en = Quit the game to start a test.
+zh-Hans = 请退出游戏后再开始测试。
+es = Sal del juego para iniciar una prueba.
+pt-BR = Saia do jogo para iniciar um teste.
+fr = Quittez le jeu pour lancer un test.
+de = Beende das Spiel, um einen Test zu starten.
+ja = テストを始めるにはゲームを終了してください。
+it = Esci dal gioco per avviare un test.
+vi = Hãy thoát trò chơi để bắt đầu bài thử.
+ko = 테스트를 시작하려면 게임을 종료하세요.
+
+[boardtest.update]
+note = Why a test cannot start: a ZyperOS update is downloading. A sentence.
+en = Start the test after the update downloads.
+zh-Hans = 请在更新下载完成后开始测试。
+es = Inicia la prueba cuando termine de descargarse la actualización.
+pt-BR = Inicie o teste depois que a atualização for baixada.
+fr = Lancez le test une fois la mise à jour téléchargée.
+de = Starte den Test, sobald das Update heruntergeladen ist.
+ja = アップデートのダウンロード完了後にテストを始めてください。
+it = Avvia il test quando l'aggiornamento è scaricato.
+vi = Hãy bắt đầu bài thử sau khi tải xong bản cập nhật.
+ko = 업데이트를 다 받은 뒤에 테스트를 시작하세요.
+
+[boardtest.busy]
+note = Why a test cannot start: the last one is still putting everything back. A sentence.
+en = The last test is still ending. Try again soon.
+zh-Hans = 上一个测试仍在结束。请稍后再试。
+es = La última prueba aún está terminando. Intenta de nuevo pronto.
+pt-BR = O último teste ainda está terminando. Tente de novo em breve.
+fr = Le dernier test se termine encore. Réessayez bientôt.
+de = Der letzte Test endet noch. Versuche es gleich noch einmal.
+ja = 前のテストがまだ終了中です。少し待ってからもう一度お試しください。
+it = L'ultimo test sta ancora finendo. Riprova tra poco.
+vi = Bài thử trước vẫn đang kết thúc. Hãy thử lại sau giây lát.
+ko = 이전 테스트가 아직 끝나는 중이에요. 잠시 후 다시 시도하세요.
+
+[boardtest.no_start]
+note = After Start Test: the test was refused, or its program did not start. Nothing ran. A sentence.
+en = The test did not start.
+zh-Hans = 测试未能启动。
+es = La prueba no se inició.
+pt-BR = O teste não iniciou.
+fr = Le test n'a pas démarré.
+de = Der Test ist nicht gestartet.
+ja = テストを開始できませんでした。
+it = Il test non è partito.
+vi = Bài thử không khởi động được.
+ko = 테스트가 시작되지 않았어요.
+
+[boardtest.changed]
+note = On a test's page, after Start Test or Read the Script: the file on the card is not the one this page was made from any more, so nothing ran. The page closes and the list is made anew. Two short sentences; "it" is the test.
+en = The test has changed on the card. Open it again.
+zh-Hans = 存储卡上的测试已更改。请重新打开。
+es = La prueba cambió en la tarjeta. Ábrela de nuevo.
+pt-BR = O teste mudou no cartão. Abra-o de novo.
+fr = Le test a changé sur la carte. Ouvrez-le à nouveau.
+de = Der Test auf der Karte hat sich geändert. Öffne ihn noch einmal.
+ja = カードのテストが変更されています。もう一度開いてください。
+it = Il test sulla scheda è cambiato. Aprilo di nuovo.
+vi = Bài thử trên thẻ đã thay đổi. Hãy mở lại.
+ko = 카드의 테스트가 바뀌었어요. 다시 여세요.

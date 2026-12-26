@@ -33,8 +33,10 @@
  * first day puts the thing you actually come back to five rows down. */
 /* Random Game under Play Time: the other row about playing rather than about
  * the device - one game from every system, picked for you (src/randgame.h). */
-/* Controls and About are the two rows you only read, so they sit together at
- * the end, after everything that changes something. */
+/* Help is the last tab: what you come to when you need help or something is
+ * wrong (Controls, Show Tutorial, Report a Bug, Suggest an Idea). About
+ * ZyperOS and Developer Tools are about the handheld, so they close System
+ * (2026-12-22). */
 /* Date & Time is setup too, so it ends that group: on the Pixel 2, which has
  * no network to take the time from, it is the first thing to set. */
 /* Search Games above them all: a game from any system by a few letters of its
@@ -51,7 +53,7 @@
 /* Menu Music directly under UI Sounds: the other sound the launcher makes on
  * its own, from the card's Menu Music folder and ZyperOS's tracks
  * (src/bgm.h). */
-/* System Update just above About (the update lab, 2026-11-05): its value is
+/* System Update, over Update Channel (the update lab, 2026-11-05): its value is
  * the installed version, or the news when there is some. Only on a device
  * whose card has the update program (docs/updates.md). */
 /* PM_CHANNEL is Update Channel, under System Update and only with it:
@@ -78,9 +80,8 @@
  * lights show (src/sidelights.h), the other row about the battery, a page of
  * switches since the side lights lab (2026-11-06). Only where the device has
  * such lights (no_lights: plat_side_light_parts is none). */
-/* Show Tutorial between Controls and About: the same buttons as Controls,
- * taught a step at a time rather than listed (DESIGN.md 11.10), and like the
- * two either side of it, a row nobody needs every day. */
+/* Show Tutorial under Controls: the same buttons, taught a step at a time
+ * rather than listed (DESIGN.md 11.10). */
 /* PM_SCRAPER is Downloads (src/dl_screen.h): every download of game data -
  * covers, videos, names, achievements - in one row and its page, in place of
  * the Scraper and Achievements rows (my pick in the downloads lab, 2026-11-19:
@@ -98,11 +99,11 @@
 /* Developer Mode above System Update, on a development image only: the USB link and
  * its SSH always on with the cable in, rather than the question a computer
  * gets (src/usblink.h). My pick in the USB lab, 2026-11-05. */
-/* PM_DEVTOOLS is Developer Tools, About's last row, under Show Tutorial:
+/* PM_DEVTOOLS is Developer Tools, on System under About ZyperOS:
  * the pages for debugging ZyperOS on the handheld (src/devtools.h, DESIGN.md
  * 11.80), there only while Developer Mode is on (`no_devtools`), so a player
- * who never unlocks it sees no new row. About's last row, beside the
- * handheld's facts (2026-12-11); its name in the language on
+ * who never unlocks it sees no new row. Beside the handheld's facts
+ * (2026-12-11, on System since 2026-12-22); its name in the language on
  * (sysmenu.devtools), its pages in English. */
 /* PM_LANGUAGE is Language, under Date & Time and Clock: the regional
  * settings together, as a phone keeps Language and Region (My pick in
@@ -136,7 +137,7 @@
  * is the job; A opens the list, a note under each. Only where the handheld
  * has the switch (no_fnswitch). 2026-12-12, asked for on the Discord. */
 /* MENU IS IN TABS (DESIGN.md 11.3, my picks 2026-11-12): Games, Display,
- * Sound, Connections, System and About, L1 and R1 going round them. The rows
+ * Sound, Connections, System and Help, L1 and R1 going round them. The rows
  * are in the enum by tab, and in a tab in the enum's order; which tab a row
  * is in is sys_menu_tab_of's to say. A row added to MENU goes into this enum
  * where its tab's rows are, and into sys_menu_tab_of's switch, which the
@@ -190,13 +191,12 @@ typedef enum {
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
-	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
-	/* Developer Mode, System's last row (Tarik, 2026-12-19: in System, no
-	 * value on a release image, where it only opens its page) */
-	PM_DEVELOPER,
-	/* About */
-	PM_TEST, PM_ABOUT, PM_REPORT, PM_IDEA, PM_CONTROLS, PM_TOUR,
-	PM_DEVTOOLS,
+	/* Developer Mode is System's last row (2026-12-19: no value on a release
+	 * image, where it only opens its page), Developer Tools over it, there
+	 * only while it is on */
+	PM_STORAGE, PM_UPDATE, PM_CHANNEL, PM_ABOUT, PM_DEVTOOLS, PM_DEVELOPER,
+	/* Help */
+	PM_CONTROLS, PM_TOUR, PM_REPORT, PM_IDEA, PM_BOARDTEST,
 	PM_ROWS
 } pm_row;
 
@@ -204,7 +204,7 @@ typedef enum {
  * after a start, and on the tab and row it was closed on after that, until
  * the handheld powers off; on Connections' USB Device while a plug waits. */
 typedef enum { PT_GAMES, PT_DISPLAY, PT_SOUND, PT_CONNECTIONS, PT_SYSTEM,
-               PT_ABOUT, PT_TABS } pm_tab;
+               PT_HELP, PT_TABS } pm_tab;
 
 
 /* Random Game is under Games: one of the games that row counts, picked and
@@ -355,7 +355,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
- * Report a Bug in About (1.1.2) made 49, and 52 is room again; Test This
+ * Report a Bug (1.1.2) made 49, and 52 is room again; Test This
  * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
  * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
@@ -389,10 +389,6 @@ _Static_assert(PM_ROWS <= 255, "a pm_row does not fit menu_bufs's id");
 #define XFER_NAME_WIFI  T(S_SYSMENU_XFER_WIFI)
 #define XFER_NAME_CABLE T(S_SYSMENU_XFER_CABLE)
 
-/* A value in **accent-ink** (src/panel.h's VCOL_EARNED, which this file
- * does not see) */
-#define SM_VCOL_INK 1u
-
 /* Where the built rows' text lives. A row holds pointers, not copies, so the
  * strings a build formats have to outlive the build; the caller owns this and
  * keeps it alive as long as it keeps the rows. */
@@ -412,9 +408,6 @@ typedef struct {
 	 * places there, and n_ids 0. */
 	unsigned char id[MENU_MAX_ROWS];
 	int n_ids;
-	/* And each row's value color by place (menu_style's vcolors): SM_VCOL_INK
-	 * for Test This Build's name, 0 the rest */
-	unsigned vcol[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so
 	 * the runner opens an option row's list on A */
@@ -480,12 +473,11 @@ typedef struct {
 	 * a check that says nothing gets every row: a handheld with Developer
 	 * Mode on. */
 	bool        no_devtools;
-	/* Not a test build (src/testbuild_screen.h): no Test This Build row
-	 * (PM_TEST), About's first on one, its value the build's name
-	 * (`test_build`, "rc.3") in **accent-ink**. False means present, as
-	 * for the radios. */
-	bool        no_test_build;
-	const char *test_build;
+	/* An image that can check no signed test, and that is no test build:
+	 * nothing for Help's last row, Tests and Fixes, to open
+	 * (boardtest_here, src/boardtest_screen.h). False means present, as for
+	 * the radios. */
+	bool        no_board_tests;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
 	bool        hotspot;

@@ -341,7 +341,7 @@ panel first (above, "Switching panels") before reporting anything.
 ### 3. The buttons
 
 Unlock Developer Mode (hold L2 and R2 together for five seconds on
-About's first page), open Developer Tools (About's last row) > Buttons and
+About ZyperOS's first page), open Developer Tools (in System) > Buttons and
 Input, press A to start its test, and press every key once, in this order:
 UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, L2, R1, R2, SELECT, START, MENU, then
 VOL- and VOL+, then POWER. The page lights each key on the drawing and shows

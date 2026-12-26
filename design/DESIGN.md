@@ -444,7 +444,7 @@ the pause's word, the print) stays Lexend.
 - Positions and sizes are multiples of 8 units where a value is new; the
   values below that are not (the rail's 23) are kept for the reason in the
   code beside them.
-- The menu panel is laid out from two tokens on the grid, **menu-row** 72 and
+- The menu panel (but a close one, 11.3) is laid out from two tokens on the grid, **menu-row** 72 and
   **menu-pad** 56 (45 and 35 whole pixels on the Pixel 2; 1.5 menu lines and
   0.75 of that until 1.0.6), and the rest follows them (label-to-value gap a
   row, heading `line(label) + pad`). The keyboard's padding is the same
@@ -577,6 +577,7 @@ its own says why beside it.
 | **page-tile-h** | 280 | its height |
 | **page-tile-pad** | 32 | its words from its sides |
 | **menu-row** | 72 | a menu's row: on the grid, 45 whole pixels on the Pixel 2 (1.5 menu lines, 73, until 1.0.6) |
+| **menu-row-close** | 64 | ...in a panel that gives its air before it hides a row (11.3), as a question with many answers |
 | **menu-pad** | 56 | a menu panel's padding: 35 whole pixels on the Pixel 2 (3/4 of a row, 54, until 1.0.6) |
 | **tab-move-name** | 96 | a tab's turn (L1, R1): the tab names move this far the press's way |
 | **tab-move-in** | 64 | ...and the new tab's rows come in from this far, the Controls tab's handheld with them |
@@ -1434,6 +1435,17 @@ footer. The footer is the first rule of the rows' tail that holds only rules
 and notes, so a rule between two groups of rows above it stays the list's
 (the Hotkeys list's, 11.61); and the more mark under the window has its own
 room over the footer's rule, never on it. Elsewhere a long list's footer goes round with its rows.
+
+A **close** panel (`menu_style.close`, *2026-12-22*) gives its air before it
+hides a row, for a page whose rows must be in sight together, as a question's
+answers. Where its rows do not all fit it takes the first of these that is
+enough: the footer closes up, its key line **hints-row** (44) high with no
+rule over it, a sentence its own line under a rule 8 from the rows; then its rows are **menu-row-close** (64)
+high, 20 under the heading's rule, with **foot-gap** (24) at its foot. So
+seven rows and the key line fill the panel at its tallest. A longer list
+scrolls at that size, its footer pinned under its rule. Its text is the same
+size at each. Only Tests and Fixes (11.88) sets it.
+
 Opens and closes as 8.2 says.
 
 **Option rows, one rule (1.0.6).** A row whose value is one of several
@@ -1722,7 +1734,7 @@ any of them (check-i18n-shots' `ask-*`).
 
 
 **MENU's tabs.** MENU is in six tabs, **Games**, **Display**, **Sound**,
-**Connections**, **System** and **About**, and **L1** and **R1** go round
+**Connections**, **System** and **Help**, and **L1** and **R1** go round
 them (src/sys_menu.h, `sys_menu_tab_of`). The heading band is the tab row:
 the tab that is on in **label** **text**, centered where the heading was,
 and the home's underline, an **accent-ink** bar 6 high, on the heading's rule
@@ -1763,8 +1775,13 @@ where it was.)*
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
-| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), Developer Mode (once unlocked, 11.18) |
-| **About** | About ZyperOS, Report a Bug (11.84), Controls, Show Tutorial |
+| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Tools (while Developer Mode is on, 11.80), Developer Mode (once unlocked, 11.18) |
+| **Help** | Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86), Tests and Fixes (11.88) |
+
+*(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
+how the buttons work, telling us things and developer pages. It is **Help**
+now, "I need help, or something is wrong"; About ZyperOS, Developer Tools and
+Developer Mode are System's last rows.)*
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
 or a paired headset (Bluetooth) asks first, a question with two answers
@@ -2454,7 +2471,7 @@ driver 64.
 ### 11.10 Tutorial
 It runs once, the first time the launcher starts on a handheld whose device
 database has `tour.done` at 0 (seeded so), before the shelf is first drawn,
-and again from **MENU > Show Tutorial** (between Controls and About), which
+and again from **MENU > Help > Show Tutorial** (under Controls, *2026-12-22*), which
 closes the menu so it ends on the shelf. A handheld that ran a ZyperOS from
 before the tutorial shows it once after the upgrade too *(My call,
 2026-11-04)*; `tour_wanted` is the one rule. Finishing or skipping it sets
@@ -3767,7 +3784,8 @@ note at the top. The Now line is this document's: the screen today says what
 the transfer is doing, and the lab's whole screen had room for it.)*
 
 ### 11.17 System Update
-MENU > System Update, just above About ZyperOS, on a card that has the
+MENU > System Update, on System over Update Channel and About ZyperOS
+(*2026-12-22*), on a card that has the
 update program (docs/updates.md). Its value is the installed version, or the
 news: "0.2.0 available", "downloading", "restart to update". The label and the
 news share the row (12, Copy), so MENU names it by the glossary's short form
@@ -4078,7 +4096,7 @@ time.)*
 MENU > System > **Developer Mode**, System's last row: a development image's
 is a switch, on or off: on, the link is always up and nothing is asked. A
 release image's is there once Developer Mode is unlocked, with no value, and
-opens its page; About's hold (L2 and R2, five seconds) turns it on and turns
+opens its page; About ZyperOS's hold (L2 and R2, five seconds) turns it on and turns
 it off again, "Developer Mode is off". *(Tarik, 2026-12-19: in System, no
 value, no switch on its page.)*
 
@@ -4106,7 +4124,7 @@ SSH takes, the Developer folder's and ssh-copy-id's alike ("1 key on the
 card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
 "SSH locked"); then "A Change  B Close". The cursor rests on SSH over Wi-Fi.
-The page has no Developer Mode switch: About's hold turns it off. SSH over Wi-Fi
+The page has no Developer Mode switch: About ZyperOS's hold turns it off. SSH over Wi-Fi
 turned on says once, as a message with "B Close", that over Wi-Fi only a key
 signs in, never the password, and how the first key gets on. Turning
 Developer Mode off turns it off too.
@@ -4754,7 +4772,8 @@ Lit for **hold-charge-lit** from the last button, then dark, the side lights
 showing the charge; any button lights it again. POWER held for
 **hold-power**, one second, the same as Power Button's Hold (11.47; since
 1.0.6), starts ZyperOS: a start the charger made goes on, and a
-power-off on a charger starts afresh, back into a game as any start goes. The
+power-off on a charger starts afresh, back into a game as any start goes, or
+restarts the handheld when a test did not put all back (11.88). The
 cable out: "Unplugged" for **hold-short**, the screen dims to the ground and
 the handheld turns off; the cable back while it dims, or in the 5 s after
 it, brings the screen back, and back later in the power-off, the handheld
@@ -11371,10 +11390,10 @@ ways); `check-gamenames-shots` the List view's rows under each, as the Pixel
 *(2026-11-23, with the slow start of 11.20: something that helps debug it
 if players ever see it; my picks in the boot notice lab, 2026-11-24:
 Zyper's bubble on the home, the report and the Discord, the code "K1W ·
-0.6 s", also a freeze while playing, a row in About. 2026-12-22, my picks in
+0.6 s", also a freeze while playing, a row in About ZyperOS. 2026-12-22, my picks in
 the restart report lab, now that the Board takes reports: the bubble has one
 key, X, which opens Report a Bug, in place of the Discord's sentence; he
-waits for a press; A on About's first page opens it too; a crash of ZyperOS
+waits for a press; A on About ZyperOS's first page opens it too; a crash of ZyperOS
 itself is said the same way; no logs sent without a press.)*
 
 A start that stops in the kernel (a GKD Pixel 2 that stays black after a
@@ -12941,11 +12960,11 @@ language.
 ### 11.80 Developer Tools
 
 *(My design, 2026-12-11.)* Pages for debugging and growing
-ZyperOS on the handheld itself, behind **MENU > About**'s last row,
+ZyperOS on the handheld itself, in **MENU > System** under About ZyperOS (*2026-12-22*; the last row of About until then),
 **Developer Tools**, which is there only while Developer Mode is on (the
 Developer Mode row says On; `src/sys_menu.h`, PM_DEVTOOLS). A player who
 never unlocks Developer Mode sees no new row. The row's name is in the
-language on, as About's other rows (`sysmenu.devtools`; *2026-12-12, in
+language on, as MENU's other rows (`sysmenu.devtools`; *2026-12-12, in
 English in every language before*); the pages' words are English only, as
 the test kits' pages were: a tool for people who use SSH, kept out of
 `res/strings` so translators never get it, its raw names (BTN_SOUTH, gpio3
@@ -13054,7 +13073,7 @@ level beside it, the tree's direction, active level,
 pull and owner, the kernel's label for it now, and **Writes: Read Only**.
 Nothing on the page writes a line.
 
-**Hardware Check** (Output): the test kits' page (Y on About on the Brick
+**Hardware Check** (Output): the test kits' page (Y on About ZyperOS on the Brick
 and the Smart Pro kits until now) for every handheld. Its rows: **Rumble**,
 Left/Right choosing Low, Medium or Full (Rumble's own levels) and A buzzing
 the motor once at it for 300 ms through Rumble's buzz (`plat_rumble_buzz`);
@@ -13224,8 +13243,8 @@ writes but the snapshot, the log pack and the lights' walk),
 `check-devtools-shots`
 (the list and each page in its states on every handheld in both themes,
 nothing cut, the readout beside the rows on a wide screen alone, and
-About's row there only with Developer Mode on), `check-menus` (the row last
-in About, only with Developer Mode on), `check-kitwalk` (the lights' walk).
+System's row there only with Developer Mode on), `check-menus` (the row last
+on System, only with Developer Mode on), `check-kitwalk` (the lights' walk).
 
 ### 11.81 Swap in memory
 
@@ -13760,12 +13779,13 @@ pictures, with a save alone, and with a maker not known).
 
 ### 11.84 Report a Bug
 
-MENU > About's second row, right after About ZyperOS: a screen with one
+MENU > Help > Report a Bug, under Show Tutorial (*2026-12-22*; About's second
+row until then): a screen with one
 job, a QR code a phone scans to open the Board's bug form at
 zyperos.com/board filled in with what About already shows. Sized for the
 smallest screen ZyperOS runs on, the GKD Pixel 2's 2.4 inches (49 x 37 mm,
 640 x 480). *(My picks in the Report a Bug lab, 2026-12-18: its own
-screen, not a page of About; the logs always, with Wi-Fi on; the board by
+screen, not a page of About ZyperOS; the logs always, with Wi-Fi on; the board by
 the id ZyperOS Installer writes. The first design was crowded: on the
 Pixel 2 only the code, its name and one line.)*
 
@@ -13890,8 +13910,8 @@ shots: `--report off|sending|sent|failed|limit|what`, the board from
 ### 11.85 Test This Build
 
 On a test build only, a release candidate (`-rc.N`) or a test card's build
-whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > About's
-first row, its value the build's name (`rc.3`) in **accent-ink**
+whose last word is test (`-...-test.N`, tools/test-card.sh), the first row
+of MENU > Help > Tests and Fixes (11.88, *2026-12-22*), its value the build's name (`rc.3`) in **accent-ink**
 (`report_test_build`, src/reportlink.h; no row on a release, a kit or an
 integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
 tests on the handheld, one screen, three steps; the logs after the tests,
@@ -13940,7 +13960,7 @@ Last Step again until the next version.
 **The first start** of a test build, once a version (`testbuild.asked`):
 on the shelf, after the tutorial or a game the start went back into, a
 question with two answers, **This Is a Test Build**, "Thank you for testing
-1.1.2-rc.3! Your tests are in MENU › About › Test This Build.", Later or
+1.1.2-rc.3! Your tests are in MENU › Help › Tests and Fixes.", Later or
 **Start Testing** (the cursor on it), which opens the screen. Kept as asked
 whatever the answer, but POWER. Never in a shot, nor in a check's headless
 run; a host's desk build tries a test build with `--test-build VERSION` or
@@ -13950,9 +13970,9 @@ run; a host's desk build tries a test build with `--test-build VERSION` or
 Board has the logs, **deny** on A where there is nothing to press.
 
 **Checks.** `check-reportlink`: the tests' link and which versions are test
-builds. `check-menus`: the row first in About on a test build, its value in
-accent-ink, none on a release. `check-confirm`: the three questions. The
-i18n shots `menu-about-test`, `testbuild-start`, `testbuild-sending`,
+builds. `check-menus`: it is no row of MENU. `check-confirm`: the three
+questions. The i18n shots `boardtest-list-build` (the row first, its value in
+accent-ink), `boardtest-empty-build`, `testbuild-start`, `testbuild-sending`,
 `testbuild-failed`, `testbuild-limit`, `testbuild-last`,
 `testbuild-last-off`, `ask-test-start`, `ask-test-done` and
 `ask-test-done-off`. Host shots: `--testbuild
@@ -13960,7 +13980,7 @@ start|sending|failed|limit|last|last-off`.
 
 ### 11.86 Suggest an Idea
 
-MENU > About's row right after Report a Bug, on every build: Report a Bug's
+MENU > Help's row right after Report a Bug (*2026-12-22*), on every build: Report a Bug's
 screen (11.84) with **Suggest an Idea** for its name and "Scan it: the Board
 opens on an idea." for its line, the code the Board's form on an idea,
 `zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&k=i` (the board as
@@ -14402,3 +14422,91 @@ model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
 (a playlist's file), `check-mp4plays` (the record of what was played),
 `check-lyrics` (a song's words, timed and plain), and
 `check-music-pages`, the pages walked on the real launcher.
+
+### 11.93 Tests and Fixes
+
+MENU > Help's last row (*2026-12-22*), on every image with a key to check a
+test with (`/etc/zyperos/update-keys/`): one page for what a tester is asked
+to run. On a test build its first row is Test This Build (11.85). Under it
+the signed tests in the card's `Tests` folder, a row each: its name, and the
+number of its Board item (`#220`). *(My picks in the board tests lab, but for
+its place in MENU, which is Help's now.)*
+
+**The page.** A test that does not run here is a quiet row the cursor passes,
+its value the reason: Other handheld, Update ZyperOS, Older ZyperOS, Ended or
+Damaged. Under the rows "Nothing runs until you start it.", and with no test
+"Copy a test into the card's Tests folder.". The tests are read and their
+signatures checked beside the launcher; until they are, the note is "Reading
+the card's tests.".
+
+**A test's page** has the test's name for its heading, what it does over the
+rows in **text-soft**, and three rows: **Start Test** (the most minutes it can
+take), **Read the Script** (its lines) and **What It Sends**. *The Script* is
+the whole script in the **meta** role, a line at a time with Up and Down, the
+more marks above and below it, and a byte that is no letter drawn as `?`, so
+nothing in it is hidden. *What It Sends* is read-only, with **B** Back: the
+handheld, the version, your answers, this test's log. Start Test
+says why where it cannot: the battery under 20% with no charger, a game open,
+an update downloading, the last test still ending. Where the file on the card
+is not the one listed any more, signed or not, Start Test and Read the Script
+say "The test has changed on the card. Open it again.", the page closes and
+the tests are read anew.
+
+**A running test** is one panel:
+
+| Moment | Panel |
+|---|---|
+| A step | "Step 3 of 5", its words centered in **text**, the progress bar (**accent-ink** on **track**) at the step; **B** Stop |
+| A question | its words as the heading, its answers centered, Not Sure always last; **A** Choose, **X** Again (the step runs again), **B** Stop. Every answer is in sight: the panel is a close one (11.3), and seven fit. Words too long for a heading stand over the answers, under the step's heading, in **meta** past two lines or where the answers need the room; only then can they scroll |
+| Stop | a question with two answers (11.3), **Stop the Test**: "Everything goes back as it was.", **Go On** (the cursor on it) or Stop. The test goes on behind it |
+| The undo | **Putting It Back**, "This takes a few seconds.", no keys |
+
+MENU is B here: it asks to stop, and never leaves a running test. POWER, and
+the battery at its end, stop the test with no question; Putting It Back
+stands until all is back, and then the handheld goes off. A test that cannot
+end holds the power-off no longer than its own bounds and 2 seconds
+(`BTEST_END_S`, 35 seconds in all), and the log says so.
+
+**Nothing else starts while a test runs**: no screensaver, no Auto Off, no
+question about a cable or an update, no MP4, no game asked for from a
+computer; Downloads and Sync wait. The lights are the test's: the launcher
+says nothing to them until it ends, and then what they last missed.
+
+**Your Answers** has a row for each question the script asks, `Not run` for
+one it did not reach, and over them in **meta** "Report a Bug sends them with
+your logs.", or that the test took too long or had a problem, or, where it
+could not put back all it changed, "Restart the handheld to put all back as it
+was.". More than fit
+have the cursor, and the keys stay under them. **A** Keep writes them to
+`board-tests.log` beside the logs, then says "Kept on the card."; "Not kept.
+The card did not take it." has **A** Try Again. **B** Don't Keep drops them ("Clearing them from the card").
+
+**Answers nobody decided about** stay on the card until they are kept or not:
+a test a restart or POWER cut short, one whose program was killed, and one that
+was done as the handheld went off. They are asked about once, as soon as it can be:
+at the next start, on the shelf, after Test This Build's own first question; at
+Start Test, before another test runs; at once where the program was killed;
+and after a launcher that crashed, once the test it left behind has put
+everything back.
+
+- **The Test Stopped Early**: "The test stopped at step 4. All is back as it
+  was. Keep the answers?". Where the test could not put everything back (its
+  program killed, or its undo failed) and the handheld has not restarted since,
+  the middle sentence is "Restart the handheld to put all back as it was.".
+- **Your Answers**, for one that was done: "The test is done. Keep the
+  answers?".
+
+**Don't Keep** is at the left and B's, and gives them up; **Keep** has the
+cursor. MENU and POWER decide nothing, so the next start asks again.
+
+**Motion and sound.** The panels swap as MENU's pages do. **accept** on an
+answer, **deny** on a key with nothing to do or an answer already given,
+**reward** once the answers are kept.
+
+**Checks.** `check-board-test`: the helper, what the launcher reads of it and
+says to it, and the questions a script names. `check-menus`: the row.
+`check-board-test-walk`: all of it in the real launcher.
+`check-confirm`: the three questions. `check-sidelights`: the lights held.
+`check-taskhold`: Auto Off held. The i18n shots `boardtest-*`,
+`ask-boardtest-stop`, `ask-boardtest-early` and `ask-boardtest-done`. Host shots: `--boardtest
+STATE` (src/main.c lists them).

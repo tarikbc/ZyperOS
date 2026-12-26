@@ -8,7 +8,7 @@ CHECKS += check-phoneclient
 #| get the phone's name is not used
 
 check-phoneclient:
-	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
 		-DPHONECLIENT_RUN='"run"' -DPHONECLIENT_PROC='"proc"' -DPHONECLIENT_NET='"net"' \
 		-DPHONECLIENT_RESOLV='"resolv.conf"' -DPHONECLIENT_DHCP='"./udhcpc"' \
 		-o build-native/phoneclient-check tools/phoneclient-check.c src/phoneclient.c src/phonelink.c src/rmtree.c && \

@@ -11,8 +11,8 @@
  * library read again, the second card read, checked, repaired or listed,
  * Storage's walk of a card, File Transfer's copies, MP4's cover fetch, Sync
  * at work (files moving, a scan, a pairing, a start waiting on a save), a
- * Developer Mode SSH session over Wi-Fi) holds Auto Off's clock the way the
- * charger does: the countdown does not run while the job does, and a whole
+ * Board Test, a Developer Mode SSH session over Wi-Fi) holds Auto Off's clock
+ * the way the charger does: the countdown does not run while it does, and a whole
  * fresh one starts when it ends. Nobody has to be pressing buttons for a
  * download to be work somebody is waiting for, and a handheld that powers
  * itself off in the middle of one throws the work away (2026-11-11: a System
@@ -86,6 +86,7 @@ typedef struct {
 	bool cheats;        /* the Downloads lane of cheats */
 	bool portmaster;    /* PortMaster's installer: an install or an update */
 	bool library;       /* the card read again, "Updating the library" */
+	bool board_test;    /* a Board Test: its steps may ask for no press for minutes */
 	bool in_game;       /* a game runs: the Downloads lanes wait (src/dlq.h) */
 } task_asked;
 
