@@ -47,7 +47,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT.parent / "src"
 # (folder under diatom/, file): the copy is diatom/<folder>/<file>, its source src/<file>
 COPIES = (
-    ("port", "osdbar.c"), ("port", "osdbar.h"), ("port", "themefile.c"),
+    ("port", "osdbar.c"), ("port", "osdbar.h"), ("port", "toastplace.h"), ("port", "themefile.c"),
     ("port", "themefile.h"), ("port", "design.h"), ("port", "panelgamma.c"),
     ("port", "panelgamma.h"), ("port", "panelgamma_sunxi.h"), ("src", "p2share.h"),
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),

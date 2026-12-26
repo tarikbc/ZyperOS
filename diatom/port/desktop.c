@@ -571,7 +571,7 @@ static void draw_overlay(void)
 	r.w = g_ov_w;
 	r.h = g_ov_h;
 	r.x = (sw - g_ov_w) / 2;
-	r.y = sh - g_ov_h - sh / 24;
+	r.y = toast_place_y(sw / 1024.0f, false);   /* no level bar here to stand under */
 	SDL_RenderCopy(g_renderer, g_ov_tex, NULL, &r);
 }
 

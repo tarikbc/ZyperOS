@@ -88,6 +88,7 @@
 #include "diatom_port.h"
 #include "hud.h"
 #include "osdbar.h"
+#include "toastplace.h"
 
 /* The Smart Pro runs the Brick's port (port/brick.c): its hooks, its
  * panel, and the Brick Pro the Brick's; the R36S the Pixel 2's (port/r36s.c
@@ -803,15 +804,14 @@ int main(int argc, char **argv)
 		PORT_FN(border)(NULL, 0, 0);
 	}
 
-	/* A notice, at the bottom, its top half yellow and its bottom half
+	/* A notice, at the top, its top half yellow and its bottom half
 	 * magenta, over a black frame */
 	{
 		enum { OW = 400, OH = 60 };
 		static uint8_t ov[OW * OH * 4];
 		const float s = unit_scale();
-		const float ow = roundf(OW * s), oh = roundf(OH * s);
-		const int x0 = (int)roundf((SURF_W - ow) / 2.0f);
-		const int y0 = (int)roundf(SURF_H - oh - SURF_H / 24.0f);
+		const int ow = OW, oh = OH;   /* one to one, the panel's own pixels */
+		const int x0 = toast_place_x(SURF_W, OW), y0 = toast_place_y(s, false);
 		int x, y;
 
 		for (y = 0; y < OH; y++)

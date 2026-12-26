@@ -3955,7 +3955,7 @@ static void notice_pump(void)
 
 	if (!nq_next(&g_nq, plat_now_ms(), &it)) return;
 	n = notice_of(&it);
-	if (notice_render_game(&n, NOTICE_FILE, theme_index()))
+	if (notice_render(&n, NOTICE_FILE, theme_index()))
 		plat_resident_line("OVERLAY\tpath=%s\tms=%d", NOTICE_FILE, it.ms);
 	toast_sound(&n, true);
 }
@@ -4092,7 +4092,7 @@ static void on_cheevo_progress(int id, const char *text, int value, int target)
  * Past the queue, at once, and the queue waits for it to go. */
 static void popup_show(const notice *n)
 {
-	if (notice_render_game(n, NOTICE_FILE, theme_index()))
+	if (notice_render(n, NOTICE_FILE, theme_index()))
 		plat_resident_line("OVERLAY\tpath=%s\tms=1500", NOTICE_FILE);
 	toast_sound(n, true);
 	nq_hold(&g_nq, plat_now_ms(), 1500);

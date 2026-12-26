@@ -61,10 +61,6 @@ typedef struct {
  * one on at this moment and never one this file kept. */
 bool notice_render(const notice *n, const char *path, int theme_ix);
 
-/* The same for Diatom, which scales what it is handed from the launcher's
- * units to the panel and lays it at the foot of the game */
-bool notice_render_game(const notice *n, const char *path, int theme_ix);
-
 /* Panel pixels a unit on this handheld */
 float notice_scale(void);
 

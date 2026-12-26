@@ -60,6 +60,7 @@
 #include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
+#include "toastplace.h"
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
 #include "cpuborder.h"
@@ -831,7 +832,11 @@ static size_t    g_ov_under_cap;     /* in pixels */
 static bool      g_ov_live;          /* drawn this frame: decided once, in present */
 
 static int ov_x0(void) { return ((int)g_vinfo.xres - g_ov_w) / 2; }
-static int ov_y0(void) { return (int)g_vinfo.yres - g_ov_h - (int)g_vinfo.yres / 24; }
+static bool g_bar_live;              /* the level bar's, below: bar_frame decides it before the blit */
+static int ov_y0(void)
+{
+	return toast_place_y(panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres), g_bar_live);
+}
 
 static void cpu_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 {
@@ -928,20 +933,29 @@ static void clear_overlay(uint8_t *base, diatom_rect r, diatom_rect dst)
 	}
 }
 
-/* The notice's part of one page's present: draw it, or take off what an
- * earlier one left. */
-static void overlay_page(uint8_t *base, int page, diatom_rect dst)
+/* The notice's part of one page's present, in two: what an earlier one left
+ * is taken off before anything else is drawn, as the level bar comes to where
+ * the notice was and sends it lower; and the notice is drawn last. */
+static diatom_rect ov_rect(void) { return (diatom_rect){ ov_x0(), ov_y0(), g_ov_w, g_ov_h }; }
+
+static void overlay_off(uint8_t *base, int page, diatom_rect dst)
 {
-	diatom_rect now = { ov_x0(), ov_y0(), g_ov_w, g_ov_h };
+	const diatom_rect now = ov_rect();
 	diatom_rect *was = &g_ov_painted[page];
 
 	if (was->w > 0 && (!g_ov_live || memcmp(was, &now, sizeof now) != 0)) {
 		clear_overlay(base, *was, dst);
 		was->w = 0;
 	}
+}
+
+static void overlay_page(uint8_t *base, int page)
+{
+	const diatom_rect now = ov_rect();
+
 	if (g_ov_live && now.x >= 0 && now.y >= 0) {
 		draw_overlay(base);
-		*was = now;
+		g_ov_painted[page] = now;
 	}
 }
 
@@ -2638,6 +2652,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 	if (g_pan_broken) {
 		blit(page_base(g_page_front), src, w, h, pitch, fmt, dst);
 		if (g_plain) return;
+		overlay_off(page_base(g_page_front), g_page_front, dst);
 		bar_page(page_base(g_page_front), g_page_front, dst);
 		{
 			bool dot = dot_visible();
@@ -2647,7 +2662,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 				g_dot_painted[g_page_front] = dot;
 			}
 		}
-		overlay_page(page_base(g_page_front), g_page_front, dst);
+		overlay_page(page_base(g_page_front), g_page_front);
 		return;
 	}
 
@@ -2669,6 +2684,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 		g_hudc_painted[page] = (diatom_rect){ 0, 0, 0, 0 };
 		goto publish;
 	}
+	overlay_off(page_base(page), page, dst);
 	/* On-Screen Stats first, so the bar, the disc and a notice go over it */
 	hud_cpu_update();
 	hud_page(page_base(page), page, dst);
@@ -2687,7 +2703,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 			g_dot_painted[page] = dot;
 		}
 	}
-	overlay_page(page_base(page), page, dst);
+	overlay_page(page_base(page), page);
 
 publish:
 	pthread_mutex_lock(&g_flip_mx);

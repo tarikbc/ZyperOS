@@ -2993,8 +2993,6 @@ static void shot_compose_once(app *a)
 		if (shot_popup_pic) { n.picture = shot_popup_pic; n.square = false; }
 		snprintf(dt, sizeof dt, "%s.dtov", shot_path);
 		if (notice_render(&n, dt, theme_index()) && (nt = notice_texture(a->r, dt, &at))) {
-			/* At the foot, as Diatom lays a game's */
-			at.y = ZYPEROS_SCREEN_H - at.h - ZYPEROS_SCREEN_H / 24;
 			SDL_RenderCopyF(a->r, nt, NULL, &at);
 			SDL_DestroyTexture(nt);
 		}

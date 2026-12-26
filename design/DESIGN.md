@@ -2266,11 +2266,11 @@ drawing's corner (a check, a cross, a triangle), the edge, and the tile. Failed
 has the edge in **warning** and a red tile, a warning the edge in **light** and
 a yellow one; done has the check alone. A picture carries no sign.
 
-**One place**, for the launcher and portkeys (src/toastplace.h; over a game
-Diatom has it at the foot): the top, in the middle, 15 units down. The level bar never moves; while it is up
+**One place**, for the launcher, Diatom and portkeys (src/toastplace.h): the
+top, in the middle, 15 units down. The level bar never moves; while it is up
 the toast stands under it and keeps its own time. A cell is a whole number of
-the panel's own pixels, so the launcher draws the toast in those and portkeys
-lays it one to one.
+the panel's own pixels, so the launcher draws the toast in those and the others
+lay it one to one.
 
 **On the launcher's own screens** (src/hometoast.h) it comes and goes as the
 level bar does: in over **quick** on **out**, sliding down 14 units, held, out

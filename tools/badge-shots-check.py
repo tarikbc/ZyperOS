@@ -52,9 +52,9 @@ STAND_IN = (200, 0, 200)            # the stand-in badge, a solid magenta
 TROPHY = {"light": (71, 107, 0), "dark": (190, 242, 60)}
 
 ROWS = 750
-# Where the notice lies: the bottom middle. Its left end is the
+# Where the notice lies: the top middle (src/toastplace.h). Its left end is the
 # badge, its right end Zyper, divided at the middle of the screen
-NOTICE_Y = (620, 745)
+NOTICE_Y = (10, 115)
 BADGE_X = (60, 512)
 ZYPER_X = (512, 964)
 # The trophy a toast draws in a badge's place (design/pixel/color/trophy.txt)

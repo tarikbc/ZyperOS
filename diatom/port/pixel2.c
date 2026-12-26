@@ -123,6 +123,7 @@
 #include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
+#include "toastplace.h"
 #include "panelgamma.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"

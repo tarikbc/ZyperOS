@@ -342,16 +342,13 @@ static int lines_w(TTF_Font *f, char (*lines)[LB_LINE], int n)
 	return w;
 }
 
-/* The toast's pixels, ARGB8888 with straight alpha, at `s` pixels a unit; the
- * key's place left empty at its right where it is `key_w` wide, `word` beside
- * it. NULL when it cannot be made; the caller frees it. */
-static uint8_t *pixels_at(const notice *n, int theme_ix, float s, int key_w, const char *word, toast_box *b)
+uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *b)
 {
 	static const toastart_id SIGN[TOAST_TONES] = {
 		[TOAST_DONE] = TOASTART_S_OK, [TOAST_FAILED] = TOASTART_S_NO, [TOAST_WARNING] = TOASTART_S_WARN };
 	TTF_Font *fb = ui_font(UI_F_META), *fh = head_font();
 	const ds_theme *t = theme_at(theme_ix);
-	const float kh = s * notice_head_k();
+	const float s = notice_scale(), kh = s * notice_head_k();
 	char lines[TOAST_LINES][LB_LINE];
 	SDL_Surface *pic = NULL, *zs = NULL;
 	toast_want q = { .tone = n->tone, .value = n->value, .target = n->target };
@@ -366,7 +363,8 @@ static uint8_t *pixels_at(const notice *n, int theme_ix, float s, int key_w, con
 	if (n->zyper && (zs = noticeart_zyper(toast_pic_h(s), false, t, &zpad))) q.end_w = zs->w;
 
 	if (key_w > 0) {
-		q.key_w = key_w;
+		q.key_w = (int)lroundf(key_w * s);
+		if (!word) word = "";
 		ui_fit_drawn(word);
 		q.word_w = (int)ceilf(ui_text_width(fb, word) * s);
 	}
@@ -400,29 +398,12 @@ static uint8_t *pixels_at(const notice *n, int theme_ix, float s, int key_w, con
 	return px;
 }
 
-uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *box)
-{
-	const float s = notice_scale();
-
-	return pixels_at(n, theme_ix, s, (int)lroundf(key_w * s), word ? word : "", box);
-}
-
-static bool render_at(const notice *n, const char *path, int theme_ix, float s)
+bool notice_render(const notice *n, const char *path, int theme_ix)
 {
 	toast_box b;
-	uint8_t *px = pixels_at(n, theme_ix, s, 0, "", &b);
+	uint8_t *px = notice_pixels(n, theme_ix, 0, NULL, &b);
 	const bool ok = px && file_write(path, px, &b, n->slot);
 
 	free(px);
 	return ok;
-}
-
-bool notice_render(const notice *n, const char *path, int theme_ix)
-{
-	return render_at(n, path, theme_ix, notice_scale());
-}
-
-bool notice_render_game(const notice *n, const char *path, int theme_ix)
-{
-	return render_at(n, path, theme_ix, 1.0f);
 }

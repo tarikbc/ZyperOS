@@ -446,16 +446,12 @@ static void draw_scene(const mailbox_frame *f, bool border, bool overlay_live, b
 	if (hud_live)
 		draw_hud(hud_repaint, hud_text_now, hud_st, hud_colors, turned);
 	if (overlay_live) {
-		/* The launcher draws a notice in its canvas's units, as the level
-		 * bar is drawn (draw_level_bar), so it is scaled to the surface the
-		 * same way (unit_scale): 0.625 on the 640x480 panels. Drawn at the
-		 * surface's size instead, a notice over 640 units wide - most
-		 * achievements, "Getting hot" - was refused, and a narrower one came
-		 * out 1.6 times too large (2026-11-06). */
-		const float s = unit_scale();
-		float ow = roundf(g_ov_w * s), oh = roundf(g_ov_h * s);
-		float x0 = roundf((g_surface_w - ow) / 2.0f);
-		float y0 = roundf(g_surface_h - oh - g_surface_h / 24.0f);
+		/* The launcher draws a toast in the panel's own pixels, whole ones
+		 * a cell, so it is laid one to one; at the top, and under the level
+		 * bar while that is up (toastplace.h) */
+		const float ow = g_ov_w, oh = g_ov_h;
+		const float x0 = toast_place_x(g_surface_w, g_ov_w);
+		const float y0 = toast_place_y(unit_scale(), osd_live);
 
 		glBindTexture(GL_TEXTURE_2D, g_overlay_tex);
 		glUseProgram(g_prog_plain);
