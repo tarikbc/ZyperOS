@@ -167,7 +167,7 @@ BOARDS = {
     'eep1': dict(stock='R36S EE-Clone/Stock (P1) [E93995] (2025)', name='R36S-V12 EE clone Panel 1',
                  also=['R36S EE-Clone/Stock (P1) [Indian] (shared by Nico Angelis)'], vendor=True,
                  file='rf3536k3ka.dtb', sticks_tree='clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb',
-                 inverts=LEFT, blue=P('gpio0 PA0'), reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 inverts=LEFT, blue=P('gpio0 PA0'), seen=True, reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2808, init=24,
                  mode='30000 640,150,50,150 480,20,6,12'),
     # The R36S EE clone, Panel 4: the K36 Panel 4's lines and panel, its own
@@ -197,16 +197,17 @@ BOARDS = {
     # (WIFI,poweren_gpio) and its host-wake on gpio0 PA1 (WIFI,host_wake_irq);
     # and a blue light (blue) beside the clones' red one, both trees'
     # charge_blue_gpio. A board with blue names both on its red light, with
-    # led-goes-dark: LED Lights' Color has Blue, Red and Off
+    # led-goes-dark: LED Lights' Color has Blue, Red and Off, and Green or
+    # Blue in Blue's place where no unit has shown it (seen)
     'ultrav1': dict(stock='R36 Ultra (emmc)/Stock', name='R36 Ultra V1', vendor=True,
                     sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
-                    blue=P('gpio0 PA0'),
+                    blue=P('gpio0 PA0'), seen=True,
                     reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
                     amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
                     mode='50000 720,140,80,140 720,20,4,20'),
     'ultrav2': dict(stock='R36 Ultra (emmc)/Stock V2', name='R36 Ultra V2', vendor=True,
                     sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
-                    blue=P('gpio0 PA0'),
+                    blue=P('gpio0 PA0'), seen=True,
                     reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
                     amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
                     mode='45000 720,140,80,140 720,20,4,20'),
@@ -330,10 +331,10 @@ JACK_LINE = dict(empty=0, plug=1)
 failed = []
 
 # What a tree says of the light, for LED Lights' Color (src/sidelights.h,
-# side_one_read): each light that says any of it, as (high, low, goes dark)
+# side_one_read): each light that says any of it, as (high, [low], goes dark)
 LIGHT_PROPS = ('led-high-color', 'led-low-color', 'led-goes-dark')
 def light_names(leds):
-    return [(n.text('led-high-color') or None, n.text('led-low-color') or None, 'led-goes-dark' in n.props)
+    return [(n.text('led-high-color') or None, n.texts('led-low-color') or None, 'led-goes-dark' in n.props)
             for n in leds.kids if any(c in n.props for c in LIGHT_PROPS)]
 
 
@@ -747,8 +748,8 @@ def check_y3506_applied(oid, b, base, tool):
     check(sorted((n.u32s('color'), gp(n, 'gpios'), n.text('function')) for n in led)
           == [([1], Y['led'] + (0,), 'status'), ([3], Y['blue'] + (0,), 'status')],
           'two lights, red:status on %s and blue:status on %s' % (name(Y['led']), name(Y['blue'])))
-    check(light_names(label('leds')) == [(None, 'blue', True)],
-          'the light names blue alone, and goes dark: Color has Blue and Off')
+    check(light_names(label('leds')) == [(None, ['green', 'blue'], True)],
+          'the light names green or blue alone, and goes dark: Color has Green or Blue, and Off')
     regs = {n.name: n for n in pmic.at('regulators').kids}
     check('regulator-always-on' in regs['LDO_REG7'].props and regs['LDO_REG9'].u32s('regulator-min-microvolt')
           == [1100000] and 'regulator-always-on' in regs['LDO_REG9'].props
@@ -845,7 +846,9 @@ def check_applied(oid, b, base, tool):
         blue = [n for n in led if n.u32s('color') == [3]]
         check(len(led) == 2 and len(blue) == 1 and gp(blue[0], 'gpios') == b['blue'] + (0,)
               and blue[0].text('function') == 'status', 'its blue light, blue:status on %s, and no other' % name(b['blue']))
-        check(named == [('red', 'blue', True)], 'the light names red and blue, and goes dark: Color has Blue, Red and Off')
+        low = ['blue'] if b.get('seen') else ['green', 'blue']
+        check(named == [('red', low, True)], 'the light names red and %s, and goes dark: Color has %s, Red and Off' % (
+            ' or '.join(low), 'Blue' if b.get('seen') else 'Green or Blue'))
         pins = label('led_pins').u32s('rockchip,pins')
         check({tuple(pins[j:j + 2]) for j in range(0, len(pins), 4)} == {SHARED['led'], b['blue']}, 'both lights\' pins GPIOs')
     elif b.get('red'):
@@ -978,7 +981,9 @@ def check_wiring():
         over = code_of(read('plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o))
         light = block(over, '&red_status_led {') or ''
         check('led-high-color = "red";' in light and 'led-goes-dark;' in light
-              and ('led-low-color = "blue";' in light) == ('blue_status_led:' in over) == bool(b.get('blue')),
+              and ('led-low-color = ' in light) == ('blue_status_led:' in over) == bool(b.get('blue'))
+              and (not b.get('blue') or ('led-low-color = "blue";' in light) == bool(b.get('seen')))
+              and (not b.get('blue') or ('led-low-color = "green", "blue";' in light) != bool(b.get('seen'))),
               'clone-%s names its %s, and that the light goes dark' % (o, 'red and blue lights' if b.get('blue') else 'red light alone'))
     # The genuine R36S's light is one line, never dark: no tree or overlay of
     # its may say it is, or LED Lights would offer an Off that shows a colour
@@ -992,7 +997,7 @@ def check_wiring():
         'the gauge\'s board file names the blue light, blue:status')
     leds = block(code_of(read(dts + 'rk3326-gameconsole-r36s-y3506-zyperos.dts')), '&leds {')
     check(leds is not None and '/delete-node/ led-1;' in leds and 'led-high-color' not in leds
-          and leds.count('led-low-color = "blue";') == leds.count('led-low-color') == leds.count('led-goes-dark;') == 1,
+          and leds.count('led-low-color = "green", "blue";') == leds.count('led-low-color') == leds.count('led-goes-dark;') == 1,
           'the Y3506 tree deletes the genuine light (led-1) and its colours with it, and names its own blue one, which goes dark')
 
 

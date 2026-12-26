@@ -55,8 +55,9 @@ led-low-color "green", "blue"; overlays/light-ID.dtbo names one, which
 r36s-boot.txt's zy_light=ID picks, laid after the board's overlay:
 
   green  my R36S-V21, seen green.
-  blue   R36S-V22 2534 and R36S-V30 2603, whose makers' trees say so
-         (led-high-color "red", led-low-color "blue" on their gpio_leds).
+  blue   for a player who sees blue. The makers' trees of R36S-V22 2534 and
+         R36S-V30 2603 say it (led-low-color "blue" on their gpio_leds), and
+         a V30 2603 is green: no board's card gets it from the installers.
 
   r36s-board-check.py
       Each overlay: its .dtbo is dtc's build of its .dts; it holds the

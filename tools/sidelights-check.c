@@ -609,10 +609,18 @@ static void one_light(void)
 			      "that card in an R36S: from its colour to Red and back, never Off");
 			CHECK(side_one_step(none, s, 1) == s, "a light that names nothing: no change");
 		}
+		SH("printf 'green\\0blue\\0' > " LED("red:status") "/led-1/led-low-color", root);
+		CHECK(side_one_read(root, &o) && side_one_choices(o, r) == 3 && !strcmp(side_one_name(o, r[0]), "Green or Blue") &&
+		      !strcmp(side_one_name(o, r[1]), "Red") && !strcmp(side_one_name(o, r[2]), "Off"),
+		      "a line each, its blue not seen on a unit (the K36): Green or Blue, Red, Off");
 		SH("rm " LED("red:status") "/led-1/led-high-color", root);
+		CHECK(side_one_read(root, &o) && !o.high && side_one_choices(o, r) == 2 &&
+		      !strcmp(side_one_name(o, r[0]), "Green or Blue") && !strcmp(side_one_name(o, r[1]), "Off"),
+		      "the same alone (the Y3506): Green or Blue, Off");
+		SH("printf 'blue\\0' > " LED("red:status") "/led-1/led-low-color", root);
 		CHECK(side_one_read(root, &o) && !o.high && side_one_choices(o, r) == 2 && r[0] == SL_ONE_LOW && r[1] == SL_ONE_DARK &&
 		      side_one_now(o, side_one_put(LIGHTS_DEFAULT, SL_ONE_HIGH)) == SL_ONE_LOW,
-		      "the blue alone sure (the Y3506): Blue as it ships, Off; Red from another board is Blue");
+		      "the blue alone sure: Blue as it ships, Off; Red from another board is Blue");
 		SH("rm " LED("red:status") "/led-1/led-low-color", root);
 		CHECK(!side_one_read(root, &o), "no colour named: no Color row, dark or not");
 		SH("printf 'red\\0' > " LED("red:status") "/led-1/led-high-color", root);

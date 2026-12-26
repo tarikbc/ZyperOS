@@ -131,6 +131,9 @@ grep -qx "CHARGER=$DC" "$G" &&
 	code "$Z" | grep -q 'dc-charger {' &&
 	ok "the gauge's charger is the DC port's dc-charger, as the launcher's and lastoff's" ||
 	bad "board/r36s's etc/default/gauge does not say CHARGER=$DC, the dc-charger the launcher and lastoff read"
+grep -qx 'CHARGER_TOO=/sys/class/power_supply/rk817-charger/online' "$G" &&
+	ok "and the RK817's own input too, which a Y3506 charges through" ||
+	bad "board/r36s's etc/default/gauge does not name the RK817's input (CHARGER_TOO): a Y3506's light shows no charge"
 grep -q 'DC_CHARGING' "$G" plastron/buildroot/package/gauge/src/gauge.c &&
 	bad "the gauge still takes the battery's \"Charging\" for the cable (DC_CHARGING): it says so only with the RK817's own input in"
 grep -q '^FRAME' "$G" && bad "the R36S's gauge file names a frame of LEDs too"

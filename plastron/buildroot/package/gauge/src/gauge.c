@@ -51,7 +51,8 @@
  * has its own file beside it, BOARD.brickpro, read in its place when the
  * boot names the Brick Pro (lights.h, lights_handheld). The R36S's names its one light, red or green and never dark (ONE_LIGHT,
  * lights.h's lights_one; some of its family's boards have one that can go
- * dark, one_colours), and its charger, the DC port's gpio-charger; the
+ * dark, one_colours), and its chargers, the DC port's gpio-charger and the
+ * RK817's own input, which its Y3506 boards charge through; the
  * setting's "one=red" makes it red at rest, from the start, as the stock
  * firmware's fix_power_led sets the chosen colour at every start.
  *
@@ -106,6 +107,7 @@ static const char *at(const char *path)
 static char BATTERY[128] = "/sys/class/power_supply/battery/capacity";
 static char STATUS[128]  = "/sys/class/power_supply/battery/status";
 static char CHARGER[128] = "/sys/class/power_supply/rk817-charger/online";
+static char CHARGER_TOO[128];      /* a second input, "" for none */
 static char MODE[128]    = "/mnt/SDCARD/.userdata/pixel2/side-lights";
 
 static int led_fd[5] = { -1, -1, -1, -1, -1 };
@@ -157,17 +159,34 @@ static int read_int(const char *path, int fallback)
 	return buf[0] ? atoi(buf) : fallback;
 }
 
-/* The battery: its level, the cable, and whether the charger holds it at
- * the charge limit ("Not charging" with the cable in), or the test file's */
+/* Whether a charge limit is set: the driver's end threshold, beside the
+ * battery's status, under 100. A driver without one has no limit. */
+static int limit_set(void)
+{
+	const char *slash = strrchr(STATUS, '/');
+	char path[192];
+
+	if (!slash)
+		return 0;
+	snprintf(path, sizeof path, "%.*s/charge_control_end_threshold", (int)(slash - STATUS), STATUS);
+	return read_int(path, 100) < 100;
+}
+
+/* The battery: its level, the cable (in when either input says so, where the
+ * board has two), and whether the charger holds it at the charge limit, or
+ * the test file's. A hold is "Not charging" with the cable in and a limit
+ * set: with none, the driver says the same for the seconds between a charger
+ * going in and the charge starting (7 s on a Y3506), and on another charger
+ * while the current reads 0, and neither is a battery that is done. */
 static void read_battery(int *pct, int *plugged, int *held)
 {
 	char buf[32];
 	int p, c, h = 0;
 
 	*pct = read_int(BATTERY, 100);
-	*plugged = read_int(CHARGER, 0) == 1;
+	*plugged = read_int(CHARGER, 0) == 1 || (CHARGER_TOO[0] && read_int(CHARGER_TOO, 0) == 1);
 	read_text(STATUS, buf, sizeof buf);
-	*held = *plugged && !strncmp(buf, "Not charging", 12);
+	*held = *plugged && !strncmp(buf, "Not charging", 12) && limit_set();
 	read_text(at(TEST), buf, sizeof buf);
 	if (sscanf(buf, "%d %d %d", &p, &c, &h) >= 2) {
 		*pct = p;
@@ -289,6 +308,7 @@ static int read_board(void)
 	if (lights_default(text, "BATTERY", v, sizeof v)) snprintf(BATTERY, sizeof BATTERY, "%s", v);
 	if (lights_default(text, "STATUS", v, sizeof v)) snprintf(STATUS, sizeof STATUS, "%s", v);
 	if (lights_default(text, "CHARGER", v, sizeof v)) snprintf(CHARGER, sizeof CHARGER, "%s", v);
+	if (lights_default(text, "CHARGER_TOO", v, sizeof v)) snprintf(CHARGER_TOO, sizeof CHARGER_TOO, "%s", v);
 	if (lights_default(text, "MODE", v, sizeof v)) snprintf(MODE, sizeof MODE, "%s", v);
 	if (lights_default(text, "ONE_LIGHT", v, sizeof v)) {
 		one_fd = open(v, O_WRONLY | O_CLOEXEC);

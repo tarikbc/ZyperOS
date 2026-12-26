@@ -13,7 +13,10 @@
  * patches/linux/9-px2-rk817-wear2-empty.patch) and ZyperOS's BATT_EMPTY_PCT
  * (src/status.h), a full charge from another charger (rk817_external_full_due
  * and the RK817_EXT_FULL_ limits,
- * patches/linux/9-px2-rk817-wear5-external-charger.patch), and the Pixel 2's
+ * patches/linux/9-px2-rk817-wear5-external-charger.patch), the battery's
+ * status on that charger (rk817_external_status and RK817_EXT_OVER_UA,
+ * patches/linux/9-px2-rk817-wear6-external-status.patch) with the launcher's
+ * CH_MA_OVER (src/charging.h), and the Pixel 2's
  * OCV table, internal resistance, design minimum and maximum and charge's end
  * current, taken out of its device tree (dts/rk3326s-gkd-pixel2.dts), with
  * the R36S's design maximum, resistance and the voltage its OCV table calls
@@ -32,6 +35,15 @@ static s64 div_s64(s64 dividend, int divisor)
 {
 	return dividend / divisor;
 }
+
+/* The kernel's words, as rk817_external_status gives them */
+enum {
+	POWER_SUPPLY_STATUS_UNKNOWN,
+	POWER_SUPPLY_STATUS_CHARGING,
+	POWER_SUPPLY_STATUS_DISCHARGING,
+	POWER_SUPPLY_STATUS_NOT_CHARGING,
+	POWER_SUPPLY_STATUS_FULL,
+};
 
 #include "rule.c"
 #include "battery.h"
@@ -653,6 +665,39 @@ int main(void)
 		CHECK(due == 0, "a clone's cable pulled near its end: not a full charge (%d)", due);
 		CHECK(!rk817_external_full_due(&run, false, 4300000, 0, R36S_VMAX_UV),
 		      "nothing going in (0 mA): never");
+	}
+
+	printf("start-soc-check: the status on another charger (9-px2-rk817-wear6-external-status.patch)\n");
+	{
+		int ma, bad = 0;
+
+		CHECK(rk817_external_status(76000, 317000) == POWER_SUPPLY_STATUS_CHARGING &&
+		      rk817_external_status(68000, 665000) == POWER_SUPPLY_STATUS_CHARGING,
+		      "an R36S at 76%% and 68%% with 317 and 665 mA going in: Charging");
+		CHECK(rk817_external_status(100000, 317000) == POWER_SUPPLY_STATUS_CHARGING,
+		      "100%% by the level with 317 mA still going in: Charging, not Full yet");
+		CHECK(rk817_external_status(76000, -300000) == POWER_SUPPLY_STATUS_DISCHARGING &&
+		      rk817_external_status(100000, -300000) == POWER_SUPPLY_STATUS_DISCHARGING,
+		      "a game that draws more than the charger gives: Discharging");
+		/* Under 100% a current either way is never "Not charging", the
+		 * word a charge limit's hold has. At 0 exactly it is (below),
+		 * and gauge.c takes that for a hold only with a limit set
+		 * (tools/gauge-run-check.sh) */
+		for (ma = -500; ma <= 500; ma++)
+			if (ma && (rk817_external_status(76000, ma * 1000) == POWER_SUPPLY_STATUS_NOT_CHARGING ||
+				   rk817_external_status(99400, ma * 1000) == POWER_SUPPLY_STATUS_FULL))
+				bad++;
+		CHECK(!bad, "under 100%% the current's sign alone: never Not charging, never Full (%d of 1000)", bad);
+		for (bad = 0, ma = -99; ma <= 99; ma++)
+			if (rk817_external_status(100000, ma * 1000) != POWER_SUPPLY_STATUS_FULL ||
+			    rk817_external_status(99500, ma * 1000) != POWER_SUPPLY_STATUS_FULL)
+				bad++;
+		CHECK(!bad, "at 100%% as the capacity rounds it, the current around 0 stays Full (%d of 199)", bad);
+		CHECK(rk817_external_status(76000, 0) == POWER_SUPPLY_STATUS_NOT_CHARGING,
+		      "nothing going in or out (no battery): Not charging, as before");
+		CHECK(RK817_EXT_OVER_UA == ZYPEROS_CH_MA_OVER * 1000,
+		      "over at the current the launcher calls it over (%d uA, src/charging.h's %d mA)",
+		      RK817_EXT_OVER_UA, ZYPEROS_CH_MA_OVER);
 	}
 
 	printf("start-soc-check: %d checks, %d failed\n", checks, fails);

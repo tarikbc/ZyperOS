@@ -54,8 +54,8 @@ public class BootLinesTest {
     public void writesTheLightsColourOfABoardThatHasOneAndReadsItBack() throws Exception {
         InstallerData.R36s r = Repo.data().r36s;
         assertEquals("green", r.board("v21").light);
-        assertEquals("blue", r.board("v30").light);
-        assertEquals("blue", r.board("v22-2534").light);
+        assertNull("its tree says blue, a unit of it is green", r.board("v30").light);
+        assertNull("its tree says blue, no unit has shown it", r.board("v22-2534").light);
         assertNull(r.board("v22").light);
         File img = r36s("panel-4v22.dtbo", "light-green.dtbo", "light-blue.dtbo");
         try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
@@ -64,24 +64,20 @@ public class BootLinesTest {
             fat.flush();
             BootLines.checkBoard(fat, r, r.board("v21"));
             assertEquals("green", R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
-            BootLines.board(fat, r, r.board("v30"));
-            fat.flush();
-            BootLines.checkBoard(fat, r, r.board("v30"));
-            assertEquals("blue", R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
             // A board whose colour is not known: the line goes
             BootLines.board(fat, r, r.board("v22"));
             fat.flush();
             BootLines.checkBoard(fat, r, r.board("v22"));
             assertNull(R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
-            assertThrows(CoreException.class, () -> BootLines.checkBoard(fat, r, r.board("v30")));
+            assertThrows(CoreException.class, () -> BootLines.checkBoard(fat, r, r.board("v21")));
         }
         // An image from before the lights' overlays: no line, and it installs
         File old = r36s("panel-4v22.dtbo");
         try (RandomAccessFile f = new RandomAccessFile(old, "rw")) {
             BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
-            BootLines.board(fat, r, r.board("v30"));
+            BootLines.board(fat, r, r.board("v21"));
             fat.flush();
-            BootLines.checkBoard(fat, r, r.board("v30"));
+            BootLines.checkBoard(fat, r, r.board("v21"));
             assertNull(R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
         }
     }

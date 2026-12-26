@@ -211,7 +211,8 @@ static void read_all(void)
 		}
 		row("Battery", "%s", g_pw.state);
 		/* what the gauge's driver says, where it says otherwise: the R36S's
-		 * RK817 says Not charging while the DC port's charger fills it */
+		 * RK817 said Not charging while the DC port's charger filled it
+		 * (plastron's 9-px2-rk817-wear6-external-status.patch) */
 		if (status[0] && strcmp(status, g_pw.state)) row("Gauge Says", "%s", status);
 		if (g_pw.mv > 0) row("Voltage", "%d.%02d V", g_pw.mv / 1000, g_pw.mv % 1000 / 10);
 		if (!g_pw.ma_known) row("Current", "Not Read");

@@ -4904,9 +4904,11 @@ The line-low colour is green on some R36S boards and blue on others
 tells which. So ZyperOS's R36S tree names both ("green", "blue"), and a
 board whose colour is known names its own (`zy_light=green` or `blue` in
 r36s-boot.txt, an overlay over the tree, which ZyperOS Installer writes for
-the board picked: blue for the R36S-V30 and V22 2534, whose makers' trees
-say so, green for the R36S-V21, mine). The choices' names are the tree's
-words by Theme's accent names (3.5): Green or Blue where the card says, and
+the board picked, where a unit has shown it: green for the R36S-V21, mine.
+A maker's tree is not enough: the R36S-V30's says blue, and a V30 of the
+same print is green, so its card and the V22 2534's name none). The
+choices' names are the tree's words by Theme's accent names (3.5): Green or
+Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
 colour is one. A clone board whose lights are not known names nothing:
@@ -4919,7 +4921,8 @@ dark, so their light can show nothing at rest, as the genuine R36S's cannot.
 Such a board's tree says so beside the colours (`led-goes-dark`), and Color
 has Off as its last choice. It ships with its low colour at rest: Blue on a
 board with both, then Red, then Off; Blue and Off where only the blue is
-sure; and Off, as its light always was, then Red, where there is red alone.
+sure; Green or Blue in Blue's place where a stock tree alone says blue and no
+unit has shown it (the K36, the EE clone Panel 4, the Y3506); and Off, as its light always was, then Red, where there is red alone.
 Left and Right go round them; A turns two over and opens the list of three
 (9). Off has no dot before it. With Off every part shows as it always does,
 in the colours it has with the low colour at rest, and the light is dark

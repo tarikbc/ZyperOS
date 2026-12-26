@@ -230,13 +230,11 @@ pub const NOT_SURE: &str = "not-sure";
 /// not turned round as the K36's is (the board comes both ways): the Panel 4
 /// one's stock tree came on a board printed R36S-V20 2025-05-18.
 ///
-/// The light's colour with its line low, where it is known: blue for
-/// R36S-V30 (its stock tree, 2603, the only one dArkOSen-R36S has, says
-/// led-low-color "blue") and for R36S-V22 2534 (its stock tree says the
-/// same; the V22's other trees, 2535, 2545, 2548 and its plain one, name no
-/// colour, so that row stays apart); green for R36S-V21 (its stock trees
-/// name no colour; my R36S-V21, on panel 4v22, is green). No other board's
-/// tree names one, so their cards say "Green or Blue".
+/// The light's colour with its line low, where a unit has shown it: green
+/// for R36S-V21 (my R36S-V21, on panel 4v22). A stock tree is no proof:
+/// R36S-V30's (2603) says led-low-color "blue", and a unit printed 2603 is
+/// green (2026-12-24). R36S-V22 2534's says blue too, and no unit has shown
+/// it. So their cards, and every other board's, say "Green or Blue".
 ///
 /// And the boards printed Y3506 (the R36S "Soy Sauce"), on a tree of their
 /// own (plastron's board/r36s/dts/rk3326-gameconsole-r36s-y3506-zyperos.dts,
@@ -261,12 +259,12 @@ pub const BOARDS: [Board; 50] = [
     board("v21-2537", "R36S-V21 2537 or 2547", "common", "4"),
     // R36S-V22 2024-12-18, and its 2535, 2545 and 2548: panel 4v22
     board("v22", "R36S-V22", "common", "4v22"),
-    // R36S-V22 2024-12-18 2534: panel 4v22, and its light blue low, as its
-    // stock tree says
-    lit(board("v22-2534", "R36S-V22 2534", "common", "4v22"), "blue"),
-    // R36S-V30 2025-18-11 2603: panel 4v22, and its light blue low, as its
-    // stock tree says
-    lit(board("v30", "R36S-V30", "common", "4v22"), "blue"),
+    // R36S-V22 2024-12-18 2534: panel 4v22; its stock tree says its light is
+    // blue low, not seen on a unit, so no colour
+    board("v22-2534", "R36S-V22 2534", "common", "4v22"),
+    // R36S-V30 2025-18-11 2603: panel 4v22; its stock tree says its light is
+    // blue low, and a unit of it is green, so no colour
+    board("v30", "R36S-V30", "common", "4v22"),
     // R36S Plus-V20 2025-03-18 (2551): the R36S Plus, its 720x720 ST7703
     // panel the same in dArkOSen-R36S's, dArkOSRE-R36's and arkos4clone's
     // trees for it
@@ -855,10 +853,11 @@ pub(crate) mod tests {
         // The light's colour with its line low, where it is known
         let light = |id: &str| find(id).unwrap().light;
         assert_eq!(light("v21"), Some("green"));
-        assert_eq!(light("v22-2534"), Some("blue"));
-        assert_eq!(light("v30"), Some("blue"));
+        // Their stock trees say blue, and a unit of the V30 is green
+        assert_eq!(light("v22-2534"), None);
+        assert_eq!(light("v30"), None);
         let lit: Vec<&str> = BOARDS.iter().filter(|b| b.light.is_some()).map(|b| b.id).collect();
-        assert_eq!(lit, ["v21", "v22-2534", "v30"]);
+        assert_eq!(lit, ["v21"]);
         // dArkOSRE's list: V2 Panel 1, V3 Panel 3 and Panel A, G80CA Panel 8
         let tested: Vec<&str> = BOARDS.iter().filter(|b| b.tested).map(|b| b.id).collect();
         assert_eq!(tested, ["v2p1", "v3p3", "v3pa", "g80p8"]);
@@ -1106,11 +1105,11 @@ pub(crate) mod tests {
         let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
         let at = lines.iter().position(|l| *l == "#zy_light=green").expect("its help's example");
         assert_eq!(lines[at + 1], "zy_light=green", "after its example");
-        let out = into_boot(lit(), "v30").unwrap();
-        assert_eq!(light_in(&boot_txt(&out).unwrap()), Some("blue"));
-        assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v22-2534").unwrap()).unwrap()), Some("blue"));
+        for id in ["v22-2534", "v30"] {
+            assert_eq!(light_in(&boot_txt(&into_boot(lit(), id).unwrap()).unwrap()), None, "{id}");
+        }
         // Made again for a board whose colour is not known: the line gone
-        let again = boot_txt(&into_boot(out, "v22").unwrap()).unwrap();
+        let again = boot_txt(&into_boot(into_boot(lit(), "v21").unwrap(), "v22").unwrap()).unwrap();
         assert_eq!(again, with_board_id(&with_board(CARDS, "4v22"), Some("v22")));
         assert_eq!(light_in(&again), None);
         // With the motor ticked, the light still
@@ -1118,8 +1117,8 @@ pub(crate) mod tests {
         // A clone board never gets one
         assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v2p1").unwrap()).unwrap()), None);
         // An image from before the lights' overlays: no line, and it installs
-        let old = boot_txt(&into_boot(r36s_boot(&PANELS), "v30").unwrap()).unwrap();
-        assert_eq!(old, with_board_id(&with_board(CARDS, "4v22"), Some("v30")));
+        let old = boot_txt(&into_boot(r36s_boot(&PANELS), "v21").unwrap()).unwrap();
+        assert_eq!(old, with_board_id(&with_board(CARDS, "4v22"), Some("v21")));
         assert_eq!(light_in(&old), None);
         // The card's file names each colour's line, commented out
         for l in LIGHTS {
