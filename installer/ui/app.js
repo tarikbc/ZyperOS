@@ -368,6 +368,8 @@ function describe(c) {
 		if (has.length) parts.push(has.join(", "));
 	}
 	if (c.reader && c.reader !== c.name) parts.push(c.reader);
+	// Chosen on its own question, it still says what it is
+	if (isStock(c)) parts.unshift("Your stock card");
 	if (c.size_bytes > LARGE) return ["Large disk: make sure it is your card · " + parts.join(" · "), true];
 	return [parts.join(" · "), false];
 }
@@ -959,6 +961,7 @@ function renderCards() {
 	$("stock-ok-row").hidden = !stock;
 	if (stock) {
 		$("stock-ok").checked = stockAgreed(stock);
+		$("stock-ok-note").hidden = !stockAgreed(stock);
 		$("stock-ok-text").textContent = "Use my stock card for ZyperOS (" + cardName(stock) + ", " + size(stock.size_bytes) + ")";
 	}
 	$("no-card").hidden = !!state.cards.length;
