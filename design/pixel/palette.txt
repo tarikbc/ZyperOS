@@ -61,5 +61,3 @@ q         #D9A878 light wood: a painter's palette
 v         #F0CDA4 its lit edge
 z         #4A6D0E a switch's track under the cursor, its shaded edge
 +         #6F6D66 a switch's track, off: its shaded edge
-*         #A9A79D a switch's track, off: its lit edge
-=         #74787C the same edge in dark
