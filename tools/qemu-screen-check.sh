@@ -32,7 +32,15 @@ cleanup() {
 	run kill -n $NAME > /dev/null 2>&1 || true
 	rm -rf "$HOME_DIR"
 }
-trap cleanup EXIT INT TERM
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	cleanup
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
+trap cleanup INT TERM
 
 run start -n $NAME --fresh --no-test-rom --image "$DIR" > "$HOME_DIR/start.log" 2>&1 ||
 	{ cat "$HOME_DIR/start.log"; echo "check-qemu-screen: the VM did not start" >&2; exit 1; }
@@ -64,3 +72,4 @@ else
 	echo "check-qemu-screen: $fails failed"
 	exit 1
 fi
+DONE=1

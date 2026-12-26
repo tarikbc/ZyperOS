@@ -45,7 +45,14 @@ docker image inspect $IMAGE >/dev/null 2>&1 ||
 
 # The system directory as a card's Bios/ holds them, and a save directory
 W=$(mktemp -d "${TMPDIR:-/tmp}/freej2me-repeat-check.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 mkdir -p "$W/sys" "$W/save"
 cp "$SO" "$W/core.so"
 cp "$JAR" "$RT" "$W/sys/"
@@ -66,3 +73,4 @@ gcc -std=gnu11 -O1 -Wall -Wextra -Werror -I/src/diatom/src \
 cd /w
 /w/check /w/core.so /w/sys /w/save /w/KeyProbe.jar ||
 	{ echo "  the app'"'"'s log (freej2me_system/FreeJ2ME.log):"; tail -25 /w/freej2me_system/FreeJ2ME.log 2>/dev/null; exit 1; }'
+DONE=1

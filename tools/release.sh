@@ -669,6 +669,7 @@ stop_tree() {
 	kill "$1" 2>/dev/null || true
 }
 cleanup() {
+	exit_rc=$?
 	# A lane still building (this stopped before the lanes ended): stopped,
 	# before its source goes. Its container ends with its docker run
 	# (plastron's Makefile runs them with --init)
@@ -676,6 +677,9 @@ cleanup() {
 	for p in $LANE_PIDS; do wait "$p" 2>/dev/null || true; done
 	git worktree remove --force "$SRC" 2>/dev/null || true
 	if [ $HAVE_LOCK = 1 ]; then rm -rf $LOCK; echo "release.sh: $LOCK released"; fi
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
 }
 trap cleanup EXIT
 git worktree add -q --detach "$SRC" "$HEAD"
@@ -845,6 +849,8 @@ if [ $PUBLISH = 0 ]; then
 	echo
 	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')--publish does that."
 	[ $QEMU = 0 ] || echo "QEMU's image as fetch takes it: ZYPEROS_QEMU_RELEASE_URL=file://$OUT tools/qemu-run.sh fetch"
+	DONE=1
 	exit 0
 fi
 publish
+DONE=1
