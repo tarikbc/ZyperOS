@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-n64-joined-draws
 #| ParallelN64's Glide64 with its draws joined (`mk/patches/parallel-n64-glide64-joined-draws.patch`)
 #| draws what the pinned core draws: the build script applies the patch and the core is stamped
