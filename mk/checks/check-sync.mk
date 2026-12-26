@@ -54,7 +54,8 @@ CHECKS += check-sync
 #| no game, after games played before Sync started again, in another device's spelling, never
 #| moved under a game that runs, the file the card check named left alone in a folder Sync had
 #| before, with Sync turned off meanwhile, two writers of one hold, a file
-#| empty in a core's own folder, and a save the player deleted still a delete; and Syncthing in every image a release builds
+#| empty in a core's own folder, a PSP save held as a whole until its game wrote it again
+#| or another device's whole one took its place (`src/syncpsp.c`), and a save the player deleted still a delete; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it
@@ -67,7 +68,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/synchold.c src/syncpsp.c src/saveone.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE

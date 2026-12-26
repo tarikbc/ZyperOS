@@ -10,7 +10,9 @@
 #include "../src/syncd.h"
 #include "../src/synccase.h"
 #include "../src/synchold.h"
+#include "../src/syncpsp.h"
 #include "../src/wifi.h"
+#include "syncthin.h"
 
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -142,16 +144,19 @@ static bool copy_with(const char *text)
  * bytes there; Blue's auto state */
 static bool chk;                         /* a file the card check named is in the saves */
 static bool cores;                       /* fbneo's folder is shared too */
+static int psp;                         /* a PSP's saves too: 1 on both, 2 here alone */
 static const char *gold = "Gold [!]";   /* its name as the devices share it */
 static int third;                        /* a second device paired: 1 off, 2 on */
 static int slow;                         /* seconds an answer on a file takes */
 
 static long long third_seen = 3600;     /* how long ago the third was seen, seconds; NEVER */
 #define NEVER (-(1ll << 40))
+/* A PARAM.SFO with nothing in it, as the world has it and as bytes */
+#define SFO_JSON "\\u0000PSF\\u0001\\u0001\\u0000\\u0000\\u0014\\u0000\\u0000\\u0000\\u0014\\u0000\\u0000\\u0000\\u0000\\u0000\\u0000\\u0000"
 
 static void world(const char *peer, bool away)
 {
-	char w[6000], t[600], c[900] = "", seen[160] = "";
+	char w[9000], t[600], c[900] = "", seen[160] = "", u[2400] = "";
 
 	if (third_seen != NEVER) snprintf(seen, sizeof seen, "\"seen\": {\"" THIRD "\": %lld}, ", third_seen);
 
@@ -159,14 +164,25 @@ static void world(const char *peer, bool away)
 		snprintf(c, sizeof c, "\"zyperos-saves-core-fbneo\": {\"root\": \"%s/Saves/fbneo\", \"files\": {"
 		         "\"sf.fs\": {\"peer\": \"scores\"}, \"none.hi\": {\"peer\": \"\"}}}, ", card);
 
+	if (psp) {
+		static const char *const F_[] = { "PARAM.SFO", "DATA.BIN", "ICON0.PNG" };
+		static const char *const PEER[] = { SFO_JSON, "peer data", "peer icon" };
+		size_t k = (size_t)snprintf(u, sizeof u, "\"zyperos-saves-psp\": {\"root\": \"%s/Saves/PSP\", \"files\": {", card);
+		int i;
+
+		for (i = 0; i < 6; i++)
+			k += (size_t)snprintf(u + k, sizeof u - k, "%s\"SAVEDATA/%s/%s\": {\"peer\": \"%s\", \"mod\": \"2026-12-01T10:00:00Z\"}",
+			                      i ? ", " : "", i < 3 ? "PART[1]" : "WHOLE", F_[i % 3], psp == 1 ? PEER[i % 3] : "");
+		snprintf(u + k, sizeof u - k, "}}, ");
+	}
 	snprintf(w, sizeof w,
-	         "{%s%s\"slow\": %d, \"away\": %s, \"index\": {%s\"" FID "\": {\"root\": \"%s\", \"files\": {"
+	         "{%s%s\"slow\": %d, \"away\": %s, \"index\": {%s%s\"" FID "\": {\"root\": \"%s\", \"files\": {"
 	         "\"%s.srm\": {\"peer\": \"%s\"}, \"Blue.srm\": {\"peer\": \"blue\"}%s}},"
 	         "\"zyperos-states\": {\"root\": \"%s\", \"files\": {"
 	         "\"" GBC "/%s.gbc.auto.state\": {\"peer\": \"%s\"}}}}}",
 	         !third ? "" : third == 1 ? "\"devices\": [{\"deviceID\": \"" THIRD "\", \"name\": \"Third\"}], "
 	         : "\"connected\": [\"" THIRD "\"], \"devices\": [{\"deviceID\": \"" THIRD "\", \"name\": \"Third\"}], ",
-	         seen, slow, away ? "true" : "false", c, saves, gold, peer,
+	         seen, slow, away ? "true" : "false", c, u, saves, gold, peer,
 	         chk ? ", \"FILE0000000.CHK\": {\"peer\": \"\"}, \"Blue.srm.unread\": {\"peer\": \"\"}" : "", states, gold, *peer ? "gold state" : "");
 	snprintf(t, sizeof t, "%s.new", worldpath);
 	put(t, w);
@@ -209,10 +225,10 @@ static bool until(const char *what)
  * noted before it answers anything */
 static void boot(void)
 {
-	static const char *systems[] = { GBC }, *cores[] = { "gambatte" };
+	static const char *systems[] = { GBC, "PSP" }, *cores[] = { "gambatte", "ppsspp" };
 
 	unlink(logpath);
-	syncd_init("Pixel 2 7F2A", false, systems, cores, 1);
+	syncd_init("Pixel 2 7F2A", false, systems, cores, psp ? 2 : 1);
 	CHECK(until("LOOKED zyperos-states"), "Syncthing started, and looked");
 }
 
@@ -826,6 +842,258 @@ static void check_cores(void)
 	cores = false;
 }
 
+/* A PSP's save as its game writes it, one file after another; `data` NULL:
+ * it ended there. Its times are the ones of the writes, `ago` seconds
+ * back; `last`: PARAM.SFO is written again after the rest */
+static void psp_write(const char *name, const char *data, int ago, bool last)
+{
+	static const char SFO[20] = { 0, 'P', 'S', 'F', 1, 1, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0 };
+	struct utimbuf t;
+	char dir[700];
+
+	snprintf(dir, sizeof dir, "%s/Saves/PSP/SAVEDATA/%s", card, name);
+	put_bytes(in(dir, "PARAM.SFO"), SFO, sizeof SFO);
+	put(in(dir, "DATA.BIN"), data ? data : "");
+	if (data) put(in(dir, "ICON0.PNG"), "icon");
+	t.actime = t.modtime = time(NULL) - ago;
+	utime(in(dir, "DATA.BIN"), &t);
+	if (data) utime(in(dir, "ICON0.PNG"), &t);
+	if (last) t.actime = ++t.modtime;
+	utime(in(dir, "PARAM.SFO"), &t);
+}
+
+static void psp_play(void)
+{
+	syncd_game_note("PSP", "Game", "PSP/Game.iso");
+	syncd_game_begin();
+}
+
+/* How many files of `dir` begin with `head` */
+static int psp_count(const char *dir, const char *head)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	int n = 0;
+
+	while (d && (e = readdir(d))) n += !strncmp(e->d_name, head, strlen(head));
+	if (d) closedir(d);
+	return n;
+}
+
+static int psp_folders(void)
+{
+	char dir[700];
+
+	snprintf(dir, sizeof dir, "%s/Saves/PSP/.stversions", card);
+	return psp_count(dir, "PART[1] ");
+}
+/* The files of PART[1] in the older copies, whose names begin with `head`: in
+ * a folder of its own, each by the time it went there, or it is not counted */
+static int psp_older(const char *head)
+{
+	char dir[700], p[1800];
+	DIR *d;
+	struct dirent *e, *f;
+	int n = 0;
+
+	snprintf(dir, sizeof dir, "%s/Saves/PSP/.stversions", card);
+	d = opendir(dir);
+	while (d && (e = readdir(d))) {
+		DIR *in;
+
+		if (strncmp(e->d_name, "PART[1] ", 8) || strlen(e->d_name) != 23) continue;
+		snprintf(p, sizeof p, "%s/%s/SAVEDATA/PART[1]", dir, e->d_name);
+		if (!(in = opendir(p))) continue;
+		while ((f = readdir(in))) {
+			const char *at = strrchr(f->d_name, '~');
+			struct tm tm = { .tm_isdst = -1 };
+
+			if (strncmp(f->d_name, head, strlen(head)) || !at) continue;
+			if (sscanf(at + 1, "%4d%2d%2d-%2d%2d%2d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min,
+			           &tm.tm_sec) != 6)
+				continue;
+			tm.tm_year -= 1900;
+			tm.tm_mon--;
+			n += llabs((long long)mktime(&tm) - (long long)time(NULL)) < 300;
+		}
+		closedir(in);
+	}
+	if (d) closedir(d);
+	return n;
+}
+#define PSP_LINE "\n(?i)/SAVEDATA/PART\\[1\\]/*\n"
+#define PSP_WAIT "// waited for: (?i)/SAVEDATA/PART\\[1\\]/*\n"
+
+/* Both saves there and known, then the game writes them; the handheld goes off in
+ * the second one */
+static void psp_half(int who, bool away, bool last)
+{
+	char cmd[1500];
+
+	psp = who;
+	fresh();
+	cmdf(cmd, sizeof cmd, "cd '%s/Saves' && rm -rf PSP && mkdir -p 'PSP/SAVEDATA/PART[1]' PSP/SAVEDATA/WHOLE", card);
+	if (system(cmd)) { }
+	psp_write("PART[1]", "old data", 7200, false);
+	psp_write("WHOLE", "old data", 7200, false);
+	boot();
+	psp_play();
+	psp_write("WHOLE", "new data", 0, false);
+	psp_write("PART[1]", last ? "short" : NULL, 0, last);
+	stop();
+	world("gold", away);
+	boot();
+}
+
+static void check_psp(void)
+{
+	/* A PSP save is a folder of files, each written in place: one not whole is
+	 * held as a whole (src/syncpsp.h) */
+	char dir[600], part[700];
+	static const char *const F_[] = { "PARAM.SFO", "DATA.BIN", "ICON0.PNG" };
+	char l[100];
+	int k;
+
+	snprintf(dir, sizeof dir, "%s/Saves/PSP", card);
+	snprintf(part, sizeof part, "%s/SAVEDATA/PART[1]", dir);
+	for (k = 0; k < 2; k++) {
+		int i;
+
+		/* a file that is empty; then none is, and PARAM.SFO alone says it */
+		psp_half(1, true, k);
+		for (i = 0; i < 3; i++) {
+			snprintf(l, sizeof l, "LOOK HELD SAVEDATA/PART[1]/%s", F_[i]);
+			CHECK(looked(l), "a PSP save that is no whole one (%d): %s is held too", k, F_[i]);
+		}
+		CHECK(!looked("LOOK HELD SAVEDATA/WHOLE") && !looked("LOOK EMPTY SAVEDATA"), "the whole one goes (%d)", k);
+		ticks(1500);
+		CHECK(strstr(text_of(in(dir, ".stignore")), PSP_LINE) && psp_count(part, "") == 5 && !psp_older("DATA"),
+		      "the other one off: held, and nothing of it moved (%d)", k);
+		/* Another PSP game, which leaves it alone */
+		psp_play();
+		syncd_game_end("PSP");
+		stop();
+		boot();
+		CHECK(looked("LOOK HELD SAVEDATA/PART[1]/DATA.BIN"), "a game that did not write it: held on (%d)", k);
+		stop();
+		world("gold", false);
+		boot();
+		CHECK(until("LOOK BACK SAVEDATA/PART[1]/DATA.BIN"), "the other one's list in: its whole one comes (%d)", k);
+		ticks(1500);
+		CHECK(!strcmp(text_of(in(part, "DATA.BIN")), "peer data") && !strcmp(text_of(in(part, "ICON0.PNG")), "peer icon"),
+		      "all of it (%d)", k);
+		CHECK(psp_older("PARAM") == 1 && psp_older("DATA") == 1 && psp_older("ICON0") == 1 &&
+		      !psp_count(part, "DATA.sync"), "and each file of this one is in the older copies (%d)", k);
+		CHECK(!looked("LOOK DELETE SAVEDATA") && !looked("LOOK EMPTY SAVEDATA"), "and nothing is said of it (%d)", k);
+		CHECK(!strcmp(text_of(in(part, "../WHOLE/DATA.BIN")), "new data"), "the whole one is as its game wrote it (%d)", k);
+		stop();
+		boot();
+		ticks(1500);
+		CHECK(!strstr(text_of(in(dir, ".stignore")), "SAVEDATA") && psp_older("DATA") == 1,
+		      "come: nothing of the hold is left (%d)", k);
+		stop();
+	}
+	/* The game writes it again: its own from then on, even where PARAM.SFO is
+	 * the last file it writes */
+	for (k = 0; k < 2; k++) {
+		psp_half(1, true, false);
+		psp_play();
+		synchold_check_flushed = 0;
+		psp_write("PART[1]", "again", 0, k);
+		syncd_game_end("PSP");
+		CHECK(synchold_check_flushed >= 4, "what it wrote is out on the card: %d", synchold_check_flushed);
+		CHECK(!strstr(text_of(in(dir, ".stignore")), "SAVEDATA"), "written again: let go of (%d)", k);
+		stop();
+		world("gold", false);
+		boot();
+		ticks(1500);
+		CHECK(!looked("LOOK HELD SAVEDATA") && !strcmp(text_of(in(part, "DATA.BIN")), "again") && !psp_older("DATA"),
+		      "and goes as any save (%d)", k);
+		stop();
+	}
+	/* Nobody else has it: it stays, over starts */
+	psp_half(2, false, false);
+	ticks(2000);
+	stop();
+	boot();
+	ticks(1500);
+	CHECK(looked("LOOK HELD SAVEDATA/PART[1]/PARAM.SFO") && psp_count(part, "") == 5 && !psp_older("DATA"),
+	      "no other one anywhere: held on, and left as it is");
+	stop();
+	/* Let go of, and the other one gone with only a part of it come */
+	psp_half(1, true, false);
+	unlink(in(part, "DATA.BIN"));
+	put(in(dir, ".stignore"), "// held: waits here for the other devices\n" PSP_WAIT "// held: end\n*.zyperos-new\n" MORE);
+	psp_play();
+	CHECK(strstr(text_of(in(dir, ".stignore")), PSP_LINE), "a part of it here as a game starts: held again, as a whole");
+	syncd_game_end("PSP");
+	stop();
+	/* The same with nothing of the other one come: this one's back, from the
+	 * newest of its older copies, by one rename; the second time the end
+	 * went while its files got their names there */
+	for (k = 0; k < 2; k++) {
+		char cmd[3000];
+
+		psp_half(1, true, true);
+		cmdf(cmd, sizeof cmd, "cd '%s' && for t in 20250101-000000 20260101-000000; do "
+		         "mkdir -p \".stversions/PART[1] $t/SAVEDATA/PART[1]\"; done && "
+		         "printf old > '.stversions/PART[1] 20250101-000000/SAVEDATA/PART[1]/DATA~20250101-000000.BIN' && "
+		         "cd 'SAVEDATA/PART[1]' && for f in PARAM.SFO DATA.BIN ICON0.PNG; do mv $f "
+		         "\"../../.stversions/PART[1] 20260101-000000/SAVEDATA/PART[1]/$([ $f = '%s' ] && echo $f || "
+		         "echo ${f%%.*}~20260101-000000.${f#*.})\"; done && rm -f *",
+		         dir, k ? "DATA.BIN" : "");
+		CHECK(!system(cmd), "set up (%d)", k);
+		put(in(dir, ".stignore"), "// held: waits here for the other devices\n" PSP_WAIT "// held: end\n*.zyperos-new\n" MORE);
+		psp_play();
+		CHECK(strstr(text_of(in(dir, ".stignore")), PSP_LINE) && !strcmp(text_of(in(part, "DATA.BIN")), "short") &&
+		      psp_count(part, "") == 5, "none of it here as a game starts: this one's back, and held (%d)", k);
+		syncd_game_end("PSP");
+		stop();
+	}
+	/* What the devices share: a save not whole there is not taken for a whole
+	 * one, and this one's goes only for a whole one */
+	{
+		syncpsp_file f[2] = { { "PARAM.SFO", 20, 1000 }, { "DATA.BIN", 9, 999 } };
+		char cmd[1500];
+
+		psp_half(1, true, false);
+		stop();
+		CHECK(syncpsp_let(dir, "SAVEDATA/PART[1]/", false, f, 2, true, false) == SYNCPSP_STAYS && psp_count(part, "") == 5,
+		      "the shared data older than its PARAM.SFO: held on, nothing moved");
+		/* it ended while this one's files moved */
+		cmdf(cmd, sizeof cmd, "cd '%s' && mkdir -p '.stversions/PART[1] part/SAVEDATA/PART[1]' && mv 'SAVEDATA/PART[1]/ICON0.PNG' "
+		         "\".stversions/PART[1] part/SAVEDATA/PART[1]/ICON0~$(date +%%Y%%m%%d-%%H%%M%%S).PNG\"", dir);
+		CHECK(!system(cmd), "set up");
+		f[1].mtime = 1000;
+		CHECK(syncpsp_let(dir, "SAVEDATA/PART[1]/", false, f, 2, true, false) == SYNCPSP_COMES && psp_older("") == 3 &&
+		      psp_count(part, "") == 2, "a whole one there: this one's, all three files, in one older copy");
+		/* nothing here any more, and no older copy to end: one that is empty would hide it */
+		CHECK(syncpsp_let(dir, "SAVEDATA/PART[1]/", false, f, 2, true, false) == SYNCPSP_COMES && psp_older("") == 3 &&
+		      psp_folders() == 1, "nothing of it left here: no second folder: %d", psp_folders());
+		/* Beside a version of each that Syncthing made ten minutes before */
+		cmdf(cmd, sizeof cmd, "cd '%s/.stversions' && mkdir -p 'SAVEDATA/PART[1]' && t=$(date -r $(($(date +%%s) - 600)) "
+		         "+%%Y%%m%%d-%%H%%M%%S 2>/dev/null || date -d @$(($(date +%%s) - 600)) +%%Y%%m%%d-%%H%%M%%S) && "
+		         "for f in PARAM~$t.SFO DATA~$t.BIN ICON0~$t.PNG; do echo x > \"SAVEDATA/PART[1]/$f\"; done", dir);
+		CHECK(!system(cmd), "set up");
+		for (k = 0; k < SYNCTHIN_TIMES; k++) {
+			syncthin(dir, SYNCTHIN_AT[k]);
+			CHECK(psp_older("") == 3, "all three there %ld seconds later: %d", SYNCTHIN_AT[k], psp_older(""));
+		}
+		syncthin(dir, SYNCFOLDERS_KEEP_S + 60);
+		CHECK(!psp_older(""), "and none past the 30 days");
+	}
+	/* A note that says a game was open and not which */
+	psp_half(1, true, false);
+	stop();
+	put(in(dir, ".stignore"), "*.zyperos-new\n" MORE);
+	put(in(user, "sync/open-game"), "");
+	boot();
+	CHECK(looked("LOOK HELD SAVEDATA/PART[1]/DATA.BIN") && !looked("LOOK HELD SAVEDATA/WHOLE"),
+	      "a note that says no game: a save not whole is held, a whole one not");
+	stop();
+	psp = 0;
+}
+
 static void check_three(void)
 {
 	/* A second device paired, off since: what no list has stays held, a name
@@ -1290,6 +1558,7 @@ int main(int argc, char **argv)
 	if (argc > 2) {
 		if (!strcmp(argv[2], "writers")) check_writers();
 		else if (!strcmp(argv[2], "start")) check_start();
+		else if (!strcmp(argv[2], "psp")) check_psp();
 		else {
 			check_ready();
 			check_clock();
@@ -1308,6 +1577,7 @@ int main(int argc, char **argv)
 	check_start();
 	check_off();
 	check_cores();
+	check_psp();
 	check_three();
 	check_offline();
 	check_playing();

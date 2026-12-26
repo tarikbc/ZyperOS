@@ -38,6 +38,7 @@
 #include "syncfile.h"
 #include "syncfolders.h"
 #include "synchold.h"
+#include "syncpsp.h"
 #include "synclists.h"
 #include "syncpair.h"
 #include "syncpeers.h"
@@ -241,6 +242,7 @@ static struct {
 	bool note_on, note_open, noting, note_off;
 	long long note_real, note_mono;
 	synchold_names note;
+	syncpsp_marks psp;     /* the PSP saves held as its game started */
 	bool holds, holds_dirty;
 	bool holds_wait;   /* something is held until every device's list is in */
 	/* not started, as what was open could not be held: SPACE or FOLDER */
@@ -2467,6 +2469,18 @@ static bool hold_cores(long long since)
 	return ok;
 }
 
+static bool psp_game(const synchold_names *n) { return !strcasecmp(n->a, SYNCFOLDERS_PSP); }
+
+static void psp_root(char *out, size_t n) { path_of(out, n, P_CARD, "Saves/" SYNCFOLDERS_PSP); }
+
+static bool hold_psp(long long since)
+{
+	char root[800];
+
+	psp_root(root, sizeof root);
+	return hold_said(root, syncpsp_hold(root, since));
+}
+
 /* A game's files held where one of them is not there */
 static bool hold_game(const synchold_names *n)
 {
@@ -2479,6 +2493,7 @@ static bool hold_game(const synchold_names *n)
 	for (k = 0; k < 2; k++) ok &= hold_said(f->root[k], synchold_files(f->root[k], f->p[k], f->n[k]));
 	free(f);
 	/* a card's times are two seconds apart at worst */
+	if (psp_game(n)) ok &= hold_psp(n->at ? n->at - 4 : 0);
 	return hold_cores(n->at ? n->at - 4 : 0) && ok;
 }
 
@@ -2495,6 +2510,7 @@ static bool hold_every(void)
 		snprintf(root, sizeof root, "%s/Saves/%s", P_CARD, g.systems[i]);
 		ok &= hold_said(root, synchold_all(root, SAVE, 2, 0));
 	}
+	ok &= hold_psp(0);
 	snprintf(root, sizeof root, "%s/.zyperos", P_SHARED);
 	return hold_said(root, synchold_all(root, STATE, 2, 1)) && ok;
 }
@@ -2513,7 +2529,14 @@ static int ignores_keep(const char *root, const char *json)
 	lines[0] = '\0';
 	if (js_member(js_root(json, strlen(json)), "ignore", &arr))
 		while (js_next(arr, &it, &e))
-			if (js_str(e, l, sizeof l)) n += (size_t)sprintf(lines + n, "%s\n", l);
+			if (js_str(e, l, sizeof l)) {
+				size_t k = strlen(l);
+
+				memcpy(lines + n, l, k);
+				n += k;
+				lines[n++] = '\n';
+				lines[n] = '\0';
+			}
 	pthread_mutex_lock(&hold_mu);
 	if (!(held = synchold_load(root))) r = -1;
 	else if (*held) r = synchold_write(root, held, lines) ? 1 : -1;
@@ -3091,6 +3114,66 @@ static void let_ask(letting *l, const char *rel, const char *path, const struct 
 	t->same = same;
 }
 
+/* A file of a save held or waited for as a whole: let_psp's */
+static bool in_whole(const letting *l, const char *rel)
+{
+	char dir[SYNCHOLD_NAME];
+	const char *slash = strrchr(rel, '/');
+
+	if (!slash) return false;
+	snprintf(dir, sizeof dir, "%.*s", (int)(slash - rel) + 1, rel);
+	return synchold_holds(l->was, dir) || synchold_waits(l->was, dir);
+}
+
+/* The files another device has of `save` ("SAVEDATA/<save>/"), from
+ * /rest/db/browse's tree, no conflict copy; none when there are too many */
+static int psp_shared(jsv tree, const char *save, syncpsp_file *f, int max)
+{
+	jsv it = { 0 }, e, v;
+	size_t w = strcspn(save, "/");
+	int n = 0;
+
+	while (js_next(tree, &it, &e)) {
+		char name[SYNCHOLD_NAME], ty[48] = "", when[48] = "";
+
+		if (!js_member(e, "name", &v) || !js_str(v, name, sizeof name)) continue;
+		if (js_member(e, "type", &v)) js_str(v, ty, sizeof ty);
+		if (*save) {
+			if (strstr(ty, "DIRECTORY") && strlen(name) == w && !strncasecmp(name, save, w))
+				return js_member(e, "children", &v) ? psp_shared(v, save + w + 1, f, max) : 0;
+			continue;
+		}
+		if (strstr(ty, "DIRECTORY") || strstr(name, ".sync-conflict-")) continue;
+		/* Another device's names: none that leaves the folder */
+		if (n == max || strchr(name, '/') || snprintf(f[n].name, sizeof f->name, "%s", name) >= (int)sizeof f->name) return 0;
+		f[n].size = js_member(e, "size", &v) ? js_int(v) : -1;
+		f[n].mtime = js_member(e, "modTime", &v) && js_str(v, when, sizeof when) ? iso_time(when) : 0;
+		n++;
+	}
+	return n;
+}
+
+/* The PSP saves held or waited for as a whole (src/syncpsp.h). `b`:
+ * /rest/db/browse's answer, NULL with no other device */
+static void let_psp(letting *l, const char *b)
+{
+	syncpsp_file *f = malloc(sizeof *f * SYNCPSP_FILES);
+	char save[SYNCHOLD_NAME];
+	const char *at = l->was;
+	bool wait;
+
+	while (synchold_next_in(&at, save, sizeof save, &wait)) {
+		int n = f && b ? psp_shared(js_root(b, strlen(b)), save, f, SYNCPSP_FILES) : 0;
+		syncpsp_next to = f ? syncpsp_let(l->root, save, wait, f, n, l->in, l->all) : SYNCPSP_STAYS;
+
+		if (to != SYNCPSP_DONE) l->now = synchold_add(l->now, save, f ? to == SYNCPSP_COMES : wait);
+		if (to == SYNCPSP_STAYS) l->kept++;
+		else let_done(l, save);
+		if (to == SYNCPSP_COMES) l->waits++;
+	}
+	free(f);
+}
+
 /* A global copy of a held or waited-for file, `rel`. Here too with other
  * bytes, it was written with the shared one not known (a game started
  * before that came back): kept beside it as a conflict copy, so the shared
@@ -3104,7 +3187,7 @@ static void let_one(letting *l, const char *rel, long long size)
 	int i;
 
 	/* A name no line can be written for: another device's, never touched */
-	if (!synchold_line(rel, line, sizeof line)) return;
+	if (!synchold_line(rel, line, sizeof line) || in_whole(l, rel)) return;
 	if (!synchold_holds(l->was, rel) && !synchold_waits(l->was, rel)) return;
 	if (snprintf(p, sizeof p, "%s/%s", l->root, rel) >= (int)sizeof p) return;
 	/* A core's, empty in the shared list: that is how it is, or this one's
@@ -3228,7 +3311,7 @@ static bool let_own(letting *l, const char *sub, int depth)
 			if (depth < 3) ok = let_own(l, rel, depth + 1);
 			continue;
 		}
-		if (!synchold_holds(l->was, rel)) continue;
+		if (!synchold_holds(l->was, rel) || in_whole(l, rel)) continue;
 		if (st.st_size > 0) {
 			if (!tmp) continue;
 			p[strlen(p) - 4] = '\0';
@@ -3303,6 +3386,7 @@ static void holds_pass(void)
 		hold_step = true;
 		if (!hold_game_on && is && !strcmp(is, held)) {
 			if (b) let_tree(&l, js_root(b, strlen(b)), "", 0);
+			let_psp(&l, b);
 			ok = let_own(&l, "", 0);
 			if (ok && !l.all) l.now = synchold_keep(l.now, held, (const char *const *)l.done, l.ndone);
 			ok = ok && !synchold_same(l.now, held) && synchold_save(root, l.now);
@@ -4608,6 +4692,18 @@ static void hold_waited(const synchold_names *n)
 	}
 }
 
+/* The same for the PSP's saves, each as a whole, and what is held noted */
+static void hold_waited_psp(const synchold_names *n)
+{
+	char root[800];
+
+	g.psp.n = 0;
+	if (!psp_game(n)) return;
+	psp_root(root, sizeof root);
+	if (syncpsp_start(root, &g.psp) < 0)
+		fprintf(stderr, "sync: %s: what is still to come could not be held: %s\n", root, strerror(errno));
+}
+
 /* The clock, and one that no change of the time moves and that goes on in
  * sleep (macOS's monotonic one does) */
 static void note_clocks(long long *real, long long *mono)
@@ -4653,6 +4749,13 @@ static void note_shut(void)
 	for (k = 0; SYNCFOLDERS_CORE_DIRS[k]; k++) {
 		snprintf(p, sizeof p, "%s/Saves/%s", P_CARD, SYNCFOLDERS_CORE_DIRS[k]);
 		synchold_sync_new(p, since, CORE_DEEP);
+	}
+	if (psp_game(&g.note)) {
+		int n;
+
+		psp_root(p, sizeof p);
+		if ((n = syncpsp_end(p, since, &g.psp)))
+			fprintf(stderr, "sync: %s: %s\n", p, n > 0 ? "a save that was held is written again" : strerror(errno));
 	}
 	note_path(p, sizeof p);
 	if (!synchold_shut(p)) fprintf(stderr, "sync: could not shut the game's note: %s\n", strerror(errno));
@@ -4728,6 +4831,7 @@ static void *note_worker(void *arg)
 	/* A file of it let go of and still to come: held again first, so that
 	 * both are there after it */
 	hold_waited(&g.note);
+	hold_waited_psp(&g.note);
 	note_held_ms = plat_now_ms();
 	note_held = true;
 	if (g.note_off) {
@@ -4754,7 +4858,9 @@ void syncd_game_note(const char *folder, const char *stem, const char *state_bas
 	hold_game_on = true;
 	/* With Sync off no note of this game; but what was left open while it was
 	 * on, or what is still to come, is held before this game writes over it,
-	 * for when it is on again. A few small files read, nothing written else. */
+	 * for when it is on again. A few small files read, nothing written else.
+	 * The one start that does write it takes longer than the others: the
+	 * hold must be on the card before the game opens. */
 	g.note_off = !g.on || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)));
 	if (g.engine && !g.shot) {
 		snprintf(g.note.a, sizeof g.note.a, "%s", folder ? folder : "");

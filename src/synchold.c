@@ -196,6 +196,7 @@ bool synchold_line(const char *rel, char *out, size_t n)
 {
 	size_t k = strlen(ANY_CASE);
 	const char *c;
+	bool dir = *rel && rel[strlen(rel) - 1] == '/';
 
 	if (n) out[0] = '\0';
 	for (c = rel; *c; c++)
@@ -208,10 +209,11 @@ bool synchold_line(const char *rel, char *out, size_t n)
 		out[k++] = *rel;
 	}
 	/* All of it, or no line: a shorter one would be another file's */
-	if (*rel) {
+	if (*rel || (dir && k + 1 >= n)) {
 		out[0] = '\0';
 		return false;
 	}
+	if (dir) out[k++] = '*';
 	out[k] = '\0';
 	return true;
 }
@@ -363,7 +365,7 @@ char *synchold_keep(char *now, const char *was, const char *const *done, int n)
 {
 	size_t room = strlen(now) + strlen(was) + (size_t)n * (SYNCHOLD_NAME * 2 + 8) + 2, k;
 	char *out = malloc(room), l[LINE_MAX_], pat[SYNCHOLD_NAME * 2 + 4], own[LINE_MAX_];
-	bool folders = strstr(was, "/*") != NULL;
+	bool folders = strstr(was, "/*.") != NULL;
 	int i;
 
 	if (!out) return now;
@@ -485,7 +487,13 @@ bool synchold_more(const char *root, const char *const *lines)
 		memcpy(all, t, n + 1);
 		if (n && t[n - 1] != '\n') all[n++] = '\n';
 		for (l = lines; *l; l++)
-			if (!has_line(t, *l)) n += (size_t)sprintf(all + n, "%s\n", *l);
+			if (!has_line(t, *l)) {
+				k = strlen(*l);
+				memcpy(all + n, *l, k);
+				n += k;
+				all[n++] = '\n';
+			}
+		all[n] = '\0';
 		ok = syncfile_write_if_changed(p, all, n) >= 0;
 	}
 	free(all);
@@ -543,6 +551,29 @@ static bool waited_name(const char *l, char *out, size_t n)
 	}
 	out[k] = '\0';
 	return k && !*l;
+}
+
+bool synchold_next_in(const char **at, char *rel, size_t n, bool *wait)
+{
+	static const char HEAD[] = ANY_CASE "/";
+	char l[LINE_MAX_];
+
+	while (*at && **at) {
+		const char *p = l;
+		size_t k = 0, e;
+
+		*at = next_line(*at, l, sizeof l);
+		if ((*wait = !strncmp(p, WAIT, strlen(WAIT)))) p += strlen(WAIT);
+		e = strlen(p);
+		if (strncmp(p, HEAD, sizeof HEAD - 1) || e < sizeof HEAD + 2 || strcmp(p + e - 2, "/*")) continue;
+		for (p += sizeof HEAD - 1; *p && p[1] && k + 1 < n; p++) {
+			if (*p == '\\' && p[1]) p++;
+			rel[k++] = *p;
+		}
+		rel[k] = '\0';
+		if (k + 1 < n) return true;
+	}
+	return false;
 }
 
 int synchold_again(const char *root)
@@ -675,7 +706,7 @@ static int core_walk(const char *root, const char *sub, long long since, int dee
 		own++;
 	}
 	closedir(d);
-	if (!held && own && snprintf(p, sizeof p, "%s/%s", root, sub) < (int)sizeof p) out_on_card(p, O_DIRECTORY);
+	if (!held && n + own && snprintf(p, sizeof p, "%s/%s", root, sub) < (int)sizeof p) out_on_card(p, O_DIRECTORY);
 	return n + own;
 }
 

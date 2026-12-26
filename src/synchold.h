@@ -58,7 +58,8 @@ synchold_state synchold_read(const char *path, synchold_names *n);
 /* `rel`, a path in the folder, as a line that matches it alone, in any case:
  * Sync may share a file in another device's spelling (src/synccase.h), and
  * the note has the game's own. False, and `out` empty, for a name with a
- * control character: a name is one line, or it is not written */
+ * control character: a name is one line, or it is not written. With a "/" at
+ * its end, which no file's name has: every file in that folder. */
 bool synchold_line(const char *rel, char *out, size_t n);
 /* The hold in a .stignore's text, its lines alone; "" none. The caller frees. */
 char *synchold_take(const char *stignore);
@@ -72,6 +73,9 @@ bool synchold_any(const char *held);
 /* `held` with a line for `rel` more, held or waited for (the other one of
  * the two gone); `held` is freed */
 char *synchold_add(char *held, const char *rel, bool wait);
+/* The next line of a hold for every file in a folder, held or waited for:
+ * the folder with its "/" into `rel`. `*at` starts as the hold. */
+bool synchold_next_in(const char **at, char *rel, size_t n, bool *wait);
 /* `now` with the lines of `was` still to be decided after its own: all but
  * those of the `n` names in `done`, which a line for a whole folder left in
  * lets through; `now` is freed */

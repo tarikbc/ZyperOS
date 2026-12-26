@@ -76,8 +76,8 @@ told by a StateChanged event as it goes in and out. The world's
 "seed_folders" are the folders a config made before already has.
 
 The world's "index" ({"<folder ID>": {"root", "files": {"<path>": {"text",
-"peer"}}}}) is what Syncthing knew of a folder before it started: each file
-as it was, "peer" the bytes another device has ("" none has it); "slow", the
+"peer", "mod"}}}}) is what Syncthing knew of a folder before it started: each file
+as it was, "peer" the bytes another device has ("" none has it), "mod" their time; "slow", the
 seconds an answer on one file of it takes. As
 Syncthing 2.2.0's scan does (lib/model/folder.go), it looks as it starts and
 at each POST /rest/db/scan, by the folder's .stignore as it is then: a file
@@ -90,6 +90,7 @@ answer for it from the peers' files. "away": true, no device connected.
 Standard library only.
 """
 import base64
+import calendar
 import fnmatch
 import hashlib
 import json
@@ -307,6 +308,9 @@ def look(only=None):
                     if f.get("peer") and not world("away"):
                         with open(path, "w") as o:
                             o.write(f["peer"])
+                        if f.get("mod"):
+                            t = calendar.timegm(time.strptime(f["mod"], "%Y-%m-%dT%H:%M:%SZ"))
+                            os.utime(path, (t, t))
                         state.pop("#back " + rel)
                         add_event("ItemFinished", {"folder": fid, "item": rel, "error": None, "type": "file",
                                                    "action": "update"})
@@ -334,7 +338,7 @@ def browse(files):
                 at.append(have[0])
             at = have[0]["children"]
         at.append({"name": parts[-1], "type": "FILE_INFO_TYPE_FILE", "size": len(f["peer"]),
-                   "modTime": "2026-12-01T10:00:00Z"})
+                   "modTime": f.get("mod", "2026-12-01T10:00:00Z")})
     return top
 
 

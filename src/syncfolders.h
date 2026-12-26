@@ -89,6 +89,8 @@ typedef struct {
 
 /* The folders the core keeps of its own in Saves/ (not a system's) */
 extern const char *const SYNCFOLDERS_CORE_DIRS[];
+/* The PSP's, by its Roms folder: its saves are folders of files (src/syncpsp.h) */
+#define SYNCFOLDERS_PSP "PSP"
 
 /* A Roms folder's name as a folder ID's end: lower case, a dash for every
  * run of anything but a letter or a digit ("Game Boy Advance" ->
