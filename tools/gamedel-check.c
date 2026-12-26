@@ -39,6 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 static char root[] = "/tmp/zyperos-gamedel-check-XXXXXX";
@@ -723,6 +724,26 @@ int main(void)
 		deleted("a game in a folder of games: the game, never the folder or its neighbour:",
 		        GB, "Rom Hacks/Tetris DX Hack.gb", "Tetris DX Hack", gone, 4);
 		CHECK(there("Roms/Game Boy/Rom Hacks/Other Hack.gb"));
+	}
+	{
+		/* A cover that may share its data with a kept file (src/leftover.h) */
+		static gd_plan p = { .why = GD_OK, .n = 1, .kind = { GD_FILE } };
+		struct timeval t[2] = { { 1000, 0 }, { 1000, 0 } };
+		char kept[600];
+		gd_done done;
+
+		printf("a deleted cover that shares its data with a kept file is moved aside:\n");
+		put("Roms/Game Boy/.media/Pair.png", "png");
+		put("Roms/Game Boy/.media/.Pair.png.zyperos-kept", "png");
+		path_of(p.path[0], sizeof p.path[0], "Roms/Game Boy/.media/Pair.png");
+		path_of(kept, sizeof kept, "Roms/Game Boy/.media/.Pair.png.zyperos-kept");
+		CHECK(!utimes(p.path[0], t) && !utimes(kept, t));
+		gd_plan_run(&p, &done);
+		CHECK(done.game_gone && !there("Roms/Game Boy/.media/Pair.png") && there("Roms/Game Boy/.media/.Pair.png.zyperos-kept"));
+		CHECK(there("Roms/Game Boy/.media/.Pair.png.zyperos-kept2"));
+		CHECK(!unlink(kept));
+		path_of(kept, sizeof kept, "Roms/Game Boy/.media/.Pair.png.zyperos-kept2");
+		unlink(kept);
 	}
 	{
 		static const char *const gone[] = {

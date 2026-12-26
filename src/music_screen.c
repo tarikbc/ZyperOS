@@ -43,6 +43,7 @@
 #include "keyboard.h"
 #include "listbox.h"        /* gl_boxes_for: the List view's column and its media's box */
 #include "levels.h"
+#include "textadd.h"
 #include "lyrfetch.h"
 #include "lyrics.h"
 #include "lyrrun.h"
@@ -1179,8 +1180,8 @@ static void album_facts(album_ctx *c, int year, int n, int ms)
 	length_words(ms, c->length, sizeof c->length);
 	snprintf(songs, sizeof songs, TN(S_MP4_N_SONGS, n), n);
 	c->facts[0] = '\0';
-	if (year > 0) k += (size_t)snprintf(c->facts + k, sizeof c->facts - k, "%d \xc2\xb7 ", year);
-	snprintf(c->facts + k, sizeof c->facts - k, "%s", songs);
+	if (year > 0) text_addf(c->facts, sizeof c->facts, &k, "%d \xc2\xb7 ", year);
+	text_addf(c->facts, sizeof c->facts, &k, "%s", songs);
 }
 
 static mp4_exit songs_page(app *a, album_ctx *c, const char *heading, int at)

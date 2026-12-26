@@ -420,7 +420,7 @@ static bool port_plan(const gd_card *card, const gd_game *g, const gd_other *oth
                       int nothers, gd_plan *p, const char *romdir)
 {
 	static const char *const MEDIA[] = { "png", "mp4", "png.part", "mp4.part", "mp4.snap",
-	                                     "mp4.snap.part", "png.sgdb", "png.tmp", "png.pick",
+	                                     "mp4.snap.part", "png.sgdb", "png.sgdb.part", "png.new", "png.new.part", "png.tmp", "png.pick",
 	                                     "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	pi_port *ports = malloc(PI_MAX * sizeof *ports);
 	char (*mine)[PI_NAME] = malloc(PI_ITEMS * sizeof *mine);
@@ -486,7 +486,7 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	static bool shared[SHEET_NAMES];
 	static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
 	static const char *const MEDIA[] = { "png", "mp4", "png.part", "mp4.part", "mp4.snap",
-	                                     "mp4.snap.part", "png.sgdb", "png.tmp", "png.pick",
+	                                     "mp4.snap.part", "png.sgdb", "png.sgdb.part", "png.new", "png.new.part", "png.tmp", "png.pick",
 	                                     "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	char romdir[GD_PATH], stem[LIB_NAME], sbase[LIB_PATH], ds_image[GD_PATH] = "";
 	const char *slash, *core = g->core ? g->core : "";
@@ -716,8 +716,8 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	}
 
 	/* 4. Its cover and video snap, and what a fetch stopped halfway leaves
-	 * (src/net.c's .part, ssrun.c's .snap, sgdbrun.c's .sgdb, artshrink.c's
-	 * .tmp); and 5. its cached achievement set. By the name, which a .cue and
+	 * (src/net.c's .part, ssrun.c's .snap, sgdbrun.c's .sgdb, mediafile.c's
+	 * .new, artshrink.c's .tmp); and 5. its cached achievement set. By the name, which a .cue and
 	 * a .chd of one name share. */
 	if (shares_name(others, nothers, g->folder, g->name)) {
 		p->kept++;

@@ -1,7 +1,7 @@
 {
   "key": "NEOCD",
   "name": "Neo Geo CD",
-  "description": "Disc lid opens and closes",
+  "description": "The lid lifts on its back hinge, the disc runs down; the lid is pushed shut",
   "cell": 256,
   "cols": 8,
   "rows": 4,
@@ -9,155 +9,217 @@
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 26,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    77,
-    3,
-    119,
-    128
+    34,
+    31,
+    156,
+    191
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 770
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 150
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 90
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 100
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 120
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 170
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 1900
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 120
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 90
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 80
     },
     {
       "tile": 15,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 16,
-      "ms": 94
+      "ms": 60
+    },
+    {
+      "tile": 2,
+      "ms": 150
     },
     {
       "tile": 17,
-      "ms": 94
-    },
-    {
-      "tile": 18,
-      "ms": 93
-    },
-    {
-      "tile": 19,
-      "ms": 94
-    },
-    {
-      "tile": 20,
-      "ms": 94
-    },
-    {
-      "tile": 21,
-      "ms": 94
-    },
-    {
-      "tile": 22,
-      "ms": 93
-    },
-    {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 200
+    },
+    {
+      "tile": 18,
+      "ms": 240
+    },
+    {
+      "tile": 19,
+      "ms": 180
+    },
+    {
+      "tile": 20,
+      "ms": 80
+    },
+    {
+      "tile": 21,
+      "ms": 120
+    },
+    {
+      "tile": 22,
+      "ms": 80
+    },
+    {
+      "tile": 21,
+      "ms": 80
+    },
+    {
+      "tile": 22,
+      "ms": 80
+    },
+    {
+      "tile": 23,
+      "ms": 150
+    },
+    {
+      "tile": 24,
+      "ms": 80
+    },
+    {
+      "tile": 0,
+      "ms": 90
+    },
+    {
+      "tile": 25,
+      "ms": 110
+    },
+    {
+      "tile": 0,
+      "ms": 170
     }
   ],
-  "still_time_ms": 4300,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 8388608,
   "inputs": [
-    "source/NEOCD.png",
-    "source/SATURN-bay.png",
-    "source/DC-bay.png",
-    "source/NEOCD-bay.png",
-    "source/SEGACD-tray.png",
-    "source/NES-cartridge.png"
+    "pixel/NEOCD/palette.txt",
+    "pixel/NEOCD/case.txt",
+    "pixel/NEOCD/scene.json",
+    "pixel/NEOCD/poses/back+.txt",
+    "pixel/NEOCD/poses/closed.txt",
+    "pixel/NEOCD/poses/down1+.txt",
+    "pixel/NEOCD/poses/down2+.txt",
+    "pixel/NEOCD/poses/down3+.txt",
+    "pixel/NEOCD/poses/down4+.txt",
+    "pixel/NEOCD/poses/down5+.txt",
+    "pixel/NEOCD/poses/off.txt",
+    "pixel/NEOCD/poses/on-bomb.txt",
+    "pixel/NEOCD/poses/on-down+fire.txt",
+    "pixel/NEOCD/poses/on-fire.txt",
+    "pixel/NEOCD/poses/on-left.txt",
+    "pixel/NEOCD/poses/on-right.txt",
+    "pixel/NEOCD/poses/on-right+fire.txt",
+    "pixel/NEOCD/poses/on-up+fire.txt",
+    "pixel/NEOCD/poses/on-wing+opt.txt",
+    "pixel/NEOCD/poses/open+.txt",
+    "pixel/NEOCD/poses/open-a+.txt",
+    "pixel/NEOCD/poses/open-b+.txt",
+    "pixel/NEOCD/poses/over+.txt",
+    "pixel/NEOCD/poses/pk.txt",
+    "pixel/NEOCD/poses/pk2.txt",
+    "pixel/NEOCD/poses/pop+.txt",
+    "pixel/NEOCD/poses/up1+.txt",
+    "pixel/NEOCD/poses/up2+.txt",
+    "pixel/NEOCD/poses/up3+.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/consoles.js",
-    "groups/console-lids.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/NEOCD.png": "b44d6e3e646b072102e5ed0dc806fc301e6b6618613e5edab26e2a71c917db3a",
-    "source/SATURN-bay.png": "2a6465b81ae1730012707cca1dc3b4e3e308a9120908f5f050021396442de94a",
-    "source/DC-bay.png": "a9562b6ffff2652fd9fda44da80ce6fd69b8b6ef546ab6f9b457beb5483526e1",
-    "source/NEOCD-bay.png": "b2942cdb6b006a4dad87a167537c8cd9b2d06dc9eb979ed25acd75886ca84411",
-    "source/SEGACD-tray.png": "7fba4659a2c7388d8928e42564eaeeafe2ef7418b0760578f2b204b0472dee11",
-    "source/NES-cartridge.png": "e33bd3fccf2c111fc4ed121f7e689dbb3f5b476d82bbd92977bef3abeb7bf6a5"
+    "pixel/NEOCD/palette.txt": "599e5403e6ace1d8116e1365866c6d049224c12767e5d1729c3d85aaec2373c4",
+    "pixel/NEOCD/case.txt": "26ac436d3c564d76feb35dc1a16df392b9932c75b2cf97361b238ea84e66d3ad",
+    "pixel/NEOCD/scene.json": "34efa9131ca46182a614f34f296b64f1a546899fa3cdd9f6f158a667b2d3e4c8",
+    "pixel/NEOCD/poses/back+.txt": "c0d76eae8912768169d59e25cb63d5d7cf6f82c8ad68b888a3b54f741d3c67c5",
+    "pixel/NEOCD/poses/closed.txt": "402ced57aea1027fea9429b27f05e370e41aceca55c7527bfc2a897f7843af93",
+    "pixel/NEOCD/poses/down1+.txt": "28e4d252b93b2374f07b0f22d32528a6fd5486ca7a5600c9e959ff2ab361db1d",
+    "pixel/NEOCD/poses/down2+.txt": "3df42e0d4382d43e7e553688e9855d68024f7aa10b35b37fc2361f4fb4830a95",
+    "pixel/NEOCD/poses/down3+.txt": "328d6d507e1edd59cecc60d874d80e4006bb4000ae9b16fe936526954c43d9d0",
+    "pixel/NEOCD/poses/down4+.txt": "1438a7670cc5bc58d9450740bf0be3cf8a4365a0660f3f1d4addb7e01dbb61c9",
+    "pixel/NEOCD/poses/down5+.txt": "0abfe87891482902611f9e8fb2178bf26850630b1edd1f74c65d0f555d5c9292",
+    "pixel/NEOCD/poses/off.txt": "285c0fc9ee3a2feaf09906d464c985ca19949950390384948a3c6a5ad314385b",
+    "pixel/NEOCD/poses/on-bomb.txt": "f71121ea68b0a6d32bd9cc24c863e9545bf3d4643a0c4a164329547b284a7e1d",
+    "pixel/NEOCD/poses/on-down+fire.txt": "6c42921940e364c05bb5bb82cf59002ce99a6bd2db43e5894dc28a027c87d0b2",
+    "pixel/NEOCD/poses/on-fire.txt": "54ffd1f1a1e67b43441327e3c8242b684845f9f9825cb9d5b07f02d430fc10c7",
+    "pixel/NEOCD/poses/on-left.txt": "cdd1791add2fcbe073488891e7cb7b897930c67c3eeec36a61bb8f5e372f6d8a",
+    "pixel/NEOCD/poses/on-right.txt": "6ba270c7bc2f71046d9cd6481e795f994d5f501f98562b18b812dce2cee8522d",
+    "pixel/NEOCD/poses/on-right+fire.txt": "5cceaf179161b72f30d28ee0d0ecb3e2ac04cb7639b988239f05fc1c527c04b7",
+    "pixel/NEOCD/poses/on-up+fire.txt": "f0edd4d7fd56b2609454536b77e7a34fe90c41d9f11fa973eedb2d6dd41e1983",
+    "pixel/NEOCD/poses/on-wing+opt.txt": "65fea0c051f29c734b9635473d129eeb427d853a435da2e19d5785e6a0e6967b",
+    "pixel/NEOCD/poses/open+.txt": "9d5a0e74b5a288f9be59118719e43bd08b9cdc136779b1502009b2ebf3c7e7b5",
+    "pixel/NEOCD/poses/open-a+.txt": "db4b45cb503e9cef6d2d17c8d55275f71dd6abf318a69b03572059930daa93f2",
+    "pixel/NEOCD/poses/open-b+.txt": "6fc6a7744705078b9c2f42420d3fe64a645200aabbf7fca43a54463ec7bb7a3e",
+    "pixel/NEOCD/poses/over+.txt": "1e4fc441ccdf5e306572d1f23a828a7f82171c8a26b58b6b86df12c558d3c8c6",
+    "pixel/NEOCD/poses/pk.txt": "37b2b0ddd23816b53c7a9d24d8a85d2cca31c831a0187db5502bc9057f8ccb00",
+    "pixel/NEOCD/poses/pk2.txt": "3b6a38c2a2e48b8ef3eec13517eac608932be57ff395c06bf30a4dfdc14735eb",
+    "pixel/NEOCD/poses/pop+.txt": "ca6555ca23b16b752cd7bff2739c4ace6e1cadbd2b363e7dc8bbb8d5524ecd06",
+    "pixel/NEOCD/poses/up1+.txt": "1ec5f3d5c8c9a9b57e0faee3388d212931db3ce6bbf7ba7bb09b02542c675ea6",
+    "pixel/NEOCD/poses/up2+.txt": "a9a2144b9c545553c39926d1b207cb9024f86b058a5466d02c4a0c98726be14a",
+    "pixel/NEOCD/poses/up3+.txt": "8f1d30773579ffd0b0ad006e0beb113b67ea4a7619b964f8f68ab6e37514db83"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/consoles.js": "a103191b346682f962f9fb7031856ce9ba78f60ae750ad6e13d517fd813c4a4c",
-    "groups/console-lids.js": "9e61b415cb76dd0086560189e4f777c6115165d1a62a34331277cf211e8727d9"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "NEOCD.png",
   "still": "NEOCD-still.png",
-  "atlas_sha256": "633ffbbda66aadda624574e8f1c431d0b0f88ae8af353f3b34495c07876bfa92",
-  "still_sha256": "18ee51d2fd04615b232dbafbd9c5165156d2956a6f4652fee9b34f7eb2de36ba"
+  "atlas_sha256": "34d1265e09e97591d37cc21b25a9a959e0e85014e25b2e2ca56e8f93aab8a70a",
+  "still_sha256": "948bd475d760bf198248604997fe2cc482828b95e8cdd6d4e6736692873b379a"
 }

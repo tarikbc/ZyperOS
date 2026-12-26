@@ -172,6 +172,14 @@ class Launcher:
     def drawn(self, text):
         return text in walk.drawn_lines(self.log())
 
+    def afresh(self):
+        """What is drawn from here on is said again (deskwalk's afresh)"""
+        walk.afresh(self.sock)
+
+    def drawn_afresh(self, text):
+        """`text` drawn since the last afresh()"""
+        return text in walk.drawn_lines(walk.fresh(self.log()))
+
     def count(self, line):
         return self.log().count(line)
 
@@ -365,7 +373,10 @@ def to_video(L):
         ok = L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn')
     if ok:
         L.key('a')
-        ok = L.waited(lambda: 'VIDEO\tshow=1' in L.daemon.got, 'A on it: the video player up (VIDEO show=1)')
+        # and its key Pause: the launcher has heard that it plays, so the
+        # next A pauses it
+        ok = (L.waited(lambda: 'VIDEO\tshow=1' in L.daemon.got, 'A on it: the video player up (VIDEO show=1)') and
+              L.waited(lambda: L.drawn('Pause'), 'the video playing drawn'))
     return ok
 
 
@@ -403,10 +414,13 @@ def video_paused_press(binary, desk, tmp):
     try:
         if not (home(L) and to_video(L)):
             return
+        L.afresh()
         L.key('a')
         if not L.waited(lambda: L.daemon.state == 'paused', 'A: the video paused'):
             return
-        if not L.waited(lambda: L.drawn('Play'), 'the video paused drawn'):
+        # as in paused_press: Play said since the press, not the one drawn
+        # before the daemon said it plays
+        if not L.waited(lambda: L.drawn_afresh('Play'), 'the video paused drawn'):
             return
         L.click()
         off = L.waited(lambda: OFF in L.log(), 'a click of POWER: the power-off')
@@ -533,11 +547,14 @@ def paused_press(binary, desk, tmp):
     try:
         if not (home(L) and lg.to_now_playing(L)):
             return
+        L.afresh()
         L.key('a')
         if not L.waited(lambda: L.daemon.state == 'paused', 'A: the song paused'):
             return
-        # the launcher has heard it once it has drawn the paused song's key
-        if not L.waited(lambda: L.drawn('Play'), 'Now Playing drawn paused'):
+        # the launcher has heard it once it has drawn the paused song's key,
+        # Play, which it also draws as the page opens, before the daemon says
+        # that it plays: so since the press
+        if not L.waited(lambda: L.drawn_afresh('Play'), 'Now Playing drawn paused'):
             return
         L.click()
         off = L.waited(lambda: OFF in L.log(), 'a click of POWER: the power-off')

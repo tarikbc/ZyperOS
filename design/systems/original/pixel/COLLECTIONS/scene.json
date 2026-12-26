@@ -1,0 +1,46 @@
+{
+ "key": "COLLECTIONS",
+ "name": "Collections",
+ "description": "Three cartridges in a stack lift one after the other, fall and settle",
+ "region": [
+  40,
+  34,
+  172,
+  176
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1500
+  ],
+  [
+   "a1",
+   60
+  ],
+  [
+   "a2",
+   80
+  ],
+  [
+   "a3",
+   90
+  ],
+  [
+   "b1",
+   80
+  ],
+  [
+   "b2",
+   80
+  ],
+  [
+   "c1",
+   70
+  ],
+  [
+   "c2",
+   80
+  ]
+ ]
+}

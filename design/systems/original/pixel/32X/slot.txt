@@ -1,0 +1,8 @@
+# the empty slot: the black hole stays; its far wall one tone up, a rail at each end, the near lip lit in one tone
+rect 118 49 188 51 g
+row 51 121 184 c
+rect 121 52 184 58 a
+rect 121 52 123 57 b
+rect 182 52 184 57 b
+row 58 115 189 q
+row 59 115 189 o

@@ -1,5 +1,6 @@
 CHECKS += check-i18n-shots
 #@ slots: all
+#@ short: SHOTS_ENGLISH
 #@ handhelds
 #| the main screens in every language and the pseudo-locale, from the host build, as every
 #| handheld in `config/handhelds` (`--device`; the Smart Pro's canvas is 1624 units wide,

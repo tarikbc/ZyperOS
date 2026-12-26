@@ -1,0 +1,397 @@
+# nothing of the sampled cartridge stays
+row 38 156 205 .
+row 39 156 205 .
+row 40 156 205 .
+row 41 156 205 .
+row 42 156 205 .
+row 43 156 205 .
+row 44 156 205 .
+row 45 156 205 .
+row 46 156 205 .
+row 47 156 205 .
+row 48 156 205 .
+row 49 156 205 .
+row 50 156 205 .
+row 51 156 205 .
+row 52 156 205 .
+row 53 156 205 .
+row 54 156 205 .
+row 55 156 205 .
+row 56 156 205 .
+row 57 156 205 .
+row 58 156 205 .
+row 59 156 205 .
+row 60 156 205 .
+row 61 156 205 .
+row 62 156 205 .
+row 63 156 205 .
+row 64 156 205 .
+row 65 156 205 .
+row 66 156 205 .
+row 67 156 205 .
+row 68 156 205 .
+row 69 156 205 .
+row 70 156 205 .
+row 71 156 205 .
+row 72 156 205 .
+row 73 156 205 .
+row 74 156 205 .
+row 75 156 205 .
+row 76 156 205 .
+row 77 156 205 .
+row 78 156 205 .
+row 79 156 205 .
+row 80 156 205 .
+row 81 156 205 .
+row 82 156 205 .
+row 83 156 205 .
+row 84 156 205 .
+# body: lit back edge, top face, front, side face, one closed outline
+row 40 164 198 a
+cell 163 41 a
+row 41 164 198 l
+cell 198 41 a
+cell 162 42 a
+cell 163 42 A
+row 42 164 196 f
+row 42 196 198 h
+cell 198 42 a
+cell 161 43 a
+cell 162 43 A
+row 43 163 196 f
+cell 196 43 h
+row 43 197 199 c
+cell 199 43 a
+cell 160 44 a
+cell 161 44 A
+row 44 162 196 o
+row 44 196 199 c
+cell 199 44 a
+cell 160 45 a
+cell 161 45 A
+row 45 162 196 e
+row 45 196 199 c
+cell 199 45 a
+cell 160 46 a
+cell 161 46 A
+row 46 162 196 e
+row 46 196 199 c
+cell 199 46 a
+cell 160 47 a
+cell 161 47 A
+row 47 162 196 e
+row 47 196 199 c
+cell 199 47 a
+cell 160 48 a
+cell 161 48 A
+row 48 162 196 e
+row 48 196 199 c
+cell 199 48 a
+cell 160 49 a
+cell 161 49 A
+row 49 162 196 e
+row 49 196 199 c
+cell 199 49 a
+cell 160 50 a
+cell 161 50 l
+row 50 162 196 e
+row 50 196 199 c
+cell 199 50 a
+cell 160 51 a
+cell 161 51 l
+row 51 162 196 e
+row 51 196 199 c
+cell 199 51 a
+cell 160 52 a
+cell 161 52 l
+row 52 162 196 e
+row 52 196 199 c
+cell 199 52 a
+cell 160 53 a
+cell 161 53 l
+row 53 162 196 e
+row 53 196 199 c
+cell 199 53 a
+cell 160 54 a
+cell 161 54 l
+row 54 162 196 e
+row 54 196 199 c
+cell 199 54 a
+cell 160 55 a
+cell 161 55 l
+row 55 162 196 e
+row 55 196 199 c
+cell 199 55 a
+cell 160 56 a
+cell 161 56 l
+row 56 162 196 e
+row 56 196 199 c
+cell 199 56 a
+cell 160 57 a
+cell 161 57 l
+row 57 162 196 e
+row 57 196 199 c
+cell 199 57 a
+cell 160 58 a
+cell 161 58 h
+row 58 162 196 e
+row 58 196 199 c
+cell 199 58 a
+cell 160 59 a
+cell 161 59 h
+row 59 162 196 e
+row 59 196 199 c
+cell 199 59 a
+cell 160 60 a
+cell 161 60 h
+row 60 162 196 e
+row 60 196 199 c
+cell 199 60 a
+cell 160 61 a
+cell 161 61 h
+row 61 162 196 e
+row 61 196 199 c
+cell 199 61 a
+cell 160 62 a
+cell 161 62 h
+row 62 162 196 e
+row 62 196 199 c
+cell 199 62 a
+cell 160 63 a
+cell 161 63 h
+row 63 162 196 e
+row 63 196 199 c
+cell 199 63 a
+cell 160 64 a
+cell 161 64 h
+row 64 162 196 e
+row 64 196 199 c
+cell 199 64 a
+cell 160 65 a
+cell 161 65 h
+row 65 162 196 e
+row 65 196 199 c
+cell 199 65 a
+cell 160 66 a
+cell 161 66 h
+row 66 162 196 e
+row 66 196 199 c
+cell 199 66 a
+cell 160 67 a
+cell 161 67 h
+row 67 162 196 e
+row 67 196 199 c
+cell 199 67 a
+cell 160 68 a
+cell 161 68 h
+row 68 162 196 e
+row 68 196 199 c
+cell 199 68 a
+cell 160 69 a
+cell 161 69 h
+row 69 162 196 e
+row 69 196 199 c
+cell 199 69 a
+cell 160 70 a
+cell 161 70 h
+row 70 162 196 e
+row 70 196 199 c
+cell 199 70 a
+cell 160 71 a
+cell 161 71 h
+row 71 162 196 e
+row 71 196 199 c
+cell 199 71 a
+cell 160 72 a
+cell 161 72 h
+row 72 162 196 e
+row 72 196 199 c
+cell 199 72 a
+cell 160 73 a
+cell 161 73 h
+row 73 162 196 e
+row 73 196 199 c
+cell 199 73 a
+cell 160 74 a
+cell 161 74 h
+row 74 162 196 e
+row 74 196 199 c
+cell 199 74 a
+cell 160 75 a
+cell 161 75 h
+row 75 162 196 e
+row 75 196 199 c
+cell 199 75 a
+cell 160 76 a
+row 76 161 196 h
+row 76 196 198 c
+cell 198 76 a
+row 77 160 198 a
+# ribs of the grip
+row 59 161 169 m
+row 59 188 196 m
+row 60 161 169 a
+row 60 188 199 a
+row 62 161 169 m
+row 62 188 196 m
+row 63 161 169 a
+row 63 188 199 a
+row 65 161 169 m
+row 65 188 196 m
+row 66 161 169 a
+row 66 188 199 a
+row 68 161 169 m
+row 68 188 196 m
+row 69 161 169 a
+row 69 188 199 a
+row 71 161 169 m
+row 71 188 196 m
+row 72 161 169 a
+row 72 188 199 a
+# label
+row 46 163 195 a
+cell 163 47 a
+row 47 164 194 s
+cell 194 47 a
+cell 163 48 a
+row 48 164 168 s
+row 48 168 170 a
+row 48 170 172 s
+cell 172 48 a
+row 48 173 175 s
+cell 175 48 a
+row 48 176 179 s
+row 48 179 182 a
+row 48 182 184 s
+row 48 184 186 a
+row 48 186 188 s
+cell 188 48 a
+row 48 189 194 s
+cell 194 48 a
+cell 163 49 a
+row 49 164 167 s
+cell 167 49 a
+row 49 168 171 s
+cell 171 49 a
+cell 172 49 s
+cell 173 49 a
+cell 174 49 s
+cell 175 49 a
+row 49 176 179 s
+cell 179 49 a
+row 49 180 183 s
+cell 183 49 a
+row 49 184 187 s
+cell 187 49 a
+cell 188 49 s
+cell 189 49 a
+row 49 190 194 s
+cell 194 49 a
+cell 163 50 a
+row 50 164 167 s
+cell 167 50 a
+row 50 168 171 s
+cell 171 50 a
+cell 172 50 s
+cell 173 50 a
+cell 174 50 s
+cell 175 50 a
+row 50 176 179 s
+row 50 179 181 a
+row 50 181 183 s
+cell 183 50 a
+row 50 184 187 s
+cell 187 50 a
+cell 188 50 s
+cell 189 50 a
+row 50 190 194 s
+cell 194 50 a
+cell 163 51 a
+row 51 164 167 s
+cell 167 51 a
+row 51 168 171 s
+cell 171 51 a
+cell 172 51 s
+cell 173 51 a
+cell 174 51 s
+cell 175 51 a
+row 51 176 179 s
+cell 179 51 a
+row 51 180 183 s
+cell 183 51 a
+row 51 184 187 s
+cell 187 51 a
+cell 188 51 s
+cell 189 51 a
+row 51 190 194 s
+cell 194 51 a
+cell 163 52 a
+row 52 164 168 s
+row 52 168 170 a
+row 52 170 172 s
+cell 172 52 a
+row 52 173 175 s
+row 52 175 178 a
+cell 178 52 s
+row 52 179 182 a
+row 52 182 184 s
+row 52 184 186 a
+row 52 186 188 s
+cell 188 52 a
+row 52 189 194 s
+cell 194 52 a
+cell 163 53 a
+row 53 164 194 s
+cell 194 53 a
+cell 163 54 a
+cell 164 54 s
+row 54 165 169 H
+row 54 169 173 E
+row 54 173 177 L
+row 54 177 181 J
+row 54 181 185 C
+row 54 185 189 N
+row 54 189 193 B
+cell 193 54 s
+cell 194 54 a
+cell 163 55 a
+cell 164 55 s
+row 55 165 169 H
+row 55 169 173 E
+row 55 173 177 L
+row 55 177 181 J
+row 55 181 185 C
+row 55 185 189 N
+row 55 189 193 B
+cell 193 55 s
+cell 194 55 a
+cell 163 56 a
+row 56 164 194 s
+cell 194 56 a
+row 57 163 195 a
+# the foot with its contacts
+cell 162 78 a
+row 78 163 195 c
+cell 195 78 a
+row 79 162 165 a
+row 79 165 167 D
+cell 167 79 a
+row 79 168 170 D
+cell 170 79 a
+row 79 171 173 D
+cell 173 79 a
+row 79 174 176 D
+cell 176 79 a
+row 79 177 179 D
+cell 179 79 a
+row 79 180 182 D
+cell 182 79 a
+row 79 183 185 D
+cell 185 79 a
+row 79 186 188 D
+cell 188 79 a
+row 79 189 191 D
+cell 191 79 a
+row 79 192 194 D
+row 79 194 196 a
+row 80 162 196 a

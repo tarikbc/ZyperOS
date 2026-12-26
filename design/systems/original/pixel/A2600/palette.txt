@@ -1,0 +1,40 @@
+a #0c0f19
+b #0f1423
+c #27232b
+d #2a2c3d
+e #323445
+f #4d3628
+g #3b3c4c
+h #444557
+i #4b4c5e
+j #594e4a
+k #58586b
+l #636377
+m #7f7167
+n #737489
+o #87879b
+p #9897a6
+q #aba3a3
+r #c3b4a6
+s #f4e5d0
+t #f7f6f6
+A #a96e38
+B #825533
+C #d39652
+D #efb977
+E #f7d099
+F #f6d4a4
+G #fae5c3
+H #e74442
+I #ddc2a0
+J #ea645b
+K #c4a786
+L #ba2f34
+M #a78361
+N #ea831f
+u #f2b42c  yellow stripe of the label
+v #35507a  sky of the label
+w #22304f  night sky of the label
+O #a0282d  a key that is down
+P #c9564e  a key that is down
+Q #70492c  a key that is down

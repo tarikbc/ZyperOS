@@ -1,0 +1,40 @@
+a #0e1019
+b #171a24
+c #1c1f2f
+d #282935
+e #383741
+f #47444f
+g #4e4a54
+h #38603c
+i #5f5b67
+j #5c5d76
+k #6d6a78
+l #756b68
+m #7f7a85
+n #8e8891
+o #aa9585
+p #9d97a3
+q #b4adb3
+r #cab5a0
+s #d5d1ce
+t #f1e7c6
+A #fadcb4
+B #f9deba
+C #d8bea1
+D #fad8ad
+E #f4d4af
+F #e6ceaf
+G #bca089
+H #fbe5c3
+I #c8ad93
+J #f3e4bd
+K #e8c9a7
+L #68985c
+1 #e4e7ee  disc, lit
+2 #bfc6d4  disc
+3 #949cb0  disc, shade
+4 #6f7890  disc, deep shade
+5 #7cf06a  power light, on
+6 #5d6b7e  lid stripe, blue
+7 #8291a0  lid stripe, blue light
+M #807d8d  a key's end that is up

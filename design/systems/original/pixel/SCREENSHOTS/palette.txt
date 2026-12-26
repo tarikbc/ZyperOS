@@ -1,0 +1,17 @@
+a #161b30 the outline
+b #fbf2d0 a print
+c #fffdf0 a print, lit
+d #d8cdaa a print, in shade
+e #f58a6a the picture's sky
+f #fbcf33 the picture's sky, low
+g #fff4d1 the sun
+h #3a67ad the sea
+i #86b6f2 a wave
+j #27477a an island
+k #232a47 the video's frame
+l #3a4160 the video's film edge
+m #fbf2d0 a hole of the film
+n #a6d23a the play mark, and the caption
+o #6c9a2b lime, in shade
+p #e5484d the record light
+q #8a90a6 a caption

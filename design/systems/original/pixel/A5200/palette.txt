@@ -1,0 +1,41 @@
+a #0d0d11
+b #131326
+c #17151f
+d #1f1f2e
+e #2b2b39
+f #343340
+g #3b3b47
+h #464451
+i #4d4b58
+j #5f5b67
+k #605f79
+l #756664
+m #706b7a
+n #857f89
+o #968789
+p #ae9793
+q #a29ea6
+r #cab0a5
+s #c1bbc1
+t #cfc7cc
+A #f1cdb1
+B #f06a4e
+C #f4d810
+D #ccbb1d
+E #f2b27b
+F #cc9478
+G #50ba43
+H #b19e3c
+I #9c3935
+J #746636
+K #09a1d7
+L #52925c
+M #5dacca
+N #fba331
+O #8b7976  a key that is down
+P #42754a  a key that is down
+Q #409536  a key that is down
+R #c0553e  a key that is down
+S #a57954  a key that is down
+T #d2ba0e  a key that is down
+U #86312e  a key that is down

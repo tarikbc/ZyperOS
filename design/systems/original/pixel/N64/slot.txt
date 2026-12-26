@@ -1,0 +1,8 @@
+# the empty slot: the far wall one tone up, two dust flaps that meet in a dark seam, the lit near lip
+rect 107 68 180 75 a
+row 69 111 179 c
+row 70 111 179 e
+row 71 111 179 a
+row 72 111 179 c
+col 145 70 73 a
+row 74 106 179 k

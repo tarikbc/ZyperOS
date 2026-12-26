@@ -49,6 +49,13 @@ def _hook(kind, value, trace):
     _real_hook(kind, value, trace)
 
 
+# In place from the import on, not from the first folder: in sys.exit(main())
+# Python takes sys.exit before main() runs and makes one, and a failure ended
+# by the real one took the folder with its logs. Without a folder they only
+# note how the script ends
+sys.exit, sys.excepthook = _exit, _hook
+
+
 def _stop(sig, _frame):
     """SIGTERM and SIGHUP end Python past every finally: an exit instead. A
     second one does not cut the cleaning short"""
@@ -126,7 +133,7 @@ def folder(prefix):
     if d:
         _sweep(d)
     if not _made:
-        sys.exit, sys.excepthook = _exit, _hook
+        _end['failed'] = False      # an exit that something caught before this
         atexit.register(_finish, os.getpid())
         if threading.current_thread() is threading.main_thread():
             for s in (signal.SIGTERM, signal.SIGHUP):

@@ -1,0 +1,81 @@
+{
+  "key": "ADD",
+  "name": "Add your games",
+  "description": "A blank cartridge hops and lands; its lime plus swells and two sparks flash",
+  "cell": 256,
+  "cols": 6,
+  "rows": 1,
+  "unique": 6,
+  "duration_ms": 1820,
+  "kind": "system",
+  "static": false,
+  "expected_poses": 6,
+  "pixel": true,
+  "grid": 256,
+  "motion_bounds": [
+    48,
+    26,
+    182,
+    200
+  ],
+  "frames": [
+    {
+      "tile": 0,
+      "ms": 1400
+    },
+    {
+      "tile": 1,
+      "ms": 70
+    },
+    {
+      "tile": 2,
+      "ms": 100
+    },
+    {
+      "tile": 3,
+      "ms": 60
+    },
+    {
+      "tile": 4,
+      "ms": 90
+    },
+    {
+      "tile": 5,
+      "ms": 100
+    }
+  ],
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 1572864,
+  "inputs": [
+    "pixel/ADD/palette.txt",
+    "pixel/ADD/case.txt",
+    "pixel/ADD/scene.json",
+    "pixel/ADD/poses/down.txt",
+    "pixel/ADD/poses/land.txt",
+    "pixel/ADD/poses/pop.txt",
+    "pixel/ADD/poses/rest.txt",
+    "pixel/ADD/poses/top.txt",
+    "pixel/ADD/poses/up.txt"
+  ],
+  "renderers": [
+    "../../tools/systemart-pixel.py"
+  ],
+  "input_sha256": {
+    "pixel/ADD/palette.txt": "b272f9c85e23daa964324f202d9eca3a13e30360548b883bed18f40da622323b",
+    "pixel/ADD/case.txt": "53f918f80960386a0ba9544587f653372601cebe8f86758e1d4732de2d708906",
+    "pixel/ADD/scene.json": "27f63022f74ca8adf964f717f85fa960390d4ca68326c92edd9b84dd8260ff62",
+    "pixel/ADD/poses/down.txt": "2a9919c020dfffd8e0e4eecb7daebf49a53a797afbb3c73dd97e79259b3e41fc",
+    "pixel/ADD/poses/land.txt": "37c5b5197bd09c2ef98829b5937c4aed783784d57dfd2ce742904492d0ccc4f2",
+    "pixel/ADD/poses/pop.txt": "2e250c69e63dfa9caaaf55edecb3949cb726f7d23774e377b9f8fdda297bd811",
+    "pixel/ADD/poses/rest.txt": "f41f90d606a872890ba0f2a72234ddba576732c71c00d25f17730c461f0b25ad",
+    "pixel/ADD/poses/top.txt": "33cd06e2dcdc5a83ea88048b19070007fab0eff9bc7131b7cbbafe1a9db7c30e",
+    "pixel/ADD/poses/up.txt": "6c8a1daa40bbdb9e4c5864b87c678c92056e063200c4e25a942bc9127adc7feb"
+  },
+  "renderer_sha256": {
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
+  },
+  "atlas": "ADD.png",
+  "still": "ADD-still.png",
+  "atlas_sha256": "324d19d8c3db0811fbfd736680b24ab22371e08d4296dfc564dd7197ecfe6733",
+  "still_sha256": "c31d94969306d7705df4200ea8c4d86dc8a9addec6aee9d17de22425b8535559"
+}
