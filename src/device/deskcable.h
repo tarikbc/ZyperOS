@@ -13,6 +13,8 @@
  *   gadget/UDC           the gadget's UDC: "fake.udc" when bound
  *   net/usb0/carrier     1 once the computer opened its network
  *   address              1 once it answers at its address
+ *   own                  0 until usb0 has the handheld's own address (no
+ *                        file: it has it), which the network thread gives it
  *   answers              1: the computer answers an ARP request
  *   radio                none: no Wi-Fi adapter seen (no file: there is one)
  *
@@ -48,5 +50,7 @@ int      deskcable_configured(void);
 bool     deskcable_sense(link_sense *o);
 void     deskcable_reconnect(void);
 bool     deskcable_no_radio(void);
+/* Whether usb0 has the handheld's own address */
+bool     deskcable_own_addr(void);
 
 #endif

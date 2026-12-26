@@ -125,6 +125,10 @@ sshlink_mode sshlink_step(sshlink_plan *p, const sshlink_facts *f, sshlink_mode 
 	want = sshlink_want(&g);
 	/* And one ended now (a radio came) the same */
 	if (p->mode == SSHLINK_CABLE && want != SSHLINK_CABLE && f->cable) p->spent = true;
+	/* Not started before its address is on usb0: a dropbear with nothing to
+	 * listen on ends at once, and that would spend the plug. One that runs
+	 * is left alone. */
+	if (want == SSHLINK_CABLE && p->mode != SSHLINK_CABLE && f->cable_no_addr) return SSHLINK_OFF;
 	return want;
 }
 

@@ -294,6 +294,15 @@ int main(void)
 		sshlink_mode m;
 		int k;
 
+		/* The computer there before usb0 has its address (the network's own
+		 * thread puts it): nothing to listen on yet, so waited for, and the
+		 * plug not spent on a dropbear that ends at once */
+		plug.cable_no_addr = true;
+		for (k = 0; k < 5; k++) {
+			m = sshlink_step(&p, &plug, SSHLINK_OFF);
+			CHECK(m == SSHLINK_OFF && !p.spent, "look %d with no address on usb0: %d spent %d", k, (int)m, p.spent);
+		}
+		plug.cable_no_addr = false;
 		m = sshlink_step(&p, &plug, SSHLINK_OFF);
 		CHECK(m == SSHLINK_CABLE, "a computer plugged in: %d", (int)m);
 		p.mode = m;
@@ -304,6 +313,12 @@ int main(void)
 			CHECK(m == SSHLINK_CABLE && !p.spent, "look %d ended the cable's SSH it started: %d spent %d",
 			      k, (int)m, p.spent);
 		}
+		/* Its address not on usb0 for a look (put there again): one that
+		 * runs is left alone */
+		plug.cable_no_addr = true;
+		m = sshlink_step(&p, &plug, SSHLINK_CABLE);
+		CHECK(m == SSHLINK_CABLE && !p.spent, "the cable's SSH ended for an address missing: %d", (int)m);
+		plug.cable_no_addr = false;
 		/* Five wrong passwords: it ends by itself, and stays off */
 		m = sshlink_step(&p, &plug, SSHLINK_OFF);
 		CHECK(m == SSHLINK_OFF && p.spent, "a lockout came back at once: %d", (int)m);

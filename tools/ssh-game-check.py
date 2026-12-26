@@ -13,16 +13,17 @@ window, with tools/usbmode-check.py's stand-in cable, usbrole and computer,
 and tools/mp4resume-start.py's stand-in Diatom for the game:
 
   - as the R36S, Developer Mode and SSH over USB on, back into a game: the
-    link is bound with the game up, a computer takes it, SSH is started for
-    it, and nothing is asked over the game; the game left, the home asks
-    Computer Connected once;
+    link is bound with the game up, a computer takes it, SSH waits until
+    usb0 has the handheld's own address and is started then, and nothing is
+    asked over the game; the game left, the home asks Computer Connected
+    once;
   - the same with the start on the home, as it always was;
   - SSH over USB off, or Developer Mode off: the port is a host all along
     and nothing is bound;
   - as the Pixel 2, whose link the start itself asks for: bound in the game.
 
 Every wait is for an event (tools/deskwalk.py), but the second in which
-nothing may be bound.
+nothing may be bound, and the one in which SSH may not start.
 
     python3 tools/ssh-game-check.py          (make check-ssh-game, after make native)
     python3 tools/ssh-game-check.py --binary PATH    another launcher's walk
@@ -98,6 +99,7 @@ class Run:
         root = tmp / f'cable-{name}'
         if r36s:
             um.r36s_cable(root)
+            um.put(root / 'own', '0\n')
             self.beside = um.Beside(root)
             self.beside.start()
         self.s = um.Start(binary, tmp, card, name, 'none', 'usbdrive usbdrive-hold', device=device,
@@ -143,8 +145,15 @@ def walk(binary, tmp, base, name, label, device, keys, game, linked):
             return
         check(r.role() == 'device', 'the port kept for a computer')
         r.beside.computer = r.beside.network = True
+        check(dw.until(lambda: (r.root / 'udc/fake.udc/state').read_text().strip() == 'configured', 5),
+              'a computer takes the link')
+        # Five looks, as above: a dropbear on an address that is not there
+        # ends at once, and the plug would be spent
+        time.sleep(1)
+        check(not r.s.said(r'devmode: SSH (on|did not start)'), "no address on usb0 yet: SSH waits for it")
+        um.put(r.root / 'own', '1\n')
         check(dw.until(lambda: r.s.said(r'devmode: SSH (on|did not start)'), 5),
-              'a computer takes the link: SSH is started for it')
+              'usb0 has its address: SSH is started for it')
         if not game:
             check(dw.until(lambda: r.w.at(ASKED), 5), f'{ASKED} asks, as at every plug')
             return
