@@ -391,12 +391,10 @@ async fn read_stock_card() -> Result<stocktree::Stock, String> {
         let cards = cards::list();
         let volumes: Vec<(String, String)> =
             cards.iter().flat_map(|c| c.roots.iter().map(move |r| (c.id.clone(), r.clone()))).collect();
-        let mut stock = stocktree::on_cards(&volumes);
-        stock.key = cards.into_iter().find(|c| Some(&c.id) == stock.card.as_ref()).map(|c| c.key);
-        stock
+        cards::stock_keyed(stocktree::on_cards(&volumes), &cards)
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?
 }
 
 /// The system's own file chooser, for a stock card's device tree the player

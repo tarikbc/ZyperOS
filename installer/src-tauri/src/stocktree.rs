@@ -399,7 +399,7 @@ pub struct Stock {
 }
 
 impl Stock {
-    fn no(found: &'static str) -> Stock {
+    pub(crate) fn no(found: &'static str) -> Stock {
         Stock { found, boards: Vec::new(), file: String::new(), card: None, key: None }
     }
 

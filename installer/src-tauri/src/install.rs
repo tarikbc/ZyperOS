@@ -348,6 +348,17 @@ pub fn stop_helper() {
     drop(HELPER_STDIN.lock().unwrap().take());
 }
 
+/// The helper's stdin, kept for Cancel, which closes it (stop_helper), also
+/// while the password is asked: the helper then stops before it changes the
+/// card, and says "cancelled". Closed at once when Cancel came first
+#[cfg(target_os = "linux")]
+fn hear_cancel(stdin: Option<std::process::ChildStdin>, cancel: &AtomicBool) {
+    *HELPER_STDIN.lock().unwrap() = stdin;
+    if cancel.load(Ordering::Relaxed) {
+        stop_helper();
+    }
+}
+
 /// Linux: pkexec runs this program again as root with `--write`, which asks
 /// for the password through the desktop's own prompt.
 #[cfg(target_os = "linux")]
@@ -386,12 +397,7 @@ fn run_helper(
         .spawn()
         .map_err(|e| format!("Couldn't run pkexec, which asks for the password: {e}"))?;
     let out = child.stdout.take().expect("piped");
-    // Cancel closes it (stop_helper), also while the password is asked: the
-    // helper then stops before it changes the card, and says "cancelled"
-    *HELPER_STDIN.lock().unwrap() = child.stdin.take();
-    if cancel.load(Ordering::Relaxed) {
-        stop_helper();
-    }
+    hear_cancel(child.stdin.take(), cancel);
     let mut last = None;
     for line in BufReader::new(out).lines().map_while(Result::ok) {
         match parse_line(&line) {
@@ -703,6 +709,25 @@ mod tests {
         std::fs::remove_file(&source).unwrap();
         assert_eq!(result, Err("cancelled".to_string()));
         assert!(reach.card.0.borrow().get_ref() == &vec![1u8; CARD], "the card was written");
+    }
+
+    /// Cancel reaches the helper: its stdin is kept, and Cancel closes it,
+    /// which ends a program reading it, here cat. Cancel before: closed at once
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cancel_closes_the_helpers_stdin() {
+        use std::process::{Command, Stdio};
+        let cat = || Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut child = cat();
+        hear_cancel(child.stdin.take(), &AtomicBool::new(false));
+        assert!(HELPER_STDIN.lock().unwrap().is_some(), "the helper's stdin was not kept");
+        stop_helper();
+        assert!(HELPER_STDIN.lock().unwrap().is_none(), "Cancel left the helper's stdin open");
+        assert!(child.wait().unwrap().success());
+        let mut child = cat();
+        hear_cancel(child.stdin.take(), &AtomicBool::new(true));
+        assert!(HELPER_STDIN.lock().unwrap().is_none(), "Cancel before the helper started left its stdin open");
+        assert!(child.wait().unwrap().success());
     }
 
     /// The card chosen, in its reader all along, but one the list says must

@@ -1417,9 +1417,30 @@ pub const CHANGED: &str = "The card in that reader changed. Choose it again.";
 /// and the card in the reader be changed meanwhile. From then on a card taken
 /// out ends the write
 pub fn still(id: &str, size: u64, key: &str) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    system::settle()?;
-    still_in(system::identity(id), size, key)
+    still_after(udev_settled, || system::identity(id), size, key)
+}
+
+/// What a check waits for before it asks the system: on Linux, udev to have
+/// handled every disk put in (settled); elsewhere the system's answer is the
+/// card's as it is
+#[cfg(target_os = "linux")]
+fn udev_settled() -> Result<(), String> {
+    system::settle()
+}
+#[cfg(not(target_os = "linux"))]
+fn udev_settled() -> Result<(), String> {
+    Ok(())
+}
+
+/// still, once `settle` let it ask the system for the card's size and key now
+fn still_after(
+    settle: impl FnOnce() -> Result<(), String>,
+    now: impl FnOnce() -> Option<(u64, String)>,
+    size: u64,
+    key: &str,
+) -> Result<(), String> {
+    settle()?;
+    still_in(now(), size, key)
 }
 
 /// Whether udev has handled every disk put in, as `udevadm settle` said: on
@@ -1450,13 +1471,22 @@ pub(crate) fn still_in(now: Option<(u64, String)>, size: u64, key: &str) -> Resu
 /// helper, as root: lsblk alone, mounting nothing. Else why not.
 pub fn writable(id: &str, size: u64, key: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    let cards = {
-        system::settle()?;
-        system::lsblk().map(|json| system::parse(&json)).unwrap_or_default()
-    };
+    let cards = || system::lsblk().map(|json| system::parse(&json)).unwrap_or_default();
     #[cfg(not(target_os = "linux"))]
-    let cards = list();
-    writable_in(&cards, id, size, key)
+    let cards = list;
+    writable_after(udev_settled, cards, id, size, key)
+}
+
+/// writable, once `settle` let it ask the system for the cards
+fn writable_after(
+    settle: impl FnOnce() -> Result<(), String>,
+    cards: impl FnOnce() -> Vec<Card>,
+    id: &str,
+    size: u64,
+    key: &str,
+) -> Result<(), String> {
+    settle()?;
+    writable_in(&cards(), id, size, key)
 }
 
 /// writable, of the cards listed
@@ -1482,6 +1512,21 @@ pub fn alone(cards: &[Card], card: &Card) -> Result<(), String> {
 }
 
 /// What a write asked of a card whose ids couldn't be read says
+/// The stock card found (stocktree::on_cards), with its ids as the list has
+/// them: the page knows it by them again once it was out, in any reader. Ids
+/// that couldn't be read leave it known by its reader only, forgotten once
+/// it is out: it is read again
+pub fn stock_keyed(mut stock: crate::stocktree::Stock, cards: &[Card]) -> Result<crate::stocktree::Stock, String> {
+    let card = stock.card.as_ref().and_then(|id| cards.iter().find(|c| &c.id == id));
+    if card.is_some_and(|c| c.unread) {
+        return Err(STOCK_UNREAD.into());
+    }
+    stock.key = card.map(|c| c.key.clone());
+    Ok(stock)
+}
+
+const STOCK_UNREAD: &str = "This computer couldn't read that card's table. Take it out, put it in again, and read it again.";
+
 pub const UNREAD: &str = "This computer couldn't read that card's table, so nothing tells it from another card. Take it out, put it in again, and choose it again. Nothing was written.";
 
 /// What a write asked of a fixed disk says
@@ -1501,6 +1546,39 @@ mod tests {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, key: String::new(), reader: String::new(), locked: false,
                flash_drive: false, fixed: false, unread: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
                pico8: None, portmaster: false, handheld: None, board: None, roots: Vec::new() }
+    }
+
+    /// A check that udev hasn't settled for asks the system nothing, and
+    /// lets nothing be written
+    #[test]
+    fn no_check_before_udev_settled() {
+        let refused = || Err::<(), String>("still reading".into());
+        let asked = std::cell::Cell::new(false);
+        let mine = Card { id: "disk4".into(), size_bytes: 64, key: "mine".into(), ..card() };
+        let now = || {
+            asked.set(true);
+            Some((64, "mine".to_string()))
+        };
+        assert_eq!(still_after(refused, now, 64, "mine"), Err("still reading".into()));
+        assert_eq!(writable_after(refused, || { asked.set(true); vec![mine.clone()] }, "disk4", 64, "mine"),
+                   Err("still reading".into()));
+        assert!(!asked.get(), "the system was asked before udev settled");
+        assert_eq!(still_after(|| Ok(()), now, 64, "mine"), Ok(()));
+        assert_eq!(writable_after(|| Ok(()), || vec![mine.clone()], "disk4", 64, "mine"), Ok(()));
+    }
+
+    /// The stock card read, known by its ids; one whose ids couldn't be read
+    /// is not taken, as the page would know it only by its reader, and
+    /// forget it once it was out
+    #[test]
+    fn the_stock_card_is_known_by_its_ids() {
+        let stock = || crate::stocktree::Stock { card: Some("disk5".into()), ..crate::stocktree::Stock::no("read") };
+        let read = Card { id: "disk5".into(), key: "a1b2/c3".into(), ..card() };
+        assert_eq!(stock_keyed(stock(), &[card(), read.clone()]).unwrap().key, Some("a1b2/c3".to_string()));
+        let unread = Card { unread: true, key: String::new(), ..read };
+        assert!(stock_keyed(stock(), &[unread]).is_err(), "a stock card whose ids couldn't be read");
+        let file = crate::stocktree::Stock::no("read");
+        assert_eq!(stock_keyed(file, &[card()]).unwrap().key, None, "a tree from a file is on no card");
     }
 
     #[test]
