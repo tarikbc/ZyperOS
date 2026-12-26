@@ -218,22 +218,40 @@ unsigned plat_now_ms(void) { return SDL_GetTicks(); }
 static powerhold g_power;
 static bool      g_power_pill;      /* the pill shows this hold */
 
-/* The hold's clock: SDL's, except where desk mode stopped it (platform.h) */
-static bool     g_power_stopped;
-static unsigned g_power_stop_at, g_power_behind;
+/* A hold's clock: SDL's, except where desk mode stopped it (platform.h) */
+typedef struct {
+	bool     stopped;
+	unsigned stop_at, behind;
+} hold_clock;
 
-static unsigned power_ms(void)
+static unsigned hold_clock_ms(const hold_clock *c)
 {
-	return (g_power_stopped ? g_power_stop_at : SDL_GetTicks()) - g_power_behind;
+	return (c->stopped ? c->stop_at : SDL_GetTicks()) - c->behind;
 }
 
-void plat_power_clock(bool runs)
+static void hold_clock_run(hold_clock *c, bool runs)
 {
-	if (runs != g_power_stopped) return;
-	if (runs) g_power_behind += SDL_GetTicks() - g_power_stop_at;
-	else g_power_stop_at = SDL_GetTicks();
-	g_power_stopped = !runs;
+	if (runs != c->stopped) return;
+	if (runs) c->behind += SDL_GetTicks() - c->stop_at;
+	else c->stop_at = SDL_GetTicks();
+	c->stopped = !runs;
 }
+
+static hold_clock g_power_clock;
+
+static unsigned power_ms(void) { return hold_clock_ms(&g_power_clock); }
+void plat_power_clock(bool runs) { hold_clock_run(&g_power_clock, runs); }
+
+/* The engine's clock, for SELECT held as MENU and MENU+START held: SDL's
+ * alone in a handheld's build */
+#ifdef ZYPEROS_DESK
+static hold_clock g_menu_clock;
+
+static unsigned menu_ms(void) { return hold_clock_ms(&g_menu_clock); }
+void plat_menu_clock(bool runs) { hold_clock_run(&g_menu_clock, runs); }
+#else
+static unsigned menu_ms(void) { return SDL_GetTicks(); }
+#endif
 
 static void power_pill(void)
 {
@@ -395,7 +413,7 @@ unsigned plat_input_wait_hook(unsigned ms)
 	/* SELECT held as MENU's stand-in: woken when the hold is MENU, which
 	 * no event marks (src/menubutton.h), and for its pill's next segment;
 	 * and for Home's pill's (MENU+START) */
-	const int hold = ie_wait(engine(), SDL_GetTicks()), seg = menu_pill_next(), home = home_pill_next();
+	const int hold = ie_wait(engine(), menu_ms()), seg = menu_pill_next(), home = home_pill_next();
 
 	if (hold >= 0 && (unsigned)hold < ms) ms = (unsigned)hold;
 	if (seg >= 0 && (unsigned)seg < ms) ms = (unsigned)seg;
@@ -531,7 +549,7 @@ void plat_in_begin(in_state *st)
 	const ie_sink s = sink_of(st);
 
 	ie_poll_begin(engine(), &s);
-	ie_tick(engine(), &s, SDL_GetTicks());
+	ie_tick(engine(), &s, menu_ms());
 }
 
 void plat_menu_as(in_button as)
@@ -1027,7 +1045,7 @@ static bool g_menu_pill_off;       /* the lock's screen: no MENU */
 
 static int menu_pill_held(void)
 {
-	return g_menu_pill_off ? -1 : ie_select_hold(engine(), SDL_GetTicks());
+	return g_menu_pill_off ? -1 : ie_select_hold(engine(), menu_ms());
 }
 
 static void menu_pill(void)
@@ -1079,7 +1097,7 @@ static bool g_home_pill;           /* the pill shows MENU+START's hold */
 
 static int home_pill_held(void)
 {
-	return g_menu_pill_off ? -1 : ie_home_hold(engine(), SDL_GetTicks());
+	return g_menu_pill_off ? -1 : ie_home_hold(engine(), menu_ms());
 }
 
 static void home_pill(void)
