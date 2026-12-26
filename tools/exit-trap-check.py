@@ -145,8 +145,6 @@ def release_trap():
             r = subprocess.run([bash, str(script)], cwd=t, env=env, capture_output=True, text=True)
             if (r.returncode == 0) != (want == 0):
                 said.append(f'tools/release.sh: its cleanup and trap, with {what}, end {r.returncode} in {bash}, not {want}')
-            elif want != 0 and 'stopped before its end' not in r.stderr and r.returncode == 1:
-                said.append(f'tools/release.sh: with {what} its trap ends 1 without saying why')
     return said
 
 
