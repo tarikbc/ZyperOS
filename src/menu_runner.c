@@ -893,9 +893,10 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		/* A single-band network can have a different name on the other
 		 * band. Leave the working connection alone and say what to do. */
 		if (w->band && w->nets[k].bands && !(w->nets[k].bands & w->band)) {
-			snprintf(status, sizeof status, T(S_WIFIMENU_NOT_SEEN),
-			         w->band == WIFI_24 ? "2.4 GHz" : "5 GHz");
-			result_message(a, T(S_MENU_WIFI), status);
+			char said[WIFI_SAID_MAX];
+
+			wifi_not_seen(w->band, said, sizeof said);
+			result_message(a, T(S_MENU_WIFI), said);
 			return MENU_STAY;
 		}
 		/* A saved network already has its passphrase in wpa_supplicant.conf,

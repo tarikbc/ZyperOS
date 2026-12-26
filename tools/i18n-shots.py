@@ -837,6 +837,10 @@ for _k in ("0", "1", "2", "said", "phone", "iphone"):
 # on the Wi-Fi page, with a network joined beside it
 _PHONE_ONLINE = ["--phone-online", "--status", "10:08 24h wifi=3 batt=82 tether=on"]
 EXTRA.setdefault("phone-online-menu", ("demo", "PS1", ["--menu", "USB File Transfer", *_PHONE_ONLINE]))
+# The Wi-Fi page on a radio with both bands, a saved network kept to one; and
+# a network not heard on the band chosen
+EXTRA.setdefault("wifi-band", ("demo", "PS1", ["--wifi-band", "1"]))
+EXTRA.setdefault("wifi-band-not-seen", ("demo", "PS1", ["--wifi-band", "2"]))
 EXTRA.setdefault("phone-online-wifi", ("demo", "PS1", ["--wifi-page", *_PHONE_ONLINE]))
 # MENU's USB rows (DESIGN.md 11.36): USB Device while a plug waits, with
 # the corner's USB mark; USB Accessories on Ask and on Automatic, and the

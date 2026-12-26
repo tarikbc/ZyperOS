@@ -26,6 +26,11 @@ const char *wifi_strength(int dbm)
 	return T(S_WIFIMENU_WEAK);
 }
 
+void wifi_not_seen(int band, char *out, size_t cap)
+{
+	snprintf(out, cap, T(S_WIFIMENU_NOT_SEEN), band == WIFI_24 ? "2.4 GHz" : "5 GHz");
+}
+
 /* The right-hand column for every row, rebuilt whenever the list changes.
  *
  * "connected" outranks "saved": after a successful connect the list was redrawn

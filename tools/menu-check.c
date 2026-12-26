@@ -199,6 +199,25 @@ static void wifi_band_picker(void)
 	   "a single-band radio keeps the first network directly after Wi-Fi");
 }
 
+/* "Network not found on 5 GHz." whole in every language: Korean's lost its
+ * end in the middle of a letter */
+static void not_seen_whole(void)
+{
+	int l, b;
+
+	printf("a network not heard on the band chosen:\n");
+	for (l = 0; l < LANG_COUNT; l++)
+		for (b = WIFI_24; b <= WIFI_5; b++) {
+			char said[WIFI_SAID_MAX], whole[512];
+
+			i18n_set((lang)l);
+			wifi_not_seen(b, said, sizeof said);
+			snprintf(whole, sizeof whole, T(S_WIFIMENU_NOT_SEEN), b == WIFI_24 ? "2.4 GHz" : "5 GHz");
+			ck(!strcmp(said, whole), lang_code((lang)l));
+		}
+	i18n_set(LANG_EN);
+}
+
 /* A scan's results come sorted by signal over the saved networks, or over the
  * last scan's: the cursor stays on its network */
 static void scan_under_the_cursor(void)
@@ -4872,6 +4891,7 @@ int main(void)
 	scanning_state();
 	scanned_state();
 	wifi_band_picker();
+	not_seen_whole();
 	scan_under_the_cursor();
 	wifi_footer_is_a_legend();
 	strength_words();

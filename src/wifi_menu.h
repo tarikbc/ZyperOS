@@ -46,6 +46,11 @@ typedef struct {
  * dB. Left where it is rather than moved on a hunch. */
 const char *wifi_strength(int dbm);
 
+/* A network not heard on the band chosen, in `out`. The longest of the ten
+ * languages needs 104 bytes; the check reads each. */
+#define WIFI_SAID_MAX 160
+void wifi_not_seen(int band, char *out, size_t cap);
+
 void wifi_label(wifi_ui *w);
 /* Network index for a menu row, or -1 for controls and footers. */
 int wifi_net_index(const wifi_ui *w, int row);
