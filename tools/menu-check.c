@@ -219,7 +219,7 @@ static void looks_are_few(void)
 }
 
 /* "Network not found on 5 GHz." whole in every language: Korean's lost its
- * end in the middle of a letter */
+ * end in the middle of a letter. The number and its unit stay on one line */
 static void not_seen_whole(void)
 {
 	int l, b;
@@ -231,7 +231,7 @@ static void not_seen_whole(void)
 
 			i18n_set((lang)l);
 			wifi_not_seen(b, said, sizeof said);
-			snprintf(whole, sizeof whole, T(S_WIFIMENU_NOT_SEEN), b == WIFI_24 ? "2.4 GHz" : "5 GHz");
+			snprintf(whole, sizeof whole, T(S_WIFIMENU_NOT_SEEN), b == WIFI_24 ? "2.4\u00a0GHz" : "5\u00a0GHz");
 			ck(!strcmp(said, whole), lang_code((lang)l));
 		}
 	i18n_set(LANG_EN);

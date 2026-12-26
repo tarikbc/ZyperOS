@@ -28,7 +28,8 @@ const char *wifi_strength(int dbm)
 
 void wifi_not_seen(int band, char *out, size_t cap)
 {
-	snprintf(out, cap, T(S_WIFIMENU_NOT_SEEN), band == WIFI_24 ? "2.4 GHz" : "5 GHz");
+	/* A no-break space: the number stays on its unit's line */
+	snprintf(out, cap, T(S_WIFIMENU_NOT_SEEN), band == WIFI_24 ? "2.4\u00a0GHz" : "5\u00a0GHz");
 }
 
 /* The right-hand column for every row, rebuilt whenever the list changes.
