@@ -26,6 +26,8 @@ the boot loader and the closed parts.
 | expat | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | expat (32-bit) | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | ffmpeg | 6.1.5 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
+| ffmpeg4-compat | 4.4.9 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
+| flac-compat | 1.3.4 | BSD-3-Clause | https://downloads.xiph.org/releases/flac |
 | fluidsynth | 2.4.7 | LGPL-2.1+ | https://github.com/FluidSynth/fluidsynth/archive/v2.4.7 |
 | fontconfig | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | fontconfig (32-bit) | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
@@ -94,6 +96,7 @@ the boot loader and the closed parts.
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | openal | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
 | openal (32-bit) | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
+| opusfile-compat | 0.12 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcre2 (32-bit) | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |

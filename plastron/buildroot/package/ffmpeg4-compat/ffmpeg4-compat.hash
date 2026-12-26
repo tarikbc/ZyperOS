@@ -1,0 +1,6 @@
+# Locally computed, after ffmpeg-4.4.9.tar.xz.asc was checked against the FFmpeg
+# release signing key, FCF986EA15E6E293A5644F10B4322F04D67658D8
+sha256  c85dc1f9f35c34bcd1bbba3fdbb44ece296e13769f822534b28b7b1c7be302a1  ffmpeg-4.4.9.tar.xz
+# Locally computed
+sha256  cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2  LICENSE.md
+sha256  246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30  COPYING.LGPLv2.1
