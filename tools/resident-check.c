@@ -129,7 +129,7 @@ unsigned plat_now_ms(void)
 static int refused_calls;
 static char refused_said[64];
 
-static void heard_quick(int what, const char *p)
+static void heard_refused(int what, const char *p)
 {
 	if (what != PLAT_QUICK_RESUME_REFUSED) return;
 	refused_calls++;
@@ -547,7 +547,7 @@ int main(void)
 	CHECK(plat_resident_wait() == RES_PAUSED, "the game is paused again");
 	CHECK(stick_calls == 1 && !stick_last,
 	      "the answer reached no callback (no pop-up); R2's turn back did");
-	plat_resident_on_quick(heard_quick);
+	plat_resident_on_quick(heard_refused);
 	CHECK(plat_resident_set_stick("toggle"), "SETSTICK again");
 	/* Its answer before the line waited for, so the reader has read past it
 	 * when it returns: a wait of 200 ms for a line never sent left it
