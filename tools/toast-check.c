@@ -36,7 +36,7 @@ int main(void)
 	for (k = 0; k < sizeof SCALE / sizeof *SCALE; k++)
 		for (th = 0; th < DS_THEMES; th++)
 			for (tone = 0; tone < TOAST_TONES; tone++)
-				for (form = 0; form < 6; form++) {
+				for (form = 0; form < 9; form++) {
 					const float s = SCALE[k];
 					const int room = SURFACE[k] * 7 / 8;
 					toast_want q = { .tone = (toast_tone)tone };
@@ -49,7 +49,10 @@ int main(void)
 					if (form == 3) { q.key_w = (int)(36 * s); q.word_w = (int)(90 * s); }
 					if (form == 4) { q.value = 3; q.target = 4; }
 					q.head_w = toast_text_room(&q, s, room);
-					q.body_w = form == 5 ? 0 : 10;
+					q.body_w = form == 5 || form == 8 ? 0 : 10;
+					if (form == 6) q.bodies = 2;
+					if (form == 7) { q.heads = 2; q.bodies = 4; }
+					if (form == 8) q.heads = 2;
 					toast_layout(&q, s, &b);
 					c = b.cell;
 					CK(q.head_w > 0, "no room for words, scale %g form %d", s, form);
@@ -59,6 +62,10 @@ int main(void)
 					CK(b.head_base > 0 && b.head_base < b.slab_h && b.body_base < b.slab_h, "a baseline outside");
 					CK(inside(b.tile, &b) && inside(b.art, &b) && inside(b.sign, &b) && inside(b.pic, &b) && inside(b.strip, &b),
 					   "a part outside the slab, scale %g form %d", s, form);
+					CK(b.lines == (form == 5 ? 1 : form == 6 ? 3 : form == 7 ? 6 : 2), "%d lines, form %d", b.lines, form);
+					for (x = 1; x < b.lines; x++)
+						CK(b.base[x] - b.base[x - 1] >= (int)(37 * s) && b.base[x] + 8 * s <= b.slab_h,
+						   "line %d on the one before it or off the slab, scale %g form %d", x, s, form);
 					CK(form != 2 || (b.pic.x >= b.tile.x && b.pic.x + b.pic.w <= b.tile.x + b.tile.w), "the picture leaves its tile");
 					if (form == 3) CK(b.rule_x >= b.text_x + q.head_w && b.word_x + q.word_w <= b.w, "the key's place");
 

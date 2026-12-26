@@ -529,6 +529,34 @@ static const char *const PIXEL_COLOR_CHECK[] = {
 	"....................",
 };
 
+/* color/sd: 18 x 22 cells */
+#define PIXEL_COLOR_SD_W 18
+#define PIXEL_COLOR_SD_H 22
+static const char *const PIXEL_COLOR_SD[] = {
+	"..gggggggggggggg..",
+	".gddddddddddddddg.",
+	".gk5k5k5k5k5k5kkg.",
+	".gk6k6k6k6k6k6kkg.",
+	".gk6k6k6k6k6k6kkg.",
+	".gk6k6k6k6k6k6kkg.",
+	".gk6k6k6k6k6k6kkg.",
+	".gkkkkkkkkkkkkgg..",
+	".gkkkkkkkkkkkkg...",
+	".gkkkkkkkkkkkkgg..",
+	".gk2k2kkkkkk2kkkg.",
+	".gk2k2kkkkkk2kkkg.",
+	".gk2k222222k2kkkg.",
+	".gk2kkkkkk2k2kkkg.",
+	".gk2kkkkkk2kdkkkg.",
+	".gk222dkkk2kkkkkg.",
+	".gkkkkkkkk2kkkkkg.",
+	".gkkkkkkkkdkkkkkg.",
+	".gkkd222dkkkkkkkg.",
+	".gkkkkkkkkkkkkkkg.",
+	".gkkkkkkkkkkkkkkg.",
+	"..gggggggggggggg..",
+};
+
 /* color/s-ok: 9 x 9 cells */
 #define PIXEL_COLOR_S_OK_W 9
 #define PIXEL_COLOR_S_OK_H 9

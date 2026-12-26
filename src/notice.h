@@ -41,6 +41,10 @@ typedef struct {
 	bool zyper;              /* Zyper at the right end */
 	bool won;                /* an achievement earned: its own sound */
 	bool quiet;              /* no sound: it answers a press that had one */
+	bool whole;              /* words of the UI's own, never cut: a line too
+	                          * long is two, balanced, and a '\n' in `body` is
+	                          * a further fact on a line of its own. The
+	                          * launcher's own screens alone. */
 	int value, target;       /* progress, a strip at the foot; target 0 none */
 } notice;
 
@@ -69,6 +73,18 @@ float notice_scale(void);
  * key's glyph, where `box` says, with `word` drawn beside it; 0 for neither.
  * NULL when it cannot be made; the caller frees it. */
 uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *box);
+
+/* The slab alone, for a toast something lives on (Zyper, src/shelf_draw.c's
+ * song pop-up): a tile `stand_w` units wide with nothing on it, 0 for none,
+ * and the news on it, in one line; NULL for one the caller draws. `head_w`
+ * and `body_w` are the lines' widths in units. */
+uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int theme_ix, toast_box *box);
+
+/* A toast's news, the title's face at the small one's size: how much smaller
+ * than its own, the width of `s` in units, and the room a slab's lines have */
+float notice_head_k(void);
+int notice_head_w(const char *s);
+int notice_room(int stand_w);
 
 /* The file `path` as a texture for the launcher's own screens, and where it
  * goes there in the canvas's units (src/toastplace.h): under the level bar

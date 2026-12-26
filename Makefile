@@ -643,7 +643,7 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 # cells at every panel's scale, every part inside the slab, the tones told
 # apart, clear of the level bar. Its drawings are design/pixel/color's.
 TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
-             tv camera card cable check s-ok s-no s-warn
+             tv camera card cable check sd s-ok s-no s-warn
 .PHONY: check-toast toast-art
 check-toast: build-native/toast-check
 	@./build-native/toast-check

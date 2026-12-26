@@ -14,6 +14,7 @@
 #define BARE      7   /* the left edge to the text with no tile */
 #define KEY_GAP   3
 #define STRIP_H   2
+#define LINE_H   13   /* a line past the second */
 
 /* In units: the baselines about the slab's middle, for a face of meta */
 #define HEAD_UP   6
@@ -60,12 +61,16 @@ void toast_layout(const toast_want *q, float scale, toast_box *b)
 {
 	const int c = toast_cell(scale), left = left_of(q, c), right = right_of(q, c);
 	const int text = up_to(q->head_w > q->body_w ? q->head_w : q->body_w, c);
-	int mid;
+	const int heads = q->heads > 1 ? q->heads : 1;
+	const int bodies = q->body_w <= 0 ? 0 : q->bodies > 1 ? q->bodies : 1;
+	const int lines = heads + bodies > TOAST_LINES ? TOAST_LINES : heads + bodies;
+	const int cells = SLAB_H + (lines > 2 ? lines - 2 : 0) * LINE_H;
+	int mid, i;
 
 	memset(b, 0, sizeof *b);
 	b->cell = c;
 	b->w = left + text + right;
-	b->slab_h = SLAB_H * c;
+	b->slab_h = cells * c;
 	b->h = b->slab_h + SHADOW * c;
 	b->text_x = left;
 	mid = b->slab_h / 2;
@@ -76,17 +81,17 @@ void toast_layout(const toast_want *q, float scale, toast_box *b)
 		                       q->pic_w, q->pic_h };
 	} else if (q->art) {
 		b->art = (toast_rect){ b->tile.x + (b->tile.w / c - q->art->w) / 2 * c,
-		                       (SLAB_H - q->art->h) / 2 * c, q->art->w * c, q->art->h * c };
+		                       (cells - q->art->h) / 2 * c, q->art->w * c, q->art->h * c };
 	}
+	/* At the drawing's corner, the slab as tall as it may be */
 	if (q->sign && b->tile.w)
 		b->sign = (toast_rect){ b->tile.x + b->tile.w - (q->sign->w + 1) * c,
-		                        b->slab_h - (q->sign->h + 3) * c, q->sign->w * c, q->sign->h * c };
-	if (q->body_w > 0) {
-		b->head_base = mid - units(scale, HEAD_UP);
-		b->body_base = mid + units(scale, BODY_DOWN);
-	} else {
-		b->head_base = mid + units(scale, ONE_DOWN);
-	}
+		                        ((cells + SLAB_H) / 2 - q->sign->h - 3) * c, q->sign->w * c, q->sign->h * c };
+	b->lines = lines;
+	b->base[0] = lines > 1 ? SLAB_H * c / 2 - units(scale, HEAD_UP) : mid + units(scale, ONE_DOWN);
+	for (i = 1; i < lines; i++) b->base[i] = SLAB_H * c / 2 + units(scale, BODY_DOWN) + (i - 1) * LINE_H * c;
+	b->head_base = b->base[0];
+	if (bodies && heads < lines) b->body_base = b->base[heads];
 	if (q->key_w > 0) {
 		b->rule_x = left + text + GAP * c;
 		b->key_x = b->rule_x + (1 + GAP) * c;
@@ -171,7 +176,7 @@ void toast_paint(uint32_t *px, int stride, const toast_box *b, const toast_want 
 	if (b->tile.w) slab(px, stride, b, b->tile, INNER, ni, true, argb(tile, 255));
 	if (q->pic_w <= 0 && q->art) sprite(px, stride, b, b->art, q->art);
 	if (b->rule_x)
-		for (j = 4; j < SLAB_H - 4; j += 2) fill(px, stride, b, b->rule_x, j * c, c, c, argb(t->edge, 255));
+		for (j = 4; j < b->slab_h / c - 4; j += 2) fill(px, stride, b, b->rule_x, j * c, c, c, argb(t->edge, 255));
 	if (q->target > 0) {
 		const int v = q->value < 0 ? 0 : q->value > q->target ? q->target : q->value;
 		const int lit = (int)((long long)(b->strip.w / c) * v / q->target) * c;

@@ -137,7 +137,7 @@ it = Aggiungi i giochi
 vi = Thêm trò chơi
 ko = 게임 추가
 
-# ---- the pop-ups at the top (src/ds/pop.h) ----------------------------------
+# ---- the pop-ups at the top (src/hometoast.h) ----------------------------------
 
 [card2.pop_joined]
 note = A pop-up after Add Its Games: %d is how many of the second card's games joined the shelves.

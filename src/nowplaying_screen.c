@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "nowplaying_screen.h"
 #include "music_screen.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "mp4_screen.h"
 #include "seekstep.h"
 #include "menukeys_screen.h"
@@ -1039,26 +1039,19 @@ static void np_format_name(const char *ff, char *out, size_t n)
 	if (n) out[i] = 0;
 }
 
-/* What the daemon says of a picture this handheld cannot carry, in the
- * notice's slab (11.7) over the picture's foot, just over the band: what
- * the video is ("AV1 · 1920x1080 · 60 fps") in **meta** **text-dim** over
- * what that means in **label** **text**, on one line or two balanced, the
- * slab no wider than a menu panel. Too big (MPF_TOO_BIG) it comes and goes
- * with the controls at `al`; with no picture at all (MPF_NO_PICTURE) it
- * stands whole in the black, so the screen is never only black. */
+/* What the daemon says of a picture this handheld cannot carry, on a toast
+ * (11.7) at the picture's foot, just over the band: what it means, on one
+ * line or two balanced, over what the video is ("AV1 · 1920x1080 · 60 fps").
+ * Too big (MPF_TOO_BIG) it comes and goes with the controls at `al`; with no
+ * picture at all (MPF_NO_PICTURE) it stands whole in the black, so the screen
+ * is never only black. */
 static void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now *mn, Uint8 al)
 {
-	const ds_theme *t = theme();
-	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
-	const int padx = ui_font_line(UI_F_MENU) / 3, pady = ui_font_line(UI_F_MENU) / 6;
-	const int l1 = ui_font_line(UI_F_META), l2 = ui_font_line(UI_F_LABEL);
-	const int room = DS_PANEL_W - 2 * padx;
-	char ff[16], name[24], head[96], lines[2][LB_LINE];
-	const char *body, *nl;
+	char ff[16], name[24], head[96];
 	unsigned milli = 0;
-	int trouble = mp4v_trouble(ff, sizeof ff, &milli), n, i, tw, w, h, x, y;
+	int trouble = mp4v_trouble(ff, sizeof ff, &milli), n;
 
-	if (trouble == MPF_FINE || !fh || !fb) return;
+	if (trouble == MPF_FINE) return;
 	if (trouble == MPF_NO_PICTURE) al = 255;
 	if (al == 0) return;
 	np_format_name(ff[0] ? ff : "?", name, sizeof name);
@@ -1070,32 +1063,10 @@ static void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now 
 
 		snprintf(head + n, sizeof head - (size_t)n, fabs(fps - round(fps)) < 0.01 ? " · %.0f fps" : " · %.2f fps", fps);
 	}
-	body = trouble == MPF_TOO_BIG ? T(S_MP4_TOO_BIG) : T(S_MP4_NO_PICTURE);
-	ui_fit_drawn(body);
-	if ((nl = strchr(body, '\n'))) {
-		/* Chinese and Japanese say where their two lines part, which a
-		 * break between any two characters would not */
-		snprintf(lines[0], sizeof lines[0], "%.*s", (int)(nl - body), body);
-		snprintf(lines[1], sizeof lines[1], "%s", nl + 1);
-		n = 2;
-	} else {
-		n = ui_balance_lines(fb, body, room, 2, lines);
-	}
-	tw = ui_text_width(fh, head);
-	for (i = 0; i < n; i++)
-		if (ui_text_width(fb, lines[i]) > tw) tw = ui_text_width(fb, lines[i]);
-	if (tw > room) tw = room;
-	/* The notice's lines, and the quarter of the body's descender room taken
-	 * off the bottom, as the menu music's pop-up has them */
-	w = tw + 2 * padx;
-	h = pady * 2 + l1 + n * l2 - l2 / 12;
-	x = (ZYPEROS_SCREEN_W - w) / 2;
-	y = band->y - DS_INSET - h;
-	ui_round_rect(r, &(SDL_Rect){ x, y, w, h }, DS_RADIUS_PANEL, ui_col(t->surface, (Uint8)(217 * al / 255)));
-	ui_text(r, fh, head, ZYPEROS_SCREEN_W / 2, ui_line_y(UI_F_META, y + pady), 0, ui_col(t->text_dim, al));
-	for (i = 0; i < n; i++)
-		ui_text(r, fb, lines[i], ZYPEROS_SCREEN_W / 2, ui_line_y(UI_F_LABEL, y + pady + l1 + i * l2), 0,
-		        ui_col(t->text, al));
+	hometoast_lay(r, &(notice){ .head = trouble == MPF_TOO_BIG ? T(S_MP4_TOO_BIG) : T(S_MP4_NO_PICTURE),
+	                            .body = head, .art = TOASTART_TV, .whole = true,
+	                            .tone = trouble == MPF_TOO_BIG ? TOAST_WARNING : TOAST_FAILED },
+	              al / 255.0f, band->y - DS_INSET);
 }
 
 /* One frame of the video, the controls and the header at `k` (0 hidden, 1
@@ -1446,8 +1417,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 				page_hint_fade(a->r, "^ v", words, (ZYPEROS_SCREEN_W - w) / 2, DS_MARGIN, false, false, 255);
 			}
 			/* What a press said ("Added to Favorites"), while it is up */
-			ds_pop_draw(a->r, now);
-			if (ds_pop_up(now)) wait = 0;
+			if (hometoast_on()) wait = 0;
 
 			/* Asked after the draw, which is what retires a line whose
 			 * time is up - asked before, it names a moment already past. */

@@ -254,6 +254,94 @@ static bool file_write(const char *path, const uint8_t *px, const toast_box *b, 
 	return fclose(f) == 0 && ok;
 }
 
+/* The toast at its widest, in panel pixels. Diatom refuses an overlay wider
+ * than the panel rather than clip it, so a long name must be cut here: 144 of
+ * the achievement titles in the 180-ROM test library are over 40 characters
+ * and the longest is 64. A margin off the panel's edges too, so it reads as
+ * laid over the game. */
+static int widest(float s)
+{
+	const int w = (int)(ZYPEROS_SCREEN_W * s) * 7 / 8;
+
+	return w > NOTICE_MAX_W ? NOTICE_MAX_W : w;
+}
+
+float notice_head_k(void)
+{
+	return ui_font(UI_F_TITLE) ? (float)ui_font_line(UI_F_META) / (float)ui_font_line(UI_F_TITLE) : 1.0f;
+}
+
+static TTF_Font *head_font(void) { return ui_font(UI_F_TITLE) ? ui_font(UI_F_TITLE) : ui_font(UI_F_META); }
+
+int notice_head_w(const char *s)
+{
+	return (int)ceilf(ui_text_width(head_font(), s) * notice_head_k());
+}
+
+static toast_want slab_want(int stand_w, float s)
+{
+	return (toast_want){ .pic_w = (int)lroundf(stand_w * s), .pic_h = stand_w > 0 ? toast_pic_h(s) : 0 };
+}
+
+int notice_room(int stand_w)
+{
+	const float s = notice_scale();
+	const toast_want q = slab_want(stand_w, s);
+
+	return (int)(toast_text_room(&q, s, widest(s)) / s);
+}
+
+uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int theme_ix, toast_box *b)
+{
+	const ds_theme *t = theme_at(theme_ix);
+	const float s = notice_scale();
+	toast_want q = slab_want(stand_w, s);
+	uint8_t *px;
+
+	q.head_w = (int)ceilf(head_w * s);
+	q.body_w = (int)ceilf(body_w * s);
+	toast_layout(&q, s, b);
+	if (!(px = malloc((size_t)b->w * b->h * 4))) return NULL;
+	toast_paint((uint32_t *)(void *)px, b->w, b, &q, t, theme_ix == DS_DARK);
+	if (head) draw_text(px, b->w, b->h, head_font(), head, b->text_x, b->head_base, s * notice_head_k(), ui_col(t->text, 255));
+	return px;
+}
+
+/* `text` into `out`: one line cut to `room`, or with `whole` each of its
+ * facts whole, on a line or two. How many lines, `max` at most. */
+static int lay_lines(TTF_Font *f, const char *text, int room, bool whole, char (*out)[LB_LINE], int max)
+{
+	const char *at = text;
+	char fact[512];
+	int n = 0;
+
+	if (!*text) return 0;
+	if (!whole) {
+		ui_fit_drawn(text);
+		ui_fit_text(f, text, out[0], LB_LINE, room);
+		return 1;
+	}
+	while (*at && n < max) {
+		const char *end = strchr(at, '\n');
+		const size_t len = end ? (size_t)(end - at) : strlen(at);
+
+		snprintf(fact, sizeof fact, "%.*s", (int)len, at);
+		ui_fit_drawn(fact);
+		n += ui_balance_lines(f, fact, room, max - n < 2 ? max - n : 2, out + n);
+		at += len + (end ? 1 : 0);
+	}
+	return n;
+}
+
+static int lines_w(TTF_Font *f, char (*lines)[LB_LINE], int n)
+{
+	int w = 0, i;
+
+	for (i = 0; i < n; i++)
+		if (ui_text_width(f, lines[i]) > w) w = ui_text_width(f, lines[i]);
+	return w;
+}
+
 /* The toast's pixels, ARGB8888 with straight alpha, at `s` pixels a unit; the
  * key's place left empty at its right where it is `key_w` wide, `word` beside
  * it. NULL when it cannot be made; the caller frees it. */
@@ -261,21 +349,16 @@ static uint8_t *pixels_at(const notice *n, int theme_ix, float s, int key_w, con
 {
 	static const toastart_id SIGN[TOAST_TONES] = {
 		[TOAST_DONE] = TOASTART_S_OK, [TOAST_FAILED] = TOASTART_S_NO, [TOAST_WARNING] = TOASTART_S_WARN };
-	TTF_Font *fb = ui_font(UI_F_META), *fh = ui_font(UI_F_TITLE);
+	TTF_Font *fb = ui_font(UI_F_META), *fh = head_font();
 	const ds_theme *t = theme_at(theme_ix);
-	/* The heading in the title's face at the small one's size */
-	float kh = s;
-	const char *body = n->body ? n->body : "";
-	char headfit[192], bodyfit[192];
+	const float kh = s * notice_head_k();
+	char lines[TOAST_LINES][LB_LINE];
 	SDL_Surface *pic = NULL, *zs = NULL;
 	toast_want q = { .tone = n->tone, .value = n->value, .target = n->target };
-	int room, max_w, zpad = 0;
+	int room, zpad = 0, i;
 	uint8_t *px;
 
 	if (!fb || s <= 0) return NULL;
-	if (fh) kh = s * (float)ui_font_line(UI_F_META) / (float)ui_font_line(UI_F_TITLE);
-	else fh = fb;
-
 	if (n->slot) q.pic_w = q.pic_h = toast_pic_h(s);
 	else if ((pic = picture_load(n->picture, toast_pic_h(s), n->square))) { q.pic_w = pic->w; q.pic_h = pic->h; }
 	q.art = toastart(n->art, n->gray);
@@ -288,30 +371,26 @@ static uint8_t *pixels_at(const notice *n, int theme_ix, float s, int key_w, con
 		q.word_w = (int)ceilf(ui_text_width(fb, word) * s);
 	}
 
-	/* Diatom refuses an overlay wider than the panel rather than clip it, so
-	 * a long name must be cut here: 144 of the achievement titles in the
-	 * 180-ROM test library are over 40 characters and the longest is 64. A
-	 * margin off the panel's edges too, so it reads as laid over the game. */
-	max_w = (int)(ZYPEROS_SCREEN_W * s) * 7 / 8;
-	if (max_w > NOTICE_MAX_W) max_w = NOTICE_MAX_W;
-	room = toast_text_room(&q, s, max_w);
-	ui_fit_drawn(n->head);
-	ui_fit_drawn(body);
-	ui_fit_text(fh, n->head, headfit, sizeof headfit, (int)(room / kh));
-	ui_fit_text(fb, body, bodyfit, sizeof bodyfit, (int)(room / s));
-	q.head_w = (int)ceilf(ui_text_width(fh, headfit) * kh);
-	q.body_w = *bodyfit ? (int)ceilf(ui_text_width(fb, bodyfit) * s) : 0;
+	room = toast_text_room(&q, s, widest(s));
+	q.heads = lay_lines(fh, n->head ? n->head : "", (int)(room / kh), n->whole, lines, 2);
+	q.bodies = lay_lines(fb, n->body ? n->body : "", (int)(room / s), n->whole, lines + q.heads, TOAST_LINES - q.heads);
+	q.head_w = (int)ceilf(lines_w(fh, lines, q.heads) * kh);
+	q.body_w = (int)ceilf(lines_w(fb, lines + q.heads, q.bodies) * s);
 	if (q.head_w > room) q.head_w = room;
 	if (q.body_w > room) q.body_w = room;
 
 	toast_layout(&q, s, b);
-	px = b->h <= NOTICE_MAX_H ? malloc((size_t)b->w * b->h * 4) : NULL;
+	px = n->whole || b->h <= NOTICE_MAX_H ? malloc((size_t)b->w * b->h * 4) : NULL;
 	if (px) {
 		toast_paint((uint32_t *)(void *)px, b->w, b, &q, t, theme_ix == DS_DARK);
 		if (pic) lay(px, b->w, b->h, pic, b->pic.x, b->pic.y);
 		if (zs) lay(px, b->w, b->h, zs, b->end_x, (b->slab_h - zs->h) / 2);
-		draw_text(px, b->w, b->h, fh, headfit, b->text_x, b->head_base, kh, ui_col(t->text, 255));
-		draw_text(px, b->w, b->h, fb, bodyfit, b->text_x, b->body_base, s, ui_col(t->text_soft, 255));
+		for (i = 0; i < q.heads + q.bodies; i++) {
+			const bool h = i < q.heads;
+
+			draw_text(px, b->w, b->h, h ? fh : fb, lines[i], b->text_x, b->base[i], h ? kh : s,
+			          ui_col(h ? t->text : t->text_soft, 255));
+		}
 		if (key_w > 0) draw_text(px, b->w, b->h, fb, word, b->word_x, b->word_base, s, ui_col(t->text_soft, 255));
 		/* A sign over a drawing; a picture says it by itself */
 		if (!q.pic_w) toast_paint_sign((uint32_t *)(void *)px, b->w, b, &q);

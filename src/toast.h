@@ -45,10 +45,16 @@ typedef struct {
 	const toast_art *sign;   /* laid over its corner, NULL for none */
 	int pic_w, pic_h;        /* a picture in place of the drawing, in pixels; 0 none */
 	int head_w, body_w;      /* the lines' widths in pixels; body_w 0 is one line */
+	int heads, bodies;       /* lines each has, 0 as 1: words of the UI's own that
+	                          * one line does not hold, and further facts */
 	int key_w, word_w;       /* the key's glyph and its word, in pixels; key_w 0 none */
 	int end_w;               /* a picture at the right end, in pixels; 0 none */
 	int value, target;       /* progress, a strip at the foot; target 0 none */
 } toast_want;
+
+/* Lines at most, both kinds together: the slab is a line taller for each past
+ * the second */
+#define TOAST_LINES 6
 
 typedef struct { int x, y, w, h; } toast_rect;
 
@@ -59,6 +65,7 @@ typedef struct {
 	toast_rect tile;         /* 0 wide with neither a drawing nor a picture */
 	toast_rect art, sign, pic, strip;
 	int text_x, head_base, body_base;
+	int lines, base[TOAST_LINES];   /* every line's baseline, the head's first */
 	int rule_x;              /* the line of cells before the key; 0 none */
 	int key_x, key_cy, word_x, word_base;
 	int end_x;               /* where the picture at the right end goes */

@@ -33,7 +33,7 @@
 #include "design.h"
 #include "ds/glyph.h"
 #include "ds/layout.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "ds/rows.h"
 #include "games.h"          /* games_frame: the shelf's line and keys */
 #include "home.h"
@@ -226,9 +226,8 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	              true, 255);
 	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
 	if (corner < *wait) *wait = corner;
-	/* What a press said ("Plays next"), over everything, while it is up */
-	ds_pop_draw(r, now);
-	if (ds_pop_up(now)) *wait = 0;
+	/* What a press said ("Plays next") comes and goes over everything */
+	if (hometoast_on()) *wait = 0;
 }
 
 /* A page as what is under a panel (a song's More) */
@@ -256,9 +255,10 @@ static void page_under(app *a, void *ctx)
 	page_behind(a, ctx);
 }
 
-static void say(int mark, const char *text)
+/* What a press did: heard already as the press's own sound */
+static void say(const char *text)
 {
-	ds_pop_say(mark, text, plat_now_ms());
+	hometoast_say(TOASTART_CASSETTE, TOAST_PLAIN, text, true);
 }
 
 /* L1 or R1 in a list by name: to the first row of the letter before, or of
@@ -564,7 +564,7 @@ static void song_fav_flip(const char *path)
 	 * what the file says, read again, and nothing says otherwise */
 	if (!pl_write(g_mp4_root, PL_FAVORITES, f)) { g_fav_ok = false; uisound_play(DS_SOUND_DENY); return; }
 	uisound_play(at >= 0 ? DS_SOUND_BACK : DS_SOUND_REWARD);
-	say(UI_GLYPH_HEART, T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
+	say(T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
 }
 
 static int song_at(const ms_lib *m, const char *path);
@@ -846,7 +846,7 @@ static mp4_exit add_to_playlist(app *a, more_ctx *c)
 		uisound_play(DS_SOUND_DENY);
 	}
 	pl_free(&l);
-	if (said[0]) say(UI_GLYPH_LIST, said);
+	if (said[0]) say(said);
 	return MP4_BACK;
 }
 
@@ -876,7 +876,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 
 		if (at && !strcmp(at, c.path) && c.queue_at > mp4c_now()->index && mp4c_queue_remove(c.queue_at)) {
 			mp4_queue_edited();
-			say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
+			say(T(S_MP4_SAID_REMOVED));
 		}
 		return MP4_BACK;
 	}
@@ -892,7 +892,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		one = c.path;
 		if (!mp4c_queue_put(c.path, next)) mp4_play(&one, 1, 0, 0, false, 1.0, NULL, NULL);
 		else mp4_queue_edited();
-		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
+		say(T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
 	case MORE_ADDTO: return add_to_playlist(a, &c);
@@ -906,7 +906,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		if (pl_read(g_mp4_root, in_list, &l) && pl_remove(&l, pl_find(&l, c.path)) && pl_write(g_mp4_root, in_list, &l)) {
 			list_written(in_list);
 			snprintf(said, sizeof said, T(S_MP4_SAID_UNLISTED), in_list);
-			say(UI_GLYPH_LIST, said);
+			say(said);
 		}
 		pl_free(&l);
 		return MP4_BACK;
@@ -1631,7 +1631,7 @@ static bool lists_accept(app *a, mpage *p, mp4_exit *how)
 			if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 			return false;
 		}
-		say(UI_GLYPH_PLUS, made);
+		say(made);
 		return false;
 	}
 	if (!m || !(s.songs = calloc((size_t)m->nsongs + 1, sizeof *s.songs))) return false;
@@ -2712,14 +2712,14 @@ void music_shot(app *a, const char *page, int arg, int row)
 		g_shot_row = 0;
 		if (arg < KL_KEPT + c.n) lists_accept(a, &p, &how);
 	} else if (!strcmp(page, "said") && arg >= 0 && arg < (int)(sizeof SAID / sizeof SAID[0])) {
-		/* What a key said, in its pill over an album's page */
+		/* What a key said, in its toast over an album's page */
 		char text[PL_NAME + 64];
 
 		snprintf(text, sizeof text, T(SAID[arg]), "Road Trip");
-		/* ...risen, and held (src/ds/pop.h takes the clock it is given) */
-		ds_pop_say(arg >= 3 && arg <= 4 ? UI_GLYPH_HEART : UI_GLYPH_LIST, text, plat_now_ms() - DS_MS_FADE_OUT);
 		g_shot_row = 0;
 		music_album_page(a, 0);
+		say(text);
+		hometoast_shot(a->r);
 	} else if (!strcmp(page, "search") && m && m->nsongs > 0) {
 		/* What Search found for words typed: the first album's songs */
 		album_ctx s = { .album = -1, .artist = -1 };

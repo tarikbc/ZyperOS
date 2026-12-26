@@ -7,7 +7,6 @@
 #include "sync_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
-#include "ds/pop.h"
 #include "lastboot.h"
 #include "cheats_screen.h"
 #include "homesys.h"
@@ -1903,29 +1902,21 @@ static bool     g_songpop_mp4;         /* the words up are MP4's, not the menu m
 /* The main loop coming round this long after the pop-up's last frame: some
  * other screen had the display meanwhile, and the pop-up went with the shelf */
 #define SONG_GAP_MS   250
-/* Its top edge: MENU_TOP, a panel's, clear of the header and the volume bar
- * over it (DESIGN.md 11.12) */
-#define SONG_TOP      96
-/* Zyper as tall as in the menus (DESIGN.md 10) */
-#define SONG_ZYPER_H  64.0f
-/* The slab at its widest is the standard panel's (DESIGN.md 5), and a song
- * wider than its line there scrolls. Its padding is the notice's
- * (src/notice.c): a third of the menu line at the sides, a sixth above and
- * below. */
-static int song_pad_x(void)  { return ui_font_line(UI_F_MENU) / 3; }
-static int song_pad_y(void)  { return ui_font_line(UI_F_MENU) / 6; }
-static int song_zyper_w(void) { return (int)(SONG_ZYPER_H * ZYPER_W / ZYPER_H + 0.5f); }
-static int song_text_w(void) { return DS_PANEL_W - 3 * song_pad_x() - song_zyper_w(); }
+/* Zyper on the toast's tile: as tall as leaves the top of his hop
+ * (ZR_REACH) on the screen, the toast TOAST_TOP under its edge */
+#define SONG_ZYPER_H  56.0f
+/* His width on it; with Zyper off (DESIGN.md 3.5) there is no tile */
+static int song_stand_w(void)
+{
+	return look_zyper_off() ? 0 : (int)(SONG_ZYPER_H * ZYPER_W / ZYPER_H + 0.5f);
+}
 
 /* How long it stays after its words change: **hold-long**, a two-line
  * message's, or until a name too long for it has scrolled to its end and
  * rested there, if that is longer */
 unsigned song_hold(const char *head, const char *body)
 {
-	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
-	int hover = fh ? ui_text_width(fh, head) - song_text_w() : 0;
-	int bover = fb ? ui_text_width(fb, body) - song_text_w() : 0;
-	unsigned reach = ui_pingpong_reach(hover > bover ? hover : bover);
+	unsigned reach = ui_pingpong_reach(hometoast_over(body, head, song_stand_w()));
 
 	return reach > DS_MS_HOLD_LONG ? reach : DS_MS_HOLD_LONG;
 }
@@ -2022,109 +2013,71 @@ void song_watch(void)
 	redraw_now();
 }
 
-/* Zyper's slab at `now`, `k` of the way in and `rise` above its place: the
- * song pop-up's and the library's (zyper_slab_draw's callers). `head` in
- * **meta** **text-dim** over `body` in **label** **text**. A song's name
- * wider than the panel's room scrolls, `phase` ms into its slide; `own`
- * words, ZyperOS's and never a name, are drawn whole, and one too long
- * overflows the slab, which the host's shots say (check-i18n-shots), as no
- * word of the interface may slide or be cut (DESIGN.md 12). `count` draws
- * the head's digits each as wide as the widest (ui_text_tabular), for a
- * number that changes while it is up. */
-static void zyper_slab_draw(app *a, const char *head, const char *body, bool own, bool count,
-                            float k, float rise, zr_rig *rig, unsigned phase, unsigned now)
+/* Zyper's toast at `now`, `k` of the way in and `rise` above its place: the
+ * song pop-up's and the library's. `news` over `detail`, as on every toast
+ * (hometoast_live), and Zyper alive on its tile. A name wider than the room
+ * scrolls, `phase` ms into its slide; `own` words, ZyperOS's and never a
+ * name, are drawn whole, and one too long overflows the slab, which the
+ * host's shots say (check-i18n-shots), as no word of the interface may slide
+ * or be cut (DESIGN.md 12). `count` draws the detail's digits each as wide as
+ * the widest (ui_text_tabular), for a number that changes while it is up. */
+static void zyper_toast_draw(app *a, const char *news, const char *detail, bool own, bool count,
+                             float k, float rise, zr_rig *rig, unsigned phase, unsigned now)
 {
-	const ds_theme *t = theme();
-	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
-	/* With Zyper off (DESIGN.md 3.5) the slab is the two lines alone: his
-	 * width and the pad after him come off */
-	const int padx = song_pad_x(), pady = song_pad_y(),
-	          zw = look_zyper_off() ? -padx : song_zyper_w();
-	const int l1 = ui_font_line(UI_F_META), l2 = ui_font_line(UI_F_LABEL);
-	int tw, bw, hw, h, w, x, y, tx;
-	float zcx, zcy;
+	TTF_Font *f = ui_font(UI_F_META);
+	const SDL_Color ink = ui_fade(ui_col(theme()->text_soft, 255), k);
+	const int stand = song_stand_w();
+	toast_live at;
 	zr_pose p;
 
-	if (!fb) return;
-	if (!fh) fh = fb;
-	hw = count ? ui_text_tabular_width(fh, head) : ui_text_width(fh, head);
-	bw = ui_text_width(fb, body);
-	tw = hw > bw ? hw : bw;
-	if (tw > song_text_w()) tw = song_text_w();
-	/* The notice's two lines, and the quarter of the body's descender room
-	 * taken off the bottom */
-	h = l1 + l2 + pady * 2 - l2 / 12;
-	w = padx + zw + padx + tw + padx;
-	x = (ZYPEROS_SCREEN_W - w) / 2;
-	y = SONG_TOP - (int)(rise + 0.5f);
-	tx = x + padx + zw + padx;
-
-	/* Lifted as a menu panel is (**elevation.panel**): over the shelf, not
-	 * over a game as the notice is, it is a layer laid on what it covers,
-	 * a games shelf's heading too, which is another layer's to the host's
-	 * fit check, as under a scrim */
+	if (!f) return;
+	/* A layer laid on what it covers, a games shelf's heading too, which is
+	 * another layer's to the host's fit check, as under a scrim */
 	ui_fit_frame();
-	ui_lift_k(a->r, &(SDL_Rect){ x, y, w, h }, CFG_NO_COLOR, UI_LIFT_PANEL, k);
-	ui_round_rect(a->r, &(SDL_Rect){ x, y, w, h }, DS_RADIUS_PANEL,
-	              ui_col(t->surface, (Uint8)(217 * k + 0.5f)));
-	/* The small line is a game's or an artist's name: as long as the song's
-	 * at most, and scrolled like it past that */
-	if (own) {
-		if (count) {
-			ui_text_tabular(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady), -1,
-			                ui_fade(ui_col(t->text_dim, 255), k));
-			/* drawn a digit at a time, so said whole to the host's check */
-			ui_fit_drawn(head);
-		} else
-			ui_text(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady), -1,
-			        ui_fade(ui_col(t->text_dim, 255), k));
-		ui_text(a->r, fb, body, tx, ui_line_y(UI_F_LABEL, y + pady + l1), -1,
-		        ui_fade(ui_col(t->text, 255), k));
+	if (!hometoast_live(a->r, news, stand, count ? ui_text_tabular_width(f, detail) : ui_text_width(f, detail),
+	                    phase, k, rise, &at))
+		return;
+	if (count) {
+		ui_text_tabular(a->r, f, detail, at.x, at.top, -1, ink);
+		/* drawn a digit at a time, so said whole to the host's check */
+		ui_fit_drawn(detail);
+	} else if (own) {
+		ui_text(a->r, f, detail, at.x, at.top, -1, ink);
 	} else {
-		ui_text_marquee(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady),
-		                tw, phase, ui_fade(ui_col(t->text_dim, 255), k));
-		ui_text_marquee(a->r, fb, body, tx, ui_line_y(UI_F_LABEL, y + pady + l1),
-		                tw, phase, ui_fade(ui_col(t->text, 255), k));
+		ui_text_marquee(a->r, f, detail, at.x, at.top, at.w, phase, ink);
 	}
 
-	/* Zyper standing in the slab's middle at its left, his shadow first on
-	 * Beard; his hop takes him up over its edge */
-	zcx = x + padx + zw / 2.0f;
-	zcy = y + h / 2.0f;
+	/* Zyper standing in the tile's middle, his shadow first on Beard; his
+	 * hop takes him up over its edge */
 	zr_tick(rig, now);
 	p = zr_pose_at(rig, now);
-	if (!look_zyper_off()) {
+	if (stand) {
 		SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
-		zyper_shadow_draw(a->r, zcx, zcy, SONG_ZYPER_H, p.tilt, k);
-		draw_zyper_pose(a->r, zcx, zcy, SONG_ZYPER_H, &p, 0.0f,
-		                (Uint8)(255 * k + 0.5f));
+		zyper_shadow_draw(a->r, at.cx, at.cy, SONG_ZYPER_H, p.tilt, k);
+		draw_zyper_pose(a->r, at.cx, at.cy, SONG_ZYPER_H, &p, 0.0f, (Uint8)(255 * k + 0.5f));
 	}
 	/* Every frame while it is up: Zyper moves the whole time */
 	redraw_now();
 }
 
-/* The pop-up at `now`: DESIGN.md 11.7's notice slab, **surface** at 85% with
- * **radius.panel**, Zyper where an achievement's badge is, and beside him
- * where the song is from in **meta** **text-dim** over the song in **label**
- * **text**, a name too wide for the panel scrolling. Centered, its top
- * SONG_TOP, sliding down into place as it fades in. Every frame while it is
- * up: Zyper moves the whole time. */
+/* The pop-up at `now`: a toast (DESIGN.md 11.7) with Zyper on its tile, the
+ * song over where it is from, a name too wide for it scrolling. */
 void song_popup_draw(app *a, unsigned now)
 {
 	float k, rise;
 
 	/* One at a time at the top: a toast has the place while it is up */
 	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise) || hometoast_on()) return;
-	zyper_slab_draw(a, g_songpop.head, g_songpop.body, false, false, k, rise, &g_songpop_zyper,
-	                now - g_songpop.changed_at, now);
+	zyper_toast_draw(a, g_songpop.body, g_songpop.head, false, false, k, rise, &g_songpop_zyper,
+	                 now - g_songpop.changed_at, now);
 	g_songpop_drawn = now;
 }
 
 /* ---------- the library's pop-up (DESIGN.md 11.79, src/libpop.h) ---------- */
 
 /* Zyper saying the start's read of the card again: on the song pop-up's
- * slab and in its place, never over a menu, a game or MP4's screens. One
- * slab at a time: while the song's is up it has the place, and the
+ * toast and in its place, never over a menu, a game or MP4's screens. One
+ * toast at a time: while the song's is up it has the place, and the
  * library's comes in again once it has gone, as it does after another
  * screen had the display (SONG_GAP_MS). He hops as it comes up and as its
  * end is said, and breathes and blinks between. */
@@ -2176,8 +2129,8 @@ void libpop_draw(app *a, unsigned now)
 		fprintf(stderr, "library: said %s / %s, %u ms into the read\n", g_libpop_head, g_libpop_body,
 		        now - g_libpop.began);
 	}
-	zyper_slab_draw(a, g_libpop_head, g_libpop_body, true, what == LIBPOP_READING, k, rise,
-	                &g_libpop_zyper, now - g_libpop.shown_at, now);
+	zyper_toast_draw(a, g_libpop_body, g_libpop_head, true, what == LIBPOP_READING, k, rise,
+	                 &g_libpop_zyper, now - g_libpop.shown_at, now);
 	g_libpop_drawn = now;
 	g_libpop_up = true;
 }
@@ -2538,9 +2491,6 @@ void render(app *a)
 	song_popup_draw(a, plat_now_ms());
 	libpop_draw(a, plat_now_ms());
 	heatpop_draw(a, plat_now_ms());
-	/* The pop-up pill (src/ds/pop.h): the second card's news */
-	ds_pop_draw(a->r, plat_now_ms());
-	if (ds_pop_up(plat_now_ms())) redraw_now();
 	plat_draw_osd(a->r);
 	/* The tint lands exactly on its target now (see tick_tint), so this is a
 	 * test that ends rather than one that is true forever. */

@@ -1070,9 +1070,9 @@ menus:
   return he had booked and starts him back from where he is. He never
   covers a row. *(My pick in the Zyper lab, 2026-11-04.)*
 - **The menu music's new song** (11.22): on the home and the games shelf,
-  in a slab under the header with the song's name; he hops and pants as it
+  on a toast's tile with the song's name beside him; he hops and pants as it
   comes, and breathes and blinks while it stays. *(2026-11-06.)* The
-  same slab says MP4's track when L2/R2 move MP4 from the shelf.
+  same toast says MP4's track when L2/R2 move MP4 from the shelf.
 - **Getting hot** (11.23): on the home and the shelves when the chip passes
   85 C, up from under the bottom edge at the left with his own bubble, as in
   the tutorial; he hops and pants as he comes.
@@ -2272,7 +2272,12 @@ lays it one to one.
 **On the launcher's own screens** (src/hometoast.h) it comes and goes as the
 level bar does: in over **quick** on **out**, sliding down 14 units, held, out
 over **fade-out**. Two do not share the place: the second waits for the first
-to go and 300 ms more, and the song and library pop-ups give way to one. Where
+to go and 300 ms more, and the song and library pop-ups give way to one. One
+that answers a press ("Plays next") takes the place of another that did, where
+it is, with no second slide. Its own words are never cut: a line too long is
+two, balanced, and a further fact is a line of its own, the slab a line of 13
+cells taller for each past the second, six at most. Held **hold-short** for one
+line, **hold-long** for two and **hold-line** more for each after. Where
 a button leads on from what it says, the button and one word for it are at the
 right, past a line of cells: a hint, the screen under it reads the press. The
 button is left out, and the slab shorter, where it would lead nowhere.
@@ -3395,12 +3400,11 @@ keyed by the file, not the tag, and keep their names.
   decodes, or a decoder that gives not one picture, it says there is no
   picture. MP4 says so in words rather than
   show a slide show or a black box (2026-11-19: a size that cannot keep up
-  is said plainly): the notice's slab (11.7) centered over the
-  picture's foot, **inset** over the band, what the video is ("AV1 ·
-  1920x1080 · 60 fps", **meta** **text-dim**) over what that means in
-  **label** **text** ("Too big to play smoothly here.", "This video's
-  picture cannot play here."), on one line or two balanced (Chinese and
-  Japanese set their own break), no wider than a menu panel. Too big, the
+  is said plainly): a toast (11.7) with the television, centered over the
+  picture's foot, **inset** over the band, what it means ("Too big to play
+  smoothly here." as a warning, "This video's picture cannot play here." as
+  failed), on one line or two balanced (Chinese and Japanese set their own
+  break), over what the video is ("AV1 · 1920x1080 · 60 fps"). Too big, the
   controls come up as on a key when it is first said, and the notice comes
   and goes with them; no picture, it stands in the black whatever the
   controls do. With dav1d on the Pixel 2 (2026-11-19), AV1 plays whole up to
@@ -4602,18 +4606,12 @@ start's restart, Getting hot, news) is not said over it: it waits, and is
 said as he goes, if it still plays and the home kept the display meanwhile;
 after a menu or Report a Bug it is not said late.
 
-The notice's slab (11.7) with Zyper where an achievement's badge is:
-**surface** at 85%, **radius.panel**, its padding the notice's (a third of
-the **menu** line at the sides, a sixth above and below), lifted with
-**elevation.panel** since it lies over the shelf and not over a game.
-Centered, its top at y 96, where a panel's may be, clear of the header and
-the volume bar above it, which comes first where the two meet. Zyper at its
-left, 64 tall as in the menus, with his **focus-small** shadow on Beard;
-beside him where the song is from in **meta** **text-dim** (the album, which
-for a soundtrack rip is the game, else the artist, else "Now playing") over
-the song in **label** **text** (its title, else the file's name tidied:
-src/bgm_tags.h). As wide as its longer line and at most the standard panel's
-800; a line wider than that scrolls as a marquee does.
+A toast (11.7), in its place, with Zyper alive on its tile, 56 tall so that the
+top of his hop stays on the screen, with his **focus-small** shadow on Beard: the song (its title, else the
+file's name tidied: src/bgm_tags.h) over where it is from (the album, which
+for a soundtrack rip is the game, else the artist, else "Now playing"). As
+wide as its longer line and at most a toast's widest; a name wider than that
+scrolls as a marquee does. With Zyper off there is no tile.
 
 In over **quick** on **out**, sliding down 14 as it fades up (the bar's
 motion, 11.6); he hops and pants as each song comes, and breathes and blinks
@@ -12805,20 +12803,11 @@ for Games turned off in Storage: its games leave; on, they join (Storage says
 so itself). What stops the listing's use of the card is registered with
 `card2_on_let_go` for Eject and Flash Drive.
 
-**The pop-up pill** (src/ds/pop.h): a mark and one line in **meta**
-**text**, in a pill of **surface** at 93% in its **edge**, lifted as
-**elevation.focus-small**, eight grid steps high at the inset under the top
-edge, centered, the mark 40 across in **text-soft**. A further fact (the
-folders a damaged card cannot read, to put the card in with the handheld off
-next time) is a line of its own under the first, three facts at most, the
-pill a line taller for each. As wide as its longest line and at most the
-standard panel (800), clear of the clock and the status corner; a fact
-longer than that is two lines, balanced: never cut nor sliding. In over
-**quick** on **out** sliding down 24, held **hold-short** for one line,
-**hold-long** for two and **hold-line** more for each line after, out over
-**fade-out**; a new line while it is up changes the words where it is. It
-takes no press; the volume bar comes first where the two meet. Storage's
-notices use it too.
+**What the card says** is a toast (11.7) with the card on its tile, gray for a
+card that is out: a further fact (the folders a damaged card cannot read, to
+put the card in with the handheld off next time) is a line of its own under the
+first. With folders it cannot read, it is a warning. Storage's notices are
+toasts too.
 
 Host shots: `ask-card2-ask` (and `-one`, `-top`, `-top-one`), `card2-pop-*`
 (each pop-up; a long line wraps to two in the standard panel's width;
@@ -14328,7 +14317,7 @@ All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
 list of choices (11.3), New Playlist first; New Playlist asks its name with
 the keyboard (11.5), a capital first, and a name a file cannot have or a
 playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
-the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
+a toast (11.7) with the cassette: "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
 **Now Playing** keeps its looks (11.64). On a song, X is More, with
