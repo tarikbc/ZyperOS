@@ -6,7 +6,7 @@
 # docs/building.md says how to work on a device.
 
 .PHONY: all clean native desk desk-brick desk-r36s desk-g350 handhelds px2-payload vendor boot system-art check yuvtarget \
-        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices building-doc \
+        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices check-devices-table building-doc \
         installer-data preflight check-handhelds diatom-copies
 
 all: check
@@ -203,6 +203,13 @@ check-blog:
 # every pick followed. Needs Google Chrome; --shots DIR keeps the heroes.
 check-site-devices:
 	@python3 tools/check-site-devices.py
+
+# The Devices page's table under a pointer, the keyboard and a finger, in
+# headless Chrome with real input: a cell marks its own row and its own
+# handheld's name, the label stays in the table and off the cell's row, no row
+# moves, and the handhelds' names stay on screen. Needs Google Chrome.
+check-devices-table:
+	@python3 tools/check-devices-table.py
 
 # The release notes as tools/release.sh posts them in the Discord's #releases:
 # within Discord's limits, with What's new and the release's link
@@ -1219,6 +1226,7 @@ check-wifi-watch:
 # line about the battery at the start copied into the start's log
 check-launch-start:
 	@sh tools/launch-start-check.sh
+	@sh tools/launch-diatom-check.sh
 
 # launch.sh's sweep of a computer's files (card_sweep): only on a card with no
 # mark, or a computer's folder at its top, and never in .userdata or .cheevos
@@ -2465,9 +2473,11 @@ check-strings:
 # and lists what the pseudo-locale's longer words do not fit. A row the Brick
 # has not (Strength, with no GPU shaders) is said, not failed.
 # CHECK_SHARD=I/N (CI's parts, tools/check-run.py) shoots the I-th of N
-# parts of the screens
+# parts of the screens; so does SHOTS_PART=I/N, which leaves the other
+# checks whole (a merge train's halves, tools/merge-train.py)
+SHOTS_PART ?=
 check-i18n-shots:
-	@python3 tools/i18n-shots.py $(if $(CHECK_SHARD),--part $(CHECK_SHARD))
+	@python3 tools/i18n-shots.py $(addprefix --part ,$(or $(CHECK_SHARD),$(SHOTS_PART)))
 
 # Border's two lists, a system's menu's and a game's, on every handheld
 # (config/handhelds, i18n-shots' DEVICES) and in both themes: each held by
@@ -3251,10 +3261,10 @@ check-resident:
 		echo "check-resident: skipped, no SDL2"; \
 	fi
 
-build-native/resident-check: tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
+build-native/resident-check: tools/resident-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/resident-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 # The launcher never stops on the USB controller, and says where it would
 # have (tools/usbhang-check.c): the controller's writes in a child with a
@@ -3289,10 +3299,10 @@ build-native/spawn-check: tools/spawn-check.c src/spawn.c src/spawn.h FORCE
 # The launcher's resident.c, the device stubbed, against a real Diatom: the
 # zone chosen in Date & Time reaches a game's clock (tools/gamezone-check.c).
 # Run by check-diatom, after Diatom's own build.
-build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
+build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/gamezone-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 build-native/clock-check: tools/clock-check.c src/clock.c src/clock.h src/menu.h $(I18N_SRC) FORCE
 	@mkdir -p build-native

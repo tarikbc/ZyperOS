@@ -2,7 +2,6 @@
  "Download ZyperOS for Retro Handhelds": "下载适用于复古掌机的 ZyperOS",
  "Download ZyperOS Installer for macOS, Windows, Linux or Android, and write ZyperOS to a microSD card for your retro handheld.": "下载适用于 macOS、Windows、Linux 或 Android 的 ZyperOS Installer，把 ZyperOS 写入你复古掌机的 microSD 卡。",
  "Choose your computer or phone, download ZyperOS Installer and prepare your next microSD card.": "选择你的电脑或手机，下载 ZyperOS Installer，准备好下一张 microSD 卡。",
- "ZyperOS. Custom firmware for retro handhelds. Free and open source.": "ZyperOS. 复古掌机的第三方固件。免费开源。",
  "Skip to content": "跳到正文",
  "Site": "网站",
  "ZyperOS home": "ZyperOS 首页",
@@ -11,7 +10,6 @@
  "<span data-site-menu-label>Menu</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>": "<span data-site-menu-label>菜单</span><span class=\"zy-site-header__menu-icon\" aria-hidden=\"true\"></span>",
  "Explore": "探索",
  "Guide": "指南",
- "Handhelds": "掌机",
  "Blog": "博客",
  "Developers": "开发者",
  "Board": "Board",
@@ -64,5 +62,6 @@
  "Could not check for a newer release. These buttons still download {version}.": "无法检查更新的版本。这些按钮仍会下载 {version}。",
  "Close": "关闭",
  "Menu": "菜单",
- "Your tip arrived. Show your name?": "你的赞助已收到。要显示你的名字吗？"
+ "Your tip arrived. Show your name?": "你的赞助已收到。要显示你的名字吗？",
+ "Devices": "设备"
 }

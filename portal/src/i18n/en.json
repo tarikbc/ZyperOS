@@ -230,5 +230,17 @@
  "{n} log files added. Only the developers working on it and maintainers can open them.": {
   "one": "{n} log file added. Only the developers working on it and maintainers can open it.",
   "other": "{n} log files added. Only the developers working on it and maintainers can open them."
+ },
+ "{v} is out, with news on {n} posts": {
+  "one": "{v} is out, with news on 1 post",
+  "other": "{v} is out, with news on {n} posts"
+ },
+ "{v} is ready to test, with news on {n} posts": {
+  "one": "{v} is ready to test, with news on 1 post",
+  "other": "{v} is ready to test, with news on {n} posts"
+ },
+ "Its last step failed {n} times.": {
+  "one": "Its last step failed once.",
+  "other": "Its last step failed {n} times."
  }
 }

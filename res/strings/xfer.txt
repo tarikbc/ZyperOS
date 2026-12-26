@@ -328,6 +328,32 @@ it = nel browser del telefono
 vi = trong trình duyệt của điện thoại
 ko = 휴대폰 브라우저에서
 
+[xfer.phone_online]
+note = The Wi-Fi page's line over its key legend, while the handheld's internet comes through a phone on the USB cable, Wi-Fi joined or not: the player knows that mobile data may be used. A status, no full stop. One line at the note's size in the panel's inner width.
+en = Online through your phone
+zh-Hans = 通过手机上网
+es = En línea por el celular
+pt-BR = Online pelo celular
+fr = En ligne par le téléphone
+de = Online über das Handy
+ja = スマホ経由で接続中
+it = Online tramite il telefono
+vi = Vào mạng qua điện thoại
+ko = 휴대폰 인터넷 사용 중
+
+[xfer.phone_on]
+note = The value of MENU's USB File Transfer row while a phone on the USB cable gives the handheld its internet: online through this link, not "the transfer is on". xfer.phone_online says it whole on the Wi-Fi page. One or two words, beside the row's name.
+en = Online
+zh-Hans = 已联网
+es = En línea
+pt-BR = Online
+fr = En ligne
+de = Online
+ja = オンライン
+it = Online
+vi = Đã vào mạng
+ko = 온라인
+
 [xfer.dev_heading]
 note = The heading of the message after the Developer (SSH) tile.
 en = Developer (SSH)
