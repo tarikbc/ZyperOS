@@ -684,10 +684,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "b913dc4fc04517f8d093d0c9007dc82d5394e7d9cb1936786c26462225964a53",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "90ad341817c6e726fa40c920e405800756fff4c7f4dbb9ab73429b946264e595",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
     },
     {
       "file": "light/hare.png",
@@ -1531,10 +1533,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "29076d61394edffd7ede91c1be4112436651caefaf52fc914fa4c9bbb937b1fe",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "7da14c39e4c9858b8ffb210ae1ec2a84d2c219de80881de115b6eb3394ede5aa",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
     },
     {
       "file": "dark/media.png",
@@ -2393,10 +2397,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "b913dc4fc04517f8d093d0c9007dc82d5394e7d9cb1936786c26462225964a53",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3",
+      "sha256": "90ad341817c6e726fa40c920e405800756fff4c7f4dbb9ab73429b946264e595",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e",
       "note": "The TrimUI Brick at its own 1024x768 screen, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'brick' (--device brick)"
     },
     {
@@ -3221,10 +3227,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "4ca7a428d9db80a65973565dfac7e2de029bbd780316098aeae2fd323cd4467a",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3",
+      "sha256": "3827e326cb3829eda204ef1b8e19601e29c7442f68fe2a9eb178d44d27984b51",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e",
       "note": "The TrimUI Smart Pro at its own 16:9 canvas (1368x768, its 1280x720 screen's shape), by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'smartpro' (--device smartpro)"
     },
     {
@@ -3938,10 +3946,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "4ca7a428d9db80a65973565dfac7e2de029bbd780316098aeae2fd323cd4467a",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3",
+      "sha256": "3827e326cb3829eda204ef1b8e19601e29c7442f68fe2a9eb178d44d27984b51",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e",
       "note": "The TrimUI Smart Pro S at its own 16:9 canvas (1368x768, its 1280x720 screen's shape), by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'smartpros' (--device smartpros)"
     },
     {
@@ -4655,10 +4665,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "b913dc4fc04517f8d093d0c9007dc82d5394e7d9cb1936786c26462225964a53",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3",
+      "sha256": "90ad341817c6e726fa40c920e405800756fff4c7f4dbb9ab73429b946264e595",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e",
       "note": "The R36S at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'r36s' (--device r36s)"
     },
     {
@@ -5372,10 +5384,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "b913dc4fc04517f8d093d0c9007dc82d5394e7d9cb1936786c26462225964a53",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3",
+      "sha256": "90ad341817c6e726fa40c920e405800756fff4c7f4dbb9ab73429b946264e595",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e",
       "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
     },
     {
@@ -5985,8 +5999,8 @@
         "--downloads",
         "0"
       ],
-      "sha256": "be23a4892cff858cc2e03624af07a3a962290af1c3e7946997497ae227ef5454",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "23c001607bc2b046aad52cf3aff06b3be930680759f1d4ca3d32eb689ee171bf",
+      "source_commit": "0514b0ad8332386549095ab5ebf91d001c3f07cf"
     },
     {
       "file": "brickpro/dark/menu.png",
@@ -6382,10 +6396,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "c97e0115a0347dbedc6291aa0d7c9b92fa9c6f94b29e583397824d9c25629ece",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "643f71c41dd970a4f484e6844a3b8423d501fd0b181bd9b0945e4d9d47ba2993",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
     },
     {
       "file": "brickpro/scraper.png",
@@ -7047,10 +7063,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "b913dc4fc04517f8d093d0c9007dc82d5394e7d9cb1936786c26462225964a53",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "90ad341817c6e726fa40c920e405800756fff4c7f4dbb9ab73429b946264e595",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
     },
     {
       "file": "rgb20s/scraper.png",
@@ -10472,10 +10490,12 @@
         "--nowplaying",
         "0",
         "0",
-        "83"
+        "83",
+        "--np-look",
+        "cover"
       ],
-      "sha256": "b913dc4fc04517f8d093d0c9007dc82d5394e7d9cb1936786c26462225964a53",
-      "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+      "sha256": "90ad341817c6e726fa40c920e405800756fff4c7f4dbb9ab73429b946264e595",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
     },
     {
       "file": "rg35xxsp/scraper.png",
@@ -10762,6 +10782,244 @@
       ],
       "sha256": "1c2b9448cec0d628197bf8c7f818be2619b92dd6a1eed8c51dae2b5512e7235b",
       "source_commit": "290e724316ff8e5ad873c78d983e8b29f4e0b0b3"
+    },
+    {
+      "file": "brick/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "brick",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "52719893f41762465224dcd9982be6f7e169f2322cca4992462393a1fdb474d2",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "brickpro/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "brickpro",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "9d6b2ad14a191c7da8f077d50aa58f500f9bff433458eb4b7ef0368ea392decd",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "g350/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "52719893f41762465224dcd9982be6f7e169f2322cca4992462393a1fdb474d2",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "light/mp4-library.png",
+      "card": "media",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "pixel2",
+        "--screen",
+        "games",
+        "--music",
+        "library"
+      ],
+      "sha256": "98e21957986bcc3208dcd936a68d0858ebe9ca4832eecaabf6e231f673ac9a81",
+      "source_commit": "0514b0ad8332386549095ab5ebf91d001c3f07cf"
+    },
+    {
+      "file": "light/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "pixel2",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "52719893f41762465224dcd9982be6f7e169f2322cca4992462393a1fdb474d2",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "r36s/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "r36s",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "52719893f41762465224dcd9982be6f7e169f2322cca4992462393a1fdb474d2",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "rg35xxsp/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "rg35xxsp",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "52719893f41762465224dcd9982be6f7e169f2322cca4992462393a1fdb474d2",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "rgb20s/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "rgb20s",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "52719893f41762465224dcd9982be6f7e169f2322cca4992462393a1fdb474d2",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "smartpro/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "smartpro",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "a39d5a25025b7c2d759d4e4208335cf8e930abc2d89e9cf628e9a95689ab41a3",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
+    },
+    {
+      "file": "smartpros/nowplaying-cassette.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "smartpros",
+        "--nowplaying",
+        "0",
+        "0",
+        "83",
+        "--np-look",
+        "cassette"
+      ],
+      "sha256": "a39d5a25025b7c2d759d4e4208335cf8e930abc2d89e9cf628e9a95689ab41a3",
+      "source_commit": "4a4e0c47021299bc00544ec24af7b885c078631e"
     }
   ],
   "capture_note": "Screenshots refreshed separately record their own source_commit; other screenshots use the top-level source_commit."
