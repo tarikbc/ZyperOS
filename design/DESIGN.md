@@ -14266,7 +14266,11 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   songs · 36 min"; where one line does not hold the three, how long it
   plays is on a line of its own under the others, never cut), and at the
   right its songs in the order they play, each
-  with its number and its length. All Songs and a playlist are the same page.
+  with its number and its length. All Songs and a playlist are the same page,
+  and so is what Search found: there the cover is the album of the song under
+  the cursor, the words under it the list's own. It is asked for where the
+  cursor rests, not for each row a held key passes; until it is in, the cover
+  before stays for **turn** at most, then an empty tile.
 - **Playlists** (`Music / Playlists`): the four ZyperOS keeps by itself,
   each a mark on a tile of **raised** (**Favorites** a heart, **Recently
   Added** a record, **Recently Played** a clock, **Most Played** a cup),

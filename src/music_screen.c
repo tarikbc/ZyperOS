@@ -967,6 +967,10 @@ typedef struct {
 	/* A playlist's page: its name (the favorites' PL_FAVORITES), read again
 	 * after a song may have left it; "" for any other list */
 	char  list[PL_NAME];
+	int   cover;            /* the album whose cover was drawn last, plus one: 0 none */
+	unsigned left;          /* when the cursor left it for one not in yet, 0 not */
+	int   at;               /* the row the cursor was on, and since when */
+	unsigned at_ms;
 } album_ctx;
 
 static void album_facts(album_ctx *c, int year, int n, int ms);
@@ -1075,7 +1079,52 @@ static void album_layout(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 	p->rows = b->media.h / p->row_h;
 }
 
-/* The cover and, under it, the album, who it is by, and its facts */
+/* Whether the cursor goes by itself, a key held that steps it: the pace of
+ * its steps, 0 once it rests (a tap rests at once). A key held on at the
+ * list's end steps nothing, and rests there. */
+static unsigned album_going(const app *a, album_ctx *c, int cursor, unsigned now)
+{
+	static const in_button KEY[] = { IN_UP, IN_DOWN, IN_L1, IN_R1 };
+	unsigned every = 0;
+	size_t i;
+
+	if (cursor != c->at) { c->at = cursor; c->at_ms = now; }
+	for (i = 0; i < sizeof KEY / sizeof KEY[0]; i++)
+		if (a->in.down[KEY[i]] && a->in.repeat_every[KEY[i]] > every) every = a->in.repeat_every[KEY[i]];
+	return every && now - c->at_ms < every + DS_MS_QUICK ? every : 0;
+}
+
+/* The cover of album `al` in `cov`, the one of the row under the cursor. It
+ * is asked for where the cursor rests, never for each row a held key passes:
+ * each is a file read and decoded. Until it is in, the cover before stays
+ * for a moment, so a step from album to album has no blank between; then the
+ * empty tile, so no row stands beside another album's cover. */
+static void album_cover(app *a, album_ctx *c, int al, int cursor, SDL_Rect cov, uint32_t *wait)
+{
+	const unsigned now = plat_now_ms();
+	const unsigned going = album_going(a, c, cursor, now);
+	SDL_Texture *t = going ? mp4thumb_in(al, COVER_PX) : mp4thumb(a, al, COVER_PX);
+
+	/* Drawn again once the key may be up: a let-go alone draws nothing */
+	if (going && *wait > DS_MS_PRESS) *wait = DS_MS_PRESS;
+	if (t) {
+		c->cover = al + 1;
+		c->left = 0;
+	} else if (c->cover && c->cover != al + 1) {
+		if (!c->left) c->left = now ? now : 1;
+		if (now - c->left < DS_MS_TURN && (t = mp4thumb_in(c->cover - 1, COVER_PX))) {
+			if (*wait > DS_MS_TURN - (now - c->left)) *wait = DS_MS_TURN - (now - c->left);
+		} else {
+			c->cover = 0;
+		}
+	}
+	if (t) SDL_RenderCopy(a->r, t, NULL, &cov);
+	else   ui_round_rect(a->r, &cov, DS_RELATED, ui_col(theme()->track, 255));
+}
+
+/* The cover and, under it, the album, who it is by, and its facts. A list
+ * of many albums' songs has the cover of the song under the cursor, and its
+ * own words under it */
 static void album_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b, uint32_t *wait)
 {
 	album_ctx *c = p->ctx;
@@ -1086,10 +1135,10 @@ static void album_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 	char fit[LB_LINE];
 	int y = cov.y + cov.h + DS_RELATED, al = c->album;
 
-	if (al < 0 && m && c->n > 0) al = m->songs[c->songs[0]].album;
+	if (al < 0 && m && c->n > 0) al = m->songs[c->songs[p->cursor < c->n ? p->cursor : c->n - 1]].album;
 	ui_lift(r, &cov, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
 	if (al >= 0) {
-		cover_in(a, al, COVER_PX, cov);
+		album_cover(a, c, al, p->cursor, cov, wait);
 	} else {
 		/* A list with no song yet has no cover to take: its mark on the
 		 * tile the playlists' rows have */

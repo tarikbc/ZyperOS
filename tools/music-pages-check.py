@@ -5,7 +5,8 @@
 README's media card against check-pico8-mp4's stand-in daemon.
 
 SELECT opens MP4 on its Library; Artists opens the artists, an artist its
-page (All Songs, then its albums), an album its songs. A on a song plays the
+page (All Songs, then its albums), an album its songs. All Songs has the
+cover of the song under the cursor. A on a song plays the
 album from it and opens Now Playing; Up there opens Lyrics, the song's words
 from the .lrc file beside it, and Down goes back; B goes back to the album. X on another
 song opens its More, and Play Next puts it after the song playing: SELECT
@@ -58,7 +59,11 @@ quit_check = module('mp4quit_check', ROOT / 'tools/mp4quit-check.py')
 walk = quit_check.walk
 CEILING = walk.CEILING
 FOOT = quit_check.FOOT
+NAME_ASKED = 'Playlist Name'                          # mp4.pl_name, the keyboard's title
 NAME_BAD = 'That name cannot be used. Try another.'   # res/strings/mp4.txt, mp4.pl_name_bad
+# The middle of the cover at an album page's left, in a shot's pixels (DESIGN.md's music-cover, 320 units
+# under the shelf's line): columns and rows inside it, whatever its corners
+COVER = (60, 190, 150, 280)
 
 
 def run(desk, tmp, card):
@@ -99,19 +104,30 @@ def run(desk, tmp, card):
             return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
         return ok
 
-    def on_screen_not(tag, was):
-        """As on_screen, and its foot is no longer `was`: the screen before
-        the key went, and the next one stands"""
-        seen = []
-
-        def ok():
-            seen.append(quit_check.rows(shot(tag), *FOOT))
-            return any(seen[-1]) and seen[-1] != was and len(seen) > 1 and seen[-2] == seen[-1]
-        return ok
-
     def foot_of(tag):
         want = quit_check.rows(shots[tag], *FOOT)
         return lambda: all(abs(a - b) <= quit_check.NEAR for a, b in zip(quit_check.rows(shot('now'), *FOOT), want))
+
+    def cover():
+        """The cover on the page now, None for the empty tile: one color"""
+        x0, x1, y0, y1 = COVER
+        bpp, img = quit_check.png.load(str(shot('cover')), y1)
+        out = [bytes(img[y][x0 * bpp:x1 * bpp]) for y in range(y0, y1)]
+        return out if len({row[i:i + bpp] for row in out for i in range(0, len(row), bpp)}) > 1 else None
+
+    def same(a, b):
+        return bool(a and b) and all(abs(x - y) <= quit_check.NEAR for r, q in zip(a, b) for x, y in zip(r, q))
+
+    def cover_at(row, was=()):
+        """The cover once the cursor is on `row` and the cover stands: in, the same in two shots, and none of
+        `was`. None, a failure said, when it never does"""
+        seen = [None]
+
+        def ok():
+            seen.append(cover())
+            return (desk_walk.state().get('cursor') == row and same(seen[-1], seen[-2]) and
+                    not any(same(seen[-1], w) for w in was))
+        return seen[-1] if waited(ok, f'the cover of the song on row {row + 1}') else None
 
     def waited(ok, what):
         if walk.until(ok):
@@ -145,6 +161,11 @@ def run(desk, tmp, card):
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        desk_walk = walk.Walk(dsock, p, logp)
+
+        def cursor():
+            return desk_walk.state().get('cursor')
+
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
@@ -163,9 +184,35 @@ def run(desk, tmp, card):
                 ok = waited(lambda: drawn('All Songs'), 'A on an artist: its page, All Songs first')
             check(ok, 'Artists, then an artist: All Songs and its albums')
             if ok:
+                # All Songs is three albums' songs, three each: the cover is the album of the song under the
+                # cursor. The page had the first song's for the whole list
+                key('a')
+                ok = waited(lambda: desk_walk.at('Demo Library / All Songs', 'First Light'), 'A on All Songs: its page')
+            if ok:
+                first = cover_at(0)
+                ok = bool(first)
+            if ok:
+                key('down')
+                check(same(cover_at(1), first), 'All Songs: the next song of the album has the same cover')
+                key('down')
+                key('down')
+                second = cover_at(3, was=[first])
+                check(second, 'the first song of the next album has that album\'s cover')
+                key('up')
+                check(same(cover_at(2, was=[second] if second else ()), first), 'and Up again, the first album\'s')
+                # Held to the end of the list: the last album's, once the cursor rests there
+                walk.ask(dsock, 'press down')
+                last = waited(lambda: desk_walk.state().get('cursor') == 8, 'Down held: the last song')
+                walk.ask(dsock, 'release down')
+                check(last and cover_at(8, was=[c for c in (first, second) if c]),
+                      'Down held to the last song: the last album\'s cover once it rests')
+                key('b')
+                ok = waited(lambda: desk_walk.at('Artists / Demo Library', 'All Songs'), 'B: the artist\'s page again')
+            if ok:
                 key('down')
                 key('a')
-                ok = waited(lambda: drawn('Open Road'), 'A on its first album: the album\'s songs')
+                ok = waited(lambda: desk_walk.at('Demo Library / First Light', 'First Light'),
+                            'A on its first album: the album\'s songs')
             check(ok and not plays(), 'an album opens on its songs, and plays nothing yet')
             if ok:
                 key('a')
@@ -282,21 +329,25 @@ def run(desk, tmp, card):
                 # name, and what was not read must not be freed
                 key('up')
                 key('a')
-                ok = waited(lambda: drawn('Playlist Name'), 'A on New Playlist: the keyboard')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED), 'A on New Playlist: the keyboard')
             if ok:
-                asked = quit_check.rows(shot('name'), *FOOT)
+                # The message goes by itself after its hold (DS_MS_HOLD_LONG), and a shot on a
+                # busy computer can come after that: no shot is asked to catch it. The log keeps
+                # what it said. The keyboard that asks again is a new one, its cursor on the key
+                # each keyboard opens on: this one's cursor is moved off that key first
+                opens_on = cursor()
+                key('right')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED) and cursor() != opens_on, 'Right on the keyboard: the next key')
+            if ok:
                 key('start')
-                ok = (waited(lambda: drawn(NAME_BAD), 'START with no name: said') and
-                      waited(on_screen_not('name-bad', asked), 'the message over the keyboard'))
+                ok = waited(lambda: drawn(NAME_BAD), 'START with no name: said')
             check(ok, 'New Playlist says a name a file cannot have')
             if ok:
-                said = quit_check.rows(shots['name-bad'], *FOOT)
-                key('a')
-                ok = waited(on_screen_not('name-again', said), 'A on the message: the keyboard again')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED) and cursor() == opens_on, 'after the message: the keyboard again')
             if ok:
-                again = quit_check.rows(shots['name-again'], *FOOT)
                 key('menu')
-                ok = waited(on_screen_not('lists-again', again), 'MENU on the keyboard: the playlists again')
+                ok = waited(lambda: desk_walk.at('Music / Playlists', 'New Playlist'), 'MENU on the keyboard: the playlists again')
+            check(ok, 'and asks for the name again, until MENU gives the playlist up')
             if ok:
                 key('up')
                 key('a')

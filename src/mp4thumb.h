@@ -19,14 +19,23 @@
  *
  * An album with no picture gets the cover ZyperOS draws (ui_make_cover).
  * Kept by album and size, the least lately drawn dropped past MP4THUMB_KEEP;
- * all dropped when the library is read again. */
+ * all dropped when the library is read again. A page's one large cover is a
+ * megabyte where a row's is sixteen kilobytes, so of those at
+ * MP4THUMB_LARGE or over only MP4THUMB_KEEP_LARGE are kept: a list whose
+ * cover goes with its cursor would hold forty-eight of them. */
 
-#define MP4THUMB_KEEP 48
+#define MP4THUMB_KEEP       48
+#define MP4THUMB_LARGE      512
+#define MP4THUMB_KEEP_LARGE 4
 
 /* Album `al`'s cover, `side` pixels square at most; NULL while it is not in.
  * The texture is the keeper's: do not destroy it. */
 SDL_Texture *mp4thumb(app *a, int al, int side);
-/* True once after covers came in: the page is to be drawn again */
+/* The same where it is in already, and nothing asked for where it is not */
+SDL_Texture *mp4thumb_in(int al, int side);
+/* True once after covers came in: the page is to be drawn again. What the
+ * thread has done is taken here too, so a cover is on the next frame and
+ * does not wait for a frame drawn for another reason */
 bool mp4thumb_landed(void);
 void mp4thumb_forget(void);
 
