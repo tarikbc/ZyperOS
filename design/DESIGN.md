@@ -5421,7 +5421,7 @@ phone's Settings shows its storage *(2026-11-07: a page in the menu
 that shows the storage, as the iPhone's does; my picks in
 the Storage lab)*. The row's value is
 the room left, "7.4 GB free", asked of the card at most every 2 s, as About
-asks it.
+asks it. From 1000 GB a size is in terabytes, "3.9 TB".
 
 **The page** is a full page on **ground**, as System Update's (11.17):
 

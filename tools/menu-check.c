@@ -4800,8 +4800,41 @@ static void option_choices(void)
 	ck(found, "MENU's table reaches the Screensaver row's place");
 }
 
+/* A size keeps three digits at most before its point, in the language's own
+ * words; a card's whole size has a tenth only where there is one */
+static void sizes(void)
+{
+	static const struct { unsigned long long v; const char *row, *card; lang l; } S[] = {
+		{ 740000, "740 KB", "740 KB", LANG_EN },
+		{ 212000000, "212 MB", "212 MB", LANG_EN },
+		{ 7400000000ull, "7.4 GB", "7.4 GB", LANG_EN },
+		{ 128000000000ull, "128.0 GB", "128 GB", LANG_EN },
+		{ 999000000000ull, "999.0 GB", "999 GB", LANG_EN },
+		{ 999949999999ull, "999.9 GB", "999.9 GB", LANG_EN },
+		{ 999950000000ull, "1.0 TB", "1 TB", LANG_EN },
+		{ 1000000000000ull, "1.0 TB", "1 TB", LANG_EN },
+		{ 1500000000000ull, "1.5 TB", "1.5 TB", LANG_EN },
+		{ 2000000000000ull, "2.0 TB", "2 TB", LANG_EN },
+		{ 3928700000000ull, "3,9 TB", "3,9 TB", LANG_PT_BR },
+		{ 3928700000000ull, "3,9 To", "3,9 To", LANG_FR },
+	};
+	lang was = i18n_lang();
+	char got[32];
+	size_t i;
+
+	for (i = 0; i < sizeof S / sizeof S[0]; i++) {
+		i18n_set(S[i].l);
+		sys_menu_bytes(S[i].v, got, sizeof got);
+		if (strcmp(got, S[i].row)) { printf("  FAIL a size: %s, wanted %s\n", got, S[i].row); fails++; }
+		sys_menu_card_size(S[i].v, got, sizeof got);
+		if (strcmp(got, S[i].card)) { printf("  FAIL a card's size: %s, wanted %s\n", got, S[i].card); fails++; }
+	}
+	i18n_set(was);
+}
+
 int main(void)
 {
+	sizes();
 	option_choices();
 	off_state();
 	scanning_state();

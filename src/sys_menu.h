@@ -777,8 +777,11 @@ typedef struct { char size[CFG_MAX_SYSTEMS][32]; char total[32]; } snaps_bufs;
 /* `console` gets, for a SN_CONSOLE row, its index in u->c. */
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,
                         sn_row *ids, int *console);
-/* Bytes as the rows write them: "212 MB", "1.4 GB". */
+/* Bytes as the rows write them: "212 MB", "1.4 GB", "3.9 TB". */
 void sys_menu_bytes(unsigned long long n, char *out, size_t outn);
+/* The size a card is sold as (st_nominal's answer): "128 GB", "1.5 TB", with
+ * a tenth only where there is one. */
+void sys_menu_card_size(unsigned long long n, char *out, size_t outn);
 
 /* MENU > Side Lights' page (src/sidelights.h): a row for each part the
  * device's lights show (`parts`, plat_side_light_parts), On or Off, stepped

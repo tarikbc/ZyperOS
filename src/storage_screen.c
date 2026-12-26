@@ -185,9 +185,26 @@ static bool store_offered(void)
 	return offered == 1;
 }
 
-const char *storage_menu_value(void)
+unsigned long long g_shot_card_room[2];
+
+/* The room left on a card, 0 the system's or 1 the second; false when it
+ * can't be asked */
+static bool card_room(int card, unsigned long long *left)
 {
 	struct statvfs vf;
+
+	if (g_shot_card_room[card]) {
+		*left = g_shot_card_room[card];
+		return true;
+	}
+	if (statvfs(card ? card2_mount_path() : P_CARD, &vf) != 0) return false;
+	*left = (unsigned long long)vf.f_bavail * vf.f_frsize;
+	return true;
+}
+
+const char *storage_menu_value(void)
+{
+	unsigned long long left;
 	unsigned now = plat_now_ms();
 
 	if (g_store_val_at && g_store_val_lang == (int)i18n_lang() &&
@@ -195,19 +212,18 @@ const char *storage_menu_value(void)
 		return g_store_val;
 	g_store_val_at = now | 1;
 	g_store_val_lang = (int)i18n_lang();
-	if (statvfs(P_CARD, &vf) == 0) {
+	if (card_room(0, &left)) {
 		char sz[24];
-		struct statvfs v2;
 
-		sys_menu_bytes((unsigned long long)vf.f_bavail * vf.f_frsize, sz, sizeof sz);
+		sys_menu_bytes(left, sz, sizeof sz);
 		/* A second card in its slot, mounted: its room left after the
 		 * system card's (DESIGN.md 11.32); a handheld with one slot, or
 		 * a system with nothing that reads the second, follows nothing */
 		if (store_offered() && (card2_follow(), card2_now()->state == CARD2_MOUNTED) &&
-		    statvfs(card2_mount_path(), &v2) == 0) {
+		    card_room(1, &left)) {
 			char sz2[24];
 
-			sys_menu_bytes((unsigned long long)v2.f_bavail * v2.f_frsize, sz2, sizeof sz2);
+			sys_menu_bytes(left, sz2, sizeof sz2);
 			store_two_free(sz, sz2, g_store_val, sizeof g_store_val);
 		} else {
 			snprintf(g_store_val, sizeof g_store_val, T(S_STORAGE_FREE), sz);
@@ -1213,10 +1229,7 @@ static void store_page_second(store_view *v, sp_page *p)
 		p->nrows = 0;
 		return;
 	}
-	if (c->total) {
-		snprintf(sz, sizeof sz, "%llu", st_nominal(c->total) / 1000000000ull);
-		snprintf(p->heading_right, sizeof p->heading_right, T(S_SYSMENU_SIZE_GB), sz);
-	}
+	if (c->total) sys_menu_card_size(st_nominal(c->total), p->heading_right, sizeof p->heading_right);
 	if (!c->measured && !c->walking) {
 		p->nrows = 0;
 		p->used_fmt = NULL;
@@ -1313,10 +1326,7 @@ static void store_page(store_view *v)
 		unsigned long long used = c->total > c->free ? c->total - c->free : 0;
 
 		p->heading = T(S_STORAGE_TITLE);
-		if (c->total) {
-			snprintf(sz, sizeof sz, "%llu", st_nominal(c->total) / 1000000000ull);
-			snprintf(p->heading_right, sizeof p->heading_right, T(S_SYSMENU_SIZE_GB), sz);
-		}
+		if (c->total) sys_menu_card_size(st_nominal(c->total), p->heading_right, sizeof p->heading_right);
 		p->used_fmt = T(S_STORAGE_USED);
 		store_bytes(used, p->used, sizeof p->used);
 		store_bytes(c->free, sz, sizeof sz);

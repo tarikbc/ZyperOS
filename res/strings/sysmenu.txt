@@ -2289,6 +2289,19 @@ it = %s GB
 vi = %s GB
 ko = %s GB
 
+[sysmenu.size_tb]
+note = A size in terabytes (1000 GB); %s is the number with one decimal, written with menu.decimal_point (1.4), or a card's whole size (2)
+en = %s TB
+zh-Hans = %s TB
+es = %s TB
+pt-BR = %s TB
+fr = %s To
+de = %s TB
+ja = %s TB
+it = %s TB
+vi = %s TB
+ko = %s TB
+
 [sysmenu.usb_accessories]
 note = A MENU row on the Pixel 2, under File Transfer: what the handheld does when something that wants power is plugged into its USB port (headphones, a Wi-Fi adapter, a keyboard). Its value is sysmenu.usb_ask or sysmenu.usb_auto. Title Case in English.
 en = USB Accessories
