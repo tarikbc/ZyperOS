@@ -106,6 +106,17 @@ int main(void)
 		CK(toast_place_y(s, true) >= (int)((OSDBAR_Y + 12 + 64) * s + 1), "over the bar at %g", s);
 		CK(toast_place_x(SURFACE[k], 100) == (SURFACE[k] - 100) / 2, "not in the middle");
 	}
+	/* The clock from 64 to 162 and a toast from 200, 169 and 115: beside it,
+	 * too close, over it; and the battery's side the same */
+	CK(toast_aside(64, 162, 200, 800, 1.0f) == 1.0f, "a clock beside a toast goes");
+	CK(toast_aside(64, 162, 170, 800, 1.0f) == 1.0f, "a clock TOAST_BESIDE from a toast goes");
+	CK(toast_aside(64, 162, 169, 800, 1.0f) == 0.0f, "a clock too close to a toast stays");
+	CK(toast_aside(64, 162, 115, 908, 1.0f) == 0.0f, "a clock under a toast stays");
+	CK(toast_aside(900, 960, 115, 893, 1.0f) == 0.0f, "a battery too close to a toast stays");
+	CK(toast_aside(900, 960, 115, 892, 1.0f) == 1.0f, "a battery beside a toast goes");
+	CK(toast_aside(64, 162, 115, 908, 0.25f) == 0.75f, "a clock does not go as the toast comes");
+	CK(toast_aside(64, 162, 115, 908, 0.0f) == 1.0f, "a clock goes for no toast");
+	CK(toast_aside(64, 64, 0, 908, 1.0f) == 1.0f, "no clock");
 	printf("toast-check: %d checks, %d failed\n", ran, bad);
 	return bad != 0;
 }

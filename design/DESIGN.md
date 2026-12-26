@@ -2268,7 +2268,10 @@ a yellow one; done has the check alone. A picture carries no sign.
 
 **One place**, for the launcher, Diatom and portkeys (src/toastplace.h): the
 top, in the middle, 15 units down. The level bar never moves; while it is up
-the toast stands under it and keeps its own time. A cell is a whole number of
+the toast stands under it and keeps its own time. The clock, and the marks
+with the battery, each fade out as a toast that reaches them comes, or one
+that would stand closer than 8 units, and back as it goes, so none is ever
+seen cut; one the toast does not reach stays. A cell is a whole number of
 the panel's own pixels, so the launcher draws the toast in those and the others
 lay it one to one.
 

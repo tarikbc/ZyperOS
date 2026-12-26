@@ -4793,6 +4793,7 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	} else {
 		t.start = t.now = plat_now_ms();
 	}
+	t.toast_k = hometoast_over_bar(&t.toast_x0, &t.toast_x1);
 	topbar_draw(r, &t, &g_topbar);
 	/* Every frame while it glides, as any motion asks */
 	if (!shot_st.shot && g_topbar.glide_wait == 0) {

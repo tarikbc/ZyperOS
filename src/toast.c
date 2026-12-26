@@ -194,3 +194,9 @@ void toast_paint_sign(uint32_t *px, int stride, const toast_box *b, const toast_
 {
 	if (q->sign && b->sign.w) sprite(px, stride, b, b->sign, q->sign);
 }
+
+float toast_aside(int x0, int x1, int at0, int at1, float k)
+{
+	if (x1 <= x0 || k <= 0.0f || x1 + TOAST_BESIDE <= at0 || x0 - TOAST_BESIDE >= at1) return 1.0f;
+	return k >= 1.0f ? 0.0f : 1.0f - k;
+}

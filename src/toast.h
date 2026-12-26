@@ -93,4 +93,12 @@ void toast_paint(uint32_t *px, int stride, const toast_box *box,
 /* The sign, last: over the drawing, and over the picture the caller laid */
 void toast_paint_sign(uint32_t *px, int stride, const toast_box *box, const toast_want *want);
 
+/* How much of a mark of the top bar from `x0` to `x1` is drawn while a toast
+ * stands from `at0` to `at1` at `k` of its opacity: 1 beside it, and where the
+ * toast reaches it, or would stand closer than TOAST_BESIDE units, what the
+ * toast leaves. So the clock goes as the toast comes, and half a clock is
+ * never seen. */
+#define TOAST_BESIDE 8
+float toast_aside(int x0, int x1, int at0, int at1, float k);
+
 #endif

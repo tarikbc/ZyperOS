@@ -564,6 +564,7 @@ static void shot_card2_pop(app *a)
 			hometoast_show(&(notice){ .head = text, .art = TOASTART_SD, .gray = true, .whole = true }, NULL, NULL, 0);
 		else
 			hometoast_say(TOASTART_SD, POPS[i].unread ? TOAST_WARNING : TOAST_PLAIN, text, false);
+		draw_shelf(a);          /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 		return;
 	}
@@ -2366,6 +2367,7 @@ static void shot_compose_once(app *a)
 		hometoast_show(&(notice){ .head = T(S_XFER_COMPUTER_CONNECTED), .body = T(S_XFER_TOAST_CHARGE_ONLY),
 		                          .art = TOASTART_CABLE },
 		               shot_cable_toast == 1 ? "SELECT" : NULL, T(S_XFER_TOAST_FILES), DS_MS_HOLD_LONG);
+		draw_shelf(a);          /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 	}
 	if (shot_hotkeys >= 0) {

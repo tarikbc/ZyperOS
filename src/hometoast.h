@@ -73,6 +73,11 @@ typedef struct {
 bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w, unsigned phase,
                     float alpha, float rise, toast_live *at);
 
+/* The toast over the top bar in this frame, for the clock and the battery to
+ * go as it comes (src/topbar.c): from where to where in units, and how much of
+ * it there is, 0 for none. The bar is drawn before it. */
+float hometoast_over_bar(int *x0, int *x1);
+
 /* How far past the room `news` or `detail` runs, for how long a sliding name
  * is held (ui_pingpong_reach) */
 int hometoast_over(const char *news, const char *detail, int stand_w);

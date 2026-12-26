@@ -12,6 +12,7 @@
 #include "mp4c.h"
 #include "platform.h"
 #include "songpop.h"
+#include "topbar.h"
 #include "ui.h"
 #include "uisound.h"
 
@@ -230,6 +231,42 @@ void hometoast_lay(SDL_Renderer *r, const notice *n, float alpha, int foot)
 	put(r, "hometoast-lay", &g_laid, alpha, &at);
 }
 
+/* The live toast as its last frame had it. It draws every frame it is up, so
+ * one this old is gone. */
+#define LIVE_GONE_MS 100
+static struct { int x0, x1; float k; Uint32 at; } g_live_over;
+
+float hometoast_over_bar(int *x0, int *x1)
+{
+	const Uint32 now = plat_now_ms();
+	float k = 0.0f, rise;
+
+	if (g_n) {
+		SDL_FRect at;
+
+		/* A shot's is at rest as it is drawn */
+		if (!g_said) k = shot_st.shot ? 1.0f : 0.0f;
+		else if (!songpop_at(&g_life, now, &k, &rise)) k = 0.0f;
+		if (k <= 0.0f || !px_make()) return 0.0f;
+		at = stands(&g_first, 0.0f);
+		/* Under the level bar it is under the clock's row too */
+		if (at.y >= TOPBAR_TOP + STATUS_ROW) return 0.0f;
+		*x0 = (int)floorf(at.x);
+		*x1 = (int)ceilf(at.x + at.w);
+		return k;
+	}
+	if (g_live_over.k <= 0.0f) return 0.0f;
+	if (now - g_live_over.at >= LIVE_GONE_MS) {
+		g_live_over.k = 0.0f;
+		return 0.0f;
+	}
+	/* Its last frame leaves a little of it, so the bar is drawn once more */
+	redraw_at(g_live_over.at + LIVE_GONE_MS);
+	*x0 = g_live_over.x0;
+	*x1 = g_live_over.x1;
+	return g_live_over.k;
+}
+
 int hometoast_over(const char *news, const char *detail, int stand_w)
 {
 	/* The news in the pixels it slides by: its own face's */
@@ -272,6 +309,10 @@ bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w
 	if (!g_live.px) return false;
 	at = stands(&g_live, rise);
 	if (!put(r, "hometoast-live", &g_live, alpha, &at)) return false;
+	g_live_over.x0 = (int)floorf(at.x);
+	g_live_over.x1 = (int)ceilf(at.x + at.w);
+	g_live_over.k = at.y + rise >= TOPBAR_TOP + STATUS_ROW ? 0.0f : alpha;
+	g_live_over.at = plat_now_ms();
 	if (slides) {
 		float sx, sy;
 
