@@ -639,6 +639,26 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
 	      -o $@ tools/levels-check.c src/levels.c -lm
 
+# The toast's painter and its place (src/toast.c, src/toastplace.h): whole
+# cells at every panel's scale, every part inside the slab, the tones told
+# apart, clear of the level bar. Its drawings are design/pixel/color's.
+TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
+             tv camera card cable check s-ok s-no s-warn
+.PHONY: check-toast toast-art
+check-toast: build-native/toast-check
+	@./build-native/toast-check
+	@python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ | cmp - src/toastart_pixels.h || \
+	  { echo "check-toast: src/toastart_pixels.h is not design/pixel/color's: make toast-art"; exit 1; }
+
+toast-art:
+	python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ > src/toastart_pixels.h
+
+build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastplace.h src/osdbar.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/toast-check.c src/toast.c -lm
+
 build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
