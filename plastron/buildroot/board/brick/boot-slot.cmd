@@ -4,8 +4,6 @@
 # where it runs: U-Boot reads the card at about 17 MB/s, and the smaller file
 # saves 194 ms of reading for 33 ms of unpacking (with U-Boot's patch 0010).
 # The initramfs is rootswitch (/rdinit), which mounts ${zy_part} as the root.
-# If anything here fails, U-Boot's own boot command boots slot a's
-# uncompressed Image (u-boot patch 0011).
 # The device tree: the image's own (brick.dtb), or the one of the handheld
 # the card names (boot-prelude.cmd's zy_handheld), <ID>.dtb beside it in the
 # slot, when the slot's system carries that handheld. The kernel's line then
@@ -18,10 +16,29 @@ if test -n "${zy_handheld}" && size ${devtype} ${devnum}:${distro_bootpart} /${s
 	setenv zy_dtb ${zy_handheld}.dtb
 	setenv zy_handheld_arg " zyperos.handheld=${zy_handheld}"
 fi
-if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4 &&
-   unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000 &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz && setenv rdsize ${filesize} &&
-   load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then
+# The kernel as it is packed, else the plain Image beside it, which U-Boot's
+# own boot command starts from slot a: start-refused.cmd, after this, tries the
+# other slot and then turns off, so that command (u-boot patch 0011) is left
+# for a card whose boot.scr does not load.
+# zy_files: the card read every file it was asked for, which start-refused.cmd
+# asks: a slot is damaged only when all of them were read. The plain Image is
+# asked for when the packed one was not read, or does not unpack.
+setenv zy_files
+setenv zy_kernel
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /${slot}/Image.lz4; then
+	setenv zy_files 1
+	if unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then setenv zy_kernel 1; fi
+fi
+if test -z "${zy_kernel}"; then
+	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; else setenv zy_files; fi
+fi
+setenv zy_rest
+if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz; then
+	setenv rdsize ${filesize}
+	if load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${slot}/${zy_dtb}; then setenv zy_rest 1; fi
+fi
+if test -z "${zy_rest}"; then setenv zy_files; fi
+if test -n "${zy_kernel}" && test -n "${zy_rest}"; then
 	fdt addr ${fdt_addr_r}
 	fdt resize 4096
 	fdt rsvmem add 0x40000000 0x40000

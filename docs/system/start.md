@@ -109,7 +109,7 @@ A start that reaches the home and then fails at once is not a good start. So the
 | The `ZyperOS` folder (the launcher, Diatom, the cores) | The file `.trial` in that folder | A script of the system, before `launch.sh` starts |
 | The system (the kernel, the device tree, the system partition) | `bootstate.txt` on the boot partition | The script in U-Boot, at step 3 |
 
-A kernel or a device tree that U-Boot cannot start needs no count. On the Pixel 2, the G350, the R36S and the handhelds on its card, the script tries it once more and then starts the other system at once. If there is no other system that starts, the handheld turns off: write the card again. Only a card that ZyperOS Installer wrote, or updated with **Update card**, from 1.1.3 on has this script: the installer writes `boot.scr`, and a system update does not change it.
+A kernel or a device tree that U-Boot cannot start needs no count. The script tries it once more and then starts the other system at once. If there is no other system that starts, the handheld turns off: write the card again. Only a card that ZyperOS Installer wrote, or updated with **Update card**, from 1.1.3 on has this script: the installer writes `boot.scr`, and a system update does not change it.
 
 The script tells two faults apart. A file that loads and that U-Boot refuses is damaged, so the other system stays from then on, and `fell` names the slot that failed. A file that does not load can be a card that read badly once. Then the other system runs for this start only: the script writes nothing, and the next start tries the first slot again. Such a start does not change the ZyperOS folder on the card. After three such starts in a row the first slot counts as failed.
 
@@ -131,7 +131,7 @@ The steps are the same on every handheld. These parts differ.
 |---|---|
 | R36S and the handhelds on its card | The same loader and the same card as the Pixel 2. The script first reads `r36s-boot.txt`, where the installer wrote which board and which panel the handheld has, and loads the device tree for it. |
 | TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S | The loader is U-Boot with its own first stage. The card has one more small partition, for the system's own state, so the games partition is the fifth. The kernel starts with a small initramfs: one program that mounts the system partition and hands over to it. |
-| Anbernic RG35XX SP | U-Boot with its own first stage. The script reads `rg35xxsp-boot.txt` for the panel. It also starts with the small initramfs. If one slot's files do not load, the script tries the other slot at once. |
+| Anbernic RG35XX SP | U-Boot with its own first stage. The script reads `rg35xxsp-boot.txt` for the panel. It also starts with the small initramfs. |
 
 > No handheld sleeps. A press of **POWER** turns the handheld off, and saves the game first. The next start goes back into that game. This is why the start is short: it is also the way back from every pause.
 

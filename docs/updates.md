@@ -494,9 +494,10 @@ which says nothing of the next start: the other slot runs for this start only,
 `bootstate.txt` stays as it was (a slot on trial goes back at its third start,
 as ever), and the kernel's line gets `zyperos.once=1`. With no other system, or
 none that starts, it turns the handheld off (`zy_off`: the RK817's power-off
-bit). Ending at U-Boot's prompt instead left it on and dark, as the prompt
-feeds the watchdog. The TrimUI
-handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`).
+bit on the RK3326, `poweroff` on the others). Ending at U-Boot's prompt instead
+left it on and dark, as the prompt feeds the watchdog. The TrimUI
+handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`)
+in the same loop.
 The script boots `/<slot>/Image` with `root=<card>2` or `<card>4` and tells
 the kernel `zyperos.slot=` and `zyperos.trial=`. A card without
 `bootstate.txt` boots slot a.
