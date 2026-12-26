@@ -102,7 +102,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	}
 
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
-	/* Sync on: only the game goes; its saves and states stay, here and on
+	/* Sync on: only the game goes; its saves, states and cheats stay, here and on
 	 * the other devices (DESIGN.md 11.83) */
 	/* No backups: ZyperOS deletes no file it did not write, and nothing out
 	 * writes them yet, so a .bak there now is one the player made. The change
@@ -148,7 +148,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 		return false;
 	}
 	fprintf(stderr, "delete: %d library rows\n",
-	        gd_forget_with(folder, tag, file, syncd_on() && (syncd_groups() & (1u << SG_LISTS))));
+	        gd_forget_with(folder, tag, file, syncd_on() && (syncd_groups() & (1u << SG_LISTS)), syncd_on()));
 	/* and its lines in the collections (src/collect.h): a list naming a
 	 * game that is gone would be a line nothing can play */
 	fprintf(stderr, "delete: %d collection%s\n", coll_forget(folder, file), "s followed");

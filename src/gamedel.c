@@ -735,8 +735,9 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	/* 6. Its cheats (src/cheats.h, DESIGN.md 11.66): the player's file by
 	 * the stem and by the file's own name (NextUI's), and libretro's folder
 	 * for it, in Cheats/<console>/; the stem's stay while a game of the same
-	 * stem is on the shelf */
-	if (card->cheats) {
+	 * stem is on the shelf. Sync on: they stay, since Cheats/ is one of its
+	 * folders and the other devices would lose theirs */
+	if (card->cheats && !card->keep_saves) {
 		if (shares_stem_in(others, nothers, g->folder, stem)) {
 			p->kept++;
 		} else {
@@ -919,10 +920,10 @@ void gd_plan_run(const gd_plan *p, gd_done *out)
 
 int gd_forget(const char *folder, const char *tag, const char *file)
 {
-	return gd_forget_with(folder, tag, file, false);
+	return gd_forget_with(folder, tag, file, false, false);
 }
 
-int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play)
+int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play, bool keep_cheats)
 {
 	char key[LIB_PATH * 2 + 64];
 	int n = 0;
@@ -945,7 +946,7 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	/* And its cheats' switches, the first cheat's question and the crash
 	 * question (src/cheats.h, DESIGN.md 11.66) */
 	snprintf(key, sizeof key, "cheats.%s.%s", tag, file);
-	if (db_del(db_lib(), key)) n++;
+	if (!keep_cheats && db_del(db_lib(), key)) n++;
 	snprintf(key, sizeof key, "cheats-asked.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
 	snprintf(key, sizeof key, "cheats-crash.%s.%s", tag, file);

@@ -300,6 +300,9 @@ static bool details(const shelf *s, const char *file)
 	return db_game_get(db_lib(), s->folder, file, &m);
 }
 
+/* Sync on (DESIGN.md 11.83): the saves, the states and the cheats stay */
+static bool g_keep_saves;
+
 static void rows_there(const char *what, const shelf *s, const char *file, bool want)
 {
 	bool d = details(s, file), f = fav_row(s, file), fm;
@@ -334,7 +337,7 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 	} else if (mk || sk || lk) {
 		printf("  FAIL delete_drops_map_and_stick: %s's map/stick/lstick stayed (%d/%d/%d)\n", file, mk, sk, lk);
 		failures++;
-	} else if (ck) {
+	} else if (ck && !g_keep_saves) {
 		printf("  FAIL delete_drops_cheats: %s's cheats stayed\n", file);
 		failures++;
 	} else if (d || f || fm || n) {
@@ -348,9 +351,6 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 
 static gd_plan g_plan;
 static gd_other g_others[256];
-/* Sync on (DESIGN.md 11.83): the saves and states stay */
-static bool g_keep_saves;
-
 /* The game deleted as the details page deletes it: the plan, the run, the
  * rows. True when it was not refused. */
 static bool delete_game(const shelf *s, const char *file, const char *name, gd_why *why,
@@ -373,7 +373,7 @@ static bool delete_game(const shelf *s, const char *file, const char *name, gd_w
 	}
 	*why = GD_OK;
 	gd_plan_run(&g_plan, done);
-	if (done->game_gone) gd_forget_with(s->folder, s->tag, file, g_keep_saves);
+	if (done->game_gone) gd_forget_with(s->folder, s->tag, file, g_keep_saves, g_keep_saves);
 	return true;
 }
 
@@ -988,20 +988,28 @@ int main(void)
 
 	{
 		/* Sync on (my pick: Only the Game): the game goes,
-		 * its saves and its state stay, here and on the other devices */
+		 * its saves, its state and its cheats stay, here and on the other devices */
 		static const char *const gone[] = { "Roms/Game Boy/Kirby (USA).gb", NULL };
 
 		put("Roms/Game Boy/Kirby (USA).gb", "gb");
 		put("Saves/Kirby (USA).srm", "srm");
 		put("Saves/Game Boy/Kirby (USA).srm", "srm");
 		put("shared/.zyperos/Game Boy/Kirby (USA).gb.auto.state", "state");
+		put("Cheats/Game Boy/Kirby (USA).cht", "cht");
+		put("Cheats/Game Boy/Kirby (USA).gb.cht", "cht");
+		put("Cheats/Game Boy/.libretro/Kirby (USA)/Kirby (USA) (Game Genie).cht", "cht");
+		CHECK(db_set_str(db_lib(), "cheats.GB.Kirby (USA).gb", "0badf00d"));
 		g_keep_saves = true;
-		deleted("Sync on: the game alone, its saves and its state kept:",
+		deleted("Sync on: the game alone, its saves, its state and its cheats kept:",
 		        GB, "Kirby (USA).gb", "Kirby (USA)", gone, 1);
 		g_keep_saves = false;
 		CHECK(there("Saves/Kirby (USA).srm"));
 		CHECK(there("Saves/Game Boy/Kirby (USA).srm"));
 		CHECK(there("shared/.zyperos/Game Boy/Kirby (USA).gb.auto.state"));
+		CHECK(there("Cheats/Game Boy/Kirby (USA).cht"));
+		CHECK(there("Cheats/Game Boy/Kirby (USA).gb.cht"));
+		CHECK(there("Cheats/Game Boy/.libretro/Kirby (USA)/Kirby (USA) (Game Genie).cht"));
+		CHECK(db_has(db_lib(), "cheats.GB.Kirby (USA).gb"));
 	}
 
 	{
