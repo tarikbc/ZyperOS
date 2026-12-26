@@ -178,6 +178,7 @@
 .dv-table td.dv-cant::before { margin: 0 13px 0 3px; }
 /* A fact nobody knows yet: its words and no sign, as a question mark is Not tested's */
 .dv-table td.dv-unread::before { content: none; }
+.dv-table th[scope="row"] small { text-wrap: balance; }
 .dv-table th[scope="row"] small, .dv-table td.dv-val small { display: block; font-size: 12.5px; font-weight: 400; color: var(--text-soft); }
 .dv-table table.dv-every { min-width: calc(220px + var(--dv-n, 12) * 62px); font-size: 15px; }
 .dv-every th[scope="row"], .dv-every .dv-corner { position: sticky; left: 0; z-index: 1; width: 220px; background: var(--surface); }
@@ -190,7 +191,11 @@
 .dv-every thead th { font-size: 14px; line-height: 1.2; }
 .dv-table thead .dv-nopic { height: 150px; margin-bottom: 14px; }
 .dv-table thead .dv-nopic i, .dv-every thead .dv-nopic small { display: none; }
-.dv-every thead .dv-nopic { height: 56px; margin-bottom: 8px; border-radius: 8px; background: var(--raised); }
+/* No picture of it yet: the outline of a handheld, with a screen, a pad and two buttons, and no one's own shape */
+.dv-every thead .dv-nopic { position: relative; width: 36px; height: 54px; margin: 0 auto 10px; border: 2px solid var(--text-dim); border-radius: 6px;
+  background: linear-gradient(var(--text-dim) 0 0) 5px 34px / 8px 2px no-repeat, linear-gradient(var(--text-dim) 0 0) 8px 31px / 2px 8px no-repeat,
+    radial-gradient(circle, var(--text-dim) 1.6px, transparent 2px) 19px 33px / 5px 5px no-repeat, radial-gradient(circle, var(--text-dim) 1.6px, transparent 2px) 23px 29px / 5px 5px no-repeat; }
+.dv-every thead .dv-nopic::before { content: ""; position: absolute; inset: 4px 4px auto; height: 18px; border: 2px solid var(--text-dim); border-radius: 2px; }
 .dv-every thead img { height: 56px; margin-bottom: 8px; object-position: center bottom; }
 .dv-same { margin-top: 18px; }
 .dv-means { margin-top: 14px; font-size: 15px; }

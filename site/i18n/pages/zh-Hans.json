@@ -227,7 +227,7 @@
  "Graphics driver": "图形驱动",
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "桌面版 OpenGL",
- "Some ports need it": "部分移植游戏需要它",
+ "Some ports need it": "部分移植游戏需要",
  "Vulkan": "Vulkan",
  "Not known yet": "尚不清楚",
  "driver|open": "开源",

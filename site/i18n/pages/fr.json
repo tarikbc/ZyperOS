@@ -227,7 +227,7 @@
  "Graphics driver": "Pilote graphique",
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "OpenGL de bureau",
- "Some ports need it": "Certains portages en ont besoin",
+ "Some ports need it": "Requis par des portages",
  "Vulkan": "Vulkan",
  "Not known yet": "Pas encore connu",
  "driver|open": "open source",
