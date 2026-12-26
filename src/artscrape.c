@@ -31,7 +31,6 @@
 #include "sgdbrun.h"
 #include "ss.h"
 #include "ssrun.h"
-#include "safemove.h"
 
 #define BASE "https://thumbnails.libretro.com"
 

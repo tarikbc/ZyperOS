@@ -81,10 +81,7 @@ int card2io_rename(const char *from, const char *to);
  * free. -1: it stays, and is not to be written.
  * card2io_spare, before a rename onto a `left` that is kept otherwise: only a
  * `name`'s twin is moved aside (leftover_spare_at: 1, 0 or -1).
- * card2io_apart, before `path` itself is replaced or removed: 1 where it may
- * share its data with a kept name of its own and has moved aside, so that the
- * name is free; 0 as it was; -1 not known, and not to be replaced. card2io's
- * renames and unlink ask it themselves */
+ */
 int card2io_drop(const char *left, const char *name);
 int card2io_spare(const char *left, const char *name);
 /* card2io_apart, before `path` itself is replaced or removed: 1 where it may

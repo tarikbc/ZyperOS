@@ -370,7 +370,10 @@ static bool is_like(const struct stat *st, long long size, long long mtime)
 /* A line with tabs: a kept name, the name in its folder that it was moved
  * from for a rename over that one, and the size and time the file had. The
  * name still free: the rename failed or was cut, and `finish` gives the file
- * back, unless what has the kept name by then is not that file */
+ * back, unless what has the kept name by then is not that file.
+ * A start's pass calls this, or card2io_rename_new, with g_list held. That
+ * does not lock it again only while the `from` is a kept name or a capitals'
+ * second name, which take no line (takes_line) */
 static bool back_stays(const char *line, bool finish)
 {
 	char kept[PATH_MAX], folder[PATH_MAX], name[PATH_MAX], leaf[NAME_MAX + 1], *slash;
@@ -657,8 +660,10 @@ static int replace_locked(int fdir, const char *from, int dir, const char *name,
 	struct stat f, t, k;
 	int fd, r, moved = 0, err;
 
+	/* A name seen free is taken only while it is: File Transfer or Sync can
+	 * put a file there meanwhile */
 	if (fstatat(dir, name, &t, AT_SYMLINK_NOFOLLOW))
-		return errno == ENOENT ? safemove_at(fdir, from, dir, name) : SAFEMOVE_NOT;
+		return errno == ENOENT ? safemove_new_at(fdir, from, dir, name) : SAFEMOVE_NOT;
 	if (fstatat(fdir, from, &f, AT_SYMLINK_NOFOLLOW)) return SAFEMOVE_NOT;
 	if (!S_ISREG(t.st_mode)) return safemove_at(fdir, from, dir, name);
 	/* The same file under other capitals frees nothing */
@@ -686,7 +691,12 @@ static int replace_locked(int fdir, const char *from, int dir, const char *name,
 	r = SAFEMOVE_NOT;
 	/* Written down before the move, for a cut from here to the rename */
 	if (!list_note(line) && (moved = leftover_apart_at(dir, name)) >= 0)
-		r = moved ? safemove_new_at(fdir, from, dir, name) : safemove_at(fdir, from, dir, name);
+	{
+		/* Looked at again: moved aside or gone, the name is free */
+		bool fresh = moved > 0 || (fstatat(dir, name, &k, AT_SYMLINK_NOFOLLOW) && errno == ENOENT);
+
+		r = fresh ? safemove_new_at(fdir, from, dir, name) : safemove_at(fdir, from, dir, name);
+	}
 	err = errno;
 	/* The rename failed: the old file takes its name back. Where that fails
 	 * too, the name stays free and the line has the next start do it */

@@ -712,6 +712,21 @@ static void follows(void)
 		CHECK(gone("w/.BB.zyperos-kept2") && holds("w/BB", "same"));
 		CHECK(!close(d));
 	}
+	/* A name seen free that a file takes before the rename: that file stays */
+	{
+		int d = open("w", O_RDONLY | O_DIRECTORY);
+
+		put("w/NN", "new!");
+		g_refused = ino("w/NN");
+		g_lets = 100;
+		g_take = "w/MM";
+		CHECK(d >= 0 && card2io_replace_at(d, "NN", d, "MM", "w/MM") == SAFEMOVE_NOT && errno == EEXIST);
+		CHECK(holds("w/MM", "other") && holds("w/NN", "new!"));
+		g_refused = 0;
+		g_take = NULL;
+		g_lets = 0;
+		CHECK(!close(d));
+	}
 	/* A kept name that moved and was not written out: the next start looks */
 	twin("w/T", "w/.T.zyperos-kept", "uvw!");
 	g_refused = ino("w/.T.zyperos-kept");
