@@ -59,8 +59,6 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'v', 0xF0CDA4},
 	{'z', 0x4A6D0E},
 	{'+', 0x6F6D66},
-	{'*', 0xA9A79D},
-	{'=', 0x74787C},
 };
 
 /* color/hot: 20 x 20 cells */
