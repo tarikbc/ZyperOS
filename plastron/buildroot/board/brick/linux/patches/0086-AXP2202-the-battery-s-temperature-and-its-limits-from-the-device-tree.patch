@@ -1,0 +1,254 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] AXP2202: the battery's temperature and its limits, from the
+ device tree. TrimUI's trees give the thermistor's table
+ (pmu_bat_temp_para1 to 16, millivolts at 50 uA from -25 to 80 C) and the
+ limits that the PMIC charges by (no charge under 0 and over 50 C, half the
+ current under 16 C). The driver sets the PMIC up with them, as X-Powers'
+ axp2202_battery.c does, and the battery's temp is the thermistor's reading.
+ A tree without pmu_bat_temp_enable has no thermistor: the PMIC is told so,
+ as before.
+
+ The PMIC keeps REG 50 for as long as the battery is in, through a power-off
+ too, so what a start finds there may be anybody's. X-Powers' driver leaves
+ the measuring current's two bits to its boot loader; here they are written
+ with the rest, the watch last, after its limits. The driver's two older
+ writes of REG 50 are gone.
+
+---
+diff --git a/drivers/power/supply/axp2202_charger.c b/drivers/power/supply/axp2202_charger.c
+index fd83a4a..f2a4c2f 100644
+--- a/drivers/power/supply/axp2202_charger.c
++++ b/drivers/power/supply/axp2202_charger.c
+@@ -130,6 +130,12 @@ struct axp2202_state {
+ 	int usb_connect;
+ };
+ 
++/* plastron: the battery's thermistor (axp2202_ts_start) */
++struct axp2202_ts {
++	bool table;
++	u32 mv[16];
++};
++
+ struct axp2202_device_info {
+ 	char                      *name;
+ 	struct device             *dev;
+@@ -139,6 +145,7 @@ struct axp2202_device_info {
+ 	struct power_supply       *ac;
+ 	struct delayed_work        bat_chk;
+ 	struct axp2202_dts_config  dts_info;
++	struct axp2202_ts          ts;
+ 	/* for bug can not detect battery */
+ 	struct axp2202_state   stat;
+ 	/* plastron: the charge limit (above), its numbers and the input
+@@ -223,20 +230,146 @@ static int axp2202_read_vbat(struct power_supply *ps,
+ 	return 0;
+ }
+ 
+-/* read temperature */
++/*
++ * plastron: the battery's thermistor, set up as X-Powers' axp2202_battery.c
++ * does it: with the device tree's pmu_bat_temp_enable the PMIC charges
++ * between the tree's two limits and with half the current in the cool range,
++ * by itself, with the handheld off too. All limits are millivolts at the
++ * thermistor (it falls as the battery warms up), in the register's steps.
++ *
++ * REG 50: bit 4 set leaves the thermistor out of the charger; bits 3:2 its
++ * measuring current, 11 always on; bits 1:0 how much, 10 = 50 uA, which the
++ * tree's millivolts are for. The register outlives a power-off, so its five
++ * bits are written whole and never taken from what a start finds. With the
++ * current off the pin reads 0 V, the hottest there is, and nothing charges:
++ * the current goes on first, the limits follow, and the watch comes last.
++ * Nothing else in this driver writes REG 50: the last start's watch is still
++ * on when the next one begins, and a smaller current reads as a hot battery.
++ */
++#define AXP2202_TS_OUT          0x10
++#define AXP2202_TS_CURRENT      0x0e
++#define AXP2202_TS_MASK         0x1f
++
++struct axp2202_ts_limit {
++	const char *name;
++	u8 reg;
++	u8 step;
++};
++static const struct axp2202_ts_limit axp2202_ts_limits[] = {
++	{ "pmu_bat_charge_ltf",   AXP2202_VLTF_CHG,   32 },
++	{ "pmu_bat_charge_htf",   AXP2202_VHTF_CHG,   2 },
++	{ "pmu_bat_shutdown_ltf", AXP2202_VLTF_WORK,  32 },
++	{ "pmu_bat_shutdown_htf", AXP2202_VHTF_WORK,  2 },
++	{ "pmu_jetia_cool",       AXP2202_JEITA_COOL, 16 },
++	{ "pmu_jetia_warm",       AXP2202_JEITA_WARM, 8 },
++};
++
++static int axp2202_ts_start(struct regmap *regmap, const struct device_node *np,
++			    struct axp2202_ts *ts)
++{
++	u32 on = 0, jeita = 0, cool = 0, warm = 0, mv;
++	char name[32];
++	int i, ret;
++
++	of_property_read_u32(np, "pmu_bat_temp_enable", &on);
++	if (!on)
++		return regmap_update_bits(regmap, AXP2202_TS_CFG,
++					  AXP2202_TS_MASK, AXP2202_TS_OUT);
++
++	ret = regmap_update_bits(regmap, AXP2202_ADC_CH_EN0, BIT(1), BIT(1));
++	if (!ret)
++		ret = regmap_update_bits(regmap, AXP2202_TS_CFG, AXP2202_TS_MASK,
++					 AXP2202_TS_OUT | AXP2202_TS_CURRENT);
++	for (i = 0; !ret && i < ARRAY_SIZE(axp2202_ts_limits); i++)
++		if (!of_property_read_u32(np, axp2202_ts_limits[i].name, &mv))
++			ret = regmap_write(regmap, axp2202_ts_limits[i].reg,
++					   mv / axp2202_ts_limits[i].step);
++
++	/* The cool and the warm range: the current's part, 1 = half */
++	of_property_read_u32(np, "pmu_jetia_en", &jeita);
++	of_property_read_u32(np, "pmu_jcool_ifall", &cool);
++	of_property_read_u32(np, "pmu_jwarm_ifall", &warm);
++	if (!ret && jeita)
++		ret = regmap_update_bits(regmap, AXP2202_JEITA_CV_CFG, 0xf0,
++					 warm << 6 | cool << 4);
++	if (!ret)
++		ret = regmap_update_bits(regmap, AXP2202_JEITA_CFG, BIT(0),
++					 jeita ? BIT(0) : 0);
++	if (!ret)
++		ret = regmap_update_bits(regmap, AXP2202_TS_CFG, AXP2202_TS_MASK,
++					 AXP2202_TS_CURRENT);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < ARRAY_SIZE(ts->mv); i++) {
++		snprintf(name, sizeof(name), "pmu_bat_temp_para%d", i + 1);
++		if (of_property_read_u32(np, name, &ts->mv[i]))
++			return 0;
++	}
++	ts->table = true;
++
++	return 0;
++}
++
++/* Millivolts at the thermistor to tenths of a degree, by the tree's table;
++ * past an end of it, that end */
++static const short axp2202_ts_tenths[] = {
++	-250, -150, -100, -50, 0, 50, 100, 200, 300, 400, 450, 500, 550, 600, 700, 800
++};
++
++static int axp2202_ts_temp(const struct axp2202_ts *ts, int mv)
++{
++	const short *t = axp2202_ts_tenths;
++	int i, above, below;
++
++	if (mv > (int)ts->mv[0])
++		return t[0];
++	for (i = 1; i < ARRAY_SIZE(axp2202_ts_tenths); i++) {
++		above = ts->mv[i - 1];
++		below = ts->mv[i];
++		if (mv > below)
++			return t[i - 1] + (above - mv) * (t[i] - t[i - 1]) /
++			       (above - below);
++	}
++
++	return t[ARRAY_SIZE(axp2202_ts_tenths) - 1];
++}
++
++static int axp2202_ts_read(struct regmap *regmap, const struct axp2202_ts *ts,
++			   int *tenths)
++{
++	bool other;
++	u8 data[2];
++	int ret;
++
++	*tenths = 0;
++	if (!ts->table)
++		return 0;
++
++	/* The ADC's data shows one channel at a time: 00 the thermistor */
++	ret = regmap_update_bits_check(regmap, AXP2202_ADC_DATA_SEL,
++				       GENMASK(1, 0), 0, &other);
++	if (ret < 0)
++		return ret;
++	if (other)
++		usleep_range(1000, 2000);
++	ret = regmap_bulk_read(regmap, AXP2202_ADC_DATA_H, data, 2);
++	if (ret < 0)
++		return ret;
++
++	/* 14 bits, 0.5 mV each */
++	*tenths = axp2202_ts_temp(ts, ((data[0] & GENMASK(5, 0)) << 8 | data[1]) / 2);
++
++	return 0;
++}
++
++/* read temperature, in tenths of a degree */
+ static int axp2202_read_temp(struct power_supply *ps,
+ 			     union power_supply_propval *val)
+ {
+-	/*
+-	 * uint8_t data[2];
+-	 * int ret = 0;
+-	 * struct axp2202_device_info *di = power_supply_get_drvdata(ps);
+-	 * struct regmap *regmap = di->regmap;
+-	 * val->intval = 0;
+-	 */
+-	val->intval = 0;
++	struct axp2202_device_info *di = power_supply_get_drvdata(ps);
+ 
+-	return 0;
++	return axp2202_ts_read(di->regmap, &di->ts, &val->intval);
+ }
+ 
+ static int axp2202_read_soc(struct power_supply *ps,
+@@ -591,18 +724,8 @@ CHECK_ERR:
+ 
+ static int axp2202_reg_update(struct regmap *regmap)
+ {
+-	int ret = 0;
+-	uint8_t data[2];
+-
+-	data[0] = 0x10;
+-	ret = regmap_bulk_write(regmap, AXP2202_TS_CFG, data, 1);
+-	if (ret < 0)
+-		return ret;
+-
+ 	/* set led not bright power on first */
+-	regmap_update_bits(regmap, AXP2202_MODULE_EN, BIT(2), 0);
+-
+-	return 0;
++	return regmap_update_bits(regmap, AXP2202_MODULE_EN, BIT(2), 0);
+ }
+ 
+ static int axp2202_usb_ac_get_property(struct power_supply *psy,
+@@ -1122,7 +1245,7 @@ static void axp2202_teardown_battery(struct axp2202_device_info *di)
+ 
+ static int axp2202_init_chip(struct axp2202_device_info *di)
+ {
+-	int ret = 0;
++	int ret = 0, ts;
+ 
+ 	if (di == NULL) {
+ 		dev_err(di->dev, "axp2202_info is invalid!\n");
+@@ -1152,6 +1275,12 @@ static int axp2202_init_chip(struct axp2202_device_info *di)
+ 		return ret;
+ 	}
+ 
++	/* Without it the driver goes on as before it: the level, the cable and
++	 * the input's limit do not need it */
++	ts = axp2202_ts_start(di->regmap, di->dev->of_node, &di->ts);
++	if (ts < 0)
++		dev_err(di->dev, "the battery's thermistor: not set up, %d\n", ts);
++
+ 	return ret;
+ }
+ 
+@@ -1286,11 +1415,6 @@ static void axp2202_charger_sysconfig(struct axp2202_device_info *di)
+ 	struct axp2202_dts_config *dinfo = &di->dts_info;
+ 	uint8_t value;
+ 
+-	if (dinfo->pmu_chg_ic_temp)
+-		regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x0a);
+-	else
+-		regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x00);
+-
+ 	/* set charger voltage limit */
+ 	if (dinfo->pmu_init_chgvol < 4100) {
+ 		regmap_update_bits(regmap, AXP2202_VTERM_CFG, 0x07, 0x00);

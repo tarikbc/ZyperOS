@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check charge-limit-check charger-input-check battery-temp-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -565,6 +565,72 @@ charge-limit-check:
 		cc -std=c11 -Wall -Wextra -Werror -O1 -I$(CHARGE_LIMIT_OUT) -o $(CHARGE_LIMIT_OUT)/brick-check \
 			buildroot/board/brick/charge-limit-check.c && \
 		$(CHARGE_LIMIT_OUT)/brick-check
+
+# The battery's temperature on the TrimUI Brick, Brick Pro and Smart Pro
+# (board/brick/battery-temp-check.c): the driver's rule out of its kernel patch
+# as it stands, against every pmu_ line of the two device trees (the Brick
+# Pro's includes the Brick's). First that the driver goes by the rule, and that
+# its older writes of the register, two on every start, are gone. No Docker, no
+# kernel, no device. Into out/.
+BATTERY_TEMP_PATCH := $(wildcard buildroot/board/brick/linux/patches/0086-*.patch)
+BATTERY_TEMP_OUT := out/battery-temp-check
+# The rule out of the patch and the trees' lines, into the folder $(1): what the
+# Smart Pro asks of the cable goes by them too (charger-input-check)
+define battery_temp_rule
+mkdir -p $(1) && \
+		{ sed -n 's/^+\(#define AXP2202_TS_\)/\1/p' $(BATTERY_TEMP_PATCH) && \
+		  sed -n '/^+struct axp2202_ts[a-z_]* {/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
+		  sed -n '/^+static const .*axp2202_ts_/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
+		  for f in start temp read; do \
+			sed -n "/^+static int axp2202_ts_$$f(/,/^+}/s/^+//p" $(BATTERY_TEMP_PATCH); \
+		  done; \
+		} > $(1)/ts-rule.c && \
+		for d in brick smartpro; do \
+			echo "static const struct prop $${d}_lines[] = {" && \
+			sed -n 's/^[[:space:]]*\(pmu_[a-z0-9_]*\) = <\(0x[0-9a-f]*\)>;.*/	{ "\1", \2 },/p' \
+				buildroot/board/$$d/dts/sun50iw10p1-trimui-$$d.dts && \
+			echo "};" && \
+			echo "static const struct device_node $${d}_node = { $${d}_lines, sizeof $${d}_lines / sizeof $${d}_lines[0] };" || exit 1; \
+		done > $(1)/ts-trees.c
+endef
+battery-temp-check:
+	@[ -n "$(BATTERY_TEMP_PATCH)" ] || { echo "no kernel patch for the battery's temperature"; exit 1; }
+	@grep -q '^-.*regmap_bulk_write(regmap, AXP2202_TS_CFG, data, 1);' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^-.*regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x00);' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^-.*regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x0a);' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^+.*axp2202_ts_start(di->regmap, di->dev->of_node, &di->ts)' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^+.*axp2202_ts_read(di->regmap, &di->ts, &val->intval)' $(BATTERY_TEMP_PATCH) || \
+		{ echo "the driver does not go by the battery's temperature rule"; exit 1; }
+	@$(call battery_temp_rule,$(BATTERY_TEMP_OUT)) && \
+		sed -n '/^+.*axp2202_ts_start(di->regmap/,/^ }/s/^[+ ]//p' $(BATTERY_TEMP_PATCH) > $(BATTERY_TEMP_OUT)/ts-init.c && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(BATTERY_TEMP_OUT) -o $(BATTERY_TEMP_OUT)/check \
+			buildroot/board/brick/battery-temp-check.c && \
+		$(BATTERY_TEMP_OUT)/check
+
+# What the TrimUI Smart Pro asks of the cable (board/smartpro/charger-input-check.c):
+# the driver's seven functions and their numbers out of its kernel patch as they
+# stand, with the battery's temperature and the charge limit out of theirs, and
+# the currents for a computer and a charger out of its device tree, in mA. No
+# Docker, no kernel, no device. Into out/.
+CHARGER_INPUT_PATCH := $(wildcard buildroot/board/smartpro/linux/patches/0018-*.patch)
+CHARGER_INPUT_DTS := buildroot/board/smartpro/dts/sun50iw10p1-trimui-smartpro.dts
+CHARGER_INPUT_OUT := out/charger-input-check
+charger-input-check:
+	@[ -n "$(CHARGER_INPUT_PATCH)" ] || { echo "no kernel patch for the Smart Pro's input limit"; exit 1; }
+	@$(call battery_temp_rule,$(CHARGER_INPUT_OUT)) && \
+		{ sed -n 's/^[[:space:]]*pmu_usb_typec_used = <\(0x[0-9a-f]*\)>;/#define TREE_TYPEC_USED \1/p;s/^[[:space:]]*pmu_usbpc_cur = <\(0x[0-9a-f]*\)>;/#define TREE_USBPC \1/p;s/^[[:space:]]*pmu_usbad_cur = <\(0x[0-9a-f]*\)>;/#define TREE_USBAD \1/p' $(CHARGER_INPUT_DTS) && \
+		  sed -n 's/^+\(#define AXP2202_LOOK_\)/\1/p' $(CHARGER_INPUT_PATCH) && \
+		  sed -n 's/^+\(#define AXP2202_IIN_HOLD\)/\1/p' $(BRICK_CHARGE_LIMIT_PATCH) && \
+		  for f in write ask plugged battery charger look_work start; do \
+			sed -n "/^+static [a-z]* axp2202_input_$$f(/,/^+}/s/^+//p" $(CHARGER_INPUT_PATCH); \
+		  done; \
+		  for f in hold let_go check; do \
+			sed -n "/^+static [a-z]* axp2202_limit_$$f(/,/^+}/s/^+//p" $(BRICK_CHARGE_LIMIT_PATCH); \
+		  done; \
+		} > $(CHARGER_INPUT_OUT)/input-rule.c && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(CHARGER_INPUT_OUT) -o $(CHARGER_INPUT_OUT)/check \
+			buildroot/board/smartpro/charger-input-check.c && \
+		$(CHARGER_INPUT_OUT)/check
 
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its

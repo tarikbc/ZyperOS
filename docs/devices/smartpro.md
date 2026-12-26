@@ -57,12 +57,23 @@ more updates this list.
   takes its words green first, red and green traded from the rings', which
   its device tree's `led_grb` tells the kernel), and the low-battery cutoff
   at 3400 mV.
+- The battery's temperature, in `axp2202-battery`'s `temp`, and the limits it
+  charges by, as on the Brick and the Brick Pro (kernel patch 0086, `make
+  check-battery-temp`): TrimUI's tree names them, 0 to 50 C with half the
+  current under 16 C, and the PMIC keeps them with the handheld off too.
 - NES Player 2 and the Link Cable over Wi-Fi. No Link Cable over a cable:
   the Brick's kernel has the USB host, but its AXP2202's Type-C logic is off
   (`pmu_usb_typec_used` 0 in TrimUI's tree), so usbrole never makes its port
   a host.
 - The charging screen when a charger goes in while it is off
   (`CONFIG_TRIMUI_CHARGER_STARTS` in its U-Boot).
+- What it asks of the cable, as TrimUI's kernel does it with the Type-C logic
+  off (kernel patch 0018): 500 mA at each plug-in and at the start, and the
+  tree's `pmu_usbad_cur`, 2500 mA, 5 s after a plug-in and 20 s after a
+  start, unless a computer reset the bus in between. Ours alone: the second
+  step waits for a battery whose temperature is known, its readings steady
+  and between the limits it charges by. The kernel's log says which: `usb
+  input: no computer on the cable, 2500 mA`, or why `500 mA stay`.
 - A computer sees "TrimUI Smart Pro" on the USB cable, and Developer Mode
   reads `.userdata/smartpro/developer`.
 - The release checks its image has dropbear and dropbearkey (`IMAGE_NEEDS`
@@ -73,8 +84,8 @@ more updates this list.
   player's unit (2026-12-14). Which side is on is taken as the Brick's: the way
   that reads 1.
 - Not yet seen on a unit: where each group of LEDs starts in the stick rings
-  and which way it runs (one line in the gauge file), the Charge Limit and the
-  charging screen.
+  and which way it runs (one line in the gauge file), the Charge Limit, the
+  charging screen, and a whole charge with a charger's 2500 mA.
 
 ## The sticks
 
