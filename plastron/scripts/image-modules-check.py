@@ -16,7 +16,10 @@ The sources, for every handheld in config/handhelds with an image of its own,
 and QEMU's: each module that a program or a start script loads by its name
 (NAMES below, and each insmod in the board's start scripts) is built into the
 handheld's kernel, or is a module that gets into its root. A modprobe or an
-insmod in the tree that this check cannot place fails.
+insmod in the tree that this check cannot place fails. A TrimUI's kernel is
+built outside Buildroot and its root gets only the modules a package names, so
+there each =m of the kernel's settings must be one of those too; the others'
+=m all go in, which the second half proves.
 
 An image's root:
 
@@ -71,8 +74,24 @@ NAMES = (
 # files: the kernels that Buildroot builds
 BY_ALIAS = (("snd-usb-audio", "SND_USB_AUDIO", "USB headphones and DACs"),)
 
-# The TrimUIs' modules by the option that makes them, where it is the
-# kernel's own (the others are built by scripts/build-*-kernel.sh directly)
+# The TrimUIs' kernels are built by scripts/build-*-kernel.sh, and their roots
+# get the modules their package names, no others. What each option of their
+# settings makes, so that a new =m there is not left behind without a word.
+# None: a module that is built and not wanted.
+TRIMUI_OPTIONS = {
+    "BT": ("bluetooth",),
+    "BT_RFCOMM": ("rfcomm",),
+    "BT_HCIUART": ("hci_uart",),
+    "CFG80211": ("cfg80211",),
+    "JOYSTICK_BRICK_PAD": ("brick-pad",),
+    "XR829_WLAN": ("xr829_mac", "xr829_core", "xr829_wlan"),
+    "XR_BT_LPM": ("xradio_btlpm",),
+    "XR_BT_FDI": ("xradio_btfdi",),
+    "MAC80211": None,   # the XR829's driver has its own, xr829_mac
+    "AIC8800_WLAN_SUPPORT": ("aic8800_bsp", "aic8800_fdrv"),
+    "AIC8800_BTLPM_SUPPORT": ("aic8800_btlpm",),
+}
+# The three that the kernel's own options make in both kernels
 INSMOD_OPTIONS = {"bluetooth": "BT", "rfcomm": "BT_RFCOMM", "hci_uart": "BT_HCIUART"}
 
 fails = 0
@@ -247,6 +266,18 @@ def static_device(device, flavor, scratch):
         bad(f"{device}: CONFIG_{option}={value}" +
             (", and nothing puts its module in the root" if value == "m" else "") + f" (what is lost without {name}: {what})")
 
+    modules = [o for o, v in sorted(opts.items()) if v == "m"]
+    if not own:
+        if not modules:
+            bad(f"{device}: its kernel's settings have no =m: this check read none")
+        for option in modules:
+            if option not in TRIMUI_OPTIONS:
+                bad(f"{device}: CONFIG_{option}=m makes a module this check does not know, and {carried_by or 'no package'} "
+                    "takes only those it names: add it there and to TRIMUI_OPTIONS in this script")
+            for name in TRIMUI_OPTIONS.get(option) or ():
+                if norm(name) not in carried:
+                    bad(f"{device}: CONFIG_{option}=m makes {name}.ko, which {carried_by or 'no package'} does not put in the root")
+
     # The start scripts' insmods: the board's overlays, in their order
     overlay = [m for t in texts for m in re.findall(r'^BR2_ROOTFS_OVERLAY="(.*)"$', t, re.M)]
     scripts, inittab = {}, ""
@@ -283,7 +314,8 @@ def static_device(device, flavor, scratch):
                 bad(f"{device}: {carried_by} takes {name}.ko, which the kernel's build script does not leave")
     if fails == before:
         ok(f"{device}: {len(wants)} modules loaded by name are in its kernel or its root" +
-           (f", and {loaded} of its start scripts" if loaded else ""))
+           (f", and {loaded} of its start scripts" if loaded else "") +
+           ("" if own else f"; each of its kernel's {len(modules)} =m is placed"))
 
 
 def static():

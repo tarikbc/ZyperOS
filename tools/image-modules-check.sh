@@ -144,5 +144,46 @@ sed 's#insmod \$L/dc_sunxi.ko#insmod $L/$gpu.ko#' "$T/w/root/etc/init.d/brick" >
 cp "$T/brick" "$T/w/root/etc/init.d/brick"
 red "an insmod nobody can read" "cannot read"
 
+# The sources, from a copy with one word changed: a =m that a TrimUI's package
+# does not take, and a module that a Buildroot kernel no longer makes
+echo "copies of the sources, whole and with one thing changed"
+mkdir "$T/repo"
+for d in config src sd tools; do ln -s "$PWD/$d" "$T/repo/$d"; done
+ln -s "$T/src" "$T/repo/plastron"
+S=$T/src/buildroot
+# sources WHAT FILE SED WORDS...: red, with each of WORDS; WHAT alone passes
+sources() {
+	what=$1 file=${2:-}
+	if [ -z "$file" ]; then
+		if python3 -I "$T/repo/plastron/scripts/image-modules-check.py" > "$T/out" 2>&1; then ok "$what: passes"
+		else bad "$what: $(grep FAIL "$T/out")"; fi
+		return
+	fi
+	cp "$S/$file" "$T/kept"
+	sed "$3" "$T/kept" > "$S/$file"
+	shift 3
+	if python3 -I "$T/repo/plastron/scripts/image-modules-check.py" > "$T/out" 2>&1; then
+		bad "$what: passes"
+	else
+		for w in "$@"; do
+			if grep FAIL "$T/out" | grep -qF -- "$w"; then ok "$what: fails (${w%%:*})"
+			else bad "$what: fails without saying '$w': $(grep FAIL "$T/out")"; fi
+		done
+	fi
+	cp "$T/kept" "$S/$file"
+}
+sources "the sources, whole"
+sources "a driver of the Smart Pro S's kernel made a module" board/smartpros/linux/smartpros_defconfig \
+	's/^CONFIG_AIC8800_SDIO=y$/CONFIG_AIC8800_SDIO=m/' \
+	"smartpros: CONFIG_AIC8800_SDIO=m makes a module this check does not know"
+sources "a module of its kernel that the Smart Pro S's package does not take" package/smartpros-kmods/smartpros-kmods.mk \
+	's/ aic8800_btlpm\.ko//' "smartpros: CONFIG_AIC8800_BTLPM_SUPPORT=m makes aic8800_btlpm.ko"
+sources "a module of their kernel that the A133s' package does not take" package/brick-kmods/brick-kmods.mk \
+	's/ xradio_btfdi\.ko//' "brick: CONFIG_XR_BT_FDI=m makes xradio_btfdi.ko" "smartpro: CONFIG_XR_BT_FDI=m makes xradio_btfdi.ko"
+sources "the RK3326's kernel without tun" board/px2/linux.config 's/^CONFIG_TUN=.*/# CONFIG_TUN is not set/' \
+	"pixel2: CONFIG_TUN=n" "r36s: CONFIG_TUN=n" "g350: CONFIG_TUN=n"
+sources "the RG35XX SP's kernel without tun" board/rg35xxsp/linux-rg35xxsp.config 's/^CONFIG_TUN=.*/# CONFIG_TUN is not set/' \
+	"rg35xxsp: CONFIG_TUN=n"
+
 echo "image-modules (roots): $fails failed"
 [ "$fails" = 0 ]
