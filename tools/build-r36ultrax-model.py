@@ -97,11 +97,14 @@ for m in LETTER.values(): m.node_tree.nodes.get('Principled BSDF').inputs['Specu
 # little scattered, over a dark board and battery (at the end of the back)
 CLEAR = os.environ.get('R36ULTRAX_CLEAR') == '1'
 if CLEAR:
-    for m,c in ((shell,'0a9a74'),(clear,'18b98c')):
-        q=m.node_tree.nodes.get('Principled BSDF')
-        q.inputs['Base Color'].default_value=(*(linear(int(c[i:i+2],16)/255) for i in (0,2,4)),1)
-        q.inputs['Transmission Weight'].default_value=.85
-        q.inputs['Roughness'].default_value=.3; q.inputs['IOR'].default_value=1.2
+    q=shell.node_tree.nodes.get('Principled BSDF')
+    q.inputs['Base Color'].default_value=(*(linear(int('0a9a74'[i:i+2],16)/255) for i in (0,2,4)),1)
+    q.inputs['Transmission Weight'].default_value=.85
+    q.inputs['Roughness'].default_value=.3; q.inputs['IOR'].default_value=1.2
+    q.inputs['Coat Roughness'].default_value=.35   # no hard squares of light on the grips
+    # One side of it is enough on the web page, where each side is drawn again
+    # for what shows through
+    shell.use_backface_culling=True
 
 # Rounded rectangles in x/z, counterclockwise. Radii: one value or (upper, lower).
 def outline(w,h,r,n=8):
@@ -178,9 +181,9 @@ def joined(name,parts):
     parts[0].select_set(False)
     return parts[0]
 
-def text(name,body,size,loc,mat,rot=(math.pi/2,0,0)):
+def text(name,body,size,loc,mat,rot=(math.pi/2,0,0),heavier=0):
     curve=bpy.data.curves.new(name,'FONT'); curve.body=body; curve.size=size
-    curve.align_x='CENTER'; curve.align_y='CENTER'; curve.resolution_u=3
+    curve.align_x='CENTER'; curve.align_y='CENTER'; curve.resolution_u=3; curve.offset=heavier
     ob=bpy.data.objects.new(name,curve); scene.collection.objects.link(ob)
     ob.location=loc; ob.rotation_euler=rot; curve.materials.append(mat)
     bpy.context.view_layer.objects.active=ob; ob.select_set(True)
@@ -436,7 +439,7 @@ for name,(x,z) in PLACE.items():
     cut(body,cylinder(name+' bore',fr+.4,3,(x,FRONT,z),None,bevel=0))
     cylinder(name+' socket',fr+.38,.3,(x,FRONT+1.4,z),deepgreen,bevel=.1)
     polished(cylinder(name+' key',fr,fo+1.2,(x,FRONT+(1.2-fo)/2,z),plastic,bevel=.6))
-    text(name+' marking',name,6.4,(x,FRONT-fo-.02,z),LETTER[name])
+    text(name+' marking',name,6.4,(x,FRONT-fo-.02,z),LETTER[name],heavier=.16)
 
 # SELECT, START and FN: clear green pills, their words moulded under them
 pw,ph,po=2*M['PILL_R'],M['PILL_H'],M['PILL_OUT']
