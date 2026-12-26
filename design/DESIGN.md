@@ -12127,7 +12127,23 @@ another kind adds its file and names it; nothing shared changes.
   `abs_{x,y,rx,ry}_{neg,pos}_tuning`, one gain for each way the input device
   reports, before the driver's invert. The measure writes 100 in all eight.
   Its own: the device tree's gains (Reset, below). The Pixel 2, on the same
-  kernel, has no sticks and its driver makes no files.
+  kernel, has no sticks and its driver makes no files. The driver reads the
+  sticks in millivolts, as Hardkernel's does (plastron's
+  9-px2-joypad-stick-millivolts), so the tree's gain of 200 takes a stick
+  to full scale halfway to the rail, as on the stock firmware; it read the
+  ADC's count before, 1024/1800 of that, and no R36S reached full scale on
+  every side. So a reach in millivolts has a key of its own
+  (`stick.mv.x.neg`), where the driver says that it reads millivolts (its file
+  `abs_unit`; an older system's driver has none, and there this launcher goes
+  on with the count's reaches), and
+  the count's reaches are converted into those once, at the first start, the
+  driver's dead zone taken into account: a calibration survives the update.
+  The old ones stay, so an older version, in the other slot too, still has
+  the calibration in the unit it knows. A stick calibrated or reset in that
+  version after a Roll Back is converted again at the next start here, as the
+  newer calibration counts (`stick.mv.first` keeps the count's reaches as they
+  were last converted); the other stick keeps its own. Reset deletes all of
+  them. The Brick Pro's brick-pad, on I2C, keeps the first unit.
 - **The Smart Pro** (`sppad_sticks.c`): no driver reads its controls; its
   pad program sppad does (`tools/sppad.c`), started before the launcher, and
   every program reads the gamepad sppad makes, -1800..1800 each way. sppad
