@@ -66,6 +66,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'mk'))
+import site_share  # noqa: E402 (which share picture each page has)
 import site_docs_i18n as i18n  # noqa: E402 (beside this file; each page in each language)
 SITE = 'https://zyperos.com'
 SOURCE = 'https://github.com/tarikbc/ZyperOS/blob/main/'
@@ -610,6 +611,7 @@ def head(page, title, lead, live, assets):
     """live: the page may be listed by search engines"""
     url = SITE + address(page.entry)
     robots = '' if live else '<meta name="robots" content="noindex">\n'
+    share = site_share.page_row(address(page.entry))
     desc = describe(re.sub(r'<[^>]+>', '', lead)) or HOME_DESC
     ld = {"@context": "https://schema.org", "@type": "TechArticle", "headline": title, "description": desc,
           "url": url, "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "ZyperOS", "url": SITE + "/"}}
@@ -629,9 +631,10 @@ def head(page, title, lead, live, assets):
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="ZyperOS">
-<meta property="og:image" content="{SITE}/og/en/home.jpg">
+<meta property="og:image" content="{SITE}/og/en/{share.name if share else "home"}.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(site_share.plain(share.headline) if share else "ZyperOS")}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e6e4da" media="(prefers-color-scheme: light)">

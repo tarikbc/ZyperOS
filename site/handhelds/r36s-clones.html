@@ -10,7 +10,7 @@ family: R36S
 since: 1.1.2
 version: 1.1.2
 published: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-26
 image: R36S
 guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 ---
@@ -20,7 +20,7 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 <table>
   <tbody>
     <tr><th scope="row">First release</th><td>ZyperOS 1.1.2</td></tr>
-    <tr><th scope="row">Clone boards</th><td>R36S-V12 clones (Variants 1, 2 and 3, and the EE clone), G80C-MB and G80CA-MB, K36, R36 Ultra</td></tr>
+    <tr><th scope="row">Clone boards</th><td>R36S-V12 clones (Variants 1, 2 and 3, and the EE clone), G80C-MB and G80CA-MB, K36, R36 Ultra, and the Soy Sauce boards (Y3506)</td></tr>
     <tr><th scope="row">Install</th><td>ZyperOS Installer: pick R36S, then your board in the Clone boards list at the Board step</td></tr>
     <tr><th scope="row">Starts from</th><td>The card in TF1-OS. The stock card and any built-in storage stay as they are</td></tr>
     <tr><th scope="row">Closed files</th><td>None</td></tr>
@@ -32,7 +32,7 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 <h2>Is my R36S a clone?</h2>
 <p>The name on the box does not tell you, and the name printed on the board does not always either: some clones carry the genuine board's own name, <code>R36S-V12 2023-08-18</code>. Three things do:</p>
 <ul>
-  <li><strong>The name printed on the board,</strong> under the back cover. G80C-MB, G80CA-MB and K36 are clone boards. dArkOSRE's <a href="https://github.com/southoz/dArkOSRE-R36/blob/3f372c85aa53a26b265c3dc0c2661ec0fae5faf0/README.md#L29-L68">list of board names</a> says which names are printed on genuine boards and which on clones.</li>
+  <li><strong>The name printed on the board,</strong> under the back cover. G80C-MB, G80CA-MB, K36 and Y3506 are clone boards. dArkOSRE's <a href="https://github.com/southoz/dArkOSRE-R36/blob/3f372c85aa53a26b265c3dc0c2661ec0fae5faf0/README.md#L29-L68">list of board names</a> says which names are printed on genuine boards and which on clones.</li>
   <li><strong>The memory chips:</strong> a genuine R36S-V12 has two RAM chips at the top left, beside the Rockchip chip. The V12 clones that owners have opened have one.</li>
   <li><strong>The stock card's device tree:</strong> on the card your R36S came with, a clone has <code>rk3326-evb-lp3-v12-linux.dtb</code> (or <code>rf3536k3ka.dtb</code> on the EE clone), where a genuine R36S has <code>rk3326-r35s-linux.dtb</code>.</li>
 </ul>
@@ -51,6 +51,7 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
     <tr data-feature="flash-drive"><th scope="row">G80C-MB or G80CA-MB · Panel 8, Panel 9</th><td><a href="/handhelds/g80ca-mb/">G80C-MB and G80CA-MB</a> (dArkOS runs on Panel 8)</td><td>[yes] Screen, keys, sticks, Wi-Fi from an adapter, File Transfer, Flash Drive and games on a tester's G80CA-MB</td></tr>
     <tr data-feature="-"><th scope="row">K36 · Panel 1, Panel 4</th><td><a href="/handhelds/k36/">K36</a></td><td>[yes] Its two panels, and both sticks turned round as a K36's</td></tr>
     <tr data-feature="-"><th scope="row">R36 Ultra · V1, V2</th><td><a href="/handhelds/r36-ultra/">R36 Ultra</a></td><td>[yes] Its square panel at two speeds, and its own RK915 Wi-Fi</td></tr>
+    <tr data-feature="-"><th scope="row">Y3506 · 2551, 2601, 2548, Panel 1, Panel 2, Panel 4</th><td>The R36S "Soy Sauce"</td><td>[yes] Its panels, buttons and sticks, and charging on its USB-C port while it is on</td></tr>
   </tbody>
 </table>
 </div>
@@ -77,14 +78,13 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 
 <h2>Clone boards ZyperOS 1.1.2 does not run on</h2>
 <ul>
-  <li><strong>Y3506 boards, the R36S "Soy Sauce":</strong> not in 1.1.2. Their buttons, sticks and sound are on pins of their own, so they need a device tree of their own.</li>
   <li><strong>Clones printed R36S-V20 2025-05-18</strong>, and the other clone boards in dArkOSRE's list with no row in the installer, such as G80D-MB and GR36S-MB.</li>
   <li><strong>Other RK915 handhelds</strong> sold beside the R36 Ultra (XiFan, AISLPC and the like): each needs a board of its own first.</li>
 </ul>
 
 <h2 id="questions">Questions</h2>
 <h3>Does ZyperOS run on a fake R36S?</h3>
-<p>Yes, from ZyperOS 1.1.2, on the clone boards in ZyperOS Installer's Clone boards list: the R36S-V12 clones (Variants 1 to 3 and the EE clone), the G80C-MB and G80CA-MB, the K36 and the R36 Ultra. Pick R36S, then your board at the Board step.</p>
+<p>Yes, from ZyperOS 1.1.2, on the clone boards in ZyperOS Installer's Clone boards list: the R36S-V12 clones (Variants 1 to 3 and the EE clone), the G80C-MB and G80CA-MB, the K36, the R36 Ultra and the Soy Sauce boards (Y3506). Pick R36S, then your board at the Board step.</p>
 <h3>My board says R36S-V12 2023-08-18. Is it genuine?</h3>
 <p>Not always: some clones are printed with that name too. A genuine V12 has two RAM chips beside the Rockchip chip, and its stock card has rk3326-r35s-linux.dtb. With one RAM chip, or rk3326-evb-lp3-v12-linux.dtb, it is a clone.</p>
 <h3>Which clone row should I pick if I don't know my panel?</h3>

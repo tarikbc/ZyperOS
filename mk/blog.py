@@ -17,7 +17,8 @@ the page's address, https://zyperos.com/blog/<slug>/. The keys:
     related      optional: up to three slugs for Read next, comma-separated
     share        optional: a share picture of its own (tools/site-og.py), and the
                  three i18n-shots its Brick, its Pixel 2 and its R36S show;
-                 share_headline is what it says
+                 share_headline is what it says. Any other post has a row in
+                 mk/site_share.py: what its picture shows
     weight       optional: lower comes first among posts of the same day (50)
     device       optional: the handheld a guide is for, an id in site/devices.json
                  (pixel2); its side box points to that handheld's install guide.
@@ -77,6 +78,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "mk"))
 import blog_i18n  # noqa: E402 (beside this file; python3's standard library only)
 import devices_page  # noqa: E402
+import site_share  # noqa: E402
 
 SRC = ROOT / "site" / "blog"
 SHOTS = ROOT / "res" / "readme"
@@ -308,10 +310,16 @@ def home_card(I):
     return (og_file("home", I.dir), I.tr(LINE))
 
 
+def path_card(path, I):
+    """The picture of the row this address has in mk/site_share.py, else the home's"""
+    home, row = home_card(I), site_share.page_row(path)
+    return (og_file(row.name, I.dir), site_share.plain(I.tr(row.headline))) if row else home
+
+
 def head(title, desc, url, og_type, graph, assets, I, path, extra="", og=None):
     """path: the page's address in English (/blog/<slug>/); it has one in
     every language, so each gets an hreflang link"""
-    og = og or home_card(I)
+    og = og or path_card(path, I)
     alts = blog_i18n.I18N.alternates({L.code: L.path(path) for L in blog_i18n.languages()})
     return """<!doctype html>
 <!-- Written by mk/blog.py: change the post in site/blog/, or the script. -->
@@ -508,9 +516,7 @@ def render_post(post, posts, assets, used, I):
         extra += '<script src="/downloads.js?v=%s" defer></script>\n' % version(ROOT / 'site/downloads.js')
     path = "/blog/%s/" % post["slug"]
     page = head(post["title"], post["description"], post["url"], "article", graph, assets, I, path, extra, post_card(post, I))
-    active = "Guide" if post["topic"] == "guide" else "Blog"
-    exact_page = post["slug"] == "zyperos-guide"
-    page += nav(active, "page" if exact_page else "true")
+    page += nav("Blog", "true")
     page += """<main class="in post">
 <article>
   <nav class="crumbs" aria-label="{crumbs}"><ol><li><a href="/">ZyperOS</a></li><li><a href="/blog/">{blog}</a></li><li aria-current="page">{crumb}</li></ol></nav>
@@ -753,9 +759,12 @@ def og_card(device, I):
 
 def post_card(post, I):
     """A release's post has a share picture of its own: share: names what its three
-    handhelds show and share_headline: what it says (tools/site-og.py)"""
+    handhelds show and share_headline: what it says (tools/site-og.py). Any other post
+    has the picture of its row in mk/site_share.py, or its handheld's"""
     if post.get("share"):
         I.tr(post["share_headline"])
+        return (og_file(post["slug"], I.dir), post["title"])
+    if site_share.post_ready(post["slug"]):
         return (og_file(post["slug"], I.dir), post["title"])
     return og_card(post.get("device"), I)
 
@@ -1378,17 +1387,25 @@ def check(out, posts):
             problems.append("handhelds/: no link to the %s's page" % p["name"])
     # Every page is shared with a picture in its own language (tools/site-og.py)
     folders = {L.dir for L in blog_i18n.languages()}
-    drawn = set()
+    drawn, wears, addresses = set(), {}, set()
     for f in sorted(out.rglob("*.html")):
         rel = f.relative_to(out)
         folder = rel.parts[0] if rel.parts[0] in folders else ""
-        for url in re.findall(r'<meta (?:property="og|name="twitter):image" content="([^"]*)"', f.read_text(encoding="utf-8")):
+        address = "/" + rel.as_posix().removesuffix("index.html")
+        if not folder:
+            addresses.add(address)
+        text = f.read_text(encoding="utf-8")
+        hidden = '<meta name="robots" content="noindex' in text
+        for url in re.findall(r'<meta (?:property="og|name="twitter):image" content="([^"]*)"', text):
             path = url.partition("?")[0][len(SITE):]
             if not path.startswith(og_file("", folder)[:-4]):
                 problems.append("%s: shared with %s, not a picture in its language" % (rel, path))
             elif path not in drawn and not (out / path[1:]).is_file():
                 problems.append("%s: no site%s (python3 tools/site-og.py)" % (rel, path))
             drawn.add(path)
+            if not folder and not hidden:
+                wears[address] = Path(path).stem
+    problems += site_share.problems(wears, addresses, {p["slug"] for p in posts})
     full = (out / "llms-full.txt").read_text(encoding="utf-8")
     if not full.startswith(llms.partition("\n## Handhelds\n")[0].partition("\n## Blog\n")[0]):
         problems.append("llms-full.txt does not start with llms.txt's own top")
