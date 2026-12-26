@@ -12,23 +12,23 @@ Subject: [PATCH] The USB input's current for a charger, as TrimUI's kernel
 
 ---
 diff --git a/drivers/power/supply/axp2202_charger.c b/drivers/power/supply/axp2202_charger.c
-index f2a4c2f..49519bf 100644
+index f2a4c2f..6054286 100644
 --- a/drivers/power/supply/axp2202_charger.c
 +++ b/drivers/power/supply/axp2202_charger.c
-@@ -158,6 +158,12 @@ struct axp2202_device_info {
- 	/* plastron: the USB node's pmu_usb_typec_used, for the Type-C state
- 	 * (axp2202_get_cc_status) */
- 	bool                       typec_used;
+@@ -155,6 +155,12 @@ struct axp2202_device_info {
+ 	int                        limit_start;
+ 	bool                       limit_held;
+ 	unsigned int               iin_saved;
 +	/* plastron: the input limit without Type-C (axp2202_input_start) */
 +	struct delayed_work        input_look;
 +	int                        usbpc_cur;
 +	int                        usbad_cur;
 +	bool                       input_computer;
 +	unsigned int               input_plugs;
- };
- 
- static enum power_supply_property axp2202_props[] = {
-@@ -787,6 +793,167 @@ static int axp2202_get_cc_status(struct power_supply *ps,
+ 	/* plastron: the USB node's pmu_usb_typec_used, for the Type-C state
+ 	 * (axp2202_get_cc_status) */
+ 	bool                       typec_used;
+@@ -787,6 +793,176 @@ static int axp2202_get_cc_status(struct power_supply *ps,
  	return 0;
  }
  
@@ -193,10 +193,19 @@ index f2a4c2f..49519bf 100644
 +	schedule_delayed_work(&di->input_look, msecs_to_jiffies(AXP2202_LOOK_START_MS));
 +}
 +
++/* The look at the cable ends before the memory it reads goes: the driver
++ * taken away, or a probe that failed after the look began */
++static void axp2202_input_stop(void *data)
++{
++	struct axp2202_device_info *di = data;
++
++	cancel_delayed_work_sync(&di->input_look);
++}
++
  /*
   * The USB input current limit (REG 17: 100 mA plus 50 mA a step). On a plug-in
   * the PMIC sets it itself: what a Type-C source offers on CC when that is
-@@ -825,27 +992,15 @@ static int axp2202_usb_set_property(struct power_supply *psy,
+@@ -825,27 +1001,15 @@ static int axp2202_usb_set_property(struct power_supply *psy,
  {
  	struct axp2202_device_info *di = power_supply_get_drvdata(psy);
  	unsigned int cc;
@@ -228,7 +237,7 @@ index f2a4c2f..49519bf 100644
  }
  
  static int axp2202_usb_writeable(struct power_supply *psy,
-@@ -1297,6 +1452,7 @@ static irqreturn_t axp2202_irq_handler_usb_in(int irq, void *data)
+@@ -1297,6 +1461,7 @@ static irqreturn_t axp2202_irq_handler_usb_in(int irq, void *data)
  	} else {
  		di->stat.usb_connect = 0;
  	}
@@ -236,7 +245,7 @@ index f2a4c2f..49519bf 100644
  
  	return IRQ_HANDLED;
  }
-@@ -1460,13 +1616,14 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+@@ -1460,13 +1625,14 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
  {
  	struct device_node *np;
  	struct regmap *regmap = di->regmap;
@@ -252,7 +261,7 @@ index f2a4c2f..49519bf 100644
  		of_property_read_u32(np, "pmu_usbad_vol", &usbad_vol);
  		of_property_read_u32(np, "pmu_bc12_en", &bc12_en);
  		of_property_read_u32(np, "pmu_boost_vol", &boost_vol);
-@@ -1489,16 +1646,17 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
+@@ -1489,16 +1655,17 @@ static void axp2202_usb_input_init(struct axp2202_device_info *di)
  	 * PMIC; so it is left as the PMIC set it. Measured on the Brick
  	 * 2026-10-14: a Mac's port offering 3 A gave 3000 mA (REG 06 says
  	 * Type-C CC set it), where with bit 7 set it stayed at the 500 mA
@@ -275,22 +284,6 @@ index f2a4c2f..49519bf 100644
  	}
  
  	/* The boost's voltage, for when the port supplies power instead */
-@@ -1751,6 +1909,15 @@ err_read:
- }
- 
- 
-+/* The look at the cable ends before the memory it reads goes: the driver
-+ * taken away, or a probe that failed after the look began */
-+static void axp2202_input_stop(void *data)
-+{
-+	struct axp2202_device_info *di = data;
-+
-+	cancel_delayed_work_sync(&di->input_look);
-+}
-+
- static int axp2202_charger_probe(struct platform_device *pdev)
- {
- 	int ret = 0;
 @@ -1788,6 +1955,9 @@ static int axp2202_charger_probe(struct platform_device *pdev)
  		goto err;
  	}
@@ -301,11 +294,12 @@ index f2a4c2f..49519bf 100644
  
  	ret = axp2202_register_battery(di);
  	if (ret < 0) {
-@@ -1914,6 +2084,7 @@ static void axp2202_shutdown(struct platform_device *p)
+@@ -1911,6 +2081,8 @@ static void axp2202_shutdown(struct platform_device *p)
+ static void axp2202_shutdown(struct platform_device *p)
+ {
+ 	struct axp2202_device_info *di = platform_get_drvdata(p);
++
++	cancel_delayed_work_sync(&di->input_look);
  
  	/* plastron: the limit let go, so a Brick that is off charges full */
  	cancel_delayed_work_sync(&di->bat_chk);
-+	cancel_delayed_work_sync(&di->input_look);
- 	mutex_lock(&di->limit_lock);
- 	di->limit_end = 100;
- 	axp2202_limit_let_go(di);
