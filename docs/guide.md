@@ -1782,7 +1782,7 @@ asks again the next time its tethering comes on). The phone shares its
 network over the cable and gives the handheld an address there, and the
 handheld is online through the phone: two links of a chain show in the top
 corner, by the battery. File Transfer does not open by itself, as most
-people plug a phone in for its internet: **MENU > USB File Transfer** opens
+people plug a phone in for its internet: **MENU > Connections > USB File Transfer** opens
 it with that address first (`192.168.x.y`) and "in the phone's browser"
 under it: type it in the phone's browser, then the PIN. No name is shown
 there, since a phone's browser does not look `.local` names up. Close the
@@ -1845,8 +1845,8 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 ### Adding games over Wi-Fi
 
-1. Join a network under **MENU > Wi-Fi**.
-2. Open **MENU > Wi-Fi File Transfer**. It shows an address in large type, its name `zyperos.local` under it, and a PIN.
+1. Join a network under **MENU > Connections > Wi-Fi**.
+2. Open **MENU > Connections > Wi-Fi File Transfer**. It shows an address in large type, its name `zyperos.local` under it, and a PIN.
 3. Open that address (or `http://zyperos.local`) in a browser on your phone or computer, and type the PIN. [The page](#the-file-transfer-page) opens on ROMs.
 4. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen.
 
@@ -1854,7 +1854,7 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works with a Mac, Linux, or Windows 11; Windows 10 has no driver for this kind of connection.
 
-1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
+1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
 2. Open `http://zyperos.local`, or the address on the File Transfer page, in a browser on that computer, and type the PIN. On Windows, use the address if the name does not open. With two handhelds on the computer, use each one's address or own name.
 3. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen, or, with the transfer behind the shelf, a moment after they arrive.
 
@@ -1862,7 +1862,7 @@ The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works w
 
 **B** closes File Transfer when nothing is moving. While files move, it asks first, with three choices:
 
-- **Keep Going**: the screen goes, and the files keep moving behind the shelf while you use ZyperOS. A mark beside the clock says File Transfer is on, with a ring that fills as a file arrives, and **MENU > USB File Transfer** (or Wi-Fi File Transfer) opens the screen again with the same PIN.
+- **Keep Going**: the screen goes, and the files keep moving behind the shelf while you use ZyperOS. A mark beside the clock says File Transfer is on, with a ring that fills as a file arrives, and **MENU > Connections > USB File Transfer** (or Wi-Fi File Transfer) opens the screen again with the same PIN.
 - **Stop After This File**: the file on its way finishes, then File Transfer closes. The page says which files stayed on the computer.
 - **Cancel Now**: File Transfer closes at once. The file that was half written is deleted, so it never shows on the shelf as a broken game.
 
@@ -1996,7 +1996,7 @@ what to type (`ssh root@` and the handheld's address). **Flash Drive** asks
 first then, since SSH stops while the computer has the card and comes back
 when you eject it.
 
-Later, with the computer still on the cable, **MENU > USB File Transfer**
+Later, with the computer still on the cable, **MENU > Connections > USB File Transfer**
 asks which of the two you want, over the shelf: **Web Portal**, the File
 Transfer page in the computer's browser with the PIN, or **Flash Drive**, as
 above. It starts on Web Portal, so A and A again open the page as before; up
@@ -2052,7 +2052,7 @@ for (Up and Down move, **A** chooses):
 |---|---|
 | **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works as before (the adapter brings Wi-Fi, the headphones the sound) |
 | **Computer** | where it starts, and what B and MENU mean: no power, and a message says your computer didn't connect: unplug the cable and plug it back in. It can take a few tries: at each plug, the computer's USB-C port and the handheld's settle which side gives power, and only one way round makes the link. Some computers' USB-C ports take the waiting side every time, as a phone's does, and then plugging in again never helps. Under the message, a smaller line names the way that always works: a USB-A to USB-C cable, with USB-A at the computer, whose port always gives power. A computer with only USB-C ports can use a USB-C to USB-A adapter, or a USB-C hub, with that cable |
-| **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
+| **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > Connections > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
 
 The question goes by itself when the thing is unplugged or the computer
 connects. Every plug is asked about on its own, however soon after the last
@@ -2065,7 +2065,7 @@ Nothing comes up over a game. Something plugged in while you play waits,
 unpowered, and is asked about when you're back on the shelf. While a plug
 waits for an answer (put off, plugged in during a game, or answered
 Computer by mistake), a small USB mark shows in the shelf's top corner, and
-**MENU > USB Device**, at the top of the menu, asks the question again for
+**MENU > Connections > USB Device**, at the top of the tab, asks the question again for
 it, with no replug. USB File Transfer in MENU turns the link on by itself
 too.
 
@@ -2074,7 +2074,7 @@ at the next start, with no question, and a question that pops up by itself
 ignores a button you were already holding, and any press in its first half
 second, so a press meant for the menu does not answer it.
 
-**MENU > USB Accessories** sets what happens, as on a phone: **Ask**, the
+**MENU > Connections > USB Accessories** sets what happens, as on a phone: **Ask**, the
 default, or **Automatic**, where an accessory gets power two seconds after
 it goes in, with no question, under the same rules. Its one risk, said when
 you choose it: a computer that has not connected yet gets about two seconds
