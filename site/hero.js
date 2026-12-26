@@ -5,7 +5,7 @@
  * fan stays on it, and the page follows it (site/landing.js, the
  * zyperos-pick event). The fan stops while the pointer is on it, off the
  * screen, and while motion is paused (the legend's Pause, landing.js) or
- * reduced. Under it: the middle one's name, its line and its place. */
+ * reduced. Under it: the middle one's name, its line, and its place or In testing. */
 const HOLD = 5200;
 // The page's language's words for the ones this script writes (mk/site_i18n.py; none on the English page)
 const t = (() => { let w = {}; try { w = JSON.parse(document.getElementById('page-words')?.textContent || '{}'); } catch { /* English */ } return s => w[s] || s; })();
@@ -18,6 +18,9 @@ if (root && data.length) {
   const order = items.map(el => byId[el.dataset.model]).filter(Boolean);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const still = () => reduce.matches || document.documentElement.classList.contains('motion-paused');
+  // Its place among the handhelds a release runs on: one in testing has none
+  const out = order.filter(d => !d.test);
+  const count = d => d.test ? '\u00a0' : `${out.indexOf(d) + 1} / ${out.length}`;
   const ratio = d => `${d.poster_px[0]}/${d.poster_px[1]}`;
   // The screen it shows: its own home, where it has its own captures
   const screen = d => d.captures && d.shots.includes('systems') ? `img/${d.captures}/systems.png` : 'img/systems.png';
@@ -36,7 +39,7 @@ if (root && data.length) {
       tag.textContent = t('In testing');
       root.querySelector('.hero-name').append(tag);
     }
-    root.querySelector('.hero-count').textContent = `${at + 1} / ${order.length}`;
+    root.querySelector('.hero-count').textContent = count(d);
   }
   let settle = 0;
   function place() {

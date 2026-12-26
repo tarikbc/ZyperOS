@@ -163,6 +163,7 @@ def hero(out, devices):
     first = ordered[0]
     fw, fh = first["model"]["poster_px"]
     test = '<span class="hero-test">In testing</span>' if first["test"] else ""
+    place = "&nbsp;" if first["test"] else "1 / %d" % sum(not d["test"] for d in ordered)
     # ?device=<id> opens the page on it (site/landing.js keeps it there),
     # then #<id>, then the choice kept from the last visit; else the list's first
     ids = json.dumps([d["id"] for d in devices])
@@ -175,7 +176,7 @@ def hero(out, devices):
             + f'<div class="fan-box" style="--ratio:{fw}/{fh}"><canvas tabindex="0" role="img" aria-label="The handheld in the middle, in 3D. Drag it, or use the left and right arrow keys, to turn it." hidden></canvas></div></div>'
             '<div class="hero-under">'
             f'<p class="hero-name"><b>{esc(first["home"]["title"])}</b><span>{esc(first["home"]["line"])}</span>{test}</p>'
-            f'<p class="hero-count">1 / {len(ordered)}</p>'
+            f'<p class="hero-count">{place}</p>'
             '<div class="legend" role="group" aria-label="The handhelds" hidden>'
             '<span class="legend-item"><button class="hero-prev" type="button" aria-label="The handheld before"><i class="kg" aria-hidden="true">L1</i></button>'
             '<button class="hero-next" type="button" aria-label="The next handheld"><i class="kg" aria-hidden="true">R1</i></button>'

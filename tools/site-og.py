@@ -53,16 +53,18 @@ def device(id, shots, code, shot, x, y, w):
     if id not in DEVICES:
         sys.exit("site-og: no handheld %s in site/devices.json" % id)
     m = DEVICES[id]["model"]
+    # Whose screens it shows: a board of the R36S's own shows the R36S's, as on the home page
+    wears = DEVICES[id].get("captures") or id
     if isinstance(shots, Frames):
-        shots.asked.append((id, shot))
+        shots.asked.append((wears, shot))
         return {}
     if shot == "off":
         (a, b, _, d) = m["screen_px"]
         return {"poster": m["poster"], "poster_px": m["poster_px"], "screen_px": m["screen_px"], "screen": None,
                 "wide": (b[0] - a[0]) / (d[1] - a[1]) > 1.5, "x": x, "y": y, "w": w}
-    screen = shots / id / code / (shot + ".png")
+    screen = shots / wears / code / (shot + ".png")
     if not screen.is_file():
-        sys.exit("site-og: no %s (tools/i18n-shots.py --device %s --keep %s %s)" % (screen, id, shots / id, shot))
+        sys.exit("site-og: no %s (tools/i18n-shots.py --device %s --keep %s %s)" % (screen, wears, shots / wears, shot))
     (a, b, _, d) = m["screen_px"]
     return {"poster": m["poster"], "poster_px": m["poster_px"], "screen_px": m["screen_px"], "screen": screen.as_uri(),
             "wide": (b[0] - a[0]) / (d[1] - a[1]) > 1.5, "x": x, "y": y, "w": w}
@@ -84,18 +86,23 @@ def one(id):
 
 def lineup(show):
     """Every handheld with a model that the release runs on, at one scale (a
-    poster's pixels are the same length on each), the wide ones in pairs under
-    the others. A new one stands in it by itself; the scale makes it fit."""
-    own = {p["own"] for p in devices_page.listed(blog.load_handhelds(blog.load_posts()), devices_page.data())}
+    poster's pixels are the same length on each), the wide ones in rows of
+    their own under the others. A new one stands in it by itself; the scale makes it fit."""
+    own = {p["own"] or p.get("device") for p in devices_page.listed(blog.load_handhelds(blog.load_posts()), devices_page.data())}
     here = [d for d in DEVICES.values() if d["id"] in own and not d.get("test")]
     size = {d["id"]: d["model"]["poster_px"] for d in here}
     tall = sorted((i for i in size if size[i][0] <= size[i][1]), key=lambda i: size[i][1])
     wide = [i for i in size if i not in tall]
-    each = 4 if len(tall) < 9 else 5
-    rows = [tall[i:i + each] for i in range(0, len(tall), each)] + [wide[i:i + 2] for i in range(0, len(wide), 2)]
+    # The fewest rows that leave the handhelds within a twentieth of the largest they can be, so none ends alone
+    cuts = []
+    for each, pair in ((a, b) for a in (4, 5, 6) for b in (2, 3)):
+        rows = [tall[i:i + each] for i in range(0, len(tall), each)] + [wide[i:i + pair] for i in range(0, len(wide), pair)]
+        fits = min([(BOTTOM - TOP - GAP * (len(rows) - 1)) / sum(max(size[i][1] for i in r) for r in rows)]
+                   + [(RIGHT - LEFT - GAP * (len(r) - 1)) / sum(size[i][0] for i in r) for r in rows])
+        cuts.append((fits, rows))
+    largest = max(fits for fits, _ in cuts)
+    scale, rows = min((c for c in cuts if c[0] >= largest * .95), key=lambda c: (len(c[1]), -c[0]))
     high = sum(max(size[i][1] for i in r) for r in rows)
-    scale = min([(BOTTOM - TOP - GAP * (len(rows) - 1)) / high]
-                + [(RIGHT - LEFT - GAP * (len(r) - 1)) / sum(size[i][0] for i in r) for r in rows])
     out, y = [], (TOP + BOTTOM - high * scale - GAP * (len(rows) - 1)) / 2
     for r in rows:
         x = (LEFT + RIGHT - sum(size[i][0] for i in r) * scale - GAP * (len(r) - 1)) / 2
