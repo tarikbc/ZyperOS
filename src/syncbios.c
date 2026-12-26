@@ -13,8 +13,8 @@
 #include "cableid.h"
 #include "leftover.h"
 #include "syncbios.h"
-#include "syncconfl.h"
 #include "syncfile.h"
+#include "syncolder.h"
 #include "syncfolders.h"
 
 #define CONFLICT_MARK ".sync-conflict-"
@@ -278,25 +278,17 @@ bool syncbios_blocks_hash(const char *path, char *out, size_t n)
 	return ok;
 }
 
-bool syncbios_aside(const char *root, const char *rel, time_t t)
+bool syncbios_aside(const char *root, const char *rel)
 {
-	char from[SYNCBIOS_REL + 600], dir[SYNCBIOS_REL + 700], to[SYNCBIOS_REL * 2 + 800], vname[SYNCBIOS_REL + 40];
+	char from[SYNCBIOS_REL + 600], dir[SYNCBIOS_REL + 600], vdir[SYNCBIOS_REL + 700];
 	const char *slash = strrchr(rel, '/'), *base = slash ? slash + 1 : rel;
-	int k;
-	struct stat fs;
+	const int l = slash ? (int)(slash - rel) : 0;
+	struct stat st;
 
 	if (!rel_inside(rel)) return false;
 	if (snprintf(from, sizeof from, "%s/%s", root, rel) >= (int)sizeof from) return false;
-	if (lstat(from, &fs) || !S_ISREG(fs.st_mode)) return false;
-	snprintf(dir, sizeof dir, "%s/.stversions%s%.*s", root, slash ? "/" : "", slash ? (int)(slash - rel) : 0, rel);
-	if (!syncfile_mkdirs(dir)) return false;
-	/* A name taken already (two of one second): the next second */
-	for (k = 0; k < 60; k++) {
-		struct stat st;
-
-		syncconfl_version_name(base, t + k, vname, sizeof vname);
-		if (snprintf(to, sizeof to, "%s/%s", dir, vname) >= (int)sizeof to) return false;
-		if (stat(to, &st)) break;
-	}
-	return rename(from, to) == 0;
+	if (lstat(from, &st) || !S_ISREG(st.st_mode)) return false;
+	snprintf(dir, sizeof dir, "%s%s%.*s", root, slash ? "/" : "", l, rel);
+	snprintf(vdir, sizeof vdir, "%s/.stversions%s%.*s", root, slash ? "/" : "", l, rel);
+	return syncolder_aside(dir, base, vdir, base);
 }

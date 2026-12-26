@@ -52,6 +52,7 @@
  *
  *   build-native/sync-check */
 #include "../src/syncconfl.h"
+#include "syncthin.h"
 #include "../src/atomic.h"
 #include "../src/syncbios.h"
 #include "../src/synccase.h"
@@ -666,6 +667,25 @@ static void write_bytes(const char *path, size_t n, unsigned mul, time_t mtime)
 	utimes(path, tv);
 }
 
+/* The older copies of `size` bytes at Bios/'s root */
+static int older_copies(const char *root, long long size)
+{
+	char p[1200];
+	struct stat st;
+	struct dirent *e;
+	DIR *d;
+	int n = 0;
+
+	snprintf(p, sizeof p, "%s/.stversions", root);
+	d = opendir(p);
+	while (d && (e = readdir(d))) {
+		snprintf(p, sizeof p, "%s/.stversions/%s", root, e->d_name);
+		n += !stat(p, &st) && S_ISREG(st.st_mode) && (long long)st.st_size == size;
+	}
+	if (d) closedir(d);
+	return n;
+}
+
 static void check_bios(void)
 {
 	static const cfg_firmware fw[] = {
@@ -809,12 +829,12 @@ static void check_bios(void)
 
 	/* Set aside into the older copies, the folder's path kept, never over
 	 * another */
-	CHECK(syncbios_aside(root, "dc/dc_boot.bin", 1797000000), "set aside");
+	CHECK(syncbios_aside(root, "dc/dc_boot.bin"), "set aside");
 	snprintf(p, sizeof p, "%s/dc/dc_boot.bin", root);
 	CHECK(!exists(p), "gone from its place");
 	snprintf(p, sizeof p, "%s/dc/dc_boot.bin", root);
 	write_bytes(p, 10, 2, 1797000000);
-	CHECK(syncbios_aside(root, "dc/dc_boot.bin", 1797000000), "another of the same second set aside");
+	CHECK(syncbios_aside(root, "dc/dc_boot.bin"), "another of the same second set aside");
 	{
 		DIR *d;
 		int k = 0;
@@ -823,10 +843,55 @@ static void check_bios(void)
 		if ((d = opendir(p))) {
 			struct dirent *e;
 
-			while ((e = readdir(d))) k += !strncmp(e->d_name, "dc_boot~", 8) && strstr(e->d_name, ".bin");
+			while ((e = readdir(d))) {
+				time_t at = time(NULL) - 300;
+				char name[64];
+
+				if (strncmp(e->d_name, "dc_boot~", 8) || !strstr(e->d_name, ".bin")) continue;
+				k++;
+				/* The names sort as the times do */
+				syncconfl_version_name("dc_boot.bin", at, name, sizeof name);
+				CHECK(strcmp(e->d_name, name) > 0, "named by the time it went there: %s", e->d_name);
+			}
 			closedir(d);
 		}
 		CHECK(k == 2, "both in .stversions/dc, under Syncthing's version names: %d", k);
+	}
+	/* A file alone there: its older copy stays the 30 days */
+	{
+		int k;
+
+		snprintf(p, sizeof p, "%s/old.bin", root);
+		write_bytes(p, 30, 3, 1577880000);
+		CHECK(syncbios_aside(root, "old.bin"), "a file set aside");
+		for (k = 0; k < SYNCTHIN_TIMES; k++) {
+			syncthin(root, SYNCTHIN_AT[k]);
+			CHECK(older_copies(root, 30) == 1, "there %ld seconds later", SYNCTHIN_AT[k]);
+		}
+		syncthin(root, SYNCFOLDERS_KEEP_S + 60);
+		CHECK(!older_copies(root, 30), "and gone past the 30 days");
+	}
+	/* Two of one name in a minute, beside one from ten minutes before */
+	{
+		time_t t = time(NULL) - 600;
+		char v[200];
+		int k, i;
+
+		for (i = 31; i < 33; i++) {
+			snprintf(p, sizeof p, "%s/near.bin", root);
+			write_bytes(p, (size_t)i, 4, 1577880000);
+			CHECK(syncbios_aside(root, "near.bin"), "set aside: %d", i);
+		}
+		syncconfl_version_name("near.bin", t, v, sizeof v);
+		snprintf(p, sizeof p, "%s/.stversions/%s", root, v);
+		write_bytes(p, 33, 4, 1577880000);
+		for (k = 0; k < SYNCTHIN_TIMES; k++) {
+			syncthin(root, SYNCTHIN_AT[k]);
+			for (i = 31; i < 34; i++)
+				CHECK(older_copies(root, i) == 1, "%d bytes: there %ld seconds later", i, SYNCTHIN_AT[k]);
+		}
+		syncthin(root, SYNCFOLDERS_KEEP_S + 60);
+		CHECK(!older_copies(root, 31) && !older_copies(root, 32) && !older_copies(root, 33), "and gone past the 30 days");
 	}
 }
 

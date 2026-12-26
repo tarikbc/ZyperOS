@@ -2902,9 +2902,9 @@ static void bios_pass(void)
 		cj = syncbios_judge(g.fw, g.nfw, name, files[i].size);
 		if (there) nj = syncbios_judge(g.fw, g.nfw, name, (long long)st.st_size);
 		if (syncbios_copy_wins(cj, there, nj)) {
-			if (syncbios_aside(root, name, st.st_mtime) && !rename(q, p))
+			if (syncbios_aside(root, name) && !rename(q, p))
 				fprintf(stderr, "sync: Bios/%s: the good copy kept, the wrong size in the older copies\n", name);
-		} else if (syncbios_aside(root, files[i].rel, files[i].mtime))
+		} else if (syncbios_aside(root, files[i].rel))
 			fprintf(stderr, "sync: Bios/%s: a conflict copy put in the older copies\n", name);
 		moved = true;
 	}
@@ -2967,7 +2967,7 @@ static void bios_pass(void)
 			moved = true;
 			break;
 		case SBS_ASIDE:
-			if (syncbios_aside(root, files[i].rel, files[i].mtime))
+			if (syncbios_aside(root, files[i].rel))
 				fprintf(stderr, "sync: Bios/%s: %s, this one in the older copies\n", files[i].rel,
 				        lj == SBJ_BAD ? "a wrong size; the good one comes" : "another one is shared; it comes");
 			moved = true;
@@ -3140,7 +3140,7 @@ static void let_one(letting *l, const char *rel, long long size)
 	/* Waited for, and come */
 	if (synchold_waits(l->was, rel)) { let_done(l, rel); return; }
 	if (st.st_size == 0) {
-		if (syncbios_aside(l->root, rel, st.st_mtime)) {
+		if (syncbios_aside(l->root, rel)) {
 			l->now = synchold_add(l->now, rel, true);
 			l->waits++;
 			let_done(l, rel);
