@@ -1004,6 +1004,28 @@ void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx)
 	sqlite3_finalize(st);
 }
 
+void db_each_key_down(db *d, const char *prefix, bool (*fn)(const char *key, void *ctx), void *ctx)
+{
+	sqlite3_stmt *st = NULL;
+	const unsigned char *k;
+	char hi[256];
+	size_t n;
+
+	if (!d || !prefix || !fn) return;
+	n = strlen(prefix);
+	if (!n || n + 1 >= sizeof hi) return;
+	memcpy(hi, prefix, n + 1);
+	hi[n - 1]++;                    /* as db_each_prefix */
+	if (sqlite3_prepare_v2(d->h, "SELECT key FROM settings WHERE key >= ? AND key < ? ORDER BY key DESC;",
+	                       -1, &st, NULL) != SQLITE_OK)
+		return;
+	sqlite3_bind_text(st, 1, prefix, -1, SQLITE_TRANSIENT);
+	sqlite3_bind_text(st, 2, hi, -1, SQLITE_TRANSIENT);
+	while (sqlite3_step(st) == SQLITE_ROW)
+		if (!fn((k = sqlite3_column_text(st, 0)) ? (const char *)k : "", ctx)) break;
+	sqlite3_finalize(st);
+}
+
 /* The first key at or past `from`, copied over `*key` (grown as it needs);
  * false for none, or when the read or the memory failed */
 static bool key_from(sqlite3_stmt *st, const char *from, size_t n, char **key)

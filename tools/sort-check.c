@@ -243,6 +243,41 @@ static void favorites_carry_their_owners(void)
 	}
 }
 
+/* Recents by Last Played as sort_all does it: by what its games came with
+ * (stats_recent), the same order as with every session read, and none read */
+static void recents_as_built(void)
+{
+	const char *tags[] = { "REC", "NES", "SNES", "GB" };
+	game_entry v[4], w[4];
+	int owner[4] = { 1, 2, 3, 1 }, whose[4], i, same = 1;
+	long looks;
+
+	printf("recents:\n");
+	scrub();
+	seed(1000000, "NES", "Contra.zip", 100);
+	seed(3000000, "SNES", "Contra.zip", 900);
+	seed(2000000, "GB", "Tetris.zip", 500);
+	seed(500000, "GB", "Tetris.zip", 500);
+	seed(2000000, "NES", "Alpha.zip", 5);        /* the same moment: by name */
+	put(&v[0], "Contra", 0);
+	put(&v[1], "Contra", 0);
+	put(&v[2], "Tetris", 0);
+	put(&v[3], "Alpha", 0);
+	v[0].last_played = 1000000;
+	v[1].last_played = 3000000;
+	v[2].last_played = v[3].last_played = 2000000;
+	memcpy(w, v, sizeof w);
+	memcpy(whose, owner, sizeof whose);
+	sort_apply_owned(w, whose, 4, 2, tags);
+	looks = db_looks(db_lib());
+	sort_owned_as_held(v, owner, 4, 2);
+	ck(db_looks(db_lib()) == looks, "no session read");
+	for (i = 0; i < 4; i++)
+		if (strcmp(v[i].file, w[i].file) || owner[i] != whose[i] || v[i].last_played != w[i].last_played) same = 0;
+	ck(same && owner[0] == 2 && !strcmp(v[1].name, "Alpha") && !strcmp(v[2].name, "Tetris"),
+	   "the order it has with every one read, the owners with them");
+}
+
 /* A collection's own two: its list's order, and the systems' */
 static void collections_orders(void)
 {
@@ -413,6 +448,7 @@ int main(void)
 	nothing_to_sort();
 	favorites_carry_their_owners();
 	collections_orders();
+	recents_as_built();
 	favorites_first();
 	all_games_places();
 	db_shutdown();

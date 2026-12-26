@@ -172,9 +172,10 @@ bool stats_lookup(const char *tag, const char *file,
                   long *seconds, long *last);
 
 /* The games started last, newest first: each game once, by when it was last
- * started, up to `max` of them into `out`. Walks the session rows themselves
- * rather than a summary, so a card with more than STATS_MAX games played
- * still has its newest ones. For the home's Recents (src/shelfbuild.c).
+ * started, up to `max` of them into `out`; fewer asked are the first of
+ * more. Walks the session rows themselves rather than a summary, so a card
+ * with more than STATS_MAX games played still has its newest ones, from the
+ * newest back and no further than it takes. For the home's Recents (src/shelfbuild.c).
  * Returns how many. */
 typedef struct {
 	char tag[STATS_TAG_MAX];

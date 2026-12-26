@@ -289,10 +289,11 @@ static int sort_by_system(const void *pa, const void *pb)
 	return sort_by_name(pa, pb);
 }
 
+static inline bool sort_owned_as_held(game_entry *v, int *owner, int n, int order);
+
 static inline bool sort_apply_owned(game_entry *v, int *owner, int n, int order,
                                     const char *const *tags)
 {
-	struct sort_pair *p;
 	int i;
 
 	if (!v || !owner || n <= 0) return true;
@@ -307,7 +308,19 @@ static inline bool sort_apply_owned(game_entry *v, int *owner, int n, int order,
 			             &v[i].play_secs, &v[i].last_played);
 		}
 	}
+	return sort_owned_as_held(v, owner, n, order);
+}
 
+/* The same by what the entries hold already, no session read: Recents by
+ * Last Played as it was just built (sort_all), whose entries came with when
+ * each game was started last */
+static inline bool sort_owned_as_held(game_entry *v, int *owner, int n, int order)
+{
+	struct sort_pair *p;
+	int i;
+
+	if (!v || !owner || n <= 0) return true;
+	if (order < 0 || order >= SORT_COUNT) order = 0;
 	p = malloc(sizeof *p * (size_t)n);
 	if (!p) return false;
 	for (i = 0; i < n; i++) { p[i].e = v[i]; p[i].owner = owner[i]; }

@@ -488,6 +488,27 @@ static void drop_favorites_shelf(app *a)
 	group_drop(a, HOMESYS_FAV);
 }
 
+/* A game played, on its system's shelf: its entry and whose it is, and 1;
+ * 0 when it is off the card */
+static int recents_take(app *a, const stats_recent_row *row, int real, game_entry *item, int *owner)
+{
+	for (int si = 0; si < real; si++) {
+		const game_list *gl;
+
+		if (a->view[si].owner || strcmp(a->sys.systems[si].tag, row->tag)) continue;
+		gl = sys_games(&a->view[si]);
+		for (int k = 0; k < gl->count; k++)
+			if (!strcmp(gl->items[k].file, row->file)) {
+				*item = gl->items[k];
+				item->last_played = row->last;
+				*owner = si;
+				return 1;
+			}
+		break;
+	}
+	return 0;
+}
+
 /* Build the Recents shelf: the HOMESYS_RECENTS games played last, newest
  * first, from every system with games, on the home or turned off it (MENU >
  * Display > Home Systems; my picks, 2026-11-15 and 2026-11-19). After
@@ -507,7 +528,7 @@ static void build_recents_shelf(app *a)
 	stats_recent_row *rows;
 	game_entry *items;
 	int *owner;
-	int n = 0, i, k, si, nr, real, at;
+	int n = 0, i, nr, ask, real, at;
 
 	if (sys_kept(a) <= 0 || !homesys_shown(HOMESYS_RECENT)) return;
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) {
@@ -520,22 +541,14 @@ static void build_recents_shelf(app *a)
 	if (!rows || !items || !owner) { free(rows); free(items); free(owner); return; }
 
 	real = sys_kept(a);                 /* the systems off the home too */
-	nr = stats_recent(rows, LOOK);
-	for (i = 0; i < nr && n < HOMESYS_RECENTS; i++)
-		for (si = 0; si < real; si++) {
-			const game_list *gl;
-
-			if (a->view[si].owner || strcmp(a->sys.systems[si].tag, rows[i].tag)) continue;
-			gl = sys_games(&a->view[si]);
-			for (k = 0; k < gl->count; k++)
-				if (!strcmp(gl->items[k].file, rows[i].file)) {
-					items[n] = gl->items[k];
-					items[n].last_played = rows[i].last;
-					owner[n++] = si;
-					break;
-				}
-			break;
-		}
+	/* Twice as many as it shows first, and the rest only when too many of
+	 * those are off the card: finding more games played reads further back */
+	for (i = 0, ask = HOMESYS_RECENTS * 2; ; ask = LOOK) {
+		nr = stats_recent(rows, ask);
+		for (; i < nr && n < HOMESYS_RECENTS; i++)
+			n += recents_take(a, &rows[i], real, &items[n], &owner[n]);
+		if (n == HOMESYS_RECENTS || nr < ask || ask == LOOK) break;
+	}
 	free(rows);
 	if (n == 0) { free(items); free(owner); return; }
 

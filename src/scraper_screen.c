@@ -374,6 +374,13 @@ void scraper_count_begin(void)
 	stats_summarize(STATS_ALL, false, (long)time(NULL));
 }
 
+/* Before a run's thread: the play times its videos ask for, one game after
+ * another, when Videos For is Played (main.c's snap_wanted) */
+static void run_played_read(bool videos)
+{
+	if (videos && snaps_for() == SNAPS_FOR_PLAYED) scraper_count_begin();
+}
+
 /* A game of a shelf that a run takes: a file of its card's games folder,
  * as every run lists them (artscrape.c's read_roms and lib_scan, the
  * cheats' and achievements' lib_scan_listing): the system card's always, a
@@ -1356,6 +1363,7 @@ static void scp_start(scp_view *v)
 	art_names(scp_names_on() && v->in_names);
 	art_names_rule(v->in_cov ? NULL : art_lane_rule);
 	g_snap_run_off = !v->in_vid;
+	run_played_read(v->in_vid);
 	/* Its own network slot (src/dlq.h): an account's answer after a game,
 	 * on the screens' slot, goes on beside it */
 	ART_LANE.card = P_ROMS;
@@ -1776,6 +1784,7 @@ bool scraper_start_run(app *a, scraper_kinds k, const systems_cfg *cfg, const ch
 	art_names(scp_names_on() && k.names);
 	art_names_rule(names_rule ? names_rule : k.covers ? NULL : art_lane_rule);
 	g_snap_run_off = !k.videos;
+	run_played_read(k.videos);
 	ART_LANE.card = P_ROMS;
 	if (!dlq_start(DLQ_ART, &ART_LANE, art_lane_begin)) {
 		art_covers_rule(NULL);

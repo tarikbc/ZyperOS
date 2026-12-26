@@ -1821,8 +1821,19 @@ void sort_all(app *a)
 
 	/* All Games' places follow once, after every system's order */
 	allgames_hold(true);
-	for (i = 0; i < a->sys.count; i++)
-		if (!a->view[i].ref) sort_shelf(a, i);
+	for (i = 0; i < a->sys.count; i++) {
+		sysview *v = &a->view[i];
+
+		/* Recents in its own order: every caller has just built it, each
+		 * game with when it was played last, so the sessions are not read
+		 * once more for that */
+		if (v->owner && v->sort == sort_index("recent") && !strcmp(a->sys.systems[i].tag, HOMESYS_RECENT)) {
+			v->nfav = 0;
+			sort_owned_as_held(v->list.items, v->owner, v->list.count, v->sort);
+			continue;
+		}
+		if (!v->ref) sort_shelf(a, i);
+	}
 	allgames_hold(false);
 	allgames_follow(a);
 	/* ...and it opens on its first game, as every shelf just built does: the

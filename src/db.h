@@ -84,6 +84,9 @@ long db_looks(db *d);
  * another row, so there is nothing to preserve. */
 typedef bool (*db_each_fn)(const char *key, const char *value, void *ctx);
 void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx);
+/* Every key under a prefix, the last one first, without the values: from the
+ * primary key's index alone, for a walk that wants the newest and stops. */
+void db_each_key_down(db *d, const char *prefix, bool (*fn)(const char *key, void *ctx), void *ctx);
 /* Every key whose second part begins with `second`, whatever the first is
  * (a setting keyed by a shelf's tag: sort.MUSE, fav.MUSE<tab><file>), in key
  * order, as db_each_prefix. The second part begins after the key's first
