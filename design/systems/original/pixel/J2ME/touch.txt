@@ -1,0 +1,773 @@
+# earpiece: five equal holes, pitch 5
+row 26 113 117 j
+row 26 117 119 a
+row 26 119 122 j
+row 26 122 124 a
+row 26 124 127 j
+row 26 127 129 a
+row 26 129 132 j
+row 26 132 134 a
+row 26 134 137 j
+row 26 137 139 a
+row 26 139 142 j
+row 27 113 117 j
+row 27 117 119 a
+row 27 119 122 j
+row 27 122 124 a
+row 27 124 127 j
+row 27 127 129 a
+row 27 129 132 j
+row 27 132 134 a
+row 27 134 137 j
+row 27 137 139 a
+row 27 139 142 j
+row 28 113 117 j
+row 28 117 119 a
+row 28 119 122 j
+row 28 122 124 a
+row 28 124 127 j
+row 28 127 129 a
+row 28 129 132 j
+row 28 132 134 a
+row 28 134 137 j
+row 28 137 139 a
+row 28 139 142 j
+# the maker word, cell by cell
+cell 110 35 o
+row 35 111 113 b
+cell 113 35 o
+row 35 117 119 b
+cell 121 35 o
+row 35 122 127 b
+row 35 128 130 n
+row 35 130 132 b
+cell 133 35 o
+row 35 134 137 b
+cell 137 35 n
+row 35 138 140 b
+row 35 142 144 n
+row 35 144 146 b
+row 36 111 114 b
+cell 114 36 n
+row 36 117 119 b
+cell 120 36 o
+row 36 121 123 b
+cell 123 36 o
+row 36 124 126 n
+row 36 126 128 b
+cell 128 36 n
+cell 129 36 m
+row 36 130 132 b
+cell 132 36 n
+row 36 133 135 b
+cell 137 36 n
+row 36 138 140 b
+cell 142 36 o
+row 36 143 147 b
+row 37 111 115 b
+cell 115 37 n
+row 37 117 119 b
+cell 120 37 n
+row 37 121 123 b
+cell 125 37 n
+row 37 126 128 b
+row 37 128 130 n
+row 37 130 134 b
+cell 137 37 m
+row 37 138 140 b
+row 37 141 143 m
+cell 143 37 b
+row 37 144 146 m
+cell 146 37 b
+cell 110 38 o
+row 38 111 113 b
+row 38 114 116 b
+row 38 117 119 b
+cell 120 38 n
+row 38 121 123 b
+cell 125 38 n
+row 38 126 128 b
+row 38 128 130 n
+row 38 130 134 b
+cell 137 38 m
+row 38 138 140 b
+cell 141 38 n
+row 38 142 144 b
+row 38 144 146 n
+row 38 146 148 b
+cell 110 39 o
+row 39 111 113 b
+row 39 115 119 b
+cell 120 39 n
+row 39 121 123 b
+cell 125 39 n
+row 39 126 128 b
+row 39 128 130 n
+row 39 130 132 b
+cell 132 39 n
+row 39 133 135 b
+cell 137 39 n
+row 39 138 140 b
+row 39 140 142 o
+row 39 142 148 b
+row 40 111 113 b
+cell 115 40 o
+row 40 116 119 b
+row 40 120 122 o
+row 40 122 127 b
+cell 128 40 o
+cell 129 40 n
+row 40 130 132 b
+cell 133 40 o
+row 40 134 137 b
+cell 137 40 o
+row 40 138 140 b
+cell 140 40 o
+row 40 141 143 b
+cell 146 40 n
+row 40 147 149 b
+# keypad digits and signs, one tone, 2-cell verticals
+row 187 99 101 b
+row 187 153 158 b
+cell 158 187 p
+row 188 98 101 b
+row 188 157 159 b
+row 189 99 101 b
+row 189 126 130 b
+cell 130 189 p
+row 189 155 157 p
+row 189 157 159 b
+row 190 99 101 b
+row 190 125 127 b
+row 190 129 131 b
+row 190 154 158 b
+cell 158 190 p
+row 191 99 101 b
+cell 128 191 q
+row 191 129 131 b
+row 191 157 159 b
+row 192 99 101 b
+cell 126 192 p
+row 192 127 130 b
+row 192 154 157 p
+row 192 157 159 b
+row 193 95 97 p
+row 193 98 102 b
+row 193 126 128 b
+cell 128 193 p
+row 193 153 158 b
+row 193 158 161 p
+row 194 95 105 p
+row 194 125 127 b
+row 194 127 131 p
+row 194 151 161 p
+cell 124 195 p
+row 195 125 131 b
+row 200 100 102 b
+row 200 154 158 b
+cell 158 200 p
+row 201 99 102 b
+row 201 153 155 b
+cell 155 201 p
+cell 98 202 b
+cell 99 202 p
+row 202 100 102 b
+row 202 125 131 b
+row 202 153 155 b
+row 202 155 158 p
+row 203 97 99 b
+cell 99 203 p
+row 203 100 102 b
+cell 102 203 p
+row 203 125 127 b
+row 203 127 130 p
+row 203 153 158 b
+cell 158 203 p
+row 204 97 103 b
+row 204 125 130 b
+cell 130 204 p
+row 204 153 155 b
+cell 155 204 p
+row 204 157 159 b
+row 205 100 102 b
+row 205 127 129 p
+row 205 129 131 b
+row 205 153 155 b
+row 205 155 157 p
+row 205 157 159 b
+row 206 95 99 p
+row 206 100 102 b
+row 206 129 131 b
+row 206 154 158 b
+row 206 158 161 p
+row 207 95 105 p
+row 207 125 127 b
+row 207 127 129 p
+row 207 129 131 b
+row 207 151 161 p
+cell 125 208 p
+row 208 126 130 b
+row 213 98 104 b
+row 213 153 157 b
+row 214 100 102 p
+row 214 102 104 b
+cell 104 214 p
+row 214 152 154 b
+row 214 154 156 p
+row 214 156 158 b
+row 215 102 104 b
+row 215 126 130 b
+row 215 152 154 b
+row 215 156 158 b
+row 216 101 103 b
+row 216 125 127 b
+cell 127 216 q
+row 216 129 131 b
+row 216 153 158 b
+row 217 100 102 b
+row 217 125 127 b
+cell 127 217 q
+row 217 129 131 b
+row 217 156 158 b
+row 218 100 102 b
+row 218 126 130 b
+row 218 153 156 p
+row 218 156 158 b
+cell 96 219 p
+row 219 100 102 b
+row 219 125 127 b
+cell 127 219 p
+row 219 129 131 b
+row 219 153 157 b
+row 219 158 160 p
+row 220 96 106 p
+row 220 125 127 b
+row 220 127 129 p
+row 220 129 131 b
+row 220 152 160 p
+row 221 126 130 b
+row 227 103 105 p
+row 227 151 155 p
+row 228 102 104 b
+row 228 126 130 b
+cell 150 228 p
+cell 151 228 b
+row 228 152 154 p
+cell 154 228 b
+cell 100 229 b
+cell 101 229 p
+row 229 102 104 b
+cell 104 229 p
+cell 105 229 b
+row 229 125 127 b
+row 229 127 129 p
+row 229 129 131 b
+row 229 150 156 b
+row 230 101 105 b
+row 230 125 127 b
+cell 127 230 p
+row 230 129 131 b
+cell 151 230 b
+row 230 152 154 p
+cell 154 230 b
+row 231 101 105 b
+cell 105 231 p
+row 231 125 127 b
+cell 127 231 p
+row 231 129 131 b
+cell 151 231 b
+row 231 152 154 p
+cell 154 231 b
+cell 100 232 b
+cell 101 232 p
+row 232 102 104 b
+cell 104 232 p
+cell 105 232 b
+row 232 125 127 b
+cell 127 232 p
+row 232 129 131 b
+row 232 150 156 b
+cell 157 232 p
+cell 98 233 p
+cell 101 233 p
+row 233 102 104 b
+cell 104 233 p
+row 233 125 127 b
+cell 127 233 p
+row 233 129 131 b
+cell 150 233 p
+cell 151 233 b
+cell 153 233 p
+cell 154 233 b
+row 233 156 158 p
+row 234 98 108 p
+row 234 126 130 b
+cell 130 234 p
+row 234 148 158 p
+row 235 98 108 p
+cell 127 235 p
+cell 130 235 p
+cell 132 235 p
+row 235 148 158 p
+# blue soft keys: two equal bars
+row 147 97 104 C
+row 147 152 159 C
+row 148 97 104 C
+row 148 152 159 C
+# call keys: green and red handsets
+row 159 107 110 t
+cell 148 159 t
+cell 159 159 p
+row 160 108 110 s
+row 160 157 159 p
+row 161 98 100 p
+row 161 100 104 B
+cell 109 161 r
+cell 153 161 p
+row 161 154 159 E
+cell 97 162 p
+row 162 98 105 B
+cell 105 162 p
+cell 151 162 p
+row 162 152 161 E
+cell 96 163 p
+row 163 97 100 B
+row 163 102 106 B
+cell 150 163 p
+row 163 151 155 E
+row 163 158 162 E
+cell 165 163 p
+cell 95 164 p
+row 164 96 99 B
+row 164 103 105 B
+cell 150 164 p
+row 164 151 154 E
+row 164 159 162 E
+row 164 164 166 p
+cell 95 165 p
+row 165 96 99 B
+row 165 151 153 p
+row 165 159 161 p
+row 165 163 166 p
+row 166 161 166 q
+# menu key: three equal bars
+row 174 113 120 b
+row 175 114 117 r
+row 175 117 119 p
+row 176 113 120 b
+row 177 115 117 p
+row 178 113 120 b
+row 179 115 118 p
+# round pad: four equal arrows round the middle key (middle at x 127.5)
+cell 127 143 s
+row 145 127 129 b
+row 146 126 130 b
+row 147 125 131 b
+cell 118 153 m
+cell 119 153 b
+cell 136 153 b
+cell 137 153 n
+cell 117 154 o
+row 154 118 120 b
+row 154 136 138 b
+cell 138 154 m
+row 155 117 120 b
+row 155 136 139 b
+row 156 117 120 b
+row 156 136 139 b
+row 157 118 120 b
+row 157 136 138 b
+cell 119 158 b
+cell 136 158 b
+cell 139 158 m
+cell 139 159 m
+cell 116 160 m
+cell 139 160 m
+row 163 125 131 b
+row 164 126 130 b
+row 165 127 129 b
+row 166 127 129 m
+cell 131 166 m
+# screen frame, left side: one tone for each band
+row 55 88 90 b
+row 55 90 93 d
+row 55 93 95 b
+row 56 88 90 b
+row 56 90 93 d
+row 56 93 95 b
+row 57 88 90 b
+row 57 90 93 d
+row 57 93 95 b
+row 58 88 90 b
+row 58 90 93 d
+row 58 93 95 b
+row 59 88 90 b
+row 59 90 93 d
+row 59 93 95 b
+row 60 88 90 b
+row 60 90 93 d
+row 60 93 95 b
+row 61 88 90 b
+row 61 90 93 d
+row 61 93 95 b
+row 62 88 90 b
+row 62 90 93 d
+row 62 93 95 b
+row 63 88 90 b
+row 63 90 93 d
+row 63 93 95 b
+row 64 88 90 b
+row 64 90 93 d
+row 64 93 95 b
+row 65 88 90 b
+row 65 90 93 d
+row 65 93 95 b
+row 66 88 90 b
+row 66 90 93 d
+row 66 93 95 b
+row 67 88 90 b
+row 67 90 93 d
+row 67 93 95 b
+row 68 88 90 b
+row 68 90 93 d
+row 68 93 95 b
+row 69 88 90 b
+row 69 90 93 d
+row 69 93 95 b
+row 70 88 90 b
+row 70 90 93 d
+row 70 93 95 b
+row 71 88 90 b
+row 71 90 93 d
+row 71 93 95 b
+row 72 88 90 b
+row 72 90 93 d
+row 72 93 95 b
+row 73 88 90 b
+row 73 90 93 d
+row 73 93 95 b
+row 74 88 90 b
+row 74 90 93 d
+row 74 93 95 b
+row 75 88 90 b
+row 75 90 93 d
+row 75 93 95 b
+row 76 88 90 b
+row 76 90 93 d
+row 76 93 95 b
+row 77 88 90 b
+row 77 90 93 d
+row 77 93 95 b
+row 78 88 90 b
+row 78 90 93 d
+row 78 93 95 b
+row 79 88 90 b
+row 79 90 93 d
+row 79 93 95 b
+row 80 88 90 b
+row 80 90 93 d
+row 80 93 95 b
+row 81 88 90 b
+row 81 90 93 d
+row 81 93 95 b
+row 82 88 90 b
+row 82 90 93 d
+row 82 93 95 b
+row 83 88 90 b
+row 83 90 93 d
+row 83 93 95 b
+row 84 88 90 b
+row 84 90 93 d
+row 84 93 95 b
+row 85 88 90 b
+row 85 90 93 d
+row 85 93 95 b
+row 86 88 90 b
+row 86 90 93 d
+row 86 93 95 b
+row 87 88 90 b
+row 87 90 93 d
+row 87 93 95 b
+row 88 88 90 b
+row 88 90 93 d
+row 88 93 95 b
+row 89 88 90 b
+row 89 90 93 d
+row 89 93 95 b
+row 90 88 90 b
+row 90 90 93 d
+row 90 93 95 b
+row 91 88 90 b
+row 91 90 93 d
+row 91 93 95 b
+row 92 88 90 b
+row 92 90 93 d
+row 92 93 95 b
+row 93 88 90 b
+row 93 90 93 d
+row 93 93 95 b
+row 94 88 90 b
+row 94 90 93 d
+row 94 93 95 b
+row 95 88 90 b
+row 95 90 93 d
+row 95 93 95 b
+row 96 88 90 b
+row 96 90 93 d
+row 96 93 95 b
+row 97 88 90 b
+row 97 90 93 d
+row 97 93 95 b
+row 98 88 90 b
+row 98 90 93 d
+row 98 93 95 b
+row 99 88 90 b
+row 99 90 93 d
+row 99 93 95 b
+row 100 88 90 b
+row 100 90 93 d
+row 100 93 95 b
+row 101 88 90 b
+row 101 90 93 d
+row 101 93 95 b
+row 102 88 90 b
+row 102 90 93 d
+row 102 93 95 b
+row 103 88 90 b
+row 103 90 93 d
+row 103 93 95 b
+row 104 88 90 b
+row 104 90 93 d
+row 104 93 95 b
+row 105 88 90 b
+row 105 90 93 d
+row 105 93 95 b
+row 106 88 90 b
+row 106 90 93 d
+row 106 93 95 b
+row 107 88 90 b
+row 107 90 93 d
+row 107 93 95 b
+row 108 88 90 b
+row 108 90 93 d
+row 108 93 95 b
+row 109 88 90 b
+row 109 90 93 d
+row 109 93 95 b
+row 110 88 90 b
+row 110 90 93 d
+row 110 93 95 b
+row 111 88 90 b
+row 111 90 93 d
+row 111 93 95 b
+row 112 88 90 b
+row 112 90 93 d
+row 112 93 95 b
+row 113 88 90 b
+row 113 90 93 d
+row 113 93 95 b
+row 114 88 90 b
+row 114 90 93 d
+row 114 93 95 b
+row 115 88 90 b
+row 115 90 93 d
+row 115 93 95 b
+row 116 88 90 b
+row 116 90 93 d
+row 116 93 95 b
+row 117 88 90 b
+row 117 90 93 d
+row 117 93 95 b
+row 118 88 90 b
+row 118 90 93 d
+row 118 93 95 b
+row 119 88 90 b
+row 119 90 93 d
+row 119 93 95 b
+row 120 88 90 b
+row 120 90 93 d
+row 120 93 95 b
+row 121 88 90 b
+row 121 90 93 d
+row 121 93 95 b
+row 122 88 90 b
+row 122 90 93 d
+row 122 93 95 b
+row 123 88 90 b
+row 123 90 93 d
+row 123 93 95 b
+row 124 88 90 b
+row 124 90 93 d
+row 124 93 95 b
+row 125 88 90 b
+row 125 90 93 d
+row 125 93 95 b
+row 126 88 90 b
+row 126 90 93 d
+row 126 93 95 b
+row 127 88 90 b
+row 127 90 93 d
+row 127 93 95 b
+row 128 88 90 b
+row 128 90 93 d
+row 128 93 95 b
+row 129 88 90 b
+row 129 90 93 d
+row 129 93 95 b
+# greenish specks on the case
+cell 95 18 r
+cell 92 21 r
+cell 103 22 r
+cell 160 22 r
+cell 160 23 r
+row 49 85 87 r
+cell 168 49 r
+cell 168 50 r
+cell 168 51 r
+cell 168 52 r
+cell 170 60 r
+cell 171 61 r
+cell 171 62 r
+cell 171 63 r
+cell 171 64 r
+cell 171 65 r
+cell 171 66 r
+cell 171 67 r
+cell 171 68 r
+cell 171 69 r
+cell 171 70 r
+cell 171 71 r
+cell 171 72 r
+cell 171 73 r
+cell 171 74 r
+cell 171 75 r
+cell 168 98 r
+cell 168 99 r
+cell 168 100 r
+cell 172 122 r
+cell 84 132 r
+cell 170 133 r
+row 141 171 173 r
+row 143 159 161 r
+row 144 101 103 r
+cell 131 144 r
+cell 150 145 r
+cell 108 146 r
+cell 92 158 r
+cell 163 158 r
+cell 100 159 r
+cell 101 160 r
+row 160 104 106 r
+cell 104 161 r
+cell 158 164 r
+row 166 160 166 r
+cell 123 174 r
+cell 131 179 r
+cell 98 186 r
+cell 105 187 r
+cell 150 187 r
+cell 165 187 r
+row 191 127 129 r
+cell 102 200 r
+cell 133 202 r
+cell 110 203 r
+cell 145 204 r
+row 214 164 166 r
+cell 91 215 r
+cell 122 215 r
+cell 125 215 r
+row 215 130 132 r
+cell 154 215 r
+cell 90 216 r
+cell 120 216 r
+row 216 127 129 r
+cell 111 217 r
+row 217 127 129 r
+row 217 153 155 r
+cell 96 227 r
+cell 106 227 r
+cell 159 227 r
+row 228 131 133 r
+cell 110 229 r
+cell 145 229 r
+cell 111 230 r
+# a stray bump on the outline of the 0 key
+row 223 128 130 j
+# the screen is dark while the device is off
+color U #3c4250  the screen, off
+row 55 95 161 U
+row 56 95 161 U
+row 57 95 161 U
+row 58 95 161 U
+row 59 95 161 U
+row 60 95 161 U
+row 61 95 161 U
+row 62 95 161 U
+row 63 95 161 U
+row 64 95 161 U
+row 65 95 161 U
+row 66 95 161 U
+row 67 95 161 U
+row 68 95 161 U
+row 69 95 161 U
+row 70 95 161 U
+row 71 95 161 U
+row 72 95 161 U
+row 73 95 161 U
+row 74 95 161 U
+row 75 95 161 U
+row 76 95 161 U
+row 77 95 161 U
+row 78 95 161 U
+row 79 95 161 U
+row 80 95 161 U
+row 81 95 161 U
+row 82 95 161 U
+row 83 95 161 U
+row 84 95 161 U
+row 85 95 161 U
+row 86 95 161 U
+row 87 95 161 U
+row 88 95 161 U
+row 89 95 161 U
+row 90 95 161 U
+row 91 95 161 U
+row 92 95 161 U
+row 93 95 161 U
+row 94 95 161 U
+row 95 95 161 U
+row 96 95 161 U
+row 97 95 161 U
+row 98 95 161 U
+row 99 95 161 U
+row 100 95 161 U
+row 101 95 161 U
+row 102 95 161 U
+row 103 95 161 U
+row 104 95 161 U
+row 105 95 161 U
+row 106 95 161 U
+row 107 95 161 U
+row 108 95 161 U
+row 109 95 161 U
+row 110 95 161 U
+row 111 95 161 U
+row 112 95 161 U
+row 113 95 161 U
+row 114 95 161 U
+row 115 95 161 U
+row 116 95 161 U
+row 117 95 161 U
+row 118 95 161 U
+row 119 95 161 U
+row 120 95 161 U
+row 121 95 161 U
+row 122 95 161 U
+row 123 95 161 U
+row 124 95 161 U
+row 125 95 161 U
+row 126 95 161 U
+row 127 95 161 U
+row 128 95 161 U
+row 129 95 161 U
+row 130 96 160 U

@@ -1,0 +1,37 @@
+# the empty slot: a dark hole, its far wall one tone up, guide rails at both ends, a lit near lip
+cell 117 97 a
+cell 118 97 g
+row 97 119 154 d
+cell 154 97 g
+cell 155 97 a
+cell 117 98 a
+cell 118 98 g
+row 98 119 154 b
+cell 154 98 g
+cell 155 98 a
+cell 117 99 a
+cell 118 99 g
+row 99 119 154 a
+cell 154 99 g
+cell 155 99 a
+cell 117 100 a
+cell 118 100 g
+row 100 119 154 a
+cell 154 100 g
+cell 155 100 a
+cell 117 101 a
+cell 118 101 g
+row 101 119 154 a
+cell 154 101 g
+cell 155 101 a
+cell 117 102 a
+cell 118 102 g
+row 102 119 154 a
+cell 154 102 g
+cell 155 102 a
+cell 117 103 a
+cell 118 103 g
+row 103 119 154 a
+cell 154 103 g
+cell 155 103 a
+row 104 117 156 n

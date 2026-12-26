@@ -1,0 +1,148 @@
+# the cartridge in its pulled place (seated = 43 rows lower)
+color 1 #2a2342 label, its night
+color 2 #7a3f4e label, its dusk
+color 3 #c8693f label, its low light
+# faces: two flat tones with clean edges
+rect 103 14 185 34 k
+rect 102 17 185 34 k
+rect 102 36 185 71 i
+rect 102 75 185 80 g
+rect 185 16 187 79 d
+rect 187 17 189 79 h
+col 189 17 79 b
+col 100 18 80 b
+col 101 17 58 C
+col 101 58 66 q
+col 101 66 80 o
+row 34 101 185 c
+row 35 102 185 n
+row 71 101 185 c
+row 72 102 185 n
+row 73 101 185 c
+row 74 102 185 n
+# grips: four equal ribs a side
+rect 103 17 126 19 d
+row 19 103 126 o
+rect 162 17 185 19 d
+row 19 162 185 n
+rect 103 21 126 23 d
+row 23 103 126 o
+rect 162 21 185 23 d
+row 23 162 185 n
+rect 103 25 126 27 d
+row 27 103 126 o
+rect 162 25 185 27 d
+row 27 162 185 n
+rect 103 29 126 31 d
+row 31 103 126 o
+rect 162 29 185 31 d
+row 31 162 185 n
+# title strip
+rect 117 8 173 14 t
+row 14 117 173 d
+row 8 117 173 N
+col 116 8 14 d
+col 173 8 14 d
+row 11 120 129 n
+row 11 161 170 n
+text 131 9 b NEO-GEO
+# front label: a title bar and a picture, sun over the sea
+rect 109 38 178 69 b
+row 69 110 178 k
+rect 110 39 177 44 E
+row 39 110 177 N
+row 43 110 177 H
+rect 110 45 177 68 1
+rect 110 53 177 58 2
+rect 110 58 177 61 3
+row 47 143 144 N
+row 48 138 149 N
+row 49 137 150 N
+row 50 135 152 E
+row 51 134 153 E
+row 52 134 153 E
+row 53 133 154 E
+row 54 132 155 E
+row 55 132 155 E
+row 56 132 155 E
+row 57 132 155 E
+row 58 132 155 E
+row 59 132 155 E
+row 60 132 155 E
+rect 110 45 177 48 1
+rect 110 61 177 68 c
+row 61 133 154 H
+row 63 136 151 H
+row 65 135 152 H
+row 67 140 147 H
+rect 110 56 114 61 b
+rect 112 54 116 61 b
+rect 115 52 119 61 b
+rect 118 54 122 61 b
+rect 121 56 125 61 b
+rect 125 58 129 61 b
+rect 129 60 133 61 b
+rect 174 55 177 61 b
+rect 171 53 175 61 b
+rect 168 55 172 61 b
+rect 164 57 168 61 b
+rect 160 59 164 61 b
+# contacts
+row 81 115 172 a
+row 82 115 172 a
+cell 116 81 j
+cell 116 82 F
+cell 118 81 j
+cell 118 82 F
+cell 120 81 j
+cell 120 82 F
+cell 122 81 j
+cell 122 82 F
+cell 124 81 j
+cell 124 82 F
+cell 126 81 j
+cell 126 82 F
+cell 128 81 j
+cell 128 82 F
+cell 130 81 j
+cell 130 82 F
+cell 132 81 j
+cell 132 82 F
+cell 134 81 j
+cell 134 82 F
+cell 136 81 j
+cell 136 82 F
+cell 138 81 j
+cell 138 82 F
+cell 140 81 j
+cell 140 82 F
+cell 142 81 j
+cell 142 82 F
+cell 144 81 j
+cell 144 82 F
+cell 146 81 j
+cell 146 82 F
+cell 148 81 j
+cell 148 82 F
+cell 150 81 j
+cell 150 82 F
+cell 152 81 j
+cell 152 82 F
+cell 154 81 j
+cell 154 82 F
+cell 156 81 j
+cell 156 82 F
+cell 158 81 j
+cell 158 82 F
+cell 160 81 j
+cell 160 82 F
+cell 162 81 j
+cell 162 82 F
+cell 164 81 j
+cell 164 82 F
+cell 166 81 j
+cell 166 82 F
+cell 168 81 j
+cell 168 82 F
+cell 170 81 j
+cell 170 82 F

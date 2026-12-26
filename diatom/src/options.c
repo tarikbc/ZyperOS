@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include "diatom.h"
+#include "textadd.h"
 
 /* One table per core the process keeps open. Eight until 2026-11-06, while the
  * registry went to 16 and then 32: from the ninth core a run opened, bind
@@ -657,9 +658,9 @@ void diatom_options_emit(void)
 				char *lp = lab ? strstr(vals, "\tlabels=") : NULL;
 
 				if (lp) *lp = '\0';
-				used += (size_t)snprintf(line + used, sizeof line - used, "%s%s", vals, tail);
+				text_addf(line, sizeof line, &used, "%s%s", vals, tail);
 				more = more_lines(o, k, lab, more_room);
-				if (more) used += (size_t)snprintf(line + used, sizeof line - used, "\tmore=%d", more);
+				if (more) text_addf(line, sizeof line, &used, "\tmore=%d", more);
 				if (lp) {
 					*lp = '\t';
 					snprintf(line + used, sizeof line - used, "%s", lp);

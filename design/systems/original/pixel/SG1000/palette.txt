@@ -1,0 +1,26 @@
+a #161b30 the outline
+b #e4e2da the case
+c #fbfaf4 the case, lit
+d #b9b7ae the case, in shade
+e #8d8b84 the case's underside
+f #8a8c92 the cartridge slot's frame
+g #3d4048 the slot
+h #c9c7be a vent slat
+i #d2d6dc the label's bright band
+j #1f55b8 the label's blue band, and the maker's word
+k #e5484d the label's stripe, the model's word, the hold key and the side keys
+l #a8263a red, in shade
+m #fbfaf4 the label's small words
+n #ff6a5a the power light
+o #5a2a2e the power light, dark
+p #2a2d38 the cartridge
+q #4a4f63 the cartridge, lit
+r #a6d23a the cartridge's label
+s #6c9a2b the label's lower band
+t #fbf2d0 the label's picture
+u #8a8c92 the joystick
+v #b4b6bb the joystick, lit
+w #5f6168 the joystick, in shade
+x #6f7178 the lever's ring
+y #23252d the lever, and the cable
+z #565a66 the lever, lit

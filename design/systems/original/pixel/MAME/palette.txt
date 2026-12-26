@@ -1,0 +1,20 @@
+a #161b30 the outline
+b #4f5b82 the cabinet
+c #7684b3 the cabinet, lit
+d #333a57 the cabinet, in shade
+e #1f55b8 the lit sign
+f #17408a the sign, dim
+g #7fd3ee the word
+h #eef9ff the word's lit row
+i #4f86d6 the word, dim
+j #232a47 the screen's bezel, and the coin door
+k #0f1326 the screen
+l #a6d23a the invader, and the side stripe
+m #fbf2d0 the ship and its shot
+n #fbcf33 the hit
+o #8a90a6 the control panel
+p #bcc2d3 the control panel, lit
+q #e5484d the stick's ball, a button, and the coin light
+r #d9dbe6 the stick's shaft
+s #6b2a36 the coin light, off
+t #272c45 the base

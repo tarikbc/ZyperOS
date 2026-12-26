@@ -53,6 +53,7 @@
 #include "zyperdraw.h"
 #include "levels.h"
 #include "wdog.h"
+#include "textadd.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -1473,7 +1474,7 @@ static void up_jstr(char *out, size_t n, const char *s)
 		unsigned char c = (unsigned char)*s;
 
 		if (c == '"' || c == '\\') { out[o++] = '\\'; out[o++] = (char)c; }
-		else if (c < 0x20) o += (size_t)snprintf(out + o, n - o, "\\u%04x", c);
+		else if (c < 0x20) text_addf(out, n, &o, "\\u%04x", c);
 		else out[o++] = (char)c;
 	}
 	out[o++] = '"';

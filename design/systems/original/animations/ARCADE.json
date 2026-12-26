@@ -1,55 +1,117 @@
 {
   "key": "ARCADE",
   "name": "Arcade",
-  "description": "Red button presses and releases",
+  "description": "The stick goes left and right, three buttons go down one after the other, and the coin hops, comes down and bounces once",
   "cell": 256,
-  "cols": 2,
-  "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "cols": 8,
+  "rows": 2,
+  "unique": 10,
+  "duration_ms": 2160,
   "kind": "system",
   "static": false,
-  "expected_poses": 2,
+  "expected_poses": 10,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    110,
-    95,
-    37,
-    34
+    50,
+    58,
+    161,
+    149
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1200
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 110
+    },
+    {
+      "tile": 0,
+      "ms": 50
+    },
+    {
+      "tile": 2,
+      "ms": 110
+    },
+    {
+      "tile": 3,
+      "ms": 70
+    },
+    {
+      "tile": 4,
+      "ms": 100
+    },
+    {
+      "tile": 5,
+      "ms": 100
+    },
+    {
+      "tile": 6,
+      "ms": 100
+    },
+    {
+      "tile": 7,
+      "ms": 50
+    },
+    {
+      "tile": 8,
+      "ms": 90
+    },
+    {
+      "tile": 7,
+      "ms": 50
+    },
+    {
+      "tile": 0,
+      "ms": 60
+    },
+    {
+      "tile": 9,
+      "ms": 70
     }
   ],
-  "still_time_ms": 700,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "source/ARCADE.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/ARCADE/palette.txt",
+    "pixel/ARCADE/case.txt",
+    "pixel/ARCADE/scene.json",
+    "pixel/ARCADE/poses/back.txt",
+    "pixel/ARCADE/poses/c1.txt",
+    "pixel/ARCADE/poses/c2.txt",
+    "pixel/ARCADE/poses/c3.txt",
+    "pixel/ARCADE/poses/green.txt",
+    "pixel/ARCADE/poses/left.txt",
+    "pixel/ARCADE/poses/red.txt",
+    "pixel/ARCADE/poses/rest.txt",
+    "pixel/ARCADE/poses/right.txt",
+    "pixel/ARCADE/poses/yellow.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/ARCADE.png": "1f70d06f2f8d56cc2748a3efc5d7c0c4c73a2bfa6b385d42b6052fa7e71a456d",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/ARCADE/palette.txt": "3e66f088aca2f971bba572f04d2b518c8b03c7887485d79c547233ebf37fa9b8",
+    "pixel/ARCADE/case.txt": "a7144c1d76529327e8b2171b53314792befb741f1047a26836742ffebd3c7c12",
+    "pixel/ARCADE/scene.json": "37cafc52ba9c0273e119c3246381607d6589d282bcb5ab823f8700472c300e15",
+    "pixel/ARCADE/poses/back.txt": "81f5fb5dadfdb71cac71e07f2b034048143e7f7c1276c6e651ed595516e3cd2b",
+    "pixel/ARCADE/poses/c1.txt": "08c85dfd99f8329e70e4f7744d61799ce3c824575317a612501dd417cce8951f",
+    "pixel/ARCADE/poses/c2.txt": "12c66ec05173fc728458f57f908d4f50aaece67f6a4d8b3c07d6af2952a0acdd",
+    "pixel/ARCADE/poses/c3.txt": "d30c66293787fff8056c6b9bdcee7f237c7c3093b4557a97b05709dab6935db6",
+    "pixel/ARCADE/poses/green.txt": "1e9c68134f6ccd83544ffa0aab4024323955853efccfe0ee286f81c7adc62237",
+    "pixel/ARCADE/poses/left.txt": "19a1b7facff1bb8719a7ab882b8b5e3a83a9054ec3620d5d8c85eb62ddc4d85c",
+    "pixel/ARCADE/poses/red.txt": "eb37881e0c83a37d3b3fcf217c5ea39dd634399dd8e406c9608152eb297741a3",
+    "pixel/ARCADE/poses/rest.txt": "dd328c92727e600fd5635fb70582ea8f31943418d60fff0515e57aa3a53756c5",
+    "pixel/ARCADE/poses/right.txt": "04bf20ac955b4d7f9c57f2921e381cb6d7d450b3a98cb33044a039da592a5ecb",
+    "pixel/ARCADE/poses/yellow.txt": "4d936b678df28f4c8c6514e2ebfa8eac958752132cf409c41baa5d2c3843676f"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "ARCADE.png",
   "still": "ARCADE-still.png",
-  "atlas_sha256": "0c4e620d1c32caa5bd8301f7e0870862b2be28dbf5b3077676d05a31c347fdff",
-  "still_sha256": "daf0368b41a299391e1771015ebc86a8b63d2227999dff86ce017aaf93e959ad"
+  "atlas_sha256": "451d123f36f0582b6f70f53b6e9d83d84d5819fa6ce232556790b4dff8b983e2",
+  "still_sha256": "b8e099f6934244f613d8e35f454ee58fd2bcd783f0c5c3854aaf92efef373f28"
 }

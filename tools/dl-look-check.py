@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """A game's panel in MENU > Downloads, looking at the card (src/dl_screen.c's
-one_look): Videos says On card only when the game's video is there.
+one_look): Videos says On card only when the game's video is there, and
+Covers only when its cover is.
 
     python3 tools/dl-look-check.py        (make check-dl-look, after make native)
     python3 tools/dl-look-check.py --binary PATH    another launcher's look
@@ -21,7 +22,8 @@ such snap (the list, one listing of .media with no stat a game, still
 counts the file); a game with EmulationStation's video
 (videos/<name>-video.mp4) has it; and a game whose snap is deleted after a
 look (as the Cover and Video page's Delete does) is missing it at the next
-look.
+look. Its Covers: one that is there is On card, and an empty file, which the
+list counts, is missing, as a run fetches one for it (art_has_cover).
 """
 import importlib.util
 import re
@@ -50,7 +52,7 @@ def script(snap):
                      f"look=PlayStation|{EMPTY}", f"look=PlayStation|{ES}", f"look=PlayStation|{OWN}"])
 
 
-LOOK = re.compile(r"downloads-test: look PlayStation\|(.*) videos=(\d+) was(.*) now(.*)$")
+LOOK = re.compile(r"downloads-test: look PlayStation\|(.*) covers=(\d+) videos=(\d+) was(.*) now(.*)$")
 
 
 def marks(text):
@@ -68,7 +70,7 @@ def main():
     if not binary.is_file():
         print("FAIL no build-native/zyperos: make native first")
         return 1
-    looks, out = [], []
+    looks, covers, out = [], {}, []
     with tempfile.TemporaryDirectory(prefix="zyperos-dl-look-") as tmp:
         card = Path(tmp) / "card"
         R.demo_card(card, None, {"artwork": {}})
@@ -78,6 +80,8 @@ def main():
         snap.parent.mkdir(parents=True, exist_ok=True)
         snap.write_bytes(b"\0\0\0\x18ftypmp42")
         (ps / ".media" / (EMPTY + ".mp4")).write_bytes(b"")
+        (ps / ".media" / (OWN + ".png")).write_bytes(b"\x89PNG")
+        (ps / ".media" / (EMPTY + ".png")).write_bytes(b"")
         (ps / "videos").mkdir()
         (ps / "videos" / (ES + "-video.mp4")).write_bytes(b"\0\0\0\x18ftypmp42")
         assert "," not in str(snap), snap      # the script's steps are split at commas
@@ -90,8 +94,9 @@ def main():
                 m = LOOK.match(line.rstrip("\n"))
                 if not m:
                     continue
-                k = int(m.group(2))
-                looks.append((m.group(1), marks(m.group(3))[k], marks(m.group(4))[k]))
+                k = int(m.group(3))
+                looks.append((m.group(1), marks(m.group(4))[k], marks(m.group(5))[k]))
+                covers[m.group(1)] = marks(m.group(5))[int(m.group(2))]
                 # The Cover and Video page's Delete, between two looks
                 if len(looks) == 1:
                     snap.unlink()
@@ -117,6 +122,8 @@ def main():
              "a game with no video has none, as its list read it (%s, listed %s)" % (none, none_was))
         need(empty != "have", "a game whose snap is an empty file has none (%s, listed %s)" % (empty, empty_was))
         need(es == "have", "a game with EmulationStation's video has a video (%s)" % es)
+        need(covers[OWN] == "have", "a game with a cover has one (%s)" % covers[OWN])
+        need(covers[EMPTY] == "miss", "a game whose cover is an empty file has none (%s)" % covers[EMPTY])
         need(gone in ("miss", "off"), "a game whose snap was deleted is missing it at the next look (%s)" % gone)
     for f in fails:
         print("FAIL " + f)

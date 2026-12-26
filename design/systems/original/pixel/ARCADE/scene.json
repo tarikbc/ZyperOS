@@ -1,0 +1,66 @@
+{
+ "key": "ARCADE",
+ "name": "Arcade",
+ "description": "The stick goes left and right, three buttons go down one after the other, and the coin hops, comes down and bounces once",
+ "region": [
+  50,
+  58,
+  161,
+  149
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1200
+  ],
+  [
+   "left",
+   110
+  ],
+  [
+   "rest",
+   50
+  ],
+  [
+   "right",
+   110
+  ],
+  [
+   "back",
+   70
+  ],
+  [
+   "red",
+   100
+  ],
+  [
+   "yellow",
+   100
+  ],
+  [
+   "green",
+   100
+  ],
+  [
+   "c1",
+   50
+  ],
+  [
+   "c2",
+   90
+  ],
+  [
+   "c1",
+   50
+  ],
+  [
+   "rest",
+   60
+  ],
+  [
+   "c3",
+   70
+  ]
+ ]
+}

@@ -14,16 +14,15 @@
  *            taken only at SGDB_MATCH or better (sgdb_pick_game)
  *   grids    /grids/game/<id>, portrait 600x900, static, PNG or JPEG
  *   image    the first grid, from their CDN, beside the cover as
- *            <dest>.sgdb and renamed over it only once it has arrived whole
- *            and starts as a picture - so a replace that finds nothing, or
- *            an answer that is a page rather than an image, keeps the cover
- *            that was there
+ *            <dest>.sgdb and put there only once it has arrived whole and
+ *            starts as a picture, and only while there is no cover there
+ *            (mf_file_landed)
  *
  * then art_shrink, down to the size the shelf draws (512 on the long side)
  * and to PNG, as the computer tool saves them.
  *
  * sgdb_run_step returns 1 while it works, 0 when the cover is in place, and -1
- * when there is none to be had. After a -1, the three questions below say
+ * when there is none to be had or the game has one by now. After a -1, the three questions below say
  * whether it was this game or something that will be true of the next one too.
  *
  * RATE. Their API asks clients to be gentle and answers 429 when they are not.

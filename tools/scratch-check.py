@@ -7,10 +7,10 @@ and no two checks share a Diatom's pid file.
 
 First the helper itself, with small scripts in a temporary folder of this
 check's own: a pass, and a stop by SIGTERM, a closed terminal or Ctrl-C, take
-the folder; a failure (a status, a message, an exception) keeps it and says
-its path; a killed run's goes later, as do a prefix's fourth and one past its
-days; a folder that did not come from the helper, and one whose script still
-runs, are left alone.
+the folder; a failure (a status, a message, an exception, main()'s own
+status in sys.exit(main())) keeps it and says its path; a killed run's goes
+later, as do a prefix's fourth and one past its days; a folder that did not
+come from the helper, and one whose script still runs, are left alone.
 
 Then every Python file of the repository, read and not run: a folder from
 tempfile.mkdtemp has to be one that its own function takes away in a finally
@@ -61,6 +61,16 @@ def script(top, body, sig=None):
     return p.wait(timeout=30), out, d
 
 
+def by_main(top, status):
+    """The checks' own ending, sys.exit(main()), the folder made inside main()"""
+    code = (f'import sys\nsys.path.insert(0, {str(ROOT / "tools")!r})\nimport scratch\n'
+            f'def main():\n    print(scratch.folder("main-"), flush=True)\n    return {status}\nsys.exit(main())\n')
+    p = subprocess.run([sys.executable, '-c', code], env=dict(os.environ, TMPDIR=str(top)), text=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+    d = Path(p.stdout.split('\n')[0])
+    return p.returncode, p.stdout, d
+
+
 def helper(top):
     for body, what in (('', 'its last line'), ('sys.exit(0)', 'sys.exit(0)'), ('sys.exit()', 'sys.exit()')):
         rc, out, d = script(top, body)
@@ -74,6 +84,11 @@ def helper(top):
         rc, out, d = script(top, body)
         check(rc == 1 and (d / 'log').exists() and f'scratch folder kept: {d}' in out,
               f'failed by {what}: the folder stays, its path said')
+    rc, out, d = by_main(top, 1)
+    check(rc == 1 and d.is_dir() and f'scratch folder kept: {d}' in out,
+          'failed by sys.exit(main()): the folder stays, its path said')
+    rc, out, d = by_main(top, 0)
+    check(rc == 0 and not d.exists(), 'a pass by sys.exit(main()): the folder goes')
     kept = sorted(p.name for p in top.glob('one-*'))
     rc, out, d = script(top, 'os.kill(os.getpid(), 9)')
     check(rc == -9 and d.exists(), 'killed: nothing can take the folder then')
