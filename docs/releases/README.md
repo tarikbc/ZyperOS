@@ -251,12 +251,15 @@ pad cards on it, which read as rc.7 filed under rc.1.)
   release, then the notes file's `## What changed` (a list), `## What to
   test` and `## How to write it`, which says ZyperOS Installer and Image file
   (for an R36S, also to pick its board on the installer's page), and last the
-  commit, its branch and the image's checksum.
+  commit, its branch and the image's checksum. A card made by replacing the
+  change's files in a release's image, not built from the commit, says that
+  release and the change's last commit instead of "Built from": the commit's
+  branch can hold other work that is not on the card.
 
 `tools/test-card.sh` does all of it in one step:
 
 ```
-tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version V] IMAGE DEVICE NOTES
+tools/test-card.sh [--dry-run] [--worktree DIR] [--commit REV] [--version V] [--on-release TAG] IMAGE DEVICE NOTES
 ```
 
 for example, in the worktree the card was built in:
@@ -274,7 +277,8 @@ with `gh release create --prerelease --latest=false`, reads the files' sizes
 back from GitHub and prints the release's address. `--dry-run` does the
 checks and prints what it would do, changing nothing; `--version` names the
 version of an image whose name doesn't say it, and the image goes up under
-its release name. `make check-test-card` runs it against a git remote in a
+its release name; `--on-release v1.1.2` says the image is that published
+release's with only the change's files replaced. `make check-test-card` runs it against a git remote in a
 temporary folder and a stand-in `gh`.
 
 No installer and no System Update offers a card. System Update and

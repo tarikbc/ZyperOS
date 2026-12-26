@@ -14,7 +14,16 @@ request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to
 Ready to test (an rc) and Released (a final), and everyone who follows it
-hears so, by email or as a Discord message from Zyper.
+hears so, by email or as a Discord message from Zyper: one for a release, however
+many of its items a person follows ("A release, in parts", below).
+
+A maintainer can make a link too: on the item's page (Manage), in the review queue, or
+with the MCP's `link_pr`. It moves the item in public, as a merge does: its history, its
+step, its followers' messages and the author's bones. GitHub is asked for the pull
+request (`askPull` in `src/github.js`), so its state, merge and author are never typed. The
+same link again does only what is missing, so it finishes one that was cut short. A link
+made so can be taken out, there or with `unlink_pr`, until it moved the item; one that the
+pull request's text makes is changed in that text.
 
 One Cloudflare Worker (`src/index.js`) draws every page on the server, with
 one D1 database (`migrations/`), pictures in R2, and email through
@@ -328,6 +337,8 @@ execute`. The account's own number is on Cloudflare's dashboard.
 - The MCP's `control_room`, `coordinator_rows`, `inbox` and `activity`, which tools ask
   for again and again: they answer one sentence. `events/poll` and `events/stream` keep
   their place and tell of everything later.
+- The parts of a release that is out ("A release, in parts", below). They go on by
+  themselves the next day, and the Control Room says so.
 - The timer's jobs, except the marks of removals, the handhelds' kept logs and the count
   itself. Translations that failed, ZyperBot's reviews, the notice in the staff channel,
   emails about updates, the README's numbers, votes that time brings in and the alarms
@@ -345,6 +356,81 @@ The Control Room says the day's number at its foot, with when the next step come
 last hour's rate and how many writes made the number (few of them on a day of much use
 would mean that isolates lose their counts, and D1 has a limit for writes as well), and `control_room` has it as `reads_today`. The alarm **The day's
 reads run out** is amber from 2,400,000 and red from the first step.
+
+## A release, in parts
+
+The free plan gives each call of the Worker, a request or a tick of the timer, 50
+requests to other services, 1,000 queries of D1 and 10 ms of processor time, and what a
+request still does when its caller hangs up may be cancelled (Cloudflare's docs, Workers
+> Platform > Limits, read on 2026-12-24). GitHub hangs up after 10 seconds. A release
+moves many items and each asks GitHub, so the work is not done in the webhook's request
+(`src/release.js`):
+
+1. **The webhook** writes the release down (`settings`, `release_work:<version>`) and the
+   versions a bug can be found on, in one transaction with the delivery's number, and
+   answers. It asks GitHub nothing.
+2. **The timer** does a part at each tick (`PART`): 8 items at most, and no new one after
+   12 requests to other services, since the tick's other jobs need up to 30. The
+   README's numbers, which can take 33, wait meanwhile, and the 09:00 UTC tick, which has
+   the daily jobs, does no part. So 49 items are 7 ticks, a little under 2 hours. An rc's
+   test run is made first, before any item moves: testers wait for it.
+3. When no item is left, a final's next tick **closes** the season.
+4. Then each person who follows some of the items hears of the release **once**, with
+   all of them in one Discord message or email. On the bell each item has its line at once.
+
+An item that GitHub does not answer for is tried on 3 ticks, after the others. Then it is
+left to a person, and the Release station names it. Redeliver, on GitHub, has those tried
+again, and changes nothing else: the same event twice, a tick cut short anywhere, two
+ticks at once and two releases close together all end in the same state (the rules are at
+the head of `src/release.js`, and `test/release.test.js` cuts a release short after each
+of its queries). The station shows how many items are done, the alarm **A release's items
+stand still** is red after an hour with no step forward, and `control_room` has both
+(`release_out`).
+
+**Stop the parts by hand**, with no deploy (each line is after `npx wrangler d1 execute
+board --remote --command`):
+
+```sql
+"INSERT OR REPLACE INTO settings (key, value) VALUES ('release_stopped', strftime('%s', 'now') * 1000)"
+```
+
+A part that runs goes on to its end, a minute or two; no other begins. The Release
+station is amber and says since when, and the alarm for a release that stands still stays
+off. Emails whose turn came before still go. **Go on** from where it was, at the next tick:
+
+```sql
+"DELETE FROM settings WHERE key = 'release_stopped'"
+```
+
+**Forget a release** that was written down by mistake (published, then deleted on
+GitHub). Stop the parts first, look at how far it is, then take its row away and put the
+newest versions back:
+
+```sql
+"SELECT value FROM settings WHERE key = 'release_work:1.1.9'"
+"DELETE FROM settings WHERE key IN ('release_work:1.1.9', 'release_notes:1.1.9')"
+"UPDATE settings SET value = '1.1.2,1.1.3-rc.1' WHERE key = 'versions'"
+```
+
+This moves no item back: one that is Released already stays so, and a season that ended
+stays ended. The same version published again after that begins anew; with its row still
+there, it changes nothing. Then let the parts go on.
+
+**A post to #general** that was cut short, or that Discord gave no answer for, may be
+there or not, and Discord does not say it later. It is never posted again by itself: after
+10 minutes the Release station is amber and says so, and a maintainer answers on
+`/board/discord` ("It is there", or "Post it"). `shouts.sent_at` keeps the state
+(`src/discord.js`).
+
+A pull request's event does its work in the request, and may be cut short too. Its number
+is kept in `webhook_deliveries` as begun (a time below 0) before the work and as seen after
+all of it, so Redeliver does what is missing, and each line, move, bone and toy once
+(`onPull` in `src/github.js`, `test/cut-short.test.js`). One message can be lost: the
+Discord one to a reporter with no account, when the cut comes between the move and it.
+
+Resend's free plan sends 100 emails a day for the whole account. Sign-in links may take
+40 of them (`LINKS_A_DAY` in `src/auth/email.js`) and updates 40 (`A_DAY` in
+`src/notify.js`), 10 at a tick; the rest go the next day.
 
 ## Days and time zones
 
@@ -449,7 +535,7 @@ requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Over the
 line is what waits for the maintainer who looks ("For you", below), under it are
-nineteen alarms, the machines and a log. The stations, the alarms and the log
+twenty alarms, the machines and a log. The stations, the alarms and the log
 only read; For you answers what the Board itself can answer. An open page follows
 the Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
@@ -884,7 +970,7 @@ tool and the reason, never what the tool was given. A title and a branch have 12
 at most, a folder 200, `refused_what` 120, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
-The nineteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
+The twenty alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -908,7 +994,7 @@ answered }`, never the words): the script keeps them in `decisions.json`, so a
 watcher can tell the session. The keys of the alarms: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
-`asks`, `lost`, `device`, `kept`, `reads`.
+`asks`, `lost`, `device`, `kept`, `reads`, `parts`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 what waits for this maintainer (`for_you`: `{ id, kind, rank, since, who,
@@ -955,8 +1041,8 @@ Then run `/mcp` in Claude Code and choose the server to sign in.
 - **Change things** (always): claim, comment, post, Works / Still broken,
   and (maintainers) plan a version, area, Needs design, Urgent, Done means, and take
   a Control Room alarm, write on it or let it go. A
-  maintainer's public changes (comments, posts, accept, close, merge,
-  questions to reporters) become drafts that wait for that maintainer at
+  maintainer's public changes (comments, posts, accept, close, merge, a pull
+  request's link made or taken out, questions to reporters) become drafts that wait for that maintainer at
   `/board/inbox/sessions`.
 - **Approve your drafts** (only if you tick it on the consent page): the
   tool opens the draft's page on the Board, which shows every word, and you

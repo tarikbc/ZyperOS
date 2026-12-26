@@ -74,7 +74,7 @@ echo "$OPEN" | grep -q 'const bool  phone = way == 2 || (way < 0 && !plat_cable_
 	! echo "$OPEN" | grep -q 'plat_cable_link(' &&
 	ok "File Transfer from MENU and from Computer Connected (xfer_screen, way -1) is USB File Transfer while the cable is the way (xfer_cable_first), its link up or not yet" ||
 	bad "xs_open picks the cable by its link (plat_cable_link), not its way (xfer_cable_first): with a computer on a Brick's cable and usb0's carrier not up, File Transfer opens as Wi-Fi File Transfer, its page Wi-Fi's, with no box art"
-cfn src/main.c 'bool xfer_link_up(void)' | grep -q 'return xfer_cable_first() || (plat_phone_link(' &&
+cfn src/main.c 'bool xfer_link_up(void)' | grep -q 'return g_shot_phone_online || xfer_cable_first() || (plat_phone_link(' &&
 	ok "MENU's row says USB File Transfer by the same way (xfer_link_up)" ||
 	bad "MENU's row (xfer_link_up) names File Transfer by the cable's link, not its way (xfer_cable_first)"
 # The way both ask is plat_cable_way, as it is, on a port that is a device

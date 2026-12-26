@@ -1,7 +1,7 @@
 // Credit from GitHub: a merged Fixes PR, a release that ships it, the season's end.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, request, person } from "./helpers.js";
+import { wipe, request, person, releaseTicks } from "./helpers.js";
 
 const SECRET = "hooksecret";
 let releases, contains, delivery = 0;
@@ -10,7 +10,7 @@ beforeEach(async () => {
   releases = []; contains = {};
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const u = String(url);
-    const m = u.match(/^https:\/\/api\.github\.com\/repos\/tarikbc\/ZyperOS\/compare\/(\w+)\.\.\.(.+)$/);
+    const m = u.match(/^https:\/\/api\.github\.com\/repos\/tarikbc\/ZyperOS\/compare\/(\w+)\.\.\.([^?]+)\?per_page=1&page=2$/);
     if (m) return Response.json({ status: (contains[decodeURIComponent(m[2])] || []).includes(m[1]) ? "ahead" : "diverged" });
     if (u.startsWith("https://api.github.com/repos/tarikbc/ZyperOS/releases")) return Response.json(releases);
     if (u.startsWith("https://discord.com/")) return new Response("{}", { status: 200 });
@@ -31,6 +31,7 @@ async function hook(event, payload) {
     headers: { "X-GitHub-Event": event, "X-GitHub-Delivery": "c" + (++delivery), "X-Hub-Signature-256": await sign(body), "content-type": "application/json" } }),
     { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" }, { waitUntil: p => waits.push(p) });
   await Promise.all(waits);
+  if (event === "release") await releaseTicks({ ...env, ORIGIN: "https://zyperos.com", GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" });
 }
 const merged = (number, body, author = 7) => ({ action: "closed", pull_request: { number, body, draft: false, merged: true, state: "closed", merge_commit_sha: "abc" + number, merged_at: new Date(Date.now() - 60000).toISOString(), user: { id: author, login: "dev" } } });
 const rel = (tag, prerelease) => ({ action: "published", release: { tag_name: tag, prerelease, draft: false, published_at: new Date().toISOString(), body: "" } });
