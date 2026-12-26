@@ -1511,22 +1511,20 @@ pub fn alone(cards: &[Card], card: &Card) -> Result<(), String> {
     Ok(())
 }
 
-/// What a write asked of a card whose ids couldn't be read says
 /// The stock card found (stocktree::on_cards), with its ids as the list has
-/// them: the page knows it by them again once it was out, in any reader. Ids
-/// that couldn't be read leave it known by its reader only, forgotten once
-/// it is out: it is read again
-pub fn stock_keyed(mut stock: crate::stocktree::Stock, cards: &[Card]) -> Result<crate::stocktree::Stock, String> {
+/// them: the page knows it by them again once it was out, in any reader.
+/// Ids that couldn't be read yet: "unread", with no board taken from it,
+/// known by its reader while it is in, and read again
+pub fn stock_keyed(mut stock: crate::stocktree::Stock, cards: &[Card]) -> crate::stocktree::Stock {
     let card = stock.card.as_ref().and_then(|id| cards.iter().find(|c| &c.id == id));
     if card.is_some_and(|c| c.unread) {
-        return Err(STOCK_UNREAD.into());
+        return crate::stocktree::Stock { card: stock.card, ..crate::stocktree::Stock::no("unread") };
     }
     stock.key = card.map(|c| c.key.clone());
-    Ok(stock)
+    stock
 }
 
-const STOCK_UNREAD: &str = "This computer couldn't read that card's table. Take it out, put it in again, and read it again.";
-
+/// What a write asked of a card whose ids couldn't be read says
 pub const UNREAD: &str = "This computer couldn't read that card's table, so nothing tells it from another card. Take it out, put it in again, and choose it again. Nothing was written.";
 
 /// What a write asked of a fixed disk says
@@ -1568,17 +1566,18 @@ mod tests {
     }
 
     /// The stock card read, known by its ids; one whose ids couldn't be read
-    /// is not taken, as the page would know it only by its reader, and
-    /// forget it once it was out
+    /// yet is known by its reader while it is in, with no board taken from
+    /// it, and read again
     #[test]
     fn the_stock_card_is_known_by_its_ids() {
-        let stock = || crate::stocktree::Stock { card: Some("disk5".into()), ..crate::stocktree::Stock::no("read") };
+        let stock = || crate::stocktree::Stock { card: Some("disk5".into()), boards: vec!["r36s-panel4"], ..crate::stocktree::Stock::no("read") };
         let read = Card { id: "disk5".into(), key: "a1b2/c3".into(), ..card() };
-        assert_eq!(stock_keyed(stock(), &[card(), read.clone()]).unwrap().key, Some("a1b2/c3".to_string()));
-        let unread = Card { unread: true, key: String::new(), ..read };
-        assert!(stock_keyed(stock(), &[unread]).is_err(), "a stock card whose ids couldn't be read");
+        assert_eq!(stock_keyed(stock(), &[card(), read.clone()]).key, Some("a1b2/c3".to_string()));
+        let unread = stock_keyed(stock(), &[Card { unread: true, key: String::new(), ..read }]);
+        assert_eq!((unread.found, unread.card.as_deref(), unread.key, unread.boards.len()), ("unread", Some("disk5"), None, 0),
+                   "a stock card whose ids couldn't be read");
         let file = crate::stocktree::Stock::no("read");
-        assert_eq!(stock_keyed(file, &[card()]).unwrap().key, None, "a tree from a file is on no card");
+        assert_eq!(stock_keyed(file, &[card()]).key, None, "a tree from a file is on no card");
     }
 
     #[test]

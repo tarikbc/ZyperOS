@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
-	"cardChanged", "finishedBack", "refresh", "readStock", "answerStock", "problem"];
+	"cardChanged", "finishedBack", "refresh", "readStock", "answerStock", "problem", "stockText"];
 const source = names.map((n) => {
 	const m = page.match(new RegExp(`^(?:async )?function ${n}\\(.*?^}`, "ms"));
 	assert(m, `ui/app.js has no function ${n}`);
@@ -28,6 +28,7 @@ const rest = `
 	const defaultAction = () => null;
 	const stockBoards = () => [];
 	const boardNeeded = () => false;
+	const update = { state: null }, sentence = (t) => t;
 	let listed = [], stockRead = null;
 	const invoke = async (command) => (command === "list_cards" ? listed : stockRead);
 	const render = () => {}, show = (s) => { state.screen = s; };`;
@@ -224,6 +225,25 @@ start(); toBoard(); state.stockReading = true;
 assert(f.problem("board"), "Next waits for the stock card's read");
 state.stockReading = false;
 assert.strictEqual(f.problem("board"), null);
+// and so does Erase, also for a handheld with no Board step, picked while
+// the card was read
+start({ step: "review", action: "fresh" }); state.cardId = mine.id; state.cards = [mine];
+state.eraseFor = f.eraseKey(mine); state.stockReading = true;
+assert(f.problem("review", mine), "Erase waits for the stock card's read on every handheld");
+state.stockReading = false;
+assert.strictEqual(f.problem("review", mine), null);
+// A stock card whose ids couldn't be read yet (Windows, right after it went
+// in): known by its reader while it is in, never chosen, and read again
+start(); await look(mine, k5);
+f.answer({ found: "unread", boards: [], file: "", card: k5.id, key: null });
+await f.readStock("read_stock_card");
+assert(f.isStock(state.cards[1]), "a stock card read before its ids is known by its reader");
+assert.match(f.stockText(state.stock, []), /read it again/);
+await look(card("a1b2/c3", { id: "disk5" }));
+assert(f.isStock(state.cards[0]) && !f.selected(), "its ids read now, still the stock card, and not chosen");
+// Known by its reader only: a blank card in another reader isn't the stock card
+start(); await look(mine, k5); await readStock(k5);
+assert(!f.isStock(card("", { id: "disk6" })), "a blank card in another reader");
 
 assert.notStrictEqual(f.eraseKey(card("mine")), f.eraseKey(card("other")), "the box ticked is for one card");
 console.log("check-card: the page writes only the card chosen");

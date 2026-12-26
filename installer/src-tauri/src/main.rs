@@ -394,7 +394,7 @@ async fn read_stock_card() -> Result<stocktree::Stock, String> {
         cards::stock_keyed(stocktree::on_cards(&volumes), &cards)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 /// The system's own file chooser, for a stock card's device tree the player

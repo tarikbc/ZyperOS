@@ -384,7 +384,8 @@ pub fn boards_of(tree: &[u8]) -> Vec<&'static str> {
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Stock {
     /// "read", or why there is no tree to read: "no-card", "several" stock
-    /// cards, "unclear" which of the card's trees is in use, "unreadable"
+    /// cards, "unclear" which of the card's trees is in use, "unreadable",
+    /// "unread" (cards::stock_keyed)
     pub found: &'static str,
     /// The boards the tree is the tree of (boards_of)
     pub boards: Vec<&'static str>,

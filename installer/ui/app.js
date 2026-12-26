@@ -715,6 +715,8 @@ function problem(step, card) {
 		// Nothing starts while the installer is replacing itself, just
 		// before it restarts
 		if (update.state === "installing") return { text: "The installer is updating itself. It opens again in a moment." };
+		// Also for a handheld with no Board step, picked while the card was read
+		if (state.stockReading) return { text: "Reading the stock card." };
 		if (state.action === "fresh" && state.eraseFor !== eraseKey(card)) return { text: "Tick the box to erase this card." };
 		return null;
 	}
@@ -1123,6 +1125,7 @@ function stockText(s, rows) {
 	case "several": return "There is more than one stock card in this computer. Leave only the one your R36S came with, and read it again.";
 	case "unclear": return "The card has several .dtb files, and doesn't say which one your R36S starts.";
 	case "unreadable": return "Couldn't read " + s.file + ".";
+	case "unread": return "This computer couldn't read that card's table yet. Take it out, put it in again, and read it again.";
 	}
 	if (!rows.length) return "Your stock card fits no board on this list.";
 	if (rows.length === 1) return "Your stock card fits this board, so it is picked.";
