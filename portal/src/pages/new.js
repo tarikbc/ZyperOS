@@ -83,7 +83,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <p class="small">${tr("Write in any language: the Board shows it in English for everyone, with your words below.")}</p></div></div>
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
-<input type="hidden" name="kind" value="${kind}">
+<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="told" value="1">
 ${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
 ${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} once you have sent this.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${tr("Check it, then say what happened.")}</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${tr(c.title)}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
@@ -104,7 +104,7 @@ ${kind === "bug" ? html`<div class="field cell-board"><label for="board"><span>$
 <select id="installed" name="installed"><option value=""${draft.installed ? "" : " selected"}>${tr("Not sure")}</option>${INSTALLS.map(o => html`<option${val(o, tr(INSTALL_WORDS[o] || o))}${o === draft.installed ? " selected" : ""}>${tr(INSTALL_WORDS[o] || o)}</option>`)}</select></div>` : ""}
 </div><!-- /pair -->
 ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
-<div class="formfoot"><p class="small">${p ? tr("Posting as {name}", { name: html`<b>${p.name}</b>` }) : tr("You sign in when you send. No password.")}</p><button class="btn pri" type="submit">${tr("Send")}</button></div>
+<div class="formfoot"><p class="small">${p ? tr("Posting as {name}", { name: html`<b>${p.name}</b>` }) : tr("You sign in when you send. No password.")}<br>${tr("As soon as you send it, anyone with the link can read its title and text.")}</p><button class="btn pri" type="submit">${tr("Send")}</button></div>
 </form>
 <aside class="box helps">${zyper("", "small")}<h3>${tr("What helps")}</h3><ul class="checks">${(kind === "bug"
   ? [tk("One problem per post"), tk("The steps, one by one"), tk("What you expected instead"), tk("Your handheld and version"), tk("Your logs and pictures, after you send: the page says how")]

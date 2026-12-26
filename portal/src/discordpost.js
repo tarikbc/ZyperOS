@@ -7,7 +7,7 @@
 // a new Discord account, more for others.
 import { en } from "./i18n.js";
 import { createRequest, firstStatus, addEvent, countSince, now } from "./db.js";
-import { cutTitle, BODY_MAX, handhelds, addVote, dayLimit, YOUNG_DAY, DAY_POSTS } from "./requests.js";
+import { cutTitle, BODY_MAX, handhelds, addVote, dayLimit, tellLink, YOUNG_DAY, DAY_POSTS } from "./requests.js";
 import { waitWords } from "./limits.js";
 import { withContext } from "./ctx.js";
 import { currentPerson } from "./auth/session.js";
@@ -52,6 +52,8 @@ export async function discordPost(env, x) {
   const name = String(user.name || "someone").slice(0, 60);
   const id = await createRequest(db, { kind, title, body, handheld, person_id: who ? who.id : null, status: firstStatus(me),
     origin_provider: "discord", origin_id: String(user.id), origin_name: name });
+  // Zyper's form said that this post's link is open (linkOpen)
+  if (x.told === true) await tellLink(env, id);
   if (who) await addVote(db, id, who.id);
   await addEvent(db, id, en("Posted from Discord by {name}", { name: who ? who.name : name }), who ? who.id : null);
   await (await import("./meaning.js")).indexRequest(env, id);

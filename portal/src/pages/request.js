@@ -5,7 +5,7 @@ import { langName } from "../translate.js";
 import { requestById } from "../db.js";
 import { stream, viaLabel, wordDiff } from "../history.js";
 import { currentPerson } from "../auth/session.js";
-import { canSee, readyBlock } from "../requests.js";
+import { canSee, linkOpen, readyBlock } from "../requests.js";
 import { commentCard, commentForm, topComment } from "../comments.js";
 import { doneBlock, manageItems } from "../maint.js";
 import { workParts } from "../claims.js";
@@ -20,7 +20,7 @@ import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS, STEPS, versionOf } from "./parts.js";
 import { PUBLIC, cardUrl } from "../card.js";
 import { hhName } from "./parts.js";
-import { tr, trStored } from "../i18n.js";
+import { tr, tk, trStored } from "../i18n.js";
 
 
 // Where a request is, in words: the step, what it means, what comes next,
@@ -47,10 +47,30 @@ async function mergedHere(env, r) {
   return !ids.length ? [] : (await env.DB.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
     WHERE r.id IN (${ids.join(",")}) AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).all()).results;
 }
+// A New item's link, opened by someone who is not signed in: its reporter can
+// share it at once. No maintainer has read it, so only its title and its text
+// show, as plain text, and the link's preview has no word of the reporter: it
+// would put them in a chat under the Board's name. Never kept (no-store: the
+// page cache in src/index.js and keepLast in src/soft.js heed it) and never in
+// a search engine. canSee stays the rule for all else, its files and logs too.
+const WAITS = { bug: tk("Bug #{id}, waiting for acceptance"), idea: tk("Idea #{id}, waiting for acceptance") };
+function waitingPage(r) {
+  return page({ title: tr(WAITS[r.kind] || WAITS.idea, { id: r.id }), person: null, crumb: `#${r.id}`,
+    description: tr("Someone posted it on the ZyperOS Board. A maintainer has not accepted it yet."),
+    headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" }, body: html`<article class="rq1">
+<p class="waitnote"><b>${says(r)}</b> ${tr("Until then, only its title and text show here.")}</p>
+<p class="meta">${tr(KIND[r.kind])} · ${hhName(r.handheld)} · ${timeTag(r.created_at)}</p>
+<h1 class="title">${r.title}</h1>
+<div class="head"><div class="acts">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn" type="submit">${tr("Follow")}</button></form></div></div>
+${r.body ? html`<p class="body">${r.body}</p>` : ""}
+</article>` });
+}
 export async function requestPage(req, env, id, extra = {}, url = null) {
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, id, p ? p.id : 0);
   if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}?merged=${r.id}`);
+  const open = !!r && r.status === "new" && await linkOpen(env, r);
+  if (open && !p) return waitingPage(r);
   if (!canSee(r, p)) return notFound();
   const show = url && url.searchParams.get("show") === "comments" ? "comments" : "all";
   // The page's parts read the database at once, not one after another
@@ -66,7 +86,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   if (joined) sent = html`<p class="sentnote" role="status"><b>${tr("Added.")}</b> ${tr("You vote for it and follow it. Your logs reach its developers now; your words show here once a maintainer looks at them.")}</p>`;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
-    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${r.status !== "new" ? tr("Accepted. Your request is on the board now.") : way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}</p></div>`;
+    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${r.status !== "new" ? tr("Accepted. Your request is on the board now.") : way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}${open ? html` ${tr("You can share this link now.")}` : ""}</p></div>`;
   }
   // A public item's link picture is its own card (src/card.js)
   const card = PUBLIC.includes(r.status) ? { image: cardUrl(env, r), imageAlt: r.kind === "bug" ? tr("Bug #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) : tr("Idea #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) } : {};
@@ -83,7 +103,7 @@ ${originLine(r)}
 <div class="head">${statusPill(r)}<div class="acts">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? tr("Following") : tr("Follow")}</button></form>${work.interest}${String(menu).trim() ? html`<details class="manage"><summary class="btn">${tr("Manage")}</summary><div class="pop">${menu}</div></details>` : ""}</div></div>
 ${STEPS.includes(r.status) ? html`<p class="stepsay">${says(r)}</p>` : ""}
 ${planChip(r)}${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">${tr("Needs design")}</span></p>` : ""}
-${r.status === "new" ? html`<p class="small">${tr("Only you and signed-in people see it until a maintainer accepts it.")}</p>` : ""}
+${r.status === "new" ? html`<p class="small">${open ? tr("Anyone with the link can read its title and text. Its pictures and comments show only to signed-in people until a maintainer accepts it.") : tr("Only you and signed-in people see it until a maintainer accepts it.")}</p>` : ""}
 ${work.note || ""}${work.card ? html`<section class="work work-full">${work.card}</section><details class="work work-fold"><summary>${work.summary}</summary>${work.card}</details>` : ""}
 ${ready}
 ${extra.top || ""}

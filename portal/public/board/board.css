@@ -1262,6 +1262,9 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .marks i { width: 16px; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
 .marks i.on { background: var(--accent); }
 .stepsay { margin: 0 0 14px; color: var(--text-dim); font-size: 14.5px; }
+/* A New item's link for a visitor: the mark above it that nobody accepted it yet */
+.waitnote { margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent-ink); }
+.waitnote b { color: var(--accent-ink); }
 /* Manage: the team's controls in one menu */
 .manage { position: relative; }
 .manage > summary { list-style: none; cursor: pointer; }

@@ -47,8 +47,8 @@ export function keepLast(req, env, ctx, url, lang, res, at) {
   const quiet = p => ctx.waitUntil(p.catch(e => console.error("a page's copy", e.message)));
   try {
     if (!visitor(req)) return;
-    // Gone for visitors (hidden, taken down): its copy goes too
-    if (res.status === 404) return quiet(caches.default.delete(lastKey(url, lang)));
+    // Gone for visitors (hidden, taken down), or New again: its copy goes too
+    if (res.status === 404 || res.headers.get("cache-control") === "no-store") return quiet(caches.default.delete(lastKey(url, lang)));
     if (res.status !== 200) return;
     quiet(caches.default.put(lastKey(url, lang), new Response(res.clone().body, { headers: { "content-type": HTML, "cache-control": `max-age=${DAY / 1000}`, "x-board-at": String(at) } })));
     if (isHome(url)) quiet(keepHome(env, lang, res.clone(), at));

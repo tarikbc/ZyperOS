@@ -64,6 +64,17 @@ export function canSee(r, viewer) {
   return true;
 }
 
+// A New item's link shows its title and its text to anyone (waitingPage in
+// src/pages/request.js), and the post form says so before it is sent, as Zyper's
+// does on Discord. Each post from a form that said it has a mark (tellLink).
+// With no mark an item stays for signed-in people: one from before, from a form
+// that was open since before, from a test report, or posted in someone's name.
+// So does a blocked person's.
+const LINK_TOLD = "waiting_link:";
+export const tellLink = (env, id) => env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')").bind(LINK_TOLD + id).run();
+export const linkOpen = async (env, r) => !!(await env.DB.prepare(`SELECT 1 FROM settings WHERE key = ?
+  AND NOT EXISTS (SELECT 1 FROM people WHERE id = ? AND blocked = 1)`).bind(LINK_TOLD + r.id, r.person_id ?? null).first());
+
 const STOP = new Set(["with", "that", "this", "when", "after", "from", "have", "does", "what", "they", "there", "would", "could", "should", "please", "also", "just", "like", "some", "into", "your", "about"]);
 export const words = t => [...new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/)
   .filter(w => w.length >= 4 && !STOP.has(w)))];
@@ -157,9 +168,10 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: await dayFullWords(env.DB, p, lim), status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await (await import("./meaning.js")).findSimilar(env, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
+    if (sim.length) return { similar: sim, draft: { ...(f.get("told") ? { told: "1" } : {}), kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: firstStatus(p) });
+  if (f.get("told")) await tellLink(env, id);
   // The logs the handheld sent, when the report came from its code
   if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p);
   await addVote(env.DB, id, p.id);

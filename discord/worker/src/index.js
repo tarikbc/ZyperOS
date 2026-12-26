@@ -97,32 +97,38 @@ async function command(it, env) {
   return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
 }
 
+// What the form says before it is sent, as the Board's own does (src/pages/new.js).
+// A form that says it has TOLD in its id: the Board opens a waiting post's link
+// to everyone only then (linkOpen in portal/src/requests.js)
+const TOLD = ":link", SAYS = "As soon as you send it, anyone with the link can read its title and text.";
+
 // The form: a title, what happened or what you'd like, and the handheld
 function form(kind) {
   const bug = kind === "bug";
   const field = (id, label, style, max, required, placeholder) =>
     ({ type: 1, components: [{ type: 4, custom_id: id, label, style, max_length: max, required, placeholder }] });
   return json({ type: MODAL, data: {
-    custom_id: `post:${kind}`, title: bug ? "Report a bug" : "Suggest an idea",
+    custom_id: `post:${kind}${TOLD}`, title: bug ? "Report a bug" : "Suggest an idea",
     components: [
       field("title", "Title (any language)", 1, 120, true, bug ? "Wi-Fi drops after sleep" : "A favorites shelf for each system"),
       field("body", bug ? "What happened, and how to make it happen" : "What you'd like, and why", 2, 2000, true,
             bug ? "The steps, what you expected, the version (MENU > About)" : "How it would work for you"),
       field("handheld", "Handheld (optional)", 1, 60, false, "GKD Pixel 2, R36S, TrimUI Brick..."),
+      { type: 10, content: SAYS },
     ],
   } });
 }
 
 // The form, sent: it waits for review on the Board, and the answer is only theirs
 async function posted(it, env) {
-  const kind = String(it.data.custom_id || "").replace(/^post:/, "");
+  const id = String(it.data.custom_id || ""), told = id.endsWith(TOLD), kind = id.replace(/^post:/, "").replace(TOLD, "");
   const said = Object.fromEntries((it.data.components || []).flatMap((row) => row.components || []).map((c) => [c.custom_id, c.value || ""]));
   const user = (it.member && it.member.user) || it.user || {};
   const reply = (content) => json({ type: MESSAGE, data: { content, flags: EPHEMERAL, allowed_mentions: { parse: [] } } });
   if (!env.BOARD || (kind !== "bug" && kind !== "idea")) return reply("I couldn't send that one. Post it on the Board instead: " + BOARD_NEW + (kind === "bug" ? "bug" : "idea"));
   let r;
   try {
-    r = await env.BOARD.post({ kind, title: said.title, body: said.body, handheld: said.handheld,
+    r = await env.BOARD.post({ kind, title: said.title, body: said.body, handheld: said.handheld, told,
                                user: { id: user.id, name: user.global_name || user.username } });
   } catch {
     return reply("The Board didn't answer just now. Try again in a minute, or post it on " + BOARD_NEW + kind);
