@@ -1868,6 +1868,13 @@ units to spare at each side.)* One line under the row, in **meta**
 **text-dim**, names the two with no key: L1/R1 cursor, MENU cancel. A has no
 caption: it is OK everywhere.
 
+**A search closes on B.** On the keyboard of a search (Search Games, MP4's
+Search, a game's cheats) a press of B with nothing left to delete closes it
+and plays **back**, as B goes back everywhere else. The search is left empty,
+not back at the words that were deleted. A hold that clears the field stops
+there: closing is a press of its own. A name's or a password's keyboard keeps
+MENU as its one way out. *(2026-12-25)*
+
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
 and the field as wide as the keys, so their edges line up. A heading that

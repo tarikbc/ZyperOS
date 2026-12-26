@@ -88,6 +88,11 @@ void kb_move(int *row, int *col, kb_dir d);
  * delete never starts it. */
 bool kb_hold_armed(bool armed, bool on, bool pressed, bool down);
 
+/* Whether B closes the keyboard: on a search's (kb_search_next) with nothing
+ * left in the field, a press of its own. A hold that cleared the field ends
+ * there: `pressed` is B's press this frame, never a repeat of it. */
+bool kb_back_closes(bool search, int len, bool pressed);
+
 /* Layers: 0 the letters, 1 the capitals, 2 the symbols. The layer X's key
  * (KB_ACT_SHIFT) or Y's (KB_ACT_SYMBOLS) goes to from `layer`; the other
  * actions keep it. */

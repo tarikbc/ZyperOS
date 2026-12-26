@@ -1112,6 +1112,13 @@ void kb_capital_next(void)
 	g_capital_next = true;
 }
 
+static bool g_search_next;
+
+void kb_search_next(void)
+{
+	g_search_next = true;
+}
+
 
 /* A field's text into the prompt, the cursor at its end and the keys back on
  * the letters' lower layer: what the keyboard opens on */
@@ -1142,6 +1149,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
                            int n, kb_panel panel, kb_idle idle, void *ctx)
 {
 	bool first;         /* the name's one-letter Shift, still waiting */
+	const bool search = g_search_next;
 	kb_state k;
 	kb_result result = KB_CANCEL;
 	bool done = false;
@@ -1157,6 +1165,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 	/* A name's first letter a capital (kb_capital_next) */
 	first = g_capital_next && k.len == 0;
 	g_capital_next = false;
+	g_search_next = false;
 	note_take(&k);
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
@@ -1265,8 +1274,12 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			}
 		}
 		/* Repeating, so holding it clears a field instead of asking for
-		 * thirty presses. */
-		if (in_repeat(in, IN_BACK)) {
+		 * thirty presses. On a search, a press with nothing left to delete
+		 * closes it as START would. */
+		if (kb_back_closes(search, k.len, in->pressed[IN_BACK])) {
+			uisound_play(DS_SOUND_BACK);
+			done = true;
+		} else if (in_repeat(in, IN_BACK)) {
 			kb_delete_sound(in, IN_BACK, &k);
 			act(&k, KB_ACT_DELETE, cap, now);
 		}

@@ -161,6 +161,32 @@ def details(w, base, ck):
     ck(w.step('b', 'Search Games'), 'B, the keyboard again')
 
 
+def closes(w, base, ck):
+    """B with nothing left to delete closes a search's keyboard, the words
+    deleted there not back in it; a name's keyboard stays"""
+    w.step('menu', None, 'Search Games')
+    search(w, ck)
+    ck(w.step('b', 'Search Games', 'z'), 'B on the page: the keyboard, z in it')
+    ck(w.step('b', 'Search Games', ''), 'B deletes the z')
+    shut = w.step('b', None, 'Search Games')
+    ck(shut, f'B with nothing left closes the search ({brief(w)})')
+    if not shut:
+        return          # each step after it would wait out its ceiling, and the check its limit, with nothing said
+    ck(w.step('a', 'Search Games', ''), f'A opens it again, empty ({brief(w)})')
+    ck(w.step('b', None, 'Search Games'), f'and B closes it at once ({brief(w)})')
+    search(w, ck)
+    ck(w.at('search', 'Zap'), f'on Zap ({brief(w)})')
+    w.step('x', 'Zap')
+    ck(w.to('up', 'Rename', 'Zap'), 'Up to Rename')
+    ck(w.step('a', None, 'Zap', lambda: key(w) == 10), 'A opens the keyboard on its name')
+    for left in ('Za', 'Z', ''):
+        w.step('b', None, left)
+    # One more, then a letter: typed only if the keyboard is still there
+    w.press('b')
+    ck(w.step('a', None, 'q'), f'B on an empty name leaves its keyboard up ({brief(w)})')
+    ck(w.step('menu', 'Zap', 'Rename'), f'MENU gives the name up ({brief(w)})')
+
+
 def starts(key):
     def steps(w, base, ck):
         w.step('menu', None, 'Search Games')
@@ -298,7 +324,7 @@ def under_shelf(w, base, ck):
 
 
 A, Y = starts('a'), starts('y')
-runs = [('details', {}, details), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
+runs = [('details', {}, details), ('B on an empty search', {}, closes), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
         ('A hidden system', {'home.all': 'on', 'home.hidden': 'SFC'}, hidden, ['SNES/Zebra Racerb.sfc']),
         ('A rescan under it', {}, under, SONG), ('A rescan under no games', {}, under_none, SONG),
         ('A rescan under details', {}, under_details, SONG),

@@ -421,7 +421,7 @@ static void search(app *a)
 	kb_result r;
 
 	snprintf(q, sizeof q, "%s", g_query);
-	r = keyboard_prompt(a, T(S_CHEATS_SEARCH), q, (int)sizeof q);
+	r = keyboard_search(a, T(S_CHEATS_SEARCH), q, (int)sizeof q);
 	if (r == KB_POWER) {
 		plat_note_power_pressed();
 		plat_resident_line("STOP");
