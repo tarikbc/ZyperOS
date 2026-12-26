@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* tools/stick-center-check.sh: the joypad driver's open and poll over the
  * readings of one stick (X and Y), 10 ms a poll, a scale of 2 as the R36S's
- * device tree has it. */
+ * device tree has it. A reading is the ADC's count here, and gets to the
+ * driver through its own read, in the unit that asks iio for. */
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -15,17 +16,34 @@
 #define dev_err(d, ...) ((void)(d))
 #define dev_info(d, ...) ((void)(d), g_said++)
 
-struct joypad { struct bt_adc *adcs; void *amux, *dev; int amux_count, poll_interval; };
+struct analog_mux { int *iio_ch; };
+struct joypad { struct bt_adc *adcs; struct analog_mux *amux; void *dev; int amux_count, poll_interval; };
 
 static int g_said, g_raw[2], fails, cases;
 static struct bt_adc g_a[2];
-static struct joypad g_j = { g_a, NULL, NULL, 2, POLL_MS };
+static struct analog_mux g_mux;
+static struct joypad g_j = { g_a, &g_mux, NULL, 2, POLL_MS };
 
-static int joypad_adc_read(void *amux, struct bt_adc *adc)
+static int joypad_amux_select(struct analog_mux *amux, int channel)
 {
-	(void)amux;
-	return g_raw[adc - g_a] * adc->scale;
+	amux->iio_ch = &g_raw[channel];
+	return 0;
 }
+
+/* iio's two reads of the RK3326's SARADC: 10 bits over 1800 mV. The driver
+ * calls one of them */
+__attribute__((unused)) static int iio_read_channel_raw(int *ch, int *value)
+{
+	*value = *ch;
+	return 0;
+}
+
+__attribute__((unused)) static int iio_read_channel_processed(int *ch, int *value)
+{
+	*value = *ch * 1800 / 1024;
+	return 0;
+}
+#include "read.h"
 #include "driver.h"
 
 /* The ADC's noise: two counts each way, the same in every run */
@@ -46,6 +64,7 @@ static void put(int x, int y)
 static void start(int x, int y)
 {
 	g_a[0] = g_a[1] = (struct bt_adc){ .scale = SCALE };
+	g_a[1].amux_ch = 1;
 	g_said = 0;
 	put(x, y);
 	open_loop(&g_j);
@@ -87,6 +106,11 @@ int main(void)
 	is("and pushed for long it reads pushed", g_a[0].value > 700);
 	stay(525, 505, 1000);
 	is("and it is at rest again after it, with the same center", at_rest() && !g_said);
+	for (i = 100; i < 950; i += 10) stay(i, 505, JOYPAD_REST_MS + 2 * POLL_MS);
+	for (i = 100; i < 950; i += 10) stay(i, i, JOYPAD_REST_MS + 2 * POLL_MS);
+	is("and held still at any place on its way, the same center", !g_said);
+	stay(525, 505, 1000);
+	is("and at rest again", at_rest() && !g_said);
 
 	for (i = 0; i < sizeof held / sizeof held[0]; i++) {
 		char what[96];

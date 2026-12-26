@@ -28,6 +28,8 @@ done
 	sed -n '/^#define JOYPAD_ADC_MID/p; /^#define JOYPAD_REST_/p' "$T/$F"
 	sed -n '/^static bool joypad_off_center(/,/^}/p; /^static bool joypad_find_center(/,/^}/p' "$T/$F"
 } > "$T/center.h"
+# How the driver reads an axis: the ADC's count or millivolts (iio's raw or processed), its own unit
+sed -n '/^static int joypad_adc_read(/,/^}/p' "$T/$F" > "$T/read.h"
 # joypad_open's own loop and the lines of joypad_adc_check that take the center off, as they are
 {
 	echo 'static void open_loop(struct joypad *joypad) { int nbtn;'
