@@ -13735,7 +13735,8 @@ core keeps of its own in `Saves/` as they are (PSP's SAVEDATA is in
 "ZyperOS Cores.txt": a state loads only in its core.
 
 **Delete Game** (my pick: Only the Game). With Sync on its question says
-the saves and states stay, for the other devices, and they do.
+the saves and states stay, for the other devices, and they do; so do its
+cheats and which of them are on.
 
 **Motion and sound.** The pages are the Link Cable's panel and MENU's
 pages, opening and closing as every panel (8.2); the dots step every 300
