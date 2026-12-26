@@ -30,6 +30,8 @@
  "[yes] On the Panel1 2TF board, which has one": "[yes] 슬롯이 있는 Panel1 2TF 보드에서 돼요",
  "Speaker": "스피커",
  "[yes] On the power chip's output with its amplifier line, where its stock system plays it; headphones when they are in": "[yes] 기본 제공 시스템처럼 전원 칩의 출력과 앰프 라인으로 소리를 내고, 이어폰이 꽂혀 있으면 이어폰으로 나와요",
+ "USB-C headphones": "USB-C 이어폰",
+ "[yes] On a tester's K36 they play, and the sound changes over to them by itself": "[yes] 테스터의 K36에서 소리가 나오고, 소리가 알아서 이어폰으로 넘어가요",
  "Panel 4": "패널 4",
  "[yes] From its stock tree": "[yes] 기본 제공 트리를 써요",
  "Battery": "배터리",

@@ -30,6 +30,8 @@
  "[yes] On the Panel1 2TF board, which has one": "[yes] スロットのある Panel1 2TF ボードで使えます",
  "Speaker": "スピーカー",
  "[yes] On the power chip's output with its amplifier line, where its stock system plays it; headphones when they are in": "[yes] 純正システムと同じく、アンプの線を使う電源チップの出力から鳴ります。ヘッドホンを挿したときはヘッドホンから鳴ります",
+ "USB-C headphones": "USB-C ヘッドホン",
+ "[yes] On a tester's K36 they play, and the sound changes over to them by itself": "[yes] テスターの K36 で音が鳴り、音の出力は自動でヘッドホンに切り替わります",
  "Panel 4": "Panel 4",
  "[yes] From its stock tree": "[yes] 純正のツリーから取り込みました",
  "Battery": "バッテリー",
