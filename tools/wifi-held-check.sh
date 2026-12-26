@@ -12,7 +12,7 @@ fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 
-for f in boot_env wifi_adapter_on; do
+for f in boot_env wifi_adapter_on bt_adapter_on; do
 	sed -n "/^$f() {/,/^}/p" sd/zyperos/launch.sh >> "$T/funcs.sh"
 done
 grep -q '^wifi_adapter_on() {' "$T/funcs.sh" || { echo "wifi-held-check: no wifi_adapter_on in launch.sh"; exit 1; }
@@ -47,6 +47,19 @@ wifi_adapter_on
 [ "$(turned)" = 1 ] && ok "the adapter pulled and put back that start: on" || bad "put back: turned on $(turned) times"
 start 0 "reason=W\nstage=H\nwifi=usb\n"
 [ -z "$(turned)" ] && [ ! -e "$WIFI_HELD" ] && ok "left off, after such a reset: off, nothing held" || bad "left off, after such a reset: held or on"
+
+# Its Bluetooth, by bt=usb: held once a start too, whatever Wi-Fi's says
+BT_HELD=$T/bt-held
+BT_INIT=$T/bt-init
+printf '#!/bin/sh\necho "$1" >> "%s"\n' "$T/bt" > "$BT_INIT"
+chmod +x "$BT_INIT"
+bt() { rm -f "$T/bt"; bt_adapter_on; wait; cat "$T/bt" 2> /dev/null; }
+printf 'reason=W\nstage=H\nwifi=usb\n' > "$LASTBOOT"
+[ "$(bt)" = boot ] && ok "Bluetooth: on after a reset of Wi-Fi's" || bad "Bluetooth: not on after a reset of Wi-Fi's"
+printf 'reason=W\nstage=H\nbt=usb\n' > "$LASTBOOT"
+[ -z "$(bt)" ] && grep -q '^bt: left off this start' "$LOG" && ok "Bluetooth: left off after a reset of its own" ||
+	bad "Bluetooth: on after a reset of its own"
+[ "$(bt)" = boot ] && ok "Bluetooth: once only" || bad "Bluetooth: held twice in one start"
 
 for d in sd/*/device.sh; do
 	grep -q '^wifi_follow() {' "$d" || continue

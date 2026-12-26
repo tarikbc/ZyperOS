@@ -345,6 +345,19 @@ wifi_adapter_on() {
 	wifi_on
 }
 
+# A USB adapter's Bluetooth, left on: the same rule as its Wi-Fi's above, by
+# the summary's bt=usb. Off this start alone; the menu's switch turns it on.
+BT_HELD=${BT_HELD:-/run/zyperos-bt-held}
+BT_INIT=${BT_INIT:-/etc/init.d/bluetooth}
+bt_adapter_on() {
+	if [ ! -e "$BT_HELD" ] && grep -qx 'bt=usb' "${LASTBOOT:-/run/zyperos-lastboot.txt}" 2> /dev/null; then
+		: > "$BT_HELD"
+		echo "bt: left off this start: the last one was reset as the adapter came up" >> "$LOG"
+		return 0
+	fi
+	"$BT_INIT" boot >> "$LOG" 2>&1 &
+}
+
 # Running already? By the pid file and /proc, rather than pidof's walk of
 # every process. A pid reused after a crash is caught by the name. One that
 # start_resident has just forked counts too: until its exec has read the file
@@ -905,9 +918,7 @@ start_resident
 
 # The radios (device.sh's): each handheld's own way of bringing them up
 device_radios &
-if [ "$ZYPEROS_USB_BT" = 1 ] && [ "$BLUETOOTH" = 1 ]; then
-	/etc/init.d/bluetooth boot >> "$LOG" 2>&1 &
-fi
+[ "$ZYPEROS_USB_BT" = 1 ] && [ "$BLUETOOTH" = 1 ] && bt_adapter_on
 
 # MENU+START held a second: whatever runs ends and the home comes back
 # (tools/zyhome.c). Once, for as long as this script runs: it is the way out

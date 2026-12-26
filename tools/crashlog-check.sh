@@ -281,6 +281,17 @@ usb_reset "a reset as it comes up a second time" wifi=usb \
 usb_reset "a reset with no adapter" "" '[    9.000000] rk817: battery 87\n'
 usb_reset "the launcher's own watchdog as it comes up" "" \
 	"$UP"'[  121.000000] zyperos: watchdog: the loop has not come round for 60 s: the screen off, an emergency sync, and a restart\n'
+# Its Bluetooth says the same with lines of its own, beside Wi-Fi's
+BT='[    6.100000] bluetooth: a USB adapter comes up\n'
+bt_reset() {
+	usb_reset "$1" "$2" "$4"
+	got=$(sed -n '/^bt=/p' "$T/lastboot")
+	[ "$got" = "$3" ] && ok "$1: ${3:-no bt=}" || bad "$1: '$got', wanted '$3'"
+}
+bt_reset "Bluetooth, as it comes up" "" bt=usb "$BT"
+bt_reset "Bluetooth, up for its time" "" "" "$BT"'[   36.100000] bluetooth: a USB adapter up for 30 s\n'
+bt_reset "Bluetooth, turned off" "" "" "$BT"'[   12.000000] bluetooth: a USB adapter goes down\n'
+bt_reset "both as they come up" wifi=usb bt=usb "$UP$BT"
 fresh
 printf '<0>[    4.9] Kernel panic - not syncing: Fatal exception\n' > "$T/pstore/dmesg-ramoops-0"
 printf "[    4.451000] zyperos: first frame at 4.451 s\n$UP" > "$T/pstore/console-ramoops-0"

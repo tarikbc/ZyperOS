@@ -416,6 +416,7 @@ report=$(mktemp) || exit 0
 #           any, C1 once init ran, K2 once the card was found, else K1; and H
 #           for a console past two minutes with none of them left in it
 #   wifi    usb when a USB adapter's Wi-Fi was coming up as the reset came
+#   bt      usb the same for its Bluetooth (usbrole's usb-bt)
 #   kernel_time  the kernel's clock at its last line; last, that line;
 #   report  the report's name in CRASH_DIR
 # Beside the report on PX2BOOT too (zyperos-lastboot.txt), for a computer.
@@ -463,9 +464,13 @@ if [ -n "$text" ]; then
 	# (/etc/init.d/wpa_supplicant's lines): launch.sh leaves it off this
 	# start, and Zyper's bubble says so
 	wifi=
+	bt=
 	if [ -n "$reset" ] && ! grep -q 'zyperos: watchdog: .*an emergency sync, and a restart' "$text"; then
 		case $(grep 'wifi: a USB adapter ' "$text" | tail -n 1) in
 		*"adapter comes up") wifi=usb ;;
+		esac
+		case $(grep 'bluetooth: a USB adapter ' "$text" | tail -n 1) in
+		*"adapter comes up") bt=usb ;;
 		esac
 	fi
 	last=$(grep -v '^ *$' "$text" | tail -n 1 | cut -c1-120)
@@ -474,6 +479,7 @@ if [ -n "$text" ]; then
 		echo "stage=$stage"
 		[ -n "$kt" ] && echo "kernel_time=$kt"
 		[ -n "$wifi" ] && echo "wifi=$wifi"
+		[ -n "$bt" ] && echo "bt=$bt"
 		echo "time=$now"
 		[ -r /etc/zyperos/system ] && sed -n 's/^version /version=/p; s/^device /device=/p' /etc/zyperos/system
 		echo "last=$last"

@@ -24,6 +24,33 @@ static GSubprocess *player;
 static GMainLoop *loop;
 static char *current;
 static gboolean interactive, ready, powered;
+static guint settle;
+
+#define SETTLE_S 30
+
+/* crashlog reads these two lines after a reset (bt=usb), as init.d/
+ * wpa_supplicant's for Wi-Fi. stderr is the kernel's log. */
+static gboolean settled(gpointer data)
+{
+	(void)data;
+	settle = 0;
+	fprintf(stderr, "bluetooth: a USB adapter up for %d s\n", SETTLE_S);
+	return G_SOURCE_REMOVE;
+}
+
+static void comes_up(void)
+{
+	fprintf(stderr, "bluetooth: a USB adapter comes up\n");
+	settle = g_timeout_add_seconds(SETTLE_S, settled, NULL);
+}
+
+static void goes_down(void)
+{
+	if (!settle) return;
+	g_source_remove(settle);
+	settle = 0;
+	fprintf(stderr, "bluetooth: a USB adapter goes down\n");
+}
 
 static void publish(const char *file, const char *value)
 {
@@ -123,11 +150,13 @@ static void reconcile(void)
 		publish(STATE "controller", NULL);
 		playback(NULL);
 		powered = FALSE;
+		goes_down();
 		g_set_object(&controller, found);
 		if (controller) {
 			GDBusProxy *proxy = G_DBUS_PROXY(controller);
 			g_autoptr(GVariant) addr = g_dbus_proxy_get_cached_property(proxy, "Address");
 			g_autoptr(GError) error = NULL;
+			comes_up();
 			g_autoptr(GVariant) reply = g_dbus_proxy_call_sync(proxy,
 			    "org.freedesktop.DBus.Properties.Set",
 			    g_variant_new("(ssv)", ADAPTER, "Powered", g_variant_new_boolean(TRUE)),
@@ -196,6 +225,7 @@ int main(int argc, char **argv)
 	publish(STATE "controller", NULL);
 	reconcile();
 	g_main_loop_run(loop);
+	goes_down();
 	set_media(NULL, NULL);
 	playback(NULL);
 	publish(STATE "controller", NULL);
