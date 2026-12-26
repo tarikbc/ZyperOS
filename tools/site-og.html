@@ -20,6 +20,15 @@
   .label { font-size: 27px; margin-bottom: -14px; }
   h1 { margin: 0; width: max-content; font-weight: 600; font-size: 76px; line-height: 1.04; letter-spacing: -.02em; }
   :lang(ja) h1, :lang(zh) h1, :lang(ko) h1 { letter-spacing: 0; line-height: 1.16; }
+  /* A page's own words, which can be long: up to three lines */
+  .wrap { width: var(--wide); }
+  .wrap h1 { width: auto; max-width: 100%; text-wrap: balance; }
+  :lang(ja) .wrap h1 { word-break: auto-phrase; }
+  :lang(zh) .wrap h1 { word-break: keep-all; }
+  .marks { display: flex; gap: 18px; }
+  .text .marks img { width: 34px; height: 34px; object-fit: contain; }
+  .text p + .marks { margin-top: -4px; }
+  .zyper { position: absolute; right: 34px; bottom: -12px; width: 150px; z-index: 3; }
   p { margin: 0; font-size: 25px; line-height: 1.4; color: #3d403e; text-wrap: balance; }
   p i { font-style: normal; white-space: nowrap; }
   .device { position: absolute; transform-origin: 0 0; filter: drop-shadow(0 14px 22px rgb(17 19 16 / .2)); }
@@ -35,10 +44,26 @@ const text = add('div', document.body, { className: 'text' });
 add('img', text, { src: '../design/brand/lockup-light.png' });
 if (D.label) add('div', text, { className: 'label', textContent: D.label });
 const h1 = add('h1', text, { innerHTML: D.headline });
+// Chinese has no spaces: a line ends between two words, and none starts with a particle, a mark, or the 机 of 掌机
+if (D.wrap && D.lang.startsWith('zh')) for (const node of [...h1.childNodes].filter(n => n.nodeType === 3)) {
+  const words = [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(node.data)].map(w => w.segment);
+  node.replaceWith(...words.flatMap(w => /^[的了吗吧机\s\p{P}]/u.test(w) ? [w] : [document.createElement('wbr'), w]));
+}
 const line = add('p', text);
 // What a hyphen or Japanese joins stays on one line
 const joined = D.lang === 'ja' ? D.line.split(/(?<=け|。)/) : D.line.split(/(?<= )/);
 for (const part of joined) add(/-/.test(part) || D.lang === 'ja' ? 'i' : 'span', line, { textContent: part }).after(document.createElement('wbr'));
+// The systems' marks, and Zyper: the drawings the site has
+const marks = (D.art || []).filter(a => a !== 'zyper');
+if (marks.length) {
+  const box = add('div', text, { className: 'marks' });
+  for (const m of marks) add('img', box, { src: `../design/platforms/${m}.svg` });
+}
+if ((D.art || []).includes('zyper')) add('img', document.body, { className: 'zyper', src: '../res/web/zyper.svg' });
+if (D.wrap) {
+  text.classList.add('wrap');
+  text.style.setProperty('--wide', D.edge - 64 + 'px');
+}
 add('div', text, { className: 'url', textContent: 'zyperos.com' });
 
 // The matrix that lays a w x h picture on the four corners of a poster's screen
@@ -56,10 +81,21 @@ for (const d of D.devices) {
   // Half a pixel past the edge on each side, so none of the poster's own screen shows
   const corners = d.screen_px.map(([x, y], i) => [x + (i === 1 || i === 2 ? 1.5 : -1.5), y + (i > 1 ? 1.5 : -1.5)]);
   const [w, h] = d.wide ? [1280, 720] : [640, 480];
-  add('img', box, { src: d.screen }).style.cssText = `width: ${w}px; height: ${h}px; transform: ${onto(w, h, corners)}`;
+  const face = d.screen ? add('img', box, { src: d.screen }) : add('img', box, { src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="%230b0c0b"/></svg>' });
+  face.style.cssText = `width: ${w}px; height: ${h}px; transform: ${onto(w, h, corners)}`;
 }
 // A long headline is drawn smaller, so it ends before the handhelds
+// One that wraps has three lines at most, and no word wider than its place
 document.fonts.ready.then(() => {
+  if (D.wrap) {
+    const lines = () => Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight));
+    // Three lines at most, and fewer when a slightly smaller size does it: no word alone on a line
+    h1.style.fontSize = '60px';
+    const most = h1.scrollWidth > h1.clientWidth ? 3 : Math.min(3, lines());
+    let s = 76;
+    do h1.style.fontSize = s + 'px'; while ((h1.scrollWidth > h1.clientWidth || lines() > most) && --s > 36);
+    return;
+  }
   for (let s = 76; s > 40 && h1.getBoundingClientRect().right > D.edge; s--) h1.style.fontSize = s + 'px';
 });
 </script>

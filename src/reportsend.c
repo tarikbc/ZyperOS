@@ -4,9 +4,9 @@
  * its callers. */
 #include "reportsend.h"
 
-#include "atomic.h"
 #include "net.h"
 #include "platform.h"    /* P_CARD, P_USERDATA */
+#include "reportcard.h"
 #include "reportlink.h"
 #include "xfer_screen.h" /* the logs' pack */
 
@@ -55,46 +55,7 @@ static struct {
 
 void reportsend_card_path(char *out, size_t n)
 {
-	snprintf(out, n, "%s/%s", P_CARD, REPORT_CARD_PACK);
-}
-
-static void card_link_path(char *out, size_t n)
-{
-	snprintf(out, n, "%s/%s", P_USERDATA, REPORT_CARD_LINK);
-}
-
-/* The pack copied onto the card, a temporary renamed into place
- * (src/atomic.h), and the link beside it: on the pack's thread, so the
- * card's writes cost the screen no frame */
-static bool card_keep(const char *from, const char *link)
-{
-	char to[512], side[512], buf[1 << 15];
-	FILE *in, *out;
-	size_t n;
-	bool ok = true;
-
-	reportsend_card_path(to, sizeof to);
-	card_link_path(side, sizeof side);
-	if (!(in = fopen(from, "rb"))) return false;
-	if (!(out = atomic_open(to, 0644))) {
-		fclose(in);
-		return false;
-	}
-	while (ok && (n = fread(buf, 1, sizeof buf, in)) > 0) ok = fwrite(buf, 1, n, out) == n;
-	if (ferror(in)) ok = false;
-	fclose(in);
-	if (!ok) {
-		atomic_abort(out, to);
-		return false;
-	}
-	if (!atomic_commit(out, to)) return false;
-	if ((out = atomic_open(side, 0644))) {
-		fprintf(out, "%s\n", link);
-		if (!atomic_commit(out, side)) unlink(side);
-	}
-	sync();
-	fprintf(stderr, "report: the logs are on the card, %s\n", REPORT_CARD_PACK);
-	return true;
+	reportcard_path(P_CARD, out, n);
 }
 
 static void *pack_run(void *arg)
@@ -111,7 +72,8 @@ static void *pack_run(void *arg)
 	/* The card's: onto it, also when its screen has gone, and nothing left
 	 * in /tmp */
 	if (card) {
-		if (ok) ok = card_keep(g_rw.pack, link);
+		if (ok && (ok = reportcard_keep(P_CARD, P_USERDATA, g_rw.pack, link)))
+			fprintf(stderr, "report: the logs are on the card, %s/%s\n", REPORT_CARD_DIR, REPORT_CARD_PACK);
 		unlink(g_rw.pack);
 	}
 	pthread_mutex_lock(&g_rw.mu);
@@ -202,35 +164,31 @@ bool reportsend_to_card(void)
 
 bool reportsend_card_info(char *link, size_t ln, long *bytes, long long *when)
 {
-	char p[512];
-	struct stat st;
-	FILE *f;
-
-	reportsend_card_path(p, sizeof p);
-	if (stat(p, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) return false;
-	if (bytes) *bytes = (long)st.st_size;
-	if (when) *when = (long long)st.st_mtime;
-	if (link && ln) {
-		link[0] = '\0';
-		card_link_path(p, sizeof p);
-		if ((f = fopen(p, "r"))) {
-			if (fgets(link, (int)ln, f)) link[strcspn(link, "\r\n")] = '\0';
-			else link[0] = '\0';
-			fclose(f);
-		}
-	}
-	return true;
+	return reportcard_info(P_CARD, P_USERDATA, link, ln, bytes, when);
 }
 
 void reportsend_card_remove(void)
 {
-	char p[512];
+	if (reportcard_remove(P_CARD, P_USERDATA)) fprintf(stderr, "report: the card's logs removed, sent\n");
+}
 
-	reportsend_card_path(p, sizeof p);
-	if (unlink(p) == 0) fprintf(stderr, "report: the card's logs removed, sent\n");
-	card_link_path(p, sizeof p);
-	unlink(p);
-	sync();
+static void *tidy_run(void *arg)
+{
+	(void)arg;
+	reportcard_tidy(P_CARD, P_USERDATA);
+	return NULL;
+}
+
+void reportsend_card_tidy(void)
+{
+	pthread_attr_t at;
+	pthread_t t;
+
+	pthread_attr_init(&at);
+	pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+	if (pthread_create(&t, &at, tidy_run, NULL) != 0)
+		fprintf(stderr, "report: no thread to look for older logs\n");
+	pthread_attr_destroy(&at);
 }
 
 rs_stage reportsend_step(void)

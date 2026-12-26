@@ -47,7 +47,7 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 
 import fakediatom
@@ -121,13 +121,15 @@ def card(tag, sock):
 
 
 def ended(root):
-    """No stand-in left over from the start before"""
+    """No stand-in left over from the start before. By its number, and only
+    while that is still a program of this card: one that ended has given its
+    number back, and the system hands it out again"""
     f = root / 'diatom-lines.txt'
     for pid in re.findall(r'^START (\d+)$', f.read_text(), re.M) if f.exists() else []:
-        try:
-            os.kill(int(pid), signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        words = subprocess.run(['ps', '-ww', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
+        if str(root) in words:
+            with suppress(ProcessLookupError):
+                os.kill(int(pid), signal.SIGKILL)
 
 
 def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):

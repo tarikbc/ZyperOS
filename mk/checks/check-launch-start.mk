@@ -11,4 +11,6 @@ CHECKS += check-launch-start
 #| copied into the start's log once; a fresh install's first start copies what ZyperOS Installer
 #| left in the boot partition (your PICO-8, the home's systems), and no later start does; and on
 #| the Brick and the Smart Pro, Wi-Fi left on whose radio does not come up at boot is said in the
-#| log, then what the Wi-Fi script said on its standard error (its why), none of its standard output
+#| log, then what the Wi-Fi script said on its standard error (its why), none of its standard output;
+#| and launch.sh starts no second Diatom beside one that is there, one just forked included, whose
+#| file is not read yet (`tools/launch-diatom-check.sh`)

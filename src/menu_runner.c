@@ -949,7 +949,7 @@ bool wifi_join_saved(app *a)
 
 void wifi_screen(app *a)
 {
-	wifi_ui w = { 0 };
+	wifi_ui w = { .via_phone = net_via_phone };
 
 	/* Entering does not switch the radio on. It used to, which made the screen
 	 * impossible to leave in the off state: you opened it to turn wifi OFF and

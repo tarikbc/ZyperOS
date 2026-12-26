@@ -287,7 +287,7 @@ def localize(page, L, words, path, script_words, own=True):
         out = out.replace(f'"url": "{site_root}{path}"', f'"url": "{site_root}{address(L, path)}"', 1)
         out = out.replace('"inLanguage": "en"', f'"inLanguage": "{L["hreflang"]}"', 1)
     if (ROOT / 'site' / 'og' / L['dir'] / 'home.jpg').is_file():
-        out = out.replace(f'{site_root}/og/en/home.jpg', f'{site_root}/og/{L["dir"]}/home.jpg')
+        out = out.replace(f'{site_root}/og/en/', f'{site_root}/og/{L["dir"]}/')
     if not own:
         now, help_ = (words.get(w) or w for w in ENGLISH_NOW)
         note = f'<span class="in-english">{html.escape(now)} <a href="{TRANSLATE}">{html.escape(help_)}</a></span>'

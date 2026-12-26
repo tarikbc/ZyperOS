@@ -42,7 +42,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RESERVED = {".files", ".update", ".ready", ".trial", ".staged"}
+RESERVED = {".files", ".update", ".ready", ".trial", ".staged", ".system"}
 # The launcher's own state in its folder, never part of a release
 STATE = {".last", ".playing"}
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")

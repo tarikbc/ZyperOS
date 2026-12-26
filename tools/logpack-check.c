@@ -6,7 +6,8 @@
  * The masking on lines a log really carries - a network, a headset, an
  * account, a Bluetooth address both ways BlueZ writes one - and then a whole
  * pack built from a folder of logs and System Update's log, unpacked with the
- * same tar and read back; and the ports' own logs: the newest only, each its end only, masked, and
+ * same tar and read back; the setup record from a made-up boot partition, and
+ * what about.txt says without one; and the ports' own logs: the newest only, each its end only, masked, and
  * never through a link out of the Ports folder.
  *
  * No SDL, no device.
@@ -72,6 +73,19 @@ static void lines(void)
 	masked("a TV and a crc32=0123456789abcdef0123", "a TV and a crc32=0123456789abcdef0123");
 	masked("md5 c086b3a748 and 12:34:56 stay", "md5 c086b3a748 and 12:34:56 stay");
 	masked("", "");
+	/* The kernel's lines: the chip's serial number and a USB device's, by
+	 * where they stand. The index in the strings line names nothing. The
+	 * chip's as each way of reading the kernel's log writes its two tabs */
+	masked("[    0.32] rockchip-cpuinfo cpuinfo: Serial\\x09\\x09: 0123456789abcdef",
+	       "[    0.32] rockchip-cpuinfo cpuinfo: Serial\\x09\\x09: 0...f");
+	masked("<6>[    0.32] rockchip-cpuinfo cpuinfo: Serial\t\t: 0123456789abcdef",
+	       "<6>[    0.32] rockchip-cpuinfo cpuinfo: Serial\t\t: 0...f");
+	masked("<6>[    3.1] usb 1-1: SerialNumber: R3AB12C3DEF\n", "<6>[    3.1] usb 1-1: SerialNumber: R...F\n");
+	masked("usb 1-1: SerialNumber: Pad of Mary 7", "usb 1-1: SerialNumber: P...7");
+	masked("usb 1-1: SerialNumber: 7", "usb 1-1: SerialNumber: ***");
+	masked("usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1",
+	       "usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1");
+	masked("Serial: 8250/16550 driver, 5 ports", "Serial: 8250/16550 driver, 5 ports");
 	/* wpa_supplicant's lines (wifi.log): the name by where it stands, saved
 	 * or not, escaped or not, and the BSSID by its shape */
 	masked("1763071200.1: wlan0: Trying to associate with SSID 'OldCafe'",
@@ -160,7 +174,7 @@ static void pack(void)
 	/* No Ports folder on the card (a handheld that runs no ports, or a card
 	 * that has none yet): the pack is what it was before ports' logs */
 	snprintf(ports, sizeof ports, "%s/Ports", dir);
-	CHECK(logpack_build(p, upd, ports, "ZyperOS 1.0.3\nss: ericr\n",
+	CHECK(logpack_build(p, upd, ports, NULL, "ZyperOS 1.0.3\nss: ericr\n",
 	                    "Nov 21 22:10:01 zyperos daemon.err bluetoothd[812]: a2dp-source profile connect failed for C0:86:B3:A7:48:7F\n"
 	                    "Nov 21 22:10:02 zyperos daemon.info udhcpc: lease of 192.168.1.5 obtained from ReinFi\n",
 	                    SECRETS, NSECRETS,
@@ -249,6 +263,102 @@ static void syslog_lines(void)
 	CHECK(logpack_syslog("", out, sizeof out, SECRETS, NSECRETS) == 0 && !out[0], "none from nothing");
 }
 
+/* The setup record (zyperos-setup.txt) from the boot partition's folder
+ * `boot`: into the pack without its filler, masked, and the file there left
+ * as it was; and what about.txt says of it, `want` in it (NULL: nothing) */
+static void setup_pack(const char *dir, const char *boot, bool in, const char *want)
+{
+	char p[600], out[600], cmd[1400], all[8192] = "", err[128];
+	logpack_setup setup;
+	size_t at = 0;
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/logs", dir);
+	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
+	if (boot) logpack_setup_read(boot, &setup);
+	CHECK(logpack_build(p, NULL, NULL, boot ? &setup : NULL, "ZyperOS 1.1.3\n", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err),
+	      "built: %s", err);
+	if (boot) logpack_setup_free(&setup);
+	snprintf(cmd, sizeof cmd, "cd '%s' && rm -rf t && tar -xzf pack.tar.gz && cat t/about.txt", dir);
+	if ((f = popen(cmd, "r"))) {
+		at = fread(all, 1, sizeof all - 1, f);
+		pclose(f);
+	}
+	all[at] = '\0';
+	CHECK(want ? strstr(all, want) != NULL : strstr(all, "Setup record") == NULL,
+	      "about.txt says \"%s\":\n%s", want ? want : "nothing of a setup record", all);
+	CHECK(!strncmp(all, "ZyperOS 1.1.3\n", 14), "about.txt's own lines stay first:\n%s", all);
+	snprintf(p, sizeof p, "%s/t/zyperos-setup.txt", dir);
+	CHECK((access(p, F_OK) == 0) == in, "the record %s", in ? "is in the pack" : "is not in the pack");
+	if (!in) return;
+	at = 0;
+	if ((f = fopen(p, "r"))) {
+		at = fread(all, 1, sizeof all - 1, f);
+		fclose(f);
+	}
+	all[at] = '\0';
+	CHECK(!strcmp(all, "=== ZyperOS setup log, start 1 ===\n"
+	                   "DDR: LPDDR3 (OS_REG2 0x0000CAA0, OS_REG3 0x30000001), PX30S: no\n"
+	                   "\n"
+	                   "[    0.32] rockchip-cpuinfo cpuinfo: Serial\\x09\\x09: 0...f\n"
+	                   "[   12.00] wlan0: joined R...i, XX:XX:XX:XX:XX:7f\n"
+	                   "[   20.00] setup: done\n"),
+	      "the record without its filler, masked, a blank line inside kept:\n%s", all);
+}
+
+static void setup_record(void)
+{
+	static const char record[] =
+		"=== ZyperOS setup log, start 1 ===\n"
+		"DDR: LPDDR3 (OS_REG2 0x0000CAA0, OS_REG3 0x30000001), PX30S: no\n"
+		"\n"
+		"[    0.32] rockchip-cpuinfo cpuinfo: Serial\\x09\\x09: 0123456789abcdef\n"
+		"[   12.00] wlan0: joined ReinFi, c0:86:b3:a7:48:7f\n"
+		"[   20.00] setup: done\n";
+	char dir[] = "/tmp/logpack-setup.XXXXXX", p[600], boot[600], cmd[1400];
+	struct stat st;
+	FILE *f;
+	size_t i;
+
+	printf("the setup record from the boot partition\n");
+	if (!mkdtemp(dir)) { perror("mkdtemp"); failures++; return; }
+	logpack_system_logs[0] = NULL;
+	snprintf(p, sizeof p, "%s/logs", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/logs/zyperos.log", dir);
+	if ((f = fopen(p, "w"))) { fputs("a start\n", f); fclose(f); }
+	snprintf(boot, sizeof boot, "%s/boot", dir);
+	/* A handheld that keeps no record: no word of one */
+	setup_pack(dir, NULL, false, NULL);
+	/* The partition could not be mounted, or is gone: a line, no error */
+	setup_pack(dir, "", false, "Setup record: the boot partition could not be read");
+	setup_pack(dir, boot, false, "Setup record: none on the boot partition");
+	/* Mounted, with no record on it, and with something that is no file */
+	mkdir(boot, 0755);
+	setup_pack(dir, boot, false, "Setup record: none on the boot partition");
+	snprintf(p, sizeof p, "%s/zyperos-setup.txt", boot);
+	mkdir(p, 0755);
+	setup_pack(dir, boot, false, "Setup record: could not be read");
+	rmdir(p);
+	/* The record as setuplog leaves it: its text, then empty lines up to
+	 * the size it was made with */
+	if ((f = fopen(p, "w"))) {
+		fputs(record, f);
+		for (i = strlen(record); i < 262144; i++) fputc('\n', f);
+		fclose(f);
+	}
+	setup_pack(dir, boot, true, "Setup record: zyperos-setup.txt");
+	CHECK(stat(p, &st) == 0 && st.st_size == 262144, "the file on the boot partition is as it was");
+	/* Made, and nothing written in it yet */
+	if ((f = fopen(p, "w"))) {
+		for (i = 0; i < 262144; i++) fputc('\n', f);
+		fclose(f);
+	}
+	setup_pack(dir, boot, false, "Setup record: empty");
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+	if (system(cmd) != 0) { }
+}
+
 /* A wifi.log far past the cap goes in as its last 256 KB, from a whole line */
 static void tail(void)
 {
@@ -274,7 +384,7 @@ static void tail(void)
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/wifi.log && cat t/wifi.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(line, sizeof line, f)) size = atol(line);
@@ -373,7 +483,7 @@ static void syncthing(void)
 			}
 			snprintf(q, sizeof q, "%s/logs", d2);
 			snprintf(o2, sizeof o2, "%s/pack.tar.gz", d2);
-			CHECK(logpack_build(q, NULL, NULL, "", NULL, SHORT, 1, "g", o2, err, sizeof err), "built: %s", err);
+			CHECK(logpack_build(q, NULL, NULL, NULL, "", NULL, SHORT, 1, "g", o2, err, sizeof err), "built: %s", err);
 			snprintf(c2, sizeof c2, "cd '%s' && tar -xzf pack.tar.gz && fold -w 200 g/zyperos.log", d2);
 			if ((g = popen(c2, "r"))) {
 				while (fgets(l2, sizeof l2, g)) {
@@ -407,7 +517,7 @@ static void syncthing(void)
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, NULL, "", NULL, NAMES, 2, "st", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, NAMES, 2, "st", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && fold -w 900 st/syncthing.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		while (fgets(line, sizeof line, f)) {
@@ -464,6 +574,12 @@ static bool has(const char *dir, const char *rel)
  * nothing through a link or that is no log */
 static void ports(void)
 {
+	/* What ports call the log of a first setup that failed (PortMaster's
+	 * two repositories, 2026-12) */
+	static const char *const failed[] = {
+		"patchlog_error.txt", "patch_error.txt", "patcherr.txt", "textures.log", "asset_install.log"
+	};
+	enum { NFAILED = sizeof failed / sizeof failed[0] };
 	char dir[] = "/tmp/logpack-ports.XXXXXX", p[600], q[600], out[600], cmd[1400], line[4096];
 	char err[128], un[64];
 	const time_t base = 1764720000;   /* 2025-12-03, any fixed time */
@@ -556,6 +672,11 @@ static void ports(void)
 	snprintf(q, sizeof q, "%s/outside/log.txt", dir);
 	snprintf(p, sizeof p, "%s/Ports/p06/patcherr.txt", dir);
 	CHECK(symlink(q, p) == 0, "a setup log that is a link to a file outside");
+	/* A setup that failed: its log under the name the port gives it then */
+	for (i = 0; i < NFAILED; i++) {
+		snprintf(p, sizeof p, "%s/Ports/p07/%s", dir, failed[i]);
+		put(p, "This port requires the GMToolkit runtime. Please download it.\n", base + 420);
+	}
 	snprintf(p, sizeof p, "%s/Ports/p00/repack.log", dir);
 	put(p, "an old port's setup\n", base);
 
@@ -563,7 +684,7 @@ static void ports(void)
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(q, sizeof q, "%s/Ports", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, q, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
+	CHECK(logpack_build(p, NULL, q, NULL, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
 	      "built with the ports' logs alone: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && ls pk/ports | wc -l", dir);
 	if ((f = popen(cmd, "r"))) {
@@ -584,6 +705,10 @@ static void ports(void)
 	      "no link, no folder for a log, no folder with none, no hidden folder, no stray file");
 	CHECK(has(un, "ports/p05/repack.log") && has(un, "ports/p06/patchlog.txt"),
 	      "the setup's own logs went in beside their ports' log.txt");
+	for (i = 0; i < NFAILED; i++) {
+		snprintf(p, sizeof p, "ports/p07/%s", failed[i]);
+		CHECK(has(un, p), "a failed setup's log went in: %s", failed[i]);
+	}
 	CHECK(!has(un, "ports/p06/patcherr.txt") && !has(un, "ports/p00"),
 	      "no setup log through a link, none of a port whose log.txt stayed out");
 	snprintf(p, sizeof p, "%s/ports/p06/patchlog.txt", un);
@@ -642,6 +767,7 @@ int main(void)
 	syslog_lines();
 	pack();
 	tail();
+	setup_record();
 	syncthing();
 	ports();
 	if (failures) {

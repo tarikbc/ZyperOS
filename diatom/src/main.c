@@ -1644,6 +1644,7 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 {
 	bool link_back = false;
 
+	diatom_save_pause();
 	/* The pause preview goes out BEFORE PAUSED, so by the time the launcher
 	 * hears it owns the display, the frame it will dim and draw its menu over
 	 * is already on disk. The order is the contract. */
@@ -2695,6 +2696,17 @@ static bool state_plane_msg(const diatom_msg *m)
  * answer is SAVED or LOADED, or the ERROR the menu's would get. g_paused is
  * the menu's being open (menu_pause). */
 
+/* A game's own save the card did not take (diatom_save_failed), said to the
+ * launcher, which tells the player: over the game, or on the shelf when the
+ * game has `ended`. A code of its own: save_failed is a state's, answered to
+ * the SAVE that asked for it. */
+static void save_report(bool ended)
+{
+	const char *path = diatom_save_failed();
+
+	if (path) diatom_proto_send("ERROR\tcode=srm_failed\tended=%d\tmsg=%s", ended ? 1 : 0, path);
+}
+
 /* A job that ended, said: `wait` for one in flight, and `apply` a load to the
  * game - not to one that is ending, which takes no state. */
 static void bg_report(bool wait, bool apply)
@@ -3389,6 +3401,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * belongs to. Diatom never guesses this. */
 	diatom_cheevos_set_console((unsigned)sn->console);
 
+	diatom_save_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
 	if (!diatom_core_start(g_core, sn->rom)) {
 		load_refused();
 		/* A damaged zip, in the word the launcher puts on the screen */
@@ -4046,6 +4059,7 @@ static int run_session_inner(const diatom_session *sn)
 		}
 
 		diatom_save_tick();
+		save_report(false);
 		/* A quick save's write or a quick load's read that finished on its
 		 * thread: said, and a load handed to the core, between two frames */
 		bg_report(false, true);
@@ -4576,6 +4590,7 @@ static int run_session_inner(const diatom_session *sn)
 	/* Both paths, and in this order: the game's own save first, because losing
 	 * it is a defect, then the state, which is a convenience. */
 	diatom_save_shutdown();
+	save_report(true);
 	if (sn->state_exit) diatom_state_save(g_core, sn->state_exit);
 	if (card_later) card_frame(sn->card, true);
 

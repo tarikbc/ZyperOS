@@ -18,6 +18,10 @@ timed here: a slow runner draws fewer frames in the hold, and its repeats
 still come on the pace of the time held. The curve itself, frame by frame,
 is check-listhold's.
 
+Storage has no rows until the card is measured, and says cursor 0 then too:
+the walk is held there (ZYPEROS_STORAGE_HOLD_SYSTEM) and a press of Up shown
+to move nothing, so the wait after it is for the rows themselves.
+
 build-native/zyperos must be built (make native)."""
 import importlib.util
 import re
@@ -141,8 +145,9 @@ def home(tmp):
     sock = Path(tempfile.gettempdir()) / f'zyperos-listhold-{os.getpid()}.sock'
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(tmp / 'home-flags'),
-               ZYPEROS_CTL_DIR=str(tmp / 'home-ctl'))
+               ZYPEROS_CTL_DIR=str(tmp / 'home-ctl'), ZYPEROS_STORAGE_HOLD_SYSTEM=str(tmp / 'hold-the-walk'))
     (tmp / 'home-flags').mkdir()
+    (tmp / 'hold-the-walk').touch()
     env.pop('ZYPEROS_HEADLESS', None)
     log = open(tmp / 'home.log', 'w')
     p = subprocess.Popen([str(SK.BINARY), '--device', 'pixel2'], env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -176,7 +181,7 @@ def home(tmp):
         settle(sock)
         tap(sock, 'start')
         settle(sock)
-        storage(sock, p, tmp / 'home.log')
+        storage(sock, p, tmp / 'home.log', tmp / 'hold-the-walk')
     finally:
         try:
             ask(sock, 'quit')
@@ -191,8 +196,9 @@ def home(tmp):
             sock.unlink()
 
 
-def storage(sock, proc, logpath):
-    """MENU > System > Storage, its list held"""
+def storage(sock, proc, logpath, hold):
+    """MENU > System > Storage, its list held; the card's walk waits while
+    the file `hold` is there"""
     dw = module('deskwalk', ROOT / 'tools/deskwalk.py')
     w = dw.Walk(sock, proc, logpath)
     ok = w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
@@ -205,9 +211,18 @@ def storage(sock, proc, logpath):
     if not ok:
         return
     tap(sock, 'a')
-    # The list, once the walk of the card has rows under the cursor
-    ok = dw.until(lambda: w.state().get('cursor', -1) >= 0 and w.state().get('screen') == 'Storage', 20)
-    check(ok, f'Storage open, on its list ({w.state().get("screen")}, {w.state().get("cursor")})')
+    # The card still measured: no rows, and the cursor 0 all the same
+    ok = dw.until(lambda: w.at('Storage'))
+    tap(sock, 'up')
+    settle(sock)
+    st = w.state()
+    check(ok and st.get('cursor') == 0 and st.get('focus') == '',
+          f'Storage open, the card not measured yet: no rows, and Up moves nothing '
+          f'({st.get("screen")}, {st.get("cursor")}, {st.get("focus")!r})')
+    # Its rows, all at once as the walk ends: one under the cursor
+    hold.unlink()
+    ok = ok and dw.until(lambda: w.at('Storage') and w.state().get('focus'))
+    check(ok, f'measured: its rows are there ({w.state().get("focus")!r})')
     if not ok:
         return
     tap(sock, 'up')
