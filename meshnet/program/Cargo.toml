@@ -1,5 +1,7 @@
 # The program: ../main.rs with libtelio, Nord's own library. Its lock file began
-# as libtelio 6.2.6's, so every crate is at the version Nord builds with.
+# as libtelio 6.2.6's, so a crate is at the version Nord builds with, but for
+# the few that have been raised since: quinn-proto and serde_with, with what
+# they need.
 [package]
 name = "zyper-meshnet"
 version = "0.0.0"

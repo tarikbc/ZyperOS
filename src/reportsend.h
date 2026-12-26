@@ -14,11 +14,11 @@
  * it ends, or taken over by a send started again before then.
  *
  * With no way out, Report a Bug saves the same pack on the card instead
- * (reportsend_save): REPORT_CARD_PACK in the card's top folder, one file,
- * replaced each time, and beside it in the handheld's own folder the link the
- * code had (REPORT_CARD_LINK), so File Transfer's page can send it through a
- * computer and open the same form (src/hare.c's /api/report). A save goes on
- * to the card when its screen is left before it ends. */
+ * (reportsend_save): zyperos-logs.tar.gz in ZyperOS/logs, one file, replaced
+ * each time, and in the handheld's own folder the link the code had
+ * (src/reportcard.h), so File Transfer's page can send it through a computer
+ * and open the same form (src/hare.c's /api/report). A save goes on to the
+ * card when its screen is left before it ends. */
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -31,11 +31,6 @@ typedef enum {
 	RS_LIMIT,      /* the Board's 429: five an hour from one network */
 	RS_SAVED       /* on the card instead (reportsend_save) */
 } rs_stage;
-
-/* The pack on the card, in its top folder (P_CARD), and the link it goes
- * with, in the handheld's folder (P_USERDATA) */
-#define REPORT_CARD_PACK "zyperos-logs.tar.gz"
-#define REPORT_CARD_LINK "report-logs.txt"
 
 /* The way out the logs may take: none, Wi-Fi (they go at once), or a
  * phone's USB tethering, its mobile data likely, on which nothing large
@@ -61,6 +56,10 @@ bool reportsend_card_info(char *link, size_t ln, long *bytes, long long *when);
 void reportsend_card_remove(void);
 /* The pack's path on the card */
 void reportsend_card_path(char *out, size_t n);
+/* Once a start, with the version off trial: a pack an older version or an
+ * update left elsewhere on the card, to its folder (reportcard_tidy), on a
+ * thread of its own */
+void reportsend_card_tidy(void);
 /* A frame's look: the pack made, the send started, the Board's answer
  * read. Never waits. The stage it comes to. */
 rs_stage reportsend_step(void);

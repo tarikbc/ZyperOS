@@ -38,6 +38,16 @@ daemon() {
 	grep -lzx "HWDOG_DEVICE=$T/$1" /proc/[0-9]*/environ 2> /dev/null | sed 's|^/proc/\([0-9]*\)/environ$|\1|'
 }
 wait_for() { i=0; while [ $i -lt 40 ] && ! said "$1"; do sleep 0.05; i=$((i + 1)); done; said "$1"; }
+# Whether $1 still runs. A zombie does not: its folder in /proc stays until
+# its parent asks for its end, and a container's first program may never ask
+# (coreutils' timeout waits for its own child alone)
+runs() {
+	case "$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "/proc/$1/status" 2> /dev/null)" in
+	""|Z|X) return 1 ;;
+	esac
+}
+# Up to 2 s for its end, which comes a moment after its last line
+ended() { i=0; while [ $i -lt 40 ] && runs "$1"; do sleep 0.05; i=$((i + 1)); done; ! runs "$1"; }
 
 echo "from init's first line, with a device"
 : > "$T/dev"; : > "$T/kmsg"
@@ -52,14 +62,13 @@ pids="$pids $p"
 [ -n "$p" ] && kill -TERM $p
 wait_for "hwdog: stopped at the shutdown" && ok "a shutdown's TERM: stopped, said" || bad "no stop said"
 [ "$(cat "$T/dev")" = V ] && ok "the magic close: a V" || bad "the device got \"$(cat "$T/dev")\", not V"
-sleep 0.1
-[ -n "$p" ] && [ ! -d /proc/$p ] && ok "and it ended" || bad "it is still there"
+[ -n "$p" ] && ended $p && ok "and it ended" || bad "it is still there"
 
 echo "no device"
 : > "$T/kmsg"
 HWDOG_DEVICE=$T/none HWDOG_KMSG=$T/kmsg "$T/hwdog" -b
 wait_for "hwdog: no $T/none" && ok "said, nothing to pet" || bad "nothing said: $(cat "$T/kmsg")"
-sleep 0.1
+i=0; while [ $i -lt 40 ] && [ -n "$(daemon none)" ]; do sleep 0.05; i=$((i + 1)); done
 [ -z "$(daemon none)" ] && ok "and nothing left running" || bad "a daemon left with no device"
 
 echo "zytest=hang: init held, the device never opened"
@@ -68,7 +77,7 @@ zytest=hang HWDOG_DEVICE=$T/dev2 HWDOG_KMSG=$T/kmsg "$T/hwdog" -b &
 h=$!
 pids="$pids $h"
 sleep 0.5
-[ -d /proc/$h ] && ok "init still held after 0.5 s" || bad "init went on"
+runs $h && ok "init still held after 0.5 s" || bad "init went on"
 said "zytest=hang: init held here" && ok "said" || bad "not said"
 [ ! -s "$T/dev2" ] && ! said "armed" && ok "the device never opened" || bad "the device was used"
 kill -9 $h 2> /dev/null
@@ -108,7 +117,7 @@ wait_long "$STUCK" 70 && ok "one that stands still: said" || bad "one that stand
 said "no longer petted" && ok "no more petting, said" || bad "the petting's end not said"
 [ -n "$p" ] && kill -TERM $p
 sleep 0.5
-[ -n "$p" ] && [ -d /proc/$p ] && [ ! -s "$T/dev4" ] && ! said "stopped at the shutdown" &&
+[ -n "$p" ] && runs $p && [ ! -s "$T/dev4" ] && ! said "stopped at the shutdown" &&
 	ok "a TERM after it: still there, no magic close" || bad "a TERM after it stopped the watchdog"
 [ -n "$p" ] && kill -9 $p 2> /dev/null
 

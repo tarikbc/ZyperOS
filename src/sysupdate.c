@@ -79,6 +79,20 @@ void su_status_parse(const char *text, su_status *out)
 	}
 }
 
+bool su_start_once(const char *cmdline)
+{
+	static const char word[] = "zyperos.once=1";
+	const char *w = cmdline;
+
+	while ((w = strstr(w, word))) {
+		const char *end = w + sizeof word - 1;
+
+		if ((w == cmdline || w[-1] == ' ') && (!*end || *end == ' ' || *end == '\n')) return true;
+		w = end;
+	}
+	return false;
+}
+
 int su_version_cmp(const char *a, const char *b)
 {
 	int i;

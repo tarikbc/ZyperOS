@@ -57,6 +57,11 @@ says what is missing, part by part. It takes a second:
 | `installer` | its button in ZyperOS Installer, or its boards in the Board list (step 8) | `installer/src-tauri/src/cards.rs` and `installer/ui/app.js`, or `installer/src-tauri/src/r36s.rs` | every handheld |
 | `android` | the same in the Android app (`make installer-data` writes it) | `android/app/src/main/assets/installer-data.json` | every handheld |
 
+**Not running right yet?** Its page says so with a `work:` line, the number
+of its item on the Board. Until that line is out, `place` and `readme` are
+asked for the other way round: the list of the site and the README's table
+name the handhelds ZyperOS runs on, so it is on neither.
+
 **A board or a handheld?** A panel, a revision or a clone board of a
 handheld already here is a row of the installer's and nothing more. A
 handheld with a case and a name of its own is a new handheld, even when it
@@ -205,7 +210,9 @@ runs the file for each handheld.
 
 **Ports' other needs.** `board/zyperos/ports-libs.txt` lists the libraries
 ports load from the system, and a board adds its GPU's in its own
-`ports-libs.txt` (the Pixel 2's and the Smart Pro S's). In `device.sh`,
+`ports-libs.txt` (the Pixel 2's and the Smart Pro S's). Every library any of
+PortMaster's ports asks for is in `board/zyperos/ports-asked.txt`, with what
+is done about it; the release holds each image to both. In `device.sh`,
 `HAS_PORT_STILL` holds the loading screen until a port draws (plastron's
 `splash --still`, which the Brick's framebuffer splash lacks), and
 `HAS_PORT_TURN` turns a port onto a panel mounted turned (SDL's kmsdrm
@@ -301,7 +308,7 @@ R3 and HOME), so Diatom and Home read one table for the image
 and code from the handheld's own device tree (`make check-brick-pad`).
 
 **The platform layer.** `src/device/<backend>.c` (and its `_hw.c`) is what
-the launcher asks the handheld. Every hook in `src/platform.h`,
+the launcher asks the handheld. Every hook in `src/platform.h`, `src/bootfiles.h`,
 `src/device.h`, `src/usbpeer.h`, `src/usbport.h`, `src/hwreport.h` and
 `src/stickcal.h` ends in one mark:
 
@@ -457,7 +464,7 @@ never guesses, each with where it came from.
   `check-devices` prints it for every handheld and fails one under the GKD
   Pixel 2's, 48.8 mm over 1024 units (0.0477 mm), the smallest screen
   ZyperOS ships, and its lit height over its canvas's height over the
-  R36S's, 52.5 mm over 768 units (0.0684 mm); see Known gaps.
+  R36S's, 52.5 mm over 768 units (0.0684 mm); see [Known gaps](#known-gaps).
 - **Buttons as printed** (`dev_button`): every control once, its label as
   the case prints it ("FN" where the R36S's MENU says FN), its cap (round,
   pill, rocker, d-pad, shoulder, stick) and its mark (DESIGN.md 11.9). A
@@ -476,7 +483,7 @@ never guesses, each with where it came from.
   before.
 - **Power:** `thermal_zones` by the device tree's names, `batt_empty_mv`,
   `pwron`, the power chip that keeps how long POWER is held to turn the
-  handheld on (section 4), and `throttle`, the trip of those zones that the
+  handheld on (step 4), and `throttle`, the trip of those zones that the
   tree's cooling maps hang on, its degrees and Slow Down At's default
   (`DEV_THROTTLE_PX30(85)` on an RK3326, whose trees all take px30.dtsi's
   zones), which MENU > System > Slow Down At moves 5 or 10 C up; on a
@@ -560,8 +567,8 @@ surface too). A panel no handheld had before needs its own set, or the
 list shows a black picture: add its row to `DEV` in `tools/shaderdemo.c`
 (the 4:3 picture on the panel, the close-up at its pixels, Sharp-Shimmerless
 on the CPU or the GPU as its Diatom port draws it), set `.shaderdemo =
-"<W>x<H>"` in `src/device/<id>_build.c` (none carries 1024x768) and run
-`make device-files`, then `make shaderdemo`, look at them, and
+"<W>x<H>"` in `src/device/<id>_build.c` (a build with no such line carries
+1024x768) and run `make device-files`, then `make shaderdemo`, look at them, and
 `python3 tools/shaderdemo-check.py --write`. Look at the list on the
 computer:
 
@@ -638,6 +645,9 @@ say how each was found):
   `gauge` and `lastoff` packages, with the board's defaults in
   `rootfs-overlay/etc/default/`.
 - **The log pack's report:** `src/device/<backend>_hw.c`, `plat_hw_facts`.
+  A handheld whose system keeps the setup record (plastron's `setuplog`, on
+  the boot partition) includes `src/device/bootread.h` there too: that puts
+  `zyperos-setup.txt` in the pack.
 - **Hardware Check** (Developer Tools): the motor's buzz is Rumble's own
   (`plat_rumble_buzz`), and the lights' walk goes through the LED class
   (`/sys/class/leds`); a handheld whose LEDs have a power line of their own
@@ -931,12 +941,16 @@ file is stale), and the Rust tests (`cargo test --locked` in
 
     make -C plastron <id> DEV_KEYS=
 
-It writes `plastron/out/<id>-sdcard.img`. Testers get it in the handheld's
-Discord channel, with a short list of what changed, what to test and how
-to write it (ZyperOS Installer, Image file). The maintainer publishes it as
-a pre-release of its own; it is never a release. The card's log is in
+It writes `plastron/out/<id>-sdcard.img`. The maintainer publishes it with
+`tools/test-card.sh`, as a pre-release of its own with a short list of what
+changed, what to test and how to write it (ZyperOS Installer, Image file),
+and says so in the Discord channel of the handheld's family. It is never a
+release. A handheld that no release carries yet can also go out as a test
+kit, a pre-release with an installer of its own
+([releases/README.md](releases/README.md), "Test kits"). The card's log is in
 `zyperos-setup.txt` on the boot partition and in `.userdata/<id>/logs/` on
-the games partition; File Transfer's **Download logs** gets them too.
+the games partition; File Transfer's **Download logs** and **Report a Bug**
+get both.
 
 **A release** carries a handheld from the version a tester has passed it:
 it joins `config/devices` then, never before, and stays. It needs its

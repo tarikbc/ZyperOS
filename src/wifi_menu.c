@@ -135,27 +135,26 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	 * and the first thing reachable. */
 	rows[nrows++] = (menu_row){ T(S_MENU_WIFI), w->on ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	memset(w->row_id, 0, sizeof w->row_id);
-	for (i = 0; i < w->n && nrows < max - 2; i++) {
+	for (i = 0; i < w->n && nrows < max - 3; i++) {
 		w->row_id[nrows] = w->id[i];
 		rows[nrows++] = (menu_row){ w->nets[i].ssid, w->vals[i], true };
 	}
 
 	/* These are footers, not list items - they say something about the list
 	 * rather than offering anything - so they sit under a rule like the key
-	 * legend does. */
+	 * legend does. The way out to the internet first, when it is not Wi-Fi. */
+	rows[nrows++] = MENU_RULE;
+	if (w->via_phone && w->via_phone()) rows[nrows++] = MENU_NOTE(T(S_XFER_PHONE_ONLINE));
 	if (!w->on) {
-		rows[nrows++] = MENU_RULE;
 		rows[nrows++] = MENU_NOTE(T(S_WIFIMENU_TURN_ON));
 		return nrows;
 	}
 	if (w->n == 0 && !w->scanning) {
-		rows[nrows++] = MENU_RULE;
 		rows[nrows++] = MENU_NOTE(T(S_WIFIMENU_NONE_FOUND));
 		return nrows;
 	}
 	for (i = 0; i < w->n; i++)
 		if (w->nets[i].known) { any_saved = true; break; }
-	rows[nrows++] = MENU_RULE;
 	/* What is happening, then what you can do. The footer is the honest place
 	 * for progress: it is already outside the list, and swapping its text
 	 * means the screen never has to put a modal in front of you. */

@@ -804,7 +804,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * Over the USB cable, where a device does it that way, it is Down to the
 	 * Wire, and the cable is always there to try. */
 	full[PM_XFER]         = u->cable_xfer
-	                      ? (menu_row){ XFER_NAME_CABLE, NULL, true }
+	                      ? (menu_row){ XFER_NAME_CABLE, u->via_phone ? T(S_XFER_PHONE_ON) : NULL, true }
 	                      : (menu_row){ XFER_NAME_WIFI, NEEDS_WIFI(net), net };
 	/* On no network with an adapter that can host one, the screen makes its
 	 * own (src/hotspot.h), and the row says that is what will happen. */

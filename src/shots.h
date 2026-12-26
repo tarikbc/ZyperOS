@@ -130,6 +130,7 @@ extern const char *shot_testbuild;
 extern const char *shot_boardtest;
 extern int shot_language;
 extern int shot_music_page;
+extern bool shot_wifi_page;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
