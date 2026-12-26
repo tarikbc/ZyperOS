@@ -1363,9 +1363,15 @@ def main():
             page.until("!document.querySelector('#list li.sel')")
             # A finger held still on a row picks it, and the list is picking
             (x0, y0) = at(row('A Twice.nes'))
+            page.js("window.__clicks = 0; addEventListener('click', () => { __clicks++; }, true)")
             page.dt.call('Input.dispatchTouchEvent', type='touchStart', touchPoints=[{'x': x0, 'y': y0}])
             lifted = held(page)
             page.dt.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
+            # A finger's click comes after it is let go, in the browser's own
+            # time, and one here would put the pick down again. The move is
+            # answered once the page has had all that was sent before it
+            page.dt.call('Input.dispatchMouseEvent', type='mouseMoved', x=1, y=1)
+            check(page.js('__clicks') == 0, f"a held finger let go is no press on the row ({page.js('__clicks')} clicks)")
             check(lifted and page.until(f"{row('A Twice.nes')}.classList.contains('sel') && "
                                         "!document.getElementById('selbar').hidden"),
                   f'a finger held still on a row picks it, and the bar comes up (lifted: {lifted})')

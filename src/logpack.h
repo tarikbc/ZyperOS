@@ -107,16 +107,23 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
 #define LOGPACK_PORT_LOGS 10
 
 /* The logs a port's first-time setup writes beside its log.txt, which its
- * log.txt does not hold: the step that failed is only there. TMNT:
- * Shredder's Revenge's texture repack writes repack.log; the GameMaker
- * ports' patcher (Shovel Knight Pocket Dungeon, Dokimon) patchlog.txt and,
- * on an error, patcherr.txt. A failed setup says only "Fatal error
- * performing first time setup" on screen and in log.txt (2026-12-17, a
- * Brick after an update: no log of the step was left). Each goes in as
- * log.txt does, only where it is a file in the folder of a port whose
- * log.txt went in, its last LOGPACK_SETUP_TAIL: at most 11 ports x 3 x
- * 64 KB more before gzip. */
-#define LOGPACK_SETUP_LOGS "repack.log", "patchlog.txt", "patcherr.txt"
+ * log.txt does not hold: the step that failed is only there. A texture
+ * repack writes repack.log (TMNT: Shredder's Revenge) or textures.log (Scott
+ * Pilgrim EX), SuperXYX asset_install.log, and the GameMaker ports' patcher
+ * patchlog.txt (Shovel Knight Pocket Dungeon, Dokimon). On an error a patch
+ * script moves its log to another name, so patchlog.txt is gone just when it
+ * is asked for: patchlog_error.txt in 60 ports (Hotline Sanzu), patcherr.txt
+ * in 22 and patch_error.txt in 18, over PortMaster's two repositories
+ * (2026-12-24). A failed setup says only "Fatal error performing first time
+ * setup" on screen and in log.txt (2026-12-17, a Brick after an update: no
+ * log of the step was left), or that it worked (Hotline Sanzu, a runtime it
+ * needs not on the card). Each goes in as log.txt does, only where it is a
+ * file in the folder of a port whose log.txt went in, its last
+ * LOGPACK_SETUP_TAIL: a port has one or two of them, and at most 11 ports x
+ * 7 x 64 KB more before gzip. */
+#define LOGPACK_SETUP_LOGS \
+	"repack.log", "textures.log", "asset_install.log", "patchlog.txt", \
+	"patchlog_error.txt", "patch_error.txt", "patcherr.txt"
 #define LOGPACK_SETUP_TAIL (64L * 1024)
 
 /* The record a first start and a System Update's keep on the card's boot

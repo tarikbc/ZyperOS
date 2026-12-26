@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-gblink
 #@ quiet
 #| the Link Cable's core side on this computer, with Gambatte and mk/patches/gambatte-link.patch

@@ -1786,8 +1786,17 @@ download over it as over Wi-Fi. The one thing held back, since the phone may
 be on mobile data, is System Update's download: one cut short waits for **A**
 rather than starting again by itself. A phone's or a handheld's Wi-Fi
 hotspot, joined with a USB Wi-Fi adapter, is Wi-Fi like any other and holds
-nothing back. An iPhone shares its network over USB only with a
-computer it trusts, which the handheld cannot be, so use Wi-Fi File Transfer
+nothing back.
+
+With Wi-Fi joined as well, the phone goes first: you plugged it in for its
+internet. **USB File Transfer** in MENU then says **Online**, and the Wi-Fi
+page **Online through your phone**, as this may be mobile data. A download
+that began on Wi-Fi ends on Wi-Fi, and Wi-Fi takes over when the phone goes.
+If the phone and your Wi-Fi use the same addresses (both `192.168.1.x`, for
+example), the handheld cannot tell their devices apart: Sync may then not
+reach your other device until you unplug the phone.
+
+An iPhone shares its network over USB only with a computer it trusts, which the handheld cannot be, so use Wi-Fi File Transfer
 with an iPhone. Some Android devices have no USB tethering at all (the AYN
 Thor, an Android gaming handheld, offers it neither in Settings nor in its
 USB notification): with one of those, use Wi-Fi File Transfer too, or
@@ -2560,7 +2569,10 @@ play: both, newer first, with where and how long each was played. The other
 one is kept for 30 days.
 
 **Older copies.** A save that is replaced or deleted on one device is kept
-on the others for 30 days, in the folder's `.stversions`.
+on the others for 30 days, in the folder's `.stversions`. Look there too when
+a game starts with **The game's save failed**: the file the game had stays
+on that card beside the save, its name ending in `.srm.unread`, and what you
+save from then on is sent as always.
 
 **Where the files are**, as your computer sees them: a folder for each
 system's saves (**Game Boy Advance**, on the card `Saves/Game Boy
@@ -3399,7 +3411,7 @@ A game whose battery save you put in or changed after you left it starts from th
 
 ### Sending the logs
 
-Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written, and beside it the log a port's first-time setup wrote, such as `repack.log` or `patchlog.txt`, its last 64 KB), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), on the Brick, the Brick Pro and the Smart Pro the battery's level and voltage at each start, at each jump of the level and at each power-off, with the power chip's own word on it (`battery.log`, which shows whether the battery really runs down while the handheld is off), on the Pixel 2, the R36S, the G350 and the RG35XX SP the record the first start keeps on the card's boot partition (`zyperos-setup.txt`: the memory's type, the card, and each message from the system as the copy ran), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses and the serial numbers of the handheld's chip and of USB devices, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
+Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written, and beside it the log a port's first-time setup wrote, such as `repack.log`, `patchlog.txt` or, when it failed, `patchlog_error.txt`, its last 64 KB), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), on the Brick, the Brick Pro and the Smart Pro the battery's level and voltage at each start, at each jump of the level and at each power-off, with the power chip's own word on it (`battery.log`, which shows whether the battery really runs down while the handheld is off), on the Pixel 2, the R36S, the G350 and the RG35XX SP the record the first start keeps on the card's boot partition (`zyperos-setup.txt`: the memory's type, the card, and each message from the system as the copy ran), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses and the serial numbers of the handheld's chip and of USB devices, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
 
 ### A start that takes too long, or a restart
 

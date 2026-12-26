@@ -14,7 +14,9 @@
  *     sent as one change of its config, however many there are;
  *   - a game's save folder decided by its save, never by a cartridge's
  *     clock (.rtc) alone: Sync off, the save in Saves/; Sync on, that save
- *     copied in with its clock; a game with no save, its clock's folder;
+ *     copied in with its clock; a game with no save, its clock's folder; a
+ *     system's folder that can't be looked into, that folder and never an
+ *     older save in Saves/; a save that can't be copied in, the one in Saves/;
  *   - Add a Phone or Computer's list: the devices heard on the Wi-Fi and the
  *     ones asking to connect, by name and the first seven of their ID, not
  *     this one nor one Syncthing has; in the order first found as the list
@@ -553,6 +555,31 @@ int main(int argc, char **argv)
 		syncd_save_dir("Game Boy Color", "Pokemon Gold", sd, sizeof sd);
 		snprintf(want, sizeof want, "%s/Saves/Game Boy Color", card);
 		CHECK(!strcmp(sd, want), "a game with no save anywhere: its clock's folder, got %s", sd);
+		/* A save in the system's folder that has not got its name:
+		 * it is there all the same, the older one in Saves/ not the game's */
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Cut Game.srm.tmp", card);
+		put(p, "the newest", 60);
+		snprintf(p, sizeof p, "%s/Saves/Cut Game.srm", card);
+		put(p, "an old one", 600);
+		syncd_save_dir("Game Boy Color", "Cut Game", sd, sizeof sd);
+		CHECK(!strcmp(sd, want), "Sync off, a save with its name still to come in the system's folder: that folder, got %s", sd);
+		/* but a part of one, a first save not written whole, is not the game's save */
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Part Game.srm.tmp", card);
+		put(p, "half", 60);
+		snprintf(p, sizeof p, "%s/Saves/Part Game.srm", card);
+		put(p, "the save, whole", 600);
+		syncd_save_dir("Game Boy Color", "Part Game", sd, sizeof sd);
+		snprintf(want, sizeof want, "%s/Saves", card);
+		CHECK(!strcmp(sd, want), "Sync off, a part in the system's folder, shorter than the save in Saves/: the save's folder, got %s", sd);
+		/* A folder nothing can be looked up in (a link to itself here, a
+		 * damaged one on a card): the game's save may be in it */
+		snprintf(want, sizeof want, "%s/Saves/Game Gear", card);
+		CHECK(!symlink("Game Gear", want), "a folder that can't be looked into");
+		snprintf(p, sizeof p, "%s/Saves/Far Game.srm", card);
+		put(p, "an old one", 600);
+		syncd_save_dir("Game Gear", "Far Game", sd, sizeof sd);
+		CHECK(!strcmp(sd, want), "Sync off, a system's folder that can't be looked into: that folder, not the older save's, got %s", sd);
+		unlink(want);
 	}
 #endif
 
@@ -571,6 +598,15 @@ int main(int argc, char **argv)
 		mkdir(p, 0755);
 		snprintf(p, sizeof p, "%s/Saves/Moss Knight.srm", card);
 		if ((o = fopen(p, "w"))) { fputs("the save", o); fclose(o); }
+		/* one whose newer save is in the system's folder, its name to come */
+		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance/Cut Knight.gba", card);
+		if ((o = fopen(p, "w"))) fclose(o);
+		snprintf(p, sizeof p, "%s/Saves/Cut Knight.srm", card);
+		if ((o = fopen(p, "w"))) { fputs("an old one", o); fclose(o); }
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Cut Knight.srm.tmp", card);
+		if ((o = fopen(p, "w"))) { fputs("the newest", o); fclose(o); }
 		/* and a game kept in a folder of the Roms folder */
 		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance/Hacks", card);
 		mkdir(p, 0755);
@@ -646,6 +682,32 @@ int main(int argc, char **argv)
 		CHECK(holds(p, "its clock"), "its clock with it, over the one alone");
 		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.srm", card);
 		CHECK(holds(p, "the save put in"), "and the one in Saves/ left as it was");
+		/* the save whose name is still to come: nothing over its name */
+		syncd_save_dir("Game Boy Color", "Cut Game", sd, sizeof sd);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Cut Game.srm", card);
+		CHECK(!strcmp(sd, want) && access(p, F_OK), "Sync on, the same: that folder, and the old one not copied there");
+		syncd_save_dir("Game Boy Color", "Part Game", sd, sizeof sd);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Part Game.srm", card);
+		CHECK(!strcmp(sd, want) && holds(p, "the save, whole"), "Sync on, a part there: the save in Saves/ copied in");
+		/* and in Saves/, it is what is copied in */
+		snprintf(p, sizeof p, "%s/Saves/Cut Two.srm.tmp", card);
+		put(p, "the only one", 60);
+		syncd_save_dir("Game Boy Color", "Cut Two", sd, sizeof sd);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Cut Two.srm.tmp", card);
+		CHECK(!strcmp(sd, want) && holds(p, "the only one"), "in Saves/ with its name still to come: copied in as it is");
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Cut Knight.srm", card);
+		CHECK(access(p, F_OK), "nor as Sync starts");
+		snprintf(want, sizeof want, "%s/Saves/Game Gear", card);
+		CHECK(!symlink("Game Gear", want), "a folder that can't be looked into");
+		syncd_save_dir("Game Gear", "Far Game", sd, sizeof sd);
+		CHECK(!strcmp(sd, want), "Sync on, the same: that folder, got %s", sd);
+		unlink(want);
+		/* and one a save can't be copied into (a file has its name) */
+		put(want, "no folder", 60);
+		syncd_save_dir("Game Gear", "Far Game", sd, sizeof sd);
+		snprintf(p, sizeof p, "%s/Saves", card);
+		CHECK(!strcmp(sd, p), "Sync on, a save that can't be copied in: the game goes on from the one in Saves/, got %s", sd);
+		unlink(want);
 	}
 #endif
 	for (i = 0; i < 100 && !log_count("PUT /rest/config/folders", "zyperos-states"); i++) pass(&f, 50);
@@ -657,6 +719,32 @@ int main(int argc, char **argv)
 	      log_count("PUT /rest/config/folders", NULL));
 	CHECK(!log_count("PUT /rest/config/folders", "P56IOI7-MZJNU2Y"), "no folder shared with the device nobody confirmed");
 #ifndef SYNCD_CHECK_OLD
+	/* A folder shared by a version before had fewer ignore lines, and its
+	 * config is not sent again: the lines are, for it alone */
+	{
+		static const char GBA[] = "POST /rest/db/ignores?folder=zyperos-saves-game-boy-advance";
+		char p[700];
+		FILE *o;
+		int puts = log_count("PUT /rest/config/folders", NULL), all = log_count("POST /rest/db/ignores", NULL),
+		    one = log_count(GBA, NULL);
+
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/.stignore", card);
+		CHECK(one == 1 && has_text(p, "*.srm.unread*\n"), "a system's saves sent with their ignore lines");
+		if ((o = fopen(p, "w"))) {
+			fputs("*.zyperos-new\n", o);
+			fclose(o);
+		}
+		syncd_set_group(SG_STATES, true);
+		for (i = 0; i < 100 && log_count(GBA, NULL) == one; i++) pass(&f, 50);
+		CHECK(has_text(p, "*.zyperos-new\n") && has_text(p, "*.srm.unread*\n") && has_text(p, "*.srm.tmp\n"), "the lines it had not are there");
+		syncd_set_group(SG_STATES, true);
+		pass(&f, 600);
+		CHECK(log_count(GBA, NULL) == one + 1 && log_count("POST /rest/db/ignores", NULL) == all + 1 &&
+		      log_count("PUT /rest/config/folders", NULL) == puts,
+		      "sent once, for that folder alone, no config changed: %d, %d and %d",
+		      log_count(GBA, NULL) - one, log_count("POST /rest/db/ignores", NULL) - all,
+		      log_count("PUT /rest/config/folders", NULL) - puts);
+	}
 	/* The BIOS group (src/syncbios.h): Bios/ shared with no delete taken,
 	 * scanned when Sync asks; every file of it held from Syncthing's first
 	 * scan, then decided once the other device's list is in */
