@@ -961,6 +961,10 @@ EXTRA.setdefault("libpop-same", ("demo", "PS1", ["--libpop", "same"]))
 # ...and over a games shelf, where MENU > Rescan Folder reads the card again
 EXTRA.setdefault("libpop-shelf", ("demo", "PS1", ["--screen", "games", "--libpop", "found:600"]))
 EXTRA.setdefault("libpop-shelf-result", ("demo", "PS1", ["--screen", "games", "--libpop", "result:600,0,1"]))
+# The toast a computer on the cable brings up (DESIGN.md 11.36): with the key that
+# opens File Transfer, and without it while File Transfer runs over Wi-Fi
+EXTRA.setdefault("cable-toast", ("demo", "PS1", ["--cable-toast"]))
+EXTRA.setdefault("cable-toast-no-key", ("demo", "PS1", ["--cable-toast-no-key"]))
 EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
 EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row
