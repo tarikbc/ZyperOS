@@ -20,7 +20,14 @@ Q=$1
 P=$2
 fail() { echo "qemu-sources-check: $*" >&2; exit 1; }
 T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$T"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 
 tar -tf "$Q" > "$T/names" 2> /dev/null || fail "$Q is not a tar"
 for f in README.txt manifest.csv plastron/package/px2sim/px2sim.mk plastron/package/px2sim/src/px2sim.c \
@@ -61,3 +68,4 @@ if [ -s "$T/missing" ]; then
 	exit 1
 fi
 echo "qemu-sources-check: $n packages: $px2 with the Pixel 2's sources, $here in the QEMU sources, $free under licenses that ask for no source"
+DONE=1

@@ -70,7 +70,14 @@ sign)
 	PUB=$PUBDIR/$ID.pem
 	[ -f "$PUB" ] || die "the key's public half is not in $PUB, so no system image trusts it"
 	TMP=$(mktemp -d)
-	trap 'rm -rf "$TMP"' EXIT
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	on_exit() {
+		exit_rc=$?
+		rm -rf "$TMP"
+		[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+		exit "$exit_rc"
+	}
+	trap on_exit EXIT
 	"$OPENSSL" pkeyutl -sign -inkey "$KEY" -rawin -in "$LIST" -out "$TMP/sig"
 	[ "$(wc -c < "$TMP/sig" | tr -d ' ')" = 64 ] || die "the signature is not 64 bytes"
 	# Checked against the public file the image carries, not the private key
@@ -90,3 +97,4 @@ id)
 	exit 2
 	;;
 esac
+DONE=1

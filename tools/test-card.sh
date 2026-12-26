@@ -210,7 +210,14 @@ fi
 
 TMP=${TMPDIR:-/tmp}
 STAGE=$(mktemp -d "${TMP%/}/test-card.XXXXXX")
-trap 'rm -rf "$STAGE"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$STAGE"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 # The image under its release name, as a link: nothing is copied
 ln -s "$IMAGE" "$STAGE/$ASSET"
 printf '%s  %s\n' "$SUM" "$ASSET" > "$STAGE/SHA256SUMS"
@@ -246,6 +253,7 @@ if [ $DRY = 1 ]; then
 	echo
 	echo "The notes would be:"
 	sed 's/^/  | /' "$STAGE/NOTES.md"
+	DONE=1
 	exit 0
 fi
 
@@ -262,3 +270,4 @@ STATE=$(gh release view "$TAG" --repo $REPO --json isPrerelease,isDraft --jq '"\
 [ "$STATE" = "true false" ] || die "$TAG is not a published pre-release on GitHub (pre-release, draft: $STATE)"
 echo
 gh release view "$TAG" --repo $REPO --json url --jq .url
+DONE=1
