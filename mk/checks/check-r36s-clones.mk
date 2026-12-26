@@ -29,8 +29,9 @@ CHECKS += check-r36s-clones
 #| tree every button, the volume keys, the sticks, the RK817's interrupt, the DC port, the OTG
 #| port's 5 V on the RK817's switch, both slots' UHS modes, the board's sound card and jack, the
 #| light (red and blue, blue alone named) and the rails as the board's stock tree has them, and
-#| no pin held twice. Host Python and
-#| dtc, no device
+#| no pin held twice. No overlay turns off a supply it names, and r36s-panel.py, on trees written
+#| in the check, takes a panel's enable line with no supply beside it as its power switch. Host
+#| Python and dtc, no device
 
 # The R36S clone boards' overlays and their wiring (plastron/scripts/r36s-clone-check.py)
 check-r36s-clones:
