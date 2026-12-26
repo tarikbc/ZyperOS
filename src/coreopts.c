@@ -27,6 +27,11 @@ static const dev_default SHARED[] = {
 	/* pcsx_rearmed's frameskip on "auto": Diatom drives it with a hint
 	 * (diatom/src/env.c), and its "auto" skips a frame reported as about to
 	 * underrun, which Diatom says only of frames fast forward will not show.
+	 * Upstream's "auto" also dropped pictures with no frame marked, down to
+	 * 30 or 20 a second at 1x; mk/patches/pcsx_rearmed-frameskip-auto.patch
+	 * ends that. At 1x it still differs from "disabled" in one thing: a
+	 * picture the GPU thread has not finished at the vblank is shown at the
+	 * next, and the game does not wait for it.
 	 * The PlayStation's fast forward is not yet measured on the Pixel 2. */
 	{ "coreopt..pcsx_rearmed_frameskip_type", "auto" },
 	/* PicoDrive's, for the Sega CD and 32X, the same way: not yet measured

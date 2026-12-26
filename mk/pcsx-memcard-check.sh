@@ -6,7 +6,9 @@
 # changed one (FLAG must be "new card"). Then states cross between the core and
 # the buildbot's build of the same commit, both ways, and must load.
 # mk/patches/pcsx_rearmed-memcard-resume.patch is what makes the first hold;
-# the buildbot core fails it.
+# the buildbot core fails it. Last, one game after another in the loaded core:
+# the next one's cards must be empty, its own .srm is what it plays with, and a
+# reset keeps the card. mk/patches/pcsx_rearmed-memcard-fresh.patch does that.
 #
 #   sh mk/pcsx-memcard-check.sh [core.so [other.so]]
 #
