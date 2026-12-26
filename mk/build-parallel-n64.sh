@@ -56,7 +56,7 @@ SRC=${1:-/tmp/zyperos-parallel-n64}
 PIN=334998e6129debe50f7ef9c5cd1e995460ae2da8   # libretro/parallel-n64, ROGUE OS's "2.0-rc2 334998e"
 TAR_SHA=8fa8b47f718c8f8d003108c22c67b906995c8315aa9dd385eb413bb70b68d7d7
 SOURCE_DATE_EPOCH=1794096000   # 2026-11-08T00:00:00Z; __DATE__ "Nov  8 2026"
-SHA=d414fc3019c04ff31da9a373636f44821d159551751b3dc88af1b1aa88c3d539
+SHA=2132a18750cca533a77eb39d6a5a67bce9a399c6c9d3bcc46ce70a6060858fe3
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
