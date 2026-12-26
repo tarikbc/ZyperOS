@@ -11,6 +11,12 @@
  * (word 4 its last pet, word 7 its note). TrimUI's and our boot loaders use
  * words 2, 5 and 6 only.
  *
+ * Word 3 is lent to the kernel's corewatch: a core that finds another one
+ * stopped writes there which, and where it was. A record with that word is
+ * said without its battery and memory, and from then on nothing more is noted.
+ * A core that came back when it was called leaves such a word too (0x2b): then
+ * words 0 and 1 go on.
+ *
  * And with -m it changes one thing from one start to the next, so a session
  * that stops says which of the two setups it had: the system and GPU supply
  * (the AXP2202's DCDC2) always in PWM, as TrimUI has it, or free to switch
@@ -24,9 +30,12 @@
  *           14:8 its voltage code (REG 84h), 7:0 a sum over the others
  *   word 1  31:24 CPU supply / 10 mV, 23:16 CPU clock / 8 MHz, 15:8 CPU C, 7:0 GPU C
  *   word 3  31:24 battery / 20 mV, 23:16 memory free / 4 MB, 15:8 GPU clock / 8 MHz,
- *           7:0 battery's current / 20 mA + 128
- *   word 4  hwdog's (-t): 31:16 seconds since the start / 2 at its last pet,
- *           15:8 0xd6, 7:0 their sum
+ *           7:0 battery's current / 20 mA + 128. Or corewatch's, by 31:24
+ *           being 0x2a, 0.84 V (0x2b for one that came back), which no
+ *           battery has here: 23:22 the core,
+ *           21:16 its step, 15:8 its interrupt (255 none), 7:4 the cores
+ *           that stood, 3 it still took interrupts, 2 the CPU's speed was
+ *           changing, 1:0 the core that saw it
  */
 #include <dirent.h>
 #include <errno.h>
@@ -96,27 +105,47 @@ static void rec_pack(const struct rec *r, uint32_t w[3])
 	w[0] |= sum(w, 3);
 }
 
+static void rec_fields(uint32_t w0, uint32_t w1, uint32_t w3, struct rec *r)
+{
+	*r = (struct rec){ .s = (w0 >> 16) * 2, .pwm = w0 >> 15 & 1, .dcdc2 = w0 >> 8 & 0x7f,
+		.cpu_mv = (w1 >> 24) * 10, .cpu_mhz = (w1 >> 16 & 0xff) * 8, .cpu_c = w1 >> 8 & 0xff, .gpu_c = w1 & 0xff,
+		.batt_mv = (w3 >> 24) * 20, .free_mb = (w3 >> 16 & 0xff) * 4, .gpu_mhz = (w3 >> 8 & 0xff) * 8,
+		.batt_ma = ((int)(w3 & 0xff) - 128) * 20 };
+}
+
 static bool rec_unpack(const uint32_t in[3], struct rec *r)
 {
 	uint32_t w[3] = { in[0] & ~0xffu, in[1], in[2] };
 
 	if (sum(w, 3) != (in[0] & 0xff)) return false;
-	*r = (struct rec){ .s = (w[0] >> 16) * 2, .pwm = w[0] >> 15 & 1, .dcdc2 = w[0] >> 8 & 0x7f,
-		.cpu_mv = (w[1] >> 24) * 10, .cpu_mhz = (w[1] >> 16 & 0xff) * 8, .cpu_c = w[1] >> 8 & 0xff, .gpu_c = w[1] & 0xff,
-		.batt_mv = (w[2] >> 24) * 20, .free_mb = (w[2] >> 16 & 0xff) * 4, .gpu_mhz = (w[2] >> 8 & 0xff) * 8,
-		.batt_ma = ((int)(w[2] & 0xff) - 128) * 20 };
+	rec_fields(w[0], w[1], w[2], r);
 	return true;
 }
 
 /* The AXP2202's DCDC2: 0.5 to 1.2 V in 10 mV steps, then 20 mV to 1.54 V */
 static unsigned dcdc2_mv(unsigned code) { return code <= 70 ? 500 + code * 10 : 1220 + (code - 71) * 20; }
 
-/* hwdog's word: seconds at its last pet, or -1 */
-static int pet_at(uint32_t w)
-{
-	uint32_t v = w & ~0xffu;
+/* corewatch's word, its steps as the kernel's include/linux/corewatch.h has them */
+static bool is_back(uint32_t w) { return w >> 24 == 0x2b; }
+static bool is_watch(uint32_t w) { return w >> 24 == 0x2a || is_back(w); }
 
-	return (w >> 8 & 0xff) == 0xd6 && sum(&v, 1) == (w & 0xff) ? (int)(w >> 16) * 2 : -1;
+static const char *step_name(unsigned step)
+{
+	static const char *const names[] = { "no step", "idle in WFI", "idle, a deeper state asked of the firmware",
+		"the GPU power unit's interrupt, its status", "the GPU's core power off, isolating it",
+		"the GPU's core power off, the switch", "the GPU's core power on, the switches",
+		"the GPU's core power on, isolation out", "the GPU power unit's answer", "the GPU's clock register" };
+
+	return step < sizeof names / sizeof *names ? names[step] : "a step not known here";
+}
+
+static int watch_text(uint32_t w, char *out, size_t size)
+{
+	return snprintf(out, size, "core %u %s: %s; interrupt %u%s; cores standing 0x%x%s; seen by core %u (word %08x)",
+		(unsigned)(w >> 22 & 3), is_back(w) ? "stood for 5 s and came back when it was called"
+		: w & 8 ? "lost its timer and still took interrupts" : "stopped", step_name(w >> 16 & 63),
+		(unsigned)(w >> 8 & 255), (w >> 8 & 255) == 255 ? " (none)" : "", (unsigned)(w >> 4 & 15),
+		w & 4 ? "; the CPU's speed was changing" : "", (unsigned)(w & 3), (unsigned)w);
 }
 
 static bool pwm_next(bool have, bool before) { return !have || !before; }
@@ -207,17 +236,31 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	have = rec_unpack((uint32_t[3]){ w[0], w[1], w[3] }, &r);
-	if (have) {
+	if (is_watch(w[3])) {
+		char text[300];
+
+		/* Words 0 and 1 stand, but their sum was over the battery's too */
+		rec_fields(w[0], w[1], 0, &r);
+		have = true;
+		watch_text(w[3], text, sizeof text);
+		say("the session before %s: %s", is_back(w[3]) ? "had a core that stood" : "ended in a stopped core", text);
 		say("the session before, last noted %u s after its start: system and GPU supply %u mV, %s; CPU %u mV "
-		    "at %u MHz, %u C; GPU %u MHz, %u C; battery %u mV, %d mA; %u MB free; hwdog's last pet at %d s",
+		    "at %u MHz, %u C; GPU %u C; battery and memory not kept", r.s, dcdc2_mv(r.dcdc2),
+		    r.pwm ? "always PWM" : "by the load", r.cpu_mv, r.cpu_mhz, r.cpu_c, r.gpu_c);
+	} else if (have) {
+		say("the session before, last noted %u s after its start: system and GPU supply %u mV, %s; CPU %u mV "
+		    "at %u MHz, %u C; GPU %u MHz, %u C; battery %u mV, %d mA; %u MB free",
 		    r.s, dcdc2_mv(r.dcdc2), r.pwm ? "always PWM" : "by the load", r.cpu_mv, r.cpu_mhz, r.cpu_c, r.gpu_mhz,
-		    r.gpu_c, r.batt_mv, r.batt_ma, r.free_mb, pet_at(w[4]));
+		    r.gpu_c, r.batt_mv, r.batt_ma, r.free_mb);
 	} else {
 		r = (struct rec){ 0 };
 		say("no record of the session before (%08x %08x %08x)", w[0], w[1], w[3]);
 	}
 	if ((g_axp = open(argv[2], O_RDWR | O_CLOEXEC)) < 0 || (mode = axp_read(AXP_MODE)) < 0) {
 		say("the power chip not read on %s (%s): nothing kept", argv[2], strerror(errno));
+		/* Said once: no note goes over a watch's word in this session */
+		w[3] = 0;
+		if (pwrite(nv, &w[3], 4, 12) != 4) say("the old word stays (%s)", strerror(errno));
 		return 1;
 	}
 	if (alternate) {
@@ -252,6 +295,11 @@ int main(int argc, char **argv)
 			.gpu_mhz = clip(file_long(DEBUG_DIR "/clk/pll_gpu/clk_rate", 0) / 1000000, 2040),
 			.batt_ma = (int)(file_long(batt_i, 0) / 1000) };
 		rec_pack(&r, o);
+		/* A core stopped in this session: its word stays (the first round's is the session before's) */
+		if (i && pread(nv, w, 4, 12) == 4 && is_watch(w[0])) {
+			if (!is_back(w[0])) return 0;
+			o[2] = w[0];
+		}
 		if (pwrite(nv, &o[1], 4, 4) != 4 || pwrite(nv, &o[2], 4, 12) != 4 || pwrite(nv, &o[0], 4, 0) != 4) return 1;
 		if (!i) say("noted every %d s: CPU supply %s, heat %s %s, battery %s", EACH_S, cpu_uv, cpu_t, gpu_t, batt_v);
 		sleep(EACH_S);
