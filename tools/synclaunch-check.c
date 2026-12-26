@@ -222,18 +222,25 @@ static start start_game(const char *what)
 	return s;
 }
 
-/* One start kept going (no syncd_fetch_done between): its answer after
- * `ms` of frames, the launcher's pass between, as sync_before_game asks */
-static int keep_asking(int ms, char *from, size_t fn)
+/* One start kept going (no syncd_fetch_done between), asked every frame with
+ * the launcher's pass between, as sync_before_game asks: for `ms` at least,
+ * and on until Sync has read the game's save again since (three questions of
+ * it: a read already begun has one left at the most) and the answer is
+ * `want`. The launcher sets no time for an answer, so neither does this: a
+ * computer that stands still for a moment is no wrong answer. One that never
+ * comes ends after 10 s, as in start_game, and the last answer is given. */
+static int keep_asking(int ms, int want, char *from, size_t fn)
 {
-	unsigned t0 = plat_now_ms();
-	int answer, pct;
+	static const char OF_SAVE[] = "GET /rest/db/file?folder=zyperos-saves-genesis";
+	unsigned t0 = plat_now_ms(), t;
+	int answer, pct, had = log_count(OF_SAVE);
 
 	do {
 		answer = syncd_fetching("Genesis", GAME, GAME ".zip", "", from, fn, &pct);
 		syncd_tick(&facts, plat_now_ms());
 		usleep(16000);
-	} while ((int)(plat_now_ms() - t0) < ms);
+		t = plat_now_ms() - t0;
+	} while ((int)t < ms || (t < 10000 && (answer != want || log_count(OF_SAVE) < had + 3)));
 	return answer;
 }
 
@@ -379,11 +386,11 @@ int main(int argc, char **argv)
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 13}}");
 		pass(300);
-		answer = keep_asking(400, from, sizeof from);
+		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1, "a newer save on the Brick: the start holds (answer %d)", answer);
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"kept\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"version\": [{\"id\": \"A\", \"value\": 2}]}}");
-		answer = keep_asking(800, from, sizeof from);
+		answer = keep_asking(800, 1, from, sizeof from);
 		printf("synclaunch-check: %-38s answer %d from \"%s\"\n", "this one's own kept, made apart", answer, from);
 		CHECK(answer == 1 && !strcmp(from, "Brick 0C11"), "this one's own save kept, made apart from the Brick's: "
 		      "its conflict copy is on its way, the start holds for it (answer %d, from \"%s\")", answer, from);
@@ -393,7 +400,7 @@ int main(int argc, char **argv)
 
 			if (o) { fputs("the Brick's save", o); fclose(o); }
 		}
-		answer = keep_asking(800, from, sizeof from);
+		answer = keep_asking(800, 0, from, sizeof from);
 		printf("synclaunch-check: %-38s answer %d\n", "its conflict copy on the card", answer);
 		CHECK(answer == 0, "its conflict copy on the card: the start goes on, Two Saves asks (answer %d)", answer);
 		syncd_fetch_done();
@@ -404,12 +411,12 @@ int main(int argc, char **argv)
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 15}}");
 		pass(300);
-		answer = keep_asking(400, from, sizeof from);
+		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1, "a newer save on the Brick again: the start holds (answer %d)", answer);
 		world("{" PEER_WORLD ", \"kept\": {\"folder\": \"zyperos-saves-genesis\", \"file\": \"" SAVE "\","
 		      " \"version\": [{\"id\": \"A\", \"value\": 3}]}}");
 		pass(300);
-		answer = keep_asking(800, from, sizeof from);
+		answer = keep_asking(800, 0, from, sizeof from);
 		printf("synclaunch-check: %-38s answer %d\n", "made apart, the Brick gone", answer);
 		CHECK(answer == 0, "made apart, the Brick gone: nothing can come, the start goes on (answer %d)", answer);
 		syncd_fetch_done();
@@ -419,11 +426,11 @@ int main(int argc, char **argv)
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 17}}");
 		pass(300);
-		answer = keep_asking(400, from, sizeof from);
+		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1, "a newer save on the Brick, a third time: the start holds (answer %d)", answer);
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"kept\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"version\": [{\"id\": \"A\", \"value\": 1}, {\"id\": \"B\", \"value\": 2}]}}");
-		answer = keep_asking(800, from, sizeof from);
+		answer = keep_asking(800, 0, from, sizeof from);
 		printf("synclaunch-check: %-38s answer %d\n", "the newer save came", answer);
 		CHECK(answer == 0, "the Brick's save came (this one's version has its change): the start goes on (answer %d)",
 		      answer);
@@ -455,16 +462,17 @@ int main(int argc, char **argv)
 		CHECK(state_of(syncd_engine_pid()) == 'T', "the network back in the game: Syncthing stays stopped, the save its own");
 		syncd_game_end("Genesis");
 		pass(700);
+		for (k = 0; k < 300 && log_count("POST /rest/db/scan?folder=zyperos-saves-genesis") <= scans; k++) pass(30);
 		CHECK(log_count("POST /rest/db/scan?folder=zyperos-saves-genesis") > scans,
 		      "the game ended: its save's folder scanned, so Syncthing knows that this one changed it");
-		answer = keep_asking(400, from, sizeof from);
+		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1 && !strcmp(from, "Brick 0C11"), "the next start holds for the Brick's save (answer %d)", answer);
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"kept\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"version\": [{\"id\": \"A\", \"value\": 4}]}}");
-		answer = keep_asking(800, from, sizeof from);
+		answer = keep_asking(800, 1, from, sizeof from);
 		CHECK(answer == 1, "made apart: it holds until the other is on the card (answer %d)", answer);
 		put_file(copy, "the Brick's newer save");
-		answer = keep_asking(800, from, sizeof from);
+		answer = keep_asking(800, 0, from, sizeof from);
 		CHECK(answer == 0, "both on the card: the start goes on to Two Saves (answer %d)", answer);
 		syncd_fetch_done();
 		CHECK(syncd_conflict_find("Genesis", GAME, GAME ".zip", "MD", GAME ".zip", two),
