@@ -45,7 +45,11 @@ const char *P_CARD, *P_SHARED, *P_USERDATA;
 extern char **environ;
 static unsigned skip;
 static int fails;
+/* Of the passes since both were cleared: the processor time of the longest,
+ * and the first call that could wait (tools/meshd-waits.h) */
 static unsigned worst;
+static const char *waited;
+static bool passing;
 
 #define OK(c, ...) do { if (!(c)) { fails++; printf("  FAIL %s:%d: ", __func__, __LINE__); printf(__VA_ARGS__); putchar('\n'); } } while (0)
 
@@ -74,12 +78,43 @@ static void good(void)
 	facts = (mesh_facts){ .network = true, .battery = 80, .lan_ip = IP(192, 168, 1, 42) };
 }
 
+void wait_call(const char *what)
+{
+	if (passing && !waited) waited = what;
+}
+
+bool wait_none(int fd, const char *what)
+{
+	struct stat st;
+
+	if (!passing || (!fstat(fd, &st) && S_ISREG(st.st_mode)) || fcntl(fd, F_GETFL) & O_NONBLOCK) return true;
+	wait_call(what);
+	return false;
+}
+
+/* This thread's own, which stands still while another program has its place */
+static unsigned busy_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
+}
+
+static void no_wait(void)
+{
+	OK(!waited, "a pass waits: %s", waited);
+	OK(worst < 50, "a pass took %u ms of the processor", worst);
+}
+
 static void pass(void)
 {
-	unsigned t = plat_now_ms(), took;
+	unsigned t = busy_ms(), took;
 
-	meshd_tick(&facts, t);
-	took = plat_now_ms() - t;
+	passing = true;
+	meshd_tick(&facts, plat_now_ms());
+	passing = false;
+	took = busy_ms() - t;
 	if (took > worst) worst = took;
 }
 
@@ -113,6 +148,8 @@ static mesh_status now_status(void)
 
 #define UNTIL(c) do { for (int i_ = 0; i_ < 500 && !(c); i_++) { usleep(10000); pass(); } OK(c, "never: %s", #c); } while (0)
 #define PASSES(n) do { for (int i_ = 0; i_ < (n); i_++) { usleep(5000); pass(); } } while (0)
+
+static void put(const char *name, const char *text);
 
 static bool on_card(void) { return access(state_dir, F_OK) == 0; }
 
@@ -351,12 +388,13 @@ static void deaf(void)
 	join('d');
 	pid = meshd_pid();
 	worst = 0;
+	waited = NULL;
 	meshd_refresh();
 	PASSES(20);
 	signal_it(pid, SIGSTOP);
 	for (int i = 0; i < 200; i++) { meshd_refresh(); pass(); }
 	signal_it(pid, SIGCONT);
-	OK(worst < 50, "a pass took %u ms", worst);
+	no_wait();
 	meshd_sign_out();
 	PASSES(20);
 	OK(meshd_pid() == pid, "not given its time to tell Nord");
@@ -367,7 +405,7 @@ static void deaf(void)
 	meshd_game_end();
 	PASSES(5);
 	OK(meshd_pid() == pid, "the game took its time");
-	OK(worst < 50, "a pass took %u ms", worst);
+	no_wait();
 	skip += 31000;
 	UNTIL(!meshd_pid());
 	OK(state_of(pid) == '?' && !on_card(), "a deaf one is not ended");
@@ -416,6 +454,49 @@ static void launcher_ends(void)
 	OK(state_of(pid) == '?', "one an older launcher left goes on");
 	UNTIL(now_status().state == MS_UP && meshd_pid() != pid);
 	leave();
+	meshd_quit();
+}
+
+/* The launcher starts: the program, which reads the card, waits until that is
+ * over, unless the player wants the network now */
+static void held_back(void)
+{
+	char value[96];
+	int starts;
+
+	join('a');
+	meshd_quit();
+	for (int by = 0; by < 4; by++) {
+		meshd_init("Pixel 2", NULL);
+		good();
+		facts.starting = true;
+		starts = logged("args");
+		PASSES(20);
+		OK(!meshd_pid() && logged("args") == starts, "%d: started before the start was over", by);
+		meshd_value(value, sizeof value);
+		OK(meshd_run() == MR_RUN && !strcmp(value, "Connecting..."), "%d: \"%s\"", by, value);
+		switch (by) {
+		case 0: facts.starting = false; break;
+		case 1: meshd_refresh(); break;
+		case 2: meshd_set_on(false); pass(); meshd_set_on(true); break;
+		case 3: meshd_sign_in(NULL, token('a')); break;
+		}
+		UNTIL(now_status().state == MS_UP);
+		OK(logged("args") == starts + 1, "%d: started %d times", by, logged("args") - starts);
+		/* one that runs is not ended by it */
+		facts.starting = true;
+		PASSES(20);
+		OK(now_status().state == MS_UP, "%d: ended by a start", by);
+		meshd_quit();
+	}
+
+	/* a sign-out that was cut goes first, and is not held back */
+	put("meshnet.signed-out", "");
+	meshd_init("Pixel 2", NULL);
+	OK(!meshd_signed_in() && !on_card(), "a cut sign-out waits for the start");
+	good();
+	PASSES(20);
+	OK(!meshd_pid(), "started after a cut sign-out");
 	meshd_quit();
 }
 
@@ -662,6 +743,7 @@ int main(int argc, char **argv)
 	removed();
 	which();
 	launcher_ends();
+	held_back();
 	out_and_cut();
 	in_and_cut();
 	secrets(said);

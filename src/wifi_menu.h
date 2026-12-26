@@ -24,6 +24,11 @@ typedef struct {
 	bool     scanned;    /* a scan has finished at least once this visit */
 	bool     connected;  /* the last labeling found a connection */
 	long     look_next;  /* when to look for one again (time(), seconds) */
+	/* The internet comes through a phone on the USB cable, Wi-Fi joined or
+	 * not (net_via_phone): the page says so, as it costs mobile data. Asked
+	 * each frame, for a phone that comes or goes with the page open; NULL is
+	 * no */
+	bool   (*via_phone)(void);
 } wifi_ui;
 
 /* Signal as a word. dBm is the honest number and it is also jargon; the list is

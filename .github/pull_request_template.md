@@ -14,13 +14,13 @@ Fixes zyperos.com/board/
 
 ## Workaround?
 
-<!-- "No", or: what the workaround is, why the proper fix has to wait, what the proper fix is, and the maintainer's OK. See CONTRIBUTING.md. -->
+<!-- "No", or: what the workaround is, why the proper fix has to wait, what the proper fix is, and the maintainer's OK. See https://zyperos.com/docs/contributing/pull-requests/#root-cause-not-workarounds -->
 
 ## What changes
 
 ## Checked
 
-<!-- The make check-* targets you ran, and what you tried on a real handheld. For a new device (docs/porting.md): the test card, who ran it on which board, and what worked. -->
+<!-- The make check-* targets you ran, and what you tried on a real handheld. For a new device (https://zyperos.com/docs/porting/before-you-start/): the test card, who ran it on which board, and what worked. -->
 
 ## A new handheld
 

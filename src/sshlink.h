@@ -35,8 +35,8 @@
  * Never with a radio: dropbear binds the cable's address, but Linux answers
  * for any of its addresses on any interface, and the kernel has no netfilter
  * to say otherwise. So SSH with the password does not start, or stops, while
- * any 802.11 interface exists - which on the Pixel 2 it cannot while the one
- * USB port is a computer's cable. A launcher that dies with sessions open
+ * any 802.11 interface exists, or a phone's network (phonelink.h) - which on
+ * the Pixel 2 neither can while the one USB port is a computer's cable. A launcher that dies with sessions open
  * leaves their namespace's name in /tmp, and the next one ends them as it
  * starts.
  *

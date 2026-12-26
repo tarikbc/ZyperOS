@@ -104,7 +104,10 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
 	/* Sync on: only the game goes; its saves and states stay, here and on
 	 * the other devices (DESIGN.md 11.83) */
-	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on() };
+	/* No backups: ZyperOS deletes no file it did not write, and nothing out
+	 * writes them yet, so a .bak there now is one the player made. The change
+	 * that has the installer write them turns this on, and none before it */
+	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on(), false };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
 		free(others);
@@ -135,7 +138,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	for (i = 0; i < plan->n; i++)
 		if (done.went[i] != GD_NOT_THERE)
 			fprintf(stderr, "delete: %s %s %s\n", done.went[i] == GD_WENT ? "deleted" : "KEPT, would not go:",
-			        plan->kind[i] == GD_FILE ? "file" : "folder", plan->path[i]);
+			        plan->kind[i] == GD_FILE || plan->kind[i] == GD_BESIDE ? "file" : "folder", plan->path[i]);
 	fprintf(stderr, "delete: %s %s: %d files and %d folders, %llu bytes, %d still there, "
 	        "%d shared and kept\n", tag, file, done.files, done.folders, done.bytes,
 	        done.failed, plan->kept);

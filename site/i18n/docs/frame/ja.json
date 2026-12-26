@@ -28,6 +28,8 @@
  "How a game starts": "ゲームが起動するまで",
  "Saves and save states": "セーブデータとステートセーブ",
  "Ports": "移植ゲーム",
+ "The design system": "デザインシステム",
+ "Translations": "翻訳",
  "Where you are": "現在の場所",
  "How it works": "仕組み",
  "This page is": "このページのファイル：",
@@ -78,5 +80,16 @@
  "start": "起動",
  "slot": "スロット",
  "pull request": "プルリクエスト",
- "card": "カード"
+ "card": "カード",
+ "Each step in detail": "各ステップの詳細",
+ "Adding a handheld": "携帯ゲーム機の追加",
+ "Boot, display and input": "起動、表示、入力",
+ "The device profile": "デバイスプロファイル",
+ "Games, sound and power": "ゲーム、サウンド、電源",
+ "The drawing, the controls and the words": "図、操作、文字列",
+ "The installer and the site": "インストーラーとサイト",
+ "Release and checks": "リリースとチェック",
+ "With no handheld": "携帯ゲーム機がない場合",
+ "ZyperOS Simulator": "ZyperOS Simulator",
+ "ZyperOS in QEMU": "QEMU で動かす ZyperOS"
 }

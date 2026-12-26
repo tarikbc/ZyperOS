@@ -11,6 +11,7 @@ name: Installer
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - installer/**
       # What its page takes from the rest of the repository at build time
@@ -20,22 +21,48 @@ on:
       - res/web/*.svg
       - site/pixel2.js
       - site/devices.json
+      - res/readme/**systems.png
       # The installers' shared data, which the tests hold to the tables
       - android/app/src/main/assets/installer-data.json
-      # What the tests hold each handheld's row to: its image's card layout
-      # (boot_loader_at) and build (closed), by plastron's flavor for it
+      # What the tests hold each handheld's row to: its profile, its build,
+      # and its image's card layout (boot_loader_at) and packages (closed),
+      # by plastron's flavor for it
+      - config/devices
+      - config/handhelds
+      - config/device/*.mk
+      - src/device/*_profile.c
       - plastron/buildroot/board/*/genimage.cfg
       - plastron/buildroot/board/*/*.flavor
+      - plastron/buildroot/board/*/*.config
       - plastron/buildroot/configs/*_defconfig
       - plastron/buildroot/package/*/*.mk
+      # The boot scripts and the card's files that take the lines the
+      # installer writes, and the Brick's check of its closed files
+      - plastron/buildroot/board/*/*.cmd
+      - plastron/buildroot/board/*/*-boot.txt
+      - plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/brick
+      # The tables it shares with ZyperOS
+      - config/systems.cfg
+      - src/pminstall.h
+      - src/xfer_screen.c
+      - src/xfer_screen.h
+      - plastron/buildroot/package/usbdrive/src/inquiry.h
+      # make check-installer holds this list to what the tests read
       - .github/workflows/installer.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request, and its close, stop its older run (check.yml).
+# A run by hand is a group of its own, so it goes to its end
+concurrency:
+  group: installer-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   linux:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-22.04
     defaults:
       run:
@@ -71,6 +98,7 @@ jobs:
             installer/src-tauri/target/release/bundle/rpm/*.rpm
 
   windows:
+    if: github.event.action != 'closed'
     runs-on: windows-latest
     defaults:
       run:

@@ -58,5 +58,5 @@ export async function dropMarks(env, t = Date.now()) {
 // anybody's. Every other step marks: a new one does too, until it is put here.
 // inbox/sessions runs a tool's drafts, and each marks for itself (src/mcp/act.js)
 const ADDS = new RegExp("^/board/(?:hooks/github|new|me/notify|signout|inbox/sessions(?:/\\d+)?|inbox/\\d+/accept|control-room/machines|comment/\\d+/helpful"
-  + "|t/[\\w.-]+/(?:answer|send|report/\\d+/\\w+)|\\d+/(?:vote|follow|comment|works|broken|still|join|claim|claim/approve|media|logs|logs/helped|logs/allow|plan|urgent|needs-design|area|crash))$");
+  + "|t/[\\w.-]+/(?:answer|send|report/\\d+/\\w+)|\\d+/(?:vote|follow|comment|works|broken|still|join|claim|claim/approve|media|logs|logs/helped|logs/allow|plan|urgent|needs-design|area|crash|pr))$");
 export const onlyAdds = path => ADDS.test(path);
