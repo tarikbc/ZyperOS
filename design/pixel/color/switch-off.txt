@@ -1,0 +1,9 @@
+.sssssssssssss.
+s+++++++++++++s
+s0WWWW10000000s
+s0WWWW100sss00s
+s0WWWW100s0s00s
+s0WWWW100sss00s
+s0111110000000s
+s*************s
+.sssssssssssss.
