@@ -378,11 +378,13 @@ int coll_follow(const char *folder, const char *file, const char *new_file)
 {
 	char f[COLL_LINE], p[COLL_LINE], line[COLL_LINE];
 	int changed = 0;
+	bool failed = false;
 
 	if (!folder || !file || !new_file || !strcmp(file, new_file)) return 0;
 	for (int i = 0; i < g_n; i++) {
 		coll *c = &g_coll[i];
 		bool any = false;
+		char **was = c->n ? calloc((size_t)c->n, sizeof *was) : NULL;
 
 		for (int k = 0; k < c->n; k++) {
 			char *copy;
@@ -391,14 +393,25 @@ int coll_follow(const char *folder, const char *file, const char *new_file)
 			    strcasecmp(f, folder) || strcmp(p, file))
 				continue;
 			coll_line_for(f, new_file, line, sizeof line);
-			if (!(copy = strdup(line))) continue;
-			free(c->line[k]);
+			if (!was || !(copy = strdup(line))) { failed = true; continue; }
+			was[k] = c->line[k];
 			c->line[k] = copy;
 			any = true;
 		}
-		if (any && write_list(c)) changed++;
+		bool wrote = any && write_list(c);
+
+		/* A list the card did not take keeps its lines here too, so that
+		 * the same call can write them later */
+		for (int k = 0; was && k < c->n; k++) {
+			if (!was[k]) continue;
+			if (wrote) free(was[k]);
+			else { free(c->line[k]); c->line[k] = was[k]; }
+		}
+		free(was);
+		if (wrote) changed++;
+		else if (any) failed = true;
 	}
-	return changed;
+	return failed ? -1 : changed;
 }
 
 int coll_forget(const char *folder, const char *file)

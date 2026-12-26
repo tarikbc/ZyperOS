@@ -120,6 +120,21 @@ int main(void)
 	ck(game(1, 1, "GBA", "Golden Sun (USA).gba") && coll_has(0, "GBA", "Golden Sun (USA).gba"),
 	   "under its new name in each");
 	ck(coll_follow("GBA", "Golden Sun.gba", "x.gba") == 0, "the old name is in none now");
+
+	/* A list the card does not take (a folder stands where its new copy is
+	 * written): said, kept as it was, and written by the same call later */
+	{
+		char tmp[600];
+
+		snprintf(tmp, sizeof tmp, "%s/Collections/rpgs to finish.TXT.new", g_card);
+		ck(mkdir(tmp, 0755) == 0, "the list's new copy held");
+		ck(coll_follow("GBA", "Golden Sun (USA).gba", "GS.gba") == -1, "a list not written is said");
+		ck(coll_has(1, "GBA", "Golden Sun (USA).gba") && !coll_has(1, "GBA", "GS.gba"),
+		   "that list keeps the old line");
+		ck(rmdir(tmp) == 0 && coll_follow("GBA", "Golden Sun (USA).gba", "GS.gba") == 1,
+		   "and takes it at the next call");
+		ck(coll_follow("GBA", "GS.gba", "Golden Sun (USA).gba") == 2, "back again");
+	}
 	ck(coll_forget("GBA", "Golden Sun (USA).gba") == 2 && !coll_has(0, "GBA", "Golden Sun (USA).gba") &&
 	   coll_lines(1) == 1, "a delete takes it out of both");
 
