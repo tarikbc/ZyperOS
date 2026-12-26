@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-sshlink
 #| USB File Transfer's SSH: what it counts in dropbear's log (sign-ins, wrong PINs, a port it
 #| cannot have), names that try to say otherwise, and the shadow it gives dropbear; Developer
@@ -6,4 +7,5 @@ CHECKS += check-sshlink
 #| every address over Wi-Fi, the cable's address alone on the cable), and what counts as a key;
 #| over a port, portkeys' SSH keys only on every link and none in the in-game menu; a development
 #| image's `zyperos.local` over Wi-Fi only with an address and only while File Transfer does not
-#| have the name
+#| have the name; and what the SSH before left is ended by the shadow only its namespace has, never
+#| a port that got the same namespace number (Linux with the right to mount)
