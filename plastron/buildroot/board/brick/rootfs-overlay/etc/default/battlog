@@ -16,6 +16,10 @@ CABLE=/sys/class/power_supply/axp2202-usb/online
 # This test card's own: the battery's temperature (tenths of a degree) in each
 # line, by the thermistor (kernel patch 0086)
 TEMP=/sys/class/power_supply/axp2202-battery/temp
+# This test card's own: how often the GPU asked the CPU to switch its cores'
+# power since the start (drivers/soc/sunxi/pm_domains.c). Standing still in a
+# game, that switch is not the freeze
+IRQ_NAME=ppu_interrupt
 # The gauge's coulomb counter word for the power-off's line, read by the
 # kernel as TrimUI's kernel reads it (kernel patch 0074): 0x0000 or 0xffff in
 # range, any other word ran over. A kernel without it has no file: "-"

@@ -175,6 +175,11 @@ done
 out=$(BRICK_INIT_TEST=1 CLOSED_LISTS=$T/image CLOSED_DIR=$T/card/closed; . "$INIT"; closed_check) && [ -z "$out" ] &&
 	ok "init.d/brick passes a card filled by the list's names" || bad "init.d/brick on the list's card: '$out'"
 
+# A test card's switch: the GPU's module gets its parameter by a file there
+gpu() { (BRICK_INIT_TEST=1 GPU_FILE=$T/card/gpu-stays-on.txt; . "$INIT"; gpu_param); }
+[ -z "$(gpu)" ] && : > "$T/card/gpu-stays-on.txt" && [ "$(gpu)" = rd_island=0 ] &&
+	ok "the GPU's cores switch as ever, and stay on with gpu-stays-on.txt on the card" || bad "the GPU's switch: '$(gpu)'"
+
 # System Update's list: a closed line each, its sum, name and URL the list's
 mkdir -p "$T/sys/boot"
 printf 'root' > "$T/sys/root.squashfs"

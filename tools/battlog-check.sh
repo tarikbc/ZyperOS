@@ -96,6 +96,16 @@ case $(head -c 20 "$T/logs/battery.log") in
 *) bad "  ...dated: $(head -n 1 "$T/logs/battery.log")" ;;
 esac
 
+# A test card's count of one interrupt over the CPUs, by its name's last word
+printf '           CPU0       CPU1       CPU2       CPU3\n 31:       2994       2946          0       2607     GICv2  27 Level     arch_timer\n183:        120          3          0          1     GICv2 183 Level     ppu_interrupt\n' > "$T/interrupts"
+printf 'IRQ_NAME=ppu_interrupt\nINTERRUPTS=%s\n' "$T/interrupts" >> "$T/conf"
+run off
+case $(last) in *" cable=0 ppu_interrupt=124 game=no "*) ok "a named interrupt: its count over the four CPUs" ;; *) bad "the interrupt's count: $(last)" ;; esac
+: > "$T/interrupts"
+run off
+case $(last) in *" cable=0 ppu_interrupt=- game=no "*) ok "  ...no such line: -" ;; *) bad "  ...no such line: $(last)" ;; esac
+conf "20 21 a4 a2 0b 19 e3 e7" "a4 a2 0b 19 e3 e7"
+
 # From a game: the launcher's record of it, with "off" as its third line
 printf 'GBA\n/mnt/SDCARD/Roms/GBA/game.gba\noff\n' > "$T/playing"
 run off

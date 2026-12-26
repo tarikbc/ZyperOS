@@ -22,6 +22,12 @@ CLOSED_DEFAULT=${CLOSED_DEFAULT:-/etc/default/closed}
 
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /tmp/boot-times; }
 
+# This test card's own: with gpu-stays-on.txt on the boot partition, which a
+# computer shows, the GPU's cores keep their power while it idles (the
+# module's rd_island), from this start on until the file goes
+GPU_FILE=${GPU_FILE:-/boot/gpu-stays-on.txt}
+gpu_param() { [ ! -f "$GPU_FILE" ] || echo rd_island=0; }
+
 # The DRAM's clock and per-unit DX delays as the boot loader set them, from
 # its device tree node (U-Boot's /dram, with the names TrimUI's boot loader
 # gives them: dram_clk, dram_tpr11, dram_tpr12, one big-endian cell each);
@@ -212,7 +218,7 @@ start() {
 	# start to ZyperOS's main took 213-226 ms where it was 210-266 that way and
 	# 240 loading them in turn (three cold boots each, 2026-10-18)
 	(
-		insmod $L/pvrsrvkm.ko
+		insmod $L/pvrsrvkm.ko $(gpu_param)
 		mark gpu
 		insmod $L/dc_sunxi.ko
 		mark "gpu display"

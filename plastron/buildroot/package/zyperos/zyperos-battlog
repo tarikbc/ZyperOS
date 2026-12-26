@@ -40,12 +40,13 @@
 set -u
 BATTLOG_CONF=${BATTLOG_CONF:-/etc/default/battlog}
 [ -r "$BATTLOG_CONF" ] || exit 0
-LOG= CARD= CAPACITY= VOLTAGE= STATUS= CABLE= TEMP= PMIC_REG= REGS_START= REGS_OFF= GAUGE_WORD=
+LOG= CARD= CAPACITY= VOLTAGE= STATUS= CABLE= TEMP= PMIC_REG= REGS_START= REGS_OFF= GAUGE_WORD= IRQ_NAME=
 . "$BATTLOG_CONF"
 [ -n "$LOG" ] || exit 0
 PLAYING=${PLAYING:-/mnt/SDCARD/ZyperOS/.playing}
 SYSTEM=${SYSTEM:-/etc/zyperos/system}
 UPTIME=${UPTIME:-/proc/uptime}
+INTERRUPTS=${INTERRUPTS:-/proc/interrupts}
 LOCK=${LOCK:-/run/battlog.lock}
 FLOCK=${FLOCK:-flock}
 MOUNTPOINT=${MOUNTPOINT:-mountpoint}
@@ -94,6 +95,13 @@ one() {
 	echo "${v:--}"
 }
 
+# How often the interrupt IRQ_NAME came since the start, over all CPUs, "-"
+# where the kernel has no such line
+irq_count() {
+	awk -v name="$IRQ_NAME" '$NF == name { for (i = 2; $i ~ /^[0-9]+$/; i++) n += $i; got = 1 }
+		END { print got ? n + 0 : "-" }' "$INTERRUPTS" 2> /dev/null
+}
+
 uptime_s() {
 	local u=0
 	read -r u _ < "$UPTIME" 2> /dev/null
@@ -137,7 +145,7 @@ line() {
 	[ -d "${LOG%/*}" ] || mkdir -p "${LOG%/*}" 2> /dev/null || return 0
 	echo "$(date '+%Y-%m-%d %H:%M:%S') up $(uptime_s) $what capacity=$(one "$CAPACITY")" \
 		"voltage=$(one "$VOLTAGE") status=$(one "$STATUS") cable=$(one "$CABLE")" \
-		"${TEMP:+temp=$(one "$TEMP") }${extra:+$extra }version=${version:--} $r" >> "$LOG"
+		"${TEMP:+temp=$(one "$TEMP") }${IRQ_NAME:+$IRQ_NAME=$(irq_count) }${extra:+$extra }version=${version:--} $r" >> "$LOG"
 }
 
 # The log kept to its last lines, once a start, before its first line: the
