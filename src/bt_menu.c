@@ -20,6 +20,11 @@ static const char *legend(const char *a, const char *y, const char *x)
 	return keyhints_legend(h, n);
 }
 
+bool bt_pref_now(bool usb, bool done, bool switched)
+{
+	return usb ? done && switched : !done;
+}
+
 const char *bt_menu_footer(const bt_ui *u)
 {
 	if (!u) return "";

@@ -57,6 +57,12 @@ static void bt_await_route(const char *mac)
 	}
 }
 
+static void pref_save(bool on)
+{
+	db_set_int(db_dev(), "bluetooth", on ? 1 : 0);
+	db_write_boot_env();
+}
+
 /* The question before a paired headset is forgotten: true for Forget */
 static bool bt_forget_asked(app *a, const bt_device *d)
 {
@@ -147,8 +153,9 @@ void bt_screen(app *a)
 			if (u.cursor < 0) {
 				bool want = u.state != BT_READY;
 
-				/* The preference either way: launch.sh reads it at boot and
-				 * starts the stack or not. */
+				/* The preference: launch.sh reads it at boot and starts the
+				 * stack or not (bt_pref_now). */
+				if (bt_pref_now(bt_usb_enabled(), false, false)) pref_save(want);
 				wait_panel(a, "Bluetooth",
 				           want ? T(S_BT_TURNING_ON) : T(S_BT_TURNING_OFF));
 				/* The stack's start and the radio's power, a minute and
@@ -165,7 +172,6 @@ void bt_screen(app *a)
 					snprintf(u.note, sizeof u.note, "%s", !switched ? T(S_BT_NOT_UP) :
 					         want ? T(S_BT_ON) : T(S_BT_OFF));
 				} else if (want && u.state == BT_NO_ADAPTER && !bt_up()) {
-					switched = false;
 					snprintf(u.note, sizeof u.note, "%s", T(S_BT_NOT_UP));
 				} else {
 					/* The stack just started: the bonds are readable now
@@ -184,10 +190,7 @@ void bt_screen(app *a)
 					if (!want) bt_down();
 					snprintf(u.note, sizeof u.note, "%s", want ? T(S_BT_ON) : T(S_BT_OFF));
 				}
-				if (switched) {
-					db_set_int(db_dev(), "bluetooth", want ? 1 : 0);
-					db_write_boot_env();
-				}
+				if (bt_pref_now(bt_usb_enabled(), true, switched)) pref_save(want);
 				wdog_release();
 				note_until = now + 4000;
 				next_refresh = 0;

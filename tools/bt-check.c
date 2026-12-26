@@ -427,8 +427,21 @@ static void hold(void)
 	ck(bt_hold_edit(path, "11:22:33:44:55:66", false), "taking out of no file is fine");
 }
 
+/* The switch's setting: built-in Bluetooth keeps it whatever the stack says,
+ * so a start that failed is tried again at the next boot; a USB adapter's is
+ * kept once it has switched. Saved once either way */
+static void the_setting(void)
+{
+	printf("the switch's setting:\n");
+	ck(bt_pref_now(false, false, false), "built in: saved before the stack starts");
+	ck(!bt_pref_now(false, true, true) && !bt_pref_now(false, true, false), "built in: and not again");
+	ck(!bt_pref_now(true, false, false), "USB: not before the adapter switched");
+	ck(bt_pref_now(true, true, true) && !bt_pref_now(true, true, false), "USB: only when it did");
+}
+
 int main(void)
 {
+	the_setting();
 	addresses();
 	device_lines();
 	connections();

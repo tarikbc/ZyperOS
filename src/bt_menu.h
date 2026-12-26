@@ -42,6 +42,12 @@ int bt_menu_list(bt_ui *u, const bt_device *dev, int n, int sel);
  * which is drawn over every window. */
 int bt_menu_place(bt_ui *u, int sel, int visible);
 
+/* When the switch's new setting is saved. Built-in Bluetooth: before the
+ * stack's start and whatever comes of it, for launch.sh to try again at the
+ * next boot. A USB adapter's: once it has switched. Asked before the switch
+ * (`done` false) and after it. */
+bool bt_pref_now(bool usb, bool done, bool switched);
+
 /* The footer text for the current cursor: what just happened if anything did,
  * otherwise what the buttons do HERE. A pairs a device that is only in range
  * and connects one already bonded, and X has nothing to forget until it is -
