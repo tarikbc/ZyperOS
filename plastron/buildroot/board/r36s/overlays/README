@@ -136,6 +136,9 @@ stock cards' rf3536k3ka.dtb, the same way):
                  Panel 1's, and the unit of Board 319 runs on Panel 4's.
                  It is clone-k36p4 but for the sound card and the
                  battery's capacity, resistance and curve
+  clone-rx6h     the RX6H, on the K36's board: RX6H, Stock V1 (its stock
+                 card's rf3700kg3sa_boe.dtb); its Stock V2 gives the same
+                 overlay
   clone-ultrav1  the R36 Ultra: R36 Ultra, Stock
   clone-ultrav2  the R36 Ultra: R36 Ultra, Stock V2 (the same 720x720
                  panel as Stock, at 45 MHz for 50)
@@ -166,6 +169,7 @@ commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
                                         keys and the clone tree has none
   clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb
                                         channels 2 3 1 0, the left turned
+  rx6h/rk3326-rx6h-linux.dtb            channels 2 3 1 0, the right turned
   clone type1 panel2/rk3326-r36s-type1-panel2-linux.dtb
                                         channels 2 3 1 0, the left turned
 
@@ -189,11 +193,21 @@ turns the left alone. The R36 Pro of Board 319 ran clone-k36p4 (1.1.2) with
 everything right but the sound, so clone-r36prop4 keeps the K36's four, where
 arkos4clone's R36 Pro tree turns the left alone.
 
+The RX6H turns its right stick alone. A unit that ran clone-v3p3, whose
+panel is the RX6H's, had a picture but no sticks and no sound: v3p3 drives
+the sticks' enable on gpio2 PB3 where the RX6H's is gpio2 PB4, and plays
+the class D where the RX6H's speaker is fed from the headphone output. Its
+owner's own changes turned the right stick alone too, and played the
+speaker from the headphone output (zy_audio=HP). Its case has no FN, which
+its overlay tells the launcher (zyperos,no-menu-key at the root): MENU is R3
+from the first start, and the tutorial teaches that.
+
 Each board's sound card is where its stock kernel plays the speaker (the
 clone tree's dts says why): the card with the amplifier fed from the
 headphone output where the codec names use-ext-amplifier (Variant 1
-Panel 3 A, Variant 2 Panel 1 A, the R36 Pro), the class D behind the amplifier line where
-it names the line alone (Variant 3, the K36, the R36 Ultra), the class D
+Panel 3 A, Variant 2 Panel 1 A, the R36 Pro, the RX6H), the class D
+behind the amplifier line where it names the line alone (Variant 3, the K36,
+the R36 Ultra), the class D
 alone where it names no line (Variant 2 Panel 1, the G80 boards). Variant 1
 Panel 8 A names use-ext-amplifier, but its speaker plays on the class D
 (r36s-panel.py's SPEAKER_FROM_SPKO).
@@ -219,8 +233,8 @@ units with another panel than their stock tree names):
         [--sticks TREE] [--screen TREE]
 
 and all of them, compared with the ones here, from a copy of dArkOSen-R36S's
-boot/dtb/clone/, and of the K36's, the R36 Pro's, the R36 Ultra's and the R36S-V12 EE
-clone's stock trees (in the folders above) with arkos4clone's
+boot/dtb/clone/, and of the K36's, the R36 Pro's, the RX6H's, the R36 Ultra's
+and the R36S-V12 EE clone's stock trees (in the folders above) with arkos4clone's
 boot/dArkOS/consoles/:
 
     python3 plastron/scripts/r36s-clone-check.py --stock DIR

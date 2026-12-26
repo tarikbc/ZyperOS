@@ -15,9 +15,11 @@ And Settings on a unit without the MENU key its handheld prints (an R36S clone
 with no FN): left waiting five seconds, or at a wrong press before that, it
 offers the stick's press, where the handheld has one, and SELECT held. Either lands it, is kept, and opens MENU in
 the lessons after it; the key itself pressed later takes the fact back and
-leaves the button chosen. build-native/zyperos must be built (make native)."""
+leaves the button chosen. Where the board's device tree says it has none (the
+RX6H's overlay), R3 is MENU from the start and lands Settings at once. build-native/zyperos must be built (make native)."""
 import json
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -35,6 +37,12 @@ BINARY = ROOT / 'build-native/zyperos'
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
 DEVICES = tuple(ids())
+# Far beyond the slowest runner's answer: reached only when it never comes
+CEILING = 30
+# A step takes no press in its first moments (src/tour.c), so that the last
+# step's is not this one's too. The step's line is written after they began,
+# so this long after the line was read, on any computer, they are over.
+DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000 + 0.01
 
 
 def ask(sock, line, timeout=10):
@@ -51,13 +59,44 @@ def ask(sock, line, timeout=10):
     return json.loads(out.decode() or '{}')
 
 
-def until(get, ok, secs=5.0):
+def until(get, ok, secs=CEILING):
     end = time.time() + secs
     got = get()
     while not ok(got) and time.time() < end:
-        time.sleep(0.1)
+        time.sleep(0.02)
         got = get()
     return got
+
+
+def acted(sock):
+    """No key is held any more and two frames are drawn since: the launcher
+    has done what the last press asks"""
+    until(lambda: ask(sock, 'state').get('held'), lambda h: not h)
+    ask(sock, 'wait-frames 2', CEILING)
+
+
+def tap(sock, key):
+    ask(sock, f'tap {key} 40')
+    acted(sock)
+
+
+class Steps:
+    """The tutorial's steps as the launcher's log says them: `text`() is the
+    log, `ended`() says that the launcher has gone"""
+
+    def __init__(self, text, ended):
+        self.text, self.ended = text, ended
+
+    def now(self):
+        said = [l for l in self.text().splitlines() if l.startswith('tour: the ') and l.endswith(' step')]
+        return said[-1][len('tour: the '):-len(' step')] if said else None
+
+    def to(self, name=None):
+        """Until step `name` is on (None for any) and takes a press; the step
+        that is on"""
+        until(self.now, lambda s: (s == name if name else s) or self.ended())
+        time.sleep(DEAF)
+        return self.now()
 
 
 def card(base):
@@ -79,10 +118,11 @@ def card(base):
 def chord(sock, key):
     """MENU held, `key` tapped under it, MENU let go"""
     ask(sock, 'press menu')
-    time.sleep(0.2)
     ask(sock, f'tap {key} 40')
-    time.sleep(0.2)
+    until(lambda: ask(sock, 'state').get('held'), lambda h: h == ['menu'])
+    ask(sock, 'wait-frames 2', CEILING)
     ask(sock, 'release menu')
+    acted(sock)
 
 
 def kept(base, key):
@@ -99,29 +139,34 @@ def settings(path, key):
         return []
 
 
-def no_menu_key(check, sock, said, to, base, stick):
+def no_menu_key(check, sock, said, now, to, base, stick):
     """Settings waiting, and answered with R3 (`stick`) or SELECT held"""
     offer = 'tour: another button offered for MENU'
     # Left waiting with the stick, and by a wrong press with SELECT
     if not stick:
-        ask(sock, 'tap a 40')
-    if not check(until(lambda: said(offer), bool, 12.0 if stick else 2.0),
+        tap(sock, 'a')
+    if not check(until(lambda: said(offer), bool),
                  f'{"left waiting" if stick else "at a wrong press"}, Settings offers another button'):
         return
-    time.sleep(0.3)
+    # Said as the frame begins: two on, the other button is MENU
+    ask(sock, 'wait-frames 2', CEILING)
 
     def menu():
         if stick:
-            ask(sock, 'tap r3 40')
+            tap(sock, 'r3')
         else:
+            # Held until the pill says it is MENU, as a player does
             ask(sock, 'press select')
-            time.sleep(1.4)
+            until(lambda: ask(sock, 'state').get('osd_done'), bool)
             ask(sock, 'release select')
+            acted(sock)
 
     if not stick:
-        ask(sock, 'tap select 40')
-        time.sleep(0.5)
-        check(to('menu', 0.1) == 'menu' and said('menu: SELECT held as MENU, its pill up'),
+        tap(sock, 'select')
+        # Landed, the button would be kept in the same frame, long before
+        # the next step comes on
+        check(now() == 'menu' and kept(base, 'menubutton') is None and
+              said('menu: SELECT held as MENU, its pill up'),
               'SELECT let go too soon: its pill, and Settings still waiting')
     menu()
     how = 'R3' if stick else 'SELECT held'
@@ -130,12 +175,10 @@ def no_menu_key(check, sock, said, to, base, stick):
     check(until(lambda: kept(base, 'menubutton'), lambda v: v == word) == word and
           kept(base, 'menubutton.nokey') == '1', f'and is kept as the MENU Button of a unit with no MENU key '
           f'({kept(base, "menubutton")}, {kept(base, "menubutton.nokey")})')
-    time.sleep(0.4)
     menu()
-    time.sleep(0.4)
-    ask(sock, 'tap x 40')
+    tap(sock, 'x')
     check(to('shot') == 'shot', f'Leave a Game: {how}, then X')
-    ask(sock, 'tap menu 40')
+    tap(sock, 'menu')
     check(until(lambda: kept(base, 'menubutton.nokey'), lambda v: v is None) is None and
           kept(base, 'menubutton') == word, f'its MENU key pressed after all: the fact goes, {how} stays')
 
@@ -143,7 +186,8 @@ def no_menu_key(check, sock, said, to, base, stick):
 def run(device, tmp, how):
     """The tutorial on `device` from its start to Select, its results as
     (ok, what) pairs. `how` Settings is landed: 'chord', its screenshot's;
-    'menu', MENU alone; 'stick' or 'select', as on a unit with no MENU key."""
+    'menu', MENU alone; 'stick' or 'select', as on a unit with no MENU key;
+    'known', on one whose device tree says it has none."""
     res = []
 
     def check(ok, what):
@@ -159,6 +203,8 @@ def run(device, tmp, how):
     if sock.exists():
         sock.unlink()
     (tmp / f'{base.name}-flags').mkdir()
+    if how == 'known':
+        (tmp / f'{base.name}-flags' / 'zyperos,no-menu-key').touch()
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(tmp / f'{base.name}-flags'),
                ZYPEROS_CTL_DIR=str(tmp / f'{base.name}-ctl'))
@@ -168,69 +214,65 @@ def run(device, tmp, how):
     p = subprocess.Popen([str(BINARY), '--device', device], env=env, stdout=log, stderr=subprocess.STDOUT)
     shots = base / 'Screenshots/ZyperOS'
 
-    def step():
-        said = [l for l in logfile.read_text().splitlines() if l.startswith('tour: the ') and l.endswith(' step')]
-        return said[-1][len('tour: the '):-len(' step')] if said else None
-
-    def to(name, secs=4.0):
-        return until(step, lambda s: s == name, secs)
+    steps = Steps(logfile.read_text, lambda: p.poll() is not None)
+    step, to = steps.now, steps.to
 
     try:
-        for _ in range(200):
-            if sock.exists() or p.poll() is not None:
-                break
-            time.sleep(0.05)
+        until(lambda: sock.exists() or p.poll() is not None, bool)
         check(sock.exists(), 'the tutorial\'s control socket is up')
         if not sock.exists():
             return res, logfile.read_text()
-        time.sleep(1.0)
+        to()
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
                           ('b', 'x'), ('x', 'y'), ('y', 'menu')):
-            ask(sock, f'tap {key} 40')
+            tap(sock, key)
             if then:
                 to(then)
-            time.sleep(0.35)
         check(step() == 'menu', f'pressed through to Settings ({step()})')
-        time.sleep(0.4)
         if how in ('stick', 'select'):
-            no_menu_key(check, sock, lambda w: w in logfile.read_text(), to, base, how == 'stick')
+            no_menu_key(check, sock, lambda w: w in logfile.read_text(), step, to, base, how == 'stick')
+            return res, logfile.read_text()
+        if how == 'known':
+            check(kept(base, 'menubutton') == 'r3' and kept(base, 'menubutton.nokey') == '1',
+                  'its device tree says no MENU key: R3 is MENU, kept')
+            ask(sock, 'tap r3 40')
+            check(to('quit') == 'quit', f'R3 lands Settings at once ({step()})')
+            time.sleep(0.4)
+            ask(sock, 'tap menu 40')
+            check(until(lambda: kept(base, 'menubutton.nokey'), lambda v: v == '0') == '0',
+                  'its MENU key pressed after all: the tree is not believed again')
             return res, logfile.read_text()
         if how == 'menu':
-            ask(sock, 'tap menu 40')
+            tap(sock, 'menu')
             check(to('quit') == 'quit', f'MENU alone lands Settings ({step()})')
             check(not shots.is_dir() or not list(shots.glob('*.png')), 'and takes no screenshot')
             return res, logfile.read_text()
         chord(sock, 'l1')
-        got = until(lambda: sorted(shots.glob('ZyperOS *.png')) if shots.is_dir() else [], lambda l: l, 6.0)
+        got = until(lambda: sorted(shots.glob('ZyperOS *.png')) if shots.is_dir() else [], lambda l: l)
         check(len(got) == 1, f'MENU+L1 in Settings saves the screenshot ({[g.name for g in got]})')
         check(to('quit') == 'quit', f'and lands Settings, as MENU is pressed with it ({step()})')
         if step() == 'menu':
             # on to the lock's lesson all the same, to see it
-            ask(sock, 'tap menu 40')
+            tap(sock, 'menu')
             to('quit')
-        time.sleep(0.4)
-        ask(sock, 'tap menu 40')
-        time.sleep(0.4)
-        ask(sock, 'tap x 40')
+        tap(sock, 'menu')
+        tap(sock, 'x')
         check(to('shot') == 'shot', f'Leave a Game, MENU and X, then Take a Screenshot ({step()})')
-        time.sleep(0.4)
         chord(sock, 'l1')
         check(to('lock') == 'lock', f'MENU+L1 is its press, then Lock the Screen ({step()})')
-        got = until(lambda: sorted(shots.glob('ZyperOS *.png')), lambda l: len(l) == 2, 6.0)
+        got = until(lambda: sorted(shots.glob('ZyperOS *.png')), lambda l: len(l) == 2)
         check(len(got) == 2, f'and it saves a second screenshot ({[g.name for g in got]})')
-        time.sleep(0.4)
         chord(sock, 'l2')
         check(to('unlock') == 'unlock', f'MENU+L2 is Lock the Screen\'s press ({step()})')
         check(not any(l.startswith('lock: ') for l in logfile.read_text().splitlines()),
               'and locks only the stage: the launcher\'s lock never comes')
-        time.sleep(0.5)
         # Held until Select comes, then let go, as a player watching the bar
         # does: the launcher times the hold by its own frames, as the lock
         # screen's bar fills. Held a fixed 2.4 s, a launcher whose frames came
         # 470 ms apart saw 1958 ms of it, then the let-go in the same late
-        # frame, and it stayed shut. The same 6.4 s in all as before.
+        # frame, and it stayed shut.
         ask(sock, 'press select+start')
-        got = to('select', 6.4)
+        got = to('select')
         ask(sock, 'release select+start')
         check(got == 'select', f'SELECT+START held opens it, Select comes ({got})')
         return res, logfile.read_text()
@@ -256,6 +298,7 @@ def main():
     # A handheld with a stick to press and one with none, for a unit with no
     # MENU key: the rule is src/menubutton.h's, on every one in its own check
     runs = [(d, 'chord') for d in DEVICES] + [('brick', 'menu'), ('r36s', 'stick'), ('r36s', 'select'),
+                                              ('r36s', 'known'),
                                               ('pixel2', 'select')]
     fails = 0
     try:

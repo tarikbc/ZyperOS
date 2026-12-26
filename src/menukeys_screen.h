@@ -36,6 +36,9 @@ void mk_no_menu_key(mb_choice c);
  * (`game`): SELECT held is the MENU Button, on a unit with no MENU key, the
  * game told and a notice up; already so, only the notice */
 void mk_rescue(bool game);
+/* Whether this unit has none: said by the tutorial's player, or by the
+ * board's device tree (MB_NO_KEY_TREE), and its key never pressed since */
+bool mk_no_key(void);
 /* How many times the handheld's own MENU key has gone down, its stand-in's
  * not counted: a change says the key is there */
 unsigned mk_own_menus(void);

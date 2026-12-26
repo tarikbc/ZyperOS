@@ -93,7 +93,7 @@ bool phonelink_new(char last[64], const char *ifname, const char *ip)
 	return true;
 }
 
-bool phonelink_way_out(bool wifi, const char *route, bool *metered)
+bool phonelink_way_out(bool wifi, const char *route, bool phone_linked, bool *metered)
 {
 	const char *line = route;
 	char best[32] = "";
@@ -115,6 +115,7 @@ bool phonelink_way_out(bool wifi, const char *route, bool *metered)
 		if (sscanf(row, "%31s %lx %lx %lx %d %d %ld", ifc, &dest, &gw, &flags, &refs, &use, &metric) != 7)
 			continue;
 		if (dest != 0 || !(flags & 1ul) || !strcmp(ifc, "lo")) continue;   /* RTF_UP */
+		if (!phone_linked && !strcmp(ifc, PHONELINK_IF)) continue;
 		if (best_metric < 0 || metric < best_metric) {
 			best_metric = metric;
 			snprintf(best, sizeof best, "%s", ifc);

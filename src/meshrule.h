@@ -44,6 +44,8 @@ typedef struct {
 	bool engine, signed_in, on, network, in_game, charging, hot;
 	int battery;      /* percent, -1 for not known */
 	uint32_t lan_ip;  /* the Wi-Fi's address here, host order, 0 none */
+	bool starting;    /* the launcher's start is not over: the program, which
+	                   * reads the card, is not started yet (src/meshd.h) */
 } mesh_facts;
 
 /* What the program may do with these facts, in the order of the states */

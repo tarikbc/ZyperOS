@@ -6,13 +6,19 @@ name: pull request description
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, closed]
 
 permissions:
   contents: read
 
+# A new push or edit of a pull request, and its close, stop its older run (check.yml)
+concurrency:
+  group: pr-body-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   sections:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - name: Root cause, proper fix and workaround sections are filled in
@@ -32,7 +38,7 @@ jobs:
               elif not m.group(1).strip():
                   bad.append(f'"## {title}" is empty')
           if bad:
-              print("The pull request description needs (CONTRIBUTING.md):")
+              print("The pull request description needs (https://zyperos.com/docs/contributing/pull-requests/#pull-requests):")
               for b in bad:
                   print("  - " + b)
               sys.exit(1)
@@ -44,6 +50,7 @@ jobs:
   # of its own. The owner's, members' and collaborators' pull requests pass.
   board-item:
     name: Board item
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - name: The description links a ZyperOS Board item

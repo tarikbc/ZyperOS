@@ -91,7 +91,8 @@ CLOCK_STOPS = 0x400
 AMPLIFIED, CLASSD_AMP, SIMPLE = 'rk817-sound-amplified', 'rk817-sound-classd-amp', 'rk817-sound-simple'
 CARDS = (AMPLIFIED, CLASSD_AMP, SIMPLE)
 LEFT = ['invert-absx', 'invert-absy']
-BOTH = LEFT + ['invert-absrx', 'invert-absry']
+RIGHT = ['invert-absrx', 'invert-absry']
+BOTH = LEFT + RIGHT
 
 # Each board, as its stock tree has it: the stock folder's name; the panel's
 # reset; its power (a switch on a GPIO, or the RK817 rail it is on); the
@@ -207,6 +208,20 @@ BOARDS = {
                      reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                      amp=P('gpio3 PA7'), card=AMPLIFIED, mah=1848, init=151,
                      mode='30000 640,46,2,44 480,16,2,14'),
+    # The RX6H: the K36 Panel 4's lines and panel (the same 151 init
+    # commands), its own battery, its right stick alone turned round
+    # (arkos4clone's rx6h tree, and a unit whose owner turned them so), and
+    # its speaker on an amplifier fed from the headphone output (its codec's
+    # use-ext-amplifier, the sound card's spk-con-gpio). It has no FN key,
+    # though its stock trees list the line (gpio3 PB2). Its lights are the
+    # K36's two. That unit on v3p3:
+    # a picture, no sticks (their enable is another line) and no speaker
+    'rx6h': dict(stock='RX6H/Stock V1', name='RX6H', also=['RX6H/Stock V2'], vendor=True,
+                 file='rf3700kg3sa_boe.dtb', sticks_tree='rx6h/rk3326-rx6h-linux.dtb', inverts=RIGHT,
+                 blue=P('gpio0 PA0'),
+                 reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 amp=P('gpio3 PA7'), card=AMPLIFIED, mah=3145, init=151,
+                 mode='30000 640,46,2,44 480,16,2,14', no_menu_key=True),
     # The R36 Ultra: its two stock trees, the same 720x720 panel at 50 and
     # 45 MHz; its sdio is its RK915 Wi-Fi's, no second slot: both trees'
     # wireless-wlan, wifi_chip_type "rk915", its enable on gpio0 PA2
@@ -526,6 +541,10 @@ def check_overlay(oid, b):
     check(proven == at_root == bool(b.get('jack_proof')),
           'its jack %s' % ('proven: ' + b['jack_proof'] if b.get('jack_proof') else
                            'not proven, so nothing turns its speaker off'))
+    # A case with no FN says so to the launcher (src/menubutton.h), no other
+    none = b.get('no_menu_key', False)
+    check(('zyperos,no-menu-key' in o.by['/'].props) == none if '/' in o.by else False,
+          'its case has no FN, and it says so' if none else 'nothing said of its FN')
     panel = o.by.get('internal_display')
     if not check(panel is not None and panel.text('compatible') == 'rocknix,generic-dsi',
                  'the panel is generic-dsi\'s'):

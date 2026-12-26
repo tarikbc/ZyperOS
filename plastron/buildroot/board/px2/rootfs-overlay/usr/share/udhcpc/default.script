@@ -1,0 +1,308 @@
+#!/bin/sh
+# What a DHCP lease does to the system: the address, the ways out and the
+# name servers. udhcpc runs it for every interface that asks for a lease.
+#
+# Buildroot's own (package/busybox/udhcpc.script), whose place it takes, with
+# two links at once in mind: Wi-Fi, and a phone on the USB cable. Buildroot's
+# adds each link's default route with no metric, and of two such routes the
+# kernel takes the one added last. A renewal takes its route out and adds it
+# again, so which link had the internet changed with every renewal, and with
+# it whether a download went over the phone's mobile data. Here each link has
+# a rank of its own (link_rank, the one place that says the order), so the
+# first is always the first, the next takes over when it goes, and the name
+# servers are asked in the same order.
+#
+# What is under way when the first link changes is left where it is. A
+# connection keeps the address it began with, so a table of its own for each
+# link sends what has that link's address out through that link: a download
+# begun on Wi-Fi ends on Wi-Fi when a phone goes in, and new ones take the
+# phone. That table knows its own link only: what binds itself to Wi-Fi's
+# address does not see the routes another interface has in the main table, a
+# private network's for one.
+#
+# What a lease says comes from the network, and any network may answer. Only
+# what is known as good is taken (lease_good, wanted, words): a device's
+# address that no other link has, a mask from 8 bits, a router and name servers
+# with such addresses, the router on this network. A lease that is not good
+# changes nothing.
+#
+# RESOLV_CONF is for tools/dhcp-script-check.sh.
+[ -n "$1" ] || { echo "Error: should be called from udhcpc" >&2; exit 1; }
+
+RESOLV_CONF=${RESOLV_CONF:-/etc/resolv.conf}
+# Words out of a lease are never file names
+set -f
+
+# The order of the links, the lowest first: the phone the player plugged in
+# and turned on for it, then Wi-Fi. The number is the route's metric, the
+# table's and its rule's. None for any other (QEMU's eth0): as Buildroot's.
+link_rank() {
+	case $1 in
+	phone0) echo 110 ;;
+	wlan*) echo 120 ;;
+	esac
+}
+RANK=$(link_rank "$interface")
+# The link's own table, once its rule is there (own_table)
+TABLE=
+
+# An address as a number, for one of four numbers up to 255; false for others
+number() {
+	case $1 in "" | *[!0-9.]* | .* | *. | *..*) return 1 ;; esac
+	old_ifs=$IFS
+	IFS=.
+	# shellcheck disable=SC2086
+	set -- $1
+	IFS=$old_ifs
+	[ $# -eq 4 ] || return 1
+	for o in "$@"; do
+		case $o in 0?* | ????*) return 1 ;; esac
+		[ "$o" -le 255 ] || return 1
+	done
+	echo $(($1 << 24 | $2 << 16 | $3 << 8 | $4))
+}
+
+# A number as an address
+address() { echo "$(($1 >> 24 & 255)).$(($1 >> 16 & 255)).$(($1 >> 8 & 255)).$(($1 & 255))"; }
+
+# One device's address: not this network's 0.x, not 127.x, and under 224
+unicast() {
+	number "$1" > /dev/null || return 1
+	case ${1%%.*} in 0 | 127) return 1 ;; esac
+	[ "${1%%.*}" -lt 224 ]
+}
+
+# The bits of a mask, 8 to 32: a shorter one would take in a good part of the
+# internet, and other links' networks with it
+bits_good() {
+	case $1 in "" | *[!0-9]* | ???*) return 1 ;; esac
+	[ "$1" -ge 8 ] && [ "$1" -le 32 ]
+}
+
+# The network of an address, as ip lists it: 192.168.1.7 24 is 192.168.1.0/24
+network() {
+	n=$(address $(($(number "$1") & (0xffffffff << (32 - $2)))))
+	[ "$2" -eq 32 ] && echo "$n" || echo "$n/$2"
+}
+
+# Another link has the address already. Two with one would share the rule
+# that sends what has it out through its link
+address_taken() {
+	ip addr show | awk -v ip="$1" -v self="$interface:" '
+		/^[0-9]/ { dev = $2 }
+		$1 == "inet" { sub("/.*", "", $2); if ($2 == ip && dev != self) taken = 1 }
+		END { exit !taken }'
+}
+
+# The lease's address and mask are good. NET is its network then, NETMASK the
+# mask as ifconfig takes it. No mask at all: the address's class, as the
+# kernel's own
+lease_good() {
+	unicast "$ip" || return 1
+	if [ -z "$mask" ]; then
+		case $((${ip%%.*} >> 6)) in 0 | 1) mask=8 ;; 2) mask=16 ;; *) mask=24 ;; esac
+	fi
+	bits_good "$mask" || return 1
+	NETMASK=$(address $((0xffffffff << (32 - mask) & 0xffffffff)))
+	NET=$(network "$ip" "$mask")
+	if [ "$mask" -lt 31 ]; then
+		# The network's own address and its broadcast are no device's
+		host=$(($(number "$ip") & ~(0xffffffff << (32 - mask))))
+		[ "$host" -ne 0 ] && [ "$host" -ne $((0xffffffff >> mask)) ] || return 1
+	fi
+	! address_taken "$ip"
+}
+
+# A router: a device of this network, and not the handheld itself
+router_good() {
+	unicast "$1" && [ "$1" != "$ip" ] && [ "$(network "$1" "$mask")" = "$NET" ]
+}
+
+# Names of networks: letters, digits, "-", "_" and ".", with spaces between
+words() {
+	case $1 in *[!A-Za-z0-9\ _.-]*) return 1 ;; esac
+}
+
+# The link's own table and its rule gone, whatever address it was for
+own_table_drop() {
+	[ -n "$RANK" ] || return 0
+	while ip rule del table "$RANK" 2> /dev/null; do :; done
+	ip route flush table "$RANK" > /dev/null 2>&1
+	return 0
+}
+
+# Its rule and its network, for the address now. The rule first: a kernel
+# with no tables (the QEMU image's; every handheld's has them) refuses it, and
+# would put a route meant for a table in the main one, with no metric and so
+# before every link
+own_table() {
+	[ -n "$RANK" ] && ip rule add from "$ip" table "$RANK" pref "$RANK" 2> /dev/null || return 0
+	TABLE=$RANK
+	ip route add "$NET" dev "$interface" table "$TABLE"
+}
+
+# The network itself by the link's rank as well. The kernel's own route to it
+# has no metric, so with the same network on two links the one that came first
+# would have it, whatever their order
+own_network() {
+	[ -n "$RANK" ] && [ "$mask" -lt 32 ] || return 0
+	ip route add "$NET" dev "$interface" src "$ip" metric "$RANK"
+	ip route del "$NET" dev "$interface"
+}
+network_ranked() {
+	[ -n "$RANK" ] && [ "$mask" -lt 32 ] || return 0
+	have=$(ip route show dev "$interface" | awk -v net="$NET" '$1 == net')
+	case $have in
+	*"
+"*) return 1 ;;   # the kernel's as well
+	*"metric $RANK"*) ;;
+	*) return 1 ;;
+	esac
+}
+
+# The routes the lease is good for, "DEST ROUTER" a line, "-" for no router.
+# RFC 3442: a server that gives both classless static routes and a router is
+# asked for the first alone. Of two routers the first, and of two routes to one
+# place as well. No route to more than a /8 but the default one: two halves of
+# the internet would go before every link's default route. The link's own
+# network, which some servers list too, is there already (own_network)
+wanted() {
+	if [ -n "$staticroutes" ]; then
+		# shellcheck disable=SC2086
+		set -- $staticroutes
+		while [ $# -ge 2 ]; do
+			via=$2
+			[ "$via" != 0.0.0.0 ] || via=-
+			if [ "$via" = - ] || router_good "$via"; then
+				if [ "$1" = 0.0.0.0/0 ] || [ "$1" = default ]; then
+					echo "default $via"
+				elif unicast "${1%/*}" && bits_good "${1#*/}"; then
+					dest=$(network "${1%/*}" "${1#*/}")
+					[ "$dest" = "$NET" ] || echo "$dest $via"
+				fi
+			fi
+			shift 2
+		done | awk '!seen[$1]++'
+		return
+	fi
+	for r in $router; do
+		router_good "$r" || continue
+		echo "default $r"
+		break
+	done
+}
+
+# The link's routes in the main table, as wanted lists them; its network's own
+# has a source and is not one. One with another metric matches none
+present() {
+	ip route show dev "$interface" | while read -r dest rest; do
+		case " $rest " in
+		*" src "*) continue ;;
+		*" via "*) via=${rest#*via }; via=${via%% *} ;;
+		*) via=- ;;
+		esac
+		case " $rest " in
+		*" metric $RANK "*) echo "$dest $via" ;;
+		*) echo "$dest $via ${RANK:+other}" ;;
+		esac
+	done
+}
+
+# Each of them in the main table by the link's rank, and in its own
+routes_add() {
+	wanted | while read -r dest via; do
+		[ "$via" != - ] && via="via $via" || via=
+		# shellcheck disable=SC2086
+		ip route add "$dest" $via dev "$interface" ${RANK:+metric "$RANK"}
+		# shellcheck disable=SC2086
+		[ -z "$TABLE" ] || ip route add "$dest" $via dev "$interface" table "$TABLE"
+	done
+}
+
+routes_drop() {
+	present | while read -r dest via rest; do
+		[ "$via" != - ] && via="via $via" || via=
+		# shellcheck disable=SC2086
+		ip route del "$dest" $via dev "$interface"
+	done
+}
+
+# The tables already have what this lease gives: a renewal, as nearly every
+# one, changes nothing, and nothing is taken out for a moment in which the
+# other link would be the first
+routes_right() {
+	[ "$ACTION" = renew ] && [ -n "$RANK" ] && network_ranked || return 1
+	[ "$(present | sort)" = "$(wanted | sort)" ] || return 1
+	# Its rule too, on a kernel that has any
+	rules=$(ip rule show 2> /dev/null) || return 0
+	printf '%s\n' "$rules" | grep -q "from $ip lookup $RANK"
+}
+
+# /etc/resolv.conf with this link's lines new ($1, none at a deconfig), and
+# the links' lines in their order. A line with no link's name first, as it is
+# nobody's here; one of a link with no rank last, in its order. Written in
+# place: it may be a link into /run. Under its lock, as two links' clients and
+# gone-links may each be at it (a computer that runs the check may have no flock)
+servers() {
+	(
+		! command -v flock > /dev/null || flock 9
+		new=$(mktemp) || exit 0
+		{
+			# shellcheck disable=SC2094
+			grep -vE "# $interface\$" "$RESOLV_CONF"
+			[ -z "$1" ] || printf '%s\n' "$1"
+		} | while IFS= read -r line; do
+			case $line in
+			*" # "*) rank=$(link_rank "${line##* # }"); echo "${rank:-999} $line" ;;
+			*) echo "000 $line" ;;
+			esac
+		done | sort -s -n -k 1,1 | cut -c 5- > "$new"
+		cat "$new" > "$RESOLV_CONF"
+		rm -f "$new"
+	) 9>> "$RESOLV_CONF"
+}
+
+ACTION=$1
+case $ACTION in
+deconfig)
+	ifconfig "$interface" up
+	ifconfig "$interface" 0.0.0.0
+	own_table_drop
+	servers ""
+	;;
+renew | bound)
+	if ! lease_good; then
+		echo "udhcpc: $interface: a lease that is not good, left alone" >&2
+		exit 0
+	fi
+	# The broadcast address is the kernel's, from the mask
+	ifconfig "$interface" "$ip" netmask "$NETMASK"
+
+	if ! routes_right; then
+		network_ranked || own_network
+		routes_drop
+		own_table_drop
+		own_table
+		routes_add
+	fi
+
+	lines=
+	# The search list (RFC 3397) before the one domain
+	names=${search:-$domain}
+	if [ -n "$names" ] && words "$names"; then lines="search $names # $interface"; fi
+	for s in $dns; do
+		unicast "$s" || continue
+		lines="$lines${lines:+
+}nameserver $s # $interface"
+	done
+	servers "$lines"
+	;;
+esac
+
+# The steps beside it (gone-links, ntp), as Buildroot's runs them
+set +f
+for hook in "$0.d/"*; do
+	[ -f "$hook" ] && [ -x "$hook" ] || continue
+	"$hook" "$ACTION"
+done
+exit 0

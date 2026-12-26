@@ -77,7 +77,18 @@ The script checks no signature and no checksum. System Update does that work ear
 
 ### Why the logo comes from a program
 
-A logo in the loader or in the kernel would come sooner. It would also need a screen driver in each of them, for every panel of every handheld. One program that draws through the kernel's screen driver works on all of them. It is the first line of the list that init runs:
+Once the kernel runs, the screen stays dark because the panel itself is powering on. The kernel begins that in the background as soon as its screen driver is up, and it takes about half a second. `splash` shows the logo right after it. After a reset:
+
+| | GKD Pixel 2 | R36S |
+|---|---|---|
+| Before the kernel | 1.32 s | 1.25 s |
+| Kernel start to the screen driver | 0.15 s | 0.34 s |
+| The panel powers on | about 0.51 s | about 0.56 s |
+| Panel on to the logo | 0.04 s | 0.05 s |
+
+The times are from the logs of 8 starts on a Pixel 2 and 12 on an R36S. Other handhelds and other panels were not measured.
+
+So a logo in the kernel would not come sooner in a way you can see: about 0.04 s at the most, which is an estimate. A logo in the loader would need a driver there for every panel of every handheld, and the kernel's driver would power the panel on again after it. One program that draws through the kernel's screen driver works on all of them. It is the first line of the list that init runs:
 
 ```sh title="/etc/inittab"
 ::sysinit:/etc/init.d/splash start
@@ -99,6 +110,8 @@ A start that reaches the home and then fails at once is not a good start. So the
 | The system (the kernel, the device tree, the system partition) | `bootstate.txt` on the boot partition | The script in U-Boot, at step 3 |
 
 A kernel or a device tree that U-Boot cannot start needs no count. On the Pixel 2, the G350, the R36S and the handhelds on its card, the script tries it once more and then starts the other system at once. If there is no other system that starts, the handheld turns off: write the card again. Only a card that ZyperOS Installer wrote, or updated with **Update card**, from 1.1.3 on has this script: the installer writes `boot.scr`, and a system update does not change it.
+
+The script tells two faults apart. A file that loads and that U-Boot refuses is damaged, so the other system stays from then on, and `fell` names the slot that failed. A file that does not load can be a card that read badly once. Then the other system runs for this start only: the script writes nothing, and the next start tries the first slot again. Such a start does not change the ZyperOS folder on the card. After three such starts in a row the first slot counts as failed.
 
 ## How long it takes
 

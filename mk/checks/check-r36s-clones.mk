@@ -11,7 +11,7 @@ CHECKS += check-r36s-clones
 #| zy_clone= boots them, the installer's Clone boards are the same boards, r36s-boot.txt's help lists
 #| them too, each id alone, and writes no setting out as a whole line, and the kernel has the
 #| amplifier's driver; the clone tree and its overlays name nothing for their one red LED, but the
-#| R36 Ultra's, the K36's, the R36 Pro's and the EE clones', which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
+#| R36 Ultra's, the K36's, the R36 Pro's, the RX6H's and the EE clones', which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
 #| Lights' Off), and the V12 Variant 2's, which name red alone and say the same, which no tree or overlay of a genuine R36S says, and
 #| the Y3506 tree deletes the genuine light with its colours and names its own blue one, on gpio0
 #| PA0, which goes dark (Color has Blue and Off there). Each

@@ -55,6 +55,11 @@ typedef enum { MB_OWN, MB_R3, MB_L3, MB_SELECT, MB_COUNT } mb_choice;
 #define MB_HOLD_MS 1000
 #define MB_DB_KEY  "menubutton"
 #define MB_NO_KEY_DB "menubutton.nokey"
+/* The board's own word for it, where the handheld is known to have no such key: a
+ * property at the device tree's root, which a clone board's overlay carries
+ * (plastron/scripts/r36s-panel.py's NO_MENU_KEY). It counts until the key is
+ * pressed, which leaves 0 in MB_NO_KEY_DB. */
+#define MB_NO_KEY_TREE "/proc/device-tree/zyperos,no-menu-key"
 
 /* This unit has no MENU key, though its profile prints one: every answer
  * below is then as on a profile that prints none. Off from the start */

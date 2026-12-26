@@ -1188,7 +1188,11 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 	 * who has it still sees where it is. Never lit together, as SELECT's
 	 * ring lies over MENU's where the two are neighbours. The view stays
 	 * MENU's */
-	if (tour_other_up(t, now)) {
+	if (tour_other_up(t, now) && t->other_known) {
+		/* Known to have none: the stick is lit as MENU already
+		 * (tourdev_menu_bits), and SELECT with it, as the lesson comes */
+		out->on[TD_SELECT] = out->on[t->other_stick == TK_R3 ? TD_R3 : TD_L3];
+	} else if (tour_other_up(t, now)) {
 		const int ms = (int32_t)(now - tour_other_at(t)) % (2 * OTHER_LIT_MS);
 		const float k = ds_out(clampf((float)(ms % OTHER_LIT_MS) / DS_MS_QUICK, 0.0f, 1.0f));
 		const float on = ms < OTHER_LIT_MS ? k : 1.0f - k;
