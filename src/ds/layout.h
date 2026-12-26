@@ -24,6 +24,11 @@
 #define DS_PAGE_LINE_GAP        48
 #define DS_PAGE_LINE_GAP_TIGHT  24
 #define DS_FOOT_Y               720
+#define DS_EMPTY_WAIT_ZYPER_Y   300
+#define DS_EMPTY_WAIT_ZYPER_H   168
+#define DS_EMPTY_WAIT_MID       450
+#define DS_EMPTY_WAIT_BAR_Y     506
+#define DS_EMPTY_WAIT_SUB_MID   552
 #define DS_LOAD_BOX_W           384
 #define DS_LOAD_BOX_H           328
 #define DS_LOAD_COVER_Y         376

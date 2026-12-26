@@ -137,16 +137,14 @@ void eh_cheer_draw(SDL_Renderer *r, int games, unsigned t, eh_pose_fn zyper, voi
 #define EH_CARD_X1  (canvas_w - DS_INSET - EH_CARD_W)
 #define EH_PAD_X    28
 #define EH_BIOS_CY  660
-/* Waiting for the second card: Zyper's middle, the line where Storage's page
- * of a card with nothing to measure has it (SP_BLANK_Y, src/storage_page.c),
- * the bar and the lines under it; all lower by half of what a taller canvas
- * has more */
-#define EH_WAIT_ZYPER_H 168
-#define EH_WAIT_ZYPER_Y 300
-#define EH_WAIT_Y       450
-#define EH_WAIT_BAR_W   420      /* the loading picture's bar (DESIGN.md 11.73) */
-#define EH_WAIT_BAR_Y   506      /* its top: under the line, over the ones after it, as there */
-#define EH_WAIT_SUB_Y   552
+/* Waiting for the second card (the empty-wait-* tokens, design/tools/
+ * designdef.py), all lower by half of what a taller canvas has more */
+#define EH_WAIT_ZYPER_H DS_EMPTY_WAIT_ZYPER_H
+#define EH_WAIT_ZYPER_Y DS_EMPTY_WAIT_ZYPER_Y
+#define EH_WAIT_Y       DS_EMPTY_WAIT_MID
+#define EH_WAIT_BAR_W   DS_LOAD_BAR_W
+#define EH_WAIT_BAR_Y   DS_EMPTY_WAIT_BAR_Y
+#define EH_WAIT_SUB_Y   DS_EMPTY_WAIT_SUB_MID
 #define EH_WAIT_LINE    44
 
 #endif

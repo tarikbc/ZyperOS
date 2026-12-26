@@ -292,6 +292,14 @@ LAYOUT = [
     ("page-line-gap",   48,  "between the line's marks and words"),
     ("page-line-gap-tight", 24, "...where they are wider than the page"),
     ("foot-y",          720, "every screen's keys: the last row's middle, 32 from the screen's foot to the glyph's (one foot since 1.0.6; pages had 704, Cover and Video 724)"),
+    # the empty home waiting for a second card (src/emptyhome.h, DESIGN.md
+    # 11.19); its bar is the loading picture's (load-bar-w). All lower by half
+    # of what a taller canvas has more
+    ("empty-wait-zyper-y", 300, "Zyper's middle"),
+    ("empty-wait-zyper-h", 168, "...his height"),
+    ("empty-wait-mid",     450, "the line under him, where Storage's page of a card with nothing to measure has its"),
+    ("empty-wait-bar-y",   506, "the bar's top: under the line, over the ones after it"),
+    ("empty-wait-sub-mid", 552, "the first line after the bar"),
     # a game's loading picture (src/loadstate.c, DESIGN.md 11.73), on the 4:3
     # column centered on the canvas: the lab's zoom option at its end
     ("load-box-w",      384, "a start's cover: the shelf's focused box it is fitted into"),

@@ -34,6 +34,7 @@ bgm_volume_parse
 canvas_init
 captive_wifi_qr
 card2_mount_path
+card2_shelf_first a second card's kept list on the first frame (src/card2_shelf.h): read from the system card, no scan of the second card, no wait for it
 card2_shelf_step
 card2io_mount
 card_folder
