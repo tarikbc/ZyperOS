@@ -46,7 +46,8 @@ runs | r36s | R36S, R36S-V12, R36S-V12 2023-08-18, 2534, 2537, 2547 | v12-panel4
 runs | r36s-plus | R36S Plus, R36Plus | plus-v20
 runs | r36h | R36H | hl-r36h-v20 hl-r36h-v21
 runs | r36xx | R36XX | r36xx-v21 | wi-fi=Built in; screen=640x480; rumble=cant; rumble-in-ports=cant; link-cable-over-one-usb-c-cable=not; flash-drive=not; a-phones-internet-over-usb=not; file-transfer-over-the-cable=not
-runs | r46h | R46H | hl-r46h-v20 hl-r46h-v22 hl-r45h-v22
+runs | r46h | R46H | hl-r46h-v20 hl-r46h-v22
+runs | r36h-pro-max | R36H Pro Max, R36H ProMax | hl-r45h-v22
 runs | r36s-v12-clone | R36S-V12 clone, R36S-V12, R36S-V12 2023-08-18, R36S EE clone | v1p3a v1p8a v2p1 v2p1a v3p3 v3pa eep1 eep4 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 runs | g80ca-mb | G80CA-MB, G80C-MB, G80CA-MB V1.2-20250422, G80CA-MB V1.2-20250423, G80CA-MB V1.3-20251212, G80C-MB V1.1-20250319 | g80p8 g80p9 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
 runs | k36 | K36 | k36p1 k36p4 | second-card-slot=?; rumble=cant; rumble-in-ports=cant
@@ -56,6 +57,7 @@ runs | r36s-clones | R36S clone, fake R36S, Soy Sauce, R36S Soy Sauce, Y3506_V03
 same | - | R36S-V12 | Look at the board, beside the Rockchip chip. A genuine one has two memory chips at the top left. The clones that owners have opened have one.
 
 work | 91 | R36H Pro Max, R36H ProMax, HL-R45H-V22
+work | 91 | R36H Pro Max with an HL-R45H-V20 board, HL-R45H-V20
 work | 131 | R36S-V20 clone, R36S-V20 2025-05-18, R36S V20
 work | 319 | XiFan R36 Pro, XFR36PRO-V1-B703, R36 Pro
 

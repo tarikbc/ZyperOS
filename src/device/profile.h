@@ -305,8 +305,6 @@ typedef struct device_profile {
 	 * third as the twin's own twin (the R36S's: the R36 Ultra X's
 	 * 1024x768). NULL for one panel, and for the last. */
 	const struct device_profile *panel_twin;
-	/* The same profile with a physical Fn key, if the board declares it. */
-	const struct device_profile *joypad_fn;
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for

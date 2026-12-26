@@ -87,7 +87,9 @@ Thanks.
    in parts: the notes are written before the build, which tells the
    sizes), and the cores release
    (`https://github.com/tarikbc/ZyperOS/releases/tag/<CORES_TAG>`, the tag in
-   `mk/fetch-vendor.sh`) for the libretro cores' sources.
+   `mk/fetch-vendor.sh`) for the libretro cores' sources. Everyone
+   who wrote code, translated or tested for the release is named in it, and
+   on About's Thanks page too (`src/about_thanks.c`).
    With them, bring the README up to the version: its "New in" section
    becomes this release's few lines (the one before folded under it), and
    `python3 tools/readme-art.py --version <version>` draws its banner and

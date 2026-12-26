@@ -212,5 +212,7 @@
  "It is sold under the R36S Plus's name with another chip inside. The R36S Plus ZyperOS runs on has R36S Plus-V20 on its board.": "它以 R36S Plus 的名义出售，里面是另一颗芯片。ZyperOS 支持的 R36S Plus，主板上印着 R36S Plus-V20。",
  "It has the Brick Pro's body with a Snapdragon chip and Android. The model is on the label on the back.": "它用的是 Brick Pro 的机身，搭载 Snapdragon 芯片和 Android。型号在背面标签上。",
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} 在这些机型上还不能正常运行。每个页面都写明了目前已知的情况。",
- "Its post on the Board": "它在 Board 上的帖子"
+ "Its post on the Board": "它在 Board 上的帖子",
+ "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} 尚未发布。</strong> {runs}",
+ "For ZyperOS {version}": "适用于 ZyperOS {version}"
 }

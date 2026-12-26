@@ -212,5 +212,7 @@
  "It is sold under the R36S Plus's name with another chip inside. The R36S Plus ZyperOS runs on has R36S Plus-V20 on its board.": "Vendue sous le nom de la R36S Plus, avec une autre puce à l'intérieur. La R36S Plus sur laquelle tourne ZyperOS a R36S Plus-V20 sur sa carte mère.",
  "It has the Brick Pro's body with a Snapdragon chip and Android. The model is on the label on the back.": "Elle a la coque de la Brick Pro, avec une puce Snapdragon et Android. Le modèle est sur l'étiquette au dos.",
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} ne fonctionne pas encore bien sur celles-ci. Chaque page dit ce que l'on sait.",
- "Its post on the Board": "Son sujet sur le Board"
+ "Its post on the Board": "Son sujet sur le Board",
+ "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} n'est pas encore sorti.</strong> {runs}",
+ "For ZyperOS {version}": "Pour ZyperOS {version}"
 }

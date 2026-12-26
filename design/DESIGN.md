@@ -356,7 +356,9 @@ grid's names; `ui_face_at`), looks the same way among the Chinese and
 Japanese cuts of its size and weight, opened the first time a line needs one:
 `ui_face_open` keeps each face's size and cut for it. Until 2026-11-23 it
 drew such a line in Lexend, and a Japanese song title in the top bar was
-all boxes (Discord; `make check-cjkface`). The button letters
+all boxes (Discord; `make check-cjkface`). A line with none of those scripts
+whose letters the set that is on lacks (the Noto cuts end at U+017F, so
+a Vietnamese name) is drawn in Lexend at the same size. The button letters
 and the cards the launcher draws stay Lexend in every language: they are
 marks. Measured on an M3 against Lexend (2026-11-07): 1 ms to open the eight
 sizes, 0.5 MB more memory, and a new line of Chinese about six times
@@ -3229,16 +3231,26 @@ still turn the page. The last, headed **Thanks**, is one page walked by hand
 as The name is (**Up**/**Down** a line at a time, held they repeat, stopping
 at the top and the bottom, the same soft edges): the README's Credits as
 rows, who on the left and what of theirs on the right, short enough that no
-row scrolls sideways, Eric Reinsmidt first; then, under a rule and the
-heading **Help with other handhelds**, the people who help with the other
-handhelds ZyperOS runs on, a name and the handheld each (src/about_screen.c's
-`ABOUT_HANDHELD_THANKS`, shown only while it has a row), names and handhelds
-written as they are in every language; a helper's handhelds too long to sit
-beside the name with a row's height of air go on under it, right-aligned on
-a row of their own, broken after a comma (`TrimUI Brick,` then `Smart Pro,
-R36S`), never cut; and held at the foot, under the footer's rule, the note
-"All licenses are in Licenses/". The last two have a QR code each, one a
-page so a phone's scanner never picks the wrong one, since a handheld cannot
+row scrolls sideways, Eric Reinsmidt first; then everyone who wrote code for
+ZyperOS, translated it or tested it, each group under a rule and a heading of
+its own, **Code**, **Translations** and **Testing**. Under Code a row is a
+name and the part: a part with a name in ZyperOS is that name in its language
+(**Core Settings**), a handheld is written as it is in every language, and a
+person's next part is a row under the first with no name. Under Translations
+it is a name and the language in its own words (`한국어`). A text too long to
+sit beside its name with a row's height of air goes on under it, right-aligned
+on rows of their own, never cut. Under Testing a handheld's name has a row of
+its own, and under it are its testers' names from the same left edge, a comma
+between two, as wide as the page's other rows so a long list does not widen
+the panel, and no name in two lines; over each handheld but the first is the
+air of a rule with none in it (`MENU_GAP`), so a name belongs to the list
+under it. The page is as long as its lists, so no name is left out:
+the tables are src/about_thanks.c's, the only place a name is written, and
+`check-about-thanks` reads every one of them back from the page. After them,
+under a rule, **Thank you for every tip** over the row **The list**,
+`zyperos.com/tip`, with no name of theirs here; and held at the foot,
+under the footer's rule, the note "All licenses are in Licenses/". The last
+two have a QR code each, one a page so a phone's scanner never picks the wrong one, since a handheld cannot
 open a link. The fifth, headed **Thank You**, says "Thank you for playing,
 testing and sharing ZyperOS." beside the Discord's code, named **Join the
 Discord** over `discord.gg/Ust8sE22Tm`. The sixth, headed **Support
