@@ -591,6 +591,10 @@ static bool measure(app *a, sc_page *p)
 			saved = true;
 			break;
 		}
+#ifdef ZYPEROS_DESK
+		/* for a desk walk: the measure up, the cursor the stick it is at */
+		desk_note_focus(T(S_STICKS_HEADING), g_sc.run.stick, "");
+#endif
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
 		draw(a, p, k);
