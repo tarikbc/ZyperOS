@@ -813,9 +813,13 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 {
 	wifi_ui *w = ctx;
 	char status[96], ssid[WIFI_SSID_MAX], ip[64];
-	int k = sel - 1;                    /* row 0 is the switch */
-	bool net_row = sel >= 1 && sel <= w->n;
+	int k = wifi_net_index(w, sel);
+	bool net_row = k >= 0;
 
+	if (key == IN_LEFT || key == IN_RIGHT) {
+		wifi_step_band(w, sel, key == IN_LEFT ? -1 : 1);
+		return MENU_STAY;
+	}
 	/* Y scans, with the radio on; X forgets, on a network that was joined.
 	 * Anywhere else they can do nothing, and say so. */
 	if (key == IN_Y) uisound_play(w->on ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
@@ -859,10 +863,13 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		if (w->on) {
 			/* Wi-Fi's own waits have no end of their own (wdog.h) */
 			wdog_hold("Wi-Fi");
+			wifi_scan_cancel();
+			w->scanning = false;
 			wifi_down();
 			wdog_release();
 			wifi_pref_save(false);
 			w->on = false;
+			w->band = WIFI_AUTO;
 			w->n = 0;
 		} else {
 			wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_TURNING_ON));
@@ -883,6 +890,14 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		char psk[80] = "";
 		bool ok;
 
+		/* A single-band network can have a different name on the other
+		 * band. Leave the working connection alone and say what to do. */
+		if (w->band && w->nets[k].bands && !(w->nets[k].bands & w->band)) {
+			snprintf(status, sizeof status, T(S_WIFIMENU_NOT_SEEN),
+			         w->band == WIFI_24 ? "2.4 GHz" : "5 GHz");
+			result_message(a, T(S_MENU_WIFI), status);
+			return MENU_STAY;
+		}
 		/* A saved network already has its passphrase in wpa_supplicant.conf,
 		 * so asking again would be asking the user to retype something the
 		 * device is holding. An open network has none to ask for. */
@@ -894,7 +909,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 
 		wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_CONNECTING));
 		wdog_hold("Wi-Fi");
-		ok = wifi_connect(w->nets[k].ssid, psk[0] ? psk : NULL);
+		ok = wifi_join_network(&w->nets[k], psk[0] ? psk : NULL, w->band);
 		wdog_release();
 		/* Wiped as soon as it has been handed over. It still exists in the
 		 * supplicant's config, which is the point, but there is no reason for
@@ -960,6 +975,8 @@ void wifi_screen(app *a)
 	/* A scan's results sort by signal: the cursor stays on its network, so
 	 * A joins, and X forgets, the one the player chose */
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS,
-	                           .fixed_w = menu_std_width(a), .ids = w.row_id },
-	         wifi_build, wifi_key, &w);
+	                           .fixed_w = menu_std_width(a), .ids = w.row_id,
+	                           .sound = w.sound, .choices = w.choices },
+	         wifi_frame, wifi_key, &w);
+	wifi_scan_cancel();
 }

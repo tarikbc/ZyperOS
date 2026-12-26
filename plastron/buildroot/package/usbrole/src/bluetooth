@@ -1,0 +1,172 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""USB controllers attach through btusb. BlueZ owns discovery and pairing."""
+import base64
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import subprocess
+import sys
+
+RUN = Path("/run/usb-bt")
+BONDS = RUN / "bluetooth"
+MAC = r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"
+# BlueZ's persistent settings, controller identity and per-peer bond files.
+# Store no discovery cache, temporary files or executable content from the card.
+ENTRY = re.compile(rf"{MAC}/(?:settings|identity|{MAC}/(?:info|attributes|ccc))")
+SERVICES = ("usb-bt", "bluealsa", "bluetoothd")
+
+
+def atomic(path, data):
+    tmp = path.with_suffix(".new")
+    with tmp.open("wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    tmp.replace(path)
+    fd = os.open(path.parent, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def store(card):
+    # The card is exFAT. Keep colon-named directories and Unix modes in
+    # tmpfs. One atomic snapshot contains all controllers, including absent ones.
+    records = {}
+    for path in BONDS.rglob("*"):
+        key = str(path.relative_to(BONDS))
+        if ENTRY.fullmatch(key) and path.is_file() and not path.is_symlink():
+            records[key] = base64.b64encode(path.read_bytes()).decode("ascii")
+    atomic(card, json.dumps(records, sort_keys=True).encode())
+
+
+def restore(card):
+    records = json.loads(card.read_bytes()) if card.exists() else {}
+    decoded = {}
+    for key, content in records.items():
+        if not ENTRY.fullmatch(key):
+            raise ValueError("invalid Bluetooth state path")
+        decoded[key] = base64.b64decode(content, validate=True)
+    # A new session can follow a Flash Drive export. Never merge a previous
+    # card's state into the current one.
+    import shutil
+    if BONDS.exists():
+        shutil.rmtree(BONDS)
+    BONDS.mkdir(mode=0o700)
+    for key, content in decoded.items():
+        path = BONDS / key
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path.write_bytes(content)
+
+
+def process(name):
+    record = RUN / (name + ".pid")
+    if not record.exists():
+        return None
+    pid, stamp = record.read_text().split()
+    try:
+        fd = os.pidfd_open(int(pid))
+    except ProcessLookupError:
+        return None
+    try:
+        fields = Path("/proc", pid, "stat").read_text().split()
+        if fields[1] == "(" + name + ")" and fields[2] != "Z" and fields[21] == stamp:
+            return fd
+    except FileNotFoundError:
+        os.close(fd)
+        return None
+    os.close(fd)
+    return None
+
+
+def stop():
+    for name in SERVICES:
+        fd = process(name)
+        if fd is not None:
+            try:
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+                if not select.select([fd], [], [], 10)[0]:
+                    raise TimeoutError(name + " did not stop")
+            finally:
+                os.close(fd)
+        (RUN / (name + ".pid")).unlink(missing_ok=True)
+    (RUN / "controller").unlink(missing_ok=True)
+    Path("/tmp/zyperos_btsink").unlink(missing_ok=True)
+
+
+def start(card, interactive):
+    running = []
+    for name in SERVICES:
+        fd = process(name)
+        if fd is not None:
+            os.close(fd)
+            running.append(name)
+    if len(running) == len(SERVICES):
+        return
+    if running:
+        raise RuntimeError("incomplete Bluetooth stack, turn Bluetooth off before starting")
+    restore(card)
+    (RUN / "bluealsa").mkdir(exist_ok=True)
+    # The core can precede an adapter on a boot with Bluetooth left on.
+    subprocess.run(["modprobe", "rfcomm"], check=True)
+    if not Path("/run/dbus/system_bus_socket").exists():
+        # Match Buildroot's S30dbus-daemon, including /var/lib/dbus -> /tmp/dbus.
+        for directory in (Path("/run/dbus"), Path("/tmp/dbus")):
+            directory.mkdir(exist_ok=True)
+            directory.chmod(0o755)
+        subprocess.run(["dbus-uuidgen", "--ensure"], umask=0o022, check=True)
+        subprocess.run(["dbus-daemon", "--system", "--fork", "--nopidfile"],
+                       umask=0o022, check=True)
+
+    def launch(name, service, *argv):
+        with open("/dev/kmsg", "wb") as log:
+            proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stderr=log,
+                                    stdout=log if service else subprocess.PIPE,
+                                    cwd="/", start_new_session=True)
+        stamp = Path(f"/proc/{proc.pid}/stat").read_text().split()[21]
+        (RUN / (name + ".pid")).write_text(f"{proc.pid} {stamp}")
+        if service:
+            subprocess.run(["gdbus", "wait", "--system", "--timeout", "10", service], check=True)
+        elif not select.select([proc.stdout], [], [], 15)[0] or proc.stdout.readline() != b"ready\n":
+            raise RuntimeError("USB Bluetooth controller setup failed")
+        if proc.poll() is not None:
+            raise RuntimeError(name + " stopped during startup")
+
+    try:
+        launch("bluetoothd", "org.bluez", "/usr/libexec/bluetooth/bluetoothd", "-n",
+               "-f", "/etc/bluetooth/usb.conf")
+        launch("bluealsa", "org.bluealsa", "/usr/bin/bluealsa", "-p", "a2dp-source",
+               "-p", "hfp-ag", "--a2dp-volume")
+        launch("usb-bt", None, "/usr/lib/zyperos/usb-bt", "start" if interactive else "boot")
+    except Exception:
+        stop()
+        raise
+
+
+def main(action):
+    os.umask(0o077)
+    RUN.mkdir(mode=0o700, exist_ok=True)
+    with (RUN / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == "stop":
+            stop()
+            return
+        card = Path(os.environ["USERDATA_PATH"]) / "bluetooth.json"
+        if action in ("start", "boot"):
+            start(card, action == "start")
+        elif action == "store":
+            if not BONDS.is_dir():
+                raise RuntimeError("Bluetooth state is unavailable")
+            store(card)
+        else:
+            raise ValueError("expected boot, start, stop or store")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

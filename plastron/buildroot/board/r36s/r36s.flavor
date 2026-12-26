@@ -7,7 +7,7 @@ DEVICE=r36s
 NAME=R36S
 SOC=rk3326
 DEFCONFIG=r36s_defconfig
-FRAGMENTS=zyperos/zyperos.config zyperos/ports.config zyperos/ports-lib32.config r36s/r36s.config
+FRAGMENTS=zyperos/zyperos.config zyperos/usb-radio.config zyperos/ports.config zyperos/ports-lib32.config r36s/r36s.config
 OUTPUT=/work/output-r36s
 RELEASE=1
 # USB File Transfer starts dropbear for SSH over the cable, as on the Pixel 2

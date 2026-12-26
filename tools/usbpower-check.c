@@ -283,6 +283,24 @@ int main(void)
 
 	/* The files, in a scratch folder */
 	CHECK(mkdtemp(dir) != NULL, "no scratch folder");
+	{
+		bool last = false;
+		usb_power port = { .known = true };
+		snprintf(path, sizeof path, "%s/usb-kept", dir);
+		CHECK(usbpower_store(path, &port, &last) && access(path, F_OK) != 0, "off at startup");
+		port.host = true;
+		CHECK(usbpower_store(path, &port, &last) && access(path, F_OK) == 0, "host not kept before reboot");
+		CHECK(usbpower_store(path, &(usb_power){ 0 }, &last) && access(path, F_OK) == 0, "lost on unknown role");
+		CHECK(unlink(path) == 0 && usbpower_store(path, &port, &last) && access(path, F_OK) != 0,
+		      "unchanged host wrote again");
+		CHECK(usbpower_store(path, &port, NULL) && access(path, F_OK) == 0, "power-off snapshot absent");
+		port.computer = true;
+		CHECK(usbpower_store(path, &port, &last) && access(path, F_OK) != 0, "computer kept");
+		port.computer = false;
+		CHECK(usbpower_store(path, &port, &last) && access(path, F_OK) == 0, "second host not kept");
+		port.host = false;
+		CHECK(usbpower_store(path, &port, &last) && access(path, F_OK) != 0, "off still kept");
+	}
 	snprintf(path, sizeof path, "%s/state", dir);
 	CHECK(!usbpower_read(dir, &p), "a missing state read");
 	if ((fp = fopen(path, "w"))) {

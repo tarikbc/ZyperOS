@@ -168,7 +168,7 @@ const device_profile device_profile_r36s = {
 	 * R36S-V22 for one, have an RTL8723BU soldered on the OTG port's own USB
 	 * lines, which the system sees as an adapter in that port (rtl8xxxu,
 	 * rtlwifi/rtl8723bu_nic.bin), so the answer is the same for both */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	/* 90 C, not the tree's 85: at full load it passes 85 C in about two and
 	 * a half minutes, and its CPU then runs slower about half of the time */
 	.throttle = DEV_THROTTLE_PX30(90),

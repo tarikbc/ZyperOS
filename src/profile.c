@@ -10,6 +10,7 @@
 #include "device/profile.h"
 #include "inmodel.h"
 
+#include <dirent.h>
 #include <sched.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -137,7 +138,25 @@ void plat_profile_ids(char *out, size_t n)
 	}
 }
 
-bool plat_has_bluetooth(void)        { return active->bluetooth; }
+bool plat_has_bluetooth(void)
+{
+	DIR *dir;
+	struct dirent *d;
+	bool present = false;
+
+	if (active->bluetooth) return true;
+	if (!active->usb_bluetooth || !getenv("ZYPEROS_USB_BT") || !(dir = opendir("/sys/class/bluetooth"))) return false;
+	while ((d = readdir(dir))) {
+		/* Connections appear here too, as hciN:handle. Only count controllers. */
+		if (!strncmp(d->d_name, "hci", 3) && d->d_name[3] &&
+		    !d->d_name[3 + strspn(d->d_name + 3, "0123456789")]) {
+			present = true;
+			break;
+		}
+	}
+	closedir(dir);
+	return present;
+}
 bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }

@@ -1195,8 +1195,13 @@ void power_follow(void)
 	}
 	ulog_follow(&p);
 	if (plat_usb_port()->host_demand) {
+		static bool last_host;
 		bool host = p.known && p.host;
 
+		/* The switch shows the requested value immediately. Only usbrole's
+		 * reply can tell us whether the port actually became a host. */
+		if (!usbpower_store(usb_kept_path(), &p, &last_host))
+			fprintf(stderr, "usb: could not save the accessory power state\n");
 		if (host != g_usb_host) {
 			g_usb_host = host;
 			redraw_now();

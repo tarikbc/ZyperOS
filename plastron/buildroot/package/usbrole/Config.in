@@ -7,3 +7,10 @@ config BR2_PACKAGE_USBROLE
 	  (LINK_GADGET), it is also the gadget's link's one owner: the
 	  only writer of its UDC and of the controller's soft_connect.
 	  Started by init, with respawn.
+
+config BR2_PACKAGE_USBROLE_BLUETOOTH
+	bool "USB Bluetooth audio and input"
+	depends on BR2_PACKAGE_USBROLE && BR2_PACKAGE_BLUEZ_ALSA
+	depends on BR2_PACKAGE_PYTHON3
+	help
+	  Follow the USB Bluetooth controller and its playback transports.

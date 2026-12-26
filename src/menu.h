@@ -79,9 +79,8 @@ extern const char MENU_KEY_Y_OFF[];
 
 /* Row `sel`'s, from the classes a build set beside its rows, by the row's
  * place and never by its text: a Wi-Fi network or a headset is named by its
- * owner, and one called "Core" is still a network. NULL - a screen whose
- * build sets none, as the Wi-Fi and Bluetooth screens' do not - is every row
- * plain, and so is a place past the rows. Pure. */
+ * owner, and one called "Core" is still a network. With a NULL table every
+ * row is plain, and so is a place past the rows. Pure. */
 unsigned menu_sound_at(const unsigned char *sound, int n, int sel);
 
 /* An option row's choices (DESIGN.md 9, 1.0.6). One rule for every option

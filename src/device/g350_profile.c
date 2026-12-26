@@ -135,7 +135,7 @@ const device_profile device_profile_g350 = {
 	.side_lights = 0,
 	/* No built-in radio; takes a USB Wi-Fi adapter on the top USB-C port
 	 * (as on the Pixel 2 and R36S) */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = g350_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

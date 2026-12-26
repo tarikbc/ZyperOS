@@ -94,7 +94,7 @@ const device_profile device_profile_r36h = {
 	.one_light = true,
 	/* No radio of its own (its trees have none); a USB adapter on the OTG
 	 * port, as the R36S takes one */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = r36h_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

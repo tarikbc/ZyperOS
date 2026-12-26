@@ -94,7 +94,7 @@ extern const dev_default dev_coreopts_r36s[];
 	/* Wi-Fi: an RTL8188ETV on some V20 boards, a USB adapter in the box \
 	 * of others; the trees name no radio, so a USB adapter, as the R36S \
 	 * takes one (docs/devices/r36s.md, "The R46H") */ \
-	.wifi = DEV_WIFI_ADAPTER, \
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER, \
 	.pwron = &PWRON_RK817, \
 	.thermal_zones = r46h_zones, \
 	.throttle = DEV_THROTTLE_PX30(85), \

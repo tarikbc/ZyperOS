@@ -999,7 +999,14 @@ static void input_scan(void)
 		 * named so, and the joypad is the menu's then */
 		if (BIT_IS_SET(keys, BTN_SOUTH)) {
 			char name[64] = "";
+			struct input_id id;
 
+			/* The launcher's pad is built in. A Bluetooth gamepad may
+			 * already be paired when the launcher starts. */
+			if (ioctl(fd, EVIOCGID, &id) == 0 && id.bustype == BUS_BLUETOOTH) {
+				close(fd);
+				continue;
+			}
 			ioctl(fd, EVIOCGNAME(sizeof name), name);
 			if (!strncmp(name, "ZyperOS ", 8)) keys[BTN_SOUTH / BITS_PER_LONG] &= ~(1UL << (BTN_SOUTH % BITS_PER_LONG));
 		}

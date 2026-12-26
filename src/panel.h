@@ -583,6 +583,7 @@ void mp4_album_card_order(app *a, int s, int i, unsigned rgb, ui_card_order *car
 void texload_drain(app *a);
 void prime_toward(app *a, int s, int center);
 void heat_said(const char *where);
+const char *usb_kept_path(void);
 void usb_kept_save(void);
 bool mp4_shelf_shown(const app *a);
 void draw_status(app *a);

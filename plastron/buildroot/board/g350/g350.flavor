@@ -6,7 +6,7 @@ DEVICE=g350
 NAME=BatleXP G350
 SOC=rk3326
 DEFCONFIG=g350_defconfig
-FRAGMENTS=zyperos/zyperos.config zyperos/ports.config zyperos/ports-lib32.config g350/g350.config
+FRAGMENTS=zyperos/zyperos.config zyperos/usb-radio.config zyperos/ports.config zyperos/ports-lib32.config g350/g350.config
 OUTPUT=/work/output-g350
 # A release device from 1.1.2 (make release-g350): it is in config/devices, with
 # res/update/min-system-g350 and board/g350/third-party-packages.md.

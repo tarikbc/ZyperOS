@@ -2097,7 +2097,7 @@ check-usbrole:
 # The USB port's log for support (src/usblog.h): a plug a line, the last 50
 check-usblog:
 	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) -Isrc \
-		-o build-native/usblog-check tools/usblog-check.c src/usblog.c src/usbpower.c && build-native/usblog-check
+		-o build-native/usblog-check tools/usblog-check.c src/usblog.c src/usbpower.c src/atomic.c && build-native/usblog-check
 
 # A phone's USB tethering (src/phonelink.h): its interface told from the
 # gadget's own usb0, an iPhone told from a Mac, File Transfer once a link
@@ -2163,10 +2163,10 @@ build-native/pathat-check: tools/pathat-check.c src/pathat.c src/pathat.h FORCE
 check-usbpower: build-native/usbpower-check
 	@./build-native/usbpower-check
 
-build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h FORCE
+build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h src/atomic.c src/atomic.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
-	      -o $@ tools/usbpower-check.c src/usbpower.c
+	      -o $@ tools/usbpower-check.c src/usbpower.c src/atomic.c
 
 # File Transfer's "1 connected" (src/clients.h): browsers, not sockets: one
 # tab with five keep-alive connections is one, two browsers are two.
@@ -4044,12 +4044,13 @@ build-native/sort-check: tools/sort-check.c src/sort.h src/library.h src/stats.c
 # them.
 check-bt: build-native/bt-check
 	@./build-native/bt-check
+	@python3 tools/usb-radio-check.py
 
-build-native/bt-check: tools/bt-check.c tools/legend.h src/bt.c src/bt.h src/bt_menu.c \
+build-native/bt-check: tools/bt-check.c tools/legend.h src/bt.c src/bt.h src/atomic.c src/atomic.h src/bt_menu.c \
                       src/bt_menu.h src/menu.c src/menu.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/bt-check.c src/bt.c src/bt_menu.c src/menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
+	      -o $@ tools/bt-check.c src/bt.c src/atomic.c src/bt_menu.c src/menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
 
 # MP4's view of the Music folder: the two shapes it reads, the litter a Mac
 # leaves beside every track, and where an album's cover is kept.

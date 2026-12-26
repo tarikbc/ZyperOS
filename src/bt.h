@@ -106,6 +106,12 @@ bool bt_power(bool on);
  * stops them and powers the radio off. */
 bool bt_up(void);
 void bt_down(void);
+/* USB controllers remain present when off. The service owns their power. */
+bool bt_usb_enabled(void);
+bool bt_usb_switch(bool on);
+/* Follow usb-bt's powered controller and real BlueALSA playback sink.
+ * One connection request on arrival, never a reconnect loop. */
+void bt_usb_follow(const char *sink);
 
 bool bt_disconnect(const char *mac);
 /* Disconnect every connected bonded device but `keep`, and return how many.

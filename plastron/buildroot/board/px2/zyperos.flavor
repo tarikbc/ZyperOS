@@ -5,7 +5,7 @@ DEVICE=pixel2
 NAME=GKD Pixel 2
 SOC=rk3326
 DEFCONFIG=px2_defconfig
-FRAGMENTS=zyperos/zyperos.config zyperos/ports.config zyperos/ports-lib32.config
+FRAGMENTS=zyperos/zyperos.config zyperos/usb-radio.config zyperos/ports.config zyperos/ports-lib32.config
 OUTPUT=/work/output
 RELEASE=1
 # USB File Transfer starts dropbear for SSH over the cable, with the screen's

@@ -92,7 +92,7 @@ const device_profile device_profile_rgb20s = {
 	/* A USB adapter on the OTG port, as the R36S takes one: no tree for it
 	 * names a radio, and its listings say an external Wi-Fi module. Tried
 	 * on a unit with an RTL8821CU, as a hotspot and joining a network */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = rgb20s_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

@@ -26,7 +26,6 @@ const char *wifi_strength(int dbm)
 	return T(S_WIFIMENU_WEAK);
 }
 
-
 /* The right-hand column for every row, rebuilt whenever the list changes.
  *
  * "connected" outranks "saved": after a successful connect the list was redrawn
@@ -35,13 +34,14 @@ const char *wifi_strength(int dbm)
 void wifi_label(wifi_ui *w)
 {
 	char cur[WIFI_SSID_MAX];
-	int i;
+	int i, mhz;
 
-	if (wifi_status(cur, sizeof cur, NULL, 0) != WIFI_CONNECTED) cur[0] = '\0';
+	if (wifi_association(cur, sizeof cur, &mhz) != WIFI_CONNECTED) cur[0] = '\0';
 	w->connected = cur[0] != '\0';
 	for (i = 0; i < w->n; i++) {
 		/* The signal, and what the network is to us */
-		const char *fmt = (cur[0] && !strcmp(cur, w->nets[i].ssid))
+		bool joined = cur[0] && !strcmp(cur, w->nets[i].ssid);
+		const char *fmt = joined
 		                  ? T(S_WIFIMENU_SIGNAL_CONNECTED)
 		                  : w->nets[i].known ? T(S_WIFIMENU_SIGNAL_SAVED)
 		                  : w->nets[i].secured ? "%s" : T(S_WIFIMENU_SIGNAL_OPEN);
@@ -49,11 +49,48 @@ void wifi_label(wifi_ui *w)
 		/* A saved network listed before the scan has no signal reading, and
 		 * printing "weak" for one that has simply not been heard from yet
 		 * would be a measurement we do not have. */
-		if (!w->scanned && w->nets[i].known)
-			snprintf(w->vals[i], sizeof w->vals[i], "%s", T(S_WIFIMENU_SAVED));
-		else
-			snprintf(w->vals[i], sizeof w->vals[i], fmt, wifi_strength(w->nets[i].signal));
+		if (!w->nets[i].signal && w->nets[i].known && (!joined || !wifi_band(mhz)))
+			snprintf(w->vals[i], sizeof w->vals[i], "%s",
+			         joined ? T(S_BTLINK_CONNECTED) : T(S_WIFIMENU_SAVED));
+		else {
+			const wifi_net *net = &w->nets[i];
+			int b = joined ? wifi_band(mhz) : net->bands;
+			const char *band = b == WIFI_24 ? "2.4 GHz" : b == WIFI_5 ? "5 GHz" :
+			                   b == WIFI_6 ? "6 GHz" : b == (WIFI_24 | WIFI_5) ? "2.4/5 GHz" :
+			                   b == (WIFI_24 | WIFI_5 | WIFI_6) ? "2.4/5/6 GHz" :
+			                   b == (WIFI_5 | WIFI_6) ? "5/6 GHz" : b == (WIFI_24 | WIFI_6) ? "2.4/6 GHz" : "";
+			char label[64];
+			snprintf(label, sizeof label, fmt, *band ? band : wifi_strength(net->signal));
+			if (*band && !joined && !net->known && net->secured)
+				snprintf(w->vals[i], sizeof w->vals[i], "%s  %s", band, wifi_strength(net->signal));
+			else
+				snprintf(w->vals[i], sizeof w->vals[i], "%s", label);
+		}
 	}
+}
+
+static bool band_row(const wifi_ui *w)
+{
+	return w->on && w->dual;
+}
+
+int wifi_net_index(const wifi_ui *w, int row)
+{
+	int i = row - (band_row(w) ? 2 : 1);
+	return i >= 0 && i < w->n ? i : -1;
+}
+
+static int band_index(int band)
+{
+	return band == WIFI_24 ? 1 : band == WIFI_5 ? 2 : 0;
+}
+
+void wifi_step_band(wifi_ui *w, int row, int dir)
+{
+	static const int modes[] = { WIFI_AUTO, WIFI_24, WIFI_5 };
+
+	if (!band_row(w) || row != 1) return;
+	w->band = modes[menu_step_index(3, band_index(w->band), dir, true)];
 }
 
 /* The two lists wifi_list holds against each other */
@@ -90,9 +127,39 @@ void wifi_begin_scan(wifi_ui *w)
 	wifi_net saved[WIFI_MAX_NETS];
 
 	w->scanned = false;
+	w->dual = wifi_dual_band();
+	if (!w->dual) w->band = WIFI_AUTO;
 	wifi_list(w, saved, wifi_known(saved, WIFI_MAX_NETS));
 	wifi_label(w);
 	w->scanning = wifi_scan_start();
+}
+
+/* The live screen advances the radio. Row building itself only reads
+ * the supplied state, including a scan that is still in progress. */
+int wifi_frame(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	wifi_ui *w = ctx;
+
+	/* A failed scan leaves the saved list intact. */
+	int scan = w->scanning ? wifi_scan_poll() : 0;
+	if (scan < 0) w->scanning = false;
+	if (scan == 1) {
+		wifi_net heard[WIFI_MAX_NETS];
+		int got = wifi_scan_take(heard, WIFI_MAX_NETS);
+
+		w->scanning = false;
+		w->scanned = true;
+		if (got >= 0) wifi_list(w, heard, got);
+		w->look_next = 0;
+	}
+
+	/* A saved network can rejoin after the scan, or roam between bands.
+	 * Refresh the associated frequency once a second. */
+	if (w->on && !w->scanning && time(NULL) >= w->look_next) {
+		w->look_next = (long)time(NULL) + 1;
+		wifi_label(w);
+	}
+	return wifi_build(ctx, rows, max, heading);
 }
 
 int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -100,42 +167,31 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	wifi_ui *w = ctx;
 	int nrows = 0, i;
 	bool any_saved = false;
+	bool phone = w->via_phone && w->via_phone();
+	int footer = phone ? 3 : 2; /* rule, optional phone notice, status */
 
 	*heading = T(S_MENU_WIFI);
-
-	/* The scan is driven from here because this is the function that already
-	 * runs every frame. wifi_scan_poll() does nothing until its next second is
-	 * due, so calling it per frame costs a comparison. When results land the
-	 * provisional list of saved networks is replaced by what the radio heard.
-	 *
-	 * This is still the only place rows are built, and it still touches no
-	 * renderer. */
-	if (w->scanning && wifi_scan_poll() == 1) {
-		wifi_net heard[WIFI_MAX_NETS];
-		int got = wifi_scan_take(heard, WIFI_MAX_NETS);
-
-		w->scanning = false;
-		w->scanned = true;
-		if (got >= 0) wifi_list(w, heard, got);
-		wifi_label(w);
-	}
-
-	/* A saved network rejoins on its own, and the address comes a few seconds
-	 * after the scan has finished: the list was labeled before it, said
-	 * "saved" while connected, and nothing labeled it again. So while the
-	 * radio is on and nothing shows as connected, look again once a second -
-	 * the look is also what asks for the address. Not every frame: each look
-	 * forks wpa_cli. */
-	if (w->on && !w->scanning && !w->connected && time(NULL) >= w->look_next) {
-		w->look_next = (long)time(NULL) + 1;
-		wifi_label(w);
-	}
+	if (max <= footer) return 0;
 
 	/* The switch is row 0, so the state of the radio is the first thing read
 	 * and the first thing reachable. */
 	rows[nrows++] = (menu_row){ T(S_MENU_WIFI), w->on ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	memset(w->row_id, 0, sizeof w->row_id);
-	for (i = 0; i < w->n && nrows < max - 3; i++) {
+	w->sound[1] = 0;
+	w->choices[1] = (menu_choice){ 0 };
+	if (band_row(w) && nrows < max - footer) {
+		/* menu_ids_keep uses the lowest free ids. Even two full network
+		 * lists (old and new) leave 255 free for this fixed control. */
+		w->row_id[nrows] = 255;
+		w->sound[nrows] = MENU_SND_RING;
+		w->band_names[0] = T(S_SLOTS_AUTO);
+		w->band_names[1] = "2.4 GHz";
+		w->band_names[2] = "5 GHz";
+		int cur = band_index(w->band);
+		w->choices[nrows] = (menu_choice){ .n = 3, .cur = (unsigned char)cur, .labels = w->band_names };
+		rows[nrows++] = (menu_row){ T(S_WIFIMENU_BAND), w->band_names[cur], true };
+	}
+	for (i = 0; i < w->n && nrows < max - footer; i++) {
 		w->row_id[nrows] = w->id[i];
 		rows[nrows++] = (menu_row){ w->nets[i].ssid, w->vals[i], true };
 	}
@@ -144,7 +200,7 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	 * rather than offering anything - so they sit under a rule like the key
 	 * legend does. The way out to the internet first, when it is not Wi-Fi. */
 	rows[nrows++] = MENU_RULE;
-	if (w->via_phone && w->via_phone()) rows[nrows++] = MENU_NOTE(T(S_XFER_PHONE_ONLINE));
+	if (phone) rows[nrows++] = MENU_NOTE(T(S_XFER_PHONE_ONLINE));
 	if (!w->on) {
 		rows[nrows++] = MENU_NOTE(T(S_WIFIMENU_TURN_ON));
 		return nrows;

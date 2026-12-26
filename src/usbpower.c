@@ -4,7 +4,9 @@
 #define _GNU_SOURCE
 #endif
 #include "usbpower.h"
+#include "atomic.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
@@ -100,6 +102,23 @@ bool usbpower_demand(const char *dir, bool on)
 		return false;
 	}
 	return true;
+}
+
+bool usbpower_store(const char *path, const usb_power *p, bool *last)
+{
+	if (!p->known) return true;
+	bool keep = p->host && !p->computer;
+	if (last && *last == keep) return true;
+	if (last) *last = keep;
+	if (!keep) return unlink(path) == 0 || errno == ENOENT;
+
+	FILE *f = atomic_open(path, 0600);
+	if (!f) return false;
+	if (fprintf(f, "accessory plug %u\n", p->plug) < 0) {
+		atomic_abort(f, path);
+		return false;
+	}
+	return atomic_commit(f, path);
 }
 
 bool usbpower_resume(const usb_power *p, bool kept, unsigned since_start_ms)

@@ -4298,7 +4298,7 @@ bool shot_usb_offer;    /* --usb-offer: Zyper's offer of Automatic */
  * the next start (usbpower_resume): read once there and gone */
 bool g_usb_kept;
 
-static const char *usb_kept_path(void)
+const char *usb_kept_path(void)
 {
 	static char p[512];
 
@@ -4338,7 +4338,7 @@ static void usb_auto_load(void)
 	}
 	g_usb_kept = access(usb_kept_path(), F_OK) == 0;
 	if (g_usb_kept) {
-		remove(usb_kept_path());
+		if (unlink(usb_kept_path()) != 0) perror("usb: consuming usb-kept");
 		fprintf(stderr, "usb: an accessory was powered at the last power-off\n");
 	}
 }
@@ -4348,14 +4348,8 @@ static void usb_auto_load(void)
 void usb_kept_save(void)
 {
 	usb_power p;
-	FILE *f;
-
-	remove(usb_kept_path());
-	if (!plat_usb_power(&p) || !p.host || p.computer) return;
-	if ((f = fopen(usb_kept_path(), "w"))) {
-		fprintf(f, "accessory plug %u\n", p.plug);
-		fclose(f);
-	}
+	if (plat_usb_power(&p) && !usbpower_store(usb_kept_path(), &p, NULL))
+		fprintf(stderr, "usb: could not save the accessory power state\n");
 }
 
 void usb_auto_save(bool on)

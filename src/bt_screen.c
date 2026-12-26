@@ -80,6 +80,7 @@ void bt_screen(app *a)
 		unsigned now = plat_now_ms();
 		int nrows, at, i;
 
+		if (bt_usb_enabled() && !plat_has_bluetooth()) break;
 		if (next_refresh == 0 || now >= next_refresh) {
 			bt_device seen[BT_MAX];
 
@@ -148,9 +149,6 @@ void bt_screen(app *a)
 
 				/* The preference either way: launch.sh reads it at boot and
 				 * starts the stack or not. */
-				db_set_int(db_dev(), "bluetooth", want ? 1 : 0);
-				db_write_boot_env();
-
 				wait_panel(a, "Bluetooth",
 				           want ? T(S_BT_TURNING_ON) : T(S_BT_TURNING_OFF));
 				/* The stack's start and the radio's power, a minute and
@@ -161,7 +159,13 @@ void bt_screen(app *a)
 				 * the next boot. Never bt_power without one: bluetoothctl
 				 * waits for a controller that is not coming. Off: the
 				 * adapter, then the stack and the radio's power. */
-				if (want && u.state == BT_NO_ADAPTER && !bt_up()) {
+				bool switched = true;
+				if (bt_usb_enabled()) {
+					switched = bt_usb_switch(want);
+					snprintf(u.note, sizeof u.note, "%s", !switched ? T(S_BT_NOT_UP) :
+					         want ? T(S_BT_ON) : T(S_BT_OFF));
+				} else if (want && u.state == BT_NO_ADAPTER && !bt_up()) {
+					switched = false;
 					snprintf(u.note, sizeof u.note, "%s", T(S_BT_NOT_UP));
 				} else {
 					/* The stack just started: the bonds are readable now
@@ -180,6 +184,10 @@ void bt_screen(app *a)
 					if (!want) bt_down();
 					snprintf(u.note, sizeof u.note, "%s", want ? T(S_BT_ON) : T(S_BT_OFF));
 				}
+				if (switched) {
+					db_set_int(db_dev(), "bluetooth", want ? 1 : 0);
+					db_write_boot_env();
+				}
 				wdog_release();
 				note_until = now + 4000;
 				next_refresh = 0;
@@ -195,9 +203,11 @@ void bt_screen(app *a)
 					 * headset in the hold until it is connected here
 					 * again (bt.h). Before the disconnect, so no pass
 					 * between the two dials it back. */
-					bt_hold_edit(BT_HOLD_FILE, d->mac, true);
+					if (!bt_usb_enabled()) bt_hold_edit(BT_HOLD_FILE, d->mac, true);
 					if (bt_disconnect(d->mac)) d->connected = false;
-					snprintf(u.note, sizeof u.note, "%s", T(S_BT_DISCONNECTED)); note_until = now + 4000;
+					snprintf(u.note, sizeof u.note, "%s",
+					         d->connected ? T(S_BT_CONNECTED) : T(S_BT_DISCONNECTED));
+					note_until = now + 4000;
 				} else {
 					bool ok = true;
 
@@ -211,13 +221,13 @@ void bt_screen(app *a)
 							/* A PCM for the new bond. The emulator and
 							 * MP4 already running see it at their next
 							 * open - see bt.h. */
-							bt_asoundrc(P_ROOT, P_USERDATA);
+							if (!bt_usb_enabled()) bt_asoundrc(P_ROOT, P_USERDATA);
 						}
 					}
 					if (ok) {
 						wait_panel(a, "Bluetooth", T(S_BT_CONNECTING));
 						/* Chosen again: the loop may keep it connected */
-						bt_hold_edit(BT_HOLD_FILE, d->mac, false);
+						if (!bt_usb_enabled()) bt_hold_edit(BT_HOLD_FILE, d->mac, false);
 						if (bt_connect(d->mac, err, sizeof err)) {
 							/* Connecting one here is choosing it, so any other
 							 * goes back to paired: "connected" on this screen then
@@ -228,10 +238,13 @@ void bt_screen(app *a)
 							 * both do could knock each other off forever. Neither
 							 * headset reconnected by itself within a minute of the
 							 * Brick disconnecting it, so paired stays paired. */
-							int bumped;
-
-							bt_await_route(d->mac);
-							bumped = bt_disconnect_others(d->mac);
+							int bumped = 0;
+							/* USB routes by BlueALSA playback sequence. A
+							 * second link can be a gamepad, not another sink. */
+							if (!bt_usb_enabled()) {
+								bt_await_route(d->mac);
+								bumped = bt_disconnect_others(d->mac);
+							}
 
 							d->connected = true;
 							snprintf(u.note, sizeof u.note, "%s",
@@ -259,8 +272,10 @@ void bt_screen(app *a)
 			wait_panel(a, "Bluetooth", T(S_BT_FORGETTING));
 			wdog_hold("Bluetooth");
 			if (bt_forget(u.dev[u.cursor].mac)) {
-				bt_hold_edit(BT_HOLD_FILE, u.dev[u.cursor].mac, false);
-				bt_asoundrc(P_ROOT, P_USERDATA);
+				if (!bt_usb_enabled()) {
+					bt_hold_edit(BT_HOLD_FILE, u.dev[u.cursor].mac, false);
+					bt_asoundrc(P_ROOT, P_USERDATA);
+				}
 				snprintf(u.note, sizeof u.note, "%s", T(S_BT_FORGOTTEN)); note_until = now + 4000;
 			} else {
 				snprintf(u.note, sizeof u.note, "%s", T(S_BT_NOT_UNPAIRED)); note_until = now + 4000;

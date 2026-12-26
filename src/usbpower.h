@@ -136,6 +136,11 @@ int usbpower_follow(usbpower_follow_state *f, const usb_power *p, unsigned now_m
 #define USBPOWER_RESUME_MS 8000u
 bool usbpower_resume(const usb_power *p, bool kept, unsigned since_start_ms);
 
+/* Save the confirmed role, including on a system reboot which does not run
+ * the launcher's power-off handler. Pass the last observed state to write
+ * only on a transition, or NULL for the final snapshot. */
+bool usbpower_store(const char *path, const usb_power *p, bool *last);
+
 /* The same on a port that is a host only when asked (host_demand: the
  * BatleXP G350, MENU > USB Accessories On), which has no plugs to count and
  * was Off again at every start, with the Wi-Fi adapter still in (Board #357).
