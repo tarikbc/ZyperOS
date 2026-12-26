@@ -277,6 +277,12 @@ def alternates(name, path):
 
 
 LINK = re.compile(r'href="/docs/((?:[a-z0-9-]+/)*)(#[^"]*)?"')
+# Two names in code marks with nothing but a bracket between them, as
+# Japanese, Korean and Chinese write a file and the file it goes with. Each
+# stays on one line (site/docs.css, code.nb), and a line does not break
+# before a bracket that touches a word, so a phone's line ran out sideways:
+# the line may break before the bracket
+TOUCHING = re.compile(r'</code>(?=[(\uff08]?<code\b)')
 
 
 def localize(page, L, words, path, script_words, own=True):
@@ -284,6 +290,7 @@ def localize(page, L, words, path, script_words, own=True):
     docs pages, its share picture, the words and the search list its script
     uses and, where the page is written in L (own), its own address"""
     out, left = say(page, words)
+    out = TOUCHING.sub('</code><wbr>', out)
     site_root = site().SITE
     title = re.search(r'<title>(.*?) \| ZyperOS Docs</title>', page)
     if title and words.get(key(html.unescape(title.group(1)))):
