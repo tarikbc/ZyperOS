@@ -55,8 +55,10 @@ EOF
 cp "$T/sys/wget" "$T/nocurl/wget"
 chmod +x "$T/sys/curl" "$T/sys/wget" "$T/nocurl/wget"
 
-# Run the shim as pico8_64's system() does: by name, on PATH
-run() { PATH="$BIN:$T/sys:$PATH" wget "$@"; }
+# Run the shim as pico8_64's system() does: by name, on PATH. Not on this
+# computer's own PATH: the shim starts a shell for each folder there, and 70
+# of them took minutes on a busy Mac
+run() { PATH="$BIN:$T/sys:/usr/bin:/bin" wget "$@"; }
 args() { tr '\n' ' ' < "$T/curl.args"; }
 has() { grep -qx -- "$1" "$T/curl.args"; }
 # $1 follows $2 in the arguments
@@ -142,7 +144,7 @@ PATH="$BIN:$T/nocurl" "$BIN/wget" "$U" -q -O "$F" 2> "$T/err"
 	sed 1d "$SHIM"
 } > "$BIN/wget"
 rm -f "$T/wget.args"; echo 0 > "$T/runs"
-PATH="$T/card/ZyperOS/pico8/./bin:$T/sys:$PATH" wget --spider "$U" > /dev/null 2>&1; rc=$?
+PATH="$T/card/ZyperOS/pico8/./bin:$T/sys:/usr/bin:/bin" wget --spider "$U" > /dev/null 2>&1; rc=$?
 runs=$(cat "$T/runs")
 [ -f "$T/wget.args" ] && [ "$runs" -eq 1 ] && ok "bin/ spelled another way on PATH: the system's wget" || bad "bin/ spelled another way: exit $rc, $runs runs of itself"
 echo 0 > "$T/runs"
