@@ -228,9 +228,7 @@
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "デスクトップ OpenGL",
  "Some ports need it": "一部の移植ゲームに必要",
- "Vulkan": "Vulkan",
  "Not known yet": "まだ不明",
  "driver|open": "オープンソース",
- "driver|the maker's": "メーカー製",
- "driver|Mesa's": "Mesa 製"
+ "driver|the maker's": "メーカー製"
 }

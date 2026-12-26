@@ -228,9 +228,7 @@
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "데스크톱 OpenGL",
  "Some ports need it": "일부 포트에 필요해요",
- "Vulkan": "Vulkan",
  "Not known yet": "아직 몰라요",
  "driver|open": "오픈소스",
- "driver|the maker's": "제조사 제공",
- "driver|Mesa's": "Mesa 제공"
+ "driver|the maker's": "제조사 제공"
 }

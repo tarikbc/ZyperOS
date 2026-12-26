@@ -228,9 +228,7 @@
  "OpenGL ES": "OpenGL ES",
  "Desktop OpenGL": "OpenGL desktop",
  "Some ports need it": "Serve ad alcuni port",
- "Vulkan": "Vulkan",
  "Not known yet": "Non ancora noto",
  "driver|open": "open source",
- "driver|the maker's": "del produttore",
- "driver|Mesa's": "di Mesa"
+ "driver|the maker's": "del produttore"
 }
