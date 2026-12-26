@@ -56,7 +56,7 @@
  "Open <strong>MENU &gt; Connections &gt; Private Network</strong> and choose Tailscale or Meshnet.": "打开 <strong>MENU &gt; 连接 &gt; 专用网络</strong>，选择 Tailscale 或 Meshnet。",
  "Press <kbd>A</kbd> and scan the code with your phone. For Meshnet, the phone has to be on the handheld's Wi-Fi.": "按 <kbd>A</kbd>，用手机扫码。用 Meshnet 时，手机要和掌机连同一个 Wi-Fi。",
  "Tailscale: sign in on its page and choose <strong>Connect</strong>. Meshnet: follow the page to make a token in your Nord account, paste it and press <strong>Join</strong>.": "Tailscale：在它的页面上登录，然后选择 <strong>Connect</strong>。Meshnet：按页面提示在你的 Nord 账户里生成一个令牌，粘贴进去，然后按 <strong>加入</strong>。",
- "The handheld says <strong>Your Handheld Is on Your Network</strong>, and the name it has there.": "屏幕上会显示<strong>掌机已加入你的网络</strong>，还有掌机在网络里的名称。",
+ "The handheld says <strong>This Handheld Is Connected</strong>, and the name your other devices see.": "掌机上会显示<strong>本掌机已连接</strong>，以及其他设备看到的名称。",
  "Use it": "怎么用",
  "Open <strong>MENU &gt; Connections &gt; Wi-Fi File Transfer</strong>. It shows a second address, <strong>From another Wi-Fi</strong>. Open that one on your computer or phone, with Tailscale or Meshnet on there. Your other devices reach only what you open: File Transfer while its page is up, and SSH while it is on.": "打开 <strong>MENU &gt; 连接 &gt; Wi-Fi 文件传输</strong>。那里会多显示一个地址：<strong>在其他 Wi-Fi 下</strong>。在电脑或手机上开启 Tailscale 或 Meshnet，然后打开这个地址。你的其他设备只能访问你打开的功能：文件传输页面开着时可以传文件，SSH 开启时可以用 SSH。",
  "Private Network stops while you play and goes on after the game, so it takes no speed from it. It is not a VPN for the handheld's own downloads, and Sync does not need it.": "玩游戏时专用网络会暂停，游戏结束后再继续，所以不会拖慢游戏。它不是给掌机自己下载用的 VPN，同步也不需要它。",
