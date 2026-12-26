@@ -126,7 +126,7 @@ int glGetUniformLocation(unsigned p, const char *n) { (void)p; (void)n; return 0
 int glGetAttribLocation(unsigned p, const char *n) { (void)p; (void)n; return 0; }
 unsigned glCheckFramebufferStatus(unsigned t) { (void)t; return 0x8CD5; }
 unsigned glGetError(void) { return 0; }
-const unsigned char *glGetString(unsigned n) { return (const unsigned char *)(n == 0x1F02 ? "OpenGL ES 3.1 stand-in" : n == 0x8B8C ? "OpenGL ES GLSL ES 3.10" : "stand-in"); }
+const unsigned char *glGetString(unsigned n) { return (const unsigned char *)(n == 0x1F02 ? "OpenGL ES 3.1 stand-in" : n == 0x8B8C ? "OpenGL ES GLSL ES 3.10" : n == 0x1F01 ? "stand-in for Mali-G31 (Panfrost)" : "stand-in"); }
 const unsigned char *glGetStringi(unsigned n, unsigned i) { (void)n; (void)i; return (const unsigned char *)""; }
 void glGetIntegerv(unsigned n, int *v)
 {

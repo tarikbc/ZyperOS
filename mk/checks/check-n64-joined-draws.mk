@@ -4,8 +4,11 @@ CHECKS += check-n64-joined-draws
 #| with it, the patch fits the pin, and `tools/n64-joined-draws-check.c`, built with the pin's
 #| `geometry.c` and with the patched one against a GL that only keeps state, gives the same log
 #| for 16 seeds of 200,000 random calls: each triangle with the same GL state and in the same
-#| order among the clears, uploads, reads and deletes, in fewer draw calls. The run needs the
-#| core's build image and the pin's source archive on the computer, and says so when it skips
+#| order among the clears, uploads, reads and deletes, in fewer draw calls. With the joined draws
+#| off, every GL call is the pinned core's, with its arguments and in its order. They are on under
+#| Mesa's Panfrost and off on any other GL driver, and `n64-joined-draws.txt` in the system folder,
+#| with on or off, goes before the driver. The run needs the core's build image and the pin's
+#| source archive on the computer, and says so when it skips
 
 check-n64-joined-draws:
 	@sh tools/n64-joined-draws-check.sh

@@ -30,15 +30,24 @@ time a drawn frame 14.8-15.9 ms to 13.7, the pacing debts Diatom had to cut
 240 to 35; Mario Kart 64 61% to 51%, 10.4 ms to 8.5, 33 debts to 22. From
 states inside a scene: Super Mario 64 83% to 67%, Ocarina of Time 70% to
 61%, a Mario Party 2 board 83% to 67%.
+The draws are joined where they were seen to give the same picture: under
+Mesa's Panfrost, by the name GL gives its renderer. On any other driver
+(the TrimUI handhelds' PowerVR and Mali-G57) each call goes to GL at once
+and in its old order, as without this patch. The word "on" or "off" in
+n64-joined-draws.txt in the system folder decides for any driver, so that
+somebody with another one can try it. The log says which it is, and why.
+
 tools/n64-joined-draws-check.c holds the changed geometry.c to the
-original, triangle for triangle, against a GL that only keeps state.
+original against a GL that only keeps state: joined, triangle for
+triangle; not joined, call for call.
 
 --- a/glide2gl/src/Glitch64/geometry.c
 +++ b/glide2gl/src/Glitch64/geometry.c
-@@ -21,9 +21,12 @@
+@@ -21,9 +21,13 @@
  #include <stdint.h>
  #include <string.h>
  #include <stddef.h>
++#include <stdio.h>
 +#include <stdlib.h>
  #include "glide.h"
  #include "glitchmain.h"
@@ -48,29 +57,27 @@ original, triangle for triangle, against a GL that only keeps state.
  
  /* TODO: get rid of glitch_vbo */
  /* TODO: try glDrawElements */
-@@ -45,7 +48,8 @@
+@@ -45,7 +49,9 @@
    float    fog;
  } VBufVertex;
  
 -#define VERTEX_BUFFER_SIZE 1500
 +/* triangles, batched while the state stays (gl_batch.h) */
 +#define VERTEX_BUFFER_SIZE (3 * 2048)
++#define VERTEX_BUFFER_PLAIN 1500   /* with the joined draws off */
  
  static VBufVertex vbuf_data[VERTEX_BUFFER_SIZE];
  static GLenum     vbuf_primitive = GL_TRIANGLES;
-@@ -138,36 +142,55 @@
+@@ -58,6 +64,8 @@
  
-       glBufferSubData(GL_ARRAY_BUFFER, 0, vbuf_length * sizeof(VBufVertex), vbuf_data);
+ extern retro_environment_t environ_cb;
  
--      glDrawArrays(vbuf_primitive, 0, vbuf_length);
-+      glDrawArrays(GL_TRIANGLES, 0, vbuf_length);
-       glBindBuffer(GL_ARRAY_BUFFER, 0);
-    }
-    else
--      glDrawArrays(vbuf_primitive, 0, vbuf_length);
-+      glDrawArrays(GL_TRIANGLES, 0, vbuf_length);
- 
-    vbuf_length = 0;
++static bool bgl_on(void);
++
+ void vbo_init(void)
+ {
+    struct retro_variable var = { "mupen64-vcache-vbo", 0 };
+@@ -148,9 +156,51 @@
     vbuf_drawing = false;
  }
  
@@ -79,15 +86,10 @@ original, triangle for triangle, against a GL that only keeps state.
 +/* count vertices of a fan or a strip (or a list) as triangles: a fan from
 + * its first vertex, a strip with every second triangle turned back so
 + * that all face as they were drawn */
- static void vbo_append(GLenum mode, GLsizei count, void *pointers)
- {
--   if (vbuf_length + count > VERTEX_BUFFER_SIZE)
--     vbo_draw();
++static void vbo_append_joined(GLenum mode, GLsizei count, void *pointers)
++{
 +   GLsizei i, tris;
- 
--   /* keep caching triangles as much as possible. */
--   if (count == 3 && vbuf_primitive == GL_TRIANGLES)
--      mode = GL_TRIANGLES;
++
 +   if (count < 3)
 +      return;
 +   tris = (mode == GL_TRIANGLES) ? count / 3 : count - 2;
@@ -95,20 +97,11 @@ original, triangle for triangle, against a GL that only keeps state.
 +      return;
 +   if (vbuf_length + tris * 3 > VERTEX_BUFFER_SIZE)
 +      vbo_draw();
- 
--   while (count--)
++
 +   for (i = 0; i < tris; i++)
-    {
--      memcpy(&vbuf_data[vbuf_length++], pointers, sizeof(VBufVertex));
--      pointers = (char*)pointers + sizeof(VERTEX);
--   }
++   {
 +      GLsizei a, b, c;
- 
--   vbuf_primitive = mode;
--
--   /* we can't handle anything but triangles so flush it */
--   if (mode != GL_TRIANGLES)
--      vbo_draw();
++
 +      if (mode == GL_TRIANGLE_FAN)
 +      {
 +         a = 0; b = i + 1; c = i + 2;
@@ -127,10 +120,31 @@ original, triangle for triangle, against a GL that only keeps state.
 +      memcpy(&vbuf_data[vbuf_length++], VBUF_SRC(c), sizeof(VBufVertex));
 +   }
 +   vbuf_primitive = GL_TRIANGLES;
- }
++}
++
++/* the joined draws off: each fan and strip in a draw call of its own */
+ static void vbo_append(GLenum mode, GLsizei count, void *pointers)
+ {
+-   if (vbuf_length + count > VERTEX_BUFFER_SIZE)
++   if (vbuf_length + count > VERTEX_BUFFER_PLAIN)
+      vbo_draw();
  
- void vbo_enable(void)
-@@ -224,12 +247,448 @@
+    /* keep caching triangles as much as possible. */
+@@ -187,9 +237,11 @@
+    if (vbuf_vbo)
+    {
+       glBindBuffer(GL_ARRAY_BUFFER, vbuf_vbo);
+-      if (vbuf_vbo_size < VERTEX_BUFFER_SIZE * sizeof(VBufVertex))
+-         vbo_buffer_data(NULL, VERTEX_BUFFER_SIZE * sizeof(VBufVertex));
++      const size_t size = (bgl_on() ? VERTEX_BUFFER_SIZE : VERTEX_BUFFER_PLAIN) * sizeof(VBufVertex);
+ 
++      if (vbuf_vbo_size < size)
++         vbo_buffer_data(NULL, size);
++
+       vp  = (void*)offsetof(VBufVertex, x);
+       vc  = (void*)offsetof(VBufVertex, b);
+       tc0 = (void*)offsetof(VBufVertex, coord[2]);
+@@ -224,12 +276,579 @@
     vbuf_drawing = was_drawing;
  }
  
@@ -189,6 +203,59 @@ original, triangle for triangle, against a GL that only keeps state.
 +static const GLenum bgl_tex_pname[4] = {
 +   GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T
 +};
++
++/* Joined draws, or every GL call as the plugin makes it. On where they were
++ * seen to draw the same picture: Mesa's Panfrost. Another GL driver keeps
++ * the plain calls until somebody has looked at it there. A file in the
++ * system folder, n64-joined-draws.txt, with the word "on" or "off" says it
++ * for any driver. Chosen at the first call, in the game's GL context, and
++ * kept until the library closes. */
++static int bgl_state = -1;
++
++static int bgl_file(void)
++{
++   const char *dir = NULL;
++   char  path[4096], word[8] = "";
++   FILE *f;
++   int   got = -1;
++
++   if (!environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) || !dir || !*dir)
++      return -1;
++   if (snprintf(path, sizeof(path), "%s/n64-joined-draws.txt", dir) >= (int)sizeof(path))
++      return -1;
++   f = fopen(path, "r");
++   if (!f)
++      return -1;
++   /* a text program may put a byte order mark first */
++   if (fgetc(f) != 0xef || fgetc(f) != 0xbb || fgetc(f) != 0xbf)
++      rewind(f);
++   if (fscanf(f, "%7s", word) == 1)
++   {
++      if (!strcmp(word, "on") || !strcmp(word, "On") || !strcmp(word, "ON"))
++         got = 1;
++      else if (!strcmp(word, "off") || !strcmp(word, "Off") || !strcmp(word, "OFF"))
++         got = 0;
++   }
++   fclose(f);
++   if (got < 0 && log_cb)
++      log_cb(RETRO_LOG_WARN, "n64-joined-draws.txt says neither on nor off: not used.\n");
++   return got;
++}
++
++static bool bgl_on(void)
++{
++   if (bgl_state < 0)
++   {
++      const char *gpu  = (const char*)glGetString(GL_RENDERER);
++      const int   file = bgl_file();
++
++      bgl_state = file >= 0 ? file : (gpu && strstr(gpu, "Panfrost") != NULL);
++      if (log_cb)
++         log_cb(RETRO_LOG_INFO, "Joined draws: %s (%s; %s).\n", bgl_state ? "on" : "off",
++                file >= 0 ? "n64-joined-draws.txt" : "by the GL driver", gpu ? gpu : "no name");
++   }
++   return bgl_state != 0;
++}
 +
 +/* GL's own context state is not known any more (a new frame: the frontend
 + * drew in between); what program and texture objects hold is still known */
@@ -370,12 +437,19 @@ original, triangle for triangle, against a GL that only keeps state.
 + * sent, and what is batched is drawn */
 +void bgl_sync(void)
 +{
++   if (!bgl_on())
++      return;
 +   bgl_apply();
 +   vbo_draw();
 +}
 +
 +void bgl_UseProgram(GLuint program)
 +{
++   if (!bgl_on())
++   {
++      glUseProgram(program);
++      return;
++   }
 +   bgl_des.prog     = program;
 +   bgl_des.prog_set = 1;
 +   bgl_dirty        = 1;
@@ -383,7 +457,7 @@ original, triangle for triangle, against a GL that only keeps state.
 +
 +static bgl_uval *bgl_uniform(GLint loc)
 +{
-+   if (loc < 0)
++   if (loc < 0 || !bgl_on())
 +      return NULL;
 +   if (!bgl_des.prog_set || bgl_des.prog >= BGL_PROGS || loc >= BGL_LOCS)
 +   {
@@ -401,32 +475,37 @@ original, triangle for triangle, against a GL that only keeps state.
 +{
 +   bgl_uval *d = bgl_uniform(loc);
 +   if (d) { d->type = BGL_U_1I; d->i = v; }
-+   else if (loc >= 0) glUniform1i(loc, v);
++   else if (loc >= 0 || !bgl_on()) glUniform1i(loc, v);
 +}
 +
 +void bgl_Uniform1f(GLint loc, GLfloat v)
 +{
 +   bgl_uval *d = bgl_uniform(loc);
 +   if (d) { d->type = BGL_U_1F; d->f[0] = v; }
-+   else if (loc >= 0) glUniform1f(loc, v);
++   else if (loc >= 0 || !bgl_on()) glUniform1f(loc, v);
 +}
 +
 +void bgl_Uniform3f(GLint loc, GLfloat a, GLfloat b, GLfloat c)
 +{
 +   bgl_uval *d = bgl_uniform(loc);
 +   if (d) { d->type = BGL_U_3F; d->f[0] = a; d->f[1] = b; d->f[2] = c; }
-+   else if (loc >= 0) glUniform3f(loc, a, b, c);
++   else if (loc >= 0 || !bgl_on()) glUniform3f(loc, a, b, c);
 +}
 +
 +void bgl_Uniform4f(GLint loc, GLfloat a, GLfloat b, GLfloat c, GLfloat e)
 +{
 +   bgl_uval *d = bgl_uniform(loc);
 +   if (d) { d->type = BGL_U_4F; d->f[0] = a; d->f[1] = b; d->f[2] = c; d->f[3] = e; }
-+   else if (loc >= 0) glUniform4f(loc, a, b, c, e);
++   else if (loc >= 0 || !bgl_on()) glUniform4f(loc, a, b, c, e);
 +}
 +
 +void bgl_ActiveTexture(GLenum unit)
 +{
++   if (!bgl_on())
++   {
++      glActiveTexture(unit);
++      return;
++   }
 +   bgl_des.unit     = unit;
 +   bgl_des.unit_set = 1;
 +   bgl_dirty        = 1;
@@ -436,6 +515,11 @@ original, triangle for triangle, against a GL that only keeps state.
 +{
 +   unsigned u = bgl_des.unit_set ? bgl_des.unit - GL_TEXTURE0 : 0;
 +
++   if (!bgl_on())
++   {
++      glBindTexture(target, tex);
++      return;
++   }
 +   if (target != GL_TEXTURE_2D || u > 1)
 +   {
 +      bgl_sync();
@@ -452,6 +536,11 @@ original, triangle for triangle, against a GL that only keeps state.
 +   unsigned u = bgl_des.unit_set ? bgl_des.unit - GL_TEXTURE0 : 0;
 +   unsigned k;
 +
++   if (!bgl_on())
++   {
++      glTexParameteri(target, pname, v);
++      return;
++   }
 +   for (k = 0; k < 4; k++)
 +      if (bgl_tex_pname[k] == pname)
 +         break;
@@ -470,39 +559,95 @@ original, triangle for triangle, against a GL that only keeps state.
 +{
 +   if (cap >= SGL_CAP_MAX)
 +      return;
++   if (!bgl_on())
++   {
++      if (on) rglEnable(cap); else rglDisable(cap);
++      return;
++   }
 +   bgl_des.cap[cap] = on ? 2 : 1;
 +   bgl_dirty        = 1;
 +}
 +
 +void bgl_BlendFuncSeparate(GLenum a, GLenum b, GLenum c, GLenum d)
 +{
++   if (!bgl_on())
++   {
++      glBlendFuncSeparate(a, b, c, d);
++      return;
++   }
 +   bgl_des.blend[0] = a; bgl_des.blend[1] = b; bgl_des.blend[2] = c; bgl_des.blend[3] = d;
 +   bgl_des.blend_set = 1; bgl_dirty = 1;
 +}
 +
-+void bgl_DepthFunc(GLenum f)      { bgl_des.depthf = f; bgl_des.depthf_set = 1; bgl_dirty = 1; }
-+void bgl_DepthMask(GLboolean m)   { bgl_des.depthm = m; bgl_des.depthm_set = 1; bgl_dirty = 1; }
-+void bgl_CullFace(GLenum f)       { bgl_des.cull = f; bgl_des.cull_set = 1; bgl_dirty = 1; }
++void bgl_DepthFunc(GLenum f)
++{
++   if (!bgl_on())
++   {
++      glDepthFunc(f);
++      return;
++   }
++   bgl_des.depthf = f; bgl_des.depthf_set = 1; bgl_dirty = 1;
++}
++
++void bgl_DepthMask(GLboolean m)
++{
++   if (!bgl_on())
++   {
++      glDepthMask(m);
++      return;
++   }
++   bgl_des.depthm = m; bgl_des.depthm_set = 1; bgl_dirty = 1;
++}
++
++void bgl_CullFace(GLenum f)
++{
++   if (!bgl_on())
++   {
++      glCullFace(f);
++      return;
++   }
++   bgl_des.cull = f; bgl_des.cull_set = 1; bgl_dirty = 1;
++}
 +
 +void bgl_PolygonOffset(GLfloat factor, GLfloat units)
 +{
++   if (!bgl_on())
++   {
++      glPolygonOffset(factor, units);
++      return;
++   }
 +   bgl_des.poff[0] = factor; bgl_des.poff[1] = units; bgl_des.poff_set = 1; bgl_dirty = 1;
 +}
 +
 +void bgl_Scissor(GLint x, GLint y, GLsizei w, GLsizei h)
 +{
++   if (!bgl_on())
++   {
++      glScissor(x, y, w, h);
++      return;
++   }
 +   bgl_des.scis[0] = x; bgl_des.scis[1] = y; bgl_des.scis[2] = w; bgl_des.scis[3] = h;
 +   bgl_des.scis_set = 1; bgl_dirty = 1;
 +}
 +
 +void bgl_Viewport(GLint x, GLint y, GLsizei w, GLsizei h)
 +{
++   if (!bgl_on())
++   {
++      glViewport(x, y, w, h);
++      return;
++   }
 +   bgl_des.vp[0] = x; bgl_des.vp[1] = y; bgl_des.vp[2] = w; bgl_des.vp[3] = h;
 +   bgl_des.vp_set = 1; bgl_dirty = 1;
 +}
 +
 +void bgl_ColorMask(GLboolean r, GLboolean g, GLboolean b, GLboolean a)
 +{
++   if (!bgl_on())
++   {
++      glColorMask(r, g, b, a);
++      return;
++   }
 +   bgl_des.cmask[0] = r; bgl_des.cmask[1] = g; bgl_des.cmask[2] = b; bgl_des.cmask[3] = a;
 +   bgl_des.cmask_set = 1; bgl_dirty = 1;
 +}
@@ -579,14 +724,20 @@ original, triangle for triangle, against a GL that only keeps state.
  void grCullMode( int32_t mode )
  {
     switch(mode)
-@@ -283,15 +742,20 @@
+@@ -283,15 +902,25 @@
        compile_shader();
  
     vbo_enable();
+-   vbo_append(mode, count, pointers);
 +   /* a state that differs from GL's ends the batch before this polygon */
-+   if (bgl_dirty)
-+      bgl_apply();
-    vbo_append(mode, count, pointers);
++   if (bgl_on())
++   {
++      if (bgl_dirty)
++         bgl_apply();
++      vbo_append_joined(mode, count, pointers);
++   }
++   else
++      vbo_append(mode, count, pointers);
  }
  
  void init_geometry()
@@ -602,7 +753,7 @@ original, triangle for triangle, against a GL that only keeps state.
  }
 --- a/glide2gl/src/Glitch64/gl_batch.h
 +++ b/glide2gl/src/Glitch64/gl_batch.h
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,104 @@
 +/* Triangles batched while the GL state stays (geometry.c).
 + *
 + * Glide64 sets its whole state again before every polygon and drew every
@@ -611,7 +762,11 @@ original, triangle for triangle, against a GL that only keeps state.
 + * draw needs it and it differs from what GL has. Polygons drawn with the
 + * same state join one triangle list. Every other GL call the plugin makes
 + * that reads or writes the frame or a texture first draws what is batched
-+ * and sends the kept state (bgl_sync). */
++ * and sends the kept state (bgl_sync).
++ *
++ * With the joined draws off (bgl_on in geometry.c: another GL driver than
++ * the ones they were looked at on, or the player's file) each name below is
++ * GL's own call, at once, and bgl_sync does nothing. */
 +#ifndef GL_BATCH_H
 +#define GL_BATCH_H
 +

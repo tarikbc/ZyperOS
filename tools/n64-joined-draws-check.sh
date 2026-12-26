@@ -64,22 +64,41 @@ F="-O1 -w -DINLINE=inline -fcommon -D__LIBRETRO__ -DM64P_PLUGIN_API -DM64P_CORE_
 inc() { echo "-I$1/glide2gl/src/Glitch64 -I$1/glide2gl/src/Glitch64/inc -I$1/mupen64plus-core/src -I$1/mupen64plus-core/src/api -I$1/include -I$1/libretro-common/include -I$1/libretro"; }
 gcc $F -DORIG $(inc /w/pin) -o /tmp/orig /t/n64-joined-draws-check.c /w/pin/glide2gl/src/Glitch64/geometry.c
 gcc $F $(inc /w/patched) -o /tmp/joined /t/n64-joined-draws-check.c /w/patched/glide2gl/src/Glitch64/geometry.c
-bad=0; to=0; tj=0
+bad=0; to=0; tj=0; tc=0
+mali="Mali-G31 MC1 (Panfrost)"
 for seed in 1 3 5 7 9 11 13 15 17 19 21 23 25 27 29 31; do
-	o=$(/tmp/orig /tmp/o.$seed $seed 200000); j=$(/tmp/joined /tmp/j.$seed $seed 200000)
-	if cmp -s /tmp/o.$seed /tmp/j.$seed; then
-		to=$((to + $(echo "$o" | sed "s/.* in \([0-9]*\) draw calls/\1/"))); tj=$((tj + $(echo "$j" | sed "s/.* in \([0-9]*\) draw calls/\1/")))
-	else
-		bad=1; L=$(cmp /tmp/o.$seed /tmp/j.$seed | sed "s/.*line //")
-		echo "seed $seed: the logs differ at line $L"; sed -n "${L}p" /tmp/o.$seed | sed "s/^/  pin     /"; sed -n "${L}p" /tmp/j.$seed | sed "s/^/  patched /"
-	fi
+	/tmp/orig /tmp/o.$seed $seed 200000 > /tmp/o.txt
+	N64_GPU=$mali /tmp/joined /tmp/j.$seed $seed 200000 > /tmp/j.txt
+	N64_GPU="PowerVR Rogue GE8300" /tmp/joined /tmp/p.$seed $seed 200000 > /tmp/p.txt
+	for w in j p; do
+		cmp -s /tmp/o.$seed /tmp/$w.$seed && continue
+		bad=1; L=$(cmp /tmp/o.$seed /tmp/$w.$seed | sed "s/.*line //")
+		echo "seed $seed: the logs differ at line $L"; sed -n "${L}p" /tmp/o.$seed | sed "s/^/  pin       /"; sed -n "${L}p" /tmp/$w.$seed | sed "s/^/  patched $w /"
+	done
+	# off: the same GL calls, not only the same triangles
+	[ "$(grep ^calls /tmp/o.txt)" = "$(grep ^calls /tmp/p.txt)" ] || { bad=1; echo "seed $seed, joined draws off: other GL calls: pin $(grep ^calls /tmp/o.txt), patched $(grep ^calls /tmp/p.txt)"; }
+	grep -q "^Joined draws: on (by the GL driver" /tmp/j.txt || { bad=1; echo "not on with $mali"; }
+	grep -q "^Joined draws: off (by the GL driver" /tmp/p.txt || { bad=1; echo "not off with PowerVR"; }
+	to=$((to + $(sed -n "s/.* in \([0-9]*\) draw calls/\1/p" /tmp/o.txt))); tj=$((tj + $(sed -n "s/.* in \([0-9]*\) draw calls/\1/p" /tmp/j.txt)))
+	tc=$((tc + $(sed -n "s/^calls \([0-9]*\) .*/\1/p" /tmp/o.txt)))
+	rm -f /tmp/?.$seed
 done
-echo "draws $to $tj"
+echo "draws $to $tj $tc"
 [ $tj -lt $to ] || { echo "the patched side made no fewer draw calls"; bad=1; }
+# who decides: the driver, and the file before it
+says() { # want, driver, file text or - for no file
+	rm -rf /tmp/sys; mkdir /tmp/sys; [ "$3" = - ] || printf "$3" > /tmp/sys/n64-joined-draws.txt
+	got=$(N64_GPU=$2 N64_SYSTEM=/tmp/sys /tmp/joined /tmp/s 1 10 | sed -n "s/^Joined draws: \([a-z]*\) .*/\1/p")
+	[ "$got" = "$1" ] || { bad=1; echo "driver $2, file $3: $got, not $1"; }
+}
+says on "$mali" -; says off "Mali-G57" -; says off "" -
+says on "PowerVR Rogue GE8300" "on"; says on "PowerVR Rogue GE8300" "On\r\n"; says on "PowerVR Rogue GE8300" "\357\273\277on\n"
+says off "$mali" "off\n"; says on "$mali" "maybe\n"; says off "PowerVR Rogue GE8300" ""; says off "PowerVR Rogue GE8300" "only\n"
 exit $bad' > "$D/run.out" 2>&1
 	if [ $? = 0 ]; then
 		set -- $(grep '^draws ' "$D/run.out")
 		ok "16 seeds: every triangle with the same state and in the same order; draw calls $2 -> $3"
+		ok "off: the pin's own GL calls, all $4 of them; the driver or n64-joined-draws.txt decides"
 	else
 		cat "$D/run.out"
 		bad "the patched geometry.c does not draw what the pin's does"

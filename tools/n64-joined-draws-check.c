@@ -11,7 +11,15 @@
  * at once (clear, upload, read, delete). The two logs must be the same, line
  * for line: joining draws may change how many draw calls there are, never
  * what a triangle is drawn with, nor its place among the other triangles
- * and calls. */
+ * and calls.
+ *
+ * The patched one runs twice, with the joined draws on (N64_GPU names Mesa's
+ * Panfrost) and off (another driver, the TrimUI handhelds'). Off, more must
+ * be the same: every GL call with its arguments, in the same order, so the
+ * driver sees what the pinned core gives it. The last line has their count
+ * and one sum of them all. N64_SYSTEM is the system folder, where
+ * n64-joined-draws.txt may say on or off. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -36,6 +44,10 @@ static struct {
 static FILE *out; static unsigned long ndraws, ntris, nprog = 1;
 
 static uint64_t fnv(uint64_t h, const void *p, size_t n) { const unsigned char *b = p; while (n--) { h ^= *b++; h *= 1099511628211ull; } return h; }
+/* every GL call that is made, by its name and its arguments */
+static unsigned long ncalls; static uint64_t calls = 1469598103934665603ull;
+static void call(const char *name, int n, ...) { va_list a; va_start(a, n); ncalls++; calls = fnv(calls, name, strlen(name)); while (n--) { double v = va_arg(a, double); calls = fnv(calls, &v, sizeof v); } va_end(a); }
+#define D(x) ((double)(x))
 /* the state a triangle is drawn with, as text: each part on its own, so a difference names its part */
 static const char *state(void)
 {
@@ -50,47 +62,47 @@ static const char *state(void)
    return b;
 }
 static void uni(GLint l, int type, const void *v, size_t n) { if (l < 0 || l >= NLOC || G.prog >= NPROG) return; memset(G.uni[G.prog][l], 0, 20); G.uni[G.prog][l][0] = type; memcpy(G.uni[G.prog][l] + 4, v, n); }
-void rglUseProgram(GLuint p) { G.prog = p; }
-void rglUniform1i(GLint l, GLint a) { uni(l, 1, &a, 4); }
-void rglUniform1f(GLint l, GLfloat a) { uni(l, 2, &a, 4); }
-void rglUniform3f(GLint l, GLfloat a, GLfloat b, GLfloat c) { GLfloat v[3] = { a, b, c }; uni(l, 3, v, 12); }
-void rglUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { GLfloat v[4] = { a, b, c, d }; uni(l, 4, v, 16); }
-void rglActiveTexture(GLenum t) { G.unit = (int)(t - GL_TEXTURE0); }
-void rglBindTexture(GLenum t, GLuint x) { if (G.unit >= 0 && G.unit < 2) G.tex[G.unit] = x; }
+void rglUseProgram(GLuint p) { call("UseProgram", 1, D(p)); G.prog = p; }
+void rglUniform1i(GLint l, GLint a) { call("Uniform1i", 2, D(l), D(a)); uni(l, 1, &a, 4); }
+void rglUniform1f(GLint l, GLfloat a) { call("Uniform1f", 2, D(l), D(a)); uni(l, 2, &a, 4); }
+void rglUniform3f(GLint l, GLfloat a, GLfloat b, GLfloat c) { call("Uniform3f", 4, D(l), D(a), D(b), D(c)); GLfloat v[3] = { a, b, c }; uni(l, 3, v, 12); }
+void rglUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { call("Uniform4f", 5, D(l), D(a), D(b), D(c), D(d)); GLfloat v[4] = { a, b, c, d }; uni(l, 4, v, 16); }
+void rglActiveTexture(GLenum t) { call("ActiveTexture", 1, D(t)); G.unit = (int)(t - GL_TEXTURE0); }
+void rglBindTexture(GLenum t, GLuint x) { call("BindTexture", 2, D(t), D(x)); if (G.unit >= 0 && G.unit < 2) G.tex[G.unit] = x; }
 void glTexParameteri(GLenum t, GLenum p, GLint v)
-{
+{ call("glTexParameteri", 3, D(t), D(p), D(v));
    int k = p == GL_TEXTURE_MIN_FILTER ? 0 : p == GL_TEXTURE_MAG_FILTER ? 1 : p == GL_TEXTURE_WRAP_S ? 2 : 3;
    if (G.unit >= 0 && G.unit < 2 && G.tex[G.unit] < NTEX) G.tp[G.tex[G.unit]][k] = v;
 }
-void rglEnable(GLenum c) { if (c < 32) G.cap[c] = 1; }
-void rglDisable(GLenum c) { if (c < 32) G.cap[c] = 0; }
-void rglBlendFuncSeparate(GLenum a, GLenum b, GLenum c, GLenum d) { G.blend[0] = a; G.blend[1] = b; G.blend[2] = c; G.blend[3] = d; }
-void rglDepthFunc(GLenum f) { G.depthf = f; }
-void rglDepthMask(GLboolean m) { G.depthm = m; }
-void rglCullFace(GLenum m) { G.cull = m; }
-void rglPolygonOffset(GLfloat a, GLfloat b) { G.poff[0] = a; G.poff[1] = b; }
-void rglScissor(GLint x, GLint y, GLsizei w, GLsizei h) { G.scis[0] = x; G.scis[1] = y; G.scis[2] = w; G.scis[3] = h; }
-void rglViewport(GLint x, GLint y, GLsizei w, GLsizei h) { G.vp[0] = x; G.vp[1] = y; G.vp[2] = w; G.vp[3] = h; }
-void rglColorMask(GLboolean r, GLboolean g, GLboolean b, GLboolean a) { G.cmask[0] = r; G.cmask[1] = g; G.cmask[2] = b; G.cmask[3] = a; }
-void rglGenTextures(GLsizei n, GLuint *t) { GLsizei i; GLuint k; for (i = 0; i < n; i++) { for (k = 1; k < NTEX && G.texlive[k]; k++) ; G.texlive[k] = 1; memset(G.tp[k], 0, sizeof G.tp[k]); t[i] = k; } }
+void rglEnable(GLenum c) { call("Enable", 1, D(c)); if (c < 32) G.cap[c] = 1; }
+void rglDisable(GLenum c) { call("Disable", 1, D(c)); if (c < 32) G.cap[c] = 0; }
+void rglBlendFuncSeparate(GLenum a, GLenum b, GLenum c, GLenum d) { call("BlendFuncSeparate", 4, D(a), D(b), D(c), D(d)); G.blend[0] = a; G.blend[1] = b; G.blend[2] = c; G.blend[3] = d; }
+void rglDepthFunc(GLenum f) { call("DepthFunc", 1, D(f)); G.depthf = f; }
+void rglDepthMask(GLboolean m) { call("DepthMask", 1, D(m)); G.depthm = m; }
+void rglCullFace(GLenum m) { call("CullFace", 1, D(m)); G.cull = m; }
+void rglPolygonOffset(GLfloat a, GLfloat b) { call("PolygonOffset", 2, D(a), D(b)); G.poff[0] = a; G.poff[1] = b; }
+void rglScissor(GLint x, GLint y, GLsizei w, GLsizei h) { call("Scissor", 4, D(x), D(y), D(w), D(h)); G.scis[0] = x; G.scis[1] = y; G.scis[2] = w; G.scis[3] = h; }
+void rglViewport(GLint x, GLint y, GLsizei w, GLsizei h) { call("Viewport", 4, D(x), D(y), D(w), D(h)); G.vp[0] = x; G.vp[1] = y; G.vp[2] = w; G.vp[3] = h; }
+void rglColorMask(GLboolean r, GLboolean g, GLboolean b, GLboolean a) { call("ColorMask", 4, D(r), D(g), D(b), D(a)); G.cmask[0] = r; G.cmask[1] = g; G.cmask[2] = b; G.cmask[3] = a; }
+void rglGenTextures(GLsizei n, GLuint *t) { call("GenTextures", 1, D(n)); GLsizei i; GLuint k; for (i = 0; i < n; i++) { for (k = 1; k < NTEX && G.texlive[k]; k++) ; G.texlive[k] = 1; memset(G.tp[k], 0, sizeof G.tp[k]); t[i] = k; } }
 void rglDeleteTextures(GLsizei n, const GLuint *t)
-{
+{ call("DeleteTextures", 2, D(n), D(*t));
    GLsizei i; int u;
    for (i = 0; i < n; i++) { fprintf(out, "D %u\n", t[i]); if (t[i] < NTEX) G.texlive[t[i]] = 0; for (u = 0; u < 2; u++) if (G.tex[u] == t[i]) G.tex[u] = 0; }
 }
-GLuint rglCreateProgram(void) { GLuint p = nprog++; if (p < NPROG) memset(G.uni[p], 0, sizeof G.uni[p]); return p; }
-void rglDeleteProgram(GLuint p) { }
-void rglVertexAttribPointer(GLuint i, GLint s, GLenum t, GLboolean n, GLsizei st, const GLvoid *p) { if (i == POSITION_ATTR) { G.pos = p; G.stride = st; } }
-void rglEnableVertexAttribArray(GLuint i) { }
-void rglDisableVertexAttribArray(GLuint i) { }
+GLuint rglCreateProgram(void) { call("CreateProgram", 0); GLuint p = nprog++; if (p < NPROG) memset(G.uni[p], 0, sizeof G.uni[p]); return p; }
+void rglDeleteProgram(GLuint p) { call("DeleteProgram", 1, D(p)); }
+void rglVertexAttribPointer(GLuint i, GLint s, GLenum t, GLboolean n, GLsizei st, const GLvoid *p) { call("VertexAttribPointer", 5, D(i), D(s), D(t), D(n), D(st)); if (i == POSITION_ATTR) { G.pos = p; G.stride = st; } }
+void rglEnableVertexAttribArray(GLuint i) { call("EnableVertexAttribArray", 1, D(i)); }
+void rglDisableVertexAttribArray(GLuint i) { call("DisableVertexAttribArray", 1, D(i)); }
 void rglBindBuffer(GLenum t, GLuint b) { }
 void rglBufferData(GLenum t, GLsizeiptr s, const GLvoid *d, GLenum u) { }
 void rglBufferSubData(GLenum t, GLintptr o, GLsizeiptr s, const GLvoid *d) { }
 void rglGenBuffers(GLsizei n, GLuint *b) { *b = 0; }
 void rglDeleteBuffers(GLsizei n, const GLuint *b) { }
-void rglClear(GLbitfield m) { fprintf(out, "C %s\n", state()); }
+void rglClear(GLbitfield m) { call("Clear", 1, D(m)); fprintf(out, "C %s\n", state()); }
 void rglDrawArrays(GLenum mode, GLint first, GLsizei count)
-{
+{ call("DrawArrays", 3, D(mode), D(first), D(count));
    GLsizei i, n = mode == GL_TRIANGLES ? count / 3 : count - 2; const char *s = state();
    ndraws++;
    for (i = 0; i < n; i++)
@@ -107,7 +119,13 @@ void rglDrawArrays(GLenum mode, GLint first, GLsizei count)
 /* what geometry.c takes from the rest of the plugin */
 retro_environment_t environ_cb; retro_log_printf_t log_cb; int need_to_compile; float polygonOffsetFactor = 3.0f, polygonOffsetUnits = 3.0f;
 SETTINGS settings;
-static bool no_env(unsigned cmd, void *data) { return false; }
+static bool env(unsigned cmd, void *data)
+{
+   if (cmd != RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY || !getenv("N64_SYSTEM")) return false;
+   *(const char **)data = getenv("N64_SYSTEM"); return true;
+}
+static void say(enum retro_log_level level, const char *fmt, ...) { va_list a; va_start(a, fmt); vprintf(fmt, a); va_end(a); }
+const GLubyte *glGetString(GLenum name) { return name == GL_RENDERER ? (const GLubyte *)getenv("N64_GPU") : NULL; }
 void compile_shader(void) { }
 
 /* the plugin's own names for the calls, as each build has them */
@@ -142,7 +160,7 @@ int main(int argc, char **argv)
    static const unsigned caps[5] = { SGL_DEPTH_TEST, SGL_BLEND, SGL_SCISSOR_TEST, SGL_CULL_FACE, SGL_DITHER };
 
    if (argc < 3) return 2;
-   out = fopen(argv[1], "w"); rs = (uint32_t)atol(argv[2]) | 1; environ_cb = no_env; settings.depth_bias = 20;
+   out = fopen(argv[1], "w"); rs = (uint32_t)atol(argv[2]) | 1; environ_cb = env; log_cb = say; settings.depth_bias = 20;
    /* as grSstWinOpen: the viewport once, then the geometry's start */
    (void)late_open;
    P(Viewport)(0, 0, 320, 240);
@@ -187,5 +205,6 @@ int main(int argc, char **argv)
    vbo_disable();
    fclose(out);
    printf("%s: %lu triangles in %lu draw calls\n", argv[1], ntris, ndraws);
+   printf("calls %lu %016llx\n", ncalls, (unsigned long long)calls);
    return 0;
 }
