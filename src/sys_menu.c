@@ -202,18 +202,33 @@ const char *const SNAP_SOUND_NAME[3] = { "muted", "quiet", "full" };
 /* What the Sound row says for each: the words above are the database's */
 static const str_id SNAP_SOUND_TEXT[3] = { S_SYSMENU_SN_MUTED, S_SYSMENU_SN_QUIET, S_SYSMENU_SN_FULL };
 
-void sys_menu_bytes(unsigned long long v, char *out, size_t n)
+/* Bytes from a gigabyte up, in the unit that keeps three digits at most
+ * before the point: from where a tenth rounds up to 1000.0 GB it is 1.0 TB.
+ * `whole` leaves out a tenth of zero */
+static void size_large(unsigned long long v, bool whole, char *out, size_t n)
 {
+	bool tb = v >= 999950ull * 1000 * 1000;
 	char num[32], *dot;
 
-	if (v < 1000ull * 1000)            snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
+	/* %.1f writes a point; the language may write a comma */
+	snprintf(num, sizeof num, "%.1f", (double)v / (tb ? 1e12 : 1e9));
+	dot = strchr(num, '.');
+	if (dot && whole && !strcmp(dot, ".0")) *dot = '\0';
+	else if (dot && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
+	snprintf(out, n, T(tb ? S_SYSMENU_SIZE_TB : S_SYSMENU_SIZE_GB), num);
+}
+
+void sys_menu_bytes(unsigned long long v, char *out, size_t n)
+{
+	if (v < 1000ull * 1000)             snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
 	else if (v < 1000ull * 1000 * 1000) snprintf(out, n, T(S_SYSMENU_SIZE_MB), (v + 500000) / 1000000);
-	else {
-		/* %.1f writes a point; the language may write a comma */
-		snprintf(num, sizeof num, "%.1f", (double)v / 1e9);
-		if ((dot = strchr(num, '.')) && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
-		snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
-	}
+	else                                size_large(v, false, out, n);
+}
+
+void sys_menu_card_size(unsigned long long v, char *out, size_t n)
+{
+	if (v < 1000ull * 1000 * 1000) sys_menu_bytes(v, out, n);
+	else                           size_large(v, true, out, n);
 }
 
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,

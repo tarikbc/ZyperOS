@@ -7827,6 +7827,11 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_look_row = atoi(argv[++i]);
 		}
+		else if (!strcmp(argv[i], "--card-room") && i + 1 < argc) {
+			g_shot_card_room[0] = strtoull(argv[++i], NULL, 10);
+			if (i + 1 < argc && isdigit((unsigned char)argv[i + 1][0]))
+				g_shot_card_room[1] = strtoull(argv[++i], NULL, 10);
+		}
 		else if (!strcmp(argv[i], "--menu-tab") && i + 1 < argc)
 			g_tabs.at = g_tabs.from = atoi(argv[++i]) % PT_TABS;
 		else if (!strcmp(argv[i], "--menu-tab-from") && i + 2 < argc) {

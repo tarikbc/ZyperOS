@@ -2442,7 +2442,10 @@ CARD2_STATES = {
                      "label GAMES\nserial 1A2B-3C4D\nsize 255869321216\nmount /mnt/SDCARD2\n",
     "usb-drive-two-unnamed": "seq 3\nstate unreadable\nslot TF2\ndisk mmcblk1\ndev \nlabel \nsize 255869321216\n",
 }
-EXTRA.setdefault("menu-storage-two", ("demo", "PS1", ["--menu-tab", "4", "--menu", "Storage"]))
+# The longest the two rooms get: the first keeps its unit where the second's
+# is another
+EXTRA.setdefault("menu-storage-two", ("demo", "PS1", ["--menu-tab", "4", "--menu", "Storage",
+                                                      "--card-room", "476300000000", "1900000000000"]))
 for _name in ("usb-drive-two", "usb-drive-two-unnamed"):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--usb-drive", "0", "two"]))
 

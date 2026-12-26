@@ -13,6 +13,9 @@
 
 /* The row's value on MENU: the card's free room, kept a while */
 const char *storage_menu_value(void);
+/* --card-room N [N]: the room left on the system card and on the second one,
+ * in bytes, for a shot; without it a shot says the computer's own disk's */
+extern unsigned long long g_shot_card_room[2];
 /* MENU > Storage */
 void storage_screen(app *a);
 
