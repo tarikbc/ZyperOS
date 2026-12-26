@@ -107,12 +107,12 @@ static void java_state(const char *dir)
 static void records(void)
 {
 	const time_t T = 1797030000;
-	char rms[300], dir[320], a[400], b[400], c[400];
+	char here[200], rms[300], dir[320], a[400], b[400], c[400];
 
 	printf("a Java game's resume, by the records it was made with:\n");
 	/* As the state says it: from the root */
-	if (!getcwd(a, 200)) a[0] = '\0';
-	snprintf(rms, sizeof rms, "%s/%s/rms", a, D);
+	if (!getcwd(here, sizeof here)) here[0] = '\0';
+	snprintf(rms, sizeof rms, "%s/%s/rms", here, D);
 	mkdir(rms, 0755);
 	snprintf(dir, sizeof dir, "%s/game", rms);
 	mkdir(dir, 0755);
@@ -170,7 +170,7 @@ static void records(void)
 	}
 	java_state("");
 	CHECK(!rsv_records_changed(ST), "a state that puts no record anywhere: resumes");
-	truncate(ST, SF_HEADER + 2);
+	CHECK(truncate(ST, SF_HEADER + 2) == 0, "a state cut short");
 	CHECK(rsv_records_changed(ST), "a state that does not say: nothing goes over the records");
 	state(true, SF_SAVEMARK_KNOWN, 0, 0, 64);
 	CHECK(!rsv_records_changed(ST), "another core's state: none of this");
