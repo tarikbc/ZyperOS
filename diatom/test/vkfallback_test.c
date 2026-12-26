@@ -26,6 +26,7 @@ void *diatom_port_gpu_proc(const char *n) { (void)n; return NULL; }
 
 static void av_info(struct retro_system_av_info *av) { memset(av, 0, sizeof *av); }
 static void unload(void) { note("unload"); }
+static void end(void) { note("deinit"); }
 static void run(void) {}
 static void reset(void) { note("reset"); }
 static void destroy(void) { note("destroy"); }
@@ -51,6 +52,7 @@ static bool start(diatom_core *c, enum retro_hw_context_type type)
 	                                       .context_destroy = destroy };
 
 	g_order[0] = '\0';
+	c->initialized = true;
 	diatom_hw_load_begin();
 	if (!diatom_hw_request(&cb, &caps)) return false;
 	return diatom_hw_start(c);
@@ -64,21 +66,24 @@ int main(void)
 	c.get_system_av_info = av_info;
 	c.unload_game = unload;
 	c.run = run;
+	c.deinit = end;
 
 	g_start_ok = false;
 	check("no Vulkan context: the start fails", !start(&c, RETRO_HW_CONTEXT_VULKAN));
-	order("the game goes before the device", "vk_start unload gpu_end vk_end ");
+	order("the game goes, then its core, before the device", "vk_start unload deinit gpu_end vk_end ");
 	check("and the game can load again", diatom_hw_vulkan_failed());
 	check("nothing is left up", !diatom_hw_active() && c.run == run);
 
 	check("the next start, on OpenGL ES", start(&c, RETRO_HW_CONTEXT_OPENGLES3));
 	check("is not a failed Vulkan one", !diatom_hw_vulkan_failed() && diatom_hw_active());
 	diatom_hw_unload();
+	check("its context stays while its core ends", diatom_hw_active());
+	diatom_hw_end();
 
 	g_start_ok = true;
 	g_shown_ok = false;
 	check("images refused: the start fails", !start(&c, RETRO_HW_CONTEXT_VULKAN));
-	order("the core was told, then all of it goes", "vk_start reset unload idle destroy gpu_end vk_end ");
+	order("the core was told, then all of it goes", "vk_start reset unload idle destroy deinit gpu_end vk_end ");
 	check("and the game can load again", diatom_hw_vulkan_failed());
 	check("the core's own run is back", !diatom_hw_active() && c.run == run);
 
@@ -86,6 +91,9 @@ int main(void)
 	check("images shown: the game starts", start(&c, RETRO_HW_CONTEXT_VULKAN) && diatom_hw_active());
 	order("with nothing taken down", "vk_start reset ");
 	diatom_hw_unload();
+	diatom_hw_end();
+	diatom_hw_end();
+	order("the device goes last, and once", "vk_start reset idle destroy gpu_end vk_end ");
 
 	g_gl_ok = false;
 	check("OpenGL ES that fails is not tried again",
