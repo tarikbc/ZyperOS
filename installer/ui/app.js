@@ -674,6 +674,8 @@ function problem(step, card) {
 		}
 		return null;
 	case "board":
+		// The card chosen may be the stock card, which the read is to tell
+		if (state.stockReading) return { text: "Reading the stock card." };
 		return boardNeeded(state.device, state.action) ? { text: "Pick your board, or Not sure." } : null;
 	case "source":
 		if (state.source === "release") {
@@ -1440,6 +1442,9 @@ function cardChanged() {
 	state.cardLeft = false;
 	state.cardKey = (inPlace() || {}).key || "";
 	state.cardSize = (inPlace() || {}).size_bytes;
+	// The stock card's question is for that card as the card chosen: another
+	// card chosen, or none, unticks it
+	if (!inPlace() || !stockAgreed(inPlace())) state.stockOk = null;
 	const card = selected();
 	// GitHub asked again for a Flash Drive's update, once it couldn't answer
 	for (const k of Object.keys(state.drive)) if (state.drive[k].error) delete state.drive[k];
@@ -1473,6 +1478,7 @@ function left(cards) {
 	if (state.cardId && (!c || c.unread || (c.key || "") !== state.cardKey || c.size_bytes !== state.cardSize)) {
 		state.cardLeft = true;
 		state.eraseFor = null;
+		state.stockOk = null;
 	}
 }
 
@@ -1490,12 +1496,13 @@ function looked(cards) {
 	// until a later step was seen: from then on it is clicked. Past it, the
 	// card chosen stays chosen while it is out, and nothing else is chosen in
 	// its place
-	// The stock card is never chosen by the page (choosable): by hand, once
-	// the player said it is to be written
+	// The stock card is never chosen by the page, even once the player said
+	// it is to be written: by its question, or by a click on its row
 	const was = inPlace();
 	const swapped = !!was && another(was) && state.reached <= FLOW.indexOf("card");
 	if ((!was || was.fixed || swapped) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
-		state.cardId = only && choosable(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more ? only.id : null;
+		state.cardId = only && choosable(only) && !isStock(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more
+			? only.id : null;
 	return state.cardId !== before || swapped;
 }
 
@@ -1555,14 +1562,15 @@ $("cards").addEventListener("click", (e) => {
 	cardChanged();
 });
 // The stock card's own question: ticked, it is the card chosen
-$("stock-ok").addEventListener("change", (e) => {
+function answerStock(ticked) {
 	const c = state.cards.find(isStock);
 	if (!c) return;
-	state.stockOk = e.target.checked ? c.key || c.id : null;
-	if (!e.target.checked) return render();
+	state.stockOk = ticked ? c.key || c.id : null;
+	if (!ticked) return render();
 	state.cardId = c.id;
 	cardChanged();
-});
+}
+$("stock-ok").addEventListener("change", (e) => answerStock(e.target.checked));
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
@@ -1951,6 +1959,7 @@ $("cancel").addEventListener("click", () => {
 function finishedBack() {
 	if (state.finishedOk || state.finishedWrote) {
 		state.cardId = null;
+		state.stockOk = null;
 		state.action = null;
 		state.step = "card";
 		state.reached = FLOW.indexOf("card");
