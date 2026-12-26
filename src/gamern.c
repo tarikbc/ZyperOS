@@ -275,7 +275,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
                   const char *typed, gr_plan *p)
 {
 	static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
-	static const char *const MEDIA[] = { "png", "mp4" };
+	static const char *const MEDIA[] = { "png", "mp4", "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	char to[LIB_NAME], romdir[GD_PATH], stem[LIB_NAME], ob[LIB_PATH], nb[LIB_PATH], a[GD_PATH], b[GD_PATH];
 	char pre[LIB_PATH];
 	const char *own, *slash, *core = g->core ? g->core : "";

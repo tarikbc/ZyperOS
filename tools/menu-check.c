@@ -146,6 +146,45 @@ static void scanned_state(void)
 	ck(!strcmp(rows[1].value, "Strong - saved"), "a saved network in range shows both");
 }
 
+/* A scan's results come sorted by signal over the saved networks, or over the
+ * last scan's: the cursor stays on its network */
+static void scan_under_the_cursor(void)
+{
+	static wifi_ui w;
+	wifi_net a[3], b[4];
+	menu_row rows[64];
+	const char *heading;
+	int n, held;
+
+	printf("a scan's results under the cursor:\n");
+	memset(&w, 0, sizeof w);
+	memset(a, 0, sizeof a);
+	memset(b, 0, sizeof b);
+	w.on = w.scanned = w.connected = true;
+	snprintf(a[0].ssid, sizeof a[0].ssid, "Attic");
+	snprintf(a[1].ssid, sizeof a[1].ssid, "Home");
+	snprintf(a[2].ssid, sizeof a[2].ssid, "Shop");
+	wifi_list(&w, a, 3);
+	n = wifi_build(&w, rows, 64, &heading);
+	held = w.row_id[2];
+	ck(!strcmp(rows[2].label, "Home") && held > 0 && w.row_id[0] == 0, "each network has an id, the switch its own");
+	snprintf(b[0].ssid, sizeof b[0].ssid, "Next Door");
+	b[1] = a[2];
+	b[2] = a[0];
+	b[3] = a[1];
+	wifi_list(&w, b, 4);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(menu_sel_held(w.row_id, n, 2, held) == 4 && !strcmp(rows[4].label, "Home"),
+	   "sorted again, one more on top: the cursor goes with its network");
+	wifi_list(&w, b, 3);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(menu_sel_held(w.row_id, n, 3, held) == 3, "its network not heard: the cursor keeps its place");
+	ck(menu_sel_held(w.row_id, n, 0, 0) == 0, "and the switch stays the switch");
+	b[0] = a[1];
+	wifi_list(&w, b, 3);
+	ck(w.id[0] != w.id[1] && w.id[0] != w.id[2] && w.id[1] != w.id[2], "no id twice");
+}
+
 /* The Wi-Fi screen's footer, in every state it has: where it names a button
  * it is a key legend in DESIGN.md 11.4's one form, like the Bluetooth
  * screen's and MENU > Controls'. "Scanning..." and the two that say there is
@@ -332,6 +371,36 @@ static void sync_row(void)
 	n = sys_menu_zyperos_rows(&u, ids);
 	for (i = 0, sync = -1; i < n; i++) sync = ids[i] == PM_SYNC ? i : sync;
 	ck(sync < 0, "no row where the image has no Syncthing");
+}
+
+/* Private Network (DESIGN.md 11.98): in Connections right under Sync, its
+ * value the engine's word, never dead (its page says what it needs); and no
+ * row where the image has no service's program */
+static void mesh_row(void)
+{
+	sys_ui u = { .no_mesh = true };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, mesh = -1;
+
+	printf("the Private Network row:\n");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) mesh = ids[i] == PM_MESH ? i : mesh;
+	ck(mesh < 0, "no row where the image has no program for it");
+	u.no_mesh = false;
+	u.mesh = "Needs Wi-Fi";
+	u.no_wifi = true;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_MESH) mesh = i;
+	}
+	ck(sync >= 0 && mesh == sync + 1 && sys_menu_tab_of(PM_MESH) == PT_CONNECTIONS, "under Sync, in Connections");
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0, mesh = -1; i < n; i++) mesh = rows[i].label && !strcmp(rows[i].label, "Private Network") ? i : mesh;
+	ck(mesh >= 0 && !strcmp(val(&rows[mesh]), "Needs Wi-Fi") && rows[mesh].live, "its value the engine's word, live");
 }
 
 static void channels_row(void)
@@ -788,8 +857,8 @@ static void zyperos_menu_online(void)
 	printf("the two accounts in Connections:\n");
 	ck(sys_menu_tab_of(PM_SS) == PT_CONNECTIONS && sys_menu_tab_of(PM_RA) == PT_CONNECTIONS,
 	   "ScreenScraper and RetroAchievements are in Connections");
-	ck(PM_SS == PM_DEVELOPER + 1 && PM_RA == PM_SS + 1,
-	   "at its bottom, under Developer Mode, ScreenScraper first");
+	ck(PM_SS == PM_USB + 1 && PM_RA == PM_SS + 1,
+	   "at its bottom, under USB Accessories, ScreenScraper first");
 	ck(!strcmp(lbl(&rows[PM_SS]), "ScreenScraper") && !strcmp(val(&rows[PM_SS]), "Link") && rows[PM_SS].live,
 	   "no account: ScreenScraper reads Link, live");
 	ck(!strcmp(lbl(&rows[PM_RA]), "RetroAchievements") && !strcmp(val(&rows[PM_RA]), "Linked as eric") &&
@@ -1064,8 +1133,8 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_CHANNEL].label, "Update Channel"), "it is there");
 	ck(rows[PM_CHANNEL].live && !strcmp(val(&rows[PM_CHANNEL]), "Stable"), "live, and Stable as it ships");
 	ck(b.sound[PM_CHANNEL] == MENU_SND_RING, "a switch's sound, round its two values");
-	ck(sys_menu_tab_of(PM_CHANNEL) == PT_SYSTEM && PM_CHANNEL == PM_TEST - 1,
-	   "and closes System, the tab before About");
+	ck(sys_menu_tab_of(PM_CHANNEL) == PT_SYSTEM && PM_CHANNEL == PM_DEVELOPER - 1 && PM_DEVELOPER == PM_TEST - 1,
+	   "and closes System, the tab before About, but for Developer Mode under it");
 	u.update_test = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(val(&rows[PM_CHANNEL]), "Test"), "Test says Test");
@@ -1076,21 +1145,26 @@ static void zyperos_menu_online(void)
 	   !strcmp(rows[n - 1].label, "Developer Tools"),
 	   "a card without the program has neither row, and Developer Tools stays last");
 
-	/* Developer Mode (src/usblink.h): a development image's, on or off,
-	 * between Show Tutorial and System Update; a release image has none.
-	 * Built without System Update from here, as the card above left it;
-	 * Developer Mode is ahead of that row, so its index stands. */
+	/* Developer Mode, System's last row (Tarik, 2026-12-19): a development
+	 * image's a switch, on or off (src/usblink.h); a release image's, there
+	 * once it is unlocked, opens its page and has no value. Built without
+	 * System Update from here, as the card above left it. */
 	printf("the Developer Mode row:\n");
-	ck(!strcmp(rows[PM_DEVELOPER].label, "Developer Mode"), "it is there");
-	ck(rows[PM_DEVELOPER].live, "and live");
-	ck(!strcmp(val(&rows[PM_DEVELOPER]), "Off"), "off says Off, a switch's value");
+	ck(sys_menu_tab_of(PM_DEVELOPER) == PT_SYSTEM, "it is in System");
+	ck(has_label(rows, n, "Developer Mode"), "it is there");
+	u.dev_switch = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Developer Mode"), "Off"), "a development image's off says Off, a switch's value");
 	u.developer = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(val(&rows[PM_DEVELOPER]), "On"), "on says On");
+	ck(!strcmp(val_of(rows, n, "Developer Mode"), "On"), "on says On");
+	u.dev_switch = false;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Developer Mode"), ""), "a release image's says nothing: it opens its page");
 	u.no_developer = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(n == PM_ROWS - 3 && !has_label(rows, n, "Developer Mode"),
-	   "and a release image has none");
+	   "and one that is locked has none");
 	u.no_developer = false;
 	u.developer = false;
 
@@ -1274,7 +1348,7 @@ static void system_menu(void)
 		m.wifi = WIFI_CONNECTED;     /* the case above left the radio down */
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
 		printf("MP4's shelf menu:\n");
-		ck(mn == 11, "eleven rows with only music, Quit last");
+		ck(mn == 13, "thirteen rows with only music, Quit last");
 		ck(!strcmp(mrows[0].label, "Albums") && !strcmp(val(&mrows[0]), "7"),
 		   "how many albums");
 		ck(!strcmp(mrows[1].label, "Sort By") && mrows[1].live &&
@@ -1285,21 +1359,26 @@ static void system_menu(void)
 		   "View, Covers when nothing says otherwise, turning over (DESIGN.md 11.67)");
 		ck(!strcmp(mrows[3].label, "Shuffle All") && mrows[3].live && !val(&mrows[3])[0],
 		   "Shuffle All, live whether or not anything plays");
-		ck(!strcmp(mrows[4].label, "Player Look") && mrows[4].live &&
-		   !strcmp(val(&mrows[4]), "Cover"),
+		ck(!strcmp(mrows[4].label, "Sleep Timer") && mrows[4].live && !strcmp(val(&mrows[4]), "Off") &&
+		   menu_sound_at(mb.sound, mn, 4) == MENU_SND_RING,
+		   "Sleep Timer under Shuffle All, Off until it is set, turning over (DESIGN.md 11.92)");
+		ck(!strcmp(mrows[5].label, "Player Look") && mrows[5].live &&
+		   !strcmp(val(&mrows[5]), "Cover"),
 		   "Player Look, Cover when nothing says otherwise (DESIGN.md 11.64)");
-		ck(!strcmp(mrows[5].label, "Tape Style") && !mrows[5].live && !strcmp(val(&mrows[5]), "Pinstripe") &&
-		   menu_sound_at(mb.sound, mn, 5) == MENU_SND_RING,
+		ck(!strcmp(mrows[6].label, "Tape Style") && !mrows[6].live && !strcmp(val(&mrows[6]), "Pinstripe") &&
+		   menu_sound_at(mb.sound, mn, 6) == MENU_SND_RING,
 		   "Tape Style under Player Look, Pinstripe when nothing says otherwise, dead while the look is not"
 		   " Cassette (the Tape Styles lab)");
-		ck(!strcmp(mrows[6].label, "Equalizer") && mrows[6].live && !strcmp(val(&mrows[6]), "Off"),
+		ck(!strcmp(mrows[7].label, "Equalizer") && mrows[7].live && !strcmp(val(&mrows[7]), "Off"),
 		   "Equalizer, MENU's own row, Off until it is set");
-		ck(!strcmp(mrows[7].label, "Lock Screen") && !mrows[7].live &&
-		   !strcmp(val(&mrows[7]), "While playing"),
+		ck(!strcmp(mrows[8].label, "Lock Screen") && !mrows[8].live &&
+		   !strcmp(val(&mrows[8]), "While playing"),
 		   "Lock Screen, dead and saying why with nothing playing");
-		ck(!strcmp(mrows[8].label, "Album Art") && mrows[8].live,
+		ck(!strcmp(mrows[9].label, "Album Art") && mrows[9].live,
 		   "covers to fetch, on a network");
-		ck(!strcmp(mrows[9].label, "Rescan Folder") && mrows[9].live,
+		ck(!strcmp(mrows[10].label, "Get Lyrics") && mrows[10].live,
+		   "lyrics to get under it, on a network (DESIGN.md 11.92)");
+		ck(!strcmp(mrows[11].label, "Rescan Folder") && mrows[11].live,
 		   "and a rescan that works");
 		m.grid = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
@@ -1311,31 +1390,32 @@ static void system_menu(void)
 		m.listed = false;
 		m.mp4_look = "Spectrum";
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[4]), "Spectrum"), "Player Look says the look that is on");
+		ck(!strcmp(val(&mrows[5]), "Spectrum"), "Player Look says the look that is on");
 		m.mp4_look = NULL;
 		m.mp4_tape = "Metal";
 		m.mp4_tape_live = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[5]), "Metal") && mrows[5].live,
+		ck(!strcmp(val(&mrows[6]), "Metal") && mrows[6].live,
 		   "Tape Style says the style that is on, live on the Cassette look");
 		m.mp4_tape = NULL;
 		m.mp4_tape_live = false;
 		m.eq = "Bass";
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(!strcmp(val(&mrows[6]), "Bass"), "the Equalizer says the preset in use");
+		ck(!strcmp(val(&mrows[7]), "Bass"), "the Equalizer says the preset in use");
 		m.eq = NULL;
 		m.mp4_playing = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(mrows[7].live && !val(&mrows[7])[0], "Lock Screen live while music plays");
+		ck(mrows[8].live && !val(&mrows[8])[0], "Lock Screen live while music plays");
 		m.mp4_playing = false;
 		m.sort = "Album";
 		m.wifi = WIFI_OFF;
 		sys_menu_build(&m, mrows, &mb, &mhead);
 		ck(!strcmp(val(&mrows[1]), "Album"), "the order it is in");
-		ck(!mrows[8].live && !strcmp(val(&mrows[8]), "Needs Wi-Fi"),
+		ck(!mrows[9].live && !strcmp(val(&mrows[9]), "Needs Wi-Fi"),
 		   "Album Art says why it cannot, off the network");
-		ck(mrows[1].live && mrows[2].live && mrows[3].live && mrows[4].live && mrows[6].live &&
-		   mrows[9].live,
+		ck(!mrows[10].live && !strcmp(val(&mrows[10]), "Needs Wi-Fi"), "and so does Get Lyrics");
+		ck(mrows[1].live && mrows[2].live && mrows[3].live && mrows[5].live && mrows[7].live &&
+		   mrows[11].live,
 		   "and neither Sort By, View, Shuffle All, Player Look, Equalizer nor Rescan Folder needs one");
 		for (k = 0; k < mn; k++) {
 			ck(strcmp(lbl(&mrows[k]), "Core") != 0, "no Core: it has none");
@@ -1348,15 +1428,16 @@ static void system_menu(void)
 		m.wifi = WIFI_CONNECTED;
 		m.mp4_both = true;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
-		ck(mn == SM_MP4_ROWS - 1, "twelve rows with more than one kind on music (no Repeat)");
+		ck(mn == SM_MP4_ROWS - 1, "every row but Repeat with more than one kind on music");
 		ck(!strcmp(mrows[1].label, "Show") && mrows[1].live &&
 		   !strcmp(val(&mrows[1]), "Music"), "Show, on music");
 		ck(!strcmp(mrows[2].label, "Sort By") && !strcmp(mrows[3].label, "View") &&
-		   !strcmp(mrows[4].label, "Shuffle All") &&
-		   mrows[4].live && !strcmp(mrows[5].label, "Player Look") && !strcmp(mrows[6].label, "Tape Style") &&
-		   !strcmp(mrows[7].label, "Equalizer") && !strcmp(mrows[8].label, "Lock Screen") &&
-		   !strcmp(mrows[9].label, "Album Art"),
-		   "Sort By, View, Shuffle All, Player Look, Tape Style, Equalizer, Lock Screen, then Album Art");
+		   !strcmp(mrows[4].label, "Shuffle All") && !strcmp(mrows[5].label, "Sleep Timer") &&
+		   mrows[4].live && !strcmp(mrows[6].label, "Player Look") && !strcmp(mrows[7].label, "Tape Style") &&
+		   !strcmp(mrows[8].label, "Equalizer") && !strcmp(mrows[9].label, "Lock Screen") &&
+		   !strcmp(mrows[10].label, "Album Art") && !strcmp(mrows[11].label, "Get Lyrics"),
+		   "Sort By, View, Shuffle All, Sleep Timer, Player Look, Tape Style, Equalizer, Lock Screen, then Album Art"
+		   " and Get Lyrics");
 		m.mp4_books = true;
 		m.game_count = 2;
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
@@ -1402,10 +1483,10 @@ static void system_menu(void)
 		ck(mn == SM_MP4_ROWS && !strcmp(mrows[0].label, "Total") &&
 		   !strcmp(val(&mrows[0]), "7") && !strcmp(val(&mrows[1]), "All") &&
 		   !strcmp(val(&mrows[2]), "Folder") && !strcmp(mrows[3].label, "View") &&
-		   !strcmp(mrows[4].label, "Shuffle All") &&
-		   !strcmp(mrows[5].label, "Player Look") && !strcmp(mrows[6].label, "Tape Style") &&
-		   !strcmp(mrows[7].label, "Repeat") && !strcmp(mrows[8].label, "Equalizer") &&
-		   !strcmp(mrows[10].label, "Album Art"),
+		   !strcmp(mrows[4].label, "Shuffle All") && !strcmp(mrows[5].label, "Sleep Timer") &&
+		   !strcmp(mrows[6].label, "Player Look") && !strcmp(mrows[7].label, "Tape Style") &&
+		   !strcmp(mrows[8].label, "Repeat") && !strcmp(mrows[9].label, "Equalizer") &&
+		   !strcmp(mrows[11].label, "Album Art"),
 		   "on All: the Total, Show All, by folder, View, Shuffle All, Player Look, Tape Style, Repeat, Equalizer"
 		   " and Album Art");
 		m.mp4_songs = false;
@@ -1935,8 +2016,25 @@ static void radio_less(void)
 	   "Rescan Folder last");
 
 	k = sys_menu_mp4_rows(false, false, true, mu);
-	for (i = 0, ok = true; i < k; i++) if (mu[i] == SMM_ART) ok = false;
-	ck(ok, "MP4 loses Album Art too");
+	for (i = 0, ok = true; i < k; i++) if (mu[i] == SMM_ART || mu[i] == SMM_LYRICS) ok = false;
+	ck(ok, "MP4 loses Album Art and Get Lyrics too");
+	k = sys_menu_mp4_rows(false, false, false, mu);
+	for (i = 0, ok = false; i + 1 < k; i++) if (mu[i] == SMM_ART && mu[i + 1] == SMM_LYRICS) ok = true;
+	ck(ok, "with Wi-Fi, Get Lyrics is under Album Art");
+
+	/* SSH over USB keeps the port, so no adapter is seen: the Wi-Fi row says
+	 * which switch is in the way, and A works on it */
+	memset(&u, 0, sizeof u);
+	u.no_wifi = u.no_bt = u.wifi_port_kept = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	k = sys_menu_zyperos_rows(&u, pm);
+	printf("ZyperOS menu, no radio while SSH over USB keeps the port:\n");
+	for (i = 0; i < k && pm[i] != PM_WIFI; i++) { }
+	ck(n == k && i < k && !strcmp(rows[i].label, "Wi-Fi") && rows[i].live &&
+	   !strcmp(val(&rows[i]), "Turn off SSH over USB first"), "the Wi-Fi row stays, live, and says why");
+	u.no_wifi = false;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[i]), "Off"), "with a radio it is Wi-Fi's own value again");
 }
 
 /* The bound is the point. An all-dead menu must terminate, not spin. */
@@ -1950,6 +2048,75 @@ static void step_terminates(void)
 	ck(menu_step_sel(dead, 3, 1, +1) == 1, "forward stays put");
 	ck(menu_step_sel(dead, 3, 1, -1) == 1, "backward stays put");
 	ck(menu_step_sel(dead, 0, 0, +1) == 0, "an empty menu is survivable");
+}
+
+/* A row that comes or goes above the cursor's takes the cursor with its row:
+ * Wi-Fi's on Connections, as an adapter starts with the menu open */
+static void cursor_keeps_its_row(void)
+{
+	static menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	const char *heading;
+	sys_ui u;
+	pm_row ids[PM_ROWS];
+	bool same = true;
+	int n, k, m, at = 2, held;
+
+	printf("a row that comes above the cursor's:\n");
+	memset(&u, 0, sizeof u);
+	u.tab = PT_CONNECTIONS;
+	u.no_usb_wait = u.no_wifi = true;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	m = sys_menu_tab_rows(&u, PT_CONNECTIONS, ids);
+	for (k = 0; k < n && k < m; k++)
+		if (b.id[k] != ids[k]) same = false;
+	ck(same && n == m && b.n_ids == n && n > 2 && ids[0] != PM_WIFI, "the build says which row each is");
+	held = b.id[at];
+	u.no_wifi = false;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	k = menu_sel_held(b.id, n, at, held);
+	ck(b.id[0] == PM_WIFI && k > at && b.id[k] == held, "Wi-Fi on top: the cursor stays on its row");
+	u.no_wifi = true;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	ck(menu_sel_held(b.id, n, k, held) == at, "and as it goes away again");
+	ck(menu_sel_held(b.id, n, 1, PM_WIFI) == 1, "its own row gone: the cursor keeps its place");
+	ck(menu_sel_held(b.id, n, 1, -1) == 1 && menu_sel_held(NULL, n, 1, 0) == 1,
+	   "and in a list not seen yet, or with no ids");
+	u.games = true;
+	u.sys_name = "Test";
+	n = sys_menu_build(&u, rows, &b, &heading);
+	{
+		sm_row sm[SM_ROWS];
+
+		m = sys_menu_system_rows(&u, sm);
+		for (k = 0, same = n == m && b.n_ids == n; same && k < n; k++) same = b.id[k] == sm[k];
+		ck(same, "a system's menu: its own rows' ids");
+	}
+
+	/* MP4's: Album Art and Get Lyrics come above Rescan and Quit as an adapter
+	 * starts, so the row the player is on is two further down, and A is its */
+	{
+		sm_mp4_row want[] = { SMM_RESCAN, SMM_QUIT };
+
+		u.mp4 = u.mp4_songs = true;
+		for (k = 0; k < 2; k++) {
+			u.no_wifi = true;
+			n = sys_menu_build(&u, rows, &b, &heading);
+			for (at = 0; at < n && b.id[at] != want[k]; at++) ;
+			held = b.id[at];
+			ck(b.n_ids == n && at < n && !strcmp(rows[at].label, k ? "Quit" : "Rescan Folder"),
+			   k ? "MP4's menu: Quit is where its id is" : "MP4's menu: Rescan is where its id is");
+			u.no_wifi = false;
+			m = sys_menu_build(&u, rows, &b, &heading);
+			ck(m == n + 2 && menu_sel_held(b.id, m, at, held) == at + 2 && b.id[at] != held,
+			   "Album Art and Get Lyrics come in above it: the cursor goes with it");
+		}
+		u.mp4 = false;
+	}
+	u.fav = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(b.n_ids == 0 && n > 1 && menu_sel_held(b.id, n, 1, b.id[1]) == 1,
+	   "a shelf whose rows never move: the cursor's place is its row");
 }
 
 /* A menu does not wrap (2026-11-07: the end of a menu does not go back up
@@ -2161,7 +2328,7 @@ static void source_does_not_wrap(void)
 		"src/gamern_screen.c",
 		"src/media_screen.c", "src/menu_panel.c", "src/nowplaying_screen.c",
 		"src/place.c", "src/portload.c", "src/powerscreens.c", "src/raqueue.c",
-		"src/search_screen.c", "src/shelfbuild.c", "src/stats_screen.c",
+		"src/search_page.c", "src/search_screen.c", "src/shelfbuild.c", "src/stats_screen.c",
 		"src/storage_screen.c", "src/update_screen.c", "src/zyperdraw.c",
 	};
 	char line[512];
@@ -2382,6 +2549,18 @@ static void info_rows(void)
 	ck(n == INFO_FULL - 3, "no art action either");
 	for (i = 0; i < n; i++)
 		ck(strcmp(lbl(&rows[i]), "Cover and Video"), "no Cover and Video row");
+	/* ...and PortMaster on the card: which card it installs ports on, where
+	 * there are two, then its reinstall */
+	gi.can_reinstall = true;
+	gi.pm_cards = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(rows[n - 2].label, "Install Ports On") && rows[n - 2].live &&
+	   !strcmp(val(&rows[n - 2]), "System Card"), "Install Ports On, the system card");
+	gi.pm_second = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(val(&rows[n - 2]), "Second Card"), "or the second");
+	ck(!strcmp(rows[n - 1].label, "Reinstall PortMaster"), "then Reinstall PortMaster");
+	gi.can_reinstall = gi.pm_cards = gi.pm_second = false;
 	gi.own_art = false;
 	gi.can_delete = true;
 
@@ -3776,6 +3955,73 @@ static void rumble_row(void)
 	ck(!found, "no motor: no row");
 }
 
+/* MENU > System > Slow Down At (src/throttle.h, DESIGN.md 11.23): where the
+ * kernel has a slow-down trip a row moves (the RK3326 handhelds), under LED
+ * Lights and over Storage, its value the degrees as On-Screen Stats writes
+ * them, stepping round as Charge Limit does; on any other handheld, not
+ * there at all, on no tab. */
+static void throttle_row(void)
+{
+	sys_ui u;
+	menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	pm_row pm[PM_ROWS], tab[PM_ROWS];
+	const char *heading;
+	int n, k, i, found = 0;
+
+	printf("the Slow Down At row:\n");
+	ck(sys_menu_tab_of(PM_THROTTLE) == PT_SYSTEM && PM_THROTTLE == PM_LIGHTS + 1 && PM_STORAGE == PM_THROTTLE + 1,
+	   "on System, under LED Lights and over Storage");
+	/* The R36S: no radio, no Charge Limit, its one light */
+	memset(&u, 0, sizeof u);
+	u.no_wifi = true;
+	u.no_bt = true;
+	u.cable_xfer = true;
+	u.no_charge_limit = true;
+	u.throttle = 85;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0; i < n; i++)
+		if (!strcmp(lbl(&rows[i]), "Slow Down At")) {
+			found++;
+			ck(rows[i].live, "is live");
+			ck(!strcmp(val(&rows[i]), "85\xc2\xb0" "C"), "85°C names itself");
+			ck(i > 0 && !strcmp(lbl(&rows[i - 1]), "LED Lights"), "directly under LED Lights");
+			ck(i + 1 < n && !strcmp(lbl(&rows[i + 1]), "Storage"), "and directly over Storage");
+			ck(menu_sound_at(b.sound, n, i) == MENU_SND_RING, "steps round, heard on the press");
+		}
+	ck(found == 1, "is there once");
+	u.throttle = 90;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Slow Down At"), "90\xc2\xb0" "C"), "90°C names itself");
+	u.throttle = 95;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Slow Down At"), "95\xc2\xb0" "C"), "and 95°C");
+	u.tab = PT_SYSTEM;
+	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
+	for (k = 0; k < n && tab[k] != PM_THROTTLE; k++) ;
+	ck(k < n && k > 0 && tab[k - 1] == PM_LIGHTS && k + 1 < n && tab[k + 1] == PM_STORAGE,
+	   "on System's page between LED Lights and Storage");
+	u.no_lights = true;
+	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
+	for (k = 0; k < n && tab[k] != PM_THROTTLE; k++) ;
+	ck(k < n && k > 0 && tab[k - 1] == PM_SLEEP, "under Auto Off with no lights and no charge limit");
+
+	/* The Brick: no such trip, no row, and the list agrees with the build */
+	u.no_lights = false;
+	u.no_throttle = true;
+	u.tab = PT_TABS;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	k = sys_menu_zyperos_rows(&u, pm);
+	ck(n == k && !has_label(rows, n, "Slow Down At"), "a handheld with no such trip has no row");
+	for (i = 0; i < k; i++) ck(pm[i] != PM_THROTTLE, "and the list does not name it");
+	for (k = 0; k < PT_TABS; k++) {
+		pm_row in[PM_ROWS];
+		int m = sys_menu_tab_rows(&u, (pm_tab)k, in);
+
+		for (i = 0; i < m; i++) ck(in[i] != PM_THROTTLE, "nor any tab");
+	}
+}
+
 /* MENU > LED Lights (src/sidelights.h): on a device with lights of its own,
  * under Charge Limit, saying how many parts are on, opening the page of five
  * switches; on one without, not there at all. The setting's words are
@@ -3897,11 +4143,8 @@ static void power_row(void)
 	sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(rows[PM_POWER].label, "Power Button") && rows[PM_POWER].live,
 	   "it is there and live on every device");
-	ck(!strcmp(val(&rows[PM_POWER]), "Press"), "Press when nothing is set, as it ships");
-	ck(b.sound[PM_POWER] == MENU_SND_RING, "switched on A too, heard as a ring");
-	u.power_hold = true;
-	sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(val(&rows[PM_POWER]), "Hold"), "Hold when it is set");
+	ck(!rows[PM_POWER].value && b.sound[PM_POWER] == 0,
+	   "a row that opens its page (Turn On and Turn Off): no value, and nothing to step in place");
 	u.tab = PT_SYSTEM;
 	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 	for (k = 0; k < n && tab[k] != PM_POWER; k++) ;
@@ -4049,40 +4292,49 @@ static void homesys_rows(void)
 	ck(!strcmp(val(&all[PM_HOMESYS]), "4 of 5"), "and what it is given");
 
 	homesys_parse("");
+	homesys_all_parse(NULL);
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 9 && !strcmp(rows[0].label, "Favorites") && !strcmp(rows[1].label, "Recents") &&
-	   !strcmp(rows[2].label, "Collections") && !rows[3].label && !strcmp(rows[4].label, "PlayStation") &&
-	   !strcmp(rows[6].label, "Game Boy") && !rows[7].label && ROW_IS_NOTE(rows[8]),
-	   "Favorites, Recents, Collections, a rule, the three systems, a rule, the note");
-	ck(!strcmp(ids[0], "FAV") && !strcmp(ids[1], "RECENT") && !strcmp(ids[2], "COLL") && !ids[3] &&
-	   !strcmp(ids[5], "PRT") && !ids[7] && !ids[8],
+	ck(n == 10 && !strcmp(rows[0].label, "Favorites") && !strcmp(rows[1].label, "Recents") &&
+	   !strcmp(rows[2].label, "Collections") && !strcmp(rows[3].label, "All Games") && !rows[4].label &&
+	   !strcmp(rows[5].label, "PlayStation") && !strcmp(rows[7].label, "Game Boy") && !rows[8].label &&
+	   ROW_IS_NOTE(rows[9]),
+	   "Favorites, Recents, Collections, All Games, a rule, the three systems, a rule, the note");
+	ck(!strcmp(ids[0], "FAV") && !strcmp(ids[1], "RECENT") && !strcmp(ids[2], "COLL") && !strcmp(ids[3], "ALL") &&
+	   !ids[4] && !strcmp(ids[6], "PRT") && !ids[8] && !ids[9],
 	   "each switch names its tag; the rule and the note none");
-	ck(!strcmp(val(&rows[0]), "On") && !strcmp(val(&rows[2]), "On") && !strcmp(val(&rows[5]), "On") &&
-	   rows[5].live, "all On as they ship");
+	ck(!strcmp(val(&rows[0]), "On") && !strcmp(val(&rows[2]), "On") && !strcmp(val(&rows[6]), "On") &&
+	   rows[6].live, "all On as they ship");
+	ck(!strcmp(val(&rows[3]), "Off") && rows[3].live, "but All Games, Off as it ships (DESIGN.md 11.88)");
+	homesys_all_parse("on");
+	n = sys_menu_homesys_rows(&hu, rows, ids);
+	ck(!strcmp(val(&rows[3]), "On"), "All Games On by its own word, home.all");
+	homesys_all_parse(NULL);
 	homesys_parse("PRT,RECENT,COLL");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(!strcmp(val(&rows[1]), "Off") && !strcmp(val(&rows[2]), "Off") && !strcmp(val(&rows[5]), "Off") &&
-	   !strcmp(val(&rows[4]), "On"), "Ports, Recents and Collections Off, as the word says");
+	ck(!strcmp(val(&rows[1]), "Off") && !strcmp(val(&rows[2]), "Off") && !strcmp(val(&rows[6]), "Off") &&
+	   !strcmp(val(&rows[5]), "On"), "Ports, Recents and Collections Off, as the word says");
 	homesys_parse("PRT,GB");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 10 && !rows[4].live && rows[5].live && ROW_IS_NOTE(rows[9]),
+	ck(n == 11 && !rows[5].live && rows[6].live && ROW_IS_NOTE(rows[10]),
 	   "one system left on: its row is dead, and a second note says why");
 	/* With no collection on the card, no Collections row, as a system with
 	 * no games has none */
 	hu.coll = false;
 	homesys_parse("");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 8 && !strcmp(rows[1].label, "Recents") && !rows[2].label && !strcmp(ids[1], "RECENT") &&
-	   !strcmp(rows[3].label, "PlayStation"), "no collection: Favorites, Recents, a rule, the systems");
+	ck(n == 9 && !strcmp(rows[1].label, "Recents") && !strcmp(rows[2].label, "All Games") && !rows[3].label &&
+	   !strcmp(ids[1], "RECENT") && !strcmp(rows[4].label, "PlayStation"),
+	   "no collection: Favorites, Recents, All Games, a rule, the systems");
 	/* A shot on the card (DESIGN.md 11.68): Screenshots' row after
-	 * Collections, as Collections' after Recents */
+	 * Collections, as Collections' after Recents; All Games after it */
 	hu.coll = true;
 	hu.shots = true;
 	homesys_parse("SHOT");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 10 && !strcmp(rows[3].label, "Screenshots") && !strcmp(ids[3], "SHOT") && rows[3].live &&
-	   !strcmp(val(&rows[3]), "Off") && !rows[4].label && !strcmp(rows[5].label, "PlayStation"),
-	   "a shot on the card: Screenshots after Collections, Off as the word says");
+	ck(n == 11 && !strcmp(rows[3].label, "Screenshots") && !strcmp(ids[3], "SHOT") && rows[3].live &&
+	   !strcmp(val(&rows[3]), "Off") && !strcmp(rows[4].label, "All Games") && !rows[5].label &&
+	   !strcmp(rows[6].label, "PlayStation"),
+	   "a shot on the card: Screenshots after Collections, Off as the word says, then All Games");
 	homesys_parse("");
 }
 
@@ -4110,6 +4362,38 @@ static void shots_menu(void)
 	u.video = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(val(&rows[0]), "Name") && !strcmp(val(&rows[1]), "Video"), "each says what it is on");
+}
+
+/* All Games' menu (DESIGN.md 11.88): Games, Search Games, Random Game,
+ * Sort By (Name as it ships), Favorites First, View (List as it ships) */
+static void all_menu(void)
+{
+	sys_ui u;
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	int n;
+
+	printf("All Games' menu:\n");
+	memset(&u, 0, sizeof u);
+	u.games = true;
+	u.all = true;
+	u.sys_name = "All Games";
+	u.game_count = 10312;
+	u.listed = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(n == SM_ALL_ROWS && n == 6 && !strcmp(heading, "All Games"), "six rows under its name");
+	ck(!strcmp(rows[SMA_GAMES].label, "Games") && !strcmp(val(&rows[SMA_GAMES]), "10312") &&
+	   !rows[SMA_GAMES].live, "Games, its count, a row to read");
+	ck(!strcmp(rows[SMA_SEARCH].label, "Search Games") && rows[SMA_SEARCH].live, "Search Games under it");
+	ck(!strcmp(rows[SMA_RANDOM].label, "Random Game") && rows[SMA_RANDOM].live, "Random Game");
+	ck(!strcmp(rows[SMA_SORT].label, "Sort By") && !strcmp(val(&rows[SMA_SORT]), "Name"), "Sort By, Name as it ships");
+	ck(!strcmp(rows[SMA_FAVFIRST].label, "Favorites First") && !strcmp(val(&rows[SMA_FAVFIRST]), "Off"),
+	   "Favorites First, Off");
+	ck(!strcmp(rows[SMA_VIEW].label, "View") && !strcmp(val(&rows[SMA_VIEW]), "List"), "View, the List");
+	u.game_count = 0;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!rows[SMA_SEARCH].live && !rows[SMA_RANDOM].live, "with no game, nothing to search or pick");
 }
 
 static void lights_row(void)
@@ -4218,7 +4502,8 @@ static void lights_row(void)
 	{
 		const side_lights one = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER);
 		const side_one rg = { 7, 2, 0 }, rb = { 7, 4, 0 }, either = { 7, 2, 4 };   /* DS_ACCENT: red 7th, green 2nd, blue 4th */
-		const side_lights red = side_one_put(LIGHTS_DEFAULT, true);
+		const side_lights red = side_one_put(LIGHTS_DEFAULT, SL_ONE_HIGH), off = side_one_put(LIGHTS_DEFAULT, SL_ONE_DARK);
+		const side_one ultra = { 7, 4, 0, true }, clone = { 7, 0, 0, true };
 		menu_row rest[LIGHTS_REST_ROWS];
 		int rids[LIGHTS_REST_ROWS];
 
@@ -4239,6 +4524,13 @@ static void lights_row(void)
 		   "a card that does not say the board's colour: Green or Blue, never Green alone");
 		n = sys_menu_lights_one_rows(red, either, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "and Red there too");
+		sys_menu_lights_one_rows(off, ultra, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Off") && !strcmp(side_lights_value(off, one, buf, sizeof buf), "All on"),
+		   "a light that can go dark: Off, and the parts still count as on");
+		sys_menu_lights_one_rows(off, rg, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Green"), "that card in an R36S, whose light has no dark: Green, never Off");
+		sys_menu_lights_one_rows(LIGHTS_DEFAULT, clone, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Off"), "one red LED: Off on a new card, as the light always was");
 	}
 
 	/* RGB lights (DESIGN.md 11.27): under the parts, a rule and the look at
@@ -4476,11 +4768,13 @@ int main(void)
 	off_state();
 	scanning_state();
 	scanned_state();
+	scan_under_the_cursor();
 	wifi_footer_is_a_legend();
 	strength_words();
 	respects_max();
 	zyperos_menu_offline();
 	sync_row();
+	mesh_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();
@@ -4494,6 +4788,7 @@ int main(void)
 	slots();
 	save_slot();
 	step_terminates();
+	cursor_keeps_its_row();
 	step_does_not_wrap();
 	step_goes_round();
 	menu_tabs();
@@ -4525,7 +4820,9 @@ int main(void)
 	lstick_not_in_menu();
 	homesys_rows();
 	shots_menu();
+	all_menu();
 	lights_row();
+	throttle_row();
 	row_sounds();
 	if (fails) { printf("\n%d menu check(s) failed\n", fails); return 1; }
 	printf("\nok: menus contain what they should\n");

@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <time.h>
 
+#include "bootfiles.h"   /* plat_boot_read_open and _close: a file of the boot partition, with no SDL */
 #include "sidelights.h"
 #include "startfail.h"   /* plat_start_error: why a game never started, with no SDL */
 #include "device/profile.h"   /* what the handheld is, and the answers it gives */
@@ -183,6 +184,11 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
  * plastron's splash --still to hold while a port loads (launch_port). False
  * where there is nothing to hold it with. */
 bool plat_save_screen(const char *path);   /* optional: false */
+/* The size of that picture as it is seen: the panel's pixels, landscape
+ * whichever way the panel is mounted, the canvas on them where
+ * canvasfit_place puts it (src/canvasfit.h). For what goes over the picture
+ * later (src/portload.c's port_out_write). False where nothing is saved. */
+bool plat_still_size(SDL_Point *size);   /* optional: false */
 /* The texture the frame on the panel now was drawn in, which keeps it until
  * the next frame is drawn: the Pixel 2's screen texture, the host's desk
  * screen, a panel of another size's (the Smart Pro's); NULL where ZyperOS
@@ -212,6 +218,9 @@ void plat_menu_again(void);   /* shared: platform.c */
  * the handheld's own key alone, IN_R3 or IN_L3, or IN_SELECT for SELECT
  * held. Kept across a profile change on the host (--device) */
 void plat_menu_as(in_button as);   /* shared: platform.c */
+/* Told each time the handheld's own MENU key goes down, from inside
+ * plat_input_poll: never for its stand-in. NULL for nobody */
+void plat_in_own_menu(void (*fn)(void));   /* shared: platform.c */
 /* The next frame presented, as it was drawn and before the volume bar over
  * it, given to `done` as an ARGB8888 surface at the drawing's size (the
  * caller's to free), on this thread; NULL to forget one asked for. A video
@@ -270,6 +279,16 @@ bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */
+/* A let-go of `b` that a flush threw away, told by each device's flush: POWER
+ * is up then in the state every loop shares (g_power, platform.c), or its
+ * next press would be nothing and a hold under way would go on to the
+ * turn-off with no finger on the key. */
+void plat_flushed_up(in_button b);   /* shared: platform.c */
+/* POWER's hold on a clock that desk mode can stop and start again (tools/desk
+ * power-clock 0|1), so that a check lets POWER go before its second however
+ * long a busy computer takes over what comes between. Nothing else calls it:
+ * the clock always runs on a handheld. */
+void plat_power_clock(bool runs);   /* shared: platform.c */
 /* The shelf's rest when it has nothing to draw: until a button goes down or
  * up, or `ms` have passed, whichever is first. It slept a fixed 16 ms, so a
  * press waited up to that long to be seen, and on the Pixel 2 every press on
@@ -323,11 +342,6 @@ void plat_terminate(void);   /* shared: platform.c */
  * process's own environment, or NULL for that environment alone. */
 int  plat_run(char *const argv[], const char *const envkv[], const char *workdir);   /* shared: platform.c */
 bool plat_run_power_pressed(void);   /* shared: platform.c */
-/* While plat_run waits for its child: `fn` every 100 ms (NULL none), the
- * launcher's slice of a game run the slow way; and plat_run_stop ends the
- * child as a power press would, TERM then KILL, without counting as one */
-void plat_run_on_tick(void (*fn)(void));   /* shared: platform.c */
-void plat_run_stop(void);   /* shared: platform.c */
 /* Say that something equivalent to a power press has happened, for the paths
  * the evdev watchdog cannot see: a screen the launcher is drawing over a
  * paused game, where plat_resident_wait is not running and so nothing is
@@ -372,8 +386,12 @@ bool plat_resident_ready(void);   /* shared: resident.c */
  * the shelf; not while a game is in plat_resident_wait. */
 void plat_resident_restart(void);   /* shared: resident.c */
 /* plat_resident_ready, waiting up to max_ms for a Diatom that is running but
- * not answering yet (still starting); false at once when none is running. */
+ * not answering yet, and for one this process started as long as its start
+ * may take; false at once when none is running. */
 bool plat_resident_await(unsigned max_ms, unsigned *waited_ms);   /* shared: resident.c */
+/* plat_resident_restart, and the new one waited for: true when a game can be
+ * sent to it; false at once when it did not stay up. */
+bool plat_resident_start(void);   /* shared: resident.c */
 /* What one game is run with (plat_resident_send). Paths "" or NULL for none.
  * `console` is a RetroAchievements console id and `cheevos` a set file for
  * Diatom to watch; 0 and NULL mean the game has no achievements, which is the
@@ -398,6 +416,11 @@ bool plat_resident_started(void);   /* shared: resident.c */
  * Taken once: false when the last start gave no such error, or when it was
  * taken already. */
 bool plat_resident_start_error(plat_start_error *out);   /* shared: resident.c */
+/* The code of the ERROR before RUNNING that refused the game last sent
+ * ("crash" for a core that died as it loaded, "rom_unreadable",
+ * "bios_missing"...), "" when it said RUNNING or no such ERROR came. Read as
+ * often as asked, until the next game is sent. */
+const char *plat_resident_error(void);   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when Diatom reports an achievement
  * unlocked. A callback rather than a queue because the wait blocks: anything
@@ -561,6 +584,9 @@ bool plat_resident_source_surface(int *w, int *h);   /* shared: resident.c */
 /* Whether the game that just ended took the resident emulator with it (its
  * EXIT said reason=crash): then there is no resident until one is started */
 bool plat_resident_crashed(void);   /* shared: resident.c */
+/* Whether the launcher asked the last game to stop (Quit, POWER, px2-open...):
+ * one that then died on its way out did not stop by itself */
+bool plat_resident_stop_asked(void);   /* shared: resident.c */
 /* Waits up to `max_ms` for no Diatom to be running (a crashed one still on
  * its way out); false when one still is */
 bool plat_resident_wait_gone(unsigned max_ms);   /* shared: resident.c */
@@ -582,6 +608,9 @@ void plat_resident_map(const char *map);   /* shared: resident.c */
  * so over them): a choice the player made for one game, as the N64's Pak
  * (src/main.c, pak_*). Like the map, for the next plat_resident_send only. */
 void plat_resident_opt(const char *key, const char *value);   /* shared: resident.c */
+/* The state the running game was to go on from, which its core refused
+ * (Diatom's REFUSED): its path once, then false until the next */
+bool plat_resident_refused(char *out, size_t n);              /* shared: resident.c */
 /* The stylus of a game with two screens, as Diatom last said (STYLUS on=):
  * R2 turns it in the game, where this process cannot see. Off at every RUN.
  * _note records what the menu just asked for, so the row says it at once. */
@@ -857,6 +886,17 @@ bool plat_power_by_music(void);   /* shared: platform.c */
 /* Whether music plays now, as the hook says: false with none set */
 bool plat_music_plays(void);   /* shared: platform.c */
 int  plat_power_hold(void);   /* shared: platform.c */
+/* POWER held to turn the handheld on: the times its power chip has, the
+ * shortest first, in ms (src/pwron.h; the profile's pwron). plat_pwron_count
+ * is 0 where there is no chip to set (a computer, a kernel without the bus's
+ * file): no Turn On row then. plat_pwron_at: which of them the chip has now,
+ * -1 when it cannot be read. plat_pwron_set: the one `ms` asks for, in the
+ * chip, which keeps it for the next start. ZYPEROS_PWRON_REG, a register's
+ * value in hex, stands for the chip in the checks and the shots. */
+int      plat_pwron_count(void);        /* shared: platform.c */
+unsigned plat_pwron_ms(int i);          /* shared: platform.c */
+int      plat_pwron_at(void);           /* shared: platform.c */
+bool     plat_pwron_set(unsigned ms);   /* shared: platform.c */
 void plat_power_consume(void);   /* shared: platform.c */
 void plat_power_poll(in_state *st);   /* shared: platform.c */
 unsigned plat_power_wait(unsigned ms);   /* shared: platform.c */
@@ -878,6 +918,14 @@ const char *plat_battery_info_path(void);   /* optional: NULL */
  * seconds. */
 bool plat_chip_temp(int *mc);   /* optional: false, no reading */
 
+/* MENU > System > Slow Down At (src/throttle.h): the kernel's slow-down trip,
+ * the profile's throttle.trip of each of its thermal_zones, set to `c`
+ * degrees C, written only where it holds another (so the tree's own, at a
+ * start, is left as the boot left it), and a line in the log for each write.
+ * True when every one of those zones holds it after; false where there are
+ * none or one refused. Never the critical trip. */
+bool plat_throttle_set(int c);   /* optional: false, nothing written */
+
 /* What the charging screen shows (src/charging.h): the charge, the current and
  * voltage, the charge in mAh, the cable and what it is plugged into, and
  * whether the charge limit holds it. False with no battery to read. A line
@@ -886,6 +934,12 @@ bool plat_chip_temp(int *mc);   /* optional: false, no reading */
  * screen from a shell. */
 struct ch_reading;
 bool plat_charge_read(struct ch_reading *r);   /* optional: false */
+
+/* Whether `r`'s charge is over on a charger that cannot end one while the
+ * handheld is on, so that the dark charging screen (CS_OVER, src/charging.h)
+ * and the home dark on the cable (charge_dark_over) turn it off. False, the default, where the charger ends its charge by
+ * itself with the handheld on. */
+bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
 
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and

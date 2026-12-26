@@ -29,19 +29,6 @@ it = Solo\nricarica
 vi = Chỉ\nsạc
 ko = 충전만
 
-[xfer.tile_file_transfer]
-note = A tile, two lines: USB File Transfer, files to and from the computer. tight.
-en = File\nTransfer
-zh-Hans = 文件\n传输
-es = Transferir\narchivos
-pt-BR = Transferir\narquivos
-fr = Transfert de\nfichiers
-de = Datei-\nübertragung
-ja = ファイル\n転送
-it = Trasferisci\nfile
-vi = Truyền\ntệp
-ko = 파일\n전송
-
 [xfer.tile_developer]
 note = A tile, two lines, on a development image or with Developer Mode unlocked (src/devmode.h): a developer's SSH link over the cable. tight. review: pt-BR "Desenvolvedor" is 265 units at meta size, inside the 272 tile but past its margin.
 en = Developer\n(SSH)
@@ -314,6 +301,19 @@ ja = USB-C - USB-C ケーブルでは、iPhone から本体のファイルを開
 it = Un iPhone non può aprire i file della console con un cavo da USB-C a USB-C. Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone e un cavo da USB-A a USB-C.
 vi = iPhone không mở được tệp của máy qua cáp USB-C sang USB-C. Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone và cáp USB-A sang USB-C.
 ko = iPhone은 USB-C–USB-C 케이블로 기기 파일을 열 수 없습니다. Wi-Fi 파일 전송이나 USB-C–USB-A 어댑터와 USB-A–USB-C 케이블을 사용하세요.
+
+[xfer.away]
+note = Wi-Fi File Transfer while Private Network is up: under the address for this Wi-Fi, the one that works from any other network. Private Network as the menu row says it (mesh.row). %s is an address like 100.64.0.7, up to 100.127.255.255. One line in the panel's inner width (784 units): at the menu's size, or a step down where it needs more.
+en = With Private Network: %s
+zh-Hans = 使用专用网络访问：%s
+es = Con la Red privada: %s
+pt-BR = Com a Rede privada: %s
+fr = Avec le Réseau privé : %s
+de = Mit dem Privaten Netz: %s
+ja = 専用ネットワーク経由：%s
+it = Con la Rete privata: %s
+vi = Qua Mạng riêng: %s
+ko = 사설 네트워크로 접속: %s
 
 [xfer.phone_where]
 note = USB File Transfer on a phone's USB tethering: under the address the phone gave the handheld (shown large, where the cable shows http://zyperos.local), where to type it. Lower case, no full stop: it reads on from the address. One line at the menu's size in the panel's inner width (784 units).
@@ -765,7 +765,7 @@ ko = 파일 보내는 중
 
 [xfer.tile_keep_going]
 note = The question on B, a tile, two lines: hide the screen and let the files keep moving behind the shelf. tight: 248 units.
-en = Keep\ngoing
+en = Keep\nGoing
 zh-Hans = 继续\n传输
 es = Seguir\ntransfiriendo
 pt-BR = Continuar\ntransferindo
@@ -777,7 +777,7 @@ vi = Tiếp\ntục
 ko = 계속
 
 [xfer.keep_going_says]
-note = Under the tiles while Keep going is focused.
+note = Under the tiles while Keep Going is focused.
 en = Files keep moving behind the shelf.
 zh-Hans = 文件在后台继续传输。
 es = Los archivos siguen en segundo plano.
@@ -791,7 +791,7 @@ ko = 게임 목록으로 돌아가도 전송합니다.
 
 [xfer.tile_stop_after]
 note = A tile, two lines: stop File Transfer once the file on its way is in. tight.
-en = Stop after\nthis file
+en = Stop After\nThis File
 zh-Hans = 传完此文件\n后停止
 es = Parar tras\neste archivo
 pt-BR = Parar após\neste arquivo
@@ -803,7 +803,7 @@ vi = Dừng sau\ntệp này
 ko = 이 파일 후\n중단
 
 [xfer.stop_after_says]
-note = Under the tiles while Stop after this file is focused: then File Transfer closes.
+note = Under the tiles while Stop After This File is focused: then File Transfer closes.
 en = This file finishes, then it closes.
 zh-Hans = 传完此文件后关闭。
 es = Termina este archivo y luego se cierra.
@@ -817,7 +817,7 @@ ko = 이 파일 전송이 끝나면 닫습니다.
 
 [xfer.tile_cancel_now]
 note = A tile, two lines: stop at once. tight.
-en = Cancel\nnow
+en = Cancel\nNow
 zh-Hans = 立即\n取消
 es = Cancelar\nahora
 pt-BR = Cancelar\nagora
@@ -856,7 +856,7 @@ ko = 파일
 
 [xfer.tile_not_now]
 note = The question when a game is started while files move, a tile, two lines: no game now, back to the shelf. tight.
-en = Not\nnow
+en = Not\nNow
 zh-Hans = 暂不\n开始
 es = Ahora\nno
 pt-BR = Agora\nnão
@@ -868,7 +868,7 @@ vi = Để\nsau
 ko = 나중에
 
 [xfer.not_now_says]
-note = Under the tiles while Not now is focused.
+note = Under the tiles while Not Now is focused.
 en = Back to the shelf. The files keep moving.
 zh-Hans = 回到游戏列表，文件继续传输。
 es = Vuelves a la lista. Los archivos siguen.
@@ -882,7 +882,7 @@ ko = 게임 목록으로 돌아가며 전송은 계속됩니다.
 
 [xfer.tile_play_after]
 note = A tile, two lines: start the game once the file on its way is in. tight.
-en = Play after\nthis file
+en = Play After\nThis File
 zh-Hans = 传完此文件\n后开始
 es = Jugar tras\neste archivo
 pt-BR = Jogar após\neste arquivo
@@ -894,7 +894,7 @@ vi = Chơi sau\ntệp này
 ko = 이 파일 후\n게임 실행
 
 [xfer.play_after_says]
-note = Under the tiles while Play after this file is focused.
+note = Under the tiles while Play After This File is focused.
 en = This file finishes, then the game starts.
 zh-Hans = 传完此文件后开始游戏。
 es = Termina este archivo y luego empieza el juego.
@@ -908,7 +908,7 @@ ko = 이 파일 전송이 끝나면 게임을 시작합니다.
 
 [xfer.tile_cancel_play]
 note = A tile, two lines: stop at once and start the game. tight.
-en = Cancel\nand play
+en = Cancel\nand Play
 zh-Hans = 取消\n并开始
 es = Cancelar\ny jugar
 pt-BR = Cancelar\ne jogar
@@ -1035,6 +1035,19 @@ ja = USBメモリ
 it = Chiavetta USB
 vi = Ổ USB
 ko = USB 저장 장치
+
+[xfer.ssh_on]
+note = A line under the tiles of Computer Connected while Developer Mode's SSH runs on the cable: what to type on the computer. %s is the handheld's address on the cable, as 10.42.77.229
+en = SSH on: ssh root@%s
+zh-Hans = SSH 已开启：ssh root@%s
+es = SSH activado: ssh root@%s
+pt-BR = SSH ligado: ssh root@%s
+fr = SSH activé : ssh root@%s
+de = SSH an: ssh root@%s
+ja = SSH オン：ssh root@%s
+it = SSH attivo: ssh root@%s
+vi = SSH bật: ssh root@%s
+ko = SSH 켜짐: ssh root@%s
 
 [xfer.mode_portal]
 note = MENU > USB File Transfer's question with a computer on the cable (DESIGN.md 11.18), a list as What did you plug in? is: the first row's name, the File Transfer page in the computer's browser, which the row opened before the question. Its mark is a globe. The other row's name is xfer.tile_usb_drive's (Flash Drive). Title Case in English, as the tiles' names.

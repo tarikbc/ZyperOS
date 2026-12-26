@@ -1,9 +1,9 @@
 title: G80CA-MB and G80C-MB Custom Firmware: ZyperOS, R36S Clone
 description: ZyperOS 1.1.2 runs on R36S clones with a G80C-MB or G80CA-MB board, Panel 8 or 9: how to tell yours, install it, and what works.
 summary: The R36S clones with a G80C-MB or G80CA-MB board: Panel 8 or 9, and what works.
-card: The G80C-MB and G80CA-MB boards, Panel 8 and Panel 9.
 name: G80C-MB and G80CA-MB R36S clone
 short: G80CA-MB
+case: r36s
 crumb: G80C-MB and G80CA-MB
 weight: 22
 family: R36S
@@ -36,13 +36,13 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 <table>
   <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.2</th></tr></thead>
   <tbody>
-    <tr><th scope="row">Screen</th><td>[yes] Panel 8, on a tester's G80CA-MB</td></tr>
-    <tr><th scope="row">Keys and sticks</th><td>[yes] Every key and both sticks, with the stick measuring in <strong>MENU &gt; System &gt; Sticks</strong></td></tr>
-    <tr><th scope="row">Wi-Fi</th><td>[yes: With a USB Wi-Fi adapter] An RTL8188 adapter in the OTG port: Wi-Fi, File Transfer</td></tr>
-    <tr><th scope="row">USB cable</th><td>[yes] File Transfer's page and Flash Drive on a computer</td></tr>
-    <tr><th scope="row">Games</th><td>[yes] NES, Game Boy Color and PICO-8 played, with their box art from gamelist.xml</td></tr>
-    <tr><th scope="row">Speaker</th><td>[yes] The speaker is on the power chip's own output on these boards, and ZyperOS plays it there with nothing in the jack, headphones when they are in</td></tr>
-    <tr><th scope="row">Panel 9</th><td>[yes] From the boards' stock trees, for the boards with the other panel</td></tr>
+    <tr data-feature="-"><th scope="row">Screen</th><td>[yes] Panel 8, on a tester's G80CA-MB</td></tr>
+    <tr data-feature="-"><th scope="row">Keys and sticks</th><td>[yes] Every key and both sticks, with the stick measuring in <strong>MENU &gt; System &gt; Sticks</strong></td></tr>
+    <tr data-feature="wi-fi"><th scope="row">Wi-Fi</th><td>[yes: With a USB Wi-Fi adapter] An RTL8188 adapter in the OTG port: Wi-Fi, File Transfer</td></tr>
+    <tr data-feature="file-transfer-over-the-cable flash-drive"><th scope="row">USB cable</th><td>[yes] File Transfer's page and Flash Drive on a computer</td></tr>
+    <tr data-feature="-"><th scope="row">Games</th><td>[yes] NES, Game Boy Color and PICO-8 played, with their box art from gamelist.xml</td></tr>
+    <tr data-feature="speakers"><th scope="row">Speaker</th><td>[yes] The speaker is on the power chip's own output on these boards, and ZyperOS plays it there with nothing in the jack, headphones when they are in</td></tr>
+    <tr data-feature="-"><th scope="row">Panel 9</th><td>[yes] From the boards' stock trees, for the boards with the other panel</td></tr>
   </tbody>
 </table>
 </div>

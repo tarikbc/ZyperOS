@@ -1,0 +1,119 @@
+# The developer docs, zyperos.com/docs/: every page, in its book and its
+# order. mk/docs.py reads this file; `make check-docs` holds it.
+#
+#   home FILE                 the docs' first page
+#   book ID "TAB" "TITLE"     a book: its id is in its pages' addresses. A fourth
+#                             word, unannounced, keeps its pages out of the
+#                             sitemap and asks search engines not to list them
+#   group "NAME"              a heading in the book's list of pages
+#   page SLUG KIND FILE       a page: /docs/<book>/<slug>/, made from FILE
+#   fact NAME = TEXT          a row of small facts under the page's title
+#   lead "TEXT"               the line under the title, where the file's first
+#                             paragraph is not one; that paragraph then stays
+#                             in the page
+#   from "HEADING"            a file named by more than one page: the ##
+#                             heading a page begins at, once or more. The first
+#                             page has the file's start, and a heading that no
+#                             page names stays on the page of the one before it
+#   title "TEXT"              such a page's title
+#   outside PATH ...          files of another repository that a page names
+#
+# KIND is tutorial, guide, reference or system. A page's title is its
+# file's first heading, and its lead the paragraph under it, so the file
+# reads the same on GitHub. A page that begins at one heading is that part:
+# its lead is the paragraph under that heading.
+
+home docs/index.md
+
+book system "The system" "How ZyperOS works"
+group "The whole"
+page parts system docs/system/parts.md
+fact Languages = C and shell, with Python for the build
+fact On a handheld = a read-only system image and one folder on the card
+page start system docs/system/start.md
+fact Handheld = GKD Pixel 2, with the others at the end
+fact Kernel = Linux 7.1
+fact Loader = U-Boot 2025.10
+page words reference docs/system/words.md
+
+group "The pieces"
+page card system docs/system/card.md
+page running system docs/system/running.md
+page game-start system docs/system/game-start.md
+page saves system docs/system/saves.md
+page ports system docs/system/ports.md
+page design system docs/system/design.md
+page translations system docs/system/translations.md
+
+book porting "Porting" "Port to a handheld"
+group "The path"
+page before-you-start guide docs/porting/before-you-start.md
+page the-order guide docs/porting/the-order.md
+group "Each step in detail"
+page adding-a-handheld guide docs/porting.md
+lead "The long guide to a port: where each piece lives, the rule for device code, which handheld to copy, what is still missing, and what makes a port mergeable. The pages after this one are its steps."
+from "Known gaps"
+from "What makes a port mergeable"
+page boot-display-input guide docs/porting.md
+title "Boot, display and input"
+from "1. Boot, display, input"
+fact Step = 1 of 11
+page device-profile guide docs/porting.md
+title "The device profile"
+lead "The one file that tells the launcher what a handheld is: its screen, its buttons, its chips and its limits."
+from "2. The device profile"
+fact Step = 2 of 11
+page games-sound-power guide docs/porting.md
+title "Games, sound and power"
+lead "Diatom over a game, and what the launcher asks of the hardware: the volume, the brightness, the battery, charging, the watchdog and the clocks."
+from "3. Diatom"
+from "4. Audio, power, battery, charging"
+fact Steps = 3 and 4 of 11
+page drawing-controls-words guide docs/porting.md
+title "The drawing, the controls and the words"
+lead "The handheld as people see it: its drawing and its 3D model, the buttons in its own marks, and every text on its screen."
+from "5. The 3D model and the drawing"
+from "6. Controls, tutorial chords, glyphs"
+from "7. Strings and shots"
+fact Steps = 5 to 7 of 11
+page installer-site guide docs/porting.md
+title "The installer and the site"
+lead "Where a person first meets the handheld: its row in ZyperOS Installer, its place on zyperos.com and its line in the README."
+from "8. The installer"
+from "9. The site and the README"
+fact Steps = 8 and 9 of 11
+page release-checks guide docs/porting.md
+title "Release and checks"
+lead "How a port gets to testers and into a release, and the checks to run for a new handheld."
+from "10. Release and test cards"
+from "11. The checks"
+fact Steps = 10 and 11 of 11
+group "A finished port"
+page one-handheld reference docs/porting/one-handheld.md
+page whole guide docs/porting/whole.md
+
+book contributing "Contributing" "Contribute"
+group "Your first hour"
+page start-here tutorial docs/contributing/start-here.md
+fact The download = About 1 GB
+fact The first build = About a minute on a recent Mac
+fact You need = A Mac or a Linux computer
+fact A handheld = Not needed
+group "With no handheld"
+page simulator guide docs/simulator.md
+lead "A GKD Pixel 2 in a window on your Mac: the whole of ZyperOS, from the boot to the side lights, with the mouse or the keyboard as its buttons."
+page qemu guide docs/qemu.md
+lead "ZyperOS in a virtual machine on your Mac, driven from a shell: start one, press its buttons, take a picture, and put your own change on it."
+group "A change"
+page find-work guide docs/contributing/find-work.md
+page pull-requests guide CONTRIBUTING.md
+page merge-to-release guide docs/contributing/merge-to-release.md
+group "Other ways to help"
+page translate guide docs/contributing/translate.md
+page test-a-build guide docs/contributing/test-a-build.md
+group "Help"
+page ask guide docs/contributing/ask.md
+
+book reference "Reference" "Reference"
+group "The system"
+page checks reference docs/reference/checks.md

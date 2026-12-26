@@ -146,6 +146,7 @@ struct dma_buf_sync { __u64 flags; };
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <sys/stat.h>
@@ -153,7 +154,9 @@ struct dma_buf_sync { __u64 flags; };
 #include <unistd.h>
 
 #include "battempty.h"
+#include "btvol.h"
 #include "heat.h"
+#include "throttle.h"
 #include "hud.h"
 #include "hudmenu.h"
 #include "idle.h"
@@ -317,10 +320,23 @@ static int jack_in(void)
 	return HAS(sw, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
 
+/* The Bluetooth headset the port plays on, by its PCM's name (launch.sh's
+ * ZYPEROS_PORT_HEADSET), NULL for the codec. Its volume is its own, over
+ * AVRCP, as the launcher keeps it (src/aout_route.c's bt_volume_follow): the
+ * codec's controls are not in its way, so the level and the mute go to both. */
+static const char *headset;
+
+static void headset_volume(void)
+{
+	if (!headset || L.vol < 0) return;
+	btvol_set(headset, pkdev_muted() ? 0 : (L.vol * 127 + PK_VOL_MAX / 2) / PK_VOL_MAX);
+}
+
 static void apply_volume(void)
 {
 	if (L.vol < 0) return;
 	pkdev_volume(mixer, L.vol, jack_in() != 0);
+	headset_volume();
 }
 
 /* A plug in or out, or a resync that read the jack's switch again: the other
@@ -560,6 +576,10 @@ static bool find_crtc(int fd)
 			G.crtc_index = (int)i;
 			G.pw = c.mode.hdisplay;
 			G.ph = c.mode.vdisplay;
+			/* The board's screen this panel is, as the launcher wears it
+			 * (its profile's panel_twin: an R36 Ultra's 720x720 on the
+			 * R36S's card), for its glass */
+			if (plat_profile_panel(G.pw, G.ph)) pk_lit_h_mm = plat_profile()->screen.active_h_mm;
 			/* Turned where it is portrait, as the bar always was */
 			panel_fit(G.ph > G.pw ? G.ph : G.pw, G.ph > G.pw ? G.pw : G.ph);
 			return true;
@@ -1024,6 +1044,27 @@ static bool chip_temp(int *mc)
 	if ((v = thermal_max_c(DEV.thermal_zones, NULL)) < 0) return false;
 	*mc = v * 1000;
 	return true;
+}
+
+/* The degrees "Getting hot" is said at: the profile's own where they do not
+ * follow the trip (warn_c, the TrimUI handhelds' 85 C), as the launcher's
+ * throttle_apply; else the trip the kernel has now, which the
+ * launcher gave it at its start (MENU > System > Slow Down At). Not worked out
+ * again here: the default is the panel_twin's own on an R36 Ultra, and its
+ * panel is not known yet as portkeys starts (find_crtc). Where no trip can be
+ * read, or it is none of the row's choices, the `saved` degrees or the
+ * profile's default; 0 on a handheld without the row. `sysroot` as
+ * thermal_max_c's (src/thermal.h) */
+static int heat_trip_c(int saved, const char *sysroot)
+{
+	const device_profile *p = plat_profile();
+	int c;
+
+	if (p->throttle.tree_c <= 0) return 0;
+	if (p->throttle.warn_c > 0) return p->throttle.warn_c;
+	c = thermal_trip_c(dev_throttle_zones(p), p->throttle.trip, sysroot);
+	if (throttle_index(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, c) >= 0) return c;
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
 /* A notice from the launcher's file, in its units, premultiplied; malloc'd,
@@ -2526,14 +2567,25 @@ static pid_t port_group(void)
 
 /* The launcher started for the menu, `arg` after the tag and the game
  * (NULL for none: the menu), as the first thing the kernel would kill if
- * memory runs out (PORT_MENU_OOM): its pid, or -1 */
+ * memory runs out (PORT_MENU_OOM): its pid, or -1.
+ *
+ * It ends with this process. Each caller waits for it to its end, TERM or
+ * not, so launch.sh, which waits for portkeys, finds no menu left up; a
+ * portkeys that went first (killed) would leave it holding the display the
+ * launcher takes next, so the kernel TERMs it then, as the launcher's own
+ * children are (src/spawn.c). launch.sh ended it by the name zyperos.elf
+ * before, which the kernel's follower has too. */
 static pid_t menu_spawn(const char *arg)
 {
-	pid_t child = fork();
+	pid_t parent = getpid(), child = fork();
 
 	if (child == 0) {
-		int o = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
+		int o;
 
+		prctl(PR_SET_PDEATHSIG, SIGTERM);
+		/* Gone already, between the fork and that: no TERM will come */
+		if (getppid() != parent) _exit(127);
+		o = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
 		if (o >= 0) {
 			if (write(o, PORT_MENU_OOM, strlen(PORT_MENU_OOM)) < 0) {}
 			close(o);
@@ -2629,6 +2681,7 @@ static int menu_waiting(bool lock)
 		kill(-pg, SIGCONT);
 	}
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	headset_volume();
 	pk_boost_load(db, &L, &BO);
 	fprintf(stderr, "portkeys: %s %ld ms while the port started: %s\n",
 	        lock ? "locked" : "the menu was up", now_ms() - t0,
@@ -2814,6 +2867,7 @@ static int menu_show_fb(const char *extra)
 	port_input_flush(pg);
 	kill(-pg, SIGCONT);
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	headset_volume();
 	pk_boost_load(db, &L, &BO);
 	over_load();
 	keys_load();
@@ -2937,6 +2991,7 @@ static int menu_show_as(const char *extra)
 	 * the boosts it kept beside them, its gain written again (pkkeys.h);
 	 * and On-Screen Stats, as the menu left it */
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	headset_volume();
 	pk_boost_load(db, &L, &BO);
 	over_load();
 	/* And the hotkeys, which the menu's Controls may have changed, with
@@ -4278,6 +4333,11 @@ int main(int argc, char **argv)
 		pkset_text(db, FNS_KEY, job, sizeof job);
 		pkdev_switch_mutes = fns_job_parse(job, (fns_job)ZYPEROS_PROFILE.fn_switch_job) == FNS_MUTE;
 	}
+	/* And the headset at the level saved, or silent under the switch, before
+	 * the port's first sound */
+	headset = getenv("ZYPEROS_PORT_HEADSET");
+	if (headset && !headset[0]) headset = NULL;
+	headset_volume();
 	pkset_zone_load(argc > 2 ? argv[2] : NULL);
 	/* Night Mode: the launcher left the table right as the port started */
 	{
@@ -4288,8 +4348,17 @@ int main(int argc, char **argv)
 		night_looked = time(NULL);
 	}
 	lift_start();
-	/* The heat notice the launcher left, in both themes (heat_check) */
+	/* The heat notice the launcher left, in both themes (heat_check), said at
+	 * the degrees MENU > System > Slow Down At gave the kernel, as the
+	 * launcher says it (heat_trip_c) */
 	heat_init(&H);
+	{
+		char tc[8] = "";
+		int c;
+
+		pkset_text(db, THROTTLE_KEY, tc, sizeof tc);
+		if ((c = heat_trip_c(atoi(tc), NULL)) > 0) heat_set_trip(&H, (unsigned)c * 1000u);
+	}
 	notice_load(DS_LIGHT, PORT_HEAT_LIGHT);
 	notice_load(DS_DARK, PORT_HEAT_DARK);
 	/* ...and the battery's, the same way (batt_save_up) */

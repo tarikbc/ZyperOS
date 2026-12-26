@@ -264,9 +264,8 @@ few minutes.
   stops shows where with a serial adapter attached.
 - `rg35xxsp-boot.txt` on the boot partition changes the start without building
   anything. Each line in it says what it does; a line starting with `#` is off.
-- Its log does not yet name the device tree that booted or the panel the
-  kernel found; a report needs those taken from `dmesg` and
-  `/proc/device-tree` by hand.
+- Its log names the device tree that booted (`rg35xxsp: model`), the kernel's
+  line, and the kernel's own lines on the panel, the power chip and the card.
 - Its version is a test one, so System Update offers it nothing, and the
   second card slot is not wired into the launcher yet.
 
@@ -363,6 +362,7 @@ what the kernel sends for it.
   (each start's `zyperos.log`).
 - With File Transfer, once the screen and the keys work: **Download logs** on
   its page. Wi-Fi is on the board (RTL8821CS), so no adapter is needed.
+  Both are in it.
 
 ### 5. Power behaviour
 

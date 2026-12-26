@@ -3,6 +3,7 @@
  * 3.2 in at 1024x768, 65.0 x 48.8 mm. Its own handheld beside the
  * tutorial's lessons and on the Controls tab (src/device/brick_model.c). */
 #include "profile.h"
+#include "pwron_chips.h"
 #include "brick_input.h"
 #include "brick_gpio.h"
 #include "brick_buttons.h"
@@ -18,6 +19,8 @@ extern const dev_default dev_coreopts_brick[];
  * 90 C, and the GPU's. Its third, the DDR's, is the memory's, not the chip's
  * to warn of. */
 static const char *const brick_zones[] = { "cpu_thermal_zone", "gpu_thermal_zone", NULL };
+/* The zone with the slow-down trip (src/device/profile.h, DEV_THROTTLE_A133P) */
+static const char *const brick_throttle_zones[] = { "cpu_thermal_zone", NULL };
 
 const device_profile device_profile_brick = {
 	.id = "brick",
@@ -92,7 +95,9 @@ const device_profile device_profile_brick = {
 	 * which LED is where is not seen on a unit yet */
 	.rgb_lights = true,
 	.wifi = DEV_WIFI_BUILTIN,
+	.pwron = &PWRON_AXP717,
 	.thermal_zones = brick_zones,
+	.throttle = DEV_THROTTLE_A133P(63, brick_throttle_zones, 2),
 	/* 3.40 V, a careful guess, nothing measured: no cutoff is set or named
 	 * for its battery (its kernel's axp2202_charger.c sets no power-off
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers

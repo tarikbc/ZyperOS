@@ -183,7 +183,7 @@ SHOTS={
     # so Your Own is in it (the blog's Border guide)
     'border':('demo','GB',['--screen','games','--menu','Border','--press','a','--pick-en','Handheld']),
     'mp4':('media','MP4',['--screen','games']),
-    'nowplaying':('demo','MP4',['--nowplaying','0','0','83']),
+    'nowplaying':('demo','MP4',['--nowplaying','0','0','83','--np-look','cover']),
     # The same song in the Cassette look, its tape filling the screen: the
     # landing page's music section shows it on each handheld (tools/build-<id>-model.py)
     'nowplaying-cassette':('demo','MP4',['--nowplaying','0','0','83','--np-look','cassette']),
@@ -794,6 +794,9 @@ def web_dir(web):
     shutil.copytree(ROOT/'res/web',web)
     for font in ['menu.ttf','title.ttf']: shutil.copyfile(ROOT/'design/fonts'/font,web/font)
 
+class PageError(RuntimeError):
+    """What was asked of a page threw there"""
+
 class DevTools:
     """Just enough of a WebSocket client for Chrome's DevTools protocol:
     text frames, one call at a time, events read past."""
@@ -824,18 +827,84 @@ class DevTools:
             whole+=self._take(n)
             if b0&0x0f==0x8: raise EOFError('DevTools closed')
             if b0&0x80: return whole.decode()
-    def call(self,method,**params):
+    def _send(self,method,params):
         self.n+=1
         data=json.dumps({'id':self.n,'method':method,'params':params}).encode()
         mask=os.urandom(4);head=bytearray([0x81])
         if len(data)<126: head.append(0x80|len(data))
         else: head.append(0x80|126);head+=struct.pack('>H',len(data))
         self.s.sendall(bytes(head)+mask+bytes(b^mask[i%4] for i,b in enumerate(data)))
+    def call(self,method,**params):
+        self._send(method,params)
         while True:
             m=json.loads(self._message())
             if m.get('id')==self.n:
                 if 'error' in m: raise RuntimeError(f'{method}: {m["error"]}')
                 return m.get('result',{})
+    def js(self,expr):
+        """What expr is in the page, a promise's value once it has one"""
+        r=self.call('Runtime.evaluate',expression=expr,returnByValue=True,awaitPromise=True)
+        if 'exceptionDetails' in r: raise PageError(f'{expr[:80]}...: {r["exceptionDetails"]}')
+        return r.get('result',{}).get('value')
+    def until(self,expr,seconds=30,step=0.1):
+        """expr again until it holds, at most `seconds`, and once more at the
+        end: it returns as soon as it holds, so the ceiling is only how long
+        a loaded machine may take, never a guess at how long a step takes.
+        An expression that throws does not hold yet: a page on its way in has
+        no element of its own. One that still throws at the end is a fault,
+        and raises with the page's words. So a question only looks: the
+        page's own functions are called in a step before it, or what they
+        throw is lost here"""
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            try:
+                got=self.js(expr)
+                if got: return got
+            except PageError: pass
+            time.sleep(step)
+        return self.js(expr)
+    def back(self):
+        """Back, as the browser's button: asked of the browser, not of the
+        page with history.back(), whose answer is lost when the page is gone
+        before it is sent ("Inspected target navigated or closed"). Returns
+        once the page before is the tab's, so the next call is for it."""
+        self.call('Page.enable')
+        history=self.call('Page.getNavigationHistory')
+        entry=history['entries'][history['currentIndex']-1]['id']
+        self._send('Page.navigateToHistoryEntry',{'entryId':entry})
+        answered=there=False
+        while not (answered and there):
+            m=json.loads(self._message())
+            if m.get('id')==self.n:
+                if 'error' in m: raise RuntimeError(f'Page.navigateToHistoryEntry: {m["error"]}')
+                answered=True
+            elif m.get('method')=='Page.frameNavigated' and 'parentId' not in m['params']['frame']: there=True
+
+def end_chrome(browser,profile):
+    """End a Chrome started with --remote-debugging-port=0 on `profile`, and
+    return once the profile is nobody's, so its folder can be removed. The
+    browser process does not wait for its network service, which writes its
+    state into the profile's Default as it ends, after the browser has. The
+    processes to wait for are the ones Chrome lists itself: Google Chrome's
+    updater, which it starts and which stays 20 s and more, is not one."""
+    others=[];port=profile/'DevToolsActivePort'
+    try:
+        if browser.poll() is None and port.is_file() and len(port.read_text().split())==2:
+            number,path=port.read_text().split()
+            dt=DevTools(f'ws://127.0.0.1:{number}{path}')
+            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid]
+            dt.s.close()
+    finally:
+        browser.terminate()
+        try: browser.wait(timeout=30)
+        except subprocess.TimeoutExpired: browser.kill();browser.wait()
+    end=time.monotonic()+30
+    while others:
+        for pid in list(others):
+            try: os.kill(pid,0)
+            except ProcessLookupError: others.remove(pid)
+        if others and time.monotonic()>end: raise RuntimeError(f"Chrome's processes {others} still run 30 s after it ended")
+        if others: time.sleep(0.02)
 
 def page_shots(chrome,dest,only,manifest):
     with tempfile.TemporaryDirectory(prefix='zyperos-portal-') as temporary:
@@ -907,7 +976,7 @@ def page_shots(chrome,dest,only,manifest):
                     'sha256':hashlib.sha256(target.read_bytes()).hexdigest()})
                 print('light/'+name,flush=True)
         finally:
-            if browser: browser.terminate();browser.wait()
+            if browser: end_chrome(browser,profile)
             server.stdin.close();server.wait(timeout=10)
 
 # NES Player 2's play page on a phone held upright and on its side, as the
@@ -1006,7 +1075,7 @@ def play_shots(chrome,dest,only,manifest):
                 dt.s.close()
                 urllib.request.urlopen(f'http://127.0.0.1:{debug}/json/close/{tab["id"]}',timeout=30)
         finally:
-            if browser: browser.terminate();browser.wait()
+            if browser: end_chrome(browser,profile)
             for proc in (server,feed):
                 if not proc: continue
                 proc.terminate()

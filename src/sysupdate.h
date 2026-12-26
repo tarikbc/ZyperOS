@@ -62,6 +62,11 @@ typedef struct {
 	bool charging;
 	char checked[16];         /* when it last looked, "9:41"; "" for never */
 	unsigned long long card_free; /* the card's free room, read while it says space */
+	/* The system carries a newer ZyperOS than the card and its start found
+	 * no room for it (SU_ROOM_FILE), so the card's own goes on: that
+	 * version, "" for none, and the free room it needs */
+	char room_version[32];
+	unsigned long long room_need;
 	bool test;                /* MENU > Update Channel is Test (docs/updates.md, "Channels") */
 	/* Over Flash Drive (docs/updates.md): ZyperOS Installer put a release's
 	 * files in update/drive/, the source of every look and install while
@@ -115,6 +120,13 @@ typedef struct {
 
 void su_page_build(const su_view *v, su_page *p);
 
+/* What the system's start says when the image's newer ZyperOS has no room on
+ * the card (plastron's zyperos.init, no_room): "1.1.3 NEED HAS", in KB. It is
+ * the page's news while nothing newer than that is found or at work. */
+#define SU_ROOM_FILE "/tmp/zyperos-no-room"
+void su_room_parse(const char *text, su_view *v);
+bool su_no_room(const su_view *v);
+
 /* What the launcher starts by itself, from every screen's loop and a
  * game's tick (2026-11-11, my first update over slow Wi-Fi):
  * - a look at a folder ZyperOS Installer put on the card over Flash Drive,
@@ -145,6 +157,10 @@ su_auto_do su_auto_step(su_auto *a, const su_view *v, unsigned now_ms, long long
 bool su_channel_next(bool test, int answer);
 /* The value of MENU's System Update row: the installed version, or the news. */
 const char *su_menu_value(const su_view *v, char *buf, size_t n);
+/* Whether the kernel's line says that this system runs for one time only, as
+ * the card did not read the slot that starts from now on (zyperos.once=1,
+ * plastron's start-refused.cmd) */
+bool su_start_once(const char *cmdline);
 /* 0.10.0 > 0.9.2; 0.2.0-beta.1 < 0.2.0, as the update program compares */
 int su_version_cmp(const char *a, const char *b);
 /* 14 MB, 6.1 MB, 950 KB: one decimal under 10. */

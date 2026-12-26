@@ -47,6 +47,7 @@ typedef enum {
 	CQ_PORT_DELETE,          /* Delete Game on a PortMaster port */
 	CQ_ROLLBACK,             /* System Update's Roll Back */
 	CQ_COLLECT_DELETE,       /* Delete Collection */
+	CQ_PLAYLIST_DELETE,      /* MP4's Delete Playlist */
 	CQ_SHOT_DELETE,          /* X on a screenshot */
 	CQ_MEDIA_VIDEO_DELETE,   /* a game's Video page, Delete */
 	CQ_SGDB_UNLINK,          /* SteamGridDB's Unlink */
@@ -56,6 +57,7 @@ typedef enum {
 	CQ_BUTTONS_RESET_ALL,    /* ...All <System> */
 	CQ_USB_OFFER,            /* Zyper's one-time offer of Automatic */
 	CQ_RA_SIGN_OUT,          /* RetroAchievements' Sign Out */
+	CQ_MESH_SIGN_OUT,        /* Private Network's: %s its service */
 	CQ_DL_DELETE_VIDEOS,     /* Downloads > On the Card's Videos */
 	CQ_DL_DELETE_CHEATS,     /* ...Cheats */
 	CQ_DL_DELETE_SETS,       /* ...Achievements */
@@ -79,6 +81,9 @@ typedef enum {
 	CQ_TEST_START,           /* a test build's first start (src/testbuild_screen.h) */
 	CQ_TEST_DONE,            /* Test This Build's I'm Done, the logs to go */
 	CQ_TEST_DONE_OFF,        /* ...with no internet: the report without logs */
+	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
+	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
+	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
 	CQ_COUNT
 } cq_id;
 

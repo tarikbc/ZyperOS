@@ -35,7 +35,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HEADERS = ['src/platform.h', 'src/device.h', 'src/usbpeer.h', 'src/usbport.h', 'src/hwreport.h', 'src/stickcal.h']
+HEADERS = ['src/platform.h', 'src/bootfiles.h', 'src/device.h', 'src/usbpeer.h', 'src/usbport.h', 'src/hwreport.h', 'src/stickcal.h']
 DEFAULTS = 'src/platform_default.c'
 HOOK = r'(?:plat|device)_[a-z0-9_]+'
 MARK = re.compile(r'^/\*\s*(required|optional: [^*]+?|shared: [A-Za-z0-9_./]+)\s*\*/$')

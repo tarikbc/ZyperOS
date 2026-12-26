@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "menu_runner.h"
 #include "menu_pick.h"
+#include "wipe.h"
 
 #include "aout_route.h"
 #include "app.h"
@@ -261,6 +262,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 {
 	const char *heading = NULL;
 	int sel = st->start_sel, n = 0, b;
+	int held = -1;       /* the row under the cursor, by id (st->ids) */
 	float k;
 	/* A menu over the shelf draws when its picture changes (src/pace.h).
 	 * One over a game's paused frame or Now Playing (st->backdrop) draws
@@ -284,6 +286,10 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (n > cap) n = cap;
 		if (n <= 0) return MENU_LEFT_GONE;
 
+		/* A row that came or went above the cursor's: the cursor goes with
+		 * its row. Wi-Fi's comes to the top of Connections as an adapter
+		 * starts, and A opened the row above the one chosen */
+		sel = menu_sel_held(st->ids, n, sel, held);
 		/* The list is rebuilt every frame and can shrink under the cursor -
 		 * a rescan finding fewer networks, a row going away. Clamp first,
 		 * then land on something live. */
@@ -294,6 +300,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (!rows[sel].live) sel = menu_step_sel(rows, n, sel, -1);
 		}
 		if (st->sel_out) *st->sel_out = sel;
+		held = st->ids ? st->ids[sel] : -1;
 
 		plat_input_poll(&a->in);
 		/* The memory back at full before a press is acted on, whatever it
@@ -369,6 +376,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			                      : menu_step_heard(a, rows, n, sel, +1, IN_DOWN);
 			if (z) zr_press(z, plat_now_ms());
 		}
+		if (st->ids) held = st->ids[sel];
 
 		/* Volume and brightness keep working here, as they do everywhere.
 		 *
@@ -398,6 +406,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (g_menu_sel_to >= 0) {
 			sel = g_menu_sel_to < n ? g_menu_sel_to : n - 1;
 			g_menu_sel_to = -1;
+			held = -1;
 		}
 
 		/* Everything the runner did not consume goes to the screen, so a
@@ -436,6 +445,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (g_menu_sel_to >= 0) {
 				sel = g_menu_sel_to;
 				g_menu_sel_to = -1;
+				held = -1;
 			}
 			if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
 			/* The screen it opened was left with MENU: out of this one too,
@@ -889,7 +899,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		/* Wiped as soon as it has been handed over. It still exists in the
 		 * supplicant's config, which is the point, but there is no reason for
 		 * a copy to sit in the launcher's stack afterwards. */
-		memset(psk, 0, sizeof psk);
+		wipe(psk, sizeof psk);
 
 		if (ok) {
 			/* Connecting is turning it on, whatever the switch said. */
@@ -947,7 +957,9 @@ void wifi_screen(app *a)
 	w.on = wifi_status(NULL, 0, NULL, 0) != WIFI_OFF;
 	if (w.on) wifi_begin_scan(&w);
 
+	/* A scan's results sort by signal: the cursor stays on its network, so
+	 * A joins, and X forgets, the one the player chose */
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS,
-	                           .fixed_w = menu_std_width(a) },
+	                           .fixed_w = menu_std_width(a), .ids = w.row_id },
 	         wifi_build, wifi_key, &w);
 }

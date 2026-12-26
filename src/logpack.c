@@ -104,12 +104,59 @@ static void mask_ssids(char *line, size_t cap)
 	}
 }
 
+/* A serial number in a kernel line: the chip's own ("rockchip-cpuinfo
+ * cpuinfo: Serial\t\t: 0123456789abcdef", its tabs as they are or written
+ * \x09, by how the log was read) and a USB device's ("usb 1-1:
+ * SerialNumber: R3AB12C3DEF"), to the line's end. The strings line's
+ * "SerialNumber=3" is an index and names nothing. */
+static void mask_serials(char *line, size_t cap)
+{
+	static const char CHIP[] = "cpuinfo: Serial", USB[] = "SerialNumber: ";
+	char word[256], masked[128], *p, *v = NULL;
+	size_t len;
+
+	if ((p = strstr(line, CHIP))) {
+		p += sizeof CHIP - 1;
+		while (*p == ' ' || *p == '\t' || !strncmp(p, "\\x09", 4)) p += *p == '\\' ? 4 : 1;
+		if (*p == ':') v = p + 1;
+	} else if ((p = strstr(line, USB))) {
+		v = p + sizeof USB - 1;
+	}
+	if (!v) return;
+	while (*v == ' ' || *v == '\t') v++;
+	len = strcspn(v, "\r\n");
+	if (!len) return;
+	snprintf(word, sizeof word, "%.*s", (int)(len < sizeof word ? len : sizeof word - 1), v);
+	logpack_mask_word(word, masked, sizeof masked);
+	line_splice(line, cap, v, len, masked);
+}
+
+/* A private network's address at `p`, 100.64.0.0 to 100.127.255.255: its
+ * length, 0 for none. The range is no home's, so it is the player's own
+ * network whoever wrote the line, and however long ago. */
+static size_t shared_at(const char *line, const char *p)
+{
+	const char *q = p;
+	int k, v[4];
+
+	if (p > line && (isalnum((unsigned char)p[-1]) || p[-1] == '.')) return 0;
+	for (k = 0; k < 4; k++) {
+		int d = 0;
+
+		for (v[k] = 0; d < 3 && isdigit((unsigned char)*q); d++) v[k] = v[k] * 10 + (*q++ - '0');
+		if (!d || v[k] > 255 || (k < 3 && *q++ != '.')) return 0;
+	}
+	if (isalnum((unsigned char)*q) || (*q == '.' && isdigit((unsigned char)q[1]))) return 0;
+	return v[0] == 100 && v[1] >= 64 && v[1] < 128 ? (size_t)(q - p) : 0;
+}
+
 void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n)
 {
 	char masked[128], *p;
 	int order[LOGPACK_SECRETS_MAX], m = 0, a, b;
 
 	mask_ssids(line, cap);
+	mask_serials(line, cap);
 
 	/* Longest first, so a network named "Home" cannot eat into one named
 	 * "Home 5G" before that one is found. */
@@ -129,6 +176,12 @@ void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n
 		logpack_mask_word(s, masked, sizeof masked);
 		for (p = strstr(line, s); p; p = strstr(p + strlen(masked), s))
 			line_splice(line, cap, p, sl, masked);
+	}
+
+	for (p = strstr(line, "100."); p; p = strstr(p + 4, "100.")) {
+		const size_t len = shared_at(line, p);
+
+		if (len) line_splice(line, cap, p, len, "100.x.x.x");
 	}
 
 	for (p = line; strlen(p) >= 17; p++) {
@@ -549,6 +602,63 @@ static int pack_ports(const char *ports, const char *dir,
 	return packed;
 }
 
+/* ---- the setup record ------------------------------------------------------ */
+
+void logpack_setup_read(const char *boot, logpack_setup *out)
+{
+	char path[1024];
+	struct stat st;
+	FILE *f = NULL;
+	int fd;
+
+	memset(out, 0, sizeof *out);
+	if (!*boot) {
+		snprintf(out->say, sizeof out->say, "the boot partition could not be read (zyperos.log says why)");
+		return;
+	}
+	snprintf(path, sizeof path, "%s/" LOGPACK_SETUP, boot);
+	/* O_CLOEXEC: a program another thread starts meanwhile never keeps it,
+	 * and the partition busy with it */
+	fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0 && errno == ENOENT) {
+		snprintf(out->say, sizeof out->say, "none on the boot partition");
+		return;
+	}
+	snprintf(out->say, sizeof out->say, "could not be read");
+	if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || !(f = fdopen(fd, "r"))) {
+		if (fd >= 0) close(fd);
+		return;
+	}
+	if ((out->text = malloc(LOGPACK_SETUP_MAX))) {
+		out->len = fread(out->text, 1, LOGPACK_SETUP_MAX - 1, f);
+		if (!ferror(f)) {
+			while (out->len && (out->text[out->len - 1] == '\n' || !out->text[out->len - 1])) out->len--;
+			snprintf(out->say, sizeof out->say, "%s", out->len ? LOGPACK_SETUP : "empty");
+			if (out->len) out->text[out->len++] = '\n';
+		} else {
+			out->len = 0;
+		}
+	}
+	fclose(f);
+}
+
+void logpack_setup_free(logpack_setup *s)
+{
+	free(s->text);
+	memset(s, 0, sizeof *s);
+}
+
+/* The record into `dir`, masked as the rest; whether it went in */
+static bool pack_setup(const logpack_setup *s, const char *dir, const char *const *secrets, int n)
+{
+	char path[1024];
+	FILE *mem;
+
+	if (!s || !s->len || !(mem = fmemopen(s->text, s->len, "r"))) return false;
+	snprintf(path, sizeof path, "%s/" LOGPACK_SETUP, dir);
+	return copy_masked_from(mem, path, secrets, n, 0, NULL);
+}
+
 static bool run(char *const argv[])
 {
 	pid_t pid = fork();
@@ -571,9 +681,11 @@ static bool run(char *const argv[])
  * checks after a power-off that left the card dirty (card-check.txt,
  * plastron's /etc/init.d/datapart: what fsck.exfat found and did), and the
  * second card's (second-card-check.txt, plastron's cardslot: its check at
- * each mount and a Repair's, where a check that left errors is told). The
- * system log is not one of them: logpack_build takes it as text, never from
- * the card */
+ * each mount and a Repair's, where a check that left errors is told), and the
+ * battery's level and voltage at each start, jump and power-off (battery.log,
+ * plastron's battlog on the Brick, the Brick Pro and the Smart Pro: whether a
+ * battery runs down while the handheld is off is only there). The system log
+ * is not one of them: logpack_build takes it as text, never from the card */
 static bool packed(const char *name)
 {
 	return !strncmp(name, "zyperos.log", 10) || !strcmp(name, "usb.log") ||
@@ -581,6 +693,7 @@ static bool packed(const char *name)
 	       !strcmp(name, "wifi.log") || !strcmp(name, "wifi.log.1") ||
 	       !strcmp(name, "syncthing.log") ||
 	       !strcmp(name, "card-check.txt") || !strcmp(name, "second-card-check.txt") ||
+	       !strcmp(name, "battery.log") ||
 	       /* and the reports of a panic or a reset before a start
 	        * (crash-*.txt, plastron's /usr/sbin/crashlog) */
 	       (!strncmp(name, "crash-", 6) && strlen(name) > 10 &&
@@ -589,7 +702,7 @@ static bool packed(const char *name)
 
 const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS] = { "/tmp/sppad.log", NULL };
 
-static bool pack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+static bool pack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
                        const char *about, const char *syslog, const char *const *secrets, int n,
                        const char *folder, const char *out, char *err, size_t en)
 {
@@ -658,6 +771,7 @@ static bool pack_build(const char *logs_dir, const char *update_dir, const char 
 		}
 	}
 	logs += pack_ports(ports_dir, dir, secrets, n);
+	if (pack_setup(setup, dir, secrets, n)) logs++;
 	snprintf(path, sizeof path, "%s/about.txt", dir);
 	if ((f = fopen(path, "w"))) {
 		const char *line = about ? about : "";
@@ -675,6 +789,7 @@ static bool pack_build(const char *logs_dir, const char *update_dir, const char 
 			fprintf(f, "%s\n", buf);
 			line += len + (nl ? 1 : 0);
 		}
+		if (setup) fprintf(f, "\nSetup record: %s\n", setup->say);
 		fclose(f);
 	}
 	if (!logs) { snprintf(err, en, "no logs found"); ok = false; goto out; }
@@ -699,7 +814,7 @@ out:
 /* One pack at a time: its system log is kept in a buffer of its own, and
  * Report a Bug packs on a thread of its own while File Transfer's Download
  * logs packs on the screens' (logpack.h) */
-bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
                    const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en)
 {
@@ -707,7 +822,7 @@ bool logpack_build(const char *logs_dir, const char *update_dir, const char *por
 	bool ok;
 
 	pthread_mutex_lock(&one);
-	ok = pack_build(logs_dir, update_dir, ports_dir, about, syslog, secrets, n, folder, out, err, en);
+	ok = pack_build(logs_dir, update_dir, ports_dir, setup, about, syslog, secrets, n, folder, out, err, en);
 	pthread_mutex_unlock(&one);
 	return ok;
 }

@@ -72,6 +72,16 @@ typedef struct {
 	 * is under, the accent, and where the save state lives all follow from
 	 * it, and every one of them would be wrong if taken from the shelf. */
 	int *owner;
+	/* All Games only (DESIGN.md 11.88), NULL on every other shelf: where
+	 * each of its games is, a pointer into its own system's games
+	 * (sys_games), with `owner` the system. Its `list.items` is NULL and
+	 * `list.count` how many: a game is read where it is, never copied, so
+	 * 10,000 games cost 32 bytes each here and not 1,120 (my pick in the
+	 * All Games lab, 2026-12-16: places). Read a shelf's game with
+	 * sv_game, never list.items. A system's games moved or let go
+	 * (sort_shelf, a scan, a delete, a rename) take All Games' places with
+	 * them: allgames_follow builds it again (src/shelfbuild.h). */
+	game_entry **ref;
 	/* MP4's shelf only, NULL on every other: the album card k is. A card's
 	 * cover, a fetched cover landing on it, and A on it all go by the album,
 	 * and with two orders a card's place is no longer its album's number. */
@@ -124,6 +134,19 @@ static inline game_list *sys_games(sysview *v)
 static inline const game_list *sys_games_c(const sysview *v)
 {
 	return v->all ? v->all : &v->list;
+}
+
+/* Game `i` of a shelf as it shows it: in its list, or on All Games where
+ * its place says (sysview.ref) */
+static inline game_entry *sv_game(const sysview *v, int i)
+{
+	return v->ref ? v->ref[i] : &v->list.items[i];
+}
+/* Game `k` of every game of a shelf, sys_games's index (a folder's games
+ * too): on All Games, whose places are every game it has, its place `k` */
+static inline game_entry *sys_game(sysview *v, int k)
+{
+	return v->ref ? v->ref[k] : &sys_games(v)->items[k];
 }
 
 /* Diatom's display modes, in the order ZyperOS offers them: the sensible
@@ -365,6 +388,11 @@ void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void state_path(app *a, int s, const game_entry *g, char *out, size_t n);
 int  shelf_owner(app *a, int sysidx, int item);
 void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
+/* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
+ * where a game's card finds it (its own, then EmulationStation's); a game
+ * with none comes back with no picture, and no card is drawn for it. False
+ * with no workers (a shot): `*now` is it, the caller's to free, or NULL */
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
@@ -372,6 +400,9 @@ void book_keep(bool now);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
+/* A song put into MP4's queue or taken out: the queue is kept by its songs
+ * from now on (src/mp4resume.h's list) */
+void mp4_queue_edited(void);
 /* MP4's Quit on something paused: it stops, a book's or a video's place kept */
 void mp4_quit(void);
 void mp4_poll(void);
@@ -399,6 +430,10 @@ int  charge_limit_saved(void);
 
 /* "Getting hot": the chip's temperature, read */
 void heat_tick(void);
+/* Slow Down At (src/throttle.h): offered where the profile has a slow-down
+ * trip; the degrees in force given to the kernel and "Getting hot" */
+bool throttle_offered(void);
+void throttle_apply(void);
 
 /* The status corner's clock, `t` as it shows it */
 bool status_clock(time_t t, char *out, size_t n);
@@ -501,7 +536,11 @@ void popup_say(const char *head, const char *body);
 #define RUN_PREFIX   "run:"
 /* A game Random Game, Search Games or px2-open picked, started once the
  * menu has gone (main.c's pick_launch) */
-typedef struct { int shelf, game; unsigned hold_ms; } game_pick;
+typedef struct {
+	int shelf, game;
+	unsigned hold_ms;
+	bool fresh;    /* from its beginning, without its resume point (the Search page's Y) */
+} game_pick;
 extern game_pick g_pick;
 void pick_launch(app *a);
 
@@ -610,6 +649,7 @@ extern const mp4_mode_name MP4_MODES[MUQ_MODES];
 void mp4_power(app *a);
 typedef struct {
 	int          album;
+	char         song[LIB_PATH];   /* a song of Singles, whose own cover it is; "" */
 	bool         done;
 	SDL_Texture *tex;
 	/* The cover's main color (src/covercolor.h), CFG_NO_COLOR for an album
@@ -617,7 +657,7 @@ typedef struct {
 	unsigned     rgb;
 } np_cover_state;
 extern np_cover_state g_np;
-void np_cover(app *a, int al);
+void np_cover(app *a, int al, const char *track);
 void zyperos_menu_for(app *a, int screen);
 /* MP4's covers: whether the card has answered every album's ask */
 bool cover_answers(void);

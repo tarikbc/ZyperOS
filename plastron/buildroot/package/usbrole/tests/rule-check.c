@@ -413,7 +413,8 @@ static void fixed_and_facts(void)
 		text[got] = '\0';
 		CHECK(ur_fixed_role(text) && !strcmp(ur_fixed_role(text), "host"), "the R36S's port is a host for good");
 		CHECK(got < sizeof text - 1, "the R36S's file fits usbrole's room for it");
-		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) && !strcmp(out, "vcc_host usb_midu otg_switch vcc_wifi LDO_REG9 vbus_otg"),
+		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) &&
+		      !strcmp(out, "vcc_host usb_midu otg_switch vcc_wifi vcc_cam LDO_REG9 vbus_otg"),
 		      "the R36S's facts name its port's regulators: '%s'", out);
 		CHECK(ur_default(text, "FACTS_PX30_USB2PHY", out, sizeof out) && !strcmp(out, "0xff2c0000"),
 		      "the R36S's facts name its USB2 PHY's GRF: '%s'", out);
@@ -1206,8 +1207,31 @@ static void demand_host(void)
 	      "manual off returns to none");
 }
 
+/* The word a Y3506's boot.scr puts on the kernel's line. System Update
+ * writes a card's slots and never its boot.scr, so this system starts under
+ * the boot.scr of whichever card was written: each one's word is known here,
+ * or the port falls to the R36S's ROLE=host, whose 5 V stops that board's
+ * charge */
+static void old_cards(void)
+{
+	static const struct { const char *line; int pin; const char *why; } cards[] = {
+		{ "root=/dev/mmcblk0p2 rootwait zyusbrole=pin zyperos.slot=a zyperos.trial=0\n", 1,
+		  "a Y3506's card of 1.1.2 and of today" },
+		{ "root=/dev/mmcblk0p4 rootwait zyusbrole=demand zyperos.slot=b zyperos.trial=1\n", 1,
+		  "a Y3506's test card 1.1.3-y3506usb.1, updated" },
+		{ "root=/dev/mmcblk0p2 rootwait zyperos.slot=a zyusbrole=demand", 1, "the word last on the line" },
+		{ "root=/dev/mmcblk0p2 rootwait zyperos.slot=a zyperos.board=panel:4\n", 0, "a genuine R36S's card" },
+		{ "root=/dev/mmcblk0p2 zyusbrole=pinned zyusbrole=demands xzyusbrole=demand\n", 0, "no word of these" },
+		{ "", 0, "no line" },
+	};
+
+	for (unsigned i = 0; i < sizeof cards / sizeof cards[0]; i++)
+		CHECK(ur_cmdline_pin(cards[i].line) == cards[i].pin, "%s", cards[i].why);
+}
+
 int main(void)
 {
+	old_cards();
 	fixed_and_facts();
 	host_for_good();
 	r36s_facts();

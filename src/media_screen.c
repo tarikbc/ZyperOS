@@ -87,7 +87,7 @@ typedef struct {
 	int          snap_secs;
 	int          video_seen;        /* the download's end, once said */
 	/* The words the page shows, which it points into */
-	char         cap1[160], cap2[256], credit[96], vals[MPG_ROWS][64], lines[3][96], vnote[256];
+	char         cap1[160], cap2[256], credit[96], vals[MPG_ROWS][64], lines[3][96], vnote[256], cnote[256];
 	/* Something on the card changed: the shelf's textures go at the end */
 	bool         changed;
 	bool         shot;              /* a fixture: nothing is asked, nothing written */
@@ -159,6 +159,7 @@ static void media_read_card(media_view *v)
 
 	media_tex_free(&v->now_tex);
 	media_tex_free(&v->before_tex);
+	if (!v->shot) mf_file_settle(v->roms, v->folder, v->stem);
 	v->now_gen = false;
 	v->have_now = mf_media_path(v->roms, v->folder, v->stem, ".png", p, sizeof p) && art_is_cover(p);
 	v->now_es = !v->have_now && !v->shot &&
@@ -230,6 +231,7 @@ static const char *media_q_word(mf_qstate q)
 	switch (q) {
 	case MFQ_UNKNOWN:   return T(S_MEDIA_SRC_UNKNOWN);
 	case MFQ_OFF:       return T(S_MEDIA_SRC_NOT_LINKED);
+	case MFQ_NOT_HERE:  return T(S_MEDIA_SRC_NOT_HERE);
 	case MFQ_NO_ANSWER: return T(S_MEDIA_SRC_NO_ANSWER);
 	default:            return T(S_MEDIA_SRC_NO_MATCH);
 	}
@@ -285,8 +287,17 @@ static void media_build(media_view *v, unsigned now)
 		p->msg = MSG_NEEDS_WIFI;
 		p->msg_wrap = T(S_MEDIA_OR_PC);
 	} else if (done && nt == 0) {
+		/* Only SteamGridDB has this system, and it has no key: where the
+		 * covers would come from, rather than two sources with nothing */
+		bool only_sg = st->q[AS_LR] == MFQ_NOT_HERE && st->q[AS_SS] == MFQ_NOT_HERE &&
+		               st->q[AS_SG] == MFQ_OFF;
+
 		p->msg = T(S_MEDIA_NOTHING);
-		for (i = 0; i < AS_SOURCES && i < 3; i++) {
+		if (only_sg) {
+			snprintf(v->cnote, sizeof v->cnote, T(S_MEDIA_SG_LINK), T(S_DOWNLOADS_HEADING));
+			p->msg_wrap = v->cnote;
+		}
+		for (i = 0; i < AS_SOURCES && i < 3 && !only_sg; i++) {
 			snprintf(v->lines[i], sizeof v->lines[i], "%s · %s", artsrc_name((as_source)i),
 			         media_q_word(st->q[i]));
 			ui_fit_drawn(media_q_word(st->q[i]));    /* inside the line */
@@ -398,7 +409,7 @@ static void media_build(media_view *v, unsigned now)
 		p->vid_status = NULL;      /* the bar, and the row's bytes, say it */
 	} else if (!offline && (st->q[AS_SS] == MFQ_WAIT || st->q[AS_SS] == MFQ_ASKING)) {
 		p->vid_status = T(S_MEDIA_LOOKING);
-	} else if (!offline && st->q[AS_SS] != MFQ_OFF && !st->video_offer) {
+	} else if (!offline && st->q[AS_SS] != MFQ_OFF && st->q[AS_SS] != MFQ_NOT_HERE && !st->video_offer) {
 		p->vid_status = T(S_MEDIA_NONE_FOUND);
 		p->vid_note = T(S_MEDIA_VNOTE_NONE);
 	} else {
@@ -409,8 +420,10 @@ static void media_build(media_view *v, unsigned now)
 		if (offline) {
 			p->vid_note = T(S_MEDIA_VNOTE_OFFLINE);
 		} else if (st->q[AS_SS] == MFQ_OFF) {
-			snprintf(v->vnote, sizeof v->vnote, T(S_MEDIA_VNOTE_LINK), T(S_SCRAPER_HEADING));
+			snprintf(v->vnote, sizeof v->vnote, T(S_MEDIA_VNOTE_LINK), T(S_SYSMENU_TAB_CONNECTIONS));
 			p->vid_note = v->vnote;
+		} else if (st->q[AS_SS] == MFQ_NOT_HERE) {
+			p->vid_note = T(S_MEDIA_VNOTE_NOT_HERE);
 		}
 	}
 
@@ -575,6 +588,14 @@ static void media_snap(media_view *v)
 	snapv_update(v->a->r);
 }
 
+/* The card did not take it: said, and the page is what is on the card */
+static void media_unchanged(media_view *v)
+{
+	uisound_play(DS_SOUND_DENY);
+	media_read_card(v);
+	result_message(v->a, T(S_MEDIA_ROW), T(S_MEDIA_UNCHANGED));
+}
+
 /* A on a tile: look closer; on Before, put it back; in the big look, use */
 static void media_pick(media_view *v)
 {
@@ -586,7 +607,7 @@ static void media_pick(media_view *v)
 	c = media_cand(v, v->focus);
 	if (c < 0) {
 		/* Put Back: the cover there was, and the one there is to Before */
-		if (!mf_put_back()) { uisound_play(DS_SOUND_DENY); return; }
+		if (!mf_put_back()) { media_unchanged(v); return; }
 		uisound_play(DS_SOUND_ACCEPT);
 		v->changed = true;
 		v->big = false;
@@ -603,10 +624,8 @@ static void media_pick(media_view *v)
 		result_message(v->a, T(S_MEDIA_ROW), T(S_MEDIA_FAILED));
 		return;
 	}
-	if (st->c[c].full_st != MFT_HAVE || !mf_use(c, dest, sizeof dest)) {
-		uisound_play(DS_SOUND_DENY);
-		return;
-	}
+	if (st->c[c].full_st != MFT_HAVE) { uisound_play(DS_SOUND_DENY); return; }
+	if (!mf_use(c, dest, sizeof dest)) { media_unchanged(v); return; }
 	uisound_play(DS_SOUND_ACCEPT);
 	art_shrink(dest);
 	v->changed = true;
@@ -815,7 +834,7 @@ void media_shot(app *a)
 
 		made = true;
 		if (sv->list.count == 0) return;
-		media_open(&v, a, shelf_owner(a, a->sys_cursor, sv->cursor), &sv->list.items[sv->cursor]);
+		media_open(&v, a, shelf_owner(a, a->sys_cursor, sv->cursor), sv_game(sv, sv->cursor));
 		mf_begin(v.folder, v.file, v.stem, v.exts, v.roms, net_online());
 		media_read_card(&v);
 		mt_stop();               /* decoded here, so the frame has them all */
@@ -852,7 +871,9 @@ void media_shot(app *a)
 		/* nothing-off: nothing found, ScreenScraper not linked;
 		 * offline-novideo: offline, and the game has no video */
 		bool nothing_off = !strcmp(name, "nothing-off");
-		bool nothing = nothing_off || !strcmp(name, "nothing"), fetching = !strcmp(name, "fetching");
+		/* A port: only SteamGridDB has its system, with no key or no match */
+		bool port_off = !strcmp(name, "nothing-port-off"), port = port_off || !strcmp(name, "nothing-port");
+		bool nothing = nothing_off || port || !strcmp(name, "nothing"), fetching = !strcmp(name, "fetching");
 		bool offline_novideo = !strcmp(name, "offline-novideo");
 		bool after = !strcmp(name, "after"), offline = offline_novideo || !strcmp(name, "offline");
 		bool videoget = !strcmp(name, "videoget");
@@ -862,25 +883,29 @@ void media_shot(app *a)
 		made = true;
 		if (sv->list.count == 0) return;
 		owner = shelf_owner(a, a->sys_cursor, sv->cursor);
-		media_open(&v, a, owner, &sv->list.items[sv->cursor]);
+		media_open(&v, a, owner, sv_game(sv, sv->cursor));
 		v.shot = true;
 		v.fix_asking = AS_NONE;
 		for (i = 0; i < AS_SOURCES; i++) v.fix.q[i] = MFQ_DONE;
 		v.have_now = !nothing;
-		v.now_as = (art_source){ AS_LR, AK_BOX, "", "Fixture (Japan)" };
+		v.now_as = (art_source){ .src = AS_LR, .kind = AK_BOX, .by = "Fixture (Japan)" };
 		if (nothing) {
 			v.now_tex = ui_make_card(a->r, v.title, v.sys_rgb, &v.now_w, &v.now_h);
 			v.fix.q[AS_SS] = nothing_off ? MFQ_OFF : MFQ_UNKNOWN;
 			v.fix.q[AS_LR] = MFQ_NONE;
 			v.fix.q[AS_SG] = MFQ_NO_ANSWER;
+			if (port) {
+				v.fix.q[AS_LR] = v.fix.q[AS_SS] = MFQ_NOT_HERE;
+				v.fix.q[AS_SG] = port_off ? MFQ_OFF : MFQ_NONE;
+			}
 			n = 0;
 		} else {
 			media_fixture_tex(&v, &v.now_tex, &v.now_w, &v.now_h, after ? "c0.png" : "now.png", v.title);
 		}
 		if (after) {
 			v.have_before = true;
-			v.before_as = (art_source){ AS_LR, AK_BOX, "", "Fixture (Japan)" };
-			v.now_as = (art_source){ AS_SS, AK_BOX, "us", "" };
+			v.before_as = (art_source){ .src = AS_LR, .kind = AK_BOX, .by = "Fixture (Japan)" };
+			v.now_as = (art_source){ .src = AS_SS, .kind = AK_BOX, .region = "us" };
 			media_fixture_tex(&v, &v.before_tex, &v.before_w, &v.before_h, "now.png", v.title);
 		}
 		if (fetching) {
@@ -893,7 +918,7 @@ void media_shot(app *a)
 			for (i = 0; i < 3; i++) {
 				char f[16];
 
-				v.fix.c[i].as = (art_source){ FIX[LR[i]].src, FIX[LR[i]].kind, "", "" };
+				v.fix.c[i].as = (art_source){ .src = FIX[LR[i]].src, .kind = FIX[LR[i]].kind };
 				snprintf(v.fix.c[i].as.by, sizeof v.fix.c[i].as.by, "%s", FIX[LR[i]].by);
 				v.fix.c[i].thumb_st = MFT_HAVE;
 				snprintf(f, sizeof f, "c%d.png", LR[i]);
@@ -908,7 +933,7 @@ void media_shot(app *a)
 			for (i = 0; i < n; i++) {
 				char f[16];
 
-				v.fix.c[i].as = (art_source){ FIX[i].src, FIX[i].kind, "", "" };
+				v.fix.c[i].as = (art_source){ .src = FIX[i].src, .kind = FIX[i].kind };
 				snprintf(v.fix.c[i].as.region, sizeof v.fix.c[i].as.region, "%s", FIX[i].reg);
 				snprintf(v.fix.c[i].as.by, sizeof v.fix.c[i].as.by, "%s", FIX[i].by);
 				v.fix.c[i].thumb_st = v.fix.c[i].full_st = MFT_HAVE;
@@ -946,9 +971,10 @@ void media_shot(app *a)
 		/* Delete, the video row's question, over the page */
 		ui_scrim(a->r, 0);
 		confirm_preview(a, CQ_MEDIA_VIDEO_DELETE, T(S_MEDIA_DELETE_ASK));
-	} else if (!strcmp(name, "failed")) {
-		/* A picture or a video that did not come, as result_message says it */
-		const char *text = T(S_MEDIA_FAILED);
+	} else if (!strcmp(name, "failed") || !strcmp(name, "unchanged")) {
+		/* A picture or a video that did not come, or a cover that the card
+		 * did not take, as result_message says it */
+		const char *text = T(*name == 'f' ? S_MEDIA_FAILED : S_MEDIA_UNCHANGED);
 		int w = menu_std_width(a);
 		char lines[3][LB_LINE];
 		menu_row rows[3];

@@ -183,6 +183,19 @@ it = Manca l'adattatore Wi-Fi.
 vi = Hãy cắm bộ thu Wi-Fi trước.
 ko = Wi-Fi 어댑터를 먼저 연결하세요.
 
+[emptyhome.ssh_usb_first]
+note = Under Wi-Fi's steps on a handheld whose SSH over USB (devmode.usb) is on: it keeps the USB port for a computer, so an adapter has no power. The switch's name as devmode.usb has it. tight: about 420 units.
+en = Turn off SSH over USB first.
+zh-Hans = 先关闭“通过 USB 使用 SSH”。
+es = Desactiva SSH por USB.
+pt-BR = Desligue o SSH pelo USB.
+fr = Désactivez SSH en USB.
+de = SSH über USB ausschalten.
+ja = 先に「USB で SSH」をオフに。
+it = Prima disattiva SSH via USB.
+vi = Hãy tắt SSH qua USB trước.
+ko = USB로 SSH 연결을 먼저 끄세요.
+
 [emptyhome.bios]
 note = Under the two cards: where the files some emulators need go. Bios/ is the card's folder, kept as it is.
 en = BIOS files go in Bios/ on the card.
@@ -266,3 +279,42 @@ ja = Wi-Fi ファイル転送
 it = Trasferisci Wi-Fi
 vi = Truyền Wi-Fi
 ko = Wi-Fi 파일 전송
+
+[emptyhome.open_connections]
+note = Wi-Fi File Transfer's card, step 1, on a handheld whose USB port powers accessories only when asked (usb_port.host_demand). Settings is the empty home footer's word (emptyhome.settings); Connections is MENU's tab (sysmenu.tab_connections). tight: 388 units at 24 Regular.
+en = Open Settings > Connections
+zh-Hans = 打开 设置 > 连接
+es = Abre Ajustes > Conexiones
+pt-BR = Abra Configurações > Conexões
+fr = Ouvrez Réglages > Connexions
+de = Einstellungen > Verbindungen
+ja = 設定 > 接続 を開く
+it = Apri Impostazioni > Connessioni
+vi = Mở Cài đặt > Kết nối
+ko = 설정 > 연결 열기
+
+[emptyhome.usb_accessories_on]
+note = Wi-Fi File Transfer's card, step 2, on a host_demand handheld: turn on the USB Accessories row (sysmenu.usb_accessories) in MENU > Connections. tight: 388 units at 24 Regular.
+en = Turn on USB Accessories
+zh-Hans = 开启 USB 配件
+es = Activa Accesorios USB
+pt-BR = Ative Acessórios USB
+fr = Activez Accessoires USB
+de = USB-Zubehör einschalten
+ja = USB アクセサリーをオン
+it = Attiva Accessori USB
+vi = Bật Phụ kiện USB
+ko = USB 주변기기 켜기
+
+[emptyhome.usb_accessories_first]
+note = Under Wi-Fi's steps on a host_demand handheld while USB Accessories is off: say what is missing first. tight: about 420 units at 24 Regular.
+en = Turn USB Accessories on first.
+zh-Hans = 请先开启 USB 配件。
+es = Activa Accesorios USB primero.
+pt-BR = Ative Acessórios USB primeiro.
+fr = Activez Accessoires USB.
+de = Schalte USB-Zubehör ein.
+ja = 先に USB アクセサリーをオン。
+it = Attiva Accessori USB prima.
+vi = Hãy bật Phụ kiện USB trước.
+ko = 먼저 USB 주변기기를 켜세요.
