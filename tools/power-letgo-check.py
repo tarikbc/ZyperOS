@@ -9,15 +9,19 @@ game and is not forgotten, so its let-go has to reach it all the same.
 
 - A start a charger made, on Press: POWER held on the charging screen starts
   ZyperOS, the hand lets go on the home, and the next press turns the handheld
-  off. On an R36S that press did nothing, and the one after it worked.
+  off, to the charging screen again with the charger still in. On an R36S that press did nothing, and the one after it worked.
 - Hold: POWER goes down, MENU opens under it, and POWER is let go before its
   second: nothing turns the handheld off (it did, a second after the press),
   and POWER held after that does. The hold's clock stands still from the press
   to the let-go (tools/desk power-clock), so the let-go is before its second
   on a busy computer too, and then goes on: a hold still under way would end.
+- A power-off on a charger, on Press and on Hold: POWER goes on being held as
+  the charging screen comes, for a hundred of its frames, over a second and a
+  half: it stays (it started ZyperOS again a second later). Let go and held
+  anew, it starts.
 
-Every wait is for an event (a log line, a string drawn, the desk's state),
-never a time. --binary runs another launcher, to show this check fails on one
+Every wait is for an event (a log line, a string drawn, the desk's state,
+frames drawn), never a time. --binary runs another launcher, to show this check fails on one
 from before the fix. build-native/zyperos must be built (make native)."""
 import argparse
 import importlib.machinery
@@ -63,8 +67,43 @@ def charger_start(binary, desk, tmp):
         check(L.waited(lambda: not L.held('power'), 'POWER let go') and OFF not in L.log(),
               'POWER held on the charging screen starts ZyperOS, and letting it go turns nothing off')
         L.click()
-        check(L.waited(lambda: OFF in L.log(), 'the next press of POWER: the power-off'),
-              'the next press of POWER, on the home, turns the handheld off')
+        # the charger is still in, so off is the charging screen again
+        check(L.waited(lambda: L.count('charging: the charging screen') > 1, 'the next press of POWER: off'),
+              'the next press of POWER, on the home, turns the handheld off, to the charging screen')
+    finally:
+        L.end()
+
+
+def off_on_a_charger(binary, desk, tmp, button):
+    print(f'{button.capitalize()}, a power-off on a charger, POWER held on:')
+    name = f'off-{button}'
+    flags = tmp / f'{name}-flags'
+    flags.mkdir()
+    (flags / 'zyperos_fake_charge').write_text('62 1480 4120 wall 1\n')
+    screen, start = 'charging: the charging screen', 'charging: POWER, starting'
+    L = pl.Launcher(binary, desk, tmp, name, button)
+
+    def frames(n):
+        """n frames drawn; each one rests 16 ms, so it is never sooner"""
+        try:
+            return pl.ask(L.sock, f'wait-frames {n}', timeout=pl.CEILING).get('ok', False)
+        except (OSError, ValueError):
+            return False
+    try:
+        if not pl.home(L):
+            return
+        L.ask('press power')
+        if not L.waited(lambda: L.at(screen) >= 0, 'POWER held: off, to the charging screen'):
+            return
+        check(frames(100) and L.held('power') and start not in L.log(),
+              'the hold that turned it off starts nothing, a second and a half into the screen')
+        if L.gone() or start in L.log():
+            return
+        L.ask('release power')
+        check(L.waited(lambda: not L.held('power'), 'POWER let go') and frames(5) and start not in L.log(),
+              'let go: the charging screen stays')
+        L.ask('press power')
+        check(L.waited(lambda: start in L.log(), 'POWER held anew: the start'), 'POWER held anew starts ZyperOS')
     finally:
         L.end()
 
@@ -106,6 +145,8 @@ def main():
     try:
         for walk in (charger_start, let_go_under_menu):
             walk(binary, desk, tmp)
+        for button in ('press', 'hold'):
+            off_on_a_charger(binary, desk, tmp, button)
     finally:
         if pl.fails:
             print(f'check-power-letgo: the walks\' logs kept in {tmp}')
