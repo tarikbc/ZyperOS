@@ -258,6 +258,9 @@ int main(int argc, char **argv)
 	}
 	if ((g_axp = open(argv[2], O_RDWR | O_CLOEXEC)) < 0 || (mode = axp_read(AXP_MODE)) < 0) {
 		say("the power chip not read on %s (%s): nothing kept", argv[2], strerror(errno));
+		/* Said once: no note goes over a watch's word in this session */
+		w[3] = 0;
+		if (pwrite(nv, &w[3], 4, 12) != 4) say("the old word stays (%s)", strerror(errno));
 		return 1;
 	}
 	if (alternate) {

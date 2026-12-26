@@ -281,7 +281,7 @@ Subject: [PATCH] corewatch, a test card's: which core stopped, and where. Each
  ifdef CONFIG_FUNCTION_TRACER
 --- a/kernel/corewatch.c
 +++ b/kernel/corewatch.c
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,291 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * corewatch: which core stopped, and where. For the TrimUI Brick's freeze
@@ -314,6 +314,11 @@ Subject: [PATCH] corewatch, a test card's: which core stopped, and where. Each
 + * again leaves the same word with 0x2b at its top, as it stood at the call:
 + * the call may have ended the very freeze. The petting goes on, the first such
 + * word stays, and a stopped core's word goes over it.
++ *
++ * Two can stand: a stopped core may hold the timer that wakes the idle ones, so
++ * a core that idles loses its beat too. The one that took no interrupt since is
++ * the one that stopped; when each at LIMIT took some and another stands for 2 s
++ * or more, that one is waited for.
 + *
 + * All cores stopped at once leave no word: then the watchdog's reset comes
 + * by itself, as nobody pets it.
@@ -459,13 +464,32 @@ Subject: [PATCH] corewatch, a test card's: which core stopped, and where. Each
 +		 word & 8 ? "lost its timer" : "stopped", word >> 16 & 63, word >> 8 & 255, comm, word, me);
 +}
 +
++/* Which of the standing cores is the finding, or -1: none yet */
++static int stopped_core(struct look *l)
++{
++	int cpu, lost = -1;
++	bool behind = false;
++
++	for (cpu = 0; cpu < CORES && cpu < nr_cpu_ids; cpu++) {
++		if (l->stands[cpu] >= LIMIT) {
++			if (READ_ONCE(per_cpu_ptr(&corewatch_core, cpu)->irqs) == l->irqs[cpu])
++				return cpu;
++			if (lost < 0)
++				lost = cpu;
++		} else if (l->stands[cpu] >= 2) {
++			behind = true;
++		}
++	}
++	return behind ? -1 : lost;
++}
++
 +static enum hrtimer_restart beat_fn(struct hrtimer *t)
 +{
-+	int me = smp_processor_id(), cpu, stopped = -1;
++	int me = smp_processor_id(), cpu, stopped, back = -1;
 +	struct look *l = this_cpu_ptr(&look);
 +	ktime_t from = ktime_get();
 +	struct corewatch_core *c;
-+	u32 beat_now, took;
++	u32 beat_now, took, stood = 0;
 +
 +	c = this_cpu_ptr(&corewatch_core);
 +	WRITE_ONCE(c->beat, c->beat + 1);
@@ -483,8 +507,8 @@ Subject: [PATCH] corewatch, a test card's: which core stopped, and where. Each
 +		if (!READ_ONCE(c->on) || beat_now != l->beat[cpu]) {
 +			if (l->stands[cpu] >= LIMIT - 1 && READ_ONCE(c->on)) {
 +				cmpxchg(&back_word, 0, (l->called[cpu] & 0xffffffu) | BACK);
-+				pr_warn("corewatch: core %d beats again after %u s, called by core %d (word %08x)\n",
-+					cpu, l->stands[cpu], me, l->called[cpu]);
++				back = cpu;
++				stood = l->stands[cpu];
 +			}
 +			l->beat[cpu] = beat_now;
 +			l->stands[cpu] = 0;
@@ -496,13 +520,16 @@ Subject: [PATCH] corewatch, a test card's: which core stopped, and where. Each
 +			l->called[cpu] = word_of(me, cpu, l);
 +			smp_send_reschedule(cpu);
 +		}
-+		if (l->stands[cpu] >= LIMIT && stopped < 0)
-+			stopped = cpu;
 +	}
++	stopped = stopped_core(l);
 +	if (stopped >= 0)
 +		found(me, stopped, l);
 +	else if (READ_ONCE(back_word) && !READ_ONCE(found_word) && corewatch_word)
 +		writel(back_word, corewatch_word);	/* each second, over the battery's */
++	/* After the words: a stopped core may hold the log's lock */
++	if (back >= 0)
++		pr_warn("corewatch: core %d beats again after %u s, called by core %d (word %08x)\n", back, stood, me,
++			l->called[back]);
 +	took = ktime_to_ns(ktime_sub(ktime_get(), from));
 +	if (took > worst_ns)
 +		worst_ns = took;
