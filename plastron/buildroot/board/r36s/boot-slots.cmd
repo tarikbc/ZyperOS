@@ -96,7 +96,7 @@ if test -n "${zy_reset}"; then setenv zy_reset_arg zyreset=${zy_reset}; fi
 # launcher wears its profile; nothing on an R36S
 setenv zy_handheld_arg
 if test -n "${zy_handheld}"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi
-# zyperos.board= for MENU > About > Report a Bug, which names the board on
+# zyperos.board= for MENU > Help > Report a Bug, which names the board on
 # the Board's form: the Installer's board id (zy_board_id), else the clone
 # board's, else the panel's (a panel fits several boards). The last set wins.
 setenv zy_board_arg

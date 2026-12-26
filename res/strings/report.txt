@@ -1,10 +1,10 @@
-# MENU > About > Report a Bug (src/report_screen.c, DESIGN.md 11.84): a screen
+# MENU > Help > Report a Bug (src/report_screen.c, DESIGN.md 11.84): a screen
 # with one QR code a phone scans to open the Board's bug form filled in, the
 # logs sent with it while Wi-Fi is on, and Y's panel of what goes with it.
 # zyperos.com/board is a URL and stays as it is.
 
 [report.row]
-note = MENU's About tab: the row that opens the screen, and the screen's name beside its QR code (label size, on two lines where it is wider than the column). A named row: Title Case in English, as the language writes a row.
+note = MENU's Help tab: the row that opens the screen, and the screen's name beside its QR code (label size, on two lines where it is wider than the column). A named row: Title Case in English, as the language writes a row.
 en = Report a Bug
 zh-Hans = 报告问题
 es = Informar un error
@@ -294,7 +294,7 @@ it = Attiva il Wi-Fi
 vi = Bật Wi-Fi
 ko = Wi-Fi 켜기
 
-# MENU > About > Test This Build (src/testbuild_screen.c, DESIGN.md 11.85): on
+# MENU > Help > Test This Build (src/testbuild_screen.c, DESIGN.md 11.85): on
 # a test build only (a release candidate, a test card), a screen with a QR code
 # that opens the build's tests on the Board, three numbered steps beside it,
 # and the logs sent on I'm Done; and the one-time question at the build's
@@ -302,7 +302,7 @@ ko = Wi-Fi 켜기
 # its code opening the Board's form on an idea.
 
 [report.test_row]
-note = MENU's About tab: the first row on a test build, its value the build's name (rc.3), and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row. The question report.test_ask names it.
+note = MENU's Help tab: the first row on a test build, its value the build's name (rc.3), and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row. The question report.test_ask names it.
 en = Test This Build
 zh-Hans = 测试此版本
 es = Probar esta versión
@@ -419,17 +419,17 @@ vi = Đây là bản thử nghiệm
 ko = 테스트 빌드입니다
 
 [report.test_ask]
-note = The question's words: thanks, with the version (%s, 1.1.2-rc.3), and where the tests are. MENU is the button's name; About is MENU's tab (sysmenu.tab_about); the last is report.test_row. › stays.
-en = Thank you for testing %s! Your tests are in MENU › About › Test This Build.
-zh-Hans = 感谢你测试 %s！你的测试在 MENU › 关于 › 测试此版本。
-es = ¡Gracias por probar %s! Tus pruebas están en MENU › Acerca de › Probar esta versión.
-pt-BR = Obrigado por testar %s! Seus testes estão em MENU › Sobre › Testar esta versão.
-fr = Merci de tester %s ! Vos tests sont dans MENU › À propos › Tester cette version.
-de = Danke, dass du %s testest! Deine Tests sind unter MENU › Info › Diesen Build testen.
-ja = %s のテストにご協力ありがとうございます！テストは MENU › 情報 › このビルドをテスト にあります。
-it = Grazie di provare %s! I tuoi test sono in MENU › Info › Prova questa versione.
-vi = Cảm ơn bạn đã thử %s! Các bài thử ở MENU › Giới thiệu › Thử bản này.
-ko = %s 테스트에 감사드립니다! 테스트는 MENU › 정보 › 이 빌드 테스트에 있습니다.
+note = The question's words: thanks, with the version (%s, 1.1.2-rc.3), and where the tests are. MENU is the button's name; Help is MENU's tab (sysmenu.tab_help); the last is report.test_row. > stays.
+en = Thank you for testing %s! Your tests are in MENU > Help > Test This Build.
+zh-Hans = 感谢你测试 %s！你的测试在 MENU > 帮助 > 测试此版本。
+es = ¡Gracias por probar %s! Tus pruebas están en MENU > Ayuda > Probar esta versión.
+pt-BR = Obrigado por testar %s! Seus testes estão em MENU > Ajuda > Testar esta versão.
+fr = Merci de tester %s ! Vos tests sont dans MENU > Aide > Tester cette version.
+de = Danke, dass du %s testest! Deine Tests sind unter MENU > Hilfe > Diesen Build testen.
+ja = %s のテストにご協力ありがとうございます！テストは MENU > ヘルプ > このビルドをテスト にあります。
+it = Grazie di provare %s! I tuoi test sono in MENU > Aiuto > Prova questa versione.
+vi = Cảm ơn bạn đã thử %s! Các bài thử ở MENU > Trợ giúp > Thử bản này.
+ko = %s 테스트에 감사드립니다! 테스트는 MENU > 도움말 > 이 빌드 테스트에 있습니다.
 
 [report.test_start]
 note = The question's right answer: opens Test This Build now. An action in a button, Title Case in English. tight
@@ -445,7 +445,7 @@ vi = Bắt đầu thử
 ko = 테스트 시작
 
 [report.test_later]
-note = The question's left answer: the tests wait in MENU › About. tight
+note = The question's left answer: the tests wait in MENU > Help. tight
 en = Later
 zh-Hans = 稍后
 es = Más tarde
@@ -523,7 +523,7 @@ vi = Gửi không kèm
 ko = 없이 보내기
 
 [report.idea_row]
-note = MENU's About tab: the row right after Report a Bug, and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row.
+note = MENU's Help tab: the row right after Report a Bug, and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row.
 en = Suggest an Idea
 zh-Hans = 提出建议
 es = Sugerir una idea

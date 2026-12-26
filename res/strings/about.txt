@@ -1,4 +1,4 @@
-# MENU > About ZyperOS (src/main.c about_*, src/about.c): six pages, Left and
+# MENU > System > About ZyperOS (src/main.c about_*, src/about.c): six pages, Left and
 # Right between them. Names (people, projects, the card's folders) stay as
 # they are in every language.
 

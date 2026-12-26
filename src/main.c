@@ -7811,7 +7811,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--menu-steps") && i + 1 < argc)
 			shot_menu_steps = atoi(argv[++i]);
-		/* --menu-tab N: MENU on tab N (pm_tab, 0 Games to 5 About), and
+		/* --menu-tab N: MENU on tab N (pm_tab, 0 Games to 5 Help), and
 		 * --menu-tab-from M MS on its way there from tab M, MS into the
 		 * move (DESIGN.md 11.3) */
 		else if (!strcmp(argv[i], "--look") && i + 1 < argc)
@@ -8420,16 +8420,16 @@ int main(int argc, char *argv[])
 		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
-		/* MENU > About > Report a Bug: off, sending, sent, failed, limit,
+		/* MENU > Help > Report a Bug: off, sending, sent, failed, limit,
 		 * what; idea, Suggest an Idea */
 		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
-		/* MENU > About > Test This Build: start, sending, failed, limit,
+		/* MENU > Help > Test This Build: start, sending, failed, limit,
 		 * last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
-		 * test build's About tab and screen on a build that is not one */
+		 * test build's Help tab and screen on a build that is not one */
 		else if (!strcmp(argv[i], "--test-build") && i + 1 < argc) setenv("ZYPEROS_DESK_VERSION", argv[++i], 1);
 #endif
 		else if (!strcmp(argv[i], "--about")) {

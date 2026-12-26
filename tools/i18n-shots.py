@@ -333,7 +333,7 @@ EXTRA = {
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
-    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # MENU > Help > Report a Bug: the code alone (no Wi-Fi), its logs
     # going, sent and not sent, and Y's What It Sends
     "report-off": ("demo", "PS1", ["--report", "off"]),
     "report-sending": ("demo", "PS1", ["--report", "sending"]),
@@ -346,12 +346,12 @@ EXTRA = {
     "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
     "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
-    # MENU > About > Suggest an Idea: the code alone, B alone
+    # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
-    # MENU > About > Test This Build, as a release candidate: About's tab
+    # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
-    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
+    "menu-help-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
     "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
     "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
     "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
@@ -1355,7 +1355,7 @@ SOME_HANDHELDS.add("menu-throttle")
 EXTRA.setdefault("menu-throttle-list", ("demo", "PS1", ["--menu", "Slow Down At", "--press", "a"]))
 SHOT_SETTINGS["menu-throttle-list"] = {"throttle": "90"}
 SOME_HANDHELDS.add("menu-throttle-list")
-# MENU > About on its last row while Developer Mode is on: Developer Tools
+# MENU > System on its last row while Developer Mode is on: Developer Tools
 # (src/devtools.h), the row in the language on, its pages in English
 EXTRA.setdefault("menu-devtools", ("demo", "PS1", ["--menu", "Developer Tools"]))
 SHOT_SETTINGS["menu-devtools"] = {"devmode": "1"}

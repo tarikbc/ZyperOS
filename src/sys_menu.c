@@ -106,10 +106,10 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
-	case PM_DEVELOPER:
+	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
-	case PM_TEST: case PM_ABOUT: case PM_REPORT: case PM_IDEA: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
-		return PT_ABOUT;
+	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_REPORT: case PM_IDEA:
+		return PT_HELP;
 	case PM_ROWS:
 		break;
 	}
@@ -124,7 +124,7 @@ const char *sys_menu_tab_name(pm_tab t)
 	case PT_SOUND:       return T(S_SYSMENU_TAB_SOUND);
 	case PT_CONNECTIONS: return T(S_SYSMENU_TAB_CONNECTIONS);
 	case PT_SYSTEM:      return T(S_SYSMENU_TAB_SYSTEM);
-	case PT_ABOUT:       return T(S_SYSMENU_TAB_ABOUT);
+	case PT_HELP:        return T(S_SYSMENU_TAB_HELP);
 	case PT_TABS:        break;
 	}
 	return "ZyperOS";
@@ -898,7 +898,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
-	/* Its name in the language on, as About's other rows; its pages stay
+	/* Its name in the language on, as System's other rows; its pages stay
 	 * English (src/devtools.h): a tool for people who use SSH */
 	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	/* A development image's is a switch (the link always up, usblink.h);
@@ -940,7 +940,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * while Wi-Fi is on (src/report_screen.h). Needs nothing to open: no
 	 * Wi-Fi is the code alone. */
 	full[PM_REPORT]       = (menu_row){ T(S_REPORT_ROW), NULL, true  };
-	/* On a test build, About's first: its tests on the Board and the logs
+	/* On a test build, Help's first: its tests on the Board and the logs
 	 * at the end (src/testbuild_screen.h), its value the build's name */
 	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
 	/* The Board's form on an idea, every build (src/report_screen.h) */

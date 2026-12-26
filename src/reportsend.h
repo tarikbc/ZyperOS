@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_REPORTSEND_H
 #define ZYPEROS_REPORTSEND_H
 
-/* The logs sent to the Board, for MENU > About > Report a Bug
+/* The logs sent to the Board, for MENU > Help > Report a Bug
  * (src/report_screen.h) and Test This Build (src/testbuild_screen.h): the
  * pack Wi-Fi File Transfer's Download logs makes (src/logpack.h, the names
  * in it masked), its contents gathered on the screens' thread and packed

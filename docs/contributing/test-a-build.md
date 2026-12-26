@@ -17,7 +17,7 @@ Each handheld's channel on [the ZyperOS Discord](ask.md#the-development-channels
 
 The first time a test build starts, it says "This Is a Test Build". Choose Start Testing, or Later.
 
-Later, the tests are in **MENU**, About, Test This Build. It is the first row, and its value is the build's name, for example rc.2. The screen shows a code and three steps:
+Later, the tests are in **MENU**, Help, Test This Build. It is the first row, and its value is the build's name, for example rc.2. The screen shows a code and three steps:
 
 1. Scan: your tests open.
 2. Test, answer on the phone.

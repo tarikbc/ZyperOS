@@ -3183,7 +3183,7 @@ build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.
 
 # Developer Tools' list and pages drawn as each handheld draws them, in both
 # themes (tools/devtools-shot-check.py): nothing cut, the test's frame its
-# own, and MENU > About's row there with Developer Mode on and gone with it
+# own, and MENU > System's Developer Tools row there with Developer Mode on and gone with it
 # off. --keep DIR keeps the frames.
 check-devtools-shots:
 	@if pkg-config --exists sdl2 SDL2_ttf SDL2_image; then \
