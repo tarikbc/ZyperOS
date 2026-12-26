@@ -35,6 +35,9 @@ export function zone() {
 // each zone, by the runtime's own name, so there are only as many as there are zones
 const clocks = new Map();
 function wall(t, z) {
+  // UTC needs no clock. A program's first Intl clock costs more processor time than
+  // the free plan gives a whole tick, and the timer, which starts afresh, asks in UTC only
+  if (z === "UTC") return Math.floor(t / 1000) * 1000;
   if (!clocks.has(z)) clocks.set(z, new Intl.DateTimeFormat("en-US", { timeZone: z, calendar: "gregory", numberingSystem: "latn", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }));
   const p = Object.fromEntries(clocks.get(z).formatToParts(t).map(x => [x.type, Number(x.value)]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);

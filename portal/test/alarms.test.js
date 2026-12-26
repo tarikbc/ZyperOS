@@ -101,6 +101,13 @@ describe("an alarm goes on and off", () => {
     await alarmsForReport(env, t + 6 * MIN);
     expect(lines()).toBe(1);
   });
+  it("the timer leaves them when a report wrote them in the last 5 minutes, and writes them itself when none did", async () => {
+    const [, id] = await maint(), { token } = await newMachine(env, id, "Mac"), t0 = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(t0);
+    const kept = async () => JSON.parse((await all("SELECT value FROM settings WHERE key = 'control_room_alarms'"))[0].value).at - t0;
+    const tick = () => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 22, 12, 15) }, { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+    await send(token, queue(0));
+    for (const [min, at] of [[4, 0], [5, 5 * MIN], [20, 20 * MIN]]) { clock.mockReturnValue(t0 + min * MIN); await tick(); expect(await kept(), `${min} minutes later`).toBe(at); }
+  });
   it("a refused report writes no alarm", async () => {
     const [, id] = await maint();
     const { token } = await newMachine(env, id, "Mac");

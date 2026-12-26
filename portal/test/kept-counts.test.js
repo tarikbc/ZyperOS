@@ -260,7 +260,11 @@ describe("what the list shows beside an item", () => {
 });
 
 describe("the watch on the kept numbers", () => {
-  const nine = h => ({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 22, h) }), tick = h => worker.scheduled(nine(h), { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+  const nine = h => ({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 22, h) }), tick = async h => {
+    // Hours after the one before: the alarms it wrote are old (alarmsForReport leaves those of the last 5 minutes)
+    await run("DELETE FROM settings WHERE key = 'control_room_alarms'");
+    await worker.scheduled(nine(h), { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+  };
   const alarm = async () => (await all("SELECT key FROM alarms WHERE key = 'kept' AND off_at IS NULL")).length;
   it("finds a number that is wrong and names it, once a day; a right one lights nothing", async () => {
     const [c, p] = await signedIn("tarik", { github: "tarikbc", maint: true }), ids = [];

@@ -498,7 +498,7 @@ export async function recordAlarms(env, t = now(), old = 0) {
   await putSetting(env.DB, KEPT, JSON.stringify(answer));
   return answer;
 }
-// The alarms and the work that goes first, for a machine's report. A report
+// The alarms and the work that goes first, for a machine's report and the timer. A report
 // comes each minute from each machine, day and night, and the line asks
 // GitHub when its read is old. So reports read it once in 5 minutes for the
 // whole Board, and get the kept answer in between. The first report after that moves the time in one statement, so of two that come
