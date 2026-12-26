@@ -16,6 +16,19 @@ it = Computer connesso
 vi = Đã kết nối máy tính
 ko = 컴퓨터 연결됨
 
+[xfer.toast_charge_only]
+note = Under "Computer Connected" on the toast a computer on the USB cable brings up: what the cable does now. A state, not a command: the "only" stays. The words of the tile (xfer.tile_charge_only), on one line.
+en = Charge Only
+zh-Hans = 仅充电
+es = Solo cargar
+pt-BR = Só carregar
+fr = Recharge seule
+de = Nur laden
+ja = 充電のみ
+it = Solo ricarica
+vi = Chỉ sạc
+ko = 충전만
+
 [xfer.toast_files]
 note = On the toast a computer on the USB cable brings up, beside the button that opens Quick Settings, where its files are a press away. One short word.
 en = Files

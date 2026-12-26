@@ -2363,7 +2363,7 @@ static void shot_compose_once(app *a)
 	if (shot_menu_lock >= 0) mk_lock_shot(a, shot_menu_lock);
 	if (shot_menu_notice) mk_notice_shot(a);
 	if (shot_cable_toast) {
-		hometoast_show(&(notice){ .head = T(S_XFER_COMPUTER_CONNECTED), .body = T(S_KEYHINT_CHARGE_ONLY),
+		hometoast_show(&(notice){ .head = T(S_XFER_COMPUTER_CONNECTED), .body = T(S_XFER_TOAST_CHARGE_ONLY),
 		                          .art = TOASTART_CABLE },
 		               shot_cable_toast == 1 ? "SELECT" : NULL, T(S_XFER_TOAST_FILES), DS_MS_HOLD_LONG);
 		hometoast_shot(a->r);
