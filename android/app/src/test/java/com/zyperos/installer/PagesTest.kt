@@ -442,7 +442,7 @@ class PagesTest {
         assertEquals(Res(R.string.zy_stock_unreadable, "b.dtb"), pages.stockNote(s.copy(stock = StockRead(found(StockTree.Kind.UNREADABLE, file = "b.dtb")))))
     }
 
-    /** The stock card left in the reader is never the one written, unless it was the one chosen */
+    /** The stock card left in the reader is never the one written */
     @Test
     fun theStockCardInTheReaderStopsTheWrite() {
         val chosen = at(Step.BOARD, "r36s", reader(card = blank.copy(id = 1))).copy(action = Action.FRESH)
@@ -456,9 +456,26 @@ class PagesTest {
         // Read once more while it is there, it is still not the card chosen; swapped back, nothing stops
         assertEquals(2L, pages.stockRead(left, tree, 2).inPlace)
         assertNull(pages.problem(inReader(read, 1), Step.CARD))
-        // The card chosen is the stock card itself, or no tree was on the one read
-        assertNull(pages.stockRead(chosen, tree, 1).inPlace)
+        // No tree on the card read: it is no stock card
         assertNull(pages.stockRead(chosen, found(StockTree.Kind.NO_CARD), 2).inPlace)
+        assertNull(pages.stockRead(chosen, found(StockTree.Kind.NO_CARD), 2).card)
+    }
+
+    /**
+     * The card chosen before it was read is the stock card itself: it isn't written either, and a
+     * later read that finds no tree on another card doesn't let it be
+     */
+    @Test
+    fun theStockCardChosenFirstIsNotWritten() {
+        val chosen = at(Step.BOARD, "r36s", reader(card = blank.copy(id = 1))).copy(action = Action.FRESH)
+        val tree = found(StockTree.Kind.READ, listOf("k36p4"), "a.dtb")
+        val read = pages.withStock(chosen, pages.stockRead(chosen, tree, 1)).copy(step = Step.REVIEW)
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(read, Step.CARD))
+        assertEquals(Step.CARD, pages.blocker(read)?.second)
+        val again = pages.withStock(read, pages.stockRead(read, found(StockTree.Kind.NO_CARD), 2))
+        assertEquals(Note(Res(R.string.zy_card_stock), true), pages.problem(again, Step.CARD))
+        // Another card in its place is not refused for it
+        assertNull(pages.problem(again.copy(readers = listOf(reader(card = blank.copy(id = 3)))), Step.CARD))
     }
 
     /** A reader that goes away each time its card is taken out: the swap for the stock card and back keeps every choice */

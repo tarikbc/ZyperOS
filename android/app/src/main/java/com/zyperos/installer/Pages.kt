@@ -92,6 +92,8 @@ data class StockRead(
     val error: Words? = null,
     /** The stock card's id (CardInfo.id), when it went in the reader where the card chosen was */
     val inPlace: Long? = null,
+    /** The stock card's id (CardInfo.id), whichever card was chosen: null when no stock tree was on the card read */
+    val card: Long? = null,
 )
 
 data class UiState(
@@ -117,6 +119,11 @@ data class UiState(
     /** The stock card read on the Board step, and whether it is being read (Pages.withStock) */
     val stock: StockRead? = null,
     val stockReading: Boolean = false,
+    /**
+     * Every card read as the stock card while the app is open, by its id (CardInfo.id), kept
+     * whatever is read later: never the card written, as nothing here lets the player say it is
+     */
+    val stocks: Set<Long> = emptySet(),
     /** A rumble motor the owner added (r36s.rs's MOTOR): ticked beside a board that can take one, off until it is */
     val motor: Boolean = false,
     /** The screen panel row picked, by id, for a handheld with panels: null is the first row, or the card's own on an update */
@@ -300,7 +307,7 @@ class Pages(val data: InstallerData) {
      * that is not among them is picked again; an update keeps what it had
      */
     fun withStock(s: UiState, stock: StockRead): UiState {
-        val t = s.copy(stock = stock, stockReading = false)
+        val t = s.copy(stock = stock, stockReading = false, stocks = s.stocks + listOfNotNull(stock.card))
         if (stock.found == null) return t
         val fits = stockBoards(t).map { it.id }
         return when {
@@ -310,10 +317,13 @@ class Pages(val data: InstallerData) {
         }
     }
 
-    /** The stock card, read for its board, is in the reader where the card chosen was: it is not the one to write */
+    /**
+     * The stock card, read for its board, is the card in the reader chosen: it is not the one to
+     * write, whether it went in where the card chosen was or was the card chosen before it was read
+     */
     fun stockInPlace(s: UiState): Boolean {
         val id = selected(s)?.card?.id
-        return id != null && id == s.stock?.inPlace
+        return id != null && (id == s.stock?.inPlace || id in s.stocks)
     }
 
     /**
@@ -322,8 +332,9 @@ class Pages(val data: InstallerData) {
      */
     fun stockRead(s: UiState, found: StockTree.Found, id: Long): StockRead {
         val chosen = s.lost ?: selected(s)
-        val swapped = found.kind != StockTree.Kind.NO_CARD && (id != chosen?.card?.id || id == s.stock?.inPlace)
-        return StockRead(found, inPlace = if (swapped) id else null)
+        val stock = found.kind != StockTree.Kind.NO_CARD
+        val swapped = stock && (id != chosen?.card?.id || id == s.stock?.inPlace)
+        return StockRead(found, inPlace = if (swapped) id else null, card = if (stock) id else null)
     }
 
     /** What reading the stock card came to, as the Board step says it; null before it is read */
