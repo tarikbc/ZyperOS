@@ -194,7 +194,8 @@ def claims(pages, feats):
                 if state is None:
                     continue  # it depends on the unit (config/handheld-names): the page says which
                 if (mark[1] == "yes" and state != "works") or (mark[1] == "no" and state in ("works", "untried")):
-                    bad.append('%s: the row "%s" has a %s, and ZyperOS %s\'s table says %s for "%s" on it: change the row, or the table (site/features.json)'
+                    bad.append('%s: the row "%s" has a %s, and ZyperOS %s\'s table says %s for "%s" on it: change the row, or the table '
+                               '(config/feature-gaps, then make feature-matrix and make site-features)'
                                % (where, title, {"yes": "tick", "no": "cross"}[mark[1]], feats["version"], say[state], name[f]))
     return bad
 

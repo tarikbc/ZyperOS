@@ -1,5 +1,5 @@
 {
- "about": "What each handheld does in the release that is out, for zyperos.com. It was read from the code of that release's own tag, so an edit here says something the release does not.",
+ "about": "What each handheld does in the release that is out, for zyperos.com. make site-features writes it from the release's own code (tools/feature-matrix.py --site): never edit it here.",
  "version": "1.1.2",
  "handhelds": [
   {
