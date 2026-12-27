@@ -477,6 +477,8 @@ def page_build(out, name):
         fail(f"/{name}/ has no canonical link")
     english = picked_first(english[:canonical.end()] + "\n" + alternates(hrefs) + english[canonical.end():], hrefs)
     gaps = {}
+    alt = re.search(r'<meta property="og:image:alt" content="([^"]*)"', english)
+    own_picture = {key(alt[1])} if alt and site_share.page_row(f"/{name}/") else set()
     for lang in LANGS:
         here = hrefs[lang["code"]]
         url = SITE + here
@@ -486,7 +488,8 @@ def page_build(out, name):
         page = english
         if lang["dir"]:
             page, missing = say_all(page, words, inline=PAGE_INLINE)
-            gaps[lang["code"]] = len(missing)
+            # The home picture's words are not the page's when it has a picture of its own: wear() gives it that one's
+            gaps[lang["code"]] = len(missing - own_picture)
             prefix = "/" + lang["dir"]
             page = re.sub(rf'\b(href|action)="/({LOCAL})/', rf'\1="{prefix}/\2/', page)
             page = re.sub(r'\bhref="/(#[^"]*)?"', lambda m: f'href="{prefix}/{m.group(1) or ""}"', page)

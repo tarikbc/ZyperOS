@@ -118,7 +118,7 @@ describe("a tester's report", () => {
     await call(`/board/t?h=r36s&v=${V}&b=plus-v20&t=abcdefghjk`, { cookie: c });
     await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
     expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "held" }]);
-    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain("/report/");
+    expect(await (await call("/board/control-room", { cookie: m })).text()).toContain("/report/");
   });
   it("one person attaches logs to 10 reports a day at most", async () => {
     const [c, p] = await signedIn("joshua");
@@ -145,7 +145,7 @@ describe("a tester's report", () => {
     await answer(c, 1, "ok");
     await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
     const rep = await one("SELECT id FROM reports WHERE person_id = ?", p);
-    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain(`/board/t/${V}/report/${rep.id}`);
+    expect(await (await call("/board/control-room", { cookie: m })).text()).toContain(`/board/t/${V}/report/${rep.id}`);
     await call(`/board/t/${V}/report/${rep.id}/count`, { method: "POST", cookie: m });
     expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "ok" }]);
   });

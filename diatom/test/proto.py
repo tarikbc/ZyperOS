@@ -90,7 +90,7 @@ class Diatom:
 
 def main():
     if not os.path.exists(BIN):
-        print(f"  skip  protocol: no {os.path.relpath(BIN, ROOT)}; run make first")
+        print(f"  skipped: the protocol, no {os.path.relpath(BIN, ROOT)} (make)")
         return 0
 
     with Diatom() as d:

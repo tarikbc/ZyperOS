@@ -18,11 +18,16 @@ static int  g_panel_w, g_panel_h;
 static int  g_surface_w, g_surface_h;
 static bool g_turned;
 
+#include "vk_turn.h"
+#include <poll.h>   /* a Vulkan frame's sync file, where EGL would not take it */
+
 /* Frames handed over by present(). Three, with the Brick's roles: front is
  * the last one drawn (kept for a capture), inflight is being drawn now,
  * pending is published and waiting. present() writes into whichever holds no
  * role and steals pending when all three are taken. Latest wins. */
 #define MAILBOX_FRAMES 3
+_Static_assert(MAILBOX_FRAMES == DIATOM_GPU_SLOTS, "a GPU core is told the mailbox's slots");
+#include "mailbox_pick.h"
 typedef struct {
 	uint8_t      *pixels;
 	size_t        cap;
@@ -45,6 +50,9 @@ typedef struct {
 	GLuint        gpu_tex;
 	int           tex_w, tex_h;
 	EGLSyncKHR    fence;
+	/* A Vulkan core's frame: its end as a sync file in place of `fence`,
+	 * -1 for none (port/vk_gpu.h); turned into a fence by the thread */
+	int           fence_fd;
 	unsigned      seq;          /* present_gpu's count, for the turn-taking */
 	/* A loading picture (diatom_port_loading): the whole surface, nothing
 	 * under it or over it */
@@ -134,6 +142,11 @@ static EGLSyncKHR g_gpu_throttle = EGL_NO_SYNC_KHR;
  * last one the thread has drawn to the panel, by present_gpu's count. Under
  * g_mx. */
 static unsigned   g_gpu_seq, g_gpu_blitted;
+/* A Vulkan core's frames (port/vk_gpu.h): shared images, their turn, and
+ * whether the host fast-forwards. The last two under g_mx. */
+static bool       g_gpu_shared;
+static vk_turn    g_vk_turn = VK_TURN_INIT;
+static bool       g_vk_fast;
 
 static PFNEGLCREATESYNCKHRPROC     p_create_sync;
 static PFNEGLDESTROYSYNCKHRPROC    p_destroy_sync;
@@ -161,6 +174,20 @@ static void wait_sync(EGLSyncKHR s)
 	p_destroy_sync(g_egl_display, s);
 }
 
+#ifndef EGL_SYNC_NATIVE_FENCE_ANDROID
+#define EGL_SYNC_NATIVE_FENCE_ANDROID    0x3144
+#define EGL_SYNC_NATIVE_FENCE_FD_ANDROID 0x3145
+#endif
+
+/* A sync file signalled, or `ms` gone: the CPU's wait, where the GPU's is
+ * not to be had */
+static void fd_wait(int fd, int ms)
+{
+	struct pollfd p = { fd, POLLIN, 0 };
+
+	while (poll(&p, 1, ms) < 0 && errno == EINTR) {}
+}
+
 /* A frame dropped unseen (stolen from pending) leaves its fence unwaited. */
 static void drop_fence(int slot)
 {
@@ -171,6 +198,10 @@ static void drop_fence(int slot)
 	if (f->gpu && f->fence != EGL_NO_SYNC_KHR) {
 		p_destroy_sync(g_egl_display, f->fence);
 		f->fence = EGL_NO_SYNC_KHR;
+	}
+	if (f->gpu && f->fence_fd >= 0) {
+		close(f->fence_fd);
+		f->fence_fd = -1;
 	}
 }
 
@@ -188,6 +219,19 @@ static void drop_fence(int slot)
  * extension is missing. */
 static void gpu_frame_ready(mailbox_frame *f)
 {
+	/* A Vulkan core's frame (port/vk_gpu.h): its sync file as a fence of
+	 * this thread's, EGL's from here on; the CPU waits where EGL would not
+	 * take it */
+	if (f->gpu && f->fence_fd >= 0) {
+		EGLint a[] = { EGL_SYNC_NATIVE_FENCE_FD_ANDROID, f->fence_fd, EGL_NONE };
+
+		f->fence = p_create_sync(g_egl_display, EGL_SYNC_NATIVE_FENCE_ANDROID, a);
+		if (f->fence == EGL_NO_SYNC_KHR) {
+			fd_wait(f->fence_fd, 1000);
+			close(f->fence_fd);
+		}
+		f->fence_fd = -1;
+	}
 	if (!f->gpu || f->fence == EGL_NO_SYNC_KHR) return;
 	if (p_server_wait) {
 		p_server_wait(g_egl_display, f->fence, 0);

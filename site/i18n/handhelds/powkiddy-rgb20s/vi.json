@@ -33,7 +33,7 @@
  "Headphones": "Tai nghe",
  "[yes] Its headphone jack, on the R36S's lines": "[yes] Giắc tai nghe, trên các đường của R36S",
  "Install ZyperOS on the RGB20S": "Cài ZyperOS lên RGB20S",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "Cắm thẻ microSD vào máy tính, mở ZyperOS Installer, chọn Powkiddy RGB20S ở trang đầu, rồi chọn thẻ.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick Powkiddy RGB20S on the first page, then the card.": "Mở ZyperOS Installer trên máy tính, hoặc trên điện thoại Android có đầu đọc thẻ USB, với thẻ microSD cắm vào, chọn Powkiddy RGB20S ở trang đầu, rồi chọn thẻ.",
  "Choose Erase and install. The installer writes the R36S's card with the RGB20S's two lines, for its panel and its motor.": "Chọn Erase and install. Trình cài đặt ghi thẻ R36S cùng hai dòng của RGB20S, cho panel và mô-tơ.",
  "Put the card in the TF1-OS slot and turn the RGB20S on.": "Cắm thẻ vào khe TF1-OS rồi bật RGB20S.",
  "By hand, on a card written for the R36S: take the <code>#</code> off both lines under \"A POWKIDDY RGB20S?\" in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive.": "Làm tay, trên thẻ đã ghi cho R36S: bỏ dấu <code>#</code> ở cả hai dòng dưới “A POWKIDDY RGB20S?” trong <code>r36s-boot.txt</code> trên ổ <strong>R36SBOOT</strong>.",

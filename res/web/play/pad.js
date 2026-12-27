@@ -30,6 +30,39 @@
 	const BIT = { b: 1, y: 2, select: 4, start: 8, up: 16, down: 32, left: 64, right: 128, a: 256, x: 512, l: 1024, r: 2048 };
 	const DPAD = BIT.up | BIT.down | BIT.left | BIT.right;
 	const AB = BIT.a | BIT.b;
+	/* A computer's keys for the pad's buttons: the one table of them. play.js
+	 * reads and draws from it, and so do the site's demo and the checks, so a
+	 * key that is shown is a key that plays. `key` is KeyboardEvent.key in
+	 * small letters: what is printed on the key, so Z is the key with a Z on
+	 * it on an AZERTY and a QWERTZ too. `cap` is its drawing (art.js's
+	 * cap-<cap>). `code` is where the key is on a US keyboard, for a layout
+	 * that has no Latin letters on its keys' first level. */
+	const KEYS = [
+		{ id: 'up', cap: 'up', key: 'arrowup', code: 'ArrowUp' },
+		{ id: 'down', cap: 'down', key: 'arrowdown', code: 'ArrowDown' },
+		{ id: 'left', cap: 'left', key: 'arrowleft', code: 'ArrowLeft' },
+		{ id: 'right', cap: 'right', key: 'arrowright', code: 'ArrowRight' },
+		{ id: 'a', cap: 'x', key: 'x', code: 'KeyX' },
+		{ id: 'b', cap: 'z', key: 'z', code: 'KeyZ' },
+		{ id: 'x', cap: 's', key: 's', code: 'KeyS' },
+		{ id: 'y', cap: 'a', key: 'a', code: 'KeyA' },
+		{ id: 'l', cap: 'q', key: 'q', code: 'KeyQ' },
+		{ id: 'r', cap: 'w', key: 'w', code: 'KeyW' },
+		{ id: 'select', cap: 'shift', key: 'shift', code: '' },
+		{ id: 'start', cap: 'enter', key: 'enter', code: '' },
+	];
+	/* The button a key is, or 0. By what the key says; where it says a letter
+	 * that is not a Latin one (a Russian or a Korean keyboard) or nothing yet
+	 * (Process, Dead and Unidentified: a Japanese or a Vietnamese input
+	 * method took it), by its place. A Latin letter is never looked up by its
+	 * place: on an AZERTY that is another button's key. */
+	function keyBit(e) {
+		const key = (e.key || '').toLowerCase();
+		let k = KEYS.find((x) => x.key === key);
+		if (!k && (!key || key === 'process' || key === 'dead' || key === 'unidentified' || (key.length === 1 && key > '\x7f')))
+			k = KEYS.find((x) => x.code && x.code === e.code);
+		return k ? BIT[k.id] : 0;
+	}
 	/* The d-pad's eight directions, an eighth of the circle each, from the
 	 * right going clockwise */
 	const DIRS = [BIT.right, BIT.right | BIT.down, BIT.down, BIT.down | BIT.left,
@@ -47,6 +80,27 @@
 	const ART_DPAD = 50, ART_ROUND = 30, ART_PILL_W = 36, ART_PILL_H = 14;
 	/* and the d-pad's round well 56 and a round key's 34 */
 	const ART_WELL = 56, ART_ROUND_WELL = 34;
+	/* A keyboard's caps, in their own cells with the outline (art.js): a
+	 * letter, an arrow, Shift and Enter; and the four arrows as they stand on
+	 * a keyboard, Up over Down, a cell between two */
+	const CAP = { letter: [18, 19], up: [19, 13], down: [19, 13], left: [18, 13], right: [18, 13], shift: [22, 15], enter: [22, 15] };
+	const CLUSTER_H = 27;
+	/* The largest a cap's cell is, and the least, in CSS px */
+	const CAP_CELL = 2, CAP_CELL_MIN = 1;
+	/* The space between a cap and its button, and the least to anything else */
+	const CAP_GAP = 6, CAP_CLEAR = 3;
+	/* And to another button, so whose cap it is is plain */
+	const CAP_OTHER = 9;
+	/* Where a cap may stand by its button, the first that is free: a cap's
+	 * side of it, as a step right and down. A round key's outer side, so the
+	 * thumb's side of a phone stays as it is; under a pill on a page on its
+	 * side, beside it upright */
+	const BY = {
+		four: { x: [[0, -1], [-1, -1], [1, -1]], y: [[-0.8, 1], [-1, 0], [0, 1]], a: [[0.8, 1], [1, 0], [0, 1]], b: [[0, 1], [-1, 1], [1, 1]] },
+		l: [[-0.8, 1], [0, 1]], r: [[0.8, 1], [0, 1]],
+		side: { a: [[-1, -0.3], [-1, 0], [0, -1]], b: [[1, 0.3], [1, 0], [0, 1]], select: [[0, 1], [-1, 0], [1, 0], [0, -1]], start: [[0, 1], [1, 0], [-1, 0], [0, -1]] },
+		up: { a: [[-1, 0], [-1, -0.3], [0, -1]], b: [[1, 0], [1, 0.3], [0, 1]], select: [[-1, 0], [0, 1]], start: [[1, 0], [0, 1]] },
+	};
 	/* The least space, in CSS px, between two things that are drawn, and
 	 * between one and the picture */
 	const SPACE = 8;
@@ -101,8 +155,8 @@
 	 * safe area, { top, right, bottom, left }.
 	 * o.picture: the game's picture in its own pixels, { w, h } (an NES's
 	 * 256 by 240 if not given), and o.dpr the screen's device pixels to a
-	 * CSS px. o.has: the game's buttons (an NES's if not given). o.under:
-	 * the height of a line under the bar, a computer's keys, upright. Gives the boxes play.js draws (bar, view, the picture's room,
+	 * CSS px. o.has: the game's buttons (an NES's if not given). o.foot: a
+	 * strip at the bottom that the pad leaves free. Gives the boxes play.js draws (bar, view, the picture's room,
 	 * and pic, the picture in it; dpad, a, b, select, start),
 	 * and what a touch is read by: `top`, above which nothing is the pad,
 	 * and `mid`, the line between the halves. */
@@ -134,8 +188,8 @@
 		 * and the picture. The cell is the largest whole number of device
 		 * pixels that leaves that space SPACE or more. */
 		let c = 0, gap = 0, ux = 0, uy = 0, dw = 0, rw = 0, cy = 0, room = 0;
-		const bar = side ? BAR[1] : BAR[0] + (o.under || 0);
-		const bottom = H - (side ? 10 : 12);
+		const bar = side ? BAR[1] : BAR[0];
+		const bottom = H - (side ? 10 : 12) - (o.foot || 0);
 		/* The pad for a cell of n device pixels, in a strip `wide` across
 		 * (upright: the page between its margins; on its side: one half's
 		 * room) and `tall` high: true when it fits */
@@ -249,6 +303,87 @@
 		return L;
 	}
 
+	/* A computer's keys on the pad: layout(w, h, o) with a cap of the table
+	 * (KEYS) beside each button the game has, L.caps, each { id, cap, bit, cx,
+	 * cy, w, h } in CSS px, and the caps' cell, L.capCell. With o.arrows the
+	 * four arrows stand under the d-pad. The caps are as large as they may be,
+	 * up to CAP_CELL, with every one of them clear of all that is drawn, and
+	 * the picture as large as it is without them; in a page too small for that
+	 * the arrows go first, then a cap that has no place. */
+	function guide(w, h, o) {
+		o = o || {};
+		const dpr = o.dpr || 1, has = o.has === undefined ? NES : o.has;
+		const base = layout(w, h, o);
+		const most = Math.max(1, Math.floor(CAP_CELL * dpr)), least = Math.max(1, Math.ceil(CAP_CELL_MIN * dpr));
+		const want = KEYS.filter((k) => (has & BIT[k.id]) && !(BIT[k.id] & DPAD)).length;
+		for (const arrows of o.arrows && (has & DPAD) === DPAD ? [true, false] : [false]) {
+			for (let n = most; n >= least; n--) {
+				const c = n / dpr;
+				const L = arrows ? layout(w, h, Object.assign({}, o, { foot: CLUSTER_H * c + CAP_GAP })) : base;
+				if (L.pic.h < base.pic.h - 0.01 || L.cell < base.cell - 1e-9) continue;
+				const caps = capsAt(L, has, c, o, arrows);
+				if (caps.length === want + (arrows ? 4 : 0) || !arrows && n === least) return Object.assign(L, { caps, capCell: c });
+			}
+		}
+		return Object.assign(base, { caps: [], capCell: 0 });
+	}
+
+	/* The caps for a cell of c CSS px that have a place */
+	function capsAt(L, has, c, o, arrows) {
+		const ins = Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, o.inset);
+		const page = { x: ins.left + 4, y: ins.top + 2, r: L.w - ins.right - 4, b: L.h - ins.bottom - 2 };
+		const rounds = ['dpad', 'a', 'b', 'x', 'y'].filter((id) => L[id] && L[id].well && (id === 'dpad' || has & BIT[id]))
+			.map((id) => ({ id, cx: L[id].cx, cy: L[id].cy, r: L[id].well / 2 }));
+		/* The picture with its dark frame, the bar, the pills and shoulders */
+		const boxes = ['select', 'start', 'l', 'r'].filter((id) => L[id] && has & BIT[id]).map((id) => Object.assign({ id }, L[id])).concat(L.more,
+			[{ x: L.pic.x - 4, y: L.pic.y - 4, w: L.pic.w + 8, h: L.pic.h + 8 }, L.bar]);
+		const caps = [];
+		const far = (q, own) => own && q.id && q.id !== own ? CAP_OTHER : CAP_CLEAR;
+		const free = (r, own) => r.x >= page.x && r.y >= page.y && r.x + r.w <= page.r && r.y + r.h <= page.b
+			&& boxes.concat(caps.map((k) => ({ x: k.cx - k.w / 2, y: k.cy - k.h / 2, w: k.w, h: k.h })))
+				.every((q) => Math.hypot(Math.max(r.x - q.x - q.w, 0, q.x - r.x - r.w), Math.max(r.y - q.y - q.h, 0, q.y - r.y - r.h)) >= far(q, own) - 1e-9)
+			&& rounds.every((q) => Math.hypot(Math.max(r.x - q.cx, 0, q.cx - r.x - r.w), Math.max(r.y - q.cy, 0, q.cy - r.y - r.h)) >= q.r + far(q, own));
+		const size = (k) => { const s = CAP[k.cap] || CAP.letter; return { w: s[0] * c, h: s[1] * c }; };
+		/* Where a cap goes one of its ways, or null where it is not free */
+		const put = (k, way) => {
+			const at = L[k.id], s = size(k);
+			let cx, cy;
+			if (at.well) {
+				/* From its button's middle that way, until it is clear of it */
+				const len = Math.hypot(way[0], way[1]), vx = way[0] / len, vy = way[1] / len;
+				let d = at.well / 2;
+				const space = () => Math.hypot(Math.max(Math.abs(vx) * d - s.w / 2, 0), Math.max(Math.abs(vy) * d - s.h / 2, 0));
+				while (space() < at.well / 2 + CAP_GAP - 2) d += 1;
+				cx = at.cx + vx * d;
+				cy = at.cy + vy * d;
+			} else {
+				cx = at.x + at.w / 2 + (Math.abs(way[0]) < 1 && way[1] ? way[0] * (at.w / 2 - s.w / 2) : way[0] * (at.w / 2 + CAP_GAP + s.w / 2));
+				cy = at.y + at.h / 2 + way[1] * (at.h / 2 + CAP_GAP + s.h / 2);
+			}
+			return free({ x: cx - s.w / 2, y: cy - s.h / 2, w: s.w, h: s.h }, k.id) ? Object.assign({ id: k.id, cap: k.cap, bit: BIT[k.id], cx, cy }, s) : null;
+		};
+		const ways = (id) => id === 'l' || id === 'r' ? BY[id] : L[id].well && L.four ? BY.four[id] : BY[L.side ? 'side' : 'up'][id];
+		const mine = KEYS.filter((k) => (has & BIT[k.id]) && !(BIT[k.id] & DPAD) && L[k.id]);
+		/* Shift and Enter the same way by their pills, where there is one */
+		const pills = mine.filter((k) => k.id === 'select' || k.id === 'start');
+		if (pills.length === 2) {
+			const both = ways('select').map((way, i) => [put(pills[0], way), put(pills[1], ways('start')[i])]).find((two) => two[0] && two[1]);
+			if (both) caps.push(...both);
+		}
+		for (const k of mine) {
+			if (caps.some((x) => x.id === k.id)) continue;
+			const one = ways(k.id).map((way) => put(k, way)).find(Boolean);
+			if (one) caps.push(one);
+		}
+		if (arrows) {
+			const D = L.dpad, y = D.cy + D.well / 2 + CAP_GAP, h = CAP.up[1] * c, step = (CAP.left[0] + CAP.down[0] + 2) / 2 * c;
+			const four = [['up', 0, 0], ['left', -step, h + c], ['down', 0, h + c], ['right', step, h + c]]
+				.map(([id, dx, dy]) => Object.assign({ id, cap: id, bit: BIT[id], cx: D.cx + dx, cy: y + dy + h / 2 }, size({ cap: id })));
+			if (four.every((k) => free({ x: k.cx - k.w / 2, y: k.cy - k.h / 2, w: k.w, h: k.h }))) caps.push(...four);
+		}
+		return caps;
+	}
+
 	/* The width of the place between B and A that is both: the gap between
 	 * the two and a little of each */
 	function between(L) {
@@ -344,7 +479,7 @@
 		};
 	}
 
-	const api = { BIT, DPAD, AB, NES, fit, layout, land, track, between, pad };
+	const api = { BIT, DPAD, AB, NES, KEYS, CAP, keyBit, fit, layout, guide, land, track, between, pad };
 	if (typeof module === 'object' && module.exports) module.exports = api;
 	else root.P2PAD = api;
 })(typeof self !== 'undefined' ? self : this);

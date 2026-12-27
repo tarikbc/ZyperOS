@@ -76,8 +76,28 @@ bool mp4art_search_url(const char *artist, const char *album, char *out, size_t 
 int mp4art_tries(const char *artist, const char *album,
                   char artists[][128], char albums[][128]);
 
-/* A picture's size from its header, JPEG or PNG, without decoding it. Pure. */
+/* A picture's size from its header, without decoding it: a JPEG, a PNG, a
+ * GIF (its first picture's), a BMP or a WebP, which are the kinds a cover is
+ * found as (a file of one under a cover's name is shown too: the decoder
+ * goes by what a file holds, not by its name). The size is read the way the
+ * decoder reads it, so the two cannot differ. Pure. */
 bool mp4art_image_size(const char *path, int *w, int *h);
+
+/* The longest side a cover is decoded at. A picture of 12,000 by 12,000 is a
+ * small file and a gigabyte decoded: the handheld has less, the launcher
+ * was ended for it, and again each time that album was drawn, the picture
+ * being kept on the card. One past this is no cover, and the album has the
+ * cover ZyperOS draws. */
+#define MP4ART_MAX_SIDE 4096
+/* True for a picture whose header says both sides within MP4ART_MAX_SIDE.
+ * False for a larger one, and for a file whose size is not read
+ * (mp4art_image_size's five kinds are): the decoder opens rarer kinds too,
+ * and one of those could be of any size. Pure. */
+bool mp4art_image_fits(const char *path);
+/* The same, told apart: 1 it fits; 0 it is too large, or of a kind whose
+ * size is not read; -1 the file was not opened or not read, which says
+ * nothing of the picture (the card would not give it this time). */
+int mp4art_image_fit(const char *path);
 
 /* Start on `n` albums, the jobs copied. `reply` is where a search's answer is
  * written while it is read. False when there is nothing to do or no memory. */

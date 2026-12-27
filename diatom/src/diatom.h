@@ -21,6 +21,7 @@
 #include "diatom_port.h"
 #include "libretro.h"
 #include "corefail.h"
+#include "diatom_vk.h"
 
 /* How many cores one Diatom process keeps open (the resident registry in
  * core.c, whose comment says why 64), and so how many need a table of their
@@ -135,6 +136,8 @@ void diatom_core_shelf_kinds(const char *kinds);
 /* Whether the running game's kind came from its shelf that way */
 bool diatom_core_kind_from_shelf(void);
 void diatom_core_stop(diatom_core *c);
+/* How many cores the registry holds open now */
+int diatom_cores_open(void);
 
 /* Open once and keep. Returns the same core for the same path, so a repeat
  * launch skips dlopen and retro_init. Never unloaded. Locked, so the premap's
@@ -215,6 +218,38 @@ void diatom_env_poll_hook(diatom_poll_hook fn);
  * (the core then gives the game 0xFF, as before). NULL for none. */
 #define DIATOM_ENV_LINK_HOLD (RETRO_ENVIRONMENT_PRIVATE | 0x5A4C)
 #define DIATOM_ENV_LINK_LOST (RETRO_ENVIRONMENT_PRIVATE | 0x5A4D)
+/* A core that draws with Vulkan (src/vkhw.c; src/vkhw_none.c on a port
+ * with none). offered: the port shows Vulkan cores. ready: this run's
+ * check of the whole chain passed (run at the first ask, kept). The rest
+ * are hw.c's and env.c's: the core's negotiation interface and its shared
+ * images taken (any thread), the context made for a game (start), the
+ * images it handed over taken at each frame (frame), its queue drained
+ * (idle), everything let go (end), whether the core has yet to present its
+ * first frame (booting: the warmup, warmup.h), and the interface
+ * GET_HW_RENDER_INTERFACE answers with. */
+bool diatom_vk_offered(const diatom_port_caps *caps);
+bool diatom_vk_ready(const diatom_port_caps *caps);
+bool diatom_vk_negotiation(const void *iface);
+bool diatom_vk_images(const struct diatom_vk_images *in);
+bool diatom_vk_start(const diatom_gpu_spec *spec);
+void diatom_vk_frame(void);
+void diatom_vk_idle(void);
+void diatom_vk_end(void);
+bool diatom_vk_booting(void);
+/* Vulkan is being checked or started, or is up with no frame of the core's
+ * yet: a crash now is a failed Vulkan start (crashline.h). Reads two words,
+ * for the crash handler. */
+bool diatom_vk_unproven(void);
+/* Whether this game may draw with Vulkan (RUN novulkan=, --no-vulkan) */
+void diatom_vk_allow(bool on);
+/* The port shows the images the core draws into. False: they were refused,
+ * or the core made none, and Vulkan is not tried again this run. */
+bool diatom_vk_shown(void);
+const void *diatom_vk_interface(void);
+/* And the Vulkan core's three calls, after them (src/diatom_vk.h) */
+_Static_assert(DIATOM_ENV_VK_OFFERED == (RETRO_ENVIRONMENT_PRIVATE | 0x5A56) &&
+               DIATOM_ENV_VK_IMAGES == (RETRO_ENVIRONMENT_PRIVATE | 0x5A58),
+               "the Vulkan calls are in libretro's private range");
 struct diatom_link_hold {
 	int fd;       /* in */
 	int result;   /* out */
@@ -252,14 +287,18 @@ bool diatom_env_frame_skippable(void);
 /* hw.c - a core that draws with the GPU (libretro's hardware rendering).
  * _request answers SET_HW_RENDER; _load_begin forgets the last game's ask;
  * _start brings the context up after a successful load and tells the core;
- * _unload, after retro_unload_game, tells the core the context is going and
- * takes it down. While _active, the core's frames are the port's GPU frames,
- * not pixels. */
+ * _unload, after retro_unload_game, tells the core the context is going; _end,
+ * after retro_deinit, takes it down. While _active, the core's frames are the
+ * port's GPU frames, not pixels. */
 bool diatom_hw_request(struct retro_hw_render_callback *cb, const diatom_port_caps *caps);
 void diatom_hw_load_begin(void);
 
 bool diatom_hw_start(diatom_core *c);
+/* The last start failed on Vulkan. The core is told no the next time it asks,
+ * so the same game loads again on OpenGL ES (core.c). */
+bool diatom_hw_vulkan_failed(void);
 void diatom_hw_unload(void);
+void diatom_hw_end(void);
 bool diatom_hw_active(void);
 /* main.c, for env.c: whether frames are being run faster than they are
  * shown; and whether a core's own sound thread may be held for the speaker
@@ -290,6 +329,12 @@ bool        diatom_options_set(const char *key, const char *value);
 bool        diatom_options_take_update(void);   /* consumes the flag */
 void        diatom_options_list(void);
 void        diatom_options_emit(void);   /* over the protocol, for a menu */
+/* What the core shows and hides (SET_CORE_OPTIONS_DISPLAY), its callback that
+ * brings that up to date (..._UPDATE_DISPLAY_CALLBACK), and calling it: with
+ * a game loaded and between its frames only - see options.c. */
+void        diatom_options_display(const struct retro_core_option_display *d);
+void        diatom_options_on_display(retro_core_options_update_display_callback_t fn);
+void        diatom_options_ask_display(void);
 /* Drop values the launcher set for a game that is now over - see options.c. */
 void        diatom_options_clear_pending(void);
 
@@ -525,6 +570,9 @@ typedef struct {
 	 * frame it is paused at and PAUSED. Absent or anything but "1", it runs
 	 * at once, as ever */
 	int  paused;
+	/* RUN novulkan=1: this game's Vulkan start crashed Diatom before
+	 * (crashline.h, draw=vulkan), so it draws with OpenGL ES */
+	int  novulkan;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
@@ -656,6 +704,8 @@ void diatom_proto_send(const char *fmt, ...);
 /* timeout_ms < 0 blocks. `running` is reported to a launcher that connects
  * mid-game, so a restarted launcher does not draw over live output. */
 diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running);
+/* STOP or QUIT is among the lines waiting; takes none of them, never blocks */
+bool diatom_proto_stop_waiting(void);
 
 /* An fd polled alongside the socket, purely so a blocking poll can be woken.
  * Anything readable on it makes the current poll return DIATOM_MSG_NONE, so

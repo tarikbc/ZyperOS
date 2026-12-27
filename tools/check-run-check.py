@@ -337,9 +337,15 @@ def slots(cr):
 
     # Another run holds the only slot: the heavy ones wait for it, the light
     # ones do not, and the slot is taken once the other run is killed. Killed
-    # once the light ones have all ended, and 1.5 s at least (the wait is said
-    # on its line from 1 s), "kill other" in the trace as it is: the order of
-    # the lines says the rest
+    # once the light ones have all ended, and 1.5 s at least after the run says
+    # that the heavy one waits (the wait is said on its line from 1 s), "kill
+    # other" in the trace as it is: the order of the lines says the rest. The
+    # 1.5 s are the wait's own, not this test's: the run begins 1.6 s after the
+    # killer here, as it can by itself on a loaded computer. With a count from
+    # the killer's start those 1.5 s are over before the run begins, the other
+    # run is killed as the last light one ends, the end of that one wakes the
+    # waiting heavy one at the same moment, and it starts after a wait of well
+    # under 1 s, its words unsaid (a merge train's gate, 2026-12-26)
     trace.unlink()
     trace.write_text('')
     os.environ['CHECK_HEAVY_SLOTS'] = '1'
@@ -352,11 +358,16 @@ def slots(cr):
     check(held is None, 'a slot another process holds is not taken')
     check(cr.Slots(1).holders() == ['the other run'], 'the slot says who holds it')
 
+    import io
+    out = io.StringIO()
+
     def killer():
-        soonest, until = time.monotonic() + 1.5, time.monotonic() + 30
+        soonest, until = None, time.monotonic() + 30
         while time.monotonic() < until:
+            if soonest is None and 'waiting for a heavy slot' in out.getvalue():
+                soonest = time.monotonic() + 1.5
             ended = {n for k, n in events(trace) if k == 'end'}
-            if {'light-1', 'light-2', 'light-fails'} <= ended and time.monotonic() >= soonest:
+            if {'light-1', 'light-2', 'light-fails'} <= ended and soonest is not None and time.monotonic() >= soonest:
                 break
             time.sleep(0.005)
         else:
@@ -368,8 +379,7 @@ def slots(cr):
     import threading
     threading.Thread(target=killer, daemon=True).start()
     import contextlib
-    import io
-    out = io.StringIO()
+    time.sleep(1.6)
     with contextlib.redirect_stdout(out):
         rc = cr.main(['-j', '3', 'heavy-1', 'light-1', 'light-2', 'light-fails'])
     other.wait()
@@ -1342,6 +1352,8 @@ def verdicts(cr):
             (tmp / 'logs').chmod(0o755)
             check(rc == 1 and not ran and said.count('Permission denied') >= 2 and '\nran: 0 of 2 checks\n' in said,
                   f'verdicts: a log folder that cannot be written: every check failed, said why ({rc}, {sorted(ran)})')
+        else:
+            print('skipped: a log folder that cannot be written, its mode does not stop root')
     finally:
         cr.subprocess.Popen, cr.watch, cr.Slots.take = popen, watch, take
         (cr.DECL_DIR, cr.LOGS, cr.TIMES, cr.RECORD_FILE, cr.MAKE, cr.SLOTS_DIR) = old
@@ -1494,10 +1506,10 @@ def goes_on(cr):
             f.unlink()
         ended = (lines[0] + '\nok   light-1    0.1 s\nok   light-3    0.1 s\nFAIL light-2    0.0 s  (never ran, and '
                  'nothing said why)\n\n3 checks in 0.2 s with 2 at a time; slowest: light-1 0.1 s\nran: 2 of 3 checks\n'
-                 '1 passed but said they skipped (all or a part), so checked less here:\nskip light-3  light-3: skipped, '
+                 '1 passed but said they skipped (all or a part), so checked less here:\nskip light-3  skipped: '
                  'no core\n')
         rc, said, err, ran = run('--go-on', kept('ended.log', ended), *three)
-        check(rc == 0 and ran == {'light-2'} and re.search(r'^skip light-3 +light-3: skipped, no core$', said, re.M),
+        check(rc == 0 and ran == {'light-2'} and re.search(r'^skip light-3 +skipped: no core$', said, re.M),
               f'goes on: a run that came to its end is gone on from without its logs, and a skip it said is said '
               f'again ({rc}, {sorted(ran)})')
         rc, first2, _, _ = run(*three)      # the logs here again, for the cases below
@@ -1735,39 +1747,151 @@ def i18n_english_first():
     check(rc == 1 and codes == {'en'} and 'button: drawn in no shot' in out, 'i18n, --english: the strings no shot draws too')
 
 
+def i18n_gate_draws():
+    """A release's gate takes no kept pass of the language pictures: with one
+    planted under the run's own key, it draws all the same and leaves the
+    planted one as it was"""
+    import contextlib
+    import io
+    s = i18n_tool()
+    tmp = Path(scratch.folder('check-run-shots-kept-'))
+    (tmp / 'key.txt').write_text('PLANTED: a pass nobody drew\n')
+    drawn = []
+    s.verdict_key, s.check = (lambda binary, argv: 'key'), (lambda: drawn.append(1) or 0)
+    argv0, env0 = sys.argv, dict(os.environ)
+    try:
+        for what, env, draws in (('a run by hand takes the kept pass', {}, 0),
+                                 ("a release's gate draws", {'CHECK_RELEASE_GATE': '1'}, 1),
+                                 ('ZYPEROS_SHOTS_CACHE=0 draws', {'ZYPEROS_SHOTS_CACHE': '0'}, 1)):
+            for k in ('CHECK_RELEASE_GATE', 'ZYPEROS_SHOTS_CACHE'):
+                os.environ.pop(k, None)
+            os.environ.update(env, ZYPEROS_SHOTS_CACHE_DIR=str(tmp))
+            sys.argv = ['i18n-shots', '--binary', __file__]
+            drawn.clear()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = s.main()
+            check(rc == 0 and len(drawn) == draws and ('PLANTED' in out.getvalue()) == (not draws)
+                  and (tmp / 'key.txt').read_text().startswith('PLANTED'),
+                  f'i18n, kept passes: {what} ({rc}, {len(drawn)} drawn)')
+    finally:
+        sys.argv = argv0
+        os.environ.clear()
+        os.environ.update(env0)
+
+
 def skips(cr):
     tmp = Path(scratch.folder('check-run-skips-'))
     old = cr.LOGS
     cr.LOGS = tmp
     try:
         logs = {
+            'check-other': '  skip two joins at once: no flock\nx: skip, no ALSA\n(skipped: no node)\nx: skip, no ALSA\n',
             'check-gone': 'building...\ncheck-gone: skipped, no Gambatte built for this computer (x.sh)\n',
             'check-bare': 'skipped: no SDL2 here to build the launcher with\n',
             'check-part': 'ok one\nshotfeel: PICO-8\'s shutter skipped, no ALSA on this computer\nok two\n',
             'check-ran': 'ok   a layout that skipped the parser\nPASS frames skipped none\ncheck-ran: ok\n',
+            'check-none': '12 passed, 0 skipped\n',
             'check-echo': '\techo "check-y: skipped, no SDL2"; \\\ncheck-echo: ok\n',
             'check-failed': 'check-failed: skipped, but then FAIL\n',
         }
         for c, text in logs.items():
             (tmp / f'{c}.log').write_text(text)
         got = dict(cr.skipped(list(logs) + ['check-nolog'], ['check-failed']))
-        check(got.get('check-gone') == 'check-gone: skipped, no Gambatte built for this computer (x.sh)',
-              'skips: "check-x: skipped, ..." named with its line')
-        check(got.get('check-bare', '').startswith('skipped: no SDL2'), 'skips: "skipped: ..." named')
-        check('check-part' in got, 'skips: a part of a check skipped, named')
-        check(not {'check-ran', 'check-echo', 'check-failed', 'check-nolog'} & set(got),
-              'skips: not a test\'s ok line, an echoed recipe, a failed check or a missing log')
+        check(got.get('check-gone') == 'skipped: no Gambatte built for this computer (x.sh)',
+              'skips: "check-x: skipped, ..." named with its why')
+        check(got.get('check-bare') == 'skipped: no SDL2 here to build the launcher with', 'skips: "skipped: ..." named')
+        check(got.get('check-part') == "skipped: PICO-8's shutter, no ALSA on this computer",
+              'skips: a part of a check skipped, named in the same words')
+        check(got.get('check-other') == 'skipped: two joins at once: no flock; no ALSA; no node',
+              f'skips: every part, once each, "skip" read as well ({got.get("check-other")})')
+        check(not {'check-ran', 'check-none', 'check-echo', 'check-failed', 'check-nolog'} & set(got),
+              'skips: not a test\'s ok line, a count of none, an echoed recipe, a failed check or a missing log')
     finally:
         cr.LOGS = old
+
+
+# What a check looks for before it leaves a part out: a tool, a system, root
+# or a module. A check's file that looks for one has a line that says
+# "skipped", or is named here with why it leaves nothing out. What it does
+# not see: a second part left out in a file that says one already, a tool kept
+# in a variable first (tools/wifi-dhcp-check.sh's have_flock), and
+# "command -v X || return"
+LOOKS_FOR = {
+    '.sh': re.compile(r'^\s*(?:el)?if .*(?:command -v|id -u|uname -s)|\|\| \{[^}]*exit 0'),
+    '.py': re.compile(r'shutil\.which\(|geteuid\(\)|sys\.platform|except ImportError'),
+    '.c': re.compile(r'\bif \(!?geteuid\(\)'),
+}
+# A line like it that leaves nothing out: one sum tool or the other
+EITHER = re.compile(r'sha256sum')
+# "#ifdef __linux__" to its #endif, with no #else, round code of the check's
+# own (more than #include lines)
+ON_ONE = re.compile(r'^[ \t]*#[ \t]*if(?:def)?\b[^\n]*__(?:linux|APPLE)__[^\n]*\n((?:(?![ \t]*#[ \t]*(?:else|elif|endif)).*\n)*)'
+                    r'[ \t]*#[ \t]*endif', re.M)
+LEAVES_NOTHING = {
+    'tools/linkcut-check.sh': 'its program says it (tools/linkcut-check.c)',
+    'tools/pmdevice-check.py': 'no bash or sh fails it',
+    'tools/videoview-check.py': 'no Pillow fails it',
+    'tools/wifi-watch-check.sh': 'any of three shells, and none fails it',
+}
+# The word in another form: check-run reads it, and the next one like it
+# would not be found by who looks for "skipped"
+OTHER_WORD = re.compile(r'(?:echo|print|printf|puts)\b[ (]*f?["\'][ (]*(?:[\w-]+: )?skip\b(?!\s+(?:check-|\{))')
+
+
+def unsaid(name, text):
+    """What is wrong with a check's file that leaves something out: a list of
+    lines, none for one that says it or leaves nothing out"""
+    end = name[name.rindex('.'):]
+    bad = [f'{name}:{n}: "skip" in another form, not "skipped: WHAT, WHY"'
+           for n, line in enumerate(text.splitlines(), 1) if OTHER_WORD.search(line)]
+    if name in LEAVES_NOTHING or re.search(r'["\'][^"\'\n]*\bskipped\b', text):
+        return bad
+    looks = [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1)
+             if LOOKS_FOR[end].search(line) and not EITHER.search(line)]
+    if end == '.c':
+        looks += [(text.count('\n', 0, m.start()) + 1, m.group(0).splitlines()[0].strip()) for m in ON_ONE.finditer(text)
+                  if re.search(r'^(?![ \t]*#).*\S', m.group(1), re.M)]
+    return bad + [f'{name}:{n}: looks for what a computer may not have ({line[:60]}) and never says "skipped: WHAT, WHY"'
+                  for n, line in looks]
+
+
+def skips_in_words():
+    """Every check's file says what it leaves out, in the words check-run reads"""
+    for name, text, faults in (
+            ('a.sh', 'if command -v flock > /dev/null; then\n\tok "the lock"\nfi\n', 1),
+            ('a.sh', 'if command -v flock > /dev/null; then\n\tok "the lock"\nelse\n\techo "  skipped: the lock, no flock"\nfi\n', 0),
+            ('a.sh', '[ "$(uname -s)" = Linux ] || { echo "a: skip, not Linux"; exit 0; }\n', 2),
+            ('a.sh', 'if command -v sha256sum > /dev/null; then sha256sum; else shasum -a 256; fi\n', 0),
+            ('a.py', 'if not shutil.which("flac"):\n    print("note: no flac")\n', 1),
+            ('a.py', 'if not os.path.isdir(roms):\n    print("  skip: no library")\n', 1),
+            ('a.c', '#ifdef __linux__\n\ta_real_one();\n#endif\n', 1),
+            ('a.c', '#ifdef __linux__\n#include <sys/prctl.h>\n#endif\n', 0),
+            ('a.c', '#ifdef __linux__\n\tone();\n#else\n\tother();\n#endif\n', 0),
+            ('a.c', 'if (geteuid() != 0) {\n\trefused();\n}\n', 1)):
+        got = unsaid(name, text)
+        check(len(got) == faults, f'skips, a file: {faults} faults in {text.splitlines()[0]!r} ({got})')
+    root = Path(__file__).resolve().parent.parent
+    files = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True, check=True).stdout.split()
+    files = [f for f in files if re.search(r'^(?:tools|diatom|plastron|site|mk)/(?:.*/)?[^/]*(?:check|test|e2e)[^/]*\.(?:sh|py|c)$', f)
+             and f != 'tools/check-run-check.py']
+    # A check that builds in Docker alone stops where there is none
+    files = [f for f in files if (root / f).is_file() and not re.match(r'mk/.*-check\.sh$', f)]
+    bad = [b for f in files for b in unsaid(f, (root / f).read_text(errors='replace'))]
+    for b in bad:
+        print(f'     {b}')
+    check(len(files) > 300 and not bad, f'skips: {len(files)} files of checks say what they leave out ({len(bad)} do not)')
 
 
 def main():
     cr = load()
     shards(cr)
     skips(cr)
+    skips_in_words()
     skips_said(cr)
     i18n_parts()
     i18n_english_first()
+    i18n_gate_draws()
     declarations(cr)
     slots(cr)
     limits_and_preflight(cr)

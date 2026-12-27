@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-resident
 #| the launcher's reader of Diatom's answers (`src/resident.c`), the device stubbed, against a
 #| made-up Diatom on a socket of its own: SETPLAYER2's answer read while paused with the picture on

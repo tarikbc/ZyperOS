@@ -42,22 +42,89 @@ bool stickcal_here(void)
 	return reader() != NULL;
 }
 
+#define STICKCAL_KEY 32
+
+/* Direction i's reach as reader r counts it: "stick.x.neg" for the first
+ * unit, "stick.mv.x.neg" for one named "mv". A unit has keys of its own, so
+ * a version from before it, in the other slot or on the same card, still
+ * finds the reaches it kept in the only unit it knows. */
+static const char *key_of(const stickcal_gains *r, int i, char out[STICKCAL_KEY])
+{
+	const char *u = r && r->unit ? r->unit() : NULL;
+
+	if (u) snprintf(out, STICKCAL_KEY, "stick.%s.%s", u, keys[i] + sizeof "stick." - 1);
+	else snprintf(out, STICKCAL_KEY, "%s", keys[i]);
+	return out;
+}
+
+/* The first unit's reaches as they were last converted, "1304 1800 - ...",
+ * a dash for one not kept; not there: none had been */
+static void seen_key(const stickcal_gains *r, char out[STICKCAL_KEY])
+{
+	snprintf(out, STICKCAL_KEY, "stick.%s.first", r->unit());
+}
+
+/* The first unit's reaches of a stick converted to r's unit under its own
+ * keys, where they are not the ones last converted: a version that knows no
+ * other unit calibrated that stick since (or reset it), after a Roll Back or
+ * in the other slot, and the newer calibration counts. The other stick, and
+ * one calibrated here since, stay. The first ones stay as they are. */
+static void from_first(db *d, const stickcal_gains *r)
+{
+	char key[STICKCAL_KEY], was[STICKCAL_DIRS * 12] = "", now[STICKCAL_DIRS * 12] = "", *p = was;
+	int first[STICKCAL_DIRS], seen[STICKCAL_DIRS], i, stick, n = 0;
+	bool one;
+
+	if (!r->unit || !r->unit() || !r->from_first) return;
+	seen_key(r, key);
+	db_get_str(d, key, was, sizeof was, "");
+	for (i = 0; i < STICKCAL_DIRS; i++) {
+		const size_t k = strlen(now);
+		char *end;
+
+		/* 0 where none is kept: no reach is */
+		first[i] = db_has(d, keys[i]) ? db_get_int(d, keys[i], 0) : 0;
+		if (first[i]) snprintf(now + k, sizeof now - k, "%s%d", i ? " " : "", first[i]);
+		else snprintf(now + k, sizeof now - k, "%s-", i ? " " : "");
+		seen[i] = (int)strtol(p, &end, 10);
+		if (end == p) end += strcspn(p, "-") + (strchr(p, '-') ? 1 : 0);
+		p = end;
+	}
+	if (!memcmp(first, seen, sizeof first)) return;
+	one = db_begin(d);
+	for (stick = 0; stick < 2; stick++) {
+		if (!memcmp(first + stick * 4, seen + stick * 4, 4 * sizeof first[0])) continue;
+		for (i = stick * 4; i < stick * 4 + 4; i++) {
+			const int to = first[i] ? r->from_first(first[i]) : 0;
+
+			key_of(r, i, key);
+			if (to > 0) { db_set_int(d, key, to); n++; }
+			else db_del(d, key);
+		}
+	}
+	seen_key(r, key);
+	db_set_str(d, key, now);
+	if (one) db_commit(d);
+	fprintf(stderr, "stickcal: %d reaches kept in the first unit converted to %s\n", n, r->unit());
+}
+
 int stickcal_apply(db *d)
 {
 	const stickcal_gains *r = reader();
-	char said[400] = "";
+	char said[400] = "", key[STICKCAL_KEY];
 	int g[STICKCAL_DIRS], i, n = 0;
 
 	if (!d || !r) return 0;
+	from_first(d, r);
 	for (i = 0; i < STICKCAL_DIRS; i++) {
 		int reach;
 
 		g[i] = 0;
-		if (!db_has(d, keys[i])) continue;
-		reach = db_get_int(d, keys[i], 0);
+		if (!db_has(d, key_of(r, i, key))) continue;
+		reach = db_get_int(d, key, 0);
 		if (!(g[i] = stickcal_gain(reach))) {
 			fprintf(stderr, "stickcal: %s kept as %d, which no gain the reader takes meets; left as it is\n",
-			        keys[i], reach);
+			        key, reach);
 			continue;
 		}
 		{
@@ -100,27 +167,40 @@ int stickcal_write(const int g[STICKCAL_DIRS])
 
 bool stickcal_kept(db *d)
 {
+	const stickcal_gains *r = reader();
+	char key[STICKCAL_KEY];
 	int i;
 
 	for (i = 0; d && i < STICKCAL_DIRS; i++)
-		if (db_has(d, keys[i])) return true;
+		if (db_has(d, key_of(r, i, key))) return true;
 	return false;
 }
 
 void stickcal_keep(db *d, int stick, const int reach[4])
 {
+	const stickcal_gains *r = reader();
+	char key[STICKCAL_KEY];
 	int i;
 
 	if (!d || stick < 0 || stick > 1) return;
-	for (i = 0; i < 4; i++) db_set_int(d, keys[stick * 4 + i], reach[i]);
+	for (i = 0; i < 4; i++) db_set_int(d, key_of(r, stick * 4 + i, key), reach[i]);
 }
 
 int stickcal_reset(db *d)
 {
 	const stickcal_gains *r = reader();
+	char key[STICKCAL_KEY];
 	int i;
 
-	for (i = 0; d && i < STICKCAL_DIRS; i++) db_del(d, keys[i]);
+	/* The first unit's too, or the next start would convert them again */
+	for (i = 0; d && i < STICKCAL_DIRS; i++) {
+		db_del(d, key_of(r, i, key));
+		db_del(d, keys[i]);
+	}
+	if (d && r && r->unit && r->unit()) {
+		seen_key(r, key);
+		db_del(d, key);
+	}
 	return r ? r->own() : 0;
 }
 

@@ -501,7 +501,7 @@ int main(void)
 				CHECK(dst_parse_io(text, &rc2, &wc2) && wc2 >= wc + sizeof block,
 				      "a 4 KB write not in this kernel's wchar: %llu then %llu", wc, wc2);
 			} else {
-				printf("usbdrive drive-check: no /proc/self/io on this computer, the kernel's own not read\n");
+				printf("skipped: the kernel's own count of a write, no /proc/self/io on this computer\n");
 			}
 		}
 		/* A partition's /sys stat, the fallback; two drives' added up,

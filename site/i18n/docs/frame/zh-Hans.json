@@ -91,5 +91,6 @@
  "Release and checks": "发布与检查",
  "With no handheld": "没有掌机时",
  "ZyperOS Simulator": "ZyperOS Simulator",
- "ZyperOS in QEMU": "QEMU 中的 ZyperOS"
+ "ZyperOS in QEMU": "QEMU 中的 ZyperOS",
+ "Build for ZyperOS": "为 ZyperOS 开发"
 }

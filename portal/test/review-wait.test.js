@@ -23,16 +23,26 @@ describe("the staff notice", () => {
     await tellPending(E());
     expect(sent).toHaveLength(1);
     expect(sent[0].u).toBe("https://discord.com/api/v10/channels/MOD/messages");
-    for (const w of ["for 2 posts", "Waiting one", "Waiting two", "https://zyperos.com/board/inbox"]) expect(sent[0].body.content).toContain(w);
+    for (const w of ["for 2 posts", "Waiting one", "Waiting two"]) expect(sent[0].body.content).toContain(w);
     expect(sent[0].body.allowed_mentions).toEqual({ parse: [] });
+    // Each with a link to its row
+    for (const r of (await env.DB.prepare("SELECT id FROM requests").all()).results) expect(sent[0].body.content).toContain(`https://zyperos.com/board/control-room?row=post-${r.id}`);
     await tellPending(E());
     expect(sent).toHaveLength(1);
   });
-  it("not for a post a moderator saw on the review page, one that left New, or a pull request", async () => {
+  it("more than one message holds go with the next tick, whole", async () => {
+    for (let i = 0; i < 10; i++) { const id = await request({ status: "new", title: "T".repeat(110) }); await env.DB.prepare("INSERT INTO bot_reviews (request_id, action, why, created_at) VALUES (?, 'flag', ?, ?)").bind(id, "w".repeat(200), Date.now() - 1000).run(); }
+    for (let i = 0; i < 4; i++) await tellPending(E());
+    const links = sent.flatMap(s => s.body.content.match(/row=post-\d+$/gm));
+    expect(new Set(links).size).toBe(10);
+    expect(links).toHaveLength(10);
+    for (const s of sent) expect(s.body.content.length).toBeLessThan(2000);
+  });
+  it("not for a post a maintainer saw in the Control Room, one that left New, or a pull request", async () => {
     const seen = await request({ status: "new", title: "Seen one" });
     await age(seen, HOUR);
     const [m] = await signedIn("mod", { github: "modder", maint: true });
-    await call("/board/inbox", { cookie: m });
+    await call("/board/control-room", { cookie: m });
     await age(await request({ status: "accepted", title: "Done already" }), HOUR);
     await env.DB.prepare("INSERT INTO unlinked_prs (number, title, url, author_id, author_login, state, created_at) VALUES (520, 'PR', 'https://github.com/x/520', '7', 'outsider', 'open', ?)").bind(Date.now() - 2 * HOUR).run();
     await tellPending(E());

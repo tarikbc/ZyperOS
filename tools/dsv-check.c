@@ -117,6 +117,8 @@ int main(void)
 		ck(access(p, F_OK) != 0, "and leaves no .srm behind");
 		ck(dsv_import(dir, "Later.nds") && get(p, back, sizeof back) == 8192 &&
 		   !memcmp(back, chip, 8192), "so the next run takes the .dsv over");
+	} else {
+		printf("  skipped: a folder that refuses the .srm, a file's mode does not stop root\n");
 	}
 
 	{

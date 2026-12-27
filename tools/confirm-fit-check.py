@@ -9,8 +9,9 @@ with the inventory's own words (--confirm-fit; src/shots.c's shot_ask_text:
 Delete Game and Delete Screenshot with "Castlevania - Symphony of the Night")
 and says, a line a question, how it laid it out. This fails on a question
 whose answers are not side by side, whose words are not all shown whole (a
-heading or an answer cut), or whose question scrolls; and on a question or a
-language missing.
+heading or an answer cut), whose question scrolls, or whose lines are not its
+words (a space where a line was joined to a word that has none); and on a
+question or a language missing.
 
 Which questions there are is read from the table of src/confirmq.c, by name
 (table_names), and the launcher's lines are held against those names, so a
@@ -50,8 +51,11 @@ DEVICES = tuple(ids())
 LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko")
 # A row of the table of questions: [CQ_GAME_DELETE] = { "game-delete", ...
 TABLE = re.compile(r'^\s*\[CQ_[A-Z0-9_]+\]\s*=\s*\{\s*"([^"]+)"', re.M)
+# One answer alone, as wide as the panel (CQ_ONE): why a port closed, where no
+# report can change it
+ONE = {"why-retroarch", "why-memory", "why-portmaster", "why-files"}
 LINE = re.compile(r"confirm-fit: (\S+) (\S+) side=(\d) small=(\d) meta=(\d) lines=(\d+) scroll=(\d) "
-                  r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+)")
+                  r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+) words=(\d)")
 
 
 def table_names(source=None):
@@ -89,7 +93,7 @@ def lay(device, tmp, item=None):
     for m in LINE.finditer(r.stdout):
         code, name, *v = m.groups()
         rows[(code, name)] = dict(zip(("side", "small", "meta", "lines", "scroll", "whole", "heading",
-                                       "rule", "w", "h"), map(int, v)))
+                                       "rule", "w", "h", "words"), map(int, v)))
     return r, rows
 
 
@@ -128,12 +132,18 @@ def main():
                 mine = {n: v for (c, n), v in rows.items() if c == code}
                 fails += unlike("%s %s" % (device, code), set(mine), table)
                 for n, v in sorted(mine.items()):
-                    if not v["side"]:
+                    if n in ONE:
+                        if v["side"]:
+                            fails.append("%s %s %s: one answer, laid out as two" % (device, code, n))
+                    elif not v["side"]:
                         fails.append("%s %s %s: the answers stacked" % (device, code, n))
                     if v["scroll"]:
                         fails.append("%s %s %s: the question scrolls (%d lines in meta)" % (device, code, n, v["lines"]))
                     elif not v["whole"]:
                         fails.append("%s %s %s: a word cut (the heading or an answer)" % (device, code, n))
+                    if not v["scroll"] and not v["words"]:
+                        fails.append("%s %s %s: the lines do not say the question as it is written "
+                                     "(a space put in a word, or one lost)" % (device, code, n))
                     if v["heading"] > 1:
                         print("    note: %s %s %s: the heading on two lines" % (device, code, n))
                 most = max(mine.values(), key=lambda v: (v["meta"], v["lines"]), default=None)

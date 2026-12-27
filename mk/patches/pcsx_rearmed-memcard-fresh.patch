@@ -1,0 +1,15 @@
+diff --git a/frontend/libretro.c b/frontend/libretro.c
+--- a/frontend/libretro.c
++++ b/frontend/libretro.c
+@@ -3776,6 +3776,11 @@
+    char buf[128];
+    int c;
+ 
++   /* ZyperOS: a new game gets new cards, as after retro_init(). A card that
++    * the frontend holds ("libretro") is not read below, so it would still be
++    * the last game's. The frontend copies its save in after the load. */
++   init_memcards();
++
+    if (!environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) || !dir)
+       LogErr("Could not get save directory! Memory card saving might not work.");
+    else if (strlen(dir) + strlen("XXXX-00000_1.mcd") + 2 > sizeof(Config.Mcd1)) {

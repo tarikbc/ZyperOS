@@ -35,8 +35,14 @@
  *        COVER   path=  base=                write path's picture to base.jpg|png
  *        ARTIST  dir=                        who a folder of tracks is by
  *        LENGTH  dir=                        how long a folder of tracks plays
- *   out  READY   proto=7                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
- *                                            7 PLAY paused=1
+ *        INDEX   card=  run=                 read every song's tags (index.h);
+ *                                            run is the asker's number for it
+ *        INDEX   stop=1                      stop that run
+ *   out  READY   proto=8                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
+ *                                            7 PLAY paused=1, 8 INDEX's run
+ *        INDEX   done= n= songs= end= changed= run=
+ *                                            where the run stands; the last one
+ *                                            again to each new connection
  *        CHANNELS mode=                      the mix in force, after each CHANNELS
  *        STATE   state=playing|paused|stopped  path=
  *        META    title= artist= album= len= chapters= video=WxH|0
@@ -515,6 +521,11 @@ static void *player(void *arg)
 			vid_clock(S.heard, true);
 			continue;
 		}
+		/* The file opened and gave no sound at all, well before its length (its
+		 * data cut off, on a card that was full): no end of a song. As an end
+		 * it was played again at once under Repeat One, for ever, and counted
+		 * as no failure, which the launcher stops at after a few in a row. */
+		if (n == 0 && !dec_gave(g_dec) && (dec_len(g_dec) <= 0 || dec_pos(g_dec) < dec_len(g_dec) - 2.0)) n = -1;
 		if (n == 0) {
 			/* The end of the file. What is queued plays out on its own; the
 			 * launcher hears END and decides what comes next. But not before
@@ -584,20 +595,51 @@ static const char *clean(const char *s, char *buf, size_t n)
 	return buf;
 }
 
+/* A client that did not take a line whole: it has gone, or its socket has no
+ * room because it does not read. MP4's follower beside your PICO-8 is such a
+ * client while MENU or the lock is up: portkeys stops it, its socket stays
+ * open, and a line a second fills the socket in a few minutes. The write then
+ * waited for room, on this thread and with the player's lock held (announce),
+ * so the player stopped at its next lock and the music went silent in the
+ * middle of a long track; no new client was let in either, and TERM did not
+ * end the daemon.
+ *
+ * No write waits. The socket's loop lets go a client that did not take a
+ * line (client_let_go): when it reads again it finds the socket closed,
+ * connects again, and is told everything, as a client that has just come is. */
+static int g_client_stuck;
+
 static void send_line(int fd, const char *fmt, ...)
 {
 	char line[2048];
 	va_list ap;
 	int n;
 
-	if (fd < 0) return;
+	if (fd < 0 || g_client_stuck) return;
 	va_start(ap, fmt);
 	n = vsnprintf(line, sizeof line - 1, fmt, ap);
 	va_end(ap);
 	if (n < 0) return;
 	if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
 	line[n++] = '\n';
-	if (send(fd, line, (size_t)n, MSG_NOSIGNAL) < 0) { /* the client went */ }
+	/* Half a line is no line to the client's reader: let go then too */
+	if (send(fd, line, (size_t)n, MSG_NOSIGNAL | MSG_DONTWAIT) != (ssize_t)n) g_client_stuck = 1;
+}
+
+/* The socket's loop, after anything was said: a client that did not take a
+ * line is let go. True when it was. */
+static bool client_let_go(int *cfd, size_t *have)
+{
+	if (!g_client_stuck) return false;
+	g_client_stuck = 0;
+	if (*cfd < 0) return false;
+	say("the client does not read, or has gone: let go");
+	snap_play(NULL, 0, false);       /* nobody is looking at a snap */
+	g_bands_on = 0;                  /* and at no bars */
+	close(*cfd);
+	*cfd = -1;
+	*have = 0;
+	return true;
 }
 
 static const char *st_name(st s)
@@ -643,8 +685,8 @@ static void index_say(int fd, int all)
 	index_status st;
 
 	if (index_take(&st, all != 0))
-		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d", st.done, st.n, st.songs,
-		          st.end ? 1 : 0, st.changed ? 1 : 0);
+		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d\trun=%u", st.done, st.n, st.songs,
+		          st.end ? 1 : 0, st.changed ? 1 : 0, st.run);
 }
 
 static void command(int fd, const char *line)
@@ -790,7 +832,8 @@ static void command(int fd, const char *line)
 		arg(line, "stop", v, sizeof v);
 		if (atoi(v)) { index_stop(); return; }
 		arg(line, "card", card, sizeof card);
-		if (card[0]) index_start(card, wake);
+		arg(line, "run", v, sizeof v);
+		if (card[0]) index_start(card, (unsigned)strtoul(v, NULL, 10), wake);
 		return;
 	}
 	if (!strncmp(line, "PLAY", 4)) {
@@ -1016,6 +1059,10 @@ int main(void)
 		int r = poll(p, cfd >= 0 ? 3 : 2, bands_tick(cfd));
 
 		if (r < 0 && errno != EINTR) break;
+		/* The bars' line, or a line of the pass before this one, was not
+		 * taken: that client is let go, and what poll said of its socket
+		 * is of a socket that is closed */
+		if (client_let_go(&cfd, &have)) p[2].revents = 0;
 
 		if (p[0].revents & POLLIN) {
 			/* The launcher, again: it restarted, and the newest connection is
@@ -1027,7 +1074,8 @@ int main(void)
 				cfd = n;
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
-				send_line(cfd, "READY\tproto=7");
+				g_client_stuck = 0;       /* the one before it, if it was */
+				send_line(cfd, "READY\tproto=8");
 				announce(cfd, 1);
 				index_say(cfd, 1);
 			}

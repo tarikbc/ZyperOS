@@ -333,7 +333,7 @@ static void autofix(systems_cfg *c)
 		ck(!there("syscard3.pce.orig") && !there("syscard3.pce.new"), "and nothing is left beside it");
 		chmod(dir, 0755);
 	} else {
-		printf("  (running with rights that ignore a read-only folder: that case skipped)\n");
+		printf("  skipped: a read-only card, a file's mode does not stop root\n");
 		chmod(dir, 0755);
 	}
 	/* the .orig can be written but the name cannot: no .orig is left behind */

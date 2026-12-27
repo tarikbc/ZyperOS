@@ -1,6 +1,5 @@
 {
  "The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.": "Die Entwicklerdoku von ZyperOS: wie das System funktioniert, Mitmachen, Portieren und die Referenz.",
- "Build for ZyperOS": "Für ZyperOS entwickeln",
  "Change the system itself, bring ZyperOS to a new handheld, or find out how it works. Each page here answers one question, and a check holds every file, every command and every link that a page names.": "Ändere das System selbst, bring ZyperOS auf einen neuen Handheld oder finde heraus, wie es funktioniert. Jede Seite hier beantwortet eine Frage, und ein Check prüft jede Datei, jeden Befehl und jeden Link, den eine Seite nennt.",
  "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Run it on your computer</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Auf deinem Computer starten</a> <a class=\"btn alt\" href=\"/docs/system/start/\">So funktioniert es</a>",
  "On a Mac or Linux. You need no handheld.": "Auf einem Mac oder unter Linux. Du brauchst keinen Handheld.",

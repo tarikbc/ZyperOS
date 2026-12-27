@@ -2,7 +2,7 @@
 // moments, the release's thank-you, and the welcome post.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, call, signedIn, person } from "./helpers.js";
+import { wipe, call, signedIn, person, request } from "./helpers.js";
 import { makeRoles, syncRole, deliverShouts, queueShout, seasonRoles, countCutShouts } from "../src/discord.js";
 import { award, endSeason } from "../src/bones.js";
 
@@ -174,6 +174,54 @@ describe("the maintainers' Discord page", () => {
     const w = calls.find(x => x.method === "POST" && x.u === "/channels/1569502641552236655/messages");
     expect(w.body.content).toContain("https://zyperos.com/board");
     expect(calls.some(x => x.method === "PUT" && x.u === "/channels/1569502641552236655/pins/msg1")).toBe(true);
+  });
+});
+
+describe("a maintainer's own items", () => {
+  const maint = async did => {
+    const [, p] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('discord', ?, ?)").bind(did, p).run();
+    return p;
+  };
+  const ship = async (person_id, o = {}) => {
+    const { onShipped } = await import("../src/bones.js");
+    const id = await request({ kind: "idea", title: "Rich text", status: "released", person_id, ...o });
+    await onShipped(E(), null, id, "1.1.3");
+    await deliverShouts(E());
+    return id;
+  };
+  const paid = async p => (await env.DB.prepare("SELECT kind, amount, status FROM bones WHERE person_id = ?").bind(p).all()).results;
+  it("get no post when they ship, and their bones and Frisbee as anyone's", async () => {
+    const p = await maint("DM");
+    await ship(p);
+    expect(posts()).toEqual([]);
+    expect(await paid(p)).toEqual([{ kind: "idea_shipped", amount: 40, status: "ok" }]);
+    expect(await env.DB.prepare("SELECT toy FROM toys WHERE person_id = ?").bind(p).first()).toEqual({ toy: "frisbee" });
+    // Dropped, so it does not wait for a later day
+    expect((await env.DB.prepare("SELECT sent_at FROM shouts WHERE person_id = ?").bind(p).all()).results).toEqual([{ sent_at: -1 }]);
+  });
+  it("a player's and a developer's get their post as before", async () => {
+    await ship(await withDiscord("joshua", "D1"));
+    const [, dev] = await signedIn("dev", { github: "dev" });
+    await ship(dev);
+    expect(posts().map(x => x.content)).toEqual(["<@D1>'s idea **Rich text** shipped in 1.1.3! 40 bones and the Frisbee.", "**dev**'s idea **Rich text** shipped in 1.1.3! 40 bones and the Frisbee."]);
+  });
+  it("one that a maintainer posted for somebody else is that person's, with their post", async () => {
+    const m = await maint("DM"), did = "222222222222222222";
+    await withDiscord("vibeveloper", did);
+    const { runCall } = await import("../src/mcp/writes.js"), { onShipped } = await import("../src/bones.js");
+    const r = await runCall(E(), { waitUntil() {} }, { id: m, name: "tarik", roles: new Set(["maint"]) }, "Claude", "post",
+      { kind: "idea", title: "Rich text", body: "", for: { provider: "discord", id: did, name: "vibeveloper", url: "https://discord.com/x" } });
+    await onShipped(E(), null, Number(r.url.split("/").pop()), "1.1.3");
+    await deliverShouts(E());
+    expect(posts().map(x => x.content)).toEqual([`<@${did}>'s idea **Rich text** shipped in 1.1.3! 40 bones and the Frisbee.`]);
+  });
+  it("a new rank or a secret toy of a maintainer gets none either", async () => {
+    const p = await maint("DM");
+    await queueShout(E(), null, p, "rank", "Tracker", "is a **Tracker** now!");
+    await queueShout(E(), null, p, "toy", "duck", "found a secret toy: **the Squeaky Duck**!");
+    await deliverShouts(E());
+    expect(posts()).toEqual([]);
   });
 });
 

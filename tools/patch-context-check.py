@@ -127,7 +127,8 @@ def tried():
     lines and a change to line 30 with 8 lines above it"""
     said = subprocess.run(['patch', '--version'], capture_output=True, text=True).stdout
     if not said.startswith('GNU patch'):
-        return 'patch here is not GNU patch, so the rule was not tried on it'
+        print('  skipped: the rule tried on GNU patch, patch here is another one')
+        return 'the rule not tried'
     lines = [f'line {n}\n' for n in range(1, 61)]
     for below, last, goes in ((8, 60, True), (9, 60, True), (7, 60, False), (0, 60, False), (7, 37, True)):
         part = lines[21:30 + below]

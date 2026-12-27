@@ -54,8 +54,8 @@ typedef struct {
 	/* Cheats/, a folder per console (src/cheats.h); NULL leaves a game's
 	 * cheat files where they are */
 	const char *cheats;
-	/* Sync on (DESIGN.md 11.83, my pick: Only the Game): its saves and
-	 * states stay, here and on the other devices, for when it comes back.
+	/* Sync on (DESIGN.md 11.83, my pick: Only the Game): its saves, states
+	 * and cheats stay, here and on the other devices, for when it comes back.
 	 * Delete Game asks whether it is 0; Rename which of them Sync shares
 	 * (GD_SYNC_*, gr_synced in src/gamern.h): those stay under the old name
 	 * too, and the new one gets copies */
@@ -117,6 +117,7 @@ typedef struct {
 	int           kept;           /* paths another game shares, left */
 	gd_why        why;
 	char          bad[GD_PATH];   /* the path refused, for the log */
+	char          top[GD_PATH];   /* the card's top folder, above Roms */
 } gd_plan;
 
 /* A BIOS set: an arcade .zip or .7z whose name is one the cores read as the
@@ -179,8 +180,10 @@ void gd_plan_run(const gd_plan *p, gd_done *out);
  * game rather than by the file. */
 int gd_forget(const char *folder, const char *tag, const char *file);
 /* The same, its favorite and its play time kept with `keep_play` (Sync on:
- * the other devices keep them, and they would come back from them) */
-int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play);
+ * the other devices keep them, and they would come back from them), and
+ * which of its cheats are on with `keep_cheats` (Sync on: a switch taken
+ * away here is off on the other devices too, src/syncgroups.h) */
+int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play, bool keep_cheats);
 
 /* Where a shelf's cursor goes when entry `at` of `count` is taken off it:
  * the next game, which is now at `at`, or the one before at the end. -1

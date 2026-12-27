@@ -40,7 +40,8 @@ hung_panic_off() {
 # is slower than usual (the splash's slowline.h; ZyperOS's DESIGN.md 11.20),
 # and for the kernel's log, whose end crashlog reports after a restart: U1
 # System Update's switch, U2 the copy of ZyperOS (its own line and bar,
-# below), L1 ZyperOS starting, up to its first frame. datapart says C1 to C3.
+# below), L1 ZyperOS starting, up to its first frame, and C4 the games
+# partition damaged, where the start ends. datapart says C1 to C3.
 # Builtins only: L1 is every start's. And onto the start's marker on the
 # card, where plastron's crashlog made one (the Pixel 2's; it says why): a
 # line appended, so a start that loses its RAM before the home is still
@@ -258,6 +259,14 @@ no_room() {
 	echo "zyperos: no room for the image's ZyperOS ($ROOM_NEED KB needed, $ROOM_HAS KB free); the card's stays" > /dev/kmsg
 	echo "$want $ROOM_NEED $ROOM_HAS" > /tmp/zyperos-no-room
 }
+
+# The games partition is mounted. One that is there but stays unmounted
+# (datapart: the kernel refused it, and the one repair did not mend it) left
+# an empty folder of the read-only root here, which looked like a new card:
+# the boot screen said "Setting up ZyperOS" for ever, over a copy that had
+# nowhere to go. Asked only when there is no launch.sh, so no other start
+# pays for it.
+card_mounted() { grep -q " $CARD " "${ZYPEROS_MOUNTS:-/proc/mounts}" 2> /dev/null; }
 
 # The card has what a start needs: launch.sh, the launcher and its
 # systems.cfg. An image with no ZyperOS of its own asks for launch.sh alone.
@@ -489,6 +498,11 @@ start() {
 			echo "zyperos: couldn't copy ZyperOS onto the card" > /dev/kmsg
 			setup_end "the copy failed"
 		fi
+	elif [ ! -f "$LAUNCH" ] && ! card_mounted; then
+		# Nothing is written, neither there nor on the boot partition: a
+		# computer may still read the saves off this card
+		echo "zyperos: the card's games partition is not mounted; nothing is copied" > /dev/kmsg
+		stage C4
 	elif [ ! -f "$LAUNCH" ] && [ -f "$SEED/ZyperOS/launch.sh" ]; then
 		echo "zyperos: no ZyperOS on the card; copying it from the image" > /dev/kmsg
 		hung_panic_off

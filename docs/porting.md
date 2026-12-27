@@ -222,7 +222,10 @@ can carry the armhf libraries PortMaster's 32-bit ports need, as the
 RK3326 images do: `zyperos/ports-lib32.config` among the flavor's
 `FRAGMENTS` and `lib/ld-linux-armhf.so.3` in its `IMAGE_NEEDS`.
 `configs/lib32_defconfig` builds them (`make -C plastron lib32` alone), and
-`board/zyperos/ports-libs-armhf.txt` lists them.
+`board/zyperos/ports-libs-armhf.txt` lists them. A port may bring an old C++
+library, which then holds for everything in its process, so the image's
+graphics driver must not need the system's: plastron's Mesa has its own
+inside, and `scripts/ports-own-cxx.py` holds each built image to it.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
@@ -1055,6 +1058,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Screen Colors and Night Mode.** Add the profile's `screen_colors`; `plat_screen_colors` in its platform layer. Check: `make check-panelgamma` (or `check-panelgamma-sunxi`), `make check-ingame-colors`. Say it in [the guide](guide.md#screen-colors-and-night-mode).
 - **GPU shaders.** Add the profile's `gpu_shaders`; its row in `tools/gpu-upright-check.py`'s `PORTS`. Check: `make check-gpu-upright`. Say it in [the guide](guide.md#shaders).
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
+- **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
@@ -1085,6 +1089,14 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **System Update.** Add `DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`. Check: `make check-sysupdate`, `make check-update`. Say it in [the guide](guide.md#system-update).
 - **GPIO page.** Add `src/device/<id>_gpio.h`, read from its device tree line by line; the profile's `gpio` and `n_gpio`. Check: `make check-devtools`, `make check-devtools-shots`.
 - **The USB port's 5 V.** Add the profile's `usb_5v`, its tree's `regulator-name`. Check: `make check-devtools`.
+- **Chip.** Add `SOC` in its image's flavor.
+- **Memory.** Add a log pack from a unit (Download logs), and its line in `config/handheld-facts`.
+- **Kernel.** Add its kernel's version in its defconfig.
+- **GPU.** Add a log pack from a unit, and its line in `config/handheld-facts`.
+- **GPU driver.** Add a GPU driver's package in its defconfig, and its line in `GPU_DRIVERS` (tools/feature-matrix.py).
+- **OpenGL ES.** Add a log pack from a unit, and its line in `config/handheld-facts`.
+- **Desktop OpenGL in the driver.** Add a Mesa driver for its GPU.
+- **Vulkan.** Add a Vulkan driver for its GPU in its image, with the loader and its file.
 - **Its 3D model.** Add `design/handhelds/models/<id>.glb` and `tools/build-<id>-model.py` (step 5). Check: `make check-port-complete`.
 - **Its 3D drawing (menu and tutorial).** Add `src/device/<id>_model.c`, its art in `src/tourdevice.c`, its rows in `tools/model-check.c` and `tools/tour-shot-check.py` (step 5). Check: `make check-model`, `make check-tour-shots`, `make check-controls-shots`.
 - **Its poster and thumb.** Add `design/handhelds/models/<id>-poster.webp` and `<id>-thumb.png`, from its model's script. Check: `make check-port-complete`.

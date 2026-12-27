@@ -45,7 +45,7 @@ describe("whose a job is", () => {
 });
 
 describe("an alarm goes on and off", () => {
-  it("knows the line's twenty alarms by the same keys", () => {
+  it("knows the line's twenty-one alarms by the same keys", () => {
     const quiet = line({ now: Date.now(), items: [], states: new Map(), linked: new Set(), bot: { day: 0, cap: 40 }, drafts: 0, reports: 0, posts: [], lastDay: {}, planned: [], final: null, gh: null, machines: [], events: [] });
     expect(quiet.alarms.map(a => a.key)).toEqual(ALARM_KEYS);
   });
@@ -97,9 +97,16 @@ describe("an alarm goes on and off", () => {
     const lines = () => prepared.mock.calls.filter(([q]) => q.includes("SELECT SUM(n) FROM changes")).length;
     const both = await Promise.all([alarmsForReport(env, t + 5 * MIN), alarmsForReport(env, t + 5 * MIN)]);
     expect(lines()).toBe(1);
-    expect(both.map(a => a.alarms.length)).toEqual([20, 20]);
+    expect(both.map(a => a.alarms.length)).toEqual([21, 21]);
     await alarmsForReport(env, t + 6 * MIN);
     expect(lines()).toBe(1);
+  });
+  it("the timer leaves them when a report wrote them in the last 5 minutes, and writes them itself when none did", async () => {
+    const [, id] = await maint(), { token } = await newMachine(env, id, "Mac"), t0 = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(t0);
+    const kept = async () => JSON.parse((await all("SELECT value FROM settings WHERE key = 'control_room_alarms'"))[0].value).at - t0;
+    const tick = () => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 22, 12, 15) }, { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+    await send(token, queue(0));
+    for (const [min, at] of [[4, 0], [5, 5 * MIN], [20, 20 * MIN]]) { clock.mockReturnValue(t0 + min * MIN); await tick(); expect(await kept(), `${min} minutes later`).toBe(at); }
   });
   it("a refused report writes no alarm", async () => {
     const [, id] = await maint();
@@ -208,7 +215,7 @@ describe("who handles an alarm", () => {
     await write(T + MIN + AGAIN_MS + 1, "held");
     expect((await openAlarms(env.DB)).get("held")).toMatchObject({ taken_client: null, note: null });
   });
-  it("a note is one line of 1 to 300 characters, and the key is one of the twenty", async () => {
+  it("a note is one line of 1 to 300 characters, and the key is one of the twenty-one", async () => {
     expect((await takeAlarm(env, tarik, "Claude Code", "held", " \n ", T)).error).toMatch(/Write a note/);
     expect((await takeAlarm(env, tarik, "Claude Code", "held", "x".repeat(NOTE_MAX + 1), T)).error).toBe("A note is at most 300 characters.");
     expect((await takeAlarm(env, tarik, "Claude Code", "train", "x", T)).error).toMatch(/No such alarm\. The keys: queue, held/);

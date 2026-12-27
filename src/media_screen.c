@@ -593,7 +593,7 @@ static void media_unchanged(media_view *v)
 {
 	uisound_play(DS_SOUND_DENY);
 	media_read_card(v);
-	result_message(v->a, T(S_MEDIA_ROW), T(S_MEDIA_UNCHANGED));
+	result_message(v->a, T(S_MEDIA_ROW), T(mf_card_full() ? S_GAMEMENU_SYSTEM_FULL : S_MEDIA_UNCHANGED));
 }
 
 /* A on a tile: look closer; on Before, put it back; in the big look, use */
@@ -607,8 +607,12 @@ static void media_pick(media_view *v)
 	c = media_cand(v, v->focus);
 	if (c < 0) {
 		/* Put Back: the cover there was, and the one there is to Before */
-		if (!mf_put_back()) { media_unchanged(v); return; }
-		uisound_play(DS_SOUND_ACCEPT);
+		bool done = mf_put_back();
+
+		if (!done && !mf_in_place()) { media_unchanged(v); return; }
+		/* Changed and not written out: the page shows it, and says neither
+		 * that it did not change nor that it is done */
+		uisound_play(done ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 		v->changed = true;
 		v->big = false;
 		media_read_card(v);
@@ -625,8 +629,10 @@ static void media_pick(media_view *v)
 		return;
 	}
 	if (st->c[c].full_st != MFT_HAVE) { uisound_play(DS_SOUND_DENY); return; }
-	if (!mf_use(c, dest, sizeof dest)) { media_unchanged(v); return; }
-	uisound_play(DS_SOUND_ACCEPT);
+	bool done = mf_use(c, dest, sizeof dest);
+
+	if (!done && !mf_in_place()) { media_unchanged(v); return; }
+	uisound_play(done ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 	art_shrink(dest);
 	v->changed = true;
 	v->big = false;

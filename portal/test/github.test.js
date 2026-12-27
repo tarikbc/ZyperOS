@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request, person, releaseTicks } from "./helpers.js";
-import { parseLinks } from "../src/github.js";
+import { parseLinks } from "../src/pr-links.js";
 
 const SECRET = "hooksecret";
 let releases, contains, delivery = 0;
@@ -80,6 +80,78 @@ describe("parseLinks", () => {
     expect(parseLinks("Fixes zyperos.com/board/12\npart of https://zyperos.com/board/7.\nFIXES https://zyperos.com/board/9 and more\nfixes #3")).toEqual(
       [{ n: 12, rel: "fixes" }, { n: 7, rel: "part" }, { n: 9, rel: "fixes" }]);
     expect(parseLinks(null)).toEqual([]);
+  });
+});
+
+describe("parseLinks, the forms that pull requests use", () => {
+  const fixes = n => ({ n, rel: "fixes" }), part = n => ({ n, rel: "part" }), at = n => `zyperos.com/board/${n}`;
+  // What pull requests really said, each by its number
+  it.each([
+    ["#1225, a Markdown link after the word", "Fixes [#241](https://zyperos.com/board/241).", [fixes(241)]],
+    ["#1155, a sentence inside a line", "The log has nothing wrong on screen except the wait. Fixes zyperos.com/board/336.", [fixes(336)]],
+    ["#1171, two addresses after one word", "Part of zyperos.com/board/250 and zyperos.com/board/225", [part(250), part(225)]],
+    ["#1210, two addresses after one word", "Part of zyperos.com/board/302 and zyperos.com/board/63", [part(302), part(63)]],
+    ["#1027, one is linked and another only mentioned", "Part of zyperos.com/board/91\n\nThis is not the fault that is tracked on Board #229, see the [R46H test item](https://zyperos.com/board/229).", [part(91)]],
+  ])("%s", (_, body, links) => expect(parseLinks(body)).toEqual(links));
+  it.each([
+    ["three in a list", `Fixes ${at(1)}, ${at(2)} and https://${at(3)}.`, [fixes(1), fixes(2), fixes(3)]],
+    ["a comma and an and", `Part of ${at(1)}, and ${at(2)}`, [part(1), part(2)]],
+    ["Markdown links in a list, whose words are not read", `Part of [#1](https://${at(1)}) and [the item zyperos.com/board/9](https://${at(2)})`, [part(1), part(2)]],
+    ["a list mark", `- Fixes ${at(1)}\n* part of ${at(2)}`, [fixes(1), part(2)]],
+    ["two sentences in a line", `Fixes ${at(1)}. Part of [#2](https://${at(2)})! Is it all? Fixes ${at(3)}`, [fixes(1), part(2), fixes(3)]],
+    ["after a colon", `The Board: fixes ${at(1)}`, [fixes(1)]],
+    ["a colon after the word", `fixes: ${at(5)}`, [fixes(5)]],
+    ["one item twice: once, by the last word", `Part of ${at(1)}\n\nFixes ${at(1)}`, [fixes(1)]],
+    ["Windows line ends", `Words\r\nFixes ${at(1)}\r\n`, [fixes(1)]],
+    ["a code span and a quote before it", `> said\n\n\`make\` runs. Fixes ${at(1)}`, [fixes(1)]],
+  ])("takes %s", (_, body, links) => expect(parseLinks(body)).toEqual(links));
+  it.each([
+    ["#965, a quote line", "> Fixes zyperos.com/board/123"],
+    ["#981, a quote line with no word", "> https://zyperos.com/board/123"],
+    ["#1294, a code span", "- what a person types (`Fixes zyperos.com/board/123`), the pull request template's headings"],
+    ["#1005, an address with no word", "## Board item\n\nhttps://zyperos.com/board/209 (USB SSH mode that stays on while the handheld is on)"],
+    ["#1010, the same", "## Board item\n\nhttps://zyperos.com/board/213"],
+    ["#1286, an address with no word", "Board item: https://zyperos.com/board/380"],
+    ["#1295, the same", "Board item: https://zyperos.com/board/381"],
+    ["a word that is not the word", "Not fixed: zyperos.com/board/5"],
+    ["a sentence that says no", "This does not fix zyperos.com/board/5"],
+    ["a word inside its sentence", "It partly fixes zyperos.com/board/5"],
+    ["words between the word and the address", "Fixes nothing in zyperos.com/board/5"],
+    ["a longer word", "Hotfixes zyperos.com/board/5"],
+    ["a fenced block", "```\nFixes zyperos.com/board/5\n```\n~~~text\nPart of zyperos.com/board/6\n~~~"],
+    ["a block that is not closed", "```\nFixes zyperos.com/board/5"],
+    ["a comment", "<!-- on its own line:\nFixes zyperos.com/board/123\n-->"],
+    ["a quote in a list", "- > Fixes zyperos.com/board/5"],
+    ["the template as it is", "## Board item\n\n<!-- \"Fixes zyperos.com/board/123\" when it does the whole item -->\n\nFixes zyperos.com/board/\n\n## Root cause\n"],
+    ["the words of a Markdown link that goes elsewhere", "Fixes [zyperos.com/board/5](https://example.com/5)"],
+  ])("leaves out %s", (_, body) => expect(parseLinks(body)).toEqual([]));
+  it("a comment, a code span and a block end where they end", () => {
+    expect(parseLinks("<!-- a -->\nFixes zyperos.com/board/1\n\n```\nx\n```\nPart of zyperos.com/board/2\n\nOne ` alone.\n\nFixes zyperos.com/board/3 and `code`")).toEqual([fixes(1), part(2), fixes(3)]);
+  });
+});
+
+describe("parseLinks, a long text from a stranger", () => {
+  // A pull request's text is anybody's. Each of these must cost its length, not
+  // its square: a text of twice the length may take about twice as long. The
+  // rule is the form and not the clock, so a busy machine changes nothing: both
+  // runs are slow together, and the wide floor covers a pause in one of them
+  const long = {
+    "spaces after the word": n => "Fixes" + " ".repeat(n),
+    "spaces, a line's end, spaces": n => "Fixes" + " ".repeat(n / 2) + "\n" + " ".repeat(n / 2) + "x",
+    "spaces after a comma": n => "Fixes zyperos.com/board/1," + " ".repeat(n),
+    "spaces after and": n => "Fixes zyperos.com/board/1 and" + " ".repeat(n),
+    "spaces at a line's start": n => " ".repeat(n) + "x",
+    "list marks": n => "- ".repeat(n / 2),
+    "code marks": n => "`a ".repeat(n / 3) + "`` ` ".repeat(n / 5),
+    "comments that do not end": n => "<!--".repeat(n / 4),
+    "a block that does not end": n => "```\n" + "x\n".repeat(n / 2),
+    "brackets": n => "Fixes " + "[".repeat(n) + "\nFixes [" + "[a]".repeat(n / 3),
+    "a long list with no end": n => "Fixes " + "zyperos.com/board/1 and ".repeat(n / 24) + "x",
+  };
+  const took = text => { const t = performance.now(); parseLinks(text); return performance.now() - t; };
+  for (const [name, text] of Object.entries(long)) it(`${name}: twice the length, about twice the time`, () => {
+    const N = 60000, one = took(text(N)), two = took(text(2 * N));
+    expect(two).toBeLessThan(3 * one + 500);
   });
 });
 

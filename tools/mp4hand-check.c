@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MP4's queue handed over a program of its own (src/mp4hand.h): the file
  * written and read back whole, each kind of queue (an album, a book, videos,
- * Shuffle All's with its order), a file of no tracks, what is refused on the
+ * Shuffle All's with its order), the Sleep Timer with it, a file of no tracks, what is refused on the
  * way out and on the way in; and which programs MP4 plays on over
  * (src/portmenu.h): your PICO-8 alone. */
 #include <stdio.h>
@@ -85,6 +85,7 @@ static void round_trip(void)
 	   b.n == 3 && b.pos == 1 && !b.book && !b.videos && !b.names_each && !b.all && b.speed == 1.0,
 	   "its state, second, mode, seed and place the same");
 	ck(b.order[0] == 2 && b.order[1] == 0 && b.order[2] == 1, "its order the same");
+	ck(b.sleep == 0 && b.sleep_due == 0, "and no Sleep Timer, none being set");
 	ck(!strcmp(b.track[0], TRACKS[0]) && !strcmp(b.track[2], TRACKS[2]) && !strcmp(b.root, "/mnt/SDCARD") &&
 	   !strcmp(b.artist, "Demo Library") && !strcmp(b.album, "First Light"), "its tracks and names the same");
 	mp4hand_free(&b);
@@ -111,6 +112,17 @@ static void round_trip(void)
 	h.artist[0] = h.album[0] = '\0';
 	ck(mp4hand_write(path, &h) && mp4hand_read(path, &b) && b.names_each && b.all && !b.artist[0] &&
 	   !b.album[0], "Shuffle All's, no album named");
+	mp4hand_free(&b);
+
+	/* The Sleep Timer with the queue: its kind and when it is due */
+	h.sleep = 2;
+	h.sleep_due = 123456789012LL;
+	ck(mp4hand_write(path, &h) && mp4hand_read(path, &b) && b.sleep == 2 && b.sleep_due == 123456789012LL,
+	   "a Sleep Timer of 30 min, and when it is due");
+	mp4hand_free(&b);
+	h.sleep = 4;
+	h.sleep_due = 0;
+	ck(mp4hand_write(path, &h) && mp4hand_read(path, &b) && b.sleep == 4 && b.sleep_due == 0, "End of Song");
 	mp4hand_free(&b);
 
 	/* Nothing queued: MP4 kept over the program all the same */
@@ -157,6 +169,15 @@ static void refused_out(void)
 	h.at = 0;
 	h.speed = 0;
 	ck(!mp4hand_write(path, &h), "no speed");
+	h.speed = 1.0;
+	h.sleep = 5;
+	ck(!mp4hand_write(path, &h), "a Sleep Timer of no kind");
+	h.sleep = 1;
+	h.sleep_due = -1;
+	ck(!mp4hand_write(path, &h), "one due before the clock began");
+	h.sleep = 0;
+	h.sleep_due = 0;
+	h.speed = 0;
 	ck(mp4hand_read(path, &b) && b.n == 0, "and the file written before is still the one there");
 	mp4hand_free(&b);
 	h.speed = 1.0;
@@ -182,10 +203,15 @@ static void refused_in(void)
 		{ "ZMQ1", "n\t2\npos\t2\norder\t0 1\ntrack\tMusic/a.mp3\ntrack\tMusic/b.mp3\n", "a place past them" },
 		{ "ZMQ1", "pos\t0\nn\t1\norder\t0\ntrack\tMusic/a.mp3\n", "a place before the count" },
 		{ "ZMQ1", "n\t1\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "two counts" },
+		{ "ZMQ1", "n\t1\nsleep\t4\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "two counts, another number between them" },
+		{ "ZMQ1", "n\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\nmode\t3\nn\t1\n", "a second count after the tracks" },
 		{ "ZMQ1", "n\t70000\npos\t0\n", "more tracks than any card" },
 		{ "ZMQ1", "n\t-1\n", "fewer than none" },
 		{ "ZMQ1", "n\t1\npos\t0\norder\t0\ntrack\t\n", "an empty track" },
 		{ "ZMQ1", "n\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\ncolour\tblue\n", "a field it does not know" },
+		{ "ZMQ1", "sleep\t5\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "a Sleep Timer of no kind" },
+		{ "ZMQ1", "sleep\t1\nsleepdue\t-4\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "one due before the clock began" },
+		{ "ZMQ1", "sleep\t1\nsleepdue\tsoon\nn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", "one due at no time" },
 		{ "ZMQ1", "n\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\nno tab here\n", "a line with no field" },
 	};
 	mp4hand b;
@@ -221,8 +247,8 @@ static void refused_in(void)
 	}
 	snprintf(body, sizeof body, "%sn\t1\npos\t0\norder\t0\ntrack\tMusic/a.mp3\n", HEAD);
 	put("ZMQ1", body);
-	ck(mp4hand_read(path, &b) && b.n == 1 && !strcmp(b.track[0], "Music/a.mp3"),
-	   "and the same file whole is one");
+	ck(mp4hand_read(path, &b) && b.n == 1 && !strcmp(b.track[0], "Music/a.mp3") && b.sleep == 0,
+	   "and the same file whole is one, with no Sleep Timer");
 	mp4hand_free(&b);
 }
 

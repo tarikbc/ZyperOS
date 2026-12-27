@@ -246,3 +246,145 @@ it = I file di ZyperOS su questa scheda sono danneggiati. Prova con un'altra sch
 vi = Các tệp của ZyperOS trên thẻ nhớ này đã bị hỏng. Hãy thử thẻ nhớ khác.
 ko = 이 카드의 ZyperOS 파일이 손상되었습니다. 다른 카드를 사용해 보세요.
 
+[launch.why_retroarch]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close under it. The port is a script around RetroArch, another program for emulators. RetroArch and ZyperOS are names, never translated.
+en = This port needs RetroArch, which ZyperOS does not have.
+zh-Hans = 此移植游戏需要 RetroArch，但 ZyperOS 中没有。
+es = Este port necesita RetroArch, que ZyperOS no tiene.
+pt-BR = Este port precisa do RetroArch, que o ZyperOS não tem.
+fr = Ce portage a besoin de RetroArch, que ZyperOS n'a pas.
+de = Dieser Port braucht RetroArch, das ZyperOS nicht hat.
+ja = この移植ゲームには RetroArch が必要ですが、ZyperOS にはありません。
+it = Questo port richiede RetroArch, che ZyperOS non ha.
+vi = Bản port này cần RetroArch, mà ZyperOS không có.
+ko = 이 포트 게임은 ZyperOS에 없는 RetroArch가 필요합니다.
+
+[launch.why_memory]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close under it. The system ended the port because the handheld's memory (RAM) was full.
+en = This port needs more memory than this handheld has.
+zh-Hans = 此移植游戏需要的内存超过本掌机的内存。
+es = Este port necesita más memoria de la que tiene esta consola.
+pt-BR = Este port precisa de mais memória do que este console tem.
+fr = Ce portage demande plus de mémoire que n'en a cette console.
+de = Dieser Port braucht mehr Speicher, als diese Konsole hat.
+ja = この移植ゲームには、この本体にある以上のメモリが必要です。
+it = Questo port richiede più memoria di quanta ne ha questa console.
+vi = Bản port này cần nhiều bộ nhớ hơn máy này có.
+ko = 이 포트 게임에는 이 기기보다 많은 메모리가 필요합니다.
+
+[launch.why_portmaster]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close under it. PortMaster (a name) is not on the card. Ports is the shelf's name, as shelf.txt and the guide write it in this language.
+en = This port needs PortMaster. Install it from the Ports shelf.
+zh-Hans = 此移植游戏需要 PortMaster。请从 Ports 游戏列表安装。
+es = Este port necesita PortMaster. Instálalo desde la lista de juegos de Ports.
+pt-BR = Este port precisa do PortMaster. Instale-o pela lista de jogos de Ports.
+fr = Ce portage a besoin de PortMaster. Installez-le depuis la liste des jeux Ports.
+de = Dieser Port braucht PortMaster. Installiere es über die Spieleliste von Ports.
+ja = この移植ゲームには PortMaster が必要です。Ports のゲーム一覧からインストールしてください。
+it = Questo port richiede PortMaster. Installalo dall'elenco giochi di Ports.
+vi = Bản port này cần PortMaster. Hãy cài từ danh sách Ports.
+ko = 이 포트 게임에는 PortMaster가 필요합니다. 포트 게임 목록에서 설치하세요.
+
+[launch.why_files]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close under it. The card gave errors as the port read its files.
+en = This port's files could not be read.
+zh-Hans = 无法读取此移植游戏的文件。
+es = No se pudieron leer los archivos de este port.
+pt-BR = Não foi possível ler os arquivos deste port.
+fr = Les fichiers de ce portage n'ont pas pu être lus.
+de = Die Dateien dieses Ports konnten nicht gelesen werden.
+ja = この移植ゲームのファイルを読み込めませんでした。
+it = Impossibile leggere i file di questo port.
+vi = Không đọc được tệp của bản port này.
+ko = 이 포트 게임의 파일을 읽을 수 없습니다.
+
+[launch.why_library]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. %s is a library's file name (libFLAC.so.8), never translated. Say it as launch.core_library's second half does.
+en = This port needs %s, which ZyperOS does not have.
+zh-Hans = 此移植游戏需要 %s，但 ZyperOS 中没有。
+es = Este port necesita %s, que ZyperOS no tiene.
+pt-BR = Este port precisa de %s, que o ZyperOS não tem.
+fr = Ce portage a besoin de %s, que ZyperOS n'a pas.
+de = Dieser Port braucht %s, das ZyperOS nicht hat.
+ja = この移植ゲームには %s が必要ですが、ZyperOS にはありません。
+it = Questo port richiede %s, che ZyperOS non ha.
+vi = Bản port này cần %s, mà ZyperOS không có.
+ko = 이 포트 게임은 ZyperOS에 없는 %s 라이브러리가 필요합니다.
+
+[launch.why_old_system]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. %s is a library's file name (libstdc++.so.6), never translated.
+en = This port needs a newer %s than ZyperOS has.
+zh-Hans = 此移植游戏需要比 ZyperOS 自带版本更新的 %s。
+es = Este port necesita un %s más nuevo que el de ZyperOS.
+pt-BR = Este port precisa de um %s mais novo que o do ZyperOS.
+fr = Ce portage demande un %s plus récent que celui de ZyperOS.
+de = Dieser Port braucht ein neueres %s, als ZyperOS hat.
+ja = この移植ゲームには、ZyperOS にあるものより新しい %s が必要です。
+it = Questo port richiede un %s più recente di quello di ZyperOS.
+vi = Bản port này cần %s mới hơn bản của ZyperOS.
+ko = 이 포트 게임에는 ZyperOS에 있는 것보다 새로운 %s 라이브러리가 필요합니다.
+
+[launch.why_old_port]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. The port's own folder has an old copy of a library.
+en = This port brings a library that is too old for this system.
+zh-Hans = 此移植游戏自带的库过旧，无法在此系统上使用。
+es = Este port trae una biblioteca demasiado antigua para este sistema.
+pt-BR = Este port traz uma biblioteca antiga demais para este sistema.
+fr = Ce portage fournit une bibliothèque trop ancienne pour ce système.
+de = Dieser Port bringt eine Bibliothek mit, die für dieses System zu alt ist.
+ja = この移植ゲームに含まれるライブラリは、このシステムには古すぎます。
+it = Questo port include una libreria troppo vecchia per questo sistema.
+vi = Bản port này kèm một thư viện quá cũ cho hệ thống này.
+ko = 이 포트 게임에 포함된 라이브러리는 이 시스템에 비해 너무 오래되었습니다.
+
+[launch.why_bad_library]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. %s is a library's file name (libz.so.1), never translated: it is damaged or made for another program, which is not known.
+en = This port cannot use its library %s.
+zh-Hans = 此移植游戏无法使用它的库 %s。
+es = Este port no puede usar su biblioteca %s.
+pt-BR = Este port não consegue usar a biblioteca %s dele.
+fr = Ce portage ne peut pas utiliser sa bibliothèque %s.
+de = Dieser Port kann seine Bibliothek %s nicht nutzen.
+ja = この移植ゲームは、ライブラリ %s を使えません。
+it = Questo port non può usare la sua libreria %s.
+vi = Bản port này không dùng được thư viện %s của nó.
+ko = 이 포트 게임은 %s 라이브러리를 사용할 수 없습니다.
+
+[launch.why_bad_runtime]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. A runtime is a file many ports share (Godot, .NET), as PortMaster's texts name it. Not that it is damaged: that is not known.
+en = This system cannot open a runtime that this port needs.
+zh-Hans = 此系统无法打开此移植游戏需要的运行库。
+es = Este sistema no puede abrir un runtime que este port necesita.
+pt-BR = Este sistema não consegue abrir um runtime de que este port precisa.
+fr = Ce système ne peut pas ouvrir un runtime nécessaire à ce portage.
+de = Dieses System kann eine Runtime nicht öffnen, die dieser Port braucht.
+ja = このシステムでは、この移植ゲームに必要なランタイムを開けません。
+it = Questo sistema non può aprire un runtime richiesto da questo port.
+vi = Hệ thống này không mở được runtime mà bản port này cần.
+ko = 이 시스템에서는 이 포트 게임에 필요한 런타임을 열 수 없습니다.
+
+[launch.why_program]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. A program made for another processor or another system.
+en = This system cannot run a program of this port.
+zh-Hans = 此系统无法运行此移植游戏的某个程序。
+es = Este sistema no puede ejecutar un programa de este port.
+pt-BR = Este sistema não consegue executar um programa deste port.
+fr = Ce système ne peut pas exécuter un programme de ce portage.
+de = Dieses System kann ein Programm dieses Ports nicht ausführen.
+ja = このシステムでは、この移植ゲームのプログラムを実行できません。
+it = Questo sistema non può eseguire un programma di questo port.
+vi = Hệ thống này không chạy được một chương trình của bản port này.
+ko = 이 시스템에서는 이 포트 게임의 프로그램을 실행할 수 없습니다.
+
+[launch.why_crash]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. It ended by an error of its own; the cause is not known.
+en = This port crashed.
+zh-Hans = 此移植游戏已崩溃。
+es = Este port falló.
+pt-BR = Este port travou.
+fr = Ce portage a planté.
+de = Dieser Port ist abgestürzt.
+ja = この移植ゲームはクラッシュしました。
+it = Questo port è andato in crash.
+vi = Bản port này bị lỗi.
+ko = 이 포트 게임이 오류로 종료되었습니다.

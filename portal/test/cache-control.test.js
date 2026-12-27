@@ -15,7 +15,7 @@ const HOUR = "public, max-age=3600", OPEN = {
   "/board/community.json": HOUR, "/board/tips/latest.json": "public, max-age=60", "/board/media/r/1/aaaa.png": HOUR + ", must-revalidate", "/board/media/r/1/bbbb.mp4": HOUR + ", must-revalidate",
 };
 // An address for each other route
-const OWN = ["/board", "/board/new", "/board/r", "/board/api/similar?q=words", "/board/1", "/board/control-room", "/board/control-room/stamp", "/board/inbox", "/board/inbox?drafts=1", "/board/inbox/2/close", "/board/1/edit", "/board/inbox/2/merge", "/board/inbox/2/merge/1",
+const OWN = ["/board", "/board/new", "/board/r", "/board/api/similar?q=words", "/board/1", "/board/control-room", "/board/control-room/stamp", "/board/inbox", "/board/inbox?drafts=1", "/board/control-room/drafts", "/board/inbox/2", "/board/inbox/2/close", "/board/1/edit", "/board/inbox/2/merge", "/board/inbox/2/merge/1",
   "/board/v/1.1.3", "/board/founding", "/board/discord", "/board/inbox/sessions", "/board/inbox/sessions/1/approve", "/board/oauth/authorize", "/board/pack", "/board/u/1", "/board/t", "/board/t/logs/1", "/board/t/1.1.3-rc.1", "/board/t/1.1.3-rc.1/review", "/board/t/1.1.3-rc.1/grid", "/board/t/1.1.3-rc.1/edit", "/board/t/1.1.3-rc.1/report/1",
   "/board/api/me", "/board/media/l/1/zyperos-logs.tar.gz", "/board/media/r/2/cccc.png", "/board/signin", "/board/signin/email/abc", "/board/signin/name", "/board/signin/discord", "/board/signin/discord/callback", "/board/updates", "/board/privacy", "/board/developers", "/board/me/delete", "/board/me",
   "/tips/thanks", "/board/tips/ask.json", "/board/tips/role", "/board/inbox/tips",
@@ -52,7 +52,7 @@ describe("Cache-Control", () => {
       if (path in OPEN && r.status === 200) expect(says, at).toBe(OPEN[path]); else expect(says, at).toMatch(PRIVATE);
     }
     // The ones that hold something of a person did answer with it
-    for (const path of [...Object.keys(OPEN), "/board/1", "/board/control-room", "/board/control-room/stamp", "/board/inbox", "/board/inbox/sessions", "/board/me", "/board/updates", "/board/media/l/1/zyperos-logs.tar.gz", "/board/media/r/2/cccc.png", "/board/t/1.1.3-rc.1/report/1"]) expect(ok[path], path).toBe(true);
+    for (const path of [...Object.keys(OPEN), "/board/1", "/board/control-room", "/board/control-room/stamp", "/board/control-room/drafts", "/board/inbox/sessions", "/board/me", "/board/updates", "/board/media/l/1/zyperos-logs.tar.gz", "/board/media/r/2/cccc.png", "/board/t/1.1.3-rc.1/report/1"]) expect(ok[path], path).toBe(true);
   });
   it("is private for a tool's answers, a form's and a kept page's, and the copy that is kept has its own", async () => {
     const cookie = await board(), tok = await toolToken(cookie), s = await session(tok);

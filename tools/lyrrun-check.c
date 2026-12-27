@@ -4,7 +4,9 @@
  * .lrc; a 404 and an instrumental are songs with none, said to the caller
  * and no failure; a song that has its file already is asked about by nobody;
  * requests keep their gap; a 429 is given its time once and stops the run
- * the second time; and three failures in a row stop it as no network. */
+ * the second time; three failures in a row stop it as no network; a song's
+ * job is made when its turn comes and not before; and a song gone from the
+ * library since the run was listed is passed over. */
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +71,43 @@ static void job(lyrrun_job *j, const char *name)
 	remove(j->lrc);
 }
 
+/* The check's library: the songs a run may be over, and how many jobs were
+ * made of them */
+static lyrrun_job *g_lib;
+static int         g_nlib, g_made;
+
+/* A song's job when its turn comes (lyrrun_job_fn): false for one that is
+ * no song of the library */
+static bool job_of(const char *song, lyrrun_job *out)
+{
+	int i;
+
+	for (i = 0; i < g_nlib; i++)
+		if (!strcmp(g_lib[i].song, song)) {
+			*out = g_lib[i];
+			g_made++;
+			return true;
+		}
+	return false;
+}
+
+/* A run over the first `n` of `j`, by their paths, as the launcher begins one */
+static bool begin(lyrrun_job *j, int n, const char *reply, const char *base, const char *no_network, const char *busy)
+{
+	lyrrun_list l = { 0 };
+	bool ok;
+	int i;
+
+	g_lib = j;
+	g_nlib = n;
+	g_made = 0;
+	for (i = 0; i < n; i++)
+		if (!lyrrun_list_add(&l, j[i].song)) return false;
+	ok = lyrrun_begin(&l, job_of, reply, base, no_network, busy);
+	CHECK(l.n == 0 && !l.song, "the list is the caller's still after a run was begun over it");
+	return ok;
+}
+
 static void script(const answer *a, int n)
 {
 	memcpy(g_script, a, sizeof *a * (size_t)n);
@@ -127,7 +166,7 @@ int main(void)
 	if ((f = fopen(j[4].lrc, "wb"))) { fputs("[00:01.00] Mine\n", f); fclose(f); }
 	script((answer[]){ { 200, SYNCED }, { 200, PLAIN }, { 404, NULL }, { 200, INSTR } }, 4);
 	g_now = 1000;
-	CHECK(lyrrun_begin(j, 5, reply, "http://lrclib.test/api/get", "no network", "busy"), "a run of five did not begin");
+	CHECK(begin(j, 5, reply, "http://lrclib.test/api/get", "no network", "busy"), "a run of five did not begin");
 	run(&st, 50, none, sizeof none);
 	CHECK(st.done == 5 && st.n == 5 && st.found == 2 && st.missing == 2 && st.failed == 0 && st.had == 1 && !st.problem[0],
 	      "five songs: %d done, %d found, %d missing, %d failed, %d had, '%s'", st.done, st.found, st.missing, st.failed, st.had, st.problem);
@@ -146,44 +185,93 @@ int main(void)
 	/* Asked to slow down once: given its time, then the same song again */
 	job(&j[0], "First Light"); job(&j[1], "Open Road");
 	script((answer[]){ { 429, NULL }, { 200, SYNCED }, { 200, PLAIN } }, 3);
-	CHECK(lyrrun_begin(j, 2, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	CHECK(begin(j, 2, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
 	run(&st, 500, none, sizeof none);
 	CHECK(st.found == 2 && st.failed == 0 && !st.problem[0] && g_nurls == 3, "a 429 once: %d found, %d requests, '%s'", st.found, g_nurls, st.problem);
 	CHECK(g_when[1] - g_when[0] >= LR_BUSY_MS, "asked again %u ms after a 429", g_when[1] - g_when[0]);
 	/* ...twice for one song: the run stops and says so */
 	job(&j[0], "First Light"); job(&j[1], "Open Road");
 	script((answer[]){ { 429, NULL }, { 429, NULL }, { 200, PLAIN } }, 3);
-	CHECK(lyrrun_begin(j, 2, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	CHECK(begin(j, 2, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
 	run(&st, 500, none, sizeof none);
 	CHECK(!strcmp(st.problem, "busy") && st.found == 0 && g_nurls == 2, "a 429 twice: '%s', %d requests", st.problem, g_nurls);
 
 	/* Three with no answer in a row: the network has gone */
 	job(&j[0], "A"); job(&j[1], "B"); job(&j[2], "C"); job(&j[3], "D");
 	script((answer[]){ { 0, NULL }, { 500, NULL }, { 0, NULL }, { 200, SYNCED } }, 4);
-	CHECK(lyrrun_begin(j, 4, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	CHECK(begin(j, 4, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
 	run(&st, 500, none, sizeof none);
 	CHECK(!strcmp(st.problem, "no network") && st.failed == 3 && st.done == 3 && g_nurls == 3 && !none[0],
 	      "three failures: '%s', %d failed, %d requests", st.problem, st.failed, g_nurls);
 	/* A failure between answers is one failure, and the run goes on */
 	job(&j[0], "A"); job(&j[1], "B"); job(&j[2], "C");
 	script((answer[]){ { 0, NULL }, { 404, NULL }, { 200, SYNCED } }, 3);
-	CHECK(lyrrun_begin(j, 3, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	CHECK(begin(j, 3, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
 	run(&st, 500, none, sizeof none);
 	CHECK(!st.problem[0] && st.failed == 1 && st.missing == 1 && st.found == 1, "one failure in three: %d %d %d", st.failed, st.missing, st.found);
+	/* A reply that is none of LRCLIB's (a network's own page) is no answer: a failure,
+	 * and the song is not said to have no words */
+	job(&j[0], "A"); job(&j[1], "B");
+	script((answer[]){ { 200, "<html>Sign in to this network</html>" }, { 200, SYNCED } }, 2);
+	CHECK(begin(j, 2, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	run(&st, 500, none, sizeof none);
+	CHECK(st.failed == 1 && st.found == 1 && st.missing == 0 && !none[0] && access(j[0].lrc, F_OK) != 0,
+	      "another page for a reply: %d failed, %d missing, said none: '%s'", st.failed, st.missing, none);
 	/* A song with no artist is asked about by nobody */
 	job(&j[0], "A");
 	j[0].artist[0] = '\0';
 	script((answer[]){ { 200, SYNCED } }, 1);
-	CHECK(lyrrun_begin(j, 1, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	CHECK(begin(j, 1, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
 	run(&st, 500, none, sizeof none);
 	CHECK(g_nurls == 0 && st.missing == 1 && st.done == 1, "a song with no artist: %d requests", g_nurls);
-	CHECK(!lyrrun_begin(j, 0, reply, "x", "", ""), "a run of no songs began");
+	CHECK(!begin(j, 0, reply, "x", "", ""), "a run of no songs began");
 	lyrrun_cancel();
+
+	/* A job is made when its song's turn comes, one at a time: none as the
+	 * run begins, and none for a song the run was stopped before */
+	job(&j[0], "A"); job(&j[1], "B"); job(&j[2], "C");
+	script((answer[]){ { 200, SYNCED }, { 200, PLAIN }, { 200, SYNCED } }, 3);
+	CHECK(begin(j, 3, reply, "http://lrclib.test/api/get", "no network", "busy") && g_made == 0, "%d jobs made as the run began", g_made);
+	lyrrun_step(g_now);
+	CHECK(g_made == 1, "%d jobs made at the first song's turn", g_made);
+	while (lyrrun_step(g_now += 500)) {
+		lyrrun_status_get(&st);
+		if (st.done >= 2) break;
+	}
+	CHECK(g_made == 2, "%d jobs made with two songs done", g_made);
+	lyrrun_cancel();
+	lyrrun_status_get(&st);
+	CHECK(g_made == 2 && access(j[2].lrc, F_OK) != 0, "a job made, or words written, for a song after the run was stopped");
+	/* A song gone from the library since the run was listed is passed over:
+	 * asked about by nobody, and no failure */
+	job(&j[0], "A"); job(&j[1], "B"); job(&j[2], "C");
+	script((answer[]){ { 200, SYNCED }, { 200, PLAIN } }, 2);
+	{
+		lyrrun_list l = { 0 };
+
+		g_lib = j;
+		g_nlib = 3;
+		g_made = 0;
+		CHECK(lyrrun_list_add(&l, j[0].song) && lyrrun_list_add(&l, "Music/A/B/Gone.mp3") && lyrrun_list_add(&l, j[2].song) && l.n == 3,
+		      "a list of three");
+		CHECK(lyrrun_begin(&l, job_of, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	}
+	run(&st, 500, none, sizeof none);
+	CHECK(st.done == 3 && st.n == 3 && st.found == 2 && !st.missing && !st.failed && !st.had && !st.problem[0] && g_nurls == 2 && !none[0],
+	      "a song gone from the library: %d done, %d found, %d missing, %d failed, %d requests", st.done, st.found, st.missing, st.failed, g_nurls);
+	{
+		lyrrun_list l = { 0 };
+
+		CHECK(lyrrun_list_add(&l, j[0].song) && !lyrrun_begin(&l, NULL, reply, "x", "", "") && l.n == 0 && !l.song,
+		      "a run with nobody to make its jobs began, or kept no hold of its list");
+		lyrrun_list_free(&l);
+	}
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);
 	if (system(cmd)) return 2;
 	if (fails) { fprintf(stderr, "lyrrun-check: %d failed\n", fails); return 1; }
 	printf("lyrrun-check: words written as the song's .lrc, a 404 and an instrumental said and no failure, a song's own "
-	       "file left alone, the gap kept, a 429 waited for once, three failures stop the run\n");
+	       "file left alone, the gap kept, a 429 waited for once, three failures stop the run, a job made at its song's turn, "
+	       "a song gone from the library passed over\n");
 	return 0;
 }

@@ -91,5 +91,6 @@
  "Release and checks": "릴리스와 검사",
  "With no handheld": "게임기 없이",
  "ZyperOS Simulator": "ZyperOS Simulator",
- "ZyperOS in QEMU": "QEMU에서 ZyperOS 실행하기"
+ "ZyperOS in QEMU": "QEMU에서 ZyperOS 실행하기",
+ "Build for ZyperOS": "ZyperOS용 개발"
 }

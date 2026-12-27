@@ -47,26 +47,30 @@ jobs:
 
   # Every change starts as a ZyperOS Board item (CONTRIBUTING.md, "Pull
   # requests"): an outside pull request's description links one, on a line
-  # of its own. The owner's, members' and collaborators' pull requests pass.
+  # of its own. The owner's, members' and collaborators' pull requests pass
+  # without one, but the check tells them too when the text names an item with
+  # no "Fixes" or "Part of": the Board would miss it. The Board's own reader
+  # decides what a link is.
   board-item:
     name: Board item
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            portal/src/pr-links.js
+            portal/tools/pr-links.mjs
+            portal/package.json
+          sparse-checkout-cone-mode: false
       - name: The description links a ZyperOS Board item
         env:
           BODY: ${{ github.event.pull_request.body }}
           ASSOC: ${{ github.event.pull_request.author_association }}
           KIND: ${{ github.event.pull_request.user.type }}
         run: |
-          case "$ASSOC" in OWNER|MEMBER|COLLABORATOR) echo "A maintainer's pull request: no Board item needed."; exit 0;; esac
-          if [ "$KIND" = "Bot" ]; then echo "A bot's pull request: no Board item needed."; exit 0; fi
-          if printf '%s\n' "$BODY" | grep -Eiq '^[[:space:]]*(fixes|part of)[[:space:]]+(https?://)?zyperos\.com/board/[0-9]+'; then
-            echo "It links a Board item."; exit 0
-          fi
-          echo "The description needs the ZyperOS Board item this works on, on a line of its own:"
-          echo "  Fixes zyperos.com/board/123      (it does the whole item)"
-          echo "  Part of zyperos.com/board/123    (it does a part)"
-          echo "No item yet? Post one at https://zyperos.com/board/new, then add its line."
-          exit 1
-
+          NEEDED=--needed
+          case "$ASSOC" in OWNER|MEMBER|COLLABORATOR) NEEDED=;; esac
+          if [ "$KIND" = "Bot" ]; then NEEDED=; fi
+          node portal/tools/pr-links.mjs $NEEDED

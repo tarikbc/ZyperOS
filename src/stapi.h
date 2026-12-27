@@ -46,4 +46,10 @@ bool stapi_enc(const char *in, char *out, size_t n);
 /* The same, for an answer that is only its status: 200 OK and the like true */
 bool stapi_do(const stapi *s, const char *method, const char *path, const char *body);
 
+/* The same with no body, its answer waited for only until `stop` says so
+ * (asked before each look, 10 ms apart, from the thread that waits): for a
+ * request that Syncthing goes on with whether its answer is read or not.
+ * True for one sent and given up; false for one that never went. */
+bool stapi_do_until(const stapi *s, const char *method, const char *path, bool (*stop)(void));
+
 #endif

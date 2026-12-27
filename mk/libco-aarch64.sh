@@ -76,7 +76,14 @@ install)
 	f=${1:-}
 	[ -f "$f" ] || die "no $f"
 	tmp=$(mktemp -d)
-	trap 'rm -rf "$tmp"' EXIT
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	on_exit() {
+		exit_rc=$?
+		rm -rf "$tmp"
+		[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+		exit "$exit_rc"
+	}
+	trap on_exit EXIT
 	sides "$tmp"
 	got=$(sha "$f")
 	if [ "$got" = "$(sha "$tmp/after/aarch64.c")" ]; then
@@ -131,3 +138,4 @@ EOF
 	exit 2
 	;;
 esac
+DONE=1

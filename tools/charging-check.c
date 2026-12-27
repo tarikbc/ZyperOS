@@ -212,6 +212,60 @@ static void rules(unsigned b)
 	CHECK(ch_screen_tick(&s, b + 9000, false, false, false) == CS_START, "and it stays");
 }
 
+/* POWER down as the screen comes: the hold that turned the handheld off. It
+ * is over once it is let go, however long that takes, and only a hold after
+ * that starts ZyperOS */
+static void held_from_before(unsigned b)
+{
+	/* What is left of a hold of 0.2, 1.5, 2, 3 and 5 s, a send-off later */
+	static const unsigned left[] = { 0, 400, 999, 1000, 1001, 1900, 3900 };
+	ch_screen s;
+
+	for (unsigned i = 0; i < sizeof left / sizeof left[0]; i++) {
+		bool on = true;
+		unsigned t;
+
+		ch_screen_start(&s, b);
+		for (t = 0; t < left[i]; t += 16) {
+			on = on && ch_screen_tick(&s, b + t, false, true, true) == CS_LIT;
+			on = on && ch_screen_hold(&s, b + t) == 0.0f;
+		}
+		on = on && ch_screen_tick(&s, b + left[i], false, true, true) == CS_LIT;
+		CHECK(on, "POWER still held from the power-off starts nothing, and fills no bar");
+		CHECK(ch_screen_tick(&s, b + left[i] + 16, false, false, true) == CS_LIT, "let go: the screen stays");
+		CHECK(ch_screen_tick(&s, b + left[i] + 500, true, true, true) == CS_LIT, "pressed anew: not yet");
+		CHECK(ch_screen_tick(&s, b + left[i] + 500 + DS_MS_HOLD_POWER - 1, false, true, true) == CS_LIT,
+		      "a little short of its second");
+		CHECK(ch_screen_tick(&s, b + left[i] + 500 + DS_MS_HOLD_POWER, false, true, true) == CS_START,
+		      "held its second: ZyperOS starts");
+	}
+
+	/* The cable out under that same hold: off, not on again */
+	ch_screen_start(&s, b);
+	ch_screen_tick(&s, b, false, true, true);
+	CHECK(ch_screen_tick(&s, b + 300, false, true, false) == CS_UNPLUGGED, "unplugged, POWER held from before: no start");
+	CHECK(ch_screen_tick(&s, b + 300 + DS_MS_HOLD_SHORT, false, true, false) == CS_OFF, "and it turns off");
+	/* ...and pressed anew on "Unplugged", on at once */
+	ch_screen_start(&s, b);
+	ch_screen_tick(&s, b, false, true, true);
+	ch_screen_tick(&s, b + 300, false, true, false);
+	ch_screen_tick(&s, b + 400, false, false, false);
+	CHECK(ch_screen_tick(&s, b + 500, true, true, false) == CS_START, "let go and pressed there: on at once");
+
+	/* A start the charger made, nobody at the button: lit, dark, no start */
+	ch_screen_start(&s, b);
+	for (unsigned t = 0; t < 60000; t += 100) ch_screen_tick(&s, b + t, false, false, true);
+	CHECK(s.step == CS_DARK, "nobody at the button: dark, and nothing starts");
+	/* POWER held from the cable's coming on: the launcher sees it down, or,
+	 * down since before its first look, not at all until it is let go */
+	ch_screen_start(&s, b);
+	for (unsigned t = 0; t < 5000; t += 100) ch_screen_tick(&s, b + t, false, true, true);
+	CHECK(s.step == CS_LIT, "POWER held as the cable goes in: the charging screen");
+	ch_screen_tick(&s, b + 5000, false, false, true);
+	ch_screen_tick(&s, b + 5100, true, true, true);
+	CHECK(ch_screen_tick(&s, b + 5100 + DS_MS_HOLD_POWER, false, true, true) == CS_START, "and a new hold starts it");
+}
+
 int main(void)
 {
 	ch_reading r;
@@ -348,8 +402,10 @@ int main(void)
 
 	printf("charging: the screen's rules\n");
 	rules(1000);
+	held_from_before(1000);
 	printf("charging: across the clock's wrap\n");
 	rules(0xFFFFFFFFu - 30000u);
+	held_from_before(0xFFFFFFFFu - 30000u);
 
 	if (failures) {
 		printf("charging: %d FAILED\n", failures);

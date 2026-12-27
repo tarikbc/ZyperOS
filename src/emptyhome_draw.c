@@ -7,6 +7,9 @@
 #include "theme.h"
 #include "ui.h"
 
+#include "ds/mark.h"
+
+#include <math.h>
 #include <stdio.h>
 
 /* One way's card at x: its mark and its button on the first line, its name,
@@ -56,10 +59,61 @@ static void card(SDL_Renderer *r, const eh_state *s, eh_way w, int x)
 	}
 }
 
-void eh_draw(SDL_Renderer *r, const eh_state *s, eh_zyper_fn zyper)
+/* The home's keys, which work whatever the empty home says */
+static void foot(SDL_Renderer *r, const eh_state *s)
+{
+	page_hint(r, "MENU", T(S_EMPTYHOME_SETTINGS), 64, canvas_foot_y(), false, false);
+	if (s->music) page_hint(r, "SELECT", "MP4", 784, canvas_foot_y(), false, false);
+}
+
+/* Waiting for the second card: Zyper, what is done with it, the bar once the
+ * wait has lasted, and under it the games found so far, or why the check can
+ * take a while */
+static void waiting(SDL_Renderer *r, const char *line, const char *sub, const eh_wait *w, eh_zyper_fn zyper)
+{
+	const eh_bar b = eh_wait_bar(w);
+	TTF_Font *fm = ui_font(UI_F_MENU), *fs = page_font(PAGE_META);
+	int mid = canvas_w / 2, down = canvas_more_h() / 2;
+	char lines[2][LB_LINE];
+
+	if (zyper) zyper(r, mid, EH_WAIT_ZYPER_Y + down, EH_WAIT_ZYPER_H);
+	ui_text(r, fm, line, mid, ui_cap_y(fm, EH_WAIT_Y + down), 0, UI_TEXT);
+	if (b.alpha > 0.0f) {
+		const Uint8 al = (Uint8)(b.alpha * 255.0f + 0.5f);
+		const SDL_Rect track = { mid - EH_WAIT_BAR_W / 2, EH_WAIT_BAR_Y + down, EH_WAIT_BAR_W, UI_BAR_H };
+		const int x = (int)lroundf(b.from * EH_WAIT_BAR_W), to = (int)lroundf(b.to * EH_WAIT_BAR_W);
+
+		ds_bar(r, track.x, track.y, track.w, 0, al);
+		/* never shorter than its round end, as ds_bar_in's */
+		ui_round_rect(r, &(SDL_Rect){ track.x + x, track.y, to - x > track.h ? to - x : track.h, track.h },
+		              track.h / 2, ui_col(theme()->accent_ink, al));
+		if (!sub && w->found > 0) {
+			char found[96];
+
+			snprintf(found, sizeof found, TN(S_LIBRARY_FOUND, w->found), w->found);
+			ui_text_tabular(r, fs, found, mid, ui_cap_y(fs, EH_WAIT_SUB_Y + down), 0, UI_TEXT_SOFT);
+		}
+	}
+	if (sub) {
+		int n = ui_balance_lines(fs, sub, canvas_w - 2 * 64, 2, lines);
+
+		for (int k = 0; k < n; k++)
+			ui_text(r, fs, lines[k], mid, ui_cap_y(fs, EH_WAIT_SUB_Y + down + k * EH_WAIT_LINE), 0,
+			        UI_TEXT_SOFT);
+		if (n > 1) ui_fit_drawn(sub);
+	}
+}
+
+void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn zyper)
 {
 	TTF_Font *ft = ui_font(UI_F_TITLE), *fs = page_font(PAGE_META);
+	const char *line, *sub;
 
+	if (eh_waits(s, &line, &sub)) {
+		waiting(r, line, sub, w, zyper);
+		foot(r, s);
+		return;
+	}
 	/* Zyper at the left of the heading, and the heading with its smaller
 	 * line under it, where every page has them (src/ds/page.h's frame,
 	 * DS_HEAD_SUB's places; its smaller line in the home's own face) */
@@ -71,8 +125,7 @@ void eh_draw(SDL_Renderer *r, const eh_state *s, eh_zyper_fn zyper)
 	card(r, s, EH_WIFI, EH_CARD_X1);
 	ui_text(r, fs, T(S_EMPTYHOME_BIOS), 512, ui_cap_y(fs, EH_BIOS_CY), 0,
 	        UI_TEXT_DIM);
-	page_hint(r, "MENU", T(S_EMPTYHOME_SETTINGS), 64, canvas_foot_y(), false, false);
-	if (s->music) page_hint(r, "SELECT", "MP4", 784, canvas_foot_y(), false, false);
+	foot(r, s);
 }
 
 /* The cheer's times, on DESIGN.md's tokens: in on **move**, the tutorial's

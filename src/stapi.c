@@ -13,6 +13,9 @@
 
 #include "stapi.h"
 
+#define LOOK_MS 10   /* how often a wait that may be given up looks (stapi_do_until) */
+#define GAVE_UP (-2) /* the status then: sent, and its answer not waited for */
+
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0   /* a Mac's host build: SO_NOSIGPIPE below */
 #endif
@@ -96,7 +99,21 @@ bool stapi_enc(const char *in, char *out, size_t n)
 	return true;
 }
 
-static char *req(const stapi *s, const char *method, const char *path, const char *body, int *status, int wait_ms)
+/* Something to read, waited for `wait_ms` at the most and no longer than
+ * until `stop` says so, asked every LOOK_MS */
+static bool answer_there(int fd, int wait_ms, bool (*stop)(void))
+{
+	for (; wait_ms > 0; wait_ms -= LOOK_MS) {
+		struct pollfd p = { .fd = fd, .events = POLLIN };
+
+		if (stop()) return false;
+		if (poll(&p, 1, LOOK_MS) > 0) return true;
+	}
+	return false;
+}
+
+static char *req(const stapi *s, const char *method, const char *path, const char *body, int *status, int wait_ms,
+                 bool (*stop)(void))
 {
 	char head[1024], *buf = NULL, *p;
 	size_t blen = body ? strlen(body) : 0, n = 0, cap = 0;
@@ -129,6 +146,13 @@ static char *req(const stapi *s, const char *method, const char *path, const cha
 			buf = nb;
 			cap = nc;
 		}
+		if (stop && !answer_there(fd, wait_ms, stop)) {
+			if (n || !stop()) break;
+			close(fd);
+			free(buf);
+			if (status) *status = GAVE_UP;
+			return NULL;
+		}
 		r = recv(fd, buf + n, cap - n - 1, 0);
 		if (r < 0 && errno == EINTR) continue;
 		if (r <= 0) break;
@@ -154,12 +178,20 @@ static char *req(const stapi *s, const char *method, const char *path, const cha
 
 char *stapi_req(const stapi *s, const char *method, const char *path, const char *body, int *status)
 {
-	return req(s, method, path, body, status, STAPI_WAIT_MS);
+	return req(s, method, path, body, status, STAPI_WAIT_MS, NULL);
 }
 
 char *stapi_wait(const stapi *s, const char *path, int wait_ms, int *status)
 {
-	return req(s, "GET", path, NULL, status, wait_ms > STAPI_WAIT_MS ? wait_ms : STAPI_WAIT_MS);
+	return req(s, "GET", path, NULL, status, wait_ms > STAPI_WAIT_MS ? wait_ms : STAPI_WAIT_MS, NULL);
+}
+
+bool stapi_do_until(const stapi *s, const char *method, const char *path, bool (*stop)(void))
+{
+	int st;
+
+	free(req(s, method, path, NULL, &st, STAPI_WAIT_MS, stop));
+	return st == GAVE_UP || (st >= 200 && st < 300);
 }
 
 bool stapi_do(const stapi *s, const char *method, const char *path, const char *body)

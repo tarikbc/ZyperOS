@@ -23,6 +23,9 @@
 #include "uisound.h"
 #include "zyperdraw.h"
 #include "levels.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_cover_looks: tools/desk's `state` */
+#endif
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -58,9 +61,105 @@ bool file_nonempty(const char *p)
  * an earlier visit - is found by looking. Otherwise the daemon is asked for the
  * one the music carries, and this answers false until cover_answers hears
  * back, a few milliseconds later. */
+/* WHAT A LOOK ON THE CARD FOUND, KEPT. The shelf asks for a card's cover each
+ * frame until the card has its picture (mp4_card_want), and a held direction
+ * brings cards on faster than their pictures come. An album whose cover is a
+ * picture in its own folder had that folder listed at each of those calls,
+ * and Singles had one or two files asked after: card reads once a frame, for
+ * each card that waits, on the thread that draws.
+ *
+ * So the answer of the first look is kept for each album: the picture's
+ * path, or "" for none. It is forgotten with the library (a card read
+ * again), and for one album when its cover may have changed: a cover that
+ * landed (Album Art, the daemon's answer) and the transfer screen's
+ * cover_recheck, under which files come and go. */
+static struct { unsigned gen; int n; char **path; unsigned char *fit; } g_found;
+enum { FIT_UNKNOWN, FIT_YES, FIT_NO };
+static unsigned g_looks;
+
+/* A look on the card for a cover, counted for tools/desk's `state` */
+static void looked(void)
+{
+	g_looks++;
+#ifdef ZYPEROS_DESK
+	desk_note_cover_looks(g_looks);
+#endif
+}
+
+static char **found_slot(int al)
+{
+	int i;
+
+	if (g_found.gen != g_mp4_gen || g_found.n != g_mp4.nalbums) {
+		for (i = 0; i < g_found.n; i++) free(g_found.path[i]);
+		free(g_found.path);
+		free(g_found.fit);
+		g_found.path = calloc((size_t)(g_mp4.nalbums > 0 ? g_mp4.nalbums : 1), sizeof *g_found.path);
+		g_found.fit = calloc((size_t)(g_mp4.nalbums > 0 ? g_mp4.nalbums : 1), sizeof *g_found.fit);
+		if (!g_found.path || !g_found.fit) {
+			free(g_found.path);
+			free(g_found.fit);
+			g_found.path = NULL;
+			g_found.fit = NULL;
+		}
+		g_found.n = g_found.path ? g_mp4.nalbums : 0;
+		g_found.gen = g_mp4_gen;
+	}
+	return al >= 0 && al < g_found.n ? &g_found.path[al] : NULL;
+}
+
+static void found_forget(int al)
+{
+	char **f = found_slot(al);
+
+	if (f) {
+		free(*f);
+		*f = NULL;
+		g_found.fit[al] = FIT_UNKNOWN;     /* another picture may be there: judged again */
+	}
+}
+
+static void found_keep(int al, const char *path)
+{
+	char **f = found_slot(al);
+
+	if (f) { free(*f); *f = strdup(path); }
+}
+
+static bool cover_where(int al, char *out, size_t n);
+
+/* Album `al`'s cover, when there is one on the card to show: true, with where
+ * in `out`. Every picture of an album comes through here (the shelf's card,
+ * the lists' thumbnails, Now Playing), so this is where one too large to
+ * decode is turned away (mp4art_image_fits): judged once for each album, by
+ * its header, and from then on the album has no picture of its own, which is
+ * the cover ZyperOS draws (COV_NONE), never an empty place. */
 bool cover_file(int al, char *out, size_t n)
 {
-	char base[LIB_PATH * 2];
+	if (!cover_where(al, out, n)) return false;
+	if (!found_slot(al)) return mp4art_image_fits(out);
+	if (g_found.fit[al] == FIT_UNKNOWN) {
+		const int fit = mp4art_image_fit(out);
+
+		looked();
+		/* A file the card would not give this time is not judged: it is no
+		 * picture for now, and it is looked at again, where "too large"
+		 * kept it away until the library was read again */
+		if (fit < 0) return false;
+		g_found.fit[al] = fit ? FIT_YES : FIT_NO;
+		if (g_found.fit[al] == FIT_NO) {
+			fprintf(stderr, "mp4: a cover too large to show, or of a kind whose size is not read: %s\n", out);
+			g_cov[al].st = COV_NONE;
+			if (g_mp4.albums[al].singles) found_keep(al, "");
+		}
+	}
+	return g_found.fit[al] == FIT_YES;
+}
+
+/* Where album `al`'s picture is, whatever it holds */
+static bool cover_where(int al, char *out, size_t n)
+{
+	char base[LIB_PATH * 2], **found;
 	cover_state *c;
 	unsigned now = plat_now_ms();
 
@@ -68,24 +167,45 @@ bool cover_file(int al, char *out, size_t n)
 	c = &g_cov[al];
 	ml_cover_base(g_mp4_root, &g_mp4, al, base, sizeof base);
 	if (!base[0]) return false;
+	found = found_slot(al);
 	/* Singles' is its own, the one put there for it or one put in its place,
 	 * never a song's, which Now Playing alone shows (song_cover): its songs have nothing to do with one another, and the
 	 * first one's picture became the album's (2026-10-05). So it is looked
-	 * for each time and MP4 is never asked. */
+	 * for on the card, once (g_found), and MP4 is never asked. */
 	if (g_mp4.albums[al].singles) {
+		bool there;
+
+		if (found && *found) {
+			if (!(*found)[0]) return false;
+			return snprintf(out, n, "%s", *found) < (int)n;
+		}
+		looked();
 		snprintf(out, n, "%s.jpg", base);
-		if (file_nonempty(out)) return true;
-		snprintf(out, n, "%s.png", base);
-		return file_nonempty(out);
+		there = file_nonempty(out);
+		if (!there) {
+			snprintf(out, n, "%s.png", base);
+			there = file_nonempty(out);
+		}
+		found_keep(al, there ? out : "");
+		return there;
 	}
 	if (c->st == COV_JPG || c->st == COV_PNG) {
 		snprintf(out, n, "%s.%s", base, c->st == COV_JPG ? "jpg" : "png");
 		return true;
 	}
-	if (c->st == COV_FOLDER) return ml_folder_image(g_mp4_root, &g_mp4, al, out, n);
+	if (c->st == COV_FOLDER) {
+		if (found && *found && (*found)[0]) return snprintf(out, n, "%s", *found) < (int)n;
+		looked();
+		/* Gone from its folder since it was found: looked for anew, as
+		 * cover_recheck has it */
+		if (!ml_folder_image(g_mp4_root, &g_mp4, al, out, n)) { c->st = COV_UNKNOWN; return false; }
+		found_keep(al, out);
+		return true;
+	}
 	if (c->st == COV_NONE) return false;
 	if (c->st == COV_ASKED && now - c->asked_ms < 5000) return false;
 
+	looked();
 	snprintf(out, n, "%s.jpg", base);
 	if (file_nonempty(out)) { c->st = COV_JPG; return true; }
 	snprintf(out, n, "%s.png", base);
@@ -96,6 +216,7 @@ bool cover_file(int al, char *out, size_t n)
 	if (g_mp4.albums[al].kind == ML_VIDEOS &&
 	    ml_folder_image(g_mp4_root, &g_mp4, al, out, n)) {
 		c->st = COV_FOLDER;
+		found_keep(al, out);
 		return true;
 	}
 	if (mp4c_cover_ask(g_mp4.tracks[g_mp4.albums[al].first].path, base)) {
@@ -125,6 +246,10 @@ void cover_recheck(int al)
 
 	if (!g_cov || al < 0 || al >= g_mp4.nalbums) return;
 	c = &g_cov[al];
+	/* A cover turned away for its size may have been put right meanwhile */
+	if (found_slot(al) && g_found.fit[al] == FIT_NO && c->st == COV_NONE) c->st = COV_UNKNOWN;
+	/* What was found on the card for it is looked for again from here */
+	found_forget(al);
 	if (c->st == COV_JPG || c->st == COV_PNG) {
 		ml_cover_base(g_mp4_root, &g_mp4, al, base, sizeof base);
 		snprintf(p, sizeof p, "%s.%s", base, c->st == COV_JPG ? "jpg" : "png");
@@ -198,6 +323,9 @@ bool cover_answers(void)
 			g_cov[i].st = fl > 0 ? (fl > 4 && !strcmp(file + fl - 4, ".png") ? COV_PNG : COV_JPG)
 			            : ml_folder_image(g_mp4_root, &g_mp4, i, pic, sizeof pic)
 			            ? COV_FOLDER : COV_NONE;
+			/* The picture found here is the one cover_file gives: no second look */
+			if (g_cov[i].st == COV_FOLDER) found_keep(i, pic);
+			else found_forget(i);
 			break;
 		}
 	}
@@ -232,7 +360,7 @@ void cover_shape(SDL_Surface **ps)
  * Player Looks', src/covercolor.h). NULL when the file will not decode. */
 static SDL_Texture *load_cover(SDL_Renderer *r, const char *path, unsigned *rgb)
 {
-	SDL_Surface *raw = IMG_Load(path), *s;
+	SDL_Surface *raw = mp4art_image_fits(path) ? IMG_Load(path) : NULL, *s;
 	SDL_Texture *t;
 
 	if (!raw) return NULL;
@@ -1058,7 +1186,12 @@ static int mp4art_jobs(mp4art_job *jobs, int max)
 		 * since is asked about again, where the memory alone kept every such
 		 * album off the list for good (2026-10-05). */
 		if (have && db_has(db_lib(), key)) continue;
-		if (have && mp4art_image_size(p, &w, &h) && (w < h ? w : h) >= crisp) continue;
+		/* A cover that is sharp enough, and one that can be shown: one too
+		 * large to decode is no cover on any page (cover_file), so it is
+		 * an album with none to Album Art too */
+		if (have && mp4art_image_size(p, &w, &h) && (w < h ? w : h) >= crisp && w <= MP4ART_MAX_SIDE &&
+		    h <= MP4ART_MAX_SIDE)
+			continue;
 		snprintf(j->artist, sizeof j->artist, "%s", g_mp4.artists[mp4_artist_of(i)].name);
 		snprintf(j->album, sizeof j->album, "%s", g_mp4.albums[i].name);
 		j->tracks = g_mp4.albums[i].n;
@@ -1082,6 +1215,7 @@ static void album_art_landed(app *a, int al, const char *rg)
 	snprintf(key, sizeof key, "mp4art.%s", dir);
 	db_set_str(db_lib(), key, rg[0] ? rg : "fetched");
 	if (g_cov) g_cov[al].st = COV_JPG;
+	found_forget(al);
 	for (s = 0; s < a->sys.count; s++) {
 		sysview *v = &a->view[s];
 		int k;
@@ -1304,6 +1438,10 @@ static void album_art(app *a)
 		}
 		if (menu_leaving(a)) done = true;
 		levels_keys(&a->in, BOOST_OPEN);
+		/* MP4 is read under this panel as under a menu (menu_run_body, #45):
+		 * a run over many albums takes minutes, and the album that played
+		 * stopped at the end of its song until the panel was closed */
+		mp4_poll();
 
 		/* Idle does not count while covers are arriving: it is the device
 		 * doing what it was asked, and powering off halfway loses the rest.

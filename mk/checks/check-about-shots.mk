@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-about-shots
 #@ handhelds
 #| About's six pages leave the shelf below the panel unchanged; page counts belong in the

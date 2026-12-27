@@ -1,6 +1,5 @@
 {
  "The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.": "ZyperOS 개발자 문서: 시스템의 동작 방식, 기여, 이식, 레퍼런스를 다뤄요.",
- "Build for ZyperOS": "ZyperOS용 개발",
  "Change the system itself, bring ZyperOS to a new handheld, or find out how it works. Each page here answers one question, and a check holds every file, every command and every link that a page names.": "시스템을 직접 고치고, 새 기종에 ZyperOS를 이식하고, 동작 방식을 알아보세요. 이곳의 페이지는 저마다 한 가지 질문에 답하고, 페이지에 나오는 모든 파일, 명령, 링크는 검사로 확인돼요.",
  "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Run it on your computer</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">내 컴퓨터에서 실행하기</a> <a class=\"btn alt\" href=\"/docs/system/start/\">동작 방식 보기</a>",
  "On a Mac or Linux. You need no handheld.": "Mac이나 Linux에서 할 수 있어요. 게임기는 없어도 돼요.",

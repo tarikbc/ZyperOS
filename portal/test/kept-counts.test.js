@@ -160,7 +160,7 @@ describe("the two counts of changes", () => {
     expect(await moved(() => run("UPDATE mcp_drafts SET status = 'done'"))).toEqual([0, 1]);
     expect(await moved(() => run("DELETE FROM mcp_drafts"))).toEqual([0, 1]);
     // Every other column of an item is on some page
-    const cols = (await all("SELECT name FROM pragma_table_info('requests')")).map(c => c.name), quiet = ["id", "vector_at", "review_told_at", "asked_reminded", "crash", "taken_down_from", "area", "lang", "urgent", "votes_n", "step_at", "comments_n", "looking_n", "fixed"];
+    const cols = (await all("SELECT name FROM pragma_table_info('requests')")).map(c => c.name), quiet = ["id", "vector_at", "review_told_at", "asked_reminded", "crash", "taken_down_from", "area", "lang", "urgent", "votes_n", "step_at", "comments_n", "looking_n", "fixed", "words_v"];
     for (const col of cols.filter(c => !quiet.includes(c))) expect(await moved(() => run(`UPDATE requests SET ${col} = ${col} WHERE id = ?`, id)), `${col}: say in migrations who reads it (changes_requests_update)`).toEqual([1, 0]);
   });
   it("a visitor's page stays kept while a session writes drafts", async () => {
@@ -260,7 +260,11 @@ describe("what the list shows beside an item", () => {
 });
 
 describe("the watch on the kept numbers", () => {
-  const nine = h => ({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 22, h) }), tick = h => worker.scheduled(nine(h), { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+  const nine = h => ({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 22, h) }), tick = async h => {
+    // Hours after the one before: the alarms it wrote are old (alarmsForReport leaves those of the last 5 minutes)
+    await run("DELETE FROM settings WHERE key = 'control_room_alarms'");
+    await worker.scheduled(nine(h), { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+  };
   const alarm = async () => (await all("SELECT key FROM alarms WHERE key = 'kept' AND off_at IS NULL")).length;
   it("finds a number that is wrong and names it, once a day; a right one lights nothing", async () => {
     const [c, p] = await signedIn("tarik", { github: "tarikbc", maint: true }), ids = [];

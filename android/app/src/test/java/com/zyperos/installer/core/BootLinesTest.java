@@ -8,6 +8,8 @@ import static org.junit.Assert.assertThrows;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Test;
 
 /** The board's lines and the carried handheld's line, into a boot partition and read back, as r36s.rs and carried.rs */
@@ -49,13 +51,64 @@ public class BootLinesTest {
         }
     }
 
+    /** The lines of r36s-boot.txt a pick sets, as the desktop installer's table writes them */
+    private static String linesOf(String text) {
+        StringBuilder out = new StringBuilder();
+        for (String key : new String[]{"zy_panel", "zy_clone", "zy_handheld", "zy_board", "zy_light", "zy_board_id"}) {
+            String v = R36sBoot.valueIn(text, key);
+            if (v != null) out.append(' ').append(key).append('=').append(v);
+        }
+        return out.toString();
+    }
+
+    /**
+     * Each pick on the Board step puts the lines in the card that the desktop installer puts there:
+     * its testdata/r36s/lines.txt, a row per board and one more with the motor where it fits, which
+     * the desktop's own tests hold it to (r36s.rs, every_pick_writes_the_lines_the_android_app_writes)
+     */
+    @Test
+    public void everyPickWritesTheLinesTheDesktopWrites() throws Exception {
+        InstallerData.R36s r = Repo.data().r36s;
+        List<String> overlays = new ArrayList<>();
+        for (String p : r.panels) overlays.add("panel-" + p + ".dtbo");
+        for (String c : r.clones) overlays.add("clone-" + c + ".dtbo");
+        for (String p : r.boardParts) overlays.add("board-" + p + ".dtbo");
+        for (String l : r.lights) overlays.add("light-" + l + ".dtbo");
+        List<String> desktop = new ArrayList<>();
+        for (String l : Repo.text("installer/src-tauri/testdata/r36s/lines.txt").split("\\r?\\n")) {
+            if (!l.startsWith("#")) desktop.add(l);
+        }
+        List<String> android = new ArrayList<>();
+        // One partition for every pick, so each also takes out the lines of the one before it
+        try (RandomAccessFile f = new RandomAccessFile(r36s(overlays.toArray(new String[0])), "rw")) {
+            BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
+            byte[] built = fat.read("r36s-boot.txt");
+            for (InstallerData.Board b : r.boards) {
+                if (b.value() == null) {
+                    // Not sure alone is never written: the card keeps the image's file
+                    fat.put("", "r36s-boot.txt", built);
+                } else {
+                    BootLines.board(fat, r, b);
+                    BootLines.checkBoard(fat, r, b);
+                }
+                android.add(b.id + linesOf(read(fat, "r36s-boot.txt")));
+                if (!b.motorFits()) continue;
+                InstallerData.Board motor = b.withMotor(r.motor);
+                BootLines.board(fat, r, motor);
+                BootLines.checkBoard(fat, r, motor);
+                android.add(b.id + "+motor" + linesOf(read(fat, "r36s-boot.txt")));
+            }
+        }
+        assertEquals(String.join("\n", desktop), String.join("\n", android));
+    }
+
     /** A board whose light's colour is known: its zy_light= line, only where the image has its overlay */
     @Test
     public void writesTheLightsColourOfABoardThatHasOneAndReadsItBack() throws Exception {
         InstallerData.R36s r = Repo.data().r36s;
         assertEquals("green", r.board("v21").light);
-        assertEquals("blue", r.board("v30").light);
-        assertEquals("blue", r.board("v22-2534").light);
+        assertNull("its tree says blue, a unit of it is green", r.board("v30").light);
+        assertNull("its tree says blue, no unit has shown it", r.board("v22-2534").light);
         assertNull(r.board("v22").light);
         File img = r36s("panel-4v22.dtbo", "light-green.dtbo", "light-blue.dtbo");
         try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
@@ -64,24 +117,20 @@ public class BootLinesTest {
             fat.flush();
             BootLines.checkBoard(fat, r, r.board("v21"));
             assertEquals("green", R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
-            BootLines.board(fat, r, r.board("v30"));
-            fat.flush();
-            BootLines.checkBoard(fat, r, r.board("v30"));
-            assertEquals("blue", R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
             // A board whose colour is not known: the line goes
             BootLines.board(fat, r, r.board("v22"));
             fat.flush();
             BootLines.checkBoard(fat, r, r.board("v22"));
             assertNull(R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
-            assertThrows(CoreException.class, () -> BootLines.checkBoard(fat, r, r.board("v30")));
+            assertThrows(CoreException.class, () -> BootLines.checkBoard(fat, r, r.board("v21")));
         }
         // An image from before the lights' overlays: no line, and it installs
         File old = r36s("panel-4v22.dtbo");
         try (RandomAccessFile f = new RandomAccessFile(old, "rw")) {
             BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
-            BootLines.board(fat, r, r.board("v30"));
+            BootLines.board(fat, r, r.board("v21"));
             fat.flush();
-            BootLines.checkBoard(fat, r, r.board("v30"));
+            BootLines.checkBoard(fat, r, r.board("v21"));
             assertNull(R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
         }
     }
@@ -100,6 +149,8 @@ public class BootLinesTest {
             assertEquals("r36hpromax", R36sBoot.handheldIn(text));
             assertEquals("r45hv22", R36sBoot.partsIn(text));
             for (String id : new String[]{null, "hl-r45h-v22"}) {
+                // An update's image: its own file, with no board's line
+                fat.put("", "r36s-boot.txt", Repo.bytes("plastron/buildroot/board/r36s/r36s-boot.txt"));
                 R36sBoot.CardLines card = new R36sBoot.CardLines("r45hv22", null, "r36hpromax", "r45hv22", null, id);
                 BootLines.keepBoard(fat, r, card);
                 fat.flush();

@@ -23,6 +23,7 @@ let c, me, tok, sid;
 const mcp = (name, args = {}) => tool(tok, sid, name, args);
 const data = async (name, args) => { const r = await mcp(name, args); expect(r.isError, JSON.stringify(r.content)).toBeFalsy(); return r.data; };
 const refused = async (name, args) => { const r = await mcp(name, args); expect(r.isError, JSON.stringify(r)).toBe(true); return r.content[0].text; };
+const nothing = r => expect([r.decisions, r.other_sign_in]).toEqual([[], undefined]);
 const post = (id, form, o = {}) => call(`/board/control-room/decisions/${id}`, { method: "POST", cookie: c, form, headers: { "x-zb-async": "1", ...(o.headers || {}) }, envOver: o.envOver });
 const answer = async (id, form, o) => { const r = await post(id, form, o); expect(r.status).toBe(200); return (await r.json()).ok; };
 const undo = async (id, cookie = c) => { const r = await call(`/board/control-room/decisions/${id}/undo`, { method: "POST", cookie, form: {}, headers: { "x-zb-async": "1" } }); return r.status === 200 ? (await r.json()).ok : r.status; };
@@ -106,18 +107,74 @@ describe("rule 1: only the person's own browser answers", () => {
     const [ana] = await signedIn("ana", { github: "ana", maint: true }), at = await toolToken(ana), as = (await session(at)).id;
     await answer(id, { version: 1, answer: "train" });
     for (const [t, s] of [[other, os], [at, as]]) {
-      for (const [n, a] of [["decision", { id }], ["decision_progress", { id, state: "in work" }], ["withdraw", { id, why: "x" }], ["revise", { id, question: "y" }]]) expect((await tool(t, s, n, a)).content[0].text, n).toBe("No such decision of yours.");
-      expect((await tool(t, s, "my_decisions")).data.decisions).toEqual([]);
+      for (const [n, a] of [["decision", { id }], ["decision_progress", { id, state: "in work" }], ["withdraw", { id, why: "x" }], ["revise", { id, question: "y" }]]) expect((await tool(t, s, n, a)).content[0].text, n).toBe("No such decision.");
+      nothing((await tool(t, s, "my_decisions")).data);
     }
     expect((await get(id)).state).toBe("answered");
   });
   it("a tool with the same name and another sign-in is another tool; it can only withdraw", async () => {
     const { id } = await data("ask", CHOICE), same = await toolToken(c), s = (await session(same)).id, call2 = (n, a = {}) => tool(same, s, n, a);
     await answer(id, { version: 1, answer: "train" });
-    for (const [n, a] of [["decision", { id }], ["decision_progress", { id, state: "in work" }], ["decision_progress", { id, state: "done" }], ["revise", { id, question: "y" }]]) expect((await call2(n, a)).content[0].text, n).toBe("No such decision of yours.");
-    expect((await call2("my_decisions")).data.decisions).toEqual([]);
+    for (const [n, a] of [["decision", { id }], ["decision_progress", { id, state: "in work" }], ["decision_progress", { id, state: "done" }], ["revise", { id, question: "y" }]]) expect((await call2(n, a)).content[0].text, n).toMatch(/^No such decision\. .* with no session/);
+    // It hears that there is one, and no answer
+    expect((await call2("my_decisions")).data).toMatchObject({ decisions: [], other_sign_in: [{ id, state: "answered", question: CHOICE.question, next: expect.stringContaining("ask it again") }] });
     expect((await call2("ask", CHOICE)).data.id).not.toBe(id);
     expect((await call2("withdraw", { id, why: "Its sign-in ended" })).data).toMatchObject({ state: "withdrawn" });
+  });
+  it("a session that signed in again has its decisions back with its session, and takes the answer once", async () => {
+    const { id } = await data("ask", { ...CHOICE, session: "local_1" }), same = await toolToken(c), s = (await session(same)).id, call2 = (n, a = {}) => tool(same, s, n, a);
+    await answer(id, { version: 1, answer: "train", thoughts: "Slowly" });
+    // Without its session, or with another one: that there is one, and never the answer
+    for (const a of [{ id }, { id, session: "local_2" }]) {
+      const r = await call2("decision", a);
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toContain("give session");
+      expect((await call2("decision_progress", { ...a, state: "in work" })).isError).toBe(true);
+    }
+    const all = (await call2("my_decisions")).data;
+    expect(all).toMatchObject({ decisions: [], other_sign_in: [{ id, state: "answered", question: CHOICE.question, next: expect.stringContaining("give session") }] });
+    expect(Object.keys(all.other_sign_in[0]).sort()).toEqual(["id", "next", "question", "state"]);
+    nothing((await call2("my_decisions", { session: "local_2" })).data);
+    expect((await get(id)).state).toBe("answered");
+    // With it
+    expect((await call2("my_decisions", { session: "local_1" })).data.decisions).toMatchObject([{ id, state: "answered", answer: { key: "train" }, maintainer_note: "Slowly" }]);
+    expect((await call2("decision", { id, session: "local_1" })).data.answer.key).toBe("train");
+    expect((await call2("decision_progress", { id, session: "local_1", state: "in work" })).data).toMatchObject({ state: "in work", answer: { key: "train" } });
+    expect((await data("decision_progress", { id, state: "in work" })).answer).toBeUndefined();
+    expect((await call2("decision_progress", { id, session: "local_1", state: "done" })).data.state).toBe("done");
+    // The log says which sign-in asked, and which one took it
+    const ids = (await env.DB.prepare("SELECT client_id AS id FROM mcp_sessions WHERE id IN (?, ?) ORDER BY id = ?").bind(sid, s, s).all()).results.map(x => x.id);
+    expect(ids[0]).not.toBe(ids[1]);
+    expect((await env.DB.prepare("SELECT step, via FROM decision_steps WHERE decision_id = ? AND step IN ('ask', 'work') ORDER BY id").bind(id).all()).results.slice(0, 2)).toEqual([{ step: "ask", via: `Claude Code, sign-in ${ids[0]}` }, { step: "work", via: `Claude Code, sign-in ${ids[1]}` }]);
+  });
+  it("asked with no session it says to give one, and revise gives it with no new version", async () => {
+    const d = await data("ask", CHOICE);
+    expect(d.next).toBe("You gave no session: if your tool signs in again, its answer cannot be given to you. Call revise now with session, your own session's id.");
+    expect((await data("ask", CHOICE)).next).toBe(d.next);
+    expect((await data("ask", { ...CHOICE, session: "local_2" })).next).toBeUndefined();
+    await answer(d.id, { version: 1, answer: "train" });
+    expect(await data("revise", { id: d.id, session: "local_1" })).toMatchObject({ version: 1, state: "answered" });
+    const same = await toolToken(c), s = (await session(same)).id;
+    expect((await tool(same, s, "decision", { id: d.id, session: "local_1" })).data.answer.key).toBe("train");
+  });
+  it("asked again after a new sign-in it is the same one, and revise changes it", async () => {
+    const { id } = await data("ask", { ...CHOICE, session: "local_1" }), same = await toolToken(c), s = (await session(same)).id;
+    expect((await tool(same, s, "ask", { ...CHOICE, session: "local_1" })).data).toMatchObject({ id, already: true });
+    expect((await tool(same, s, "ask", { ...CHOICE, session: "local_2" })).data.id).not.toBe(id);
+    expect((await tool(same, s, "revise", { id, session: "local_1", question: "Which one now?" })).data).toMatchObject({ id, version: 2, question: "Which one now?" });
+  });
+  it("the right session through a tool of another name, or of another maintainer, gives nothing", async () => {
+    const { id } = await data("ask", { ...CHOICE, session: "local_1" }), [ana] = await signedIn("ana", { github: "ana", maint: true });
+    await answer(id, { version: 1, answer: "train" });
+    for (const t of [await toolToken(c, { name: "Another tool" }), await toolToken(ana)]) {
+      const s = (await session(t)).id;
+      for (const [n, a] of [["decision", {}], ["decision_progress", { state: "in work" }], ["revise", { question: "y" }]]) expect((await tool(t, s, n, { id, session: "local_1", ...a })).content[0].text, n).toBe("No such decision.");
+      nothing((await tool(t, s, "my_decisions", { session: "local_1" })).data);
+      nothing((await tool(t, s, "my_decisions")).data);
+    }
+    // The same words as for one that is not there at all
+    expect((await mcp("decision", { id: 999999 })).content[0].text).toBe("No such decision.");
+    expect((await get(id)).state).toBe("answered");
   });
   it("the tools are a maintainer's only", async () => {
     const [dev] = await signedIn("dev", { github: "dev" }), t = await toolToken(dev), s = (await session(t)).id;
@@ -225,10 +282,10 @@ describe("rule 3: an answer is used once, and ages", () => {
     expect(await data("decision_progress", { id, state: "done" })).toMatchObject({ state: "done", answer: { key: "image" } });
   });
   it("each step is kept, with what it went through", async () => {
-    const { id } = await data("ask", CHOICE);
+    const { id } = await data("ask", CHOICE), by = `Claude Code, sign-in ${(await get(id)).client_id}`;
     await answer(id, { version: 1, answer: "train" }); await undo(id); await data("revise", { id, question: "Which first?" });
     await answer(id, { version: 2, answer: "image" }); await data("decision_progress", { id, state: "in work" }); await data("decision_progress", { id, state: "done", note: "Did it" });
-    expect((await env.DB.prepare("SELECT step, via, version, answer FROM decision_steps WHERE decision_id = ? ORDER BY id").bind(id).all()).results.map(s => Object.values(s))).toEqual([["ask", "Claude Code", 1, null], ["answer", "browser", 1, "train"], ["undo", "browser", 1, null], ["revise", "Claude Code", 2, null], ["answer", "browser", 2, "image"], ["work", "Claude Code", 2, "image"], ["done", "Claude Code", 2, "image"]]);
+    expect((await env.DB.prepare("SELECT step, via, version, answer FROM decision_steps WHERE decision_id = ? ORDER BY id").bind(id).all()).results.map(s => Object.values(s))).toEqual([["ask", by, 1, null], ["answer", "browser", 1, "train"], ["undo", "browser", 1, null], ["revise", by, 2, null], ["answer", "browser", 2, "image"], ["work", by, 2, "image"], ["done", by, 2, "image"]]);
   });
 });
 

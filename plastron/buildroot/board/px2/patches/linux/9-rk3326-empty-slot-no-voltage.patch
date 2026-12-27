@@ -1,0 +1,49 @@
+From: plastron
+Subject: [PATCH] mmc: dw_mmc: an empty card slot asks for no voltage
+
+mmc_start_host() powers a slot up before it looks for a card, and that asks
+the slot's I/O rail (vqmmc) for 3.3 V. An empty slot is powered off again
+right after, but its request stays with the rail for as long as the slot
+is empty: the mmc core has no step that takes it back.
+
+Two slots on one rail meet there. mmc_regulator_set_voltage_if_supported()
+leaves without a request when the rail is at the voltage already, so only
+the first of the two is kept. When the empty slot comes first, the other
+one's card is refused its 1.8 V:
+
+    vccio_sd: Restricting voltage, 3300000-1950000uV    (twice a try, ten tries)
+    mmc0: Skipping voltage switch
+    mmc0: new high speed SDXC card at address 59b4
+
+and stays at 50 MHz in place of SDR104 until it is powered again. When the
+slot with the card comes first, all is well. Both probe at the same time,
+so it is chance. On the R36S boards printed Y3506, whose slots share a
+rail of 1.8 to 3.3 V, 11 of 26 starts in their owners' logs went this way:
+the root was mounted at 2.1 to 4.8 s in place of 0.5, and the card read at
+a third of its clock until the power went off. The other R36S boards hold
+that rail at 1.8 V, where no slot can ask for 3.3 V.
+
+The mmc core has a flag for a slot that is not to be powered before the
+look, MMC_CAP2_NO_PRESCAN_POWERUP, which sdhci-pci and others set. So here
+every dw_mmc slot with a card detect line gets it. mmc_rescan() then finds
+no card and leaves the slot off, or finds one and powers it up as before,
+with the same waits. A slot whose card is soldered on, or without the
+line, is powered up as before.
+---
+--- a/drivers/mmc/host/dw_mmc.c
++++ b/drivers/mmc/host/dw_mmc.c
+@@ -2850,6 +2850,14 @@
+ 	if (ret)
+ 		return ret;
+ 
++	/*
++	 * A slot with a card detect line gets its power with its card. Powered
++	 * up before the look, an empty one asks its I/O rail for 3.3 V and never
++	 * takes that back, so a slot on the same rail cannot go to 1.8 V.
++	 */
++	if (mmc_card_is_removable(mmc) && mmc_host_can_gpio_cd(mmc))
++		mmc->caps2 |= MMC_CAP2_NO_PRESCAN_POWERUP;
++
+ 	mmc_of_parse_clk_phase(host->dev, &host->phase_map);
+ 
+ 	ret = dw_mci_init_host_caps(host);

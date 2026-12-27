@@ -30,7 +30,7 @@
  "USB cable to a computer": "Cáp USB nối máy tính",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] Truyền tệp và Ổ USB qua cáp, và USB tethering của điện thoại, với cài đặt cổng USB của R36S",
  "Install ZyperOS on the R36S Plus": "Cài ZyperOS lên R36S Plus",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Cắm thẻ microSD vào máy tính, mở ZyperOS Installer, chọn R36S, rồi chọn thẻ, và chọn Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Mở ZyperOS Installer trên máy tính, hoặc trên điện thoại Android có đầu đọc thẻ USB, với thẻ microSD cắm vào, chọn R36S, rồi chọn thẻ, và chọn Erase and install.",
  "At the Board step, pick R36S Plus-V20.": "Ở bước Board, chọn R36S Plus-V20.",
  "Put the card in the TF1-OS slot and turn the R36S Plus on.": "Cắm thẻ vào khe TF1-OS rồi bật R36S Plus.",
  "Wait about a minute while the first start sets the card up, then follow the tutorial, which also measures the sticks.": "Chờ khoảng một phút để lần khởi động đầu thiết lập thẻ, rồi làm theo phần hướng dẫn, cũng là lúc đo cần analog.",

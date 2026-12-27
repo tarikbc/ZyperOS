@@ -67,10 +67,6 @@ pixel2 | tried | the whole screen was recorded on one, and a heavy game still lo
 
 + Clock screensaver | Display | branch/clock-scenes board/57 board/403 | src/clock_saver.c
 
-+ PSP on Vulkan, with OpenGL ES to fall back on | Display | pull/1091 board/140 board/95 | diatom/src/vkhw.c
-brick brickpro smartpro smartpros rg35xxsp | unbuilt | it draws PSP with OpenGL ES, as before
-pixel2 r36s | tried | PSP's menu opened 12 times on one | pull/1091
-
 + Russian language | Display | pull/1209 pull/1066 board/235 | design/fonts/ru-menu.ttf
 
 # ---- Sound

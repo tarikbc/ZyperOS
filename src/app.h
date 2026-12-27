@@ -20,6 +20,7 @@
 #include "platform.h"
 #include "status.h"
 #include "sysupdate.h"
+#include "texload.h"
 
 #include <SDL.h>
 #include <signal.h>
@@ -396,12 +397,17 @@ void box_art_path(const char *roms, const char *folder, const char *name, char *
 /* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
  * where a game's card finds it (its own, then EmulationStation's); a game
  * with none comes back with no picture, and no card is drawn for it. False
- * with no workers (a shot): `*now` is it, the caller's to free, or NULL */
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now);
+ * with no workers (a shot): `*now` is it, the caller's to free, or NULL.
+ * From a worker it comes as the tile `t` says; `*now` is the whole picture */
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
 void book_keep(bool now);
+/* Files of MP4's are gone from the card: the keepers of a video's and a
+ * book's place forget the one they remember */
+void mp4_places_forget(void);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
@@ -546,7 +552,8 @@ void popup_say(const char *head, const char *body);
 typedef struct {
 	int shelf, game;
 	unsigned hold_ms;
-	bool fresh;    /* from its beginning, without its resume point (the Search page's Y) */
+	bool fresh;    /* from its beginning, without its resume point (the Search
+	                * page's Y, px2-open's --fresh) */
 } game_pick;
 extern game_pick g_pick;
 void pick_launch(app *a);

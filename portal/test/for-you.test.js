@@ -8,6 +8,7 @@ import { toolToken, session, tool } from "./oauth-helpers.js";
 import { newMachine, checkPayload } from "../src/machines.js";
 import { asksFor } from "../src/for-you.js";
 import { line } from "../src/control-room.js";
+import { statesOf } from "../src/zyperbot-queue.js";
 
 beforeEach(wipe);
 afterEach(() => vi.restoreAllMocks());
@@ -29,7 +30,8 @@ const github = (open, t = Date.now()) => run("INSERT OR REPLACE INTO settings (k
 // ---- the rows and their order, from one snapshot
 const ME = { id: 7, name: "Tarik C", login: "tarikbc" };
 const machine = (sessions, o = {}) => ({ id: 1, person_id: 7, name: "Mac", silent: false, state: { lanes: [], sessions }, ...o });
-const snap = (o = {}) => ({ now: T, viewer: ME, forYou: { drafts: [], closes: [], decisions: [] }, items: [], states: new Map(), linked: new Set(), bot: { day: 0, cap: 40 }, drafts: 0, reports: 0, posts: [], lastDay: {}, planned: [], final: "1.1.2", gh: null, machines: [], events: [], ...o });
+const NONE = { drafts: [], closes: [], decisions: [], links: [], reports: [], imports: { n: 0, since: null } };
+const snap = (o = {}) => ({ now: T, viewer: ME, items: [], states: new Map(), linked: new Set(), bot: { day: 0, cap: 40 }, drafts: 0, reports: 0, posts: [], lastDay: {}, planned: [], final: "1.1.2", gh: null, machines: [], events: [], ...o, forYou: o.forYou === null ? null : { ...NONE, ...o.forYou } });
 const gh = open => ({ at: T, open, merged: [], form: 2, out: [], releases: [] });
 const rows = o => line(snap(o)).forYou;
 const draft = (id, item, ago, o = {}) => ({ id, request_id: item, client: "Claude Code", tool: "comment", args: "{}", created_at: T - ago, ...o });
@@ -87,15 +89,26 @@ describe("the lane's rows", () => {
     const r = rows({ forYou: { drafts: [draft(1, 40, HOUR), draft(2, null, MIN), draft(3, 40, 5 * MIN), draft(4, null, 2 * MIN)], closes: [], decisions: [] } });
     expect(r.map(x => [x.id, x.rank, x.since, x.box.drafts.map(d => d.id)])).toEqual([["item-40", 2, T - HOUR, [1, 3]], ["draft-4", 2, T - 2 * MIN, [4]], ["draft-2", 2, T - MIN, [2]]]);
   });
-  it("the posts that wait in To review are one row with their count, less those with a step that waits as a draft", () => {
-    const states = new Map([[1, { state: "review", at: T - 2 * HOUR }], [2, { state: "review", at: T - 3 * HOUR }], [3, { state: "bot" }], [4, { state: "reporter" }], [5, { state: "review", at: T - 9 * HOUR }], [6, { state: "review", at: T - HOUR }]]);
-    const o = { items: [1, 2, 3, 4, 5, 6].map(id => item(id)), states, forYou: { drafts: [draft(1, 5, MIN, { tool: "accept" }), draft(2, 6, MIN)], closes: [], decisions: [] } };
-    expect(rows(o).find(r => r.kind === "posts")).toEqual({ id: "posts", kind: "posts", rank: 2, since: T - 3 * HOUR, n: 3, with: "you" });
-    expect(rows({ ...o, items: [item(3), item(4), item(5)] }).some(r => r.kind === "posts")).toBe(false);
+  it("each new post that is ready is a row, with a draft that waits on it in the same row", () => {
+    const states = new Map([[1, { state: "review", at: T - 2 * HOUR }], [2, { state: "review", at: T - 3 * HOUR, silent: true }], [3, { state: "bot" }], [4, { state: "reporter" }], [5, { state: "review", at: T - 9 * HOUR }], [6, { state: "review", at: T + HOUR }]]);
+    const o = { items: [1, 2, 3, 4, 5, 6].map(id => item(id)), states, forYou: { drafts: [draft(1, 5, MIN, { tool: "accept" }), draft(2, 6, MIN), draft(3, 4, MIN), draft(4, 5, MIN)] } }, r = rows(o);
+    expect(r.map(x => x.id)).toEqual(["post-5", "post-2", "post-1", "item-4", "post-6"]);
+    expect(r.map(x => (x.box ? x.box.drafts.map(d => d.id) : null))).toEqual([[1, 4], null, null, [3], [2]]);
+    expect(r[1]).toEqual({ id: "post-2", kind: "post", rank: 2, since: T - 3 * HOUR, post: { id: 2, at: T - 3 * HOUR, kind: "bug", title: "Item 2", hh: "x", silent: true }, box: null, with: "you" });
+    // Never from a time that is still to come
+    expect(r[4].since).toBe(T);
   });
   it("a reporter's ask to close is a row", () => {
     const c = { id: 261, kind: "bug", title: "Lamp", close_ask: "works", close_ask_note: null, close_ask_at: T - HOUR, name: "sami" };
     expect(rows({ forYou: { drafts: [], closes: [c], decisions: [] } })).toEqual([{ id: "close-261", kind: "close", rank: 2, since: T - HOUR, ask: c, with: "you" }]);
+  });
+  it("an ask to work on an item and a pull request with no item wait for a contributor; a test report and the drafts to publish are the rest", () => {
+    const link = { number: 510, title: "Faster scraper", url: "https://github.com/x/510", author_login: "helper", state: "open", created_at: T - HOUR }, report = { id: 9, version: "1.1.3-rc.1", handheld: "R36S", board: null, name: "ana", sent_at: T - 9 * DAY };
+    const r = rows({ items: [item(40, { status: "accepted", ask: { at: T - 2 * HOUR, names: "kai" } }), item(41, { status: "accepted" })], forYou: { links: [link], reports: [report], imports: { n: 2, since: T - DAY } } });
+    expect(r).toEqual([{ id: "claim-40", kind: "claim", rank: 0, since: T - 2 * HOUR, claim: { id: 40, title: "Item 40", names: "kai" }, with: "you" }, { id: "prlink-510", kind: "prlink", rank: 0, since: T - HOUR, link, with: "you" },
+      { id: "report-9", kind: "report", rank: 2, since: T - 9 * DAY, report, with: "you" }, { id: "publish", kind: "publish", rank: 2, since: T - DAY, n: 2, with: "you" }]);
+    // All four are routine: they wait with a coordinator first
+    expect(rows({ machines: [withDuty(duty(MIN))], items: [item(40, { status: "accepted", ask: { at: T - HOUR, names: "kai" } })], forYou: { links: [link], reports: [{ ...report, sent_at: T - HOUR }], imports: { n: 1, since: T - HOUR } } }).map(x => x.with)).toEqual(Array(4).fill("coordinator"));
   });
   it("an alarm is a row while it is on and its last note asks this maintainer by name", () => {
     const conflicts = Array.from({ length: 5 }, (_, i) => pull(i + 1, [], { outside: false, mergeable: "CONFLICTING" }));
@@ -139,7 +152,7 @@ describe("with a coordinator on duty", () => {
   const all = c => ({ gh: gh([pull(9, [{ what: "run", since: T - HOUR }])]), machines: [withDuty(c, sessions)], items: [item(1)], states: new Map([[1, { state: "review", at: T - HOUR }]]),
     alarms: alarmsWith("contributors", "needs Tarik: approve it?").alarms, notes: [], forYou: { drafts: [draft(1, 40, HOUR)], closes: [{ id: 3, kind: "bug", title: "x", close_ask: "works", close_ask_at: T - HOUR, name: "a" }],
       decisions: [{ id: 5, kind: "choice", level: 1, rank: 2, since: T - 3 * DAY, now: "open", session: null, answers: [], facts: {} }] } });
-  const YOU = { "decision-5": "you", "alarm-contributors": "you", "session-allow": "you", "session-form": "you", "session-co-1": "you" }, ROUTINE = ["pr-9", "item-40", "posts", "close-3", "session-asks", "session-box", "session-stopped"];
+  const YOU = { "decision-5": "you", "alarm-contributors": "you", "session-allow": "you", "session-form": "you", "session-co-1": "you" }, ROUTINE = ["pr-9", "item-40", "post-1", "close-3", "session-asks", "session-box", "session-stopped"];
   it("the routine rows wait with it, and the rest with the maintainer; the order is the same", () => {
     expect(whose(all(duty(5 * MIN)))).toEqual({ ...YOU, ...Object.fromEntries(ROUTINE.map(k => [k, "coordinator"])) });
     expect(rows(all(duty(5 * MIN))).map(r => r.id)).toEqual(rows(all(null)).map(r => r.id));
@@ -174,25 +187,24 @@ describe("with a coordinator on duty", () => {
 });
 
 describe("an item that waits for its reporter", () => {
-  const asked = (ago, o = {}) => ({ items: [item(1, { asked: "logs", askedAt: T - ago }), item(2)], states: new Map([1, 2].map(id => [id, { state: "review", at: T - 9 * DAY }])), forYou: { drafts: [draft(1, 1, HOUR, { tool: "comment" }), draft(2, 2, HOUR, { tool: "comment" })], closes: [], decisions: [] }, ...o });
+  // Where each post is, by the one rule (src/zyperbot-queue.js)
+  const asked = (ago, o = {}) => ({ items: [item(1, { asked: "logs", askedAt: T - ago }), item(2)], states: statesOf([{ id: 1, created_at: T - 9 * DAY, asked: "logs", asked_by: 7, asked_at: T - ago }, { id: 2, created_at: T - 9 * DAY }], { on: false, bot: 0, max: 0, t: T }), forYou: { drafts: [draft(1, 1, HOUR, { tool: "comment" }), draft(2, 2, HOUR, { tool: "comment" })], closes: [], decisions: [] }, ...o });
   it("is in no list as a post until 7 days passed, and a draft on it is still a row", () => {
     for (const machines of [[], [withDuty(duty(MIN))]]) {
       const r = rows(asked(6 * DAY, { machines }));
-      expect(r.map(x => x.id).sort()).toEqual(["item-1", "item-2", "posts"]);
-      expect(r.find(x => x.id === "posts").n).toBe(1);
+      expect(r.map(x => x.id).sort()).toEqual(["item-1", "post-2"]);
     }
     const late = rows(asked(7 * DAY));
-    expect(late.map(x => x.id).sort()).toEqual(["item-1", "item-2", "posts"]);
-    expect(late.find(x => x.id === "posts").n).toBe(2);
+    expect(late.map(x => [x.id, x.post.silent, x.box.drafts.length]).sort()).toEqual([["post-1", true, 1], ["post-2", false, 1]]);
   });
   it("comes back with the answer, for a maintainer's own ask", async () => {
     const [c] = await maint(), [s, sami] = await signedIn("sami"), id = await request({ title: "No sound", person_id: sami });
-    expect(idsOf(await pageOf(c))).toEqual(["posts"]);
+    expect(idsOf(await pageOf(c))).toEqual([`post-${id}`]);
     await call(`/board/${id}/ask`, { method: "POST", cookie: c, form: { need: "logs" } });
     expect(idsOf(await pageOf(c))).toEqual([]);
     await call(`/board/${id}/comment`, { method: "POST", cookie: s, form: { body: "It is a Pixel" } });
     expect((await env.DB.prepare("SELECT asked FROM requests WHERE id = ?").bind(id).first()).asked).toBeNull();
-    expect(idsOf(await pageOf(c))).toEqual(["posts"]);
+    expect(idsOf(await pageOf(c))).toEqual([`post-${id}`]);
   });
 });
 
@@ -203,12 +215,12 @@ async function everyKind() {
   await send(token, { lanes: [], sessions: [ses({ title: "Mend <the> lamp", ask: "Push <it>?" }, t)] });
   const id = await request({ status: "accepted", title: "Sound <crackles>" });
   await tool(tok, s.id, "comment", { id, body: "Which game, <friend>?" });
-  await request({ title: "New one" });
+  const fresh = await request({ title: "New <one>" });
   const [, sami] = await signedIn("sami"), shared = await request({ status: "accepted", title: "Old bug", kind: "bug", person_id: sami });
   await run("UPDATE requests SET close_ask = 'works', close_ask_note = 'Fine since rc.3', close_ask_at = ? WHERE id = ?", t - HOUR, shared);
   await tool(tok, s.id, "take_alarm", { key: "contributors", note: "Looking" });
   await tool(tok, s.id, "release_alarm", { key: "contributors", note: "needs Tarik: approve the run of 955?" });
-  return { c, me, tok, sid: s.id, id, shared, token };
+  return { c, me, tok, sid: s.id, id, shared, fresh, token };
 }
 
 describe("the lane on the page", () => {
@@ -216,7 +228,7 @@ describe("the lane on the page", () => {
     const { c, id, shared } = await everyKind(), t = await pageOf(c);
     expect(t).toMatch(/<h1 class="sr">Control Room<\/h1>\s*<section class="foryou" id="for-you"><div class="fyh"><h2>For you <span class="cnt some">6<\/span><\/h2><p>Each one waits for your answer. Contributors come first.<\/p>/);
     expect(t.indexOf('id="for-you"')).toBeLessThan(t.indexOf('class="crtop"'));
-    expect(idsOf(t)).toEqual(["pr-955", "alarm-contributors", `close-${shared}`, "session-s1", expect.stringMatching(/^(posts|item-\d+)$/), expect.stringMatching(/^(posts|item-\d+)$/)]);
+    expect(idsOf(t)).toEqual(["pr-955", "alarm-contributors", `close-${shared}`, "session-s1", expect.stringMatching(/^(post|item)-\d+$/), expect.stringMatching(/^(post|item)-\d+$/)]);
     expect(idsOf(t)).toContain(`item-${id}`);
     // One open at a time, with no script: they share a name
     expect(laneOf(t).match(/<details class="fy k-\w+" name="for-you" /g)).toHaveLength(6);
@@ -285,12 +297,6 @@ describe("the lane on the page", () => {
     const js = await (await call("/board/board.js")).text();
     expect(js).toContain('fetch(f.getAttribute("action"), { method: "POST", body, headers: { "x-zb-async": "1" } })');
   });
-  it("the posts' row opens To review", async () => {
-    const r = rowOf(await pageOf((await everyKind()).c), "posts");
-    expect(r).toContain('<span class="who">1 new post<small>');
-    expect(r).toContain("Review the posts that ZyperBot could not decide");
-    expect(r).toContain('<a class="btn pri" href="/board/inbox" target="_blank" rel="noopener">Open To review<span class="sr"> Opens in a new tab</span></a>');
-  });
   it("a close ask says who and why, and is decided on the row", async () => {
     const { c, shared } = await everyKind(), r = rowOf(await pageOf(c), `close-${shared}`);
     expect(r).toContain(`<span class="who">sami<small>waits 1 hour</small></span><span class="q">Asks to close #${shared}<small>Old bug</small></span>`);
@@ -327,6 +333,68 @@ describe("the lane on the page", () => {
   });
 });
 
+describe("the rows that the Board answers with an item's own forms", () => {
+  const CR = "/board/control-room", TO = { back: "control-room" };
+  it("an ask to work on an item: Approve and Decline, which come back here", async () => {
+    const [c] = await maint(), ids = [], [k, kai] = await signedIn("kai", { github: "kai-dev" });
+    for (const title of ["The <lamp>", "Second"]) { const id = await request({ status: "accepted", title }); ids.push(id); await run("UPDATE requests SET needs_design = 1 WHERE id = ?", id); await call(`/board/${id}/claim`, { method: "POST", cookie: k }); }
+    // It waits for its design first
+    expect(idsOf(await pageOf(c))).toEqual([]);
+    await run("UPDATE requests SET needs_design = 0");
+    const t = await pageOf(c), r = rowOf(t, `claim-${ids[0]}`);
+    expect(idsOf(t)).toEqual(ids.map(id => `claim-${id}`));
+    expect(r).toMatch(new RegExp(`<span class="who">kai<small>[^<]*</small></span><span class="q">Asks to work on #${ids[0]}<small>The &lt;lamp&gt;</small></span>`));
+    expect(r).toContain('<span class="tg contributor">Contributor</span>');
+    for (const [to, words] of [["approve", "Approve"], ["decline", "Decline"]]) expect(r).toMatch(new RegExp(`<form method="post" action="/board/${ids[0]}/claim/${to}"><input type="hidden" name="back" value="control-room"><button class="btn[^"]*">${words}</button>`));
+    const a = await call(`/board/${ids[0]}/claim/approve`, { method: "POST", cookie: c, form: TO });
+    expect([a.headers.get("location"), a.headers.get("set-cookie").includes("zb_ok=approved")]).toEqual([CR, true]);
+    expect((await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(ids[0]).first()).status).toBe("progress");
+    const d = await call(`/board/${ids[1]}/claim/decline`, { method: "POST", cookie: c, form: TO });
+    expect([d.headers.get("location"), d.headers.get("set-cookie").includes("zb_ok=turned-down")]).toEqual([CR, true]);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE person_id = ? AND text LIKE 'Not yet: a maintainer did not approve%'").bind(kai).first()).n).toBe(1);
+    expect(idsOf(await pageOf(c))).toEqual([]);
+    // From the item's own page the answer goes back there
+    await run("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 0, 1, 1)", ids[1]);
+    expect((await call(`/board/${ids[1]}/claim/decline`, { method: "POST", cookie: c })).headers.get("location")).toBe(`/board/${ids[1]}`);
+  });
+  it("a pull request with no item: Link, Make an item and Not needed", async () => {
+    const [c] = await maint();
+    for (const n of [510, 511, 512]) await run("INSERT INTO unlinked_prs (number, title, url, author_id, author_login, state, created_at) VALUES (?, 'Faster <scraper>', ?, '77', 'outsider', 'open', ?)", n, `https://github.com/tarikbc/ZyperOS/pull/${n}`, n);
+    const t = await pageOf(c), r = rowOf(t, "prlink-510"), post = (n, what, form = {}, o = {}) => call(`/board/inbox/pr/${n}/${what}`, { method: "POST", cookie: c, form, ...o });
+    expect(idsOf(t)).toEqual(["prlink-510", "prlink-511", "prlink-512"]);
+    expect(r).toContain('<span class="q">Pull request #510 has no Board item<small>Faster &lt;scraper&gt;</small></span>');
+    for (const x of ["link", "make", "dismiss"]) expect(r).toContain(`action="/board/inbox/pr/510/${x}"`);
+    // A number that is no item is refused, and the row stays
+    expect(await (await post(510, "link", { item: "999", rel: "fixes" }, { headers: { "x-zb-async": "1" } })).json()).toEqual({ ok: "not-item", to: CR });
+    const id = await request({ status: "accepted" });
+    for (const [n, what, form] of [[510, "link", { item: String(id), rel: "part" }], [511, "make", { kind: "bug" }], [512, "dismiss", {}]]) expect((await post(n, what, form)).headers.get("location"), what).toBe(CR);
+    expect(idsOf(await pageOf(c))).toEqual([]);
+  });
+  it("a test report without logs opens its own page, and its check comes back here", async () => {
+    const [c] = await maint(), [, ana] = await signedIn("ana");
+    await run("INSERT INTO runs (version, created_at) VALUES ('1.1.3-rc.1', 1)");
+    await run("INSERT INTO reports (id, version, person_id, handheld, created_at, sent_at) VALUES (9, '1.1.3-rc.1', ?, 'R36S', 1, ?)", ana, Date.now() - HOUR);
+    const r = rowOf(await pageOf(c), "report-9");
+    expect(r).toContain("ana&#39;s 1.1.3-rc.1 report");
+    expect(r).toContain('<a class="btn pri" href="/board/t/1.1.3-rc.1/report/9" target="_blank" rel="noopener">Open the report');
+    expect(r).not.toContain("<form");
+    expect((await call("/board/t/1.1.3-rc.1/report/9/count", { method: "POST", cookie: c })).headers.get("location")).toBe(CR);
+    expect(idsOf(await pageOf(c))).toEqual([]);
+  });
+  it("the drafts to publish are one row, and their page is in the Control Room", async () => {
+    const [c] = await maint(), id = await request({ status: "draft", title: "Moved here" });
+    await request({ status: "draft" });
+    const r = rowOf(await pageOf(c), "publish");
+    expect(r).toContain("Drafts to publish · 2");
+    expect(r).toContain('<a class="btn pri" href="/board/control-room/drafts" target="_blank" rel="noopener">Open the drafts');
+    expect(await (await call(`${CR}/drafts`, { cookie: c })).text()).toContain("Moved here");
+    expect((await call("/board/inbox?drafts=1", { cookie: c })).headers.get("location")).toBe(`${CR}/drafts`);
+    expect((await call(`/board/inbox/${id}/draft`, { method: "POST", cookie: c, form: { action: "publish" } })).headers.get("location")).toBe(`${CR}/drafts`);
+    const [dev] = await signedIn("dev", { github: "dev" });
+    expect((await call(`${CR}/drafts`, { cookie: dev })).status).toBe(404);
+  });
+});
+
 describe("who gets it", () => {
   it("a signed-out visitor, a player and a developer get nothing of it", async () => {
     const { shared } = await everyKind(), [dev] = await signedIn("dev", { github: "dev" }), [player] = await signedIn("player");
@@ -341,8 +409,78 @@ describe("who gets it", () => {
     expect((await tool(tok, s.id, "control_room")).error).toBeTruthy();
   });
   it("another maintainer has their own: not my drafts, my sessions or a note that asks me", async () => {
-    const { shared } = await everyKind(), [other] = await maint("ana", "ana");
-    expect(idsOf(await pageOf(other))).toEqual(["pr-955", `close-${shared}`, "posts"]);
+    const { shared, fresh } = await everyKind(), [other] = await maint("ana", "ana");
+    expect(idsOf(await pageOf(other))).toEqual(["pr-955", `close-${shared}`, `post-${fresh}`]);
+  });
+});
+
+describe("the bar's count", () => {
+  const count = async (cookie, path) => { const t = await (await call(path, { cookie })).text(), b = t.slice(t.indexOf('<nav class="bbar"'), t.indexOf('class="corner"')); return Number((b.match(/>Control Room(?: <b>(\d+)<\/b>)?<\/a>/) || [0, -1])[1] ?? 0); };
+  it("is the lane's own on every page, and leaves out what the coordinator has", async () => {
+    const k = await everyKind(), pages = ["/board/control-room", "/board", `/board/${k.id}`, "/board/me", "/board/inbox/sessions", "/board/control-room/drafts"];
+    for (const p of pages) expect(await count(k.c, p), p).toBe(6);
+    await run("DELETE FROM mcp_rate");
+    await send(k.token, { lanes: [], sessions: [ses({}, Date.now())], coordinator: { session: "co-1", host: "local_co", beat: iso(Date.now() - MIN) } });
+    for (const p of pages) expect(await count(k.c, p), p).toBe(2);
+    // Another maintainer has their own, with no coordinator
+    const [ana] = await maint("ana", "ana");
+    for (const p of ["/board/control-room", "/board"]) expect(await count(ana, p), p).toBe(3);
+  });
+  it("follows an answer at once, and one that is asked of the reporter waits for nobody here", async () => {
+    const [c] = await maint(), id = await request({ title: "No sound", person_id: (await signedIn("sami"))[1] }), other = await request({ title: "Two" });
+    expect(await count(c, "/board")).toBe(2);
+    await call(`/board/${id}/ask`, { method: "POST", cookie: c, form: { need: "logs" } });
+    expect(await count(c, "/board")).toBe(1);
+    await call(`/board/inbox/${other}/accept`, { method: "POST", cookie: c, form: {} });
+    expect(await count(c, "/board")).toBe(0);
+  });
+  describe("kept between pages", () => {
+    const ON = { envOver: { PAGE_CACHE_SECONDS: "300" } }, T0 = Date.now(), at = id => `https://zyperos.com/board/control-room/waits?person=${id}`;
+    const n = async (cookie, path = "/board/me") => { const t = await (await call(path, { cookie, ...ON })).text(); return Number((t.match(/>Control Room(?: <b>(\d+)<\/b>)?<\/a>/) || [0, -1])[1] ?? 0); };
+    let c, me, clock;
+    beforeEach(async () => { [c, me] = await maint(); await caches.default.delete(at(me)); clock = vi.spyOn(Date, "now").mockReturnValue(T0); });
+    it("is a minute old at most, and the Control Room's own is always exact", async () => {
+      await request({ title: "One" });
+      expect(await n(c)).toBe(1);
+      // Another person's post: the number that is kept stands, for a minute
+      await request({ title: "Two" });
+      clock.mockReturnValue(T0 + MIN - 1);
+      expect(await n(c)).toBe(1);
+      clock.mockReturnValue(T0 + MIN);
+      expect(await n(c)).toBe(2);
+      await request({ title: "Three" });
+      expect(await n(c)).toBe(2);
+      expect(await n(c, "/board/control-room")).toBe(3);
+      // The page left its own for the next ones
+      expect(await n(c)).toBe(3);
+    });
+    it("reads nothing of the line while it is kept", async () => {
+      await n(c);
+      const asked = vi.spyOn(env.DB, "prepare");
+      await n(c);
+      expect(asked.mock.calls.filter(([q]) => /FROM changes\) AS n, \(SELECT value|FROM machines|FROM alarms/.test(q))).toEqual([]);
+    });
+    it("is counted again after the maintainer's own change, in the room and on an item's page", async () => {
+      const a = await request({ title: "One" }), b = await request({ title: "Two", person_id: (await signedIn("sami"))[1] });
+      expect(await n(c)).toBe(2);
+      await call(`/board/inbox/${a}/accept`, { method: "POST", cookie: c, form: {}, headers: { "x-zb-async": "1" }, ...ON });
+      expect(await n(c)).toBe(1);
+      await call(`/board/${b}/ask`, { method: "POST", cookie: c, form: { need: "logs" }, ...ON });
+      expect(await n(c)).toBe(0);
+    });
+    it("is each person's own, and no address gives it", async () => {
+      const [d, ana] = await maint("ana", "ana"), id = await request({ status: "accepted" });
+      await caches.default.delete(at(ana));
+      await run("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'x', 'comment', ?, 's', ?, 1)", me, JSON.stringify({ id, body: "b" }), id);
+      expect([await n(c), await n(d), await n(c), await n(d)]).toEqual([1, 0, 1, 0]);
+      for (const cookie of [undefined, d, c]) expect((await call(`/board/control-room/waits?person=${me}`, { cookie, ...ON })).status).toBe(404);
+    });
+  });
+  it("is nobody else's", async () => {
+    await request({ title: "New" });
+    const [dev] = await signedIn("dev", { github: "dev" }), [mod, id] = await signedIn("mo");
+    await run("UPDATE people SET is_mod = 1, mod_checked_at = ? WHERE id = ?", Date.now(), id);
+    for (const c of [dev, mod, undefined]) expect(await count(c, "/board")).toBe(-1);
   });
 });
 
@@ -385,7 +523,9 @@ describe("the coordinator's list on the page and for its tool", () => {
     expect(await whole()).toBe(before);
     expect(data.on_duty).toBe(true);
     expect(Date.parse(data.on_duty_until) - Date.now()).toBeGreaterThan(88 * MIN);
-    expect(data.rows.map(r => r.kind).sort()).toEqual(["close", "draft", "posts", "session"]);
+    expect(data.rows.map(r => r.kind).sort()).toEqual(["close", "draft", "post", "session"]);
+    // A session of the coordinator misses no post: each says its item
+    expect(data.rows.find(r => r.kind === "post")).toMatchObject({ id: `post-${k.fresh}`, item: k.fresh, question: "New <one>", who: "Idea · GKD Pixel 2", rank: "rest", answered_in: "page" });
     for (const r of data.rows) expect([r.with, Date.parse(r.up_at)]).toEqual(["coordinator", Date.parse(r.since) + DAY]);
     const lane = (await tool(k.tok, k.sid, "control_room")).data.for_you;
     expect(lane.filter(r => r.with === "coordinator")).toEqual(data.rows);
@@ -421,13 +561,13 @@ describe("a report's coordinator", () => {
 
 describe("control_room", () => {
   it("has the same rows in the same order, as for_you", async () => {
-    const { c, tok, sid, id, shared } = await everyKind(), { data } = await tool(tok, sid, "control_room"), by = Object.fromEntries(data.for_you.map(r => [r.id, r]));
+    const { c, tok, sid, id, shared, fresh } = await everyKind(), { data } = await tool(tok, sid, "control_room"), by = Object.fromEntries(data.for_you.map(r => [r.id, r]));
     expect(data.for_you.map(r => r.id)).toEqual(idsOf(await pageOf(c)));
     expect(by["pr-955"]).toMatchObject({ kind: "pull", rank: "contributor", who: "helper", question: "Pull request #955 waits for: an answer, a run to approve", about: "Cable <serial>", from: null, level: null, answered_in: "github", pr: 955, url: "/board/control-room?row=pr-955" });
     expect(Date.now() - Date.parse(by["pr-955"].since)).toBeGreaterThan(3 * DAY - MIN);
     expect(by["session-s1"]).toMatchObject({ kind: "session", rank: "rest", who: "Mend <the> lamp", question: "Push <it>?", from: "Desk", level: 3, answered_in: "session", session: "local_1", answers: ["Push it", "Not now"], blocked: true });
     expect(by[`item-${id}`]).toMatchObject({ kind: "draft", level: 1, answered_in: "page", item: id, drafts: [expect.any(Number)], facts: [{ label: "Comment", value: "Text: Which game, <friend>?" }] });
-    expect(by.posts).toMatchObject({ level: 1, answered_in: "review", posts: 1 });
+    expect(by[`post-${fresh}`]).toMatchObject({ kind: "post", level: 1, answered_in: "page", item: fresh, url: `/board/control-room?row=post-${fresh}` });
     expect(by[`close-${shared}`]).toMatchObject({ level: 1, answered_in: "page", item: shared, who: "sami" });
     expect(by["alarm-contributors"]).toMatchObject({ rank: "contributor", answered_in: "alarm", alarm: "contributors", question: "Approve the run of 955?" });
   });

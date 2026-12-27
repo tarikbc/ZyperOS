@@ -24,6 +24,16 @@
 #include "player2.h"
 #include "stick.h"
 #include "textadd.h"
+/* A build made with REPLAY=1 (replay.h): the pad that this file reads is the
+ * one written down, where a test start names one. No other build has it. */
+#ifdef DIATOM_REPLAY
+#include "replay.h"
+#define diatom_port_input_poll    diatom_replay_poll
+#define diatom_port_input_state   diatom_replay_state
+#define diatom_port_input_pressed diatom_replay_pressed
+#define diatom_port_input_axes    diatom_replay_axes
+#define diatom_port_input_lstick  diatom_replay_lstick
+#endif
 
 /* Experimental commands carry 0x10000, and the same command reads the same
  * with or without it. ONLY that bit: RetroArch's private commands sit at
@@ -436,6 +446,15 @@ static bool env_cb(unsigned cmd, void *data)
 		h->result = r;
 		return true;
 	}
+	/* A Vulkan core's (src/diatom_vk.h, src/vkhw.c): whether this handheld
+	 * shows Vulkan cores, whether this run's check of the chain passed, and
+	 * the images it shares */
+	if (cmd == DIATOM_ENV_VK_OFFERED || cmd == DIATOM_ENV_VK_READY) {
+		if (!data) return false;
+		*(bool *)data = cmd == DIATOM_ENV_VK_OFFERED ? diatom_vk_offered(g_caps) : diatom_vk_ready(g_caps);
+		return true;
+	}
+	if (cmd == DIATOM_ENV_VK_IMAGES) return data && diatom_vk_images(data);
 	switch (MASK(cmd)) {
 
 	/* ---- video ---------------------------------------------------------- */
@@ -453,6 +472,18 @@ static bool env_cb(unsigned cmd, void *data)
 	case MASK(RETRO_ENVIRONMENT_SET_HW_RENDER):
 		/* A core that draws with the GPU. See hw.c. */
 		return data && diatom_hw_request(data, g_caps);
+	case MASK(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE):
+		/* A Vulkan core's way to make its own device (src/vkhw.c) */
+		return data && diatom_vk_negotiation(data);
+	case MASK(RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE): {
+		/* The Vulkan core's device, queue and sync calls, once its context
+		 * is up (src/vkhw.c) */
+		const void *iface = diatom_vk_interface();
+
+		if (!data || !iface) return false;
+		*(const void **)data = iface;
+		return true;
+	}
 	case MASK(RETRO_ENVIRONMENT_GET_PERF_INTERFACE): {
 		struct retro_perf_callback *p = data;
 
@@ -602,6 +633,15 @@ static bool env_cb(unsigned cmd, void *data)
 	case MASK(RETRO_ENVIRONMENT_SET_VARIABLES):
 		diatom_options_define_vars(data);
 		return true;
+	case MASK(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY):
+		diatom_options_display(data);
+		return true;
+	case MASK(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK): {
+		const struct retro_core_options_update_display_callback *cb = data;
+
+		diatom_options_on_display(cb ? cb->callback : NULL);
+		return true;
+	}
 	case MASK(RETRO_ENVIRONMENT_GET_VARIABLE): {
 		struct retro_variable *v = data;
 		if (!v) return false;
@@ -818,6 +858,9 @@ bool diatom_input_same(void)
 void diatom_env_frame_begin(void)
 {
 	g_polled = false;
+#ifdef DIATOM_REPLAY
+	diatom_replay_frame();
+#endif
 }
 
 /* RUN lstick=dpad: the left stick is the d-pad too (stick.h). g_lstick is
@@ -1448,6 +1491,9 @@ extern void diatom_on_audio_batch_store(const int16_t *data, size_t frames);
 
 static void cb_video(const void *data, unsigned w, unsigned h, size_t pitch)
 {
+#ifdef DIATOM_REPLAY
+	diatom_replay_video(data, w, h, pitch, g_policy->pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
+#endif
 	diatom_on_video(data, w, h, pitch);
 	/* Player 2's copy of the frame (player2.h), after Diatom's own, so the
 	 * Pixel's picture never waits on it. Nothing for a dupe, for a frame the
@@ -1459,12 +1505,18 @@ static void cb_video(const void *data, unsigned w, unsigned h, size_t pitch)
 }
 static size_t cb_audio_batch(const int16_t *data, size_t frames)
 {
+#ifdef DIATOM_REPLAY
+	diatom_replay_audio(data, frames);
+#endif
 	diatom_on_audio_batch_store(data, frames);
 	return frames;
 }
 static void cb_audio_sample(int16_t l, int16_t r)
 {
 	int16_t f[2] = { l, r };
+#ifdef DIATOM_REPLAY
+	diatom_replay_audio(f, 1);
+#endif
 	diatom_on_audio_batch_store(f, 1);
 }
 
@@ -1541,6 +1593,9 @@ void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps)
 	 * options from inside that call, and they must land in its own table. */
 	diatom_options_bind(c);
 
+#ifdef DIATOM_REPLAY
+	diatom_replay_start(c->get_memory_data, c->get_memory_size);
+#endif
 	c->set_environment(env_cb);
 	c->set_video_refresh(cb_video);
 	c->set_audio_sample(cb_audio_sample);

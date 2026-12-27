@@ -42,7 +42,9 @@
 /* Direction i (0..7): x neg, x pos, y neg, y pos, rx neg, rx pos, ry neg,
  * ry pos, as the input device reports them */
 const char *stickcal_name(int i);   /* "abs_x_neg" */
-const char *stickcal_key(int i);    /* "stick.x.neg" */
+/* Its reach's key in the database where the reader counts in the first unit:
+ * "stick.x.neg". In another (stickcal_gains' unit) it is "stick.mv.x.neg". */
+const char *stickcal_key(int i);
 
 /* A handheld's stick reader, as the calibration drives it. A gain is
  * percent of a read at the measure, one each direction in stickcal_name's
@@ -64,6 +66,14 @@ typedef struct stickcal_gains {
 	int  (*write)(const int g[STICKCAL_DIRS]);
 	/* The reader's own, as before any calibration; how many directions */
 	int  (*own)(void);
+	/* What a read at the measure counts in, where that changed after
+	 * calibrations were first kept (a driver that reads its sticks in
+	 * other units now): its name, part of the reaches' keys. NULL, or no
+	 * function, for what the first calibrations counted in. */
+	const char *(*unit)(void);
+	/* A reach the first calibrations kept, in `unit`'s unit now; 0 for one
+	 * that cannot be. NULL, or no function, where none can. */
+	int  (*from_first)(int reach);
 } stickcal_gains;
 
 /* This handheld's stick reader: its sticks file's (src/device/build.h,
@@ -82,7 +92,11 @@ bool stickcal_here(void);
 
 /* The gains of the reaches d keeps, given to the reader; how many took
  * theirs. A direction with none kept is left as it is; a measure the
- * reader was left in ends. */
+ * reader was left in ends. Where the reader counts in another unit than
+ * the first calibrations, theirs are converted and kept beside them
+ * (from_first), so an older version keeps its own: once, and again for a
+ * stick an older version calibrated since, after a Roll Back or in the other
+ * slot, so the newer calibration counts. */
 int stickcal_apply(db *d);
 
 /* Every direction read for the measure; how many */
@@ -99,11 +113,11 @@ int stickcal_write(const int g[STICKCAL_DIRS]);
 bool stickcal_kept(db *d);
 
 /* Stick `stick`'s four reaches (0 the left: x neg, x pos, y neg, y pos; 1
- * the right: rx..., ry...) kept in d */
+ * the right: rx..., ry...) kept in d, in the reader's unit */
 void stickcal_keep(db *d, int stick, const int reach[4]);
 
-/* Reset: the kept reaches deleted from d and the reader's own put back; how
- * many directions */
+/* Reset: the kept reaches, the first unit's too, deleted from d and the
+ * reader's own put back; how many directions */
 int stickcal_reset(db *d);
 
 /* ---- the measure (my picks in the stick calibration lab, 2026-12-01) ------

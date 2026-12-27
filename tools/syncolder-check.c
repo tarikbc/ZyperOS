@@ -21,6 +21,12 @@
 
 #include "../src/syncconfl.h"
 #include "../src/syncolder.h"
+/* syncconfl.c here, so that a save can come while one is put back: right
+ * after the save there went to the older copies */
+static bool aside_and_come(const char *d, const char *name, const char *to, const char *file);
+#define syncolder_aside aside_and_come
+#include "../src/syncconfl.c"
+#undef syncolder_aside
 #include "syncthin.h"
 
 static int bad, seen;
@@ -109,6 +115,20 @@ static void stay(const char *what, const char *const *want)
 	}
 	syncthin(dir, SYNCFOLDERS_KEEP_S + 60);
 	CHECK(!older(NULL), "%s: none past the 30 days: %d", what, older(NULL));
+}
+
+static int comes;    /* this many saves come, one after each older copy made */
+
+static bool aside_and_come(const char *d, const char *name, const char *to, const char *file)
+{
+	char text[32];
+	const bool ok = syncolder_aside(d, name, to, file);
+
+	if (ok && comes > 0) {
+		snprintf(text, sizeof text, "came %d", comes--);
+		put(d, name, text, 2500);
+	}
+	return ok;
 }
 
 /* ---- the cases ------------------------------------------------------------ */
@@ -300,7 +320,7 @@ static void put_back(void)
 {
 	static const char *const KEPT[] = { "mine", NULL };
 	syncconfl_file v[SYNCCONFL_MAX];
-	int n;
+	int n, k;
 
 	/* What a pick left, found under its game and put back */
 	fresh();
@@ -324,6 +344,27 @@ static void put_back(void)
 	syncthin(dir, 2 * 3600);
 	CHECK(older("last good") == 1, "the last good one");
 	stay("the save put back over", KEPT);
+
+	/* A newer save comes from another handheld meanwhile: kept as well */
+	for (k = 1; k <= 2; k++) {
+		fresh();
+		put(dir, F, "mine", 2000);
+		version(F, "from before", 600);
+		n = syncconfl_versions(dir, F, v, SYNCCONFL_MAX);
+		comes = k;
+		CHECK(n == 1 && syncconfl_put_back(dir, F, v[0].name) && has(dir, F, "from before"), "put back while %d came", k);
+		CHECK(older("mine") == 1 && older("came 1") == 1 && older("came 2") == (k == 2) && !comes,
+		      "%d came meanwhile, each kept: %d older copies", k, older(NULL));
+	}
+	/* They do not stop coming: the last one stays, and each is kept */
+	fresh();
+	put(dir, F, "mine", 2000);
+	version(F, "from before", 600);
+	n = syncconfl_versions(dir, F, v, SYNCCONFL_MAX);
+	comes = 100;
+	CHECK(n == 1 && !syncconfl_put_back(dir, F, v[0].name) && older("mine") == 1 && older("from before") == 1 && older("came 100") == 1,
+	      "saves that do not stop: not put back, all kept: %d", older(NULL));
+	comes = 0;
 }
 
 /* The folder for Syncthing itself: all of it by its bytes */

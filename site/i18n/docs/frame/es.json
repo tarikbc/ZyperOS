@@ -91,5 +91,6 @@
  "Release and checks": "Versiones y verificaciones",
  "With no handheld": "Sin consola",
  "ZyperOS Simulator": "Simulador de ZyperOS",
- "ZyperOS in QEMU": "ZyperOS en QEMU"
+ "ZyperOS in QEMU": "ZyperOS en QEMU",
+ "Build for ZyperOS": "Desarrolla para ZyperOS"
 }

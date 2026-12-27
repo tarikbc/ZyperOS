@@ -37,12 +37,14 @@
  *   - no point of the two halves does nothing, but the d-pad's own middle
  *   - a game with more buttons has a row of them over B and A, each its
  *     own touch; a line under the bar moves the picture, not the pad off
+ *   - a computer's keys: one for each button, found by what is printed on it,
+ *     and by its place only where that is no Latin letter
  *   - a game with fewer buttons: no bit it has not got is ever held, and a
  *     part it has not got takes no finger
  */
 'use strict';
 const path = require('path');
-const { BIT, DPAD, AB, fit, layout, between, pad: makePad } = require(path.join(__dirname, '..', 'res', 'web', 'play', 'pad.js'));
+const { BIT, DPAD, AB, KEYS, CAP, keyBit, fit, layout, guide, between, pad: makePad } = require(path.join(__dirname, '..', 'res', 'web', 'play', 'pad.js'));
 
 const NES = 0x01fd;
 const SIZES = [[320, 568], [375, 667], [430, 932], [568, 320], [667, 375], [932, 430]];
@@ -286,12 +288,7 @@ function run(W, H, inset) {
 		expect(tag + ' the pad keeps a thumb\'s buttons', 0, () => 2 * M.a.r >= 48 && M.dpad.d / 3 >= 40);
 		expect(tag + ' an NES has no such row', L.more.length, 0);
 	}
-	/* A computer's keys in a line under the bar, upright */
-	if (!L.side) {
-		const K = layout(W, H, { dpr: 2, inset, under: 52 });
-		expect(tag + ' a line under the bar moves the picture down', K.pic.y - L.pic.y, 52);
-		expect(tag + ' and the pad stays on the screen', 0, () => K.dpad.cy + K.dpad.d / 2 <= bottom && K.dpad.cy - K.dpad.d / 2 >= K.top);
-	}
+
 }
 
 for (const [W, H] of SIZES) {
@@ -362,6 +359,62 @@ for (const [w, h] of SIZES) for (const dpr of [1, 2, 3, 2.625]) {
 expect('a picture under 85% of its room at whole pixels takes the room', fit(486.4, 999, 256, 240, 1), (n) => Math.abs(n - 1.9) < 1e-9);
 expect('and whole pixels where they are 85% or more', fit(280, 999, 256, 240, 1), (n) => n === 1);
 expect('a picture of another size', layout(844, 390, { dpr: 2, picture: { w: 320, h: 224 } }).pic.h, (n) => n > 0 && n <= 374);
+/* The keys' caps on the pad (guide): in any window each cap is on the page
+ * and clear of the picture, the bar, the buttons and the other caps, by what
+ * is drawn; it is nearest to its own button; the picture is as large as with
+ * no caps, and the page's parts but the d-pad and its neighbors stay. A
+ * window of a computer has every cap, and the arrows from 480 px high */
+const WINDOWS = [[1100, 688], [1100, 480], [1280, 800], [1440, 900], [1920, 1080], [1024, 560], [1366, 620], [700, 900], [768, 1024], [1024, 768], [500, 600]];
+for (const [w, h] of SIZES.concat([[304, 500], [304, 520], [340, 560], [640, 340], [1680, 420]], WINDOWS)) for (const dpr of [1, 2, 3]) for (const arrows of [true, false]) {
+	const L = guide(w, h, { dpr, arrows }), plain = layout(w, h, { dpr }), tag = `keys ${w}x${h} at ${dpr}x${arrows ? ' with the arrows' : ''}`;
+	const boxes = L.caps.map((k) => ({ x: k.cx - k.w / 2, y: k.cy - k.h / 2, w: k.w, h: k.h }));
+	const clear = (r, q) => r.x + r.w <= q.x || q.x + q.w <= r.x || r.y + r.h <= q.y || q.y + q.h <= r.y;
+	const wells = [L.dpad, L.a, L.b].map((k) => ({ cx: k.cx, cy: k.cy, r: k.well / 2 }));
+	const off = (r, q) => Math.hypot(Math.max(r.x - q.cx, 0, q.cx - r.x - r.w), Math.max(r.y - q.cy, 0, q.cy - r.y - r.h)) >= q.r;
+	expect(tag + ': on the page', 0, () => boxes.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h));
+	expect(tag + ': clear of the picture, the bar and the pills', 0, () => boxes.every((r) => [L.pic, L.bar, L.select, L.start].every((q) => clear(r, q))));
+	expect(tag + ': clear of the wells', 0, () => boxes.every((r) => wells.every((q) => off(r, q))));
+	expect(tag + ': clear of each other', 0, () => boxes.every((r, i) => boxes.every((q, j) => i === j || clear(r, q))));
+	/* A cap's distance to what a button's drawing takes */
+	const to = (k, id) => id === 'a' || id === 'b' ? Math.hypot(Math.max(Math.abs(L[id].cx - k.cx) - k.w / 2, 0), Math.max(Math.abs(L[id].cy - k.cy) - k.h / 2, 0)) - L[id].well / 2
+		: Math.hypot(Math.max(L[id].x - k.cx - k.w / 2, 0, k.cx - k.w / 2 - L[id].x - L[id].w), Math.max(L[id].y - k.cy - k.h / 2, 0, k.cy - k.h / 2 - L[id].y - L[id].h));
+	expect(tag + ': each nearest to its own button', 0, () => L.caps.filter((k) => !(k.bit & DPAD)).every((k) =>
+		['a', 'b', 'select', 'start'].every((id) => id === k.id || to(k, id) > to(k, k.id) + 2)));
+	expect(tag + ': the picture is as large as without them', 0, () => Math.abs(L.pic.w - plain.pic.w) < 0.01 && Math.abs(L.pic.h - plain.pic.h) < 0.01);
+	expect(tag + ': the pad\'s cells are too', L.cell - plain.cell, (n) => Math.abs(n) < 1e-9);
+	if (WINDOWS.some((q) => q[0] === w && q[1] === h)) {
+		const four = L.caps.filter((k) => k.bit & DPAD);
+		expect(tag + ': a cap for each button', L.caps.map((k) => k.cap).filter((c) => c.length === 1 || c === 'shift' || c === 'enter').sort().join(), (t) => t === 'enter,shift,x,z');
+		if (h >= 600 && w > 500) expect(tag + ': the arrows, Up over Down', four.length, (n) => n === (arrows ? 4 : 0) && (!arrows
+			|| four[0].cx === four[2].cx && four[0].cy < four[2].cy && four[1].cy === four[2].cy && four[1].cx < four[2].cx && four[3].cx > four[2].cx));
+	}
+	if (!arrows) expect(tag + ': nothing moves for them', 0, () => L.dpad.cy === plain.dpad.cy && L.a.cx === plain.a.cx && L.a.cy === plain.a.cy);
+}
+{
+	/* A cap is its drawing's size, on the page's cells */
+	global.window = {};
+	require('../res/web/play/art.js');
+	const drawn = (n) => { const s = global.window.P2ART.s['ink-cap-' + n]; return [s[0].replace(/(\D)(\d+)/g, (m, c, k) => c.repeat(+k)).length, s.length].join('x'); };
+	for (const k of KEYS) expect('the cap ' + k.cap + ' is as large as it is drawn', drawn(k.cap), (d) => d === (CAP[k.cap] || CAP.letter).join('x'));
+}
+/* A computer's keys: every button has one, no key is two buttons, each is found
+ * by what it says, in capitals too; a keyboard with no Latin letters and an
+ * input method by the key's place, and a Latin letter never by its place */
+{
+	expect('every button has a key', KEYS.reduce((m, k) => m | BIT[k.id], 0), (n) => n === 0xfff);
+	expect('no key is two buttons', new Set(KEYS.map((k) => k.key)).size, (n) => n === KEYS.length && new Set(KEYS.map((k) => k.cap)).size === n);
+	for (const k of KEYS) {
+		expect(k.cap + ' is ' + k.id, keyBit({ key: k.key, code: k.code }), (n) => n === BIT[k.id]);
+		expect(k.cap + ' in capitals is ' + k.id, keyBit({ key: k.key.toUpperCase(), code: k.code }), (n) => n === BIT[k.id]);
+	}
+	expect('an AZERTY: the key that says Z is B, where a US keyboard has W', keyBit({ key: 'z', code: 'KeyW' }), (n) => n === BIT.b);
+	expect('an AZERTY: the key that says W is R, where a US keyboard has Z', keyBit({ key: 'w', code: 'KeyZ' }), (n) => n === BIT.r);
+	expect('a QWERTZ: the key that says Y is nothing, where a US keyboard has Z', keyBit({ key: 'y', code: 'KeyZ' }), (n) => n === 0);
+	expect('a Russian keyboard: by the place', keyBit({ key: '\u0447', code: 'KeyX' }), (n) => n === BIT.a);
+	expect('a Korean keyboard: by the place', keyBit({ key: '\u314b', code: 'KeyZ' }), (n) => n === BIT.b);
+	expect('an input method took it: by the place', keyBit({ key: 'Process', code: 'KeyX' }), (n) => n === BIT.a);
+	expect('a key that is no button', keyBit({ key: 'p', code: 'KeyP' }) | keyBit({ key: '\u0437', code: 'KeyP' }) | keyBit({ key: ' ', code: 'Space' }) | keyBit({}), (n) => n === 0);
+}
 if (DPAD !== 0xf0 || AB !== 0x101 || BIT.select !== 4 || BIT.start !== 8 || BIT.l !== 1 << 10 || BIT.r !== 1 << 11 || BIT.x !== 1 << 9 || BIT.y !== 2) { fails++; console.log('FAIL the bits are not the RetroPad\'s'); }
 console.log(`check-p2pad: ${cases} cases, ${fails} failed`);
 process.exit(fails ? 1 : 0);

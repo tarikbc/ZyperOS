@@ -88,9 +88,10 @@ export async function stream(env, r, p, { show = "all" } = {}) {
       WHERE i.request_id = ? AND pe.blocked = 0 AND pe.deleted_at IS NULL ORDER BY i.created_at`, id),
     all(`SELECT c.id, c.body, c.lang, c.orig_body, c.is_dev, c.created_at, c.person_id, pe.name,
         (SELECT COUNT(*) FROM comment_votes v JOIN people p ON p.id = v.person_id WHERE v.comment_id = c.id AND ${COUNTS_NOW}) AS helpful,
-        EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine
+        EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine,
+        (c.is_dev = 1 OR pe.seasoned_at <= ?) AS links
       FROM comments c JOIN people pe ON pe.id = c.person_id
-      WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`, p ? p.id : 0, id),
+      WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`, p ? p.id : 0, now(), id),
     all("SELECT key, comment_id, type, kind FROM media WHERE request_id = ? AND comment_id IS NOT NULL ORDER BY slot", id),
     readsLogs(env, id, p),
     r.person_id ? db.prepare("SELECT id, blocked FROM people WHERE id = ?").bind(r.person_id).first() : null,

@@ -334,6 +334,37 @@
       }
     },
     {
+      "id": "r36ultrax",
+      "page": "r36-ultra-x",
+      "name": "R36 Ultra X",
+      "short": "R36 Ultra X",
+      "test": true,
+      "home": {"title": "R36 Ultra X", "line": "A 4.5 in screen · Wi-Fi built in", "order": 14},
+      "size_mm": [101, 146],
+      "color": { "hex": "#158068", "of": "clear green", "source": "a tester's clear green R36 Ultra X with white keys (tools/build-r36ultrax-model.py)" },
+      "model": {
+        "glb": "models/r36ultrax.glb",
+        "poster": "models/r36ultrax-poster.webp",
+        "thumb": "models/r36ultrax-thumb.png",
+        "music": "models/r36ultrax-music.png",
+        "poster_px": [960, 1370],
+        "screen_px": [[62, 83], [853, 54], [853, 688], [62, 688]],
+        "frame_mm": 155.55,
+        "label": "Clear green R36 Ultra X",
+        "studio": { "env": 0.96, "tone": 1, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "r36ultrax",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and an R36 Ultra X drawing that highlights the selected buttons."
+      },
+      "hidden_systems": [],
+      "missing": {},
+      "lines": {
+        "p2-adapter": "Phone play uses the R36 Ultra X's own Wi-Fi.",
+        "wifi-faq": "No: the R36 Ultra X has Wi-Fi built in."
+      }
+    },
+    {
       "id": "rg35xxsp",
       "page": "anbernic-rg35xx-sp",
       "name": "Anbernic RG35XX SP",

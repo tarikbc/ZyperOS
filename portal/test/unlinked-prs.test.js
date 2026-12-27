@@ -67,12 +67,12 @@ describe("#mod-log hears of a new one only after an hour (review-wait.test.js)",
   });
 });
 
-describe("the review queue", () => {
-  it("lists them for moderators, with Link, Make an item and Not needed", async () => {
+describe("the rows of the Control Room", () => {
+  it("has one for each, for maintainers, with Link, Make an item and Not needed", async () => {
     const [c] = await signedIn("tarik", { github: "tarikbc", maint: true });
     await hook(pr(510, "", { title: "Faster scraper" }));
-    const h = await (await call("/board/inbox", { cookie: c })).text();
-    expect(h).toContain("Pull requests without a Board item");
+    const h = await (await call("/board/control-room", { cookie: c })).text();
+    expect(h).toContain("Pull request #510 has no Board item");
     expect(h).toContain("Faster scraper");
     expect(h).toContain('action="/board/inbox/pr/510/link"');
     expect(h).toContain('action="/board/inbox/pr/510/make"');
@@ -127,6 +127,6 @@ describe("the review queue", () => {
     expect(await one("SELECT dismissed FROM unlinked_prs")).toEqual({ dismissed: 0 });
     await call("/board/inbox/pr/515/dismiss", { method: "POST", cookie: c });
     expect(await one("SELECT dismissed FROM unlinked_prs")).toEqual({ dismissed: 1 });
-    expect(await (await call("/board/inbox", { cookie: c })).text()).not.toContain("/board/inbox/pr/515/");
+    expect(await (await call("/board/control-room", { cookie: c })).text()).not.toContain("/board/inbox/pr/515/");
   });
 });

@@ -15,7 +15,7 @@ describe("the page cache", () => {
     const keys = [], put = vi.spyOn(caches.default, "put").mockImplementation(async k => { const v = new URL(k.url || k).searchParams.get("__pv"); if (v) keys.push(v); });
     await call("/board" + fresh(), ON);
     put.mockRestore();
-    expect(keys).toEqual([`0.${(await env.DB.prepare("SELECT n FROM changes WHERE id = 1").first()).n}.${ASSET_V.css}.${ASSET_V.js}`]);
+    expect(keys).toEqual([`0.${(await env.DB.prepare("SELECT n FROM changes WHERE id = 1").first()).n}.${ASSET_V.css}.${ASSET_V.js}.${ASSET_V.rich}`]);
   });
   it("keeps a signed-out list for the next visitor, and tells the browser not to keep it", async () => {
     await request({ status: "accepted", title: "First one" });

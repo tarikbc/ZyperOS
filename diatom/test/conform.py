@@ -42,7 +42,7 @@ def check(name, ok, detail=""):
     print(("  ok    " if ok else "  FAIL  ") + name + (f"   {detail}" if detail else ""))
     if not ok: fails.append(name)
 def skip(name, why):
-    print(f"  skip  {name}   {why}")
+    print(f"  skipped: {name}, {why}")
 
 def run(binary, frames, shot=None):
     """Run one session, returning (peak RSS in kB, stderr). RSS is sampled with

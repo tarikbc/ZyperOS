@@ -4,4 +4,5 @@ CHECKS += check-datapart
 #| games partition already there found by its name; and each datapart's mount of it (the Pixel 2's,
 #| the Brick's): a clean one mounted with no check, one the kernel refuses repaired with
 #| fsck.exfat -p and mounted, one still refused after one repair left unmounted, never a loop, a
-#| dirty one repaired first, and the report saying why the repair ran
+#| dirty one repaired first, and the report saying why the repair ran; and ZyperOS's start
+#| (`zyperos.init`) on one left unmounted: it says that the card is damaged and copies nothing

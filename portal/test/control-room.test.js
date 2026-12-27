@@ -293,7 +293,7 @@ describe("the line", () => {
     expect(r.stations.map(s => s.id)).toEqual(STATION_IDS);
     expect(r.autoN).toBe(3);
     expect(r.stations.filter(s => s.mode === "auto").map(s => s.id)).toEqual(["reports", "slots", "main"]);
-    expect(r.alarms).toHaveLength(20);
+    expect(r.alarms).toHaveLength(21);
   });
   it("Triage: amber at 12 posts, red at 25, its level against 25", () => {
     const at = n => st(snap({ items: many(n, { status: "new" }) }), "triage");
@@ -471,10 +471,7 @@ describe("the page", () => {
     expect(await (await call("/board", { cookie: mod })).text()).not.toContain("/board/control-room");
     const [c] = await maint();
     // The team's places are one group, so that a phone can give them a line of their own
-    expect(await (await call("/board", { cookie: c })).text()).toMatch(/<div class="places"><a class="pill" href="\/board\/control-room">Control Room<\/a><a class="pill" href="\/board\/inbox">To review[^<]*(<b>\d+<\/b>)?<\/a>/);
-    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<a class="pill" href="/board/control-room">Control Room</a>');
-    expect(await (await call("/board", { cookie: mod })).text()).toMatch(/<div class="places"><a class="pill" href="\/board\/inbox">/);
-    expect(await (await call("/board/inbox", { cookie: mod })).text()).not.toContain("/board/control-room");
+    expect(await (await call("/board", { cookie: c })).text()).toMatch(/<div class="places"><a class="pill" href="\/board\/control-room">Control Room<\/a>/);
   });
   it("draws on an empty Board: every station, every alarm, and no number made up", async () => {
     const [c] = await maint();
@@ -483,7 +480,7 @@ describe("the page", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     const t = await r.text();
     for (const name of ["Reports", "Triage", "Backlog", "Work", "Pull requests", "Build slots", "Merge train", "main", "Test builds", "Testers", "Release"]) expect(t, name).toContain(`<span class="nm">${name}</span>`);
-    expect(t.match(/class="al[ "]/g)).toHaveLength(20);
+    expect(t.match(/class="al[ "]/g)).toHaveLength(21);
     expect(t).toContain("3 of 11 stations run alone.");
     expect(t).toContain("GitHub did not answer yet.");
     expect(t).toContain("No machine reports its build slots.");
@@ -508,7 +505,7 @@ describe("the page", () => {
     expect(t.match(/data-sheet="\w+" hidden/g)).toHaveLength(10);
     expect(t).toContain('href="/board/control-room" data-st="triage" aria-expanded="true"');
     expect(t).toContain("Waits for a look");
-    expect(t).toContain('<a class="btn small" href="/board/inbox" target="_blank" rel="noopener">Open To review<span class="sr"> Opens in a new tab</span></a>');
+    expect(t).toContain('<a class="btn small" href="/board/inbox/sessions" target="_blank" rel="noopener">Open the drafts from your sessions<span class="sr"> Opens in a new tab</span></a>');
     // A station nobody knows opens nothing
     expect((await (await call("/board/control-room?open=nope", { cookie: c })).text()).match(/data-sheet="\w+" hidden/g)).toHaveLength(11);
   });
@@ -614,7 +611,7 @@ describe("the MCP's control_room", () => {
     expect(r.data.stations[1]).toMatchObject({ id: "triage", name: "Triage", mode: "Assist", lamp: "ok", value: 1, unit: "post waits" });
     expect(r.data.stations[1].readouts[0]).toEqual({ label: "Wait for you", value: 1 });
     expect(r.data.stations.find(x => x.id === "slots")).toMatchObject({ lamp: "off", value: null, line: "No machine reports its build slots." });
-    expect(r.data.alarms).toHaveLength(20);
+    expect(r.data.alarms).toHaveLength(21);
     expect(r.data).toMatchObject({ line: "The line runs", runs_alone: 3, machines: [], sources: { github: null } });
     const [dev] = await signedIn("dev", { github: "dev" });
     const dtok = await toolToken(dev), ds = await session(dtok);

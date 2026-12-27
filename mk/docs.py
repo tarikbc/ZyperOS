@@ -1000,12 +1000,12 @@ def check():
             problems.append(str(e))
         else:
             problems += dead_links(out) + loose_marks(out) + unlisted(out)
-    # the translations: what is wrong, never what is missing
+    # the translations: what is wrong or in another page's table, never what is missing
     names = {'frame'} | {i18n.table_name(page.entry) for page in built.values()}
     for b in books:
         if b['id'] in ('frame', 'home'):
             problems.append(f'docs/nav.txt: a book cannot be called {b["id"]}: that is a table of site/i18n/docs/')
-    problems += i18n.faults(names)
+    problems += i18n.faults(names) + i18n.misplaced(english_pages())
     return problems
 
 

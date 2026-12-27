@@ -4,16 +4,17 @@
 // small first, but the server checks them all the same).
 import { award } from "./bones.js";
 import { answered, lastLogsAsk } from "./asks.js";
-import { cleanJpeg, cleanPng, cleanWebp, archiveProblem, deviceTreeProblem } from "./scrub.js";
+import { cleanJpeg, cleanPng, cleanWebp, archiveProblem, deviceTreeProblem, LATER } from "./scrub.js";
+import { hideInBytes, isDatabase, DB_NAME, SOON } from "./log-secrets.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent, dbRefused } from "./db.js";
 import { notify } from "./notify.js";
 import { currentPerson, randomToken, sha256 } from "./auth/session.js";
-import { withContext } from "./ctx.js";
+import { withContext, context } from "./ctx.js";
 import { canSee, follow } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
 import { px } from "./pages/pixel.js";
-import { tr, en, fw } from "./i18n.js";
+import { tr, en, fw, trStored } from "./i18n.js";
 
 const MAX = 5 * 1024 * 1024, PER = 3;
 // An item has room for LOGS log files, so one post cannot fill the storage.
@@ -196,8 +197,8 @@ async function serveVideo(req, env, key, headers) {
   return new Response(o.body, { headers: { ...base, "content-length": String(size) } });
 }
 
-export async function serve(req, env, key) {
-  const m = await env.DB.prepare("SELECT request_id, type, kind, name, person_id, comment_id FROM media WHERE key = ?").bind(key).first();
+export async function serve(req, env, ctx, key) {
+  const m = await env.DB.prepare("SELECT key, request_id, type, kind, name, person_id, comment_id FROM media WHERE key = ?").bind(key).first();
   if (!m) return notFound();
   // A comment's picture goes with its comment: hidden, or its author blocked, it is gone
   // Its log is the item's, under Logs, and stays there
@@ -212,6 +213,9 @@ export async function serve(req, env, key) {
       const why = await logsWhyNot(env, at, p);
       return why ? page({ title: tr("Logs"), status: 403, person: p, body: html`<h1>${tr("Not yet")}</h1><p class="sub">${why}</p><p><a href="${`/board/${at}#logs`}">${tr("Back to the request")}</a></p>` }) : notFound();
     }
+    const why = m.type === UNSEARCHED && p.id !== m.person_id ? await searchLog(env, ctx, m) : null;
+    if (why === MISSING) return notFound();
+    if (why) return page({ title: tr("Logs"), status: 404, person: p, body: html`<h1>${tr("The file is gone for good.")}</h1><p class="sub">${trStored(why)}</p><p><a href="${`/board/${at}#logs`}">${tr("Back to the request")}</a></p>` });
     const o = await env.MEDIA.get(key);
     if (!o) return notFound();
     // Who downloaded it, for the one who sent it
@@ -296,7 +300,8 @@ function logKind(b, name) {
 // log's name is enough, so what its sender takes for private is never shown as
 // a picture; an archive is a log whatever its name
 export async function fileKind(f) {
-  if (LOG_NAME.test(f.name)) return "log";
+  // A settings database is no log either, but the logs' check says why it is refused
+  if (LOG_NAME.test(f.name) || DB_NAME.test(f.name)) return "log";
   if (await isVideo(f)) return "video";
   const b = new Uint8Array(await f.slice(0, 16).arrayBuffer());
   return kindOf(b) ? "picture" : logKind(b, "") ? "log" : null;
@@ -349,7 +354,8 @@ function noRoom({ limit, left }, picked) {
 // The checks of log files, each before any is kept, so a bad one keeps none:
 // each one's size, the item's places left, the day's files and bytes with
 // what comes beside them (more), then what is in each. { stop: [status, why] }
-// or { ready, room }
+// or { ready, room, hidden }: how many sign-ins were taken out of text logs. A
+// file in ready with later: true has too much text to search now (searchLog)
 export async function checkLogs(env, p, id, files, more = { count: 0, size: 0 }) {
   const which = (f, why) => files.length > 1 ? tr("{file}: {why}", { file: cleanName(f.name), why }) : why, stop = (status, why) => ({ stop: [status, why] });
   const big = files.find(f => f.size > LOG_MAX);
@@ -358,21 +364,28 @@ export async function checkLogs(env, p, id, files, more = { count: 0, size: 0 })
   if (files.length > room.left) return stop(400, noRoom(room, files.length));
   if (await dayFull(env, p, files.reduce((n, f) => n + f.size, more.size), files.length + more.count)) return stop(429, tr("That is a day's uploads. You can add more tomorrow."));
   const ready = [];
+  let hidden = 0;
   for (const f of files) {
     const name = cleanName(f.name);
     let bytes = new Uint8Array(await f.arrayBuffer());
+    // Before its last zero bytes go, which are a database's own
+    const database = isDatabase(bytes);
     // An archive keeps every byte, whatever it is named
     if (TEXT.test(name) && !logKind(bytes, "")) bytes = unpadded(bytes);
     // A name that says device tree must be one; any other is a log by its first bytes
     const bad = DTB.test(name) ? deviceTreeProblem(bytes)
+      : database || (DB_NAME.test(name) && !logKind(bytes, "")) ? tr("This file is the handheld's settings, and it can hold your passwords, so the Board does not take it. Write in a comment which setting you changed.")
       : !bytes.length ? tr("This file is empty: it holds only zero bytes. Save the log again and send that.")
       : TEXT.test(name) && !logKind(bytes, name) ? tr("This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.")
       : !logKind(bytes, name) ? tr("Logs can be File Transfer's Download logs file (.tar.gz), a .zip, a .txt or .log file, or a device tree (.dtb, .dtbo).")
-      : await archiveProblem(bytes, name);
-    if (bad) return stop(400, which(f, bad));
-    ready.push({ name, bytes });
+      : await archiveProblem(bytes, name, { secrets: true, soon: true });
+    if (bad && bad !== LATER) return stop(400, which(f, bad));
+    // Before it is kept anywhere: a log opens for others than its sender
+    const plain = isPlain(name, bytes), later = bad === LATER || (plain && bytes.length > SOON);
+    if (plain && !later) { const h = hideInBytes(bytes); bytes = h.bytes; hidden += h.n; }
+    ready.push({ name, bytes, later });
   }
-  return { ready, room };
+  return { ready, room, hidden };
 }
 // Keeps checked logs, of a comment when one is given. Who added one follows
 // the item from then on, as its reporter hears of it anyway. kept: how many;
@@ -380,13 +393,14 @@ export async function checkLogs(env, p, id, files, more = { count: 0, size: 0 })
 export async function keepLogs(env, ctx, p, r, { ready, room }, commentId = null) {
   const id = r.id;
   let kept = 0, stop = null;
-  for (const { name, bytes } of ready) {
+  // Its slot is one past the last one's, not their count: a log can be removed (removeLog)
+  for (const { name, bytes, later } of ready) {
     const key = `l/${id}/${randomToken(12)}-${name}`;
     let took;
     try {
       took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, comment_id, created_at)
-        SELECT ?, ?, ?, 'application/octet-stream', ?, ? + (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log'), 'log', ?, ?, ?
-        WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log') < ?${DAY_SQL}`).bind(key, id, p.id, bytes.length, LOG_SLOT, id, name, commentId, now(), id, room.limit, ...dayBinds(p, bytes.length)).run();
+        SELECT ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(slot) + 1, ?) FROM media WHERE request_id = ? AND kind = 'log'), 'log', ?, ?, ?
+        WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log') < ?${DAY_SQL}`).bind(key, id, p.id, later ? UNSEARCHED : LOG_TYPE, bytes.length, LOG_SLOT, id, name, commentId, now(), id, room.limit, ...dayBinds(p, bytes.length)).run();
     } catch (e) { if (dbRefused(e)) throw e; took = { meta: { changes: 0 } }; }
     if (!took.meta.changes) { stop = await dayFull(env, p, bytes.length) ? [429, tr("That is a day's uploads. You can add more tomorrow.")] : [400, noRoom(await logRoom(env, id), 1)]; break; }
     try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
@@ -419,7 +433,67 @@ export async function addLog(req, env, ctx, id) {
   const { kept, stop } = await keepLogs(env, ctx, p, r, ok);
   if (kept) await answered(env, ctx, r, p);
   if (stop) return no(...stop);
-  return done(`/board/${id}#logs`, "logs");
+  return done(`/board/${id}#logs`, ok.hidden ? "logs-hidden" : "logs");
+}
+
+// A log with much text is kept first (UNSEARCHED is its type then) and searched
+// here, in a request of its own: its sender's page asks for it (searchLogs), and
+// else the first other person who opens it (serve). Until then it opens for its
+// sender only. A request that ends too early leaves it as it was, for the next one.
+// A text's sign-ins are hidden; an archive with one goes for good, as it would
+// have been refused, and its sender is told why. The words why (English), null, or MISSING
+const LOG_TYPE = "application/octet-stream", UNSEARCHED = "application/x-unsearched-log";
+const MISSING = Symbol("no file yet");
+const isPlain = (name, bytes) => TEXT.test(name) && !logKind(bytes, "");
+async function searchLog(env, ctx, m) {
+  const o = await env.MEDIA.get(m.key);
+  // Its row comes before its file (keepLogs): it stays closed, and a later search finds it
+  if (!o) return MISSING;
+  const bytes = new Uint8Array(await o.arrayBuffer());
+  let why = null, size = bytes.length, words = null;
+  if (isPlain(m.name, bytes)) {
+    const h = hideInBytes(bytes);
+    if (h.n) {
+      await env.MEDIA.put(m.key, h.bytes, { httpMetadata: { contentType: LOG_TYPE } });
+      size = h.bytes.length; words = en("Logs added. The passwords and account names in them were hidden first.");
+    }
+  } else words = why = await withContext({ ...context(), lang: "en" }, () => archiveProblem(bytes, m.name, { secrets: true }));
+  // Two at once: the first one's row counts, and only it tells the sender
+  const mine = why ? env.DB.prepare("DELETE FROM media WHERE key = ? AND type = ?").bind(m.key, UNSEARCHED)
+    : env.DB.prepare("UPDATE media SET type = ?, size = ? WHERE key = ? AND type = ?").bind(LOG_TYPE, size, m.key, UNSEARCHED);
+  const first = (await mine.run()).meta.changes > 0;
+  // Its row is gone: removed here, or by a maintainer meanwhile
+  if (why || !(await env.DB.prepare("SELECT 1 FROM media WHERE key = ?").bind(m.key).first())) {
+    await env.MEDIA.delete(m.key);
+    await env.DB.batch(["log_links", "log_reads"].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE key = ?`).bind(m.key)));
+  }
+  if (first && words) await notify(env, ctx, m.request_id, words, { to: m.person_id });
+  return why;
+}
+// The sender's page after an upload (board.js): one of their files a request
+export async function searchLogs(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  if (!p) return notFound();
+  const { results } = await env.DB.prepare("SELECT key, name, request_id, person_id FROM media WHERE request_id = ? AND kind = 'log' AND type = ? AND person_id = ? ORDER BY slot").bind(id, UNSEARCHED, p.id).all();
+  while (results.length && await searchLog(env, ctx, results.shift()) === MISSING);
+  return Response.json({ more: results.length > 0 }, { headers: { "cache-control": "private, no-store", "x-board": "1" } });
+}
+
+// A maintainer takes one log away for good: what its sender did not mean to
+// send. Its contents go first, so a fault halfway leaves
+// a name that opens nothing, and pressing again ends it. The history says who
+// did it, and its sender is told
+export async function removeLog(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint")) return notFound();
+  const key = String((await req.formData()).get("key") || "");
+  const m = await env.DB.prepare("SELECT person_id FROM media WHERE key = ? AND request_id = ? AND kind = 'log'").bind(key, id).first();
+  if (!m) return done(`/board/${id}#logs`, "log-removed");
+  await env.MEDIA.delete(key);
+  await env.DB.batch(["media", "log_links", "log_reads"].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE key = ?`).bind(key)));
+  await addEvent(env.DB, id, en("{name} removed a log file", { name: p.name }), p.id);
+  await notify(env, ctx, id, en("{name} removed a log file of yours from #{id}, for good.", { name: p.name, id }), { to: m.person_id, actor: p.id });
+  return done(`/board/${id}#logs`, "log-removed");
 }
 
 // Where each handheld keeps its logs on the card
@@ -428,12 +502,16 @@ export async function addLog(req, env, ctx, id) {
 // (config/device/*.mk's ZYDEV_ID; the Brick Pro runs the Brick's image, the RGB20S the R36S's)
 export const LOG_DIR = { "GKD Pixel 2": "pixel2", "TrimUI Brick": "brick", "TrimUI Brick Pro": "brick", "TrimUI Smart Pro": "smartpro",
   "TrimUI Smart Pro S": "smartpros", "R36S": "r36s", "Powkiddy RGB20S": "r36s", "BatleXP G350": "g350", "Anbernic RG35XX SP": "rg35xxsp" };
+// The first version whose Report a Bug keeps the logs on the card when they cannot
+// go: on an older one there is no such file, only the logs' folder
+const SAVES_LOGS = "1.1.3";
 const HOW = hh => html`<details class="how"><summary>${tr("How to get your logs")}</summary><ol>
 <li>${tr("On the handheld, open {path} (or {usb} with the cable in).", { path: html`<b>MENU &gt; ${fw("sysmenu.xfer_wifi")}</b>`, usb: html`<b>${fw("sysmenu.xfer_cable")}</b>` })}</li>
 <li>${tr("Open the address it shows in a browser on your computer or phone.")}</li>
 <li>${tr("Click {dl} (behind {more} on a phone). You get one {file} file. Names of networks, headsets and accounts are hidden in it.", { dl: html`<b>${fw("web.help.download")}</b>`, more: html`<b>⋯</b>`, file: html`<code>.tar.gz</code>` })}</li>
 <li>${tr("Add that file here.")}</li></ol>
-<p class="small"><b>${tr("No Wi-Fi?")}</b> <b>${tr("Screen black?")}</b> ${tr("Turn the handheld off and put its card in a computer. Make a .zip of the folder {folder} and add it here.", { folder: LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : tr("{logs} in the card's {userdata} folder", { logs: html`<code>logs</code>`, userdata: html`<code>.userdata</code>` }) })}</p>
+<p class="small"><b>${tr("No Wi-Fi?")}</b> ${tr("From version {version}, {report} saves the logs on the card as {file}, in the folder {folder}. Add that file here.", { report: html`<b>${fw("report.row")}</b> (MENU)`, file: html`<code>zyperos-logs.tar.gz</code>`, folder: html`<code>ZyperOS/logs</code>`, version: SAVES_LOGS })}</p>
+<p class="small"><b>${tr("Screen black, or no Wi-Fi on a version before {version}?", { version: SAVES_LOGS })}</b> ${tr("Turn the handheld off and put its card in a computer. Make a .zip of the folder {folder} and add it here.", { folder: LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : tr("{logs} in the card's {userdata} folder", { logs: html`<code>logs</code>`, userdata: html`<code>.userdata</code>` }) })}</p>
 <p class="small">${tr("If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.", { menu: html`<b>MENU &gt; ${fw("sysmenu.about")} &gt; ${fw("lastboot.row")}</b>`, file: html`<code>zyperos-setup.txt</code>` })}</p>
 <p class="small"><b>${tr("A developer asked for your handheld's device tree?")}</b> ${tr("Add the {file} file from the boot drive of the card it came with, as it is, or in a .zip with your logs.", { file: html`<code>.dtb</code>` })}</p></details>`;
 
@@ -448,7 +526,7 @@ export async function logsHelped(req, env, ctx, id) {
 }
 
 export async function logsBlock(env, r, p) {
-  const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.size, m.person_id, m.created_at, m.request_id, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
+  const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.type, m.size, m.person_id, m.created_at, m.request_id, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
     WHERE ${await withThem(env, r, ["merged", "new"])} AND m.kind = 'log' ORDER BY m.created_at`).all()).results;
   const open = !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
   // An idea's files are seldom logs (a new handheld's .dtb), so its button says files
@@ -466,9 +544,9 @@ export async function logsBlock(env, r, p) {
     WHERE cp.request_id = ? AND pe.logs_ok = 0 AND (pe.github_created_at IS NULL OR pe.github_created_at > ?)`).bind(r.id, now() - LOG_DAYS * DAY).all()).results : [];
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const count = tr("{n} log files", { n: rows.length });
-  return html`<section class="logs" id="logs" aria-label="${tr("Logs")}"><h2 class="sr">${tr("Logs")}</h2>
+  return html`<section class="logs" id="logs" aria-label="${tr("Logs")}"${rows.some(x => x.type === UNSEARCHED && p && x.person_id === p.id && x.request_id === r.id) ? html` data-search="${`/board/${r.id}/logs/search`}"` : ""}><h2 class="sr">${tr("Logs")}</h2>
 ${rows.length ? html`<p class="small">${count}. ${tr("Only whoever added each one, the developers working on it and maintainers can open them.")}</p>
-<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}${x.request_id !== r.id ? ` · ${tr("from #{id}", { id: x.request_id })}` : ""}${readers[x.key] ? ` · ${tr("Downloaded by {names}", { names: readers[x.key].join(", ") })}` : ""}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="${tr("Its sender earns 10 bones")}">${tr("They helped")}</button></form>` : ""}</li>`)}</ul>` : r.kind === "bug" ? html`<p class="small">${tr("No logs yet.")}</p>` : ""}
+<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}${x.request_id !== r.id ? ` · ${tr("from #{id}", { id: x.request_id })}` : ""}${readers[x.key] ? ` · ${tr("Downloaded by {names}", { names: readers[x.key].join(", ") })}` : ""}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="${tr("Its sender earns 10 bones")}">${tr("They helped")}</button></form>` : ""}${p && p.roles.has("maint") ? html` <details class="rmlog"><summary aria-label="${tr("Remove {file}", { file: x.name })}">${tr("Remove…")}</summary><form method="post" action="${`/board/${x.request_id}/logs/remove`}"><input type="hidden" name="key" value="${x.key}"><p class="small">${tr("The file goes for good, and nobody can bring it back. Its sender is told.")}</p><button class="btn small">${tr("Remove this file")}</button></form></details>` : ""}</li>`)}</ul>` : r.kind === "bug" ? html`<p class="small">${tr("No logs yet.")}</p>` : ""}
 ${why ? html`<div class="notice" role="status">${px("warn")}<div>${why}</div></div>` : ""}
 ${waiting.map(w => html`<form method="post" action="${`/board/${r.id}/logs/allow`}" class="inline"><input type="hidden" name="person" value="${w.id}"><span class="small">${tr("{name}'s GitHub account is {n} days old.", { name: w.name, n: githubDays(w) })} </span><button class="btn small">${tr("Let {name} read logs", { name: w.name })}</button></form>`)}
 ${!p && open ? html`<details class="addlogs"><summary>${add}</summary>${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">${r.kind === "bug" ? tr("Sign in to add your logs") : tr("Sign in to add your files")}</a></details>` : ""}

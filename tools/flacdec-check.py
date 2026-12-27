@@ -722,7 +722,7 @@ def main():
     global FLAC
     FLAC = shutil.which("flac")
     if not FLAC:
-        print("  skip: no flac encoder on PATH (brew install flac)")
+        print("  skipped: no flac encoder on PATH (brew install flac)")
         return 0
     start = time.time()
     tmp = tempfile.mkdtemp(prefix="flacdec-")
@@ -732,7 +732,7 @@ def main():
             print("\nFAIL: src/flacdec.c does not build cleanly")
             return 1
         if not asan:
-            print("  note: no AddressSanitizer here; damaged streams run unsanitized")
+            print("  skipped: damaged streams under AddressSanitizer, none here (they run without it)")
         sig = signals()
         total = failed = 0
         with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:

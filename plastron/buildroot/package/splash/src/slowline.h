@@ -24,6 +24,12 @@
  * line and bar (copy_start in splash.c) and none of these; a step this does
  * not know says nothing.
  *
+ * A DAMAGED CARD (C4, zyperos.init's): the games partition is there but would
+ * not mount, and its check did not mend it, so the start ends here. From
+ * SLOW_STAGE_S and for as long as the screen is up, where a slow start's two
+ * lines are: "This card is damaged" and "Write it again with ZyperOS
+ * Installer." No step at the foot, as none is under way.
+ *
  * THE WORDS. Pictures, since the splash has no fonts: ZyperOS's
  * design/tools/genbootslow.py draws every line in every language, as coverage, one
  * file a language and a handheld's scale ("TSPN", described there), and this
@@ -108,13 +114,14 @@
 
 /* The lines: 0 the first line, 1 to 5 the steps, 6 the help, then the
  * check's: its time (label), the time left and its notes (meta), and the
- * digits of each size */
+ * digits of each size; then a damaged card's two (label, meta) */
 enum {
 	SLOW_TOP = 0, SLOW_STUCK = 6,
 	SLOW_CHK_S = 7, SLOW_CHK_MIN_S = 8, SLOW_CHK_H_MIN = 9,
 	SLOW_CHK_LEFT_S = 10, SLOW_CHK_LEFT_MIN = 11, SLOW_CHK_ALMOST = 12, SLOW_CHK_LONG = 13,
 	SLOW_DIGITS_LABEL = 14, SLOW_DIGITS_META = 24,
-	SLOW_LINES = 34
+	SLOW_DAMAGED = 34, SLOW_DAMAGED_HELP = 35,
+	SLOW_LINES = 36
 };
 #define SLOW_SEGS 6
 
@@ -211,15 +218,15 @@ bad:
 	return -1;
 }
 
-/* A step's line, from its code: 1 to 5, or -1 for none (U2, the copy, has its
- * own; anything else is not known) */
+/* A step's line, from its code: 1 to 5, a damaged card's first (C4), or -1
+ * for none (U2, the copy, has its own; anything else is not known) */
 static inline int slow_stage_line(const char *code)
 {
 	static const char *const C[] = { "C1", "C2", "C3", "U1", "L1" };
 
 	for (int i = 0; i < 5; i++)
 		if (code && !strcmp(code, C[i])) return i + 1;
-	return -1;
+	return code && !strcmp(code, "C4") ? SLOW_DAMAGED : -1;
 }
 
 /* What shows `t` seconds into the start with step `line` (slow_stage_line)
@@ -882,7 +889,7 @@ static inline void slow_rows(const slow_run *r, int x, int y, int w, int h, int 
 /* Whether the set has every line the check's numbers need */
 static inline int slow_check_lines(const slow_set *set)
 {
-	for (int id = SLOW_CHK_S; id < SLOW_LINES; id++)
+	for (int id = SLOW_CHK_S; id < SLOW_DIGITS_META + 10; id++)
 		if (!set->line[id].have) return 0;
 	return 1;
 }
@@ -906,6 +913,11 @@ static inline void slow_want(const slow_run *r, double t, const char *stage, int
 	memset(val, 0, sizeof(int) * 6);
 	*bar = SLOW_BAR_NONE;
 	*frac = 0;
+	if (step == SLOW_DAMAGED) {
+		id[0] = r->set.line[SLOW_DAMAGED].have ? SLOW_DAMAGED : -1;
+		id[1] = -1;
+		id[2] = r->set.line[SLOW_DAMAGED_HELP].have ? SLOW_DAMAGED_HELP : -1;
+	}
 	if (step == SLOW_CHECK_STEP && r->check.on && slow_check_lines(&r->set)) {
 		slow_check_out o;
 

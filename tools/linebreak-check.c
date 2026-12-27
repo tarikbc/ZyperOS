@@ -299,6 +299,66 @@ static void cut_word(void)
 	ck(!strcmp(fit, "Cave Story"), "a name that fits is not cut");
 }
 
+/* lb_fit's rule said the slow way: one letter off at a time */
+static void fit_by_letters(const char *src, char *dst, size_t dstn, int maxw, lb_width_fn w)
+{
+	size_t n;
+
+	snprintf(dst, dstn, "%s", src);
+	if (w(NULL, dst) <= maxw) return;
+	n = strlen(dst);
+	while (n > 0) {
+		n--;
+		while (n > 0 && ((unsigned char)dst[n] & 0xC0) == 0x80) n--;
+		while (n > 0 && strchr(" ,;:-", dst[n - 1])) n--;
+		if (n + 3 >= dstn) continue;
+		memcpy(dst + n, "...", 4);
+		if (w(NULL, dst) <= maxw) return;
+		dst[n] = '\0';
+	}
+}
+
+static int measures;
+static int counted(void *ctx, const char *s)
+{
+	measures++;
+	return width(ctx, s);
+}
+
+/* The same cut as letter by letter, in every width, with a few measures: a
+ * long name took 35 ms of one frame on the Pixel 2, a measure a letter */
+static void cut_soon(void)
+{
+	static const char *const name[] = {
+		"The Lord of the Rings - The Fellowship of the Ring (USA, Europe) (En,Fr,De,Es,It)",
+		"Shin Megami Tensei: Devil Children - Aka no Sho", 
+		"Pok\xc3\xa9mon \xc3\x89meraude - \xc3\x89" "dition sp\xc3\xa9" "ciale",
+		"\xe3\x83\x89\xe3\x83\xa9\xe3\x82\xb4\xe3\x83\xb3\xe3\x82\xaf\xe3\x82\xa8\xe3\x82\xb9\xe3\x83\x88 III", "a - - - - b", "Wii", " , ", "",
+	};
+	static const size_t cap[] = { LB_LINE, 24, 12, 5, 4, 3, 1 };
+	int most = 0, wrong = 0;
+	char msg[256];
+
+	printf("a cut found in a few measures\n");
+	for (size_t i = 0; i < sizeof name / sizeof *name; i++)
+		for (size_t c = 0; c < sizeof cap / sizeof *cap; c++)
+			for (int w = -1; w <= width(NULL, name[i]) + 1; w++) {
+				char slow[LB_LINE], fast[LB_LINE];
+
+				measures = 0;
+				lb_fit(name[i], fast, cap[c], w, counted, NULL);
+				if (measures > most) most = measures;
+				fit_by_letters(name[i], slow, cap[c], w, width);
+				if (strcmp(slow, fast) && !wrong++) {
+					snprintf(msg, sizeof msg, "\"%s\" in %d, %zu bytes: \"%s\", not \"%s\"", name[i], w, cap[c], slow, fast);
+					ck(0, msg);
+				}
+			}
+	ck(!wrong, "the same cut as a letter off at a time");
+	snprintf(msg, sizeof msg, "in no more than 12 measures (%d)", most);
+	ck(most <= 12, msg);
+}
+
 /* A text of random words, some of them with an accented letter. */
 static unsigned seed = 12345;
 static unsigned rnd(unsigned n)
@@ -757,6 +817,7 @@ int main(void)
 	balanced();
 	capped();
 	cut_word();
+	cut_soon();
 	random_names();
 	filled();
 	paths();

@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-patch-context
 #| each change in our patches, wherever they lie (`tools/patch-context-check.py`), has as many
 #| unchanged lines below it as above it. GNU patch, which the builds call with no fuzz, takes a

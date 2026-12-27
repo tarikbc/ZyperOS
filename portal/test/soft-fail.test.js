@@ -92,9 +92,10 @@ describe("a page", () => {
     const mine = /Moe Maintainer|Control Room|\/board\/inbox|needs-design|\/urgent/;
     for (const path of ["/board", `/board/${id}`]) {
       const put = vi.spyOn(caches.default, "put"), q = fresh();
-      // The maintainer first: nothing is kept
+      // The maintainer first: no page is kept, only the bar's count, at an
+      // address that no route answers (keepWaits in src/control-room.js)
       expect(await (await call(path + q, { envOver: UP, cookie: m })).text(), path).toMatch(mine);
-      expect(put).not.toHaveBeenCalled();
+      expect(put.mock.calls.map(([k]) => new URL(k.url || k).pathname).filter(p => p !== "/board/control-room/waits"), path).toEqual([]);
       expect((await call(path + q, { envOver: DOWN })).status).toBe(503);
       // Then a visitor, and the maintainer again
       await call(path + q, { envOver: UP });

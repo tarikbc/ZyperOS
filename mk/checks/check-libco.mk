@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-libco
 #| the libco the cothread cores are built with keeps d8-d15 across `co_switch`, both ways
 #| (`tools/libco-check.c`): ScummVM, Mupen64Plus-Next and ParallelN64 each get the side after of

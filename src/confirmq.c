@@ -177,6 +177,20 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_COREOPTS_START] = { "coreopts-start", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_START,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_Q, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },
+	/* Why a port closed as it started (src/portclosed.h), the port's name
+	 * the heading: my picks of 2026-12-25. Close alone where no report can
+	 * change it; Report a Bug where one can lead to a repair */
+	[CQ_WHY_RETROARCH] = { "why-retroarch", NONE, S_LAUNCH_WHY_RETROARCH, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
+	[CQ_WHY_MEMORY] = { "why-memory", NONE, S_LAUNCH_WHY_MEMORY, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
+	[CQ_WHY_PORTMASTER] = { "why-portmaster", NONE, S_LAUNCH_WHY_PORTMASTER, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
+	[CQ_WHY_FILES] = { "why-files", NONE, S_LAUNCH_WHY_FILES, NONE, S_KEYHINT_CLOSE, NONE, CQ_HEAD_NAME | CQ_ONE },
+	[CQ_WHY_LIBRARY] = { "why-library", NONE, S_LAUNCH_WHY_LIBRARY, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_OLD_SYSTEM] = { "why-old-system", NONE, S_LAUNCH_WHY_OLD_SYSTEM, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_OLD_PORT] = { "why-old-port", NONE, S_LAUNCH_WHY_OLD_PORT, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_BAD_LIBRARY] = { "why-bad-library", NONE, S_LAUNCH_WHY_BAD_LIBRARY, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_BAD_RUNTIME] = { "why-bad-runtime", NONE, S_LAUNCH_WHY_BAD_RUNTIME, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_PROGRAM] = { "why-program", NONE, S_LAUNCH_WHY_PROGRAM, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_CRASH] = { "why-crash", NONE, S_LAUNCH_WHY_CRASH, NONE, S_KEYHINT_CLOSE, S_REPORT_ROW, CQ_HEAD_NAME },
 };
 
 const cq_def *cq_of(cq_id q)
@@ -277,12 +291,16 @@ cq_state cq_start(const cq_def *d, bool side)
 	return (cq_state){ d && (d->flags & CQ_START_RIGHT) ? 1 : 0, side };
 }
 
-const char *cq_heading(cq_id q, const char *slot, char *out, size_t n)
+const char *cq_heading(cq_id q, const char *name, char *out, size_t n)
 {
 	const cq_def *d = cq_of(q);
 
+	if (d->flags & CQ_HEAD_NAME) {
+		snprintf(out, n, "%s", name ? name : "");
+		return out;
+	}
 	if (!(d->flags & CQ_HEAD_SLOT2)) return T(d->heading);
-	snprintf(out, n, T(d->heading), slot ? slot : "");
+	snprintf(out, n, T(d->heading), name ? name : "");
 	return out;
 }
 
@@ -292,6 +310,11 @@ cq_step cq_press(const cq_def *d, cq_state s, cq_key k, bool fresh)
 	bool along = s.side ? (k == CQK_LEFT || k == CQK_RIGHT) : (k == CQK_UP || k == CQK_DOWN);
 	bool across = s.side ? (k == CQK_UP || k == CQK_DOWN) : (k == CQK_LEFT || k == CQK_RIGHT);
 
+	/* One answer: no direction goes anywhere */
+	if ((along || across) && (d->flags & CQ_ONE)) {
+		r.edge = fresh;
+		return r;
+	}
 	if (along) {
 		int dir = (k == CQK_LEFT || k == CQK_UP) ? -1 : +1, to = s.sel + dir;
 

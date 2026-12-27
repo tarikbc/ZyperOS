@@ -32,7 +32,7 @@
  "[no] None": "[no] Aucun",
  "Install ZyperOS on the Brick Pro": "Installer ZyperOS sur la Brick Pro",
  "Check the label on the back says TG4040.": "Vérifiez que l'étiquette au dos indique TG4040.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick TrimUI Brick Pro, then the card.": "Ouvrez ZyperOS Installer sur votre ordinateur avec une carte microSD dedans, choisissez TrimUI Brick Pro, puis la carte.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick TrimUI Brick Pro, then the card.": "Ouvrez ZyperOS Installer sur votre ordinateur, ou sur votre téléphone Android avec un lecteur de cartes USB, avec une carte microSD dedans, choisissez TrimUI Brick Pro, puis la carte.",
  "Choose Erase and install. The installer writes the Brick's card, the Brick Pro's line on it, and the closed files.": "Choisissez Erase and install. L'installateur écrit la carte de la Brick, la ligne de la Brick Pro dessus, et les fichiers propriétaires.",
  "Put the card in the Brick Pro and turn it on.": "Mettez la carte dans la Brick Pro et allumez-la.",
  "Questions": "Questions",

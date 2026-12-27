@@ -8,9 +8,13 @@
  * of 500 drawn at 43 by the renderer alone takes one texel in ten and
  * sparkles; here every pixel is the mean of what it covers. A picture this
  * small is also a small texture, so a list of hundreds costs the card's
- * read and no more. The caller gives the colors: no theme read here. */
+ * read and no more. The caller gives the colors: no theme read here, so an
+ * art worker makes it (texload_want_tile) and never the frame, which it
+ * would cost most of: 14 ms a cover on the Pixel 2. */
 #ifndef ZYPEROS_COVERTILE_H
 #define ZYPEROS_COVERTILE_H
+
+#include <stdbool.h>
 
 #include <SDL.h>
 
@@ -27,5 +31,12 @@ typedef struct {
 
 /* The tile of `art` (ARGB8888), the caller's to free; NULL without one */
 SDL_Surface *cover_tile(const SDL_Surface *art, const cover_tile_look *l);
+
+#ifdef ZYPEROS_DESK
+/* How many tiles were made on the frame's thread, the one that calls
+ * cover_tile_watch, and how many on another: tools/desk's `state` */
+void cover_tile_watch(void);
+unsigned cover_tile_made(bool on_frame);
+#endif
 
 #endif

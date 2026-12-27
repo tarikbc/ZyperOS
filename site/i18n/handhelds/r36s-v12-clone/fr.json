@@ -49,7 +49,7 @@
  "the memory at 333 MHz, slower than the stock system runs it.": "la mémoire à 333 MHz, plus lentement que sur le système d'origine.",
  "Install ZyperOS on a V12 clone": "Installer ZyperOS sur un clone V12",
  "Look at the board under the back cover, and at the device tree on the card it came with.": "Regardez la carte mère sous la coque arrière, et le device tree de la carte fournie avec la console.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Ouvrez ZyperOS Installer sur votre ordinateur avec une carte microSD dedans, choisissez R36S, puis la carte, et enfin Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Ouvrez ZyperOS Installer sur votre ordinateur, ou sur votre téléphone Android avec un lecteur de cartes USB, avec une carte microSD dedans, choisissez R36S, puis la carte, et enfin Erase and install.",
  "At the Board step, open Clone boards and pick the R36S-V12 row for your board.": "À l'étape Board, ouvrez Clone boards et choisissez la ligne R36S-V12 de votre carte mère.",
  "Put the card in the TF1-OS slot and turn it on.": "Mettez la carte dans l'emplacement TF1-OS et allumez la console.",
  "If the screen stays black, try the next row that r36s-boot.txt on the R36SBOOT drive names.": "Si l'écran reste noir, essayez la ligne suivante que nomme r36s-boot.txt sur le lecteur R36SBOOT.",

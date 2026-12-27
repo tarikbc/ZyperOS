@@ -25,7 +25,7 @@
  "USB cable to a computer": "USB 线连接电脑",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] 通过线缆使用文件传输和 U 盘，也可用手机的 USB 网络共享，沿用 R36S 的 USB 口设置",
  "Install ZyperOS on the R36XX": "在 R36XX 上安装 ZyperOS",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "在电脑上打开 ZyperOS Installer，插入一张 microSD 卡，选择 R36S，再选择这张卡，然后选择 Erase and install。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "在电脑上打开 ZyperOS Installer，或者在 Android 手机上配合 USB 读卡器打开，插入一张 microSD 卡，选择 R36S，再选择这张卡，然后选择 Erase and install。",
  "At the Board step, pick R36XX-V21 (on another R36XX board, R36XX-V21 too, or its panel by name).": "在 Board 步骤选择 R36XX-V21（其他 R36XX 主板同样选 R36XX-V21，也可以按名字选它的屏幕面板）。",
  "Put the card in the TF1-OS slot, turn the R36XX on, and open MENU &gt; Wi-Fi.": "把卡放进 TF1-OS 卡槽，打开 R36XX，然后打开 MENU &gt; Wi-Fi。",
  "By hand, on a card already written for the R36S: in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive, add the line <code>zy_board=r36xx</code>.": "手动操作，在已经为 R36S 写好的卡上：在 <strong>R36SBOOT</strong> 盘里的 <code>r36s-boot.txt</code> 中，加一行 <code>zy_board=r36xx</code>。",

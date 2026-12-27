@@ -64,6 +64,27 @@
 .player-two[data-p2-demo="ready"] .p2-phone-scroll { display: block; }
 .p2-phone:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 5px; }
 .p2-phone-help { margin-top: 8px; text-align: center; font-size: 10px; color: var(--text-dim); }
+/* The keyboard guide: the keys in the pad's own pixel art, each lit with its
+ * button, what each does here, and whether they reach the game now. Where a
+ * keyboard is likely, or once one is used (player-two.js) */
+.p2-keys { display: none; max-width: 340px; margin: 18px auto 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .p2-keys:not([hidden]) { display: block; } .p2-friend:has(.p2-keys:not([hidden])) .p2-phone-help { display: none; } }
+.p2-keys.used:not([hidden]) { display: block; }
+.p2-friend:has(.p2-keys.used:not([hidden])) .p2-phone-help { display: none; }
+.p2-keys canvas { display: block; flex: none; image-rendering: pixelated; }
+.p2-keys-lamp { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; }
+.p2-keys-lamp > i { width: 10px; height: 10px; background: var(--text-dim); }
+.p2-keys.on .p2-keys-lamp > i { background: var(--accent); box-shadow: 0 0 0 2px var(--text); }
+/* Its place is kept while the game waits: a start moves nothing */
+.p2-keys-esc { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; color: var(--text-soft); }
+.p2-keys:not(.on) .p2-keys-esc { visibility: hidden; }
+.p2-keys ul { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; text-align: center; }
+.p2-keys li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
+.p2-keys li > span:last-child { min-height: 3em; }
+.p2-arrows { display: grid; grid-template-columns: repeat(3, auto); gap: 2px; justify-content: center; }
+.p2-arrows > :first-child { grid-column: 2; }
+.p2-arrows > :not(:first-child) { grid-row: 2; }
+.p2-keys:not(.on) ul canvas { opacity: .55; }
 .p2-home-indicator { width: 105px; height: 4px; margin: 13px auto 9px; flex: none; border-radius: 4px; background: var(--text); }
 .p2-game-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #bef23c; background: #111310; font-size: 17px; }
 .p2-game-fallback span { font-size: 9px; color: #cadace; }

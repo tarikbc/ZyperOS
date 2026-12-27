@@ -106,7 +106,7 @@ export async function draftsPage(req, env) {
   const rows = (await env.DB.prepare("SELECT id, kind, title, body, origin_provider, origin_name, origin_url FROM requests WHERE status = 'draft' ORDER BY id").all()).results;
   // Most of what is waiting shipped in the newest release
   const fin = (await versions(env)).filter(v => !v.includes("-"))[0] || "";
-  return page({ title: tr("Drafts"), person: p, body: html`<a class="back" href="/board/inbox">${tr("‹ To review")}</a><h1>${tr("Drafts")}</h1>
+  return page({ title: tr("Drafts"), person: p, crumb: tr("Drafts"), body: html`<a class="back" href="/board/control-room">‹ ${tr("Control Room")}</a><h1>${tr("Drafts")}</h1>
 <p class="sub">${tr("{n} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.", { n: rows.length })}</p>
 ${rows.map(r => html`<form method="post" action="${`/board/inbox/${r.id}/draft`}" class="ibx stack">
 <p class="meta">${tr(KIND[r.kind === "bug" ? "bug" : "idea"])} · ${FROM[r.origin_provider] ? html`${tr("from {name} on {site}", { name: r.origin_name || tr("someone"), site: FROM[r.origin_provider] })}${sourceUrl(r) ? html` · <a href="${sourceUrl(r)}">${tr("source")}</a>` : ""}` : tr("from the tracker")} · #${r.id}</p>
@@ -137,11 +137,11 @@ export async function saveDraft(req, env, id) {
   if (action === "publish") await setStatus(env.DB, id, "accepted", en("Accepted"));
   if (action === "released") {
     const v = planVersion(f.get("version"));
-    if (!v) return done(`/board/inbox?drafts=1`, "not-version");
+    if (!v) return done("/board/control-room/drafts", "not-version");
     await setStatus(env.DB, id, "released", en("Released in {v}", { v }), { released_in: v });
   }
   if (action === "discard") await setStatus(env.DB, id, "hidden", en("Discarded"));
-  return done("/board/inbox?drafts=1", "saved");
+  return done("/board/control-room/drafts", "saved");
 }
 
 export function originLine(r) {

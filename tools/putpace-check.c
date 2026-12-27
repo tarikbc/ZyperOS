@@ -19,8 +19,13 @@
  * and the workers waiting for room rather than throwing a finished picture
  * away when more are finished than the frame has taken.
  *
+ * And a list's covers as the workers make them, small tiles
+ * (texload_want_tile, src/covertile.h).
+ *
  * SDL_VIDEODRIVER=dummy, no window.
  */
+#include "card2grey.h"
+#include "covertile.h"
 #include "putpace.h"
 #include "texload.h"
 #include "theme.h"
@@ -31,6 +36,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int fails;
 
@@ -461,6 +467,113 @@ static void the_workers(void)
 	texload_test_clock(NULL);
 }
 
+/* ---- a list's covers, made tiles ------------------------------------------- */
+
+#define ART_N 200
+#define TILE_N 43
+
+static SDL_Surface *noise(void)
+{
+	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, ART_N, ART_N, 32, SDL_PIXELFORMAT_ARGB8888);
+	unsigned seed = 11;
+
+	for (int y = 0; s && y < ART_N; y++)
+		for (int x = 0; x < ART_N; x++) {
+			seed = seed * 1103515245u + 12345u;
+			((Uint32 *)((Uint8 *)s->pixels + y * s->pitch))[x] = 0xFF000000u | (seed >> 8 & 0xFFFFFF);
+		}
+	return s;
+}
+
+/* The mean of channel `shift` over the art under the tile's pixel (x, y),
+ * said the slow way: every pixel by how much of it is inside */
+static double mean_of(const SDL_Surface *s, int x, int y, int shift)
+{
+	const double k = (double)ART_N / TILE_N, x0 = x * k, x1 = x0 + k, y0 = y * k, y1 = y0 + k;
+	double sum = 0, all = 0;
+
+	for (int v = (int)y0; v < ART_N && v < y1; v++)
+		for (int u = (int)x0; u < ART_N && u < x1; u++) {
+			const double w = (fmin(x1, u + 1) - fmax(x0, u)) * (fmin(y1, v + 1) - fmax(y0, v));
+
+			sum += w * (((const Uint32 *)((const Uint8 *)s->pixels + v * s->pitch))[u] >> shift & 255);
+			all += w;
+		}
+	return sum / all;
+}
+
+/* The tile of slot `idx` from the workers: true once it came */
+static bool tile_got(int idx, SDL_Surface **t)
+{
+	const Uint32 until = SDL_GetTicks() + WAIT_MS;
+	texload_got g;
+
+	while (SDL_GetTicks() < until) {
+		if (texload_take(&g)) {
+			*t = g.surf;
+			return g.sys == SYS && g.idx == idx && g.theme == theme_index();
+		}
+		SDL_Delay(1);
+	}
+	return false;
+}
+
+static bool same_pixels(const SDL_Surface *a, const SDL_Surface *b)
+{
+	return a && b && a->w == b->w && a->h == b->h && pixels_hash(a) == pixels_hash(b);
+}
+
+static void the_tiles(void)
+{
+	texload_tile want = { .look = { .side = TILE_N } };
+	SDL_Surface *art = noise(), *here, *t = NULL;
+	char path[] = "/tmp/zyperos-tile-XXXXXX";
+	int fd = mkstemp(path);
+	double off = 0;
+
+	if (fd >= 0) close(fd);
+	ck(art && fd >= 0 && IMG_SavePNG(art, path) == 0, "a cover to read");
+	if (!art) return;
+	here = cover_tile(art, &want.look);
+	ck(here && here->w == TILE_N && here->h == TILE_N, "a tile of the size asked for");
+	for (int y = 0; here && y < TILE_N; y++)
+		for (int x = 0; x < TILE_N; x++)
+			for (int c = 0; c < 24; c += 8) {
+				const Uint32 p = ((const Uint32 *)((const Uint8 *)here->pixels + y * here->pitch))[x];
+				const double d = fabs((double)(p >> c & 255) - mean_of(art, x, y, c));
+
+				if (d > off) off = d;
+			}
+	printf("  a tile's pixels at most %.2f off the mean of the art they cover\n", off);
+	ck(off <= 1, "each pixel of a tile is the mean of the art it covers");
+
+	ck(texload_want_tile(SYS, 0, path, NULL, theme_index(), &want) && tile_got(0, &t) && same_pixels(t, here),
+	   "a worker's tile is the frame's own, pixel for pixel");
+	SDL_FreeSurface(t);
+	SDL_FreeSurface(here);
+
+	t = NULL;
+	want.grey = true;
+	card2_grey_surface(art);
+	here = cover_tile(art, &want.look);
+	ck(texload_want_tile(SYS, 1, path, NULL, theme_index(), &want) && tile_got(1, &t) && same_pixels(t, here),
+	   "and grey where it is asked grey");
+	SDL_FreeSurface(t);
+
+	t = art;
+	ck(texload_want_tile(SYS, 2, "/no/such/x.png", NULL, theme_index(), &want) && tile_got(2, &t) && !t,
+	   "no picture, no tile, and said so");
+
+	/* The list goes while its covers are on their way */
+	for (int i = 3; i < 15; i++) texload_want_tile(SYS, i, path, NULL, theme_index(), &want);
+	texload_bump();
+	for (Uint32 until = SDL_GetTicks() + WAIT_MS; !texload_idle() && SDL_GetTicks() < until;) SDL_Delay(1);
+	ck(texload_idle() && !texload_waiting(), "a list that has gone gets none");
+	SDL_FreeSurface(here);
+	SDL_FreeSurface(art);
+	unlink(path);
+}
+
 int main(void)
 {
 	SDL_Surface *screen;
@@ -480,6 +593,8 @@ int main(void)
 	if (!texload_start()) { printf("FAIL texload_start\n"); return 1; }
 	printf("the art workers:\n");
 	the_workers();
+	printf("a list's covers:\n");
+	the_tiles();
 	texload_stop();
 	ui_quit();
 	SDL_DestroyRenderer(R);

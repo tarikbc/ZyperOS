@@ -151,7 +151,14 @@ status) [ -z "$SRC" ] && [ -z "$PIECES" ] && [ "$FROMSYS" = 0 ] && [ "$NORESTART
 esac
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/px2-deploy.XXXXXX") || die "no scratch folder"
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 trap 'rm -rf "$W"; exit 130' INT
 trap 'rm -rf "$W"; exit 143' TERM
 
@@ -593,7 +600,8 @@ true
 EOF
 	} > "$W/status.sh"
 	$SSH 'sh -s' < "$W/status.sh"
-	exit $?
+	DONE=1
+	exit 0
 fi
 
 if [ "$MODE" = restore ]; then
@@ -661,10 +669,11 @@ EOF
 	awk -F"$TAB" '$1 == "restored" || $1 == "unbound" { print $2 }' "$W/done" > "$W/changed"
 	plan
 	say_plan
-	[ "$NORESTART" = 1 ] && exit 0
+	[ "$NORESTART" = 1 ] && { DONE=1; exit 0; }
 	restart
 	verify
-	exit $?
+	DONE=1
+	exit 0
 fi
 
 # --- deploy -------------------------------------------------------------------
@@ -708,6 +717,7 @@ awk -F"$TAB" 'NR == FNR { have[$2] = $1; next } have[$3] != $1' "$W/sysremote" "
 same=$(($(wc -l < "$W/local") - $(wc -l < "$W/card.list")))
 if [ ! -s "$W/card.list" ] && [ ! -s "$W/sys.list" ]; then
 	echo "px2-deploy: the card has every one of these $same files already; nothing sent, nothing restarted"
+	DONE=1
 	exit 0
 fi
 while IFS="$TAB" read -r s f rel; do
@@ -769,7 +779,7 @@ n=$(grep -c "^put$TAB" "$W/done" || true)
 [ "$n" -gt 0 ] && echo "px2-deploy: $n file$([ "$n" = 1 ] || echo s) on the card$([ "$KEEP" = 1 ] && echo "; the card's own are kept: tools/px2 restore puts them back")"
 awk -F"$TAB" '$1 == "bound" { print "px2-deploy: " $2 " stands in for the system'"'"'s own until the next restart (or tools/px2 restore)" }' "$W/done"
 say_plan
-[ "$NORESTART" = 1 ] && exit 0
+[ "$NORESTART" = 1 ] && { DONE=1; exit 0; }
 restart
 rc=0
 verify || rc=$?
@@ -798,4 +808,5 @@ if [ -n "$REBOOT_SYS" ] && [ "$rc" = 0 ]; then
 	restart
 	verify || rc=$?
 fi
-exit $rc
+[ "$rc" = 0 ] || exit "$rc"
+DONE=1

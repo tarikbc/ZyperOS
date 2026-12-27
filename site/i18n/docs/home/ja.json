@@ -1,6 +1,5 @@
 {
  "The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.": "ZyperOS の開発者向けドキュメントです。システムの仕組み、コントリビュート、移植、リファレンスを扱います。",
- "Build for ZyperOS": "ZyperOS 向けに開発する",
  "Change the system itself, bring ZyperOS to a new handheld, or find out how it works. Each page here answers one question, and a check holds every file, every command and every link that a page names.": "システム本体を変更する、ZyperOS を新しい携帯ゲーム機に移植する、仕組みを調べる。ここの各ページは、ひとつの疑問に答えます。ページに書かれたすべてのファイル、コマンド、リンクは、チェックで確認しています。",
  "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Run it on your computer</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">パソコンで動かす</a> <a class=\"btn alt\" href=\"/docs/system/start/\">仕組みを見る</a>",
  "On a Mac or Linux. You need no handheld.": "Mac か Linux で動きます。携帯ゲーム機は要りません。",

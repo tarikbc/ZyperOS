@@ -235,7 +235,7 @@ if [ -n "$have_flock" ]; then
 	[ "$(starts)" -eq $((n + 1)) ] && ok "two joins at once: one client" ||
 		bad "two joins at once: $(($(starts) - n)) clients"
 else
-	echo "  skip two joins at once: no flock on this computer"
+	echo "  skipped: two joins at once, no flock on this computer"
 fi
 
 if [ $fails -gt 0 ]; then

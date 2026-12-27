@@ -99,6 +99,11 @@ typedef struct {
  * False when the root cannot be read; `out` is then empty. */
 bool card2_listing_read(const systems_cfg *s, const char *sys_roms, const char *root,
                         card2_listing *out);
+/* The same, saying as it goes how many games it has found on the card so
+ * far, the ones the system card has too among them (lib_seen_fn's rules, and
+ * the number never goes back). `seen` NULL is card2_listing_read. */
+bool card2_listing_read_seen(const systems_cfg *s, const char *sys_roms, const char *root,
+                             card2_listing *out, lib_seen_fn seen, void *ctx);
 void card2_listing_free(card2_listing *l);
 /* A listing's fingerprint: its systems, their folders, and their games and
  * the copies the system card has too, in any order. The same card read
@@ -112,41 +117,55 @@ card2_shelf *card2_listing_next(card2_listing *l, const card2_shelf *after);
  * ones that join its shelf, its place in it into `k`; NULL for none */
 card2_shelf *card2_listing_game(card2_listing *l, const char *tag, const char *file, int *k);
 
-/* THE LISTING KEPT FOR THE NEXT LAUNCHER. A native port's exit starts a new
- * launcher process (sd/zyperos/launch.sh), which holds no listing and would
- * read the whole card again before its games show (CARD2_DO_READY). The
- * listing the shelves hold is kept in a file on /run, which lives as long as
- * the boot, under a key of the mount it was read from: cardslot's state
- * sequence, serial, device and mount (any change of the card's state -
- * out, in, held by Flash Drive, ejected, repaired - writes a new sequence),
- * the boot's id, and systems.cfg's size, inode and mtime (the folders a
- * listing reads). A new launcher whose key is the same shows the kept
- * games at once and reads the card again behind them; a key that differs,
- * a bad or cut file, a layout from another build, or a listing that had
- * folders it could not read is never used: the card is read as before.
- * Nothing of it is ever written on the card.
+/* THE LISTING KEPT FOR THE NEXT START. A big card takes seconds to list, so
+ * after a power-on its games came long after the home, which said "No games
+ * yet" where only the second card has any (15,000 games there, a few seconds
+ * at every start: 2026-12-24). The listing the shelves hold is
+ * kept in a file on the system card, beside the saved library, under a key
+ * of what it was read from: the card's serial and size, where it is mounted,
+ * this ZyperOS, and what systems.cfg says (the folders a listing reads). A
+ * start whose key is the same shows the kept games at once and reads the
+ * card again behind them, so a game a computer added or took is right a few
+ * seconds later; another card, another ZyperOS, a bad or cut file, or a
+ * listing that had folders it could not read is never used, and the card is
+ * read as before. The key has nothing that a power-off changes: not
+ * cardslot's sequence nor the boot's id, and not systems.cfg's inode or
+ * time, which FAT and exFAT do not keep from one mount to the next. A native
+ * port's exit, which starts a new launcher, finds the same file.
+ * Nothing of it is ever written on the second card.
  *
- * card2_keep_path: ZYPEROS_CARD2_KEEP when set ("" for none), none on a host
- * standing in for cardslot (ZYPEROS_CARDSLOT_STATE), else
- * /run/zyperos-card2-listing. */
+ * card2_keep_path: `saved-library-card2` in `userdata`, the system card's own
+ * data; ZYPEROS_CARD2_KEEP when set ("" for none), and none on a host
+ * standing in for cardslot (ZYPEROS_CARDSLOT_STATE). False for none. */
 typedef struct {
-	unsigned long seq;
 	char serial[40];
-	char dev[64];
+	unsigned long long size;     /* the card's, in bytes */
 	char mount[128];
-	char boot[40];
-	long long sys_size, sys_ino, sys_mtime_ns;
+	char version[48];            /* ZyperOS's */
+	uint64_t systems;            /* a sum of systems.cfg's bytes */
 } card2_keep_key;
 
-const char *card2_keep_path(void);
-/* The key of the mounted card `st` and the systems file at `systems_path`;
- * false for a card not mounted or a systems file that cannot be read */
-bool card2_keep_key_of(const card2_state *st, const char *systems_path, card2_keep_key *k);
+bool card2_keep_path(const char *userdata, char *out, size_t n);
+/* The key of the mounted card `st` for this `version` and the systems file at
+ * `systems_path`; false for a card not mounted or a systems file that cannot
+ * be read */
+bool card2_keep_key_of(const card2_state *st, const char *systems_path, const char *version,
+                       card2_keep_key *k);
 bool card2_keep_key_same(const card2_keep_key *a, const card2_keep_key *b);
-/* `l` kept at `path` under `k`, replaced whole (a rename); a listing with
- * folders it could not read removes what was kept instead. False when
- * nothing was kept; any previous file is removed on failure. */
+/* `l` as the file's bytes under `k` (malloc'd, `*len` of them); NULL for a
+ * listing with folders it could not read, which is not one to keep */
+void *card2_keep_pack(const card2_keep_key *k, const card2_listing *l, size_t *len);
+/* Those bytes at `path`, replaced whole (src/atomic.h): with the power gone or
+ * the card full while they are written, what was kept is as it was */
+bool card2_keep_put(const char *path, const void *bytes, size_t len);
+/* Both; a listing with folders it could not read removes what was kept: the
+ * next start says what the card could not read, rather than show its games */
 bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_listing *l);
+/* How many games the read behind the file at `path` found on card `serial`,
+ * the ones on both cards among them: what a bar over the next read of that
+ * card fills against, though its listing itself is not to be used (another
+ * version of ZyperOS, a changed systems file). 0 when it is not known. */
+int card2_keep_games(const char *path, const char *serial);
 /* The listing kept at `path`, when its key is `want` and the file is whole;
  * false, `out` empty, otherwise */
 bool card2_keep_load(const char *path, const card2_keep_key *want, card2_listing *out);

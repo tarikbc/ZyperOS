@@ -138,6 +138,8 @@ typedef struct {
 	unsigned unplugged_at;
 	unsigned held_at;       /* POWER went down */
 	bool     holding;
+	bool     power_was_up;  /* POWER seen up since the screen came: until then
+	                         * it is the hold that turned the handheld off */
 	unsigned full_at;       /* A went down, for a full charge */
 	bool     full_holding;
 	cs_step  step;
@@ -147,7 +149,9 @@ void ch_screen_start(ch_screen *s, unsigned now);
 
 /* One pass: any button pressed this pass (POWER's press too), POWER down,
  * the cable in. Returns the step, kept in s->step; CS_START and CS_OFF stay.
- * Unplugged, POWER down is CS_START at once. */
+ * Unplugged, POWER down is CS_START at once. POWER down as the screen comes
+ * is still the press that turned the handheld off: it starts nothing until it
+ * has been let go. */
 cs_step ch_screen_tick(ch_screen *s, unsigned now, bool any_press, bool power_down,
                        bool online);
 

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <SDL.h>
 
+#include "covertile.h" /* cover_tile_look: a cover made a list's small tile */
 #include "ui.h"   /* ui_card_order: the card a worker draws where there is no file */
 
 /* Decoding card art off the render thread.
@@ -80,6 +81,18 @@ void texload_set_late(bool (*late)(const char *key, char *path, size_t n));
  * and one that lands in a theme no longer on is never handed over. */
 bool texload_want_art(int sys, int idx, const char *first, const char *second,
                       int theme_ix);
+
+/* A cover as a list's small tile (src/covertile.h), made on the worker from
+ * the file it read, so the frame only uploads it: `surf` is the tile, NULL
+ * for a game with no picture. `grey` is a second card's game's while its card
+ * is out. Made for one theme, as texload_want_art's art is; anything else in
+ * its look changed is the caller's to disown (texload_bump). */
+typedef struct {
+	cover_tile_look look;
+	bool grey;
+} texload_tile;
+bool texload_want_tile(int sys, int idx, const char *first, const char *second,
+                       int theme_ix, const texload_tile *tile);
 
 /* texload_want, and where neither file is a picture, the generated card
  * `card` describes, drawn on the worker (ui_card_paint) rather than left for

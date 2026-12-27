@@ -2,7 +2,8 @@ CHECKS += check-lyrrun
 #| Get Lyrics' run (src/lyrrun.h) against a network that answers by script: words found written beside
 #| the song as its .lrc, a 404 and an instrumental said to the caller and no failure, a song with its
 #| own file asked about by nobody, the gap between requests, a 429 given its time once and stopping the
-#| run the second time, three failures in a row stopping it as no network
+#| run the second time, three failures in a row stopping it as no network, a song's job made when its
+#| turn comes and not before, a song gone from the library since the run was listed passed over
 
 check-lyrrun: build-native/lyrrun-check
 	@./build-native/lyrrun-check

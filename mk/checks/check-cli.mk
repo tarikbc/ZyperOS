@@ -1,4 +1,4 @@
-#@ skips: mac
+#@ skips: mac linux
 CHECKS += check-cli
 #| the launcher's command line, typed over SSH beside a launcher that runs (tools/cli-check.py): an
 #| option this build does not have, or one with its value missing, says so and exits with 2,

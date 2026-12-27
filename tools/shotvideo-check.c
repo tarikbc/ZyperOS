@@ -406,6 +406,8 @@ int main(int argc, char **argv)
 		  1024, 768, true, false },
 		{ "r36hpromax", "the R36H Pro Max (its 1256 x 944 canvas on a 1024 x 768 panel, not turned)", 1256, 944,
 		  1024, 768, true, false },
+		{ "r36ultrax", "the R36 Ultra X (its 1344 x 1008 canvas on a 1024 x 768 panel, not turned)", 1344, 1008,
+		  1024, 768, true, false },
 		{ "smartpros", "the Smart Pro S (its 1624 x 912 canvas on a 720 x 1280 panel, turned)", 1624, 912, 720,
 		  1280, true, false },
 	};

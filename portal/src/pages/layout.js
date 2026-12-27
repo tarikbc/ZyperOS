@@ -9,12 +9,11 @@ import { px } from "./pixel.js";
 import { tr, tk, lang, CATALOGS } from "../i18n.js";
 
 // The bar's own places, for who may open each: the Control Room for
-// maintainers, To review for the team, and Tips for the owner alone (tips is
-// null for everyone else: isOwner in src/tips.js, asked in src/index.js).
-// in: the pages that are the place or belong to it
+// maintainers, with how many rows wait for this one, and Tips for the owner alone (tips is null for everyone else:
+// isOwner in src/tips.js, asked in src/index.js).
+// in: the pages that are the place or belong to it, as a post's own forms do
 const PLACES = [
-  { href: "/board/control-room", in: /^\/board\/control-room/, name: () => tr("Control Room"), of: ({ roles }) => (roles.has("maint") ? 0 : null) },
-  { href: "/board/inbox", in: /^\/board\/inbox(?!\/tips)/, name: () => tr("To review"), of: ({ roles, waiting }) => (roles.has("mod") ? waiting : null) },
+  { href: "/board/control-room", in: /^\/board\/(control-room|inbox(?!\/tips))/, name: () => tr("Control Room"), of: ({ roles, waiting }) => (roles.has("maint") ? waiting : null) },
   { href: "/board/inbox/tips", in: /^\/board\/inbox\/tips/, name: () => "Tips", of: ({ tips }) => tips },
 ];
 // The Board's own header under the site's, one line: Board, where you are,
@@ -23,10 +22,10 @@ const PLACES = [
 // A phone has the places on a line of their own under it (board.css). A
 // place's pill says where you are, so the path does not say it again. Board
 // is the site's name, in every language.
-function bar(person, crumb) {
+function bar(person, crumb, count) {
   const { waiting = 0, tipsToCheck = null, path = "/board" } = context();
   const back = encodeURIComponent(/^\/board\/signin/.test(path) ? "/board" : path), at = path.split("?")[0];
-  const places = !person ? [] : PLACES.map(p => ({ ...p, n: p.of({ roles: person.roles, waiting, tips: tipsToCheck }) })).filter(p => p.n != null).map(p => ({ ...p, name: p.name(), here: p.in.test(at) }));
+  const places = !person ? [] : PLACES.map(p => ({ ...p, n: p.of({ roles: person.roles, waiting: count ?? waiting, tips: tipsToCheck }) })).filter(p => p.n != null).map(p => ({ ...p, name: p.name(), here: p.in.test(at) }));
   const here = places.find(p => p.here), where = here && here.name === crumb ? "" : crumb;
   return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">Board</a>${where ? html`<span class="crumb" aria-hidden="true">/</span><span class="here">${where}</span>` : ""}<span class="sp"></span>
 ${places.length ? html`<div class="places">${places.map(p => html`<a class="pill" href="${p.href}"${p.here ? raw(` aria-current="${where ? "true" : "page"}"`) : ""}>${p.name}${p.n ? html` <b>${p.n}</b>` : ""}</a>`)}</div>` : ""}
@@ -84,7 +83,8 @@ function clientDict(code) {
 const DESC = tk("Bugs and ideas for ZyperOS. Post, vote, and follow each one to its release.");
 
 // wide: a page that needs the whole window (the Control Room's line of stations)
-export function page({ title, body, status = 200, headers = {}, person, description, crumb = "", image = "", imageAlt = "", board = true, wide = false }) {
+// waiting: the count for the bar of a page that has it itself
+export function page({ title, body, status = 200, headers = {}, person, description, crumb = "", image = "", imageAlt = "", board = true, wide = false, waiting }) {
   if (person === undefined) person = context().person || null;
   const code = lang();
   const desc = String(description || tr(DESC)).replace(/\s+/g, " ").slice(0, 200);
@@ -114,7 +114,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 </head>
 <body>
 ${raw(board ? siteHeader(code) : siteHeader(code).replace(' aria-current="page"', ""))}
-${board ? html`<div class="${wide ? "wrap0 wide" : "wrap0"}">${bar(person, crumb)}</div>` : ""}
+${board ? html`<div class="${wide ? "wrap0 wide" : "wrap0"}">${bar(person, crumb, waiting)}</div>` : ""}
 <main class="${wide ? "wrap wide" : "wrap"}">${body}</main>
 <footer class="wrap foot"><span><a href="/board/developers">${tr("For developers")}</a> · <a href="/board/privacy">${tr("Privacy")}</a> · <a href="https://github.com/tarikbc/ZyperOS">${tr("Code")}</a></span></footer>
 ${words ? html`<script type="application/json" id="zb-t">${raw(words)}</script>` : ""}

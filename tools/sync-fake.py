@@ -309,8 +309,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.events(q)
         if REST_S:
             time.sleep(REST_S)
-        if SCAN_S and p == "/rest/db/scan":
-            time.sleep(SCAN_S)
+        if p == "/rest/db/scan" and (SCAN_S or world("scan_ms")):
+            time.sleep(float(world("scan_ms") or 0) / 1000.0 or SCAN_S)
         with lock:
             return self.handle_locked(method, p, q, body)
 

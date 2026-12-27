@@ -36,6 +36,8 @@ for tool in git xz; do
 done
 if command -v shellcheck >/dev/null 2>&1; then
 	shellcheck "$CARD" "$0" || bad "shellcheck has findings"
+else
+	echo "  skipped: shellcheck's own look, no shellcheck here"
 fi
 
 # The stand-in gh: what it is asked is in $T/gh.log; a release it made is

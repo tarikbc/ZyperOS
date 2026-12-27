@@ -34,8 +34,11 @@ bgm_volume_parse
 canvas_init
 captive_wifi_qr
 card2_mount_path
+card2_shelf_first a second card's kept list on the first frame (src/card2_shelf.h): read from the system card, no scan of the second card, no wait for it
 card2_shelf_step
 card2io_mount
+card2io_recase_list where a rename that a power cut stopped is written down: a path, kept for the next line
+card2io_recase_run  such a rename is finished before the scan thread reads the card; with none written, one look
 card_folder
 cf_reset
 cf_stage
@@ -124,6 +127,7 @@ levels_init
 levels_keys
 lib_read_again
 lib_read_step
+lib_saves_at the scan picks the copy of a game that has its save by these two folders' names: two strings copied, nothing read
 link_desk_holds_idle
 link_setup
 link_shot_parse
@@ -209,6 +213,7 @@ plat_video_init
 playing_clear
 playing_restore
 pm_after_run
+port_after_run back from a port that closed as it started: why, with the shelf it came back to, as pm_after_run; on any other start one look for its record in the flags
 port_menu_main
 port_played_main
 port_quiet_hand

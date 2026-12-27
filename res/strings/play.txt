@@ -177,6 +177,32 @@ it = Croce
 vi = D-pad
 ko = 방향 패드
 
+[play.keys.show]
+note = A button in the bar of the Player 2 page on a computer, beside a small picture of a keyboard: it shows the keyboard's keys beside the pad's buttons, or takes them away. One word; the word of controls' "Keys: %s"
+en = Keys
+zh-Hans = 键位
+es = Teclas
+pt-BR = Teclas
+fr = Touches
+de = Tasten
+ja = キー
+it = Tasti
+vi = Phím
+ko = 키
+
+[play.keys.off]
+note = The same place with the lamp out: another window or the browser's address bar has the keyboard, so the keys do not reach the game; one click on this page gives it back. A few words, no full stop
+en = Click here to play with your keyboard
+zh-Hans = 点这里用键盘操作
+es = Haz clic aquí para jugar con el teclado
+pt-BR = Clique aqui para jogar com o teclado
+fr = Cliquez ici pour jouer au clavier
+de = Klick hier, um mit der Tastatur zu spielen
+ja = ここをクリックするとキーボードで遊べます
+it = Fai clic qui per giocare con la tastiera
+vi = Bấm vào đây để chơi bằng bàn phím
+ko = 여기를 클릭하면 키보드로 플레이해요
+
 [play.key.arrows]
 note = The keys line under the pad on a computer: the keyboard's four arrow keys, on a key cap, then the button they are. As controls.key_arrows
 en = Arrow keys

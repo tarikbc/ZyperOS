@@ -35,14 +35,16 @@ bool lf_url(const char *base, const char *title, const char *artist, const char 
             char *out, size_t n);
 
 typedef enum {
-	LF_NONE,          /* no words in the reply, or no reply LRCLIB gives */
+	LF_NONE,          /* LRCLIB's reply, with no words in it */
+	LF_BAD,           /* no reply LRCLIB gives (another page, a reply cut short): nothing is known of the song */
 	LF_INSTRUMENTAL,  /* LRCLIB knows the song, and it has no words */
 	LF_PLAIN,
 	LF_SYNCED,
 } lf_kind;
 
 /* The words in a reply, the caller's to free: the synced ones where it has
- * them, else the plain; NULL for LF_NONE and LF_INSTRUMENTAL */
+ * them, else the plain; NULL for LF_NONE, LF_BAD and LF_INSTRUMENTAL. A
+ * reply is LRCLIB's when it names the words or says the song has none. */
 lf_kind lf_words(const char *json, size_t len, char **out);
 
 #endif

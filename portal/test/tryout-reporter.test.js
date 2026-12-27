@@ -59,7 +59,7 @@ describe("4: handheld and version are a real choice", () => {
     expect(t).toMatch(/<option value="" selected disabled>Pick your handheld<\/option>/);
     expect(t).toContain("Another handheld");
     expect(t).toMatch(/<option value="" selected disabled>Pick the version<\/option>/);
-    expect(t).toContain("MENU &gt; About ZyperOS");
+    expect(t).toContain("MENU &gt; System &gt; About ZyperOS shows it. 1.1.2: MENU &gt; About ZyperOS.");
   });
   it("a bug without a handheld or version is asked again, with the text kept", async () => {
     const [c] = await aged("sami");

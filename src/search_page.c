@@ -5,6 +5,7 @@
 #include "aout_route.h"
 #include "artbadge_draw.h"
 #include "card2_shelf.h"
+#include "card2grey.h"
 #include "collect.h"
 #include "collect_screen.h"
 #include "covertile.h"
@@ -44,9 +45,13 @@
 /* A tile's corners: the fill's own less what is between them, so the curves
  * nest (DESIGN.md 5); the cover's in it half that, as the Grid's */
 #define SP_CORNER (DS_RADIUS_CELL - (SL_ROW - SL_ART) / 2)
-/* Tiles kept on each side of the window, in windows of rows; past them they
- * go, and come again as the window does */
-#define SP_KEEP 3
+/* Tiles kept on each side of the window, in rows; past them they go, and come
+ * again as the window does. A tile is 7 KB on the Pixel 2 and 18 KB on the
+ * Brick, so a turn back finds the covers it passed still here. */
+#define SP_KEEP 120
+/* Rows asked for past the window, the way the cursor goes: they are in before
+ * their rows are. With the window's own, fewer than the workers' queue holds. */
+#define SP_AHEAD 12
 /* The rows a page holds while its games may be moving under it */
 #define SP_HELD 32
 /* Games whose details are kept read, a game's place by its hit's number: many
@@ -86,6 +91,7 @@ struct search_page {
 	unsigned char *state;
 	unsigned look;              /* the look and the tone they were made in */
 	int  tone;
+	int  way;                   /* the cursor's last way: 1 down, -1 up */
 
 	/* The window and the focus, in rows, gliding (DESIGN.md 11.3) */
 	float top_from, top_to, foc_from, foc_to;
@@ -180,6 +186,7 @@ static void follow(search_page *p, int cursor, unsigned now)
 	p->top_to = (float)to;
 	p->foc_from = foc;
 	p->foc_to = (float)cursor;
+	p->way = cursor > p->cursor ? 1 : -1;
 	p->cursor = cursor;
 	p->moved = now;
 	p->every = in_held_every(&p->a->in);
@@ -203,24 +210,25 @@ static void tiles_drop(search_page *p)
 	for (int i = 0; i < p->n; i++) tile_drop(p, i);
 }
 
-/* Hit `i`'s picture into its tile, `s` freed; NULL for a game with none */
-static void tile_take(search_page *p, int i, SDL_Surface *s)
+/* How hit `i`'s cover is made a tile */
+static texload_tile tile_of(const search_page *p, int i)
 {
 	const float k = ds_focus_k();
-	SDL_Surface *t = NULL;
 
-	if (s) {
-		cover_tile_look l = {
+	return (texload_tile){
+		.look = {
 			.side = (int)ceilf(SL_ART * k), .corner = look_square() ? 0 : SP_CORNER * k,
 			.inner = look_square() ? 0 : SP_CORNER * k / 2,
 			.ground = theme()->ground, .tone = theme_index() == DS_DARK ? 90 : 50,
 			.card = theme()->surface,
-		};
+		},
+		.grey = card2_shelf_grey(entry_of(p, i)),
+	};
+}
 
-		if (card2_shelf_grey(entry_of(p, i))) card2_grey_surface(s);
-		t = cover_tile(s, &l);
-		SDL_FreeSurface(s);
-	}
+/* Hit `i`'s tile in, `t` freed; NULL for a game with no cover */
+static void tile_take(search_page *p, int i, SDL_Surface *t)
+{
 	tile_drop(p, i);
 	if (t) {
 		p->tile[i] = SDL_CreateTextureFromSurface(p->a->r, t);
@@ -245,29 +253,41 @@ void search_page_put(int i, SDL_Surface *s)
 	tile_take(p, i, s);
 }
 
-/* The covers of the rows in sight and one past each end, asked for every
- * frame until they are in (asking again costs nothing); the workers take the
- * newest ask first, so the focus's is last. Those far from the window go. */
+/* The covers of the rows in sight, one past each end and SP_AHEAD the way the
+ * cursor goes, asked for every frame until they are in (asking again costs
+ * nothing); the workers take the newest ask first, so the focus's is last.
+ * They make the tiles too: the frame scales no cover. Those far from the
+ * window go. */
 static void tiles_ask(search_page *p)
 {
-	const int rows = boxes()->rows, top = (int)lroundf(p->top_to), keep = SP_KEEP * rows;
+	const int rows = boxes()->rows, top = (int)lroundf(p->top_to);
+	const int from = top - 1 - (p->way < 0 ? SP_AHEAD : 0), to = top + rows + (p->way > 0 ? SP_AHEAD : 0);
 
-	/* Made in a look that is no longer on (a theme, Square) */
+	/* Made in a look that is no longer on (a theme, Square), and so is what
+	 * is on its way */
 	if (p->look != look_gen() || p->tone != theme_index()) {
 		p->look = look_gen();
 		p->tone = theme_index();
+		texload_bump();
 		tiles_drop(p);
 	}
 	for (int i = 0; i < p->n; i++)
-		if (p->tile[i] && (i < top - keep || i > top + rows + keep)) tile_drop(p, i);
-	for (int d = rows + 1; d >= 0; d--)
+		if (p->tile[i] && (i < top - SP_KEEP || i > top + rows + SP_KEEP)) tile_drop(p, i);
+	for (int d = rows + 1 + SP_AHEAD; d >= 0; d--)
 		for (int side = -1; side <= (d ? 1 : -1); side += 2) {
 			const int i = p->cursor + side * d;
-			SDL_Surface *now;
+			texload_tile t;
+			SDL_Surface *now, *made;
 
-			if (i < 0 || i >= p->n || i < top - 1 || i > top + rows || p->state[i] != TILE_WANTED) continue;
-			if (!game_cover_ask(p->a, SEARCH_LOADER_SYS, i, p->hit[i].shelf, entry_of(p, i), &now))
-				tile_take(p, i, now);
+			if (i < 0 || i >= p->n || i < from || i > to || p->state[i] != TILE_WANTED) continue;
+			t = tile_of(p, i);
+			if (!game_cover_ask(p->a, SEARCH_LOADER_SYS, i, p->hit[i].shelf, entry_of(p, i), &t, &now)) {
+				/* No worker, in a shot: made here */
+				if (t.grey) card2_grey_surface(now);
+				made = now ? cover_tile(now, &t.look) : NULL;
+				if (now) SDL_FreeSurface(now);
+				tile_take(p, i, made);
+			}
 		}
 }
 
@@ -600,11 +620,16 @@ static void page_draw(search_page *p)
 	int nf = 0;
 
 	if (p->n && !p->held) {
+		const bool held = in_held_every(&a->in) != 0;
+
 		/* held faster than the first pace too: the covers land as they
 		 * come, and what the window has passed is let go of (follow) */
 		tiles_ask(p);
-		facts_ahead(p);
-		if (!p->shown && facts_of(p, p->cursor) && !in_held_every(&a->in)) {
+		/* No row shows its details while a direction is held, so none is
+		 * read, 3 ms a row on the Pixel 2 and up to 13; let go, the frame
+		 * reads the cursor's first and opens it with them */
+		if (!held) facts_ahead(p);
+		if (!p->shown && facts_of(p, p->cursor) && !held) {
 			p->shown = true;
 			p->shown_at = now;
 		}
