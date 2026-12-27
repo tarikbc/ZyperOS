@@ -1,0 +1,796 @@
+# nothing of the sampled cartridge stays
+row 24 55 167 .
+row 25 55 167 .
+row 26 55 167 .
+row 27 55 167 .
+row 28 55 167 .
+row 29 55 167 .
+row 30 55 167 .
+row 31 55 167 .
+row 32 55 167 .
+row 33 55 167 .
+row 34 55 167 .
+row 35 55 167 .
+row 36 55 167 .
+row 37 55 167 .
+row 38 55 167 .
+row 39 55 167 .
+row 40 55 167 .
+row 41 55 167 .
+row 42 55 167 .
+row 43 55 167 .
+row 44 55 167 .
+row 45 55 167 .
+row 46 55 167 .
+row 47 55 167 .
+row 48 55 167 .
+row 49 55 167 .
+row 50 55 167 .
+row 51 55 167 .
+row 52 55 167 .
+row 53 55 167 .
+row 54 55 167 .
+row 55 55 167 .
+row 56 55 167 .
+row 57 55 167 .
+row 58 55 167 .
+row 59 55 167 .
+row 60 55 167 .
+row 61 55 167 .
+row 62 55 167 .
+row 63 55 167 .
+row 64 55 167 .
+row 65 55 167 .
+row 66 55 167 .
+row 67 55 167 .
+row 68 55 167 .
+row 69 55 167 .
+row 70 55 167 .
+row 71 55 167 .
+row 72 55 167 .
+row 73 55 167 .
+row 74 55 167 .
+row 75 55 167 .
+row 76 55 167 .
+row 77 55 167 .
+row 78 55 167 .
+row 79 55 167 .
+row 80 55 167 .
+row 81 55 167 .
+row 82 55 167 .
+row 83 55 167 .
+row 84 55 167 .
+row 85 55 167 .
+row 86 55 167 .
+row 87 55 167 .
+row 88 55 167 .
+row 89 55 167 .
+row 90 55 167 .
+row 91 55 167 .
+row 92 55 167 .
+row 93 55 167 .
+row 94 55 167 .
+row 95 55 167 .
+row 96 55 167 .
+row 97 55 167 .
+row 98 55 167 .
+row 99 55 167 .
+# body: cream edges, orange top, a darker front, the darkest side; the two hooks; the label
+row 29 99 101 a
+cell 98 30 a
+row 30 99 101 D
+row 30 101 106 a
+cell 97 31 a
+row 31 98 106 D
+row 31 106 111 a
+cell 96 32 a
+row 32 97 99 D
+row 32 99 101 A
+row 32 101 111 D
+row 32 111 115 a
+cell 95 33 a
+row 33 96 98 D
+row 33 98 106 A
+row 33 106 115 D
+row 33 115 120 a
+cell 94 34 a
+row 34 95 97 D
+row 34 97 111 A
+row 34 111 120 D
+row 34 120 125 a
+cell 93 35 a
+row 35 94 96 D
+row 35 96 115 A
+row 35 115 125 D
+row 35 125 129 a
+cell 92 36 a
+row 36 93 95 D
+row 36 95 120 A
+row 36 120 129 D
+row 36 129 134 a
+cell 91 37 a
+row 37 92 94 D
+row 37 94 103 A
+row 37 103 108 a
+row 37 108 125 A
+row 37 125 134 D
+row 37 134 139 a
+cell 90 38 a
+row 38 91 93 D
+row 38 93 102 A
+cell 102 38 a
+row 38 103 108 D
+row 38 108 112 a
+row 38 112 129 A
+row 38 129 139 D
+row 38 139 143 a
+cell 89 39 a
+row 39 90 92 D
+row 39 92 101 A
+cell 101 39 a
+row 39 102 112 D
+row 39 112 117 a
+row 39 117 134 A
+row 39 134 143 D
+row 39 143 148 a
+cell 89 40 a
+row 40 90 92 D
+row 40 92 100 A
+cell 100 40 a
+row 40 101 105 D
+row 40 105 108 N
+row 40 108 117 D
+row 40 117 122 a
+row 40 122 139 A
+row 40 139 148 D
+row 40 148 153 a
+cell 88 41 a
+row 41 89 91 D
+row 41 91 99 A
+cell 99 41 a
+row 41 100 104 D
+row 41 104 108 N
+row 41 108 113 A
+row 41 113 122 D
+row 41 122 126 a
+row 41 126 143 A
+row 41 143 153 D
+row 41 153 157 a
+cell 87 42 a
+row 42 88 90 D
+row 42 90 98 A
+cell 98 42 a
+row 42 99 103 D
+row 42 103 107 N
+row 42 107 113 A
+row 42 113 118 N
+row 42 118 126 D
+row 42 126 131 a
+row 42 131 148 A
+row 42 148 157 D
+row 42 157 159 a
+cell 86 43 a
+row 43 87 89 D
+row 43 89 97 A
+cell 97 43 a
+row 43 98 102 D
+row 43 102 106 N
+row 43 106 112 A
+row 43 112 119 N
+row 43 119 131 D
+row 43 131 136 a
+row 43 136 153 A
+row 43 153 159 D
+cell 159 43 a
+row 44 80 82 a
+cell 85 44 a
+row 44 86 88 D
+row 44 88 96 A
+cell 96 44 a
+row 44 97 101 D
+row 44 101 105 N
+row 44 105 111 A
+row 44 111 118 N
+row 44 118 136 D
+row 44 136 140 a
+row 44 140 156 A
+row 44 156 158 D
+cell 158 44 B
+cell 159 44 a
+cell 79 45 a
+cell 80 45 D
+cell 81 45 C
+row 45 82 85 a
+row 45 85 87 D
+row 45 87 95 A
+cell 95 45 a
+row 45 96 100 D
+row 45 100 104 N
+row 45 104 110 A
+row 45 110 117 N
+row 45 117 121 D
+row 45 121 125 a
+row 45 125 140 D
+row 45 140 145 a
+row 45 145 155 A
+row 45 155 157 D
+row 45 157 159 B
+cell 159 45 a
+cell 78 46 a
+cell 79 46 D
+row 46 80 84 C
+row 46 84 86 D
+row 46 86 95 A
+cell 95 46 a
+row 46 96 99 D
+row 46 99 103 N
+row 46 103 109 A
+row 46 109 117 N
+row 46 117 120 D
+row 46 120 130 a
+row 46 130 145 D
+cell 145 46 a
+row 46 146 154 A
+row 46 154 156 D
+row 46 156 159 B
+cell 159 46 a
+cell 78 47 a
+cell 79 47 D
+row 47 80 83 C
+row 47 83 85 D
+row 47 85 94 A
+cell 94 47 a
+row 47 95 98 D
+row 47 98 103 N
+row 47 103 108 A
+row 47 108 116 N
+row 47 116 119 D
+row 47 119 134 a
+row 47 134 144 D
+cell 144 47 a
+row 47 145 153 A
+row 47 153 155 D
+row 47 155 159 B
+cell 159 47 a
+cell 77 48 a
+cell 78 48 D
+row 48 79 82 C
+row 48 82 84 D
+row 48 84 93 A
+cell 93 48 a
+row 48 94 97 D
+row 48 97 102 N
+row 48 102 107 A
+row 48 107 115 N
+row 48 115 121 D
+row 48 121 139 a
+row 48 139 143 D
+cell 143 48 a
+row 48 144 152 A
+row 48 152 154 D
+row 48 154 159 B
+cell 159 48 a
+cell 76 49 a
+cell 77 49 D
+row 49 78 81 C
+row 49 81 83 D
+row 49 83 92 A
+cell 92 49 a
+row 49 93 96 D
+row 49 96 101 N
+row 49 101 107 A
+row 49 107 114 N
+row 49 114 126 D
+row 49 126 138 a
+row 49 138 142 D
+cell 142 49 a
+row 49 143 152 A
+cell 152 49 D
+row 49 153 159 B
+cell 159 49 a
+cell 75 50 a
+cell 76 50 D
+row 50 77 81 C
+row 50 81 83 D
+row 50 83 91 A
+cell 91 50 a
+row 50 92 96 D
+row 50 96 100 N
+row 50 100 106 A
+row 50 106 113 N
+row 50 113 116 D
+cell 116 50 j
+row 50 117 131 D
+row 50 131 137 a
+row 50 137 141 D
+cell 141 50 a
+row 50 142 151 A
+cell 151 50 D
+row 50 152 159 B
+cell 159 50 a
+cell 74 51 a
+cell 75 51 D
+row 51 76 80 C
+row 51 80 82 D
+row 51 82 90 A
+cell 90 51 a
+row 51 91 98 D
+cell 98 51 N
+row 51 99 105 A
+row 51 105 112 N
+row 51 112 116 D
+row 51 116 122 j
+row 51 122 135 D
+row 51 135 137 a
+row 51 137 140 D
+cell 140 51 a
+row 51 141 150 A
+row 51 150 152 D
+row 51 152 159 B
+cell 159 51 a
+cell 73 52 a
+cell 74 52 D
+row 52 75 79 C
+row 52 79 81 D
+row 52 81 91 A
+row 52 91 94 a
+row 52 94 103 D
+cell 103 52 A
+row 52 104 111 N
+row 52 111 115 D
+row 52 115 127 j
+row 52 127 139 D
+cell 139 52 a
+row 52 140 149 A
+row 52 149 151 D
+row 52 151 159 B
+cell 159 52 a
+cell 72 53 a
+cell 73 53 D
+row 53 74 78 C
+row 53 78 80 D
+row 53 80 94 A
+row 53 94 98 a
+row 53 98 107 D
+row 53 107 110 N
+row 53 110 118 D
+row 53 118 128 j
+row 53 128 138 D
+cell 138 53 a
+row 53 139 148 A
+row 53 148 150 D
+row 53 150 158 B
+cell 158 53 E
+cell 159 53 a
+cell 72 54 a
+cell 73 54 D
+row 54 74 77 C
+row 54 77 79 D
+row 54 79 98 A
+row 54 98 103 a
+row 54 103 123 D
+row 54 123 127 j
+row 54 127 137 D
+cell 137 54 a
+row 54 138 147 A
+row 54 147 149 D
+row 54 149 157 B
+cell 157 54 E
+cell 158 54 a
+cell 71 55 a
+row 55 72 75 E
+row 55 75 78 D
+row 55 78 103 A
+row 55 103 108 a
+row 55 108 137 D
+cell 137 55 a
+row 55 138 146 A
+row 55 146 148 D
+row 55 148 156 B
+cell 156 55 E
+cell 157 55 a
+cell 71 56 a
+row 56 72 75 E
+row 56 75 77 D
+row 56 77 108 A
+row 56 108 112 a
+row 56 112 136 D
+cell 136 56 a
+row 56 137 145 A
+row 56 145 147 D
+row 56 147 155 B
+cell 155 56 E
+cell 156 56 a
+cell 71 57 a
+row 57 72 74 E
+row 57 74 76 D
+row 57 76 112 A
+row 57 112 117 a
+row 57 117 135 D
+cell 135 57 a
+row 57 136 144 A
+row 57 144 146 D
+row 57 146 154 B
+cell 154 57 E
+cell 155 57 a
+cell 71 58 a
+cell 72 58 E
+row 58 73 75 D
+row 58 75 117 A
+row 58 117 122 a
+row 58 122 134 D
+cell 134 58 a
+row 58 135 143 A
+row 58 143 145 D
+row 58 145 153 B
+cell 153 58 E
+cell 154 58 a
+cell 71 59 a
+row 59 72 74 D
+row 59 74 122 A
+row 59 122 126 a
+row 59 126 133 D
+cell 133 59 a
+row 59 134 142 A
+row 59 142 144 D
+row 59 144 152 B
+cell 152 59 E
+cell 153 59 a
+cell 71 60 a
+row 60 72 74 D
+row 60 74 126 A
+row 60 126 131 a
+cell 131 60 D
+cell 132 60 a
+row 60 133 141 A
+row 60 141 143 D
+cell 143 60 B
+row 60 144 148 a
+row 60 148 152 B
+cell 152 60 a
+cell 70 61 a
+row 61 71 73 D
+row 61 73 95 A
+row 61 95 99 E
+row 61 99 131 A
+cell 131 61 a
+row 61 132 140 A
+row 61 140 142 D
+cell 142 61 B
+cell 143 61 a
+row 61 144 147 A
+cell 147 61 D
+cell 148 61 a
+row 61 149 151 B
+cell 151 61 E
+cell 152 61 a
+cell 69 62 a
+row 62 70 72 D
+row 62 72 95 A
+row 62 95 98 F
+row 62 98 104 E
+row 62 104 139 A
+row 62 139 141 D
+cell 141 62 B
+cell 142 62 a
+row 62 143 147 A
+cell 147 62 D
+cell 148 62 a
+cell 149 62 B
+cell 150 62 E
+cell 151 62 a
+cell 68 63 a
+row 63 69 71 D
+row 63 71 98 A
+row 63 98 103 F
+row 63 103 108 E
+row 63 108 138 A
+row 63 138 140 D
+cell 140 63 B
+cell 141 63 a
+row 63 142 146 A
+cell 146 63 D
+cell 147 63 B
+cell 148 63 a
+cell 149 63 E
+cell 150 63 a
+cell 67 64 a
+row 64 68 70 D
+row 64 70 92 A
+row 64 92 95 E
+row 64 95 103 A
+row 64 103 107 F
+row 64 107 113 E
+row 64 113 137 A
+row 64 137 139 D
+cell 139 64 B
+cell 140 64 a
+row 64 141 145 A
+cell 145 64 D
+row 64 146 148 B
+row 64 148 150 a
+cell 66 65 a
+row 65 67 69 D
+row 65 69 92 A
+row 65 92 94 F
+row 65 94 100 E
+row 65 100 107 A
+row 65 107 112 F
+row 65 112 115 E
+row 65 115 137 A
+cell 137 65 D
+cell 138 65 B
+cell 139 65 a
+row 65 140 144 A
+cell 144 65 D
+row 65 145 148 B
+cell 148 65 a
+cell 65 66 a
+row 66 66 68 D
+row 66 68 94 A
+row 66 94 99 F
+row 66 99 105 E
+row 66 105 112 A
+row 66 112 115 F
+row 66 115 136 A
+cell 136 66 D
+cell 137 66 B
+cell 138 66 a
+row 66 139 143 A
+cell 143 66 D
+row 66 144 148 B
+cell 148 66 a
+cell 64 67 a
+row 67 65 67 D
+row 67 67 89 A
+row 67 89 92 E
+row 67 92 99 A
+row 67 99 104 F
+row 67 104 109 E
+row 67 109 135 A
+row 67 135 137 D
+cell 137 67 a
+row 67 138 142 A
+cell 142 67 D
+row 67 143 148 B
+cell 148 67 a
+cell 63 68 a
+row 68 64 68 D
+row 68 68 89 A
+row 68 89 91 F
+row 68 91 96 E
+row 68 96 104 A
+row 68 104 108 F
+row 68 108 112 E
+row 68 112 134 A
+row 68 134 136 D
+cell 136 68 a
+row 68 137 141 A
+cell 141 68 D
+row 68 142 148 B
+cell 148 68 a
+cell 62 69 a
+row 69 63 72 D
+row 69 72 91 A
+row 69 91 95 F
+row 69 95 101 E
+row 69 101 108 A
+row 69 108 112 F
+row 69 112 133 A
+row 69 133 135 D
+cell 135 69 a
+row 69 136 140 A
+cell 140 69 D
+row 69 141 148 B
+cell 148 69 a
+cell 62 70 a
+row 70 63 68 B
+row 70 68 76 D
+row 70 76 95 A
+row 70 95 100 F
+row 70 100 106 E
+row 70 106 132 A
+row 70 132 134 D
+cell 134 70 B
+cell 135 70 a
+row 70 136 138 C
+cell 138 70 A
+cell 139 70 D
+row 70 140 148 B
+cell 148 70 a
+cell 62 71 a
+row 71 63 68 C
+row 71 68 72 B
+row 71 72 80 D
+row 71 80 100 A
+row 71 100 105 F
+row 71 105 109 E
+row 71 109 131 A
+row 71 131 133 D
+row 71 133 135 B
+cell 135 71 a
+row 71 136 140 C
+row 71 140 147 B
+cell 147 71 a
+cell 62 72 a
+row 72 63 72 C
+row 72 72 76 B
+row 72 76 84 D
+row 72 84 105 A
+row 72 105 109 F
+row 72 109 130 A
+row 72 130 132 D
+row 72 132 135 B
+cell 135 72 a
+row 72 136 140 C
+row 72 140 146 B
+cell 146 72 a
+cell 62 73 a
+row 73 63 76 C
+row 73 76 80 B
+row 73 80 88 D
+row 73 88 129 A
+row 73 129 131 D
+row 73 131 135 B
+cell 135 73 a
+row 73 136 140 C
+row 73 140 145 B
+cell 145 73 a
+cell 62 74 a
+row 74 63 80 C
+row 74 80 84 B
+row 74 84 92 D
+row 74 92 128 A
+row 74 128 130 D
+row 74 130 135 B
+cell 135 74 a
+row 74 136 140 C
+row 74 140 144 B
+cell 144 74 a
+cell 62 75 a
+row 75 63 84 C
+row 75 84 88 B
+row 75 88 97 D
+row 75 97 127 A
+row 75 127 129 D
+row 75 129 135 B
+cell 135 75 a
+row 75 136 140 C
+row 75 140 143 B
+cell 143 75 a
+cell 62 76 a
+row 76 63 88 C
+row 76 88 92 B
+row 76 92 101 D
+row 76 101 126 A
+row 76 126 128 D
+row 76 128 135 B
+cell 135 76 a
+row 76 136 140 C
+row 76 140 142 B
+cell 142 76 a
+cell 62 77 a
+row 77 63 92 C
+row 77 92 97 B
+row 77 97 105 D
+row 77 105 125 A
+row 77 125 127 D
+row 77 127 135 B
+cell 135 77 a
+row 77 136 140 C
+cell 140 77 B
+cell 141 77 a
+cell 62 78 a
+row 78 63 97 C
+row 78 97 101 B
+row 78 101 109 D
+row 78 109 124 A
+row 78 124 126 D
+row 78 126 135 B
+cell 135 78 E
+row 78 136 138 a
+row 78 138 140 C
+cell 140 78 a
+cell 62 79 a
+row 79 63 68 E
+row 79 68 101 C
+row 79 101 105 B
+row 79 105 113 D
+row 79 113 123 A
+row 79 123 125 D
+row 79 125 134 B
+cell 134 79 E
+cell 135 79 a
+row 79 138 140 a
+row 80 63 68 a
+row 80 68 72 E
+row 80 72 105 C
+row 80 105 109 B
+row 80 109 117 D
+row 80 117 122 A
+row 80 122 124 D
+row 80 124 133 B
+cell 133 80 E
+cell 134 80 a
+row 81 68 72 a
+row 81 72 76 E
+row 81 76 109 C
+row 81 109 113 B
+row 81 113 123 D
+row 81 123 132 B
+cell 132 81 E
+cell 133 81 a
+row 82 72 76 a
+row 82 76 80 E
+row 82 80 113 C
+row 82 113 117 B
+row 82 117 122 D
+row 82 122 131 B
+cell 131 82 E
+cell 132 82 a
+row 83 76 80 a
+row 83 80 84 E
+row 83 84 117 C
+row 83 117 121 B
+cell 121 83 E
+row 83 122 130 B
+cell 130 83 E
+cell 131 83 a
+row 84 80 84 a
+row 84 84 88 E
+row 84 88 121 C
+cell 121 84 E
+row 84 122 129 B
+cell 129 84 E
+cell 130 84 a
+row 85 84 88 a
+row 85 88 92 E
+row 85 92 121 C
+cell 121 85 E
+row 85 122 128 B
+cell 128 85 E
+cell 129 85 a
+row 86 88 92 a
+row 86 92 97 E
+row 86 97 121 C
+cell 121 86 E
+row 86 122 127 B
+cell 127 86 E
+cell 128 86 a
+row 87 92 97 a
+row 87 97 101 E
+row 87 101 121 C
+cell 121 87 E
+row 87 122 126 B
+cell 126 87 E
+cell 127 87 a
+row 88 97 101 a
+row 88 101 105 E
+row 88 105 121 C
+cell 121 88 E
+row 88 122 125 B
+cell 125 88 E
+cell 126 88 a
+row 89 101 105 a
+row 89 105 109 E
+row 89 109 121 C
+cell 121 89 E
+row 89 122 124 B
+cell 124 89 E
+cell 125 89 a
+row 90 105 109 a
+row 90 109 113 E
+row 90 113 121 C
+cell 121 90 E
+cell 122 90 B
+cell 123 90 E
+cell 124 90 a
+row 91 109 113 a
+row 91 113 117 E
+row 91 117 121 C
+row 91 121 123 E
+cell 123 91 a
+row 92 113 117 a
+row 92 117 122 E
+cell 122 92 a
+row 93 117 122 a

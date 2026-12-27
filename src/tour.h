@@ -12,8 +12,8 @@
  * START skips the rest at any point.
  *
  * Thirteen steps, one per thing to learn, in the order a player needs them:
- * move, open (A), back (B), details (X), favorite (Y, on the details since
- * 2026-11-08, when Y on the shelf became "from the start"), settings (MENU),
+ * move, open (A), back (B), details (X), favorite (A on its row of the
+ * details, where everything a game has is), settings (MENU),
  * leaving a game (MENU, then X), locking the screen (MENU and L2; the Pixel 2
  * test of 1.1.1-test.2) and opening it again (SELECT and START held; its
  * test of 1.1.1-test.3: the lesson locked the real launcher, and taught no
@@ -73,7 +73,7 @@
 typedef enum {
 	TOUR_LANG,
 	TOUR_WELCOME,
-	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_Y,
+	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_FAV,
 	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_LOCK, TOUR_UNLOCK,
 	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
@@ -383,6 +383,7 @@ typedef struct {
 	tour_key  other_stick;
 	in_button other_took;
 	/* A wrong press brought the offer before its time, and when */
+	bool      other_known;   /* tour_set_known */
 	bool      other_early;
 	uint32_t  other_at;
 } tour;
@@ -411,6 +412,11 @@ void tour_menu_held(bool held);
  * it offers with SELECT held, IN_NONE for a handheld with none. Said once as
  * the tutorial starts; off until then */
 void tour_set_other(tour *t, bool offers, in_button stick);
+/* This unit is known to have no MENU key (mb_no_key) and its stick's press is
+ * MENU: the lesson asks for that, and says SELECT held under it from its
+ * start (tour_other_at), no wait and no question. After tour_set_other,
+ * which says the stick */
+void tour_set_known(tour *t);
 /* The handheld's own MENU key was pressed: it has one, and nothing else is
  * offered from here on */
 void tour_own_menu(tour *t);

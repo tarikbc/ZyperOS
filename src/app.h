@@ -20,6 +20,7 @@
 #include "platform.h"
 #include "status.h"
 #include "sysupdate.h"
+#include "texload.h"
 
 #include <SDL.h>
 #include <signal.h>
@@ -387,12 +388,19 @@ void preview_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void state_path(app *a, int s, const game_entry *g, char *out, size_t n);
 int  shelf_owner(app *a, int sysidx, int item);
+/* The system `tag` in sys.systems[] now, the ones off the home too, or -1.
+ * A shelf coming or going moves every one after it, so an index or a pointer
+ * into sys.systems[] or view[] is good until a shelf can have moved: past a
+ * game, a rescan or Sync, the system is found again by its tag. */
+int  sys_at_tag(const app *a, const char *tag);
 void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
 /* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
  * where a game's card finds it (its own, then EmulationStation's); a game
  * with none comes back with no picture, and no card is drawn for it. False
- * with no workers (a shot): `*now` is it, the caller's to free, or NULL */
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now);
+ * with no workers (a shot): `*now` is it, the caller's to free, or NULL.
+ * From a worker it comes as the tile `t` says; `*now` is the whole picture */
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
@@ -541,7 +549,8 @@ void popup_say(const char *head, const char *body);
 typedef struct {
 	int shelf, game;
 	unsigned hold_ms;
-	bool fresh;    /* from its beginning, without its resume point (the Search page's Y) */
+	bool fresh;    /* from its beginning, without its resume point (the Search
+	                * page's Y, px2-open's --fresh) */
 } game_pick;
 extern game_pick g_pick;
 void pick_launch(app *a);

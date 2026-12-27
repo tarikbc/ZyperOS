@@ -1,0 +1,14 @@
+# a twin pad maze shooter: walk with the left d-pad, aim and shoot with the right one and A, a step back with B, then Start
+cap lup 42 177 48 184 wide=1
+cap lright 48 183 53 188 wide=1
+cap rright 113 183 118 188 wide=1
+cap rdown 107 188 113 193 wide=1
+cap keya 93 189 101 197 color=95
+cap keyb 83 191 91 200 color=95
+cap start 64 191 72 200 wide=1
+phrase lup 520 lup+rright 140 lup 90 lup+rright 140 lright 300 lright+rdown 420 lright+keya 110 lright 80 lright+keya 110 keyb 320 rest 200 start 160
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip lup 42 188 48 194
+tip lright 36 182 42 188
+tip rright 101 182 107 188
+tip rdown 107 176 113 183

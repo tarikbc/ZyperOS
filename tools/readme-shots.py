@@ -886,13 +886,15 @@ def end_chrome(browser,profile):
     browser process does not wait for its network service, which writes its
     state into the profile's Default as it ends, after the browser has. The
     processes to wait for are the ones Chrome lists itself: Google Chrome's
-    updater, which it starts and which stays 20 s and more, is not one."""
+    updater, which it starts and which stays 20 s and more, is not one. Nor
+    is a page's renderer: it has no file of the profile open, and one of a tab
+    nobody looked at can wait a minute for the processor on a busy computer."""
     others=[];port=profile/'DevToolsActivePort'
     try:
         if browser.poll() is None and port.is_file() and len(port.read_text().split())==2:
             number,path=port.read_text().split()
             dt=DevTools(f'ws://127.0.0.1:{number}{path}')
-            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid]
+            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid and p['type']!='renderer']
             dt.s.close()
     finally:
         browser.terminate()

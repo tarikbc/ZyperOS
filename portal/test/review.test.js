@@ -138,7 +138,8 @@ describe("5: the webhook asks GitHub little, and a failed delivery can be sent a
     const r1 = await worker.fetch(new Request("https://zyperos.com/board/hooks/github", { method: "POST", body,
       headers: { "X-GitHub-Event": "pull_request", "X-GitHub-Delivery": "same", "X-Hub-Signature-256": sig } }), { ...env, GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t" }, { waitUntil() {} });
     expect(r1.status).toBe(500);
-    expect(await one("SELECT COUNT(*) AS n FROM webhook_deliveries WHERE id = 'same'")).toEqual({ n: 0 });
+    // Kept as begun, not as seen: the same one again does the work
+    expect(await one("SELECT id FROM webhook_deliveries")).toEqual({ id: expect.stringMatching(/^begun:5:closed:same:/) });
     void send;
   });
 });

@@ -1,0 +1,17 @@
+# a driving fight: steer left and right with the gas held, fire in short shots, brake into a turn, then the pause key
+cap up 55 174 62 180 wide=1
+cap down 55 187 62 193 wide=1
+cap left 49 180 55 187 wide=1
+cap right 62 180 68 187 wide=1
+cap gas 105 184 113 192 spread=60
+cap fire 116 179 124 187 spread=60
+cap brake 128 175 136 183 spread=60
+cap stop 76 188 84 192 spread=60
+cap pause 89 188 97 192 spread=60
+phrase gas 200 left+gas 300 gas 80 fire+gas 80 gas 80 fire+gas 80 right+gas 360
+phrase right+brake 200 rest 100 up+fire 160 rest 100 pause 110
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip up 55 187 62 193 edge=1
+tip down 55 174 62 180 edge=1
+tip left 62 180 68 187 edge=1
+tip right 49 180 55 187 edge=1

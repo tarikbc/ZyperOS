@@ -74,11 +74,11 @@ describe("14: the New list says what the account age is", () => {
   it("Discord gives the account's age; others say time on the board", async () => {
     await env.DB.prepare("UPDATE people SET discord_created_at = ? WHERE id = ?").bind(Date.now() - 3 * 365 * 86400000, reporter).run();
     await request({ person_id: reporter });
-    expect(await text(call("/board/inbox", { cookie: m }))).toContain("Discord account 3 years old");
+    expect(await text(call("/board/control-room", { cookie: m }))).toContain("Discord account 3 years old");
     await env.DB.prepare("UPDATE requests SET status = 'accepted'").run();
     const g = await person("gh");
     await request({ person_id: g });
-    expect(await text(call("/board/inbox", { cookie: m }))).toMatch(/on the board for \d+ minutes?/);
+    expect(await text(call("/board/control-room", { cookie: m }))).toMatch(/on the board for \d+ minutes?/);
   });
 });
 

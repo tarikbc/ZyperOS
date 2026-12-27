@@ -1,0 +1,42 @@
+{
+ "key": "MP4",
+ "name": "MP4",
+ "description": "The film runs, its holes going down, and the note hops on it: it bends, goes up fast, hangs, comes down, lands a cell too low and settles",
+ "region": [
+  24,
+  80,
+  219,
+  111
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1200
+  ],
+  [
+   "bend",
+   80
+  ],
+  [
+   "up1",
+   60
+  ],
+  [
+   "up2",
+   60
+  ],
+  [
+   "hang",
+   100
+  ],
+  [
+   "down",
+   60
+  ],
+  [
+   "land",
+   80
+  ]
+ ]
+}

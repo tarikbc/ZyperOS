@@ -20,7 +20,12 @@
 # line a gpio-charger, dc-charger (rk3326-gameconsole-r36s-zyperos.dts), whose
 # online the launcher (src/device/r36s.c, RK_DC_ONLINE) and lastoff read for
 # the cable too. Its uevents wake the gauge as the RK817's do.
+#
+# CHARGER_TOO: the RK817's own input. A Y3506 charges through it and its tree
+# has no dc-charger, so the cable is in when either says so, as in the
+# launcher (src/device/pixel2.c, charger_online).
 MODE=/mnt/SDCARD/.userdata/r36s/side-lights
 ONE_LIGHT=/sys/class/leds/red:status/brightness
 ONE_LIGHT_LOW=/sys/class/leds/blue:status/brightness
 CHARGER=/sys/class/power_supply/dc-charger/online
+CHARGER_TOO=/sys/class/power_supply/rk817-charger/online

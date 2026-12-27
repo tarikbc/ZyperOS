@@ -8,15 +8,15 @@
 //   own name (asks.js askReporter), as a maintainer's ask;
 // - accept, merge, close (with a comment): ZyperBot takes the step itself,
 //   at once, in its own name, as a maintainer's buttons do (maint.js
-//   acceptItem, mergeItem, closeItem). To review lists what it did for 7
-//   days, each with an Undo that puts the post back in New;
-// - flag: no step; To review shows ZyperBot's line for the maintainer, with
+//   acceptItem, mergeItem, closeItem). The Triage station lists what it did for
+//   7 days, each with an Undo that puts the post back in New;
+// - flag: no step; the post's row shows ZyperBot's line for the maintainer, with
 //   the items it rests on. A post that may not fit ZyperOS is always this:
 //   ZyperBot never closes a post as not planned.
 //
 // ZyperBot comes first: a new post waits for it (src/zyperbot-queue.js says
-// where each post is), and reaches the maintainer's To review with its
-// result. The 15-minute timer sends the waiting posts as one Message Batch
+// where each post is), and is a row of the maintainer's For you lane (the
+// Control Room, src/for-you.js) with its result. The 15-minute timer sends the waiting posts as one Message Batch
 // (half price; the rules, decisions and index cached once for all) when
 // ZYPERBOT_BATCH_SIZE wait or the oldest has waited ZYPERBOT_BATCH_WAIT, and
 // reads the results on a later tick. A batch not ended after
@@ -24,11 +24,11 @@
 // declined: a batch takes no fallback model) is read alone. Not a waitUntil
 // after the post: that ends 30 seconds after the page answers (Cloudflare).
 // One review a post (bot_reviews), and one more when its reporter answers
-// ZyperBot's ask. An edit does not review it again; Review again on To
-// review does. ZYPERBOT_DAILY reviews and failed tries in 24 hours at most.
+// ZyperBot's ask. An edit does not review it again; Review again on its row
+// does. ZYPERBOT_DAILY reviews and failed tries in 24 hours at most.
 // Off without the secret ANTHROPIC_API_KEY. It is the Board's own, and works
-// for every maintainer alike: what it cannot decide goes to all of them, on To
-// review and in the staff channel (discord.js tellPending).
+// for every maintainer alike: what it cannot decide goes to all of them, in
+// For you and in the staff channel (discord.js tellPending).
 import Anthropic from "@anthropic-ai/sdk";
 import { now, getSetting, putSetting, createPerson, setStatus } from "./db.js";
 import { searchBoard } from "./meaning.js";
@@ -41,10 +41,11 @@ import { acceptItem, closeItem, closeReasons, mergeItem, mergeTarget } from "./m
 import { translateComment } from "./translate.js";
 import { takeBack, release, giveToy } from "./bones.js";
 import { COMMENT_MAX } from "./comments.js";
-import { html, done } from "./http.js";
+import { html, done, redirect } from "./http.js";
 import { currentPerson } from "./auth/session.js";
 import { notFound } from "./pages/layout.js";
-import { NAME, isOn, conf, used, reviewStates, ownCheck, ownToCheck, byMaint, REPORTER_DAYS } from "./zyperbot-queue.js";
+import { go } from "./pages/parts.js";
+import { NAME, isOn, conf, used, reviewStates, ownCheck, ownToCheck, byMaint, AS_LEFT, DID_DAYS, takeEarly, notEarly } from "./zyperbot-queue.js";
 export { NAME, isOn };
 
 export const MODEL = "claude-opus-5-5";
@@ -271,7 +272,7 @@ function read(msg, seen, { second = false, bar = "high" } = {}) {
 }
 
 // Its step, once its answer is kept, in its own name: the ask, or the step
-// itself (accept, merge, close), kept for To review's list and its Undo
+// itself (accept, merge, close), kept for the Triage station's list and its Undo
 async function act(env, ctx, r, d) {
   if (!["ask_reporter", "accept", "merge", "close"].includes(d.action)) return null;
   const bot = await botPerson(env);
@@ -288,7 +289,7 @@ async function act(env, ctx, r, d) {
   }
   if (d.action === "close") {
     // The Board's reasons, in maint.closeReasons' order
-    const reason = (await closeReasons(env))[["not_zyperos", "not_enough", "not_planned", "already_done"].indexOf(d.close_reason)];
+    const reason = (await closeReasons(env))[REASON_KEYS.indexOf(d.close_reason)];
     if (!reason) return "No such close reason.";
     // The comment first: a closed item takes none
     if (d.comment) {
@@ -302,7 +303,7 @@ async function act(env, ctx, r, d) {
 }
 
 // The API refused the key, or a model it does not know or may not use: a
-// setting to fix. No more this tick; To review says why until a review goes
+// setting to fix. No more this tick; the alarm bot says why until a review goes
 const refused = e => e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError;
 async function stopped(env, e) {
   console.error("zyperbot: the API refused the key or the model", e.status, e.message);
@@ -454,7 +455,7 @@ async function collect(env, ctx, c, batchId) {
     env.DB.prepare("DELETE FROM bot_batches WHERE id = ?").bind(batchId)]);
 }
 
-// Review again (a maintainer on To review): its waiting drafts go, and the
+// Review again (a maintainer, on the post's row): its waiting drafts go, and the
 // next tick reviews the post as new
 export async function forget(env, id) {
   await env.DB.batch([
@@ -462,6 +463,10 @@ export async function forget(env, id) {
     env.DB.prepare("DELETE FROM bot_reviews WHERE request_id = ?").bind(id),
     env.DB.prepare("DELETE FROM bot_tries WHERE request_id = ?").bind(id),
     env.DB.prepare("DELETE FROM bot_sent WHERE request_id = ?").bind(id),
+    notEarly(env.DB, id),
+    // An ask of somebody else that was answered keeps a post from ZyperBot
+    // (statesOf in zyperbot-queue.js); this maintainer wants it read
+    env.DB.prepare("UPDATE requests SET asked_by = NULL WHERE id = ? AND asked IS NULL AND asked_by IS NOT NULL").bind(id),
   ]);
 }
 
@@ -469,34 +474,35 @@ export async function againRoute(req, env, id) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
   await forget(env, id);
-  return done("/board/inbox", "review-again");
+  return done("/board/control-room", "review-again");
 }
 
-// What ZyperBot did itself in the last 7 days, for To review: newest first,
-// each with an Undo while the post is still as ZyperBot left it
-const DID_DAYS = 7, DID_MAX = 50;
-const AS_LEFT = `((b.action = 'accept' AND r.status = 'accepted') OR (b.action = 'merge' AND r.status = 'merged' AND r.merged_into = b.into_id)
-  OR (b.action = 'close' AND r.status = 'closed'))`;
-export async function didList(env, p) {
-  if (!p.roles.has("maint")) return "";
-  const rows = (await env.DB.prepare(`SELECT b.request_id AS id, b.action, b.into_id, b.close_reason, b.why, b.acted_at, r.title FROM bot_reviews b JOIN requests r ON r.id = b.request_id
-    WHERE b.acted_at > ? AND b.undone_at IS NULL AND ${AS_LEFT} ORDER BY b.acted_at DESC LIMIT ?`).bind(now() - DID_DAYS * 86400000, DID_MAX).all()).results;
-  if (!rows.length) return "";
-  return html`<section class="mesec zbdid"><h2>${tr("ZyperBot did")} <span class="cnt">${rows.length}</span></h2><ul class="zbrows">${rows.map(x => html`<li class="zbrow"><div>
-<a href="${`/board/${x.id}`}"><b>#${x.id}</b> ${x.title}</a><p class="small"><b>${STEP[x.action](x)}</b> · ${x.why || ""}</p></div>
-<form method="post" action="${`/board/inbox/${x.id}/zyperbot/undo`}"><button class="btn">${tr("Undo")}</button></form></li>`)}</ul></section>`;
+// Review it now (a maintainer in the Triage station): a row of For you before
+// ZyperBot read the post, and the answer opens it
+export async function earlyRoute(req, env, id) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint") || !(await env.DB.prepare("SELECT 1 FROM requests WHERE id = ? AND status = 'new'").bind(id).first())) return notFound();
+  await takeEarly(env.DB, id).run();
+  return redirect(`/board/control-room?row=post-${id}`);
 }
 
-// Undo (a maintainer on To review): the post goes back to New, as before
+// What ZyperBot did itself in the last 7 days (didSteps in zyperbot-queue.js), a
+// list of the Triage station, each with an Undo
+export const didList = rows => (rows.length ? html`<div><h3>${tr("ZyperBot did")} <span class="cnt">${rows.length}</span></h3><ul class="zbrows">${rows.map(x => html`<li class="zbrow"><div>
+${go(`/board/${x.id}`, html`<b>#${x.id}</b> ${x.title}`)}<p class="small"><b>${STEP[x.action](x)}</b> · ${x.why || ""}</p></div>
+<form method="post" action="${`/board/inbox/${x.id}/zyperbot/undo`}"><button class="btn">${tr("Undo")}</button></form></li>`)}</ul></div>` : "");
+
+// Undo (a maintainer in the Triage station): the post goes back to New, as before
 // ZyperBot's step: an accept's points back, a merge's votes back, a close's
 // comment hidden. Its line on the card says it was undone; it does not
 // review the post again unless asked (Review again)
+const TRIAGE = "/board/control-room?open=triage";
 export async function undoRoute(req, env, ctx, id) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
   const b = await env.DB.prepare(`SELECT b.*, r.person_id AS reporter, ${byMaint} AS own FROM bot_reviews b JOIN requests r ON r.id = b.request_id
     WHERE b.request_id = ? AND b.acted_at IS NOT NULL AND b.undone_at IS NULL AND ${AS_LEFT}`).bind(id).first();
-  if (!b) return done("/board/inbox", "not-undone");
+  if (!b) return done(TRIAGE, "not-step-undone");
   const bot = Number(await getSetting(env.DB, "zyperbot_person")) || 0;
   const back = en("{name} undid ZyperBot's step", { name: p.name });
   if (b.action === "accept") {
@@ -509,7 +515,7 @@ export async function undoRoute(req, env, ctx, id) {
     if (ids.length) await env.DB.batch(ids.map(x => env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(id, x)));
     const bones = (await env.DB.prepare("SELECT id FROM bones WHERE ref = ? AND kind = 'merged_second' AND status != 'revoked'").bind(`req:${id}`).all()).results;
     for (const x of bones) await takeBack(env, x.id, "undone", ctx);
-    // A maintainer's own post goes back on the board, not to To review
+    // A maintainer's own post goes back on the board, not to New
     await setStatus(env.DB, id, b.own ? "accepted" : "new", back, { merged_into: null }, p.id);
   }
   if (b.action === "close") {
@@ -517,7 +523,7 @@ export async function undoRoute(req, env, ctx, id) {
     await setStatus(env.DB, id, "new", back, { close_reason: null }, p.id);
   }
   await env.DB.prepare("UPDATE bot_reviews SET undone_at = ? WHERE request_id = ?").bind(now(), id).run();
-  return done("/board/inbox", "undone");
+  return done(TRIAGE, "step-undone");
 }
 
 // Daily: ZyperBot's accepts and merges past their Undo window keep what they
@@ -533,42 +539,49 @@ export async function releaseSteps(env, ctx, t = now()) {
   }
 }
 
-// To review's line when the key or the model was refused (src/maint.js)
-export async function stoppedLine(env, p) {
-  if (!p.roles.has("maint")) return "";
-  let s = null;
-  try { s = JSON.parse(await getSetting(env.DB, "zyperbot_stopped")); } catch { s = null; }
-  return s && s.why ? html`<p class="small warn">${tr("{name} stopped: the API refused its key or its model ({why}). It tries again each 15 minutes.", { name: NAME, why: s.why })}</p>` : "";
-}
-
-// To review's line for a post ZyperBot read (src/maint.js): its step and why;
-// for the maintainer, its drafts and Review again
+// The words of its steps and reasons
 const REASON = { not_zyperos: tk("not a ZyperOS thing"), not_enough: tk("not enough to go on"), not_planned: tk("not planned"), already_done: tk("already done") };
 const STEP = { accept: () => tr("Accept"), merge: b => tr("Merge into #{id}", { id: b.into_id }), close: b => tr("Close, {reason}", { reason: REASON[b.close_reason] ? tr(REASON[b.close_reason]) : b.close_reason }),
   ask_reporter: b => tr("Asked the reporter for {list}", { list: String(b.needs || "").split(",").filter(k => NEEDS[k]).map(k => tr(NEEDS[k].ask)).join(", ") }), flag: () => tr("Needs your call") };
-// ZyperBot's part of a post's card in To review: its line (step, reason,
-// the items to look at, Review again), and its waiting drafts as the card's
-// main button, so one press does what it proposed
-export async function botPart(env, id, p) {
-  const b = await env.DB.prepare(`SELECT b.action, b.why, b.into_id, b.close_reason, b.needs, b.related, b.error, b.round, b.requeued_at, b.undone_at, r.asked, r.asked_at
-    FROM bot_reviews b JOIN requests r ON r.id = b.request_id WHERE b.request_id = ?`).bind(id).first();
-  if (!b) return { reviewed: false, action: null, line: "", main: "" };
+// ZyperBot's reviews of some posts, by post, each with the items to look at
+export async function botReviews(env, ids) {
+  const all = async (sql, list) => (await env.DB.prepare(sql).bind(JSON.stringify(list)).all()).results, IN = "IN (SELECT value FROM json_each(?))";
+  const rows = await all(`SELECT request_id, action, why, into_id, close_reason, needs, related, error, round, requeued_at, undone_at FROM bot_reviews WHERE request_id ${IN}`, ids);
+  const named = b => String(b.related || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0), look = [...new Set(rows.flatMap(named))];
+  const titles = new Map(look.length ? (await all(`SELECT id, title FROM requests WHERE id ${IN}`, look)).map(x => [x.id, x.title]) : []);
+  return new Map(rows.map(b => [b.request_id, { ...b, items: named(b).filter(id => titles.has(id)).map(id => ({ id, title: titles.get(id) })) }]));
+}
+// What it says of one, in a line
+export const botSays = b => tr("{name}: {step}.", { name: NAME, step: b.action ? STEP[b.action](b) : tr("Could not review it") });
+// A draft that is the step ZyperBot's line shows, and holds no word that its one
+// button does not say. reasons: closeReasons, in their order
+const REASON_KEYS = ["not_zyperos", "not_enough", "not_planned", "already_done"];
+function isStep(b, d, reasons) {
+  if (d.client !== NAME || !b.action || d.tool !== b.action) return false;
+  let a;
+  try { a = JSON.parse(d.args); } catch { return false; }
+  if (!a || a.id !== b.request_id || a.other || a.note) return false;
+  if (d.tool === "merge") return a.into === b.into_id;
+  if (d.tool === "close") return !!a.reason && a.reason === reasons[REASON_KEYS.indexOf(b.close_reason)];
+  return d.tool !== "ask_reporter" || (a.needs || []).join(",") === String(b.needs || "");
+}
+// ZyperBot's part of a post's row: its line (step, reason, the items to look
+// at, Review again), and its step that waits as the row's main button, so one
+// press does what it proposed. rest: every other draft on the post, whose own
+// words the row shows
+export function botPart(b, drafts = [], reasons = []) {
+  if (!b) return { action: null, line: "", main: "", rest: drafts };
+  const own = drafts.filter(d => isStep(b, d, reasons)), rest = drafts.filter(d => !own.includes(d));
   const later = b.undone_at ? tr("Its step was undone.")
     : b.requeued_at ? tr("The reporter answered; it reads the post again in its next batch.")
-    : b.action === "ask_reporter" && b.asked && b.asked_at < now() - REPORTER_DAYS * 86400000 ? tr("No answer after {n} days.", { n: REPORTER_DAYS })
     : b.round > 1 ? tr("Its second look, after the reporter's answer.") : "";
-  const ids = String(b.related || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0);
-  const rel = ids.length ? (await env.DB.prepare(`SELECT id, title FROM requests WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results : [];
-  const maint = p.roles.has("maint");
-  const drafts = maint ? (await env.DB.prepare("SELECT id FROM mcp_drafts WHERE request_id = ? AND client = ? AND person_id = ? AND status = 'waiting' ORDER BY id").bind(id, NAME, p.id).all()).results.map(x => x.id) : [];
-  const step = b.action ? STEP[b.action](b) : null;
-  const look = rel.length ? html`<p class="small">${tr("Look at: {items}", { items: html`${ids.map(x => rel.find(r => r.id === x)).filter(Boolean).map((r, i) => html`${i ? ", " : ""}<a href="${`/board/${r.id}`}">#${r.id} ${r.title}</a>`)}` })}</p>` : html`<span></span>`;
-  const line = html`<div class="looks bot"><p><b>${tr("{name}: {step}.", { name: NAME, step: step || tr("Could not review it") })}</b> ${b.why || ""}${later ? html` ${later}` : ""}${b.error ? html` <span class="warn">${b.error}</span>` : ""}</p>
-${rel.length || maint ? html`<div class="botfoot">${look}${maint ? html`<form method="post" action="${`/board/inbox/${id}/zyperbot`}"><button class="btn textonly">${tr("Review again")}</button></form>` : ""}</div>` : ""}</div>`;
-  const main = drafts.length && step ? html`<form class="wide" method="post" action="/board/inbox/sessions"><input type="hidden" name="back" value="inbox"><button class="btn pri full" name="action" value="${"all:" + drafts.join(",")}">${step}</button></form>` : "";
-  return { reviewed: !!b.action, action: b.action, line, main };
+  const look = b.items.length ? html`<p class="small">${tr("Look at: {items}", { items: html`${b.items.map((r, i) => html`${i ? ", " : ""}${go(`/board/${r.id}`, `#${r.id} ${r.title}`)}`)}` })}</p>` : html`<span></span>`;
+  const line = html`<div class="looks bot"><p><b>${botSays(b)}</b> ${b.why || ""}${later ? html` ${later}` : ""}${b.error ? html` <span class="warn">${b.error}</span>` : ""}</p>
+<div class="botfoot">${look}<form method="post" action="${`/board/inbox/${b.request_id}/zyperbot`}"><button class="btn textonly">${tr("Review again")}</button></form></div></div>`;
+  const main = own.length ? html`<form class="wide" method="post" action="/board/inbox/sessions"><input type="hidden" name="back" value="control-room"><button class="btn pri full" name="action" value="${"all:" + own.map(d => d.id).join(",")}">${STEP[b.action](b)}</button></form>` : "";
+  return { action: b.action, line, main, rest };
 }
-// The post was decided another way in To review: ZyperBot's drafts on it
+// The post was decided another way: ZyperBot's drafts on it
 // have nothing left to do
 export async function dropDrafts(env, id) {
   await env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE request_id = ? AND client = ? AND status = 'waiting'").bind(id, NAME).run();

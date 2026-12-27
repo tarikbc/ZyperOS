@@ -62,6 +62,10 @@ res/readme/*
 res/web/icon.svg
 res/web/zyper.svg
 
+# The Player 2 page in the demo phone, and its words (mk/site_play.py)
+res/web/play/*
+res/web/i18n/*
+
 # The handhelds' boards, as the installer lists them (mk/site_devices.py)
 android/app/src/main/assets/installer-data.json
 

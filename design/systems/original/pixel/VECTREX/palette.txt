@@ -1,0 +1,27 @@
+a #04030a
+b #090819
+c #0d0b14
+d #13121b
+e #1b1924
+f #252230
+g #2a2736
+h #332f40
+i #3d3949
+j #514a60
+k #5d5868
+l #6c6379
+m #81778a
+n #8c8293
+o #938897
+p #ae9698
+q #a8bdcc
+r #d5beb8
+s #f8e6d2
+t #f5ece7
+A #f5ddc4
+B #fae2c9
+C #f8ddc4
+D #f7e0c7
+E #f4d7bd
+u #d6ecff  the screen
+v #7fa6d8  the screen

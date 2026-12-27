@@ -1,0 +1,13 @@
+{
+ "key": "ROMS",
+ "name": "ROMs",
+ "description": "Purple game cartridge with illustrated paper label and gold contacts",
+ "kind": "card-folder",
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1000
+  ]
+ ]
+}

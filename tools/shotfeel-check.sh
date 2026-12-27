@@ -33,7 +33,14 @@ elif [ ! -f "$ALSA_CONF" ]; then
 	echo "shotfeel: PICO-8's shutter skipped, no $ALSA_CONF"
 else
 	W=$(mktemp -d)
-	trap 'rm -rf "$W"' EXIT
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	on_exit() {
+		exit_rc=$?
+		rm -rf "$W"
+		[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+		exit "$exit_rc"
+	}
+	trap on_exit EXIT
 	$CC -O1 -g -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -I"$REPO/src" -I"$REPO/tools" -o "$W/try" \
 		"$REPO/tools/shotfeel-alsa.c" "$REPO/tools/pkshutter.c" "$REPO/src/pcm_out.c" "$REPO/src/uisound.c" \
 		"$REPO/src/audioout.c" "$REPO/src/i18n.c" "$REPO/src/i18n_tables.c" -lasound -lpthread -lm
@@ -52,3 +59,4 @@ CONF
 fi
 echo "shotfeel: a Diatom game's shot (diatom/test/shotfeel.py):"
 cd "$REPO/diatom" && python3 test/shotfeel.py
+DONE=1

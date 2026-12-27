@@ -66,6 +66,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'mk'))
+import site_share  # noqa: E402 (which share picture each page has)
 import site_docs_i18n as i18n  # noqa: E402 (beside this file; each page in each language)
 SITE = 'https://zyperos.com'
 SOURCE = 'https://github.com/tarikbc/ZyperOS/blob/main/'
@@ -610,6 +611,7 @@ def head(page, title, lead, live, assets):
     """live: the page may be listed by search engines"""
     url = SITE + address(page.entry)
     robots = '' if live else '<meta name="robots" content="noindex">\n'
+    share = site_share.page_row(address(page.entry))
     desc = describe(re.sub(r'<[^>]+>', '', lead)) or HOME_DESC
     ld = {"@context": "https://schema.org", "@type": "TechArticle", "headline": title, "description": desc,
           "url": url, "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "ZyperOS", "url": SITE + "/"}}
@@ -629,9 +631,10 @@ def head(page, title, lead, live, assets):
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="ZyperOS">
-<meta property="og:image" content="{SITE}/og/en/home.jpg">
+<meta property="og:image" content="{SITE}/og/en/{share.name if share else "home"}.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(site_share.plain(share.headline) if share else "ZyperOS")}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e6e4da" media="(prefers-color-scheme: light)">
@@ -898,16 +901,35 @@ def tokens(css, dark):
     return dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6})', m.group(1))) if m else {}
 
 
+def repository():
+    """Every file of the repository and every folder with one, as git has them:
+    the committed ones, and a new one git does not ignore. Not what lies in the
+    checkout: what a build left there is gone in the next checkout, and a page
+    that names it would pass in the one and fail in the other."""
+    got = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z'],
+                         stdout=subprocess.PIPE, check=True).stdout.decode()
+    have = {'.'}
+    for name in filter(None, got.split('\0')):
+        if (ROOT / name).exists():
+            have.add(name)
+            have.update(str(folder) for folder in Path(name).parents)
+    return have
+
+
 def check():
     problems = []
+    have = repository()
     try:
         home, books, built = load()
     except Fault as e:
         return [str(e)]
-    # the targets make knows: the Makefile's, and the ones its mk/ files define
-    targets = set()
+    # the targets make knows: the Makefile's, and the ones its mk/ files define,
+    # and the files a rule of theirs makes (src/i18n_tables.c), which no checkout has before its build
+    targets, makes = set(), set()
     for mk in [ROOT / 'Makefile', *sorted((ROOT / 'mk').glob('*.mk')), *sorted((ROOT / 'mk/checks').glob('*.mk'))]:
-        targets.update(re.findall(r'^([A-Za-z0-9_.-]+):', mk.read_text(encoding='utf-8'), re.M))
+        rules = mk.read_text(encoding='utf-8')
+        targets.update(re.findall(r'^([A-Za-z0-9_.-]+):', rules, re.M))
+        makes.update(re.findall(r'^((?:[\w.-]+/)+[\w.-]+):(?!=)', rules, re.M))
     # plastron's own Makefile: a target of it is right only where the text says plastron
     plastron = set(re.findall(r'^([A-Za-z0-9_.-]+):', (ROOT / 'plastron/Makefile').read_text(encoding='utf-8'), re.M))
     anchors = {}    # each file's anchors, over all its pages
@@ -924,7 +946,7 @@ def check():
         if not text.endswith('\n'):
             problems.append(f'{file}: no line end at its end')
         for rel, frag in page.links:
-            if not (ROOT / rel).exists():
+            if str(Path(rel)) not in have:
                 problems.append(f'{file}: it links to {rel}, and there is no such file')
             elif frag and rel in anchors and frag not in anchors[rel]:
                 problems.append(f'{file}: it links to {rel}#{frag}, and that page has no such part')
@@ -938,8 +960,8 @@ def check():
                         problems.append(f'{file}: it names `make {t}`, and the Makefile has no such target')
             elif re.fullmatch(r'(?:[\w.-]+/)+[\w.-]+', name) and not re.search(r'[<>*$]', name):
                 top = name.split('/')[0]
-                made = name.startswith('plastron/out/') or any(part.startswith('build') for part in name.split('/'))    # what a build writes
-                if (ROOT / top).is_dir() and not (ROOT / name).exists() and not made and name not in OUTSIDE:
+                made = name in makes or name.startswith('plastron/out/') or any(part.startswith('build') for part in name.split('/'))    # what a build writes
+                if top in have and str(Path(name)) not in have and not made and name not in OUTSIDE:
                     problems.append(f'{file}: it names `{name}`, and the repository has no such file')
     # the look's colors are the site's and the design's, value for value
     css = (ROOT / 'site/docs.css').read_text(encoding='utf-8')

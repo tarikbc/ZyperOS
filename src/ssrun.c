@@ -21,6 +21,7 @@
 #include "fileio.h"
 #include "i18n.h"
 #include "library.h"
+#include "mediafetch.h"
 #include "monoclock.h"
 #include "net.h"
 #include "ss.h"
@@ -46,7 +47,7 @@
 static struct {
 	enum { R_OFF, R_ASK, R_RETRY, R_ART, R_VIDEO, R_DONE, R_FAIL } phase;
 	char      folder[64], file[LIB_PATH], stem[LIB_PATH], query[LIB_PATH];
-	char      dir[SS_DIR_MAX], dest[SS_DEST_MAX], snap[SS_DEST_MAX + 8];
+	char      dir[SS_DIR_MAX], dest[SS_DEST_MAX], video[SS_DEST_MAX];
 	char      land[SS_DEST_MAX + 8];  /* where curl writes the file in flight */
 	int       answer;              /* what the step says once the snap is done */
 	uint32_t  crc;
@@ -240,34 +241,19 @@ static void rmdir_media(const char *dir)
  * over. False when there is nothing to fetch. */
 static bool start_video(int answer)
 {
-	char want[SS_DEST_MAX];
 	struct stat st;
 
 	if (!g_run.got.video[0] || !ss_run_video_wanted(g_run.folder, g_run.file)) return false;
-	if (snprintf(want, sizeof want, "%s/.media/%s.mp4", g_run.dir, g_run.stem)
-	    >= (int)sizeof want) return false;
-	if (card2io_stat(want, &st) == 0 && st.st_size > 0) return false;
-	snprintf(g_run.snap, sizeof g_run.snap, "%s.snap", want);
+	if (snprintf(g_run.video, sizeof g_run.video, "%s/.media/%s.mp4", g_run.dir, g_run.stem)
+	    >= (int)sizeof g_run.video) return false;
+	if (card2io_stat(g_run.video, &st) == 0 && st.st_size > 0) return false;
 	mkdir_media(g_run.dir);
-	snprintf(g_run.land, sizeof g_run.land, "%s", card2io_landing(g_run.snap, SS_RAM "snap.mp4"));
+	if (!mf_file_landing(g_run.video, ".snap", SS_RAM "snap.mp4", g_run.land, sizeof g_run.land)) return false;
 	snprintf(g_run.where, sizeof g_run.where, "%s", T(S_SS_WHERE_SNAP));
 	if (!net_get_async(g_run.got.video, g_run.land, SS_SNAP_WAIT_S)) return false;
 	g_run.answer = answer;
 	g_run.phase = R_VIDEO;
 	return true;
-}
-
-/* An MP4 says "ftyp" at its fifth byte */
-static bool is_mp4_file(const char *path)
-{
-	unsigned char h[8];
-	FILE *f = card2io_fopen(path, "rb");
-	size_t n;
-
-	if (!f) return false;
-	n = fread(h, 1, sizeof h, f);
-	fclose(f);
-	return n == 8 && !memcmp(h + 4, "ftyp", 4);
 }
 
 static int run_step(void);
@@ -298,7 +284,7 @@ static int run_step(void)
 		char what[GAME_TITLE_MAX + 80];
 		long bytes;
 		int  parse_ms, http;
-		bool saved;
+		bool saved, has;
 
 		poll = net_async_poll();
 		if (poll == 0) return 1;                     /* still in flight */
@@ -357,9 +343,14 @@ static int run_step(void)
 			return 0;
 		}
 		/* A metadata-only run never asks for, shrinks, or replaces an image.
-		 * Its success is the persisted row, regardless of available media. */
-		if (g_run.metadata_only) {
-			if (saved && start_video(0)) return 1;
+		 * Its success is the persisted row, regardless of available media.
+		 * Nor does a run for a game that has a cover: it is asked for its
+		 * video then, and the cover may be the player's own. The card says so
+		 * here, not the caller: Get What's Missing wrote over one whenever the
+		 * video was missing (1.1.0 to 1.1.2). */
+		has = !g_run.metadata_only && art_has_cover(g_run.dir, g_run.file, g_run.stem);
+		if (g_run.metadata_only || has) {
+			if ((saved || has) && start_video(saved ? 0 : -1)) return 1;
 			g_run.phase = saved ? R_DONE : R_FAIL;
 			return saved ? 0 : -1;
 		}
@@ -374,9 +365,9 @@ static int run_step(void)
 		/* The folder is made by what puts the first cover in it: the card
 		 * no longer comes with one per console (mk/payload.sh) */
 		mkdir_media(g_run.dir);
-		snprintf(g_run.land, sizeof g_run.land, "%s", card2io_landing(g_run.dest, SS_RAM "cover.png"));
 		snprintf(g_run.where, sizeof g_run.where, "%s", T(S_SS_WHERE_COVER));
-		if (!net_get_async(g_run.got.art, g_run.land, 60)) {
+		if (!mf_file_landing(g_run.dest, ".new", SS_RAM "cover.png", g_run.land, sizeof g_run.land) ||
+		    !net_get_async(g_run.got.art, g_run.land, 60)) {
 			g_run.phase = R_FAIL;
 			return -1;
 		}
@@ -386,25 +377,26 @@ static int run_step(void)
 
 	case R_ART: {
 		struct stat st;
+		bool kept = false;
 
 		poll = net_async_poll();
 		if (poll == 0) return 1;
-		/* Onto the second card from RAM, beside the cover and renamed
-		 * over it: refused through a link (card2io_place) */
-		if (poll > 0 && strcmp(g_run.land, g_run.dest)) {
-			char part[SS_DEST_MAX + 8];
-
-			snprintf(part, sizeof part, "%s.part", g_run.dest);
-			if (!card2io_place(g_run.land, part, g_run.dest)) {
-				unlink(g_run.land);
-				poll = -1;
-			}
+		/* In its place, from beside it or from RAM onto the second card,
+		 * unless a cover came there meanwhile */
+		if (poll > 0) {
+			poll = mf_file_landed(g_run.land, g_run.dest);
+			kept = poll == 0;
 		}
 		fprintf(stderr, "ss: %s cover: HTTP %d, %ld bytes, %d ms%s\n",
 		        g_run.file, net_async_http(),
 		        poll > 0 && card2io_stat(g_run.dest, &st) == 0 ? (long)st.st_size : 0L,
-		        net_async_ms(), poll > 0 ? "" : " - failed");
+		        net_async_ms(), kept ? " - one came meanwhile, and stays" : poll > 0 ? "" : " - failed");
 		if (poll < 0) { g_run.phase = R_FAIL; return -1; }
+		if (kept) {
+			if (start_video(0)) return 1;
+			g_run.phase = R_DONE;
+			return 0;
+		}
 		/* Down to the size a card is ever drawn at, the same as a libretro
 		 * cover: art_shrink queues it and returns. */
 		art_shrink(g_run.dest);
@@ -422,26 +414,24 @@ static int run_step(void)
 	}
 
 	case R_VIDEO: {
-		char want[SS_DEST_MAX + 8];
 		struct stat st;
-		size_t k;
+		int landed = -1;
 
 		poll = net_async_poll();
 		if (poll == 0) return 1;
-		snprintf(want, sizeof want, "%s", g_run.snap);
-		k = strlen(want);
-		if (k > 5) want[k - 5] = '\0';              /* the ".snap" off */
-		if (poll > 0 && is_mp4_file(g_run.land) && card2io_place(g_run.land, g_run.snap, want)) {
+		/* As the cover: the player's own can have come meanwhile */
+		if (poll > 0) landed = mf_video_landed(g_run.land, g_run.video);
+		if (landed == 1) {
 			g_got_video = true;
 			fprintf(stderr, "ss: %s snap: HTTP %d, %ld bytes, %d ms\n", g_run.file,
-			        net_async_http(), card2io_stat(want, &st) == 0 ? (long)st.st_size : 0L,
+			        net_async_http(), card2io_stat(g_run.video, &st) == 0 ? (long)st.st_size : 0L,
 			        net_async_ms());
 		} else {
 			card2io_unlink(g_run.land);
-			fprintf(stderr, "ss: %s snap: HTTP %d, %d ms - not kept\n", g_run.file,
-			        net_async_http(), net_async_ms());
+			fprintf(stderr, "ss: %s snap: HTTP %d, %d ms - %s\n", g_run.file,
+			        net_async_http(), net_async_ms(),
+			        landed == 0 ? "one came meanwhile, and stays" : "not kept");
 		}
-		g_run.snap[0] = '\0';
 		g_run.phase = g_run.answer == 0 ? R_DONE : R_FAIL;
 		return g_run.answer;
 	}

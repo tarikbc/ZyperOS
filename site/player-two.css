@@ -1,4 +1,5 @@
-/* The two screens share one original game. Device details stay decorative. */
+/* The two screens share one original game (player-two.js). The phone's page
+ * is the Player 2 page itself, in a frame; the phone round it is decoration. */
 .player-two { padding-block: 84px 60px; margin-block: 28px 46px; background: var(--surface); }
 .p2-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 36px; }
 .p2-heading > p { max-width: 35ch; margin-bottom: 4px; font-size: 16px; line-height: 1.75; color: var(--text-soft); }
@@ -15,7 +16,7 @@
 .p2-handheld-live { width: min(100%, 260px); margin: 8px auto 0; }
 .p2-handheld-live > p { margin-bottom: 8px; text-align: center; font-size: 10px; color: var(--text-dim); }
 .p2-handheld[data-p2-model="ready"] .p2-handheld-live { display: none; }
-.p2-game-screen { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #182a28; }
+.p2-game-screen { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #4e9fe3; }
 .p2-game-screen canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .p2-handheld figcaption, .p2-friend figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; margin-top: 27px; font-size: 10px; color: var(--text-dim); }
 .p2-handheld figcaption strong, .p2-friend figcaption strong { font-size: 12px; color: var(--text); font-weight: 600; }
@@ -46,43 +47,25 @@
 .p2-island::after { position: absolute; content: ''; width: 8px; height: 8px; right: 10px; top: 9px; border: 2px solid #141c24; border-radius: 50%; background: #182838; }
 .p2-ios-icons { display: flex; align-items: center; gap: 5px; }
 .p2-signal { display: block; width: 14px; height: 10px; background: currentColor; clip-path: polygon(0 65%, 18% 65%, 18% 100%, 0 100%, 0 65%, 27% 45%, 46% 45%, 46% 100%, 27% 100%, 27% 45%, 55% 22%, 74% 22%, 74% 100%, 55% 100%, 55% 22%, 82% 0, 100% 0, 100% 100%, 82% 100%, 82% 0); }
-.p2-wifi { width: 12px; height: 10px; border-top: 3px solid; border-radius: 50%; position: relative; }
-.p2-wifi::after { position: absolute; content: ''; width: 3px; height: 3px; bottom: 0; left: 4px; border-radius: 50%; background: currentColor; }
+/* iOS's Wi-Fi mark: a fan of three bands from one point at the bottom */
+.p2-wifi { display: block; width: 16px; height: 11px; background: radial-gradient(circle at 50% 100%, currentColor 0 3px, transparent 3.5px 4.6px, currentColor 5.1px 7px, transparent 7.5px 8.6px, currentColor 9.1px 10.7px, transparent 11px); clip-path: polygon(50% 100%, 0 32%, 0 0, 100% 0, 100% 32%); }
 .p2-battery { position: relative; width: 19px; height: 9px; border: 1px solid currentColor; border-radius: 2px; padding: 1px; background: currentColor; background-clip: content-box; }
 .p2-battery::after { position: absolute; content: ''; width: 2px; height: 4px; top: 1.5px; right: -4px; border-radius: 0 1px 1px 0; background: currentColor; opacity: .5; }
 .p2-safari-address { display: flex; justify-content: space-between; align-items: center; flex: none; height: 32px; margin: 4px 12px 8px; padding: 0 12px; border-radius: 9px; background: var(--raised); color: var(--text-soft); font: 11px/1 system-ui, sans-serif; }
 .p2-safari-address > :first-child { font-size: 10px; }
 .p2-safari-address > :last-child { font-size: 17px; }
-.p2-phone-bar { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; min-height: 32px; padding: 0 14px 8px; font-size: 9px; color: var(--text-dim); }
-.p2-phone-bar strong { font-size: 11px; font-weight: 600; color: var(--text); }
-.p2-phone-game { width: calc(100% - 24px); margin-inline: 12px; border-radius: 3px; flex: none; }
-.p2-phone-pad { display: grid; grid-template-columns: 132px 108px; grid-template-areas: "dpad face" "select start"; align-items: center; justify-content: space-between; justify-items: center; gap: 12px 10px; margin: 20px 14px 0; }
-.p2-dpad { grid-area: dpad; width: 132px; height: 132px; display: grid; grid-template: repeat(3, 44px) / repeat(3, 44px); grid-template-areas: ". up ." "left center right" ". down ."; }
-.p2-key { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--edge); padding: 0; background: var(--raised); color: var(--text-soft); font-size: 12px; font-weight: 600; line-height: 1; touch-action: none; user-select: none; -webkit-user-select: none; transition: background-color 80ms, color 80ms; }
-.p2-key:disabled { opacity: .65; }
-.p2-key:enabled:hover { color: var(--text); }
-.p2-key:focus-visible { position: relative; z-index: 1; outline-offset: 3px; }
-.p2-key[data-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.p2-key > span { font-size: 10px; }
-.p2-up { grid-area: up; border-bottom: 0; border-radius: 8px 8px 0 0; }
-.p2-down { grid-area: down; border-top: 0; border-radius: 0 0 8px 8px; }
-.p2-left { grid-area: left; border-right: 0; border-radius: 8px 0 0 8px; }
-.p2-right { grid-area: right; border-left: 0; border-radius: 0 8px 8px 0; }
-.p2-dpad-center { grid-area: center; background: var(--raised); }
-.p2-face { grid-area: face; display: flex; gap: 8px; }
-.p2-round { width: 50px; height: 50px; border-radius: 50%; font-size: 19px; }
-.p2-select, .p2-start { min-width: 76px; min-height: 44px; padding-inline: 14px; border-radius: 24px; font-size: 9px; }
-.p2-select { grid-area: select; }
-.p2-start { grid-area: start; }
-.p2-phone-help { margin: 13px 0 18px; text-align: center; font-size: 9px; color: var(--text-dim); }
-.p2-phone-help > span { margin-inline: 9px; }
-.p2-safari-tools { display: flex; align-items: center; justify-content: space-around; min-height: 32px; margin-top: auto; border-top: 1px solid var(--edge); padding-top: 6px; color: var(--text-soft); font: 24px/1 system-ui, sans-serif; }
-.p2-safari-tools > :nth-child(2) { opacity: .35; }
-.p2-safari-tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* The Player 2 page, in the room between the address and the home line; a
+ * pane of this page over its picture, so a thumb there scrolls the site */
+.p2-phone-page { position: relative; flex: 1 1 auto; display: flex; min-height: 520px; }
+.p2-phone-page iframe { flex: 1 1 auto; width: 100%; border: 0; background: var(--ground); color-scheme: light dark; }
+.p2-phone-page .p2-game-fallback { z-index: 1; }
+.player-two[data-p2-demo="ready"] .p2-phone-page .p2-game-fallback { display: none; }
+.p2-phone-scroll { position: absolute; z-index: 2; display: none; }
+.player-two[data-p2-demo="ready"] .p2-phone-scroll { display: block; }
+.p2-phone:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 5px; }
+.p2-phone-help { margin-top: 8px; text-align: center; font-size: 10px; color: var(--text-dim); }
 .p2-home-indicator { width: 105px; height: 4px; margin: 13px auto 9px; flex: none; border-radius: 4px; background: var(--text); }
-.p2-game-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #bef23c; background: radial-gradient(ellipse at 20% 70%, #2f4941, transparent 60%), #182a28; font-size: 17px; }
-.p2-game-fallback::before, .p2-game-fallback::after { content: '✦'; position: absolute; top: 22%; left: 20%; font-size: 19px; color: #8fc8f2; }
-.p2-game-fallback::after { top: 68%; left: 74%; color: #bef23c; }
+.p2-game-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #bef23c; background: #111310; font-size: 17px; }
 .p2-game-fallback span { font-size: 9px; color: #cadace; }
 .p2-demo-note { max-width: 70ch; margin-inline: auto; text-align: center; font-size: 10px; line-height: 1.8; color: var(--text-dim); }
 .p2-demo-note p + p { margin-top: 7px; }
@@ -97,7 +80,6 @@
   .p2-game-info h3 { font-size: 21px; }
   .p2-game-info > p { font-size: 11px; }
   .p2-phone { width: 300px; padding: 6px; }
-  .p2-phone-pad { margin-inline: 10px; }
   .p2-details { gap: 24px; }
 }
 @media (max-width: 950px) {
@@ -144,7 +126,6 @@
 }
 @media (max-width: 370px) {
   .p2-phone { padding: 5px; }
-  .p2-phone-pad { margin-inline: 7px; column-gap: 4px; }
   .p2-ios-status { padding-inline: 17px; }
   .p2-island { width: 80px; }
 }

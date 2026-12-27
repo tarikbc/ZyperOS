@@ -5,8 +5,9 @@ CHECKS += check-usblink
 #| (src/usbport.h) is never asked about and its Developer Mode binds nothing while nothing holds it,
 #| File Transfer holds it (the request for usbrole written with the launcher's id) before it binds,
 #| and its close lets the link go first and the hold after, Developer Mode or not; the next launcher's start drops
-#| what a crash left (the hold, the link); the bus free with a root hub alone; and USB File Transfer's
-#| watch (usblink_transfer_watch): a computer that comes onto the cable after the open, or whose session
+#| what a crash left (the hold, the link); a launcher's first look asks for a link it finds on, so one a
+#| killed launcher left with no address gets it; the bus free with a root hub alone; and USB File
+#| Transfer's watch (usblink_transfer_watch): a computer that comes onto the cable after the open, or whose session
 #| comes back after the port was a host, has its link made fresh once if it did not take it in 3 s (a
 #| Pixel 2 and a Mac on 1.1.1-rc.10 replayed: a fresh link at the open, the port a host, the computer back
 #| with the link not configured), a link it took is left alone, one fresh link per plug and none in a loop

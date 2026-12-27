@@ -1,0 +1,340 @@
+# PSP hand repair
+# SONY: erase the crumbs on the two face tones, then redraw
+rect 35 93 50 94 g
+rect 50 93 60 94 f
+rect 35 94 49 95 g
+rect 49 94 60 95 f
+rect 35 95 48 96 g
+rect 48 95 60 96 f
+rect 35 96 47 97 g
+rect 47 96 60 97 f
+rect 35 97 46 98 g
+rect 46 97 60 98 f
+rect 35 98 45 99 g
+rect 45 98 60 99 f
+row 94 37 41 s
+row 95 36 37 s
+row 96 37 40 s
+row 97 40 41 s
+row 98 36 40 s
+row 94 43 46 s
+row 95 42 43 s
+row 95 46 47 s
+row 96 42 43 s
+row 96 46 47 s
+row 97 42 43 s
+row 97 46 47 s
+row 98 43 46 s
+row 94 48 49 s
+row 94 52 53 s
+row 95 48 50 s
+row 95 52 53 s
+row 96 48 49 s
+row 96 50 51 s
+row 96 52 53 s
+row 97 48 49 s
+row 97 51 53 s
+row 98 48 49 s
+row 98 52 53 s
+row 94 54 55 s
+row 94 58 59 s
+row 95 55 56 s
+row 95 57 58 s
+row 96 56 57 s
+row 97 56 57 s
+row 98 55 58 s
+# PSP: the second P had no leg
+col 134 166 169 t
+# d-pad arrows
+rect 25 121 30 127 h
+rect 47 121 53 127 h
+rect 35 110 43 115 h
+rect 35 134 43 139 h
+row 111 38 40 s
+row 112 37 41 s
+row 113 36 42 s
+row 135 36 42 s
+row 136 37 41 s
+row 137 38 40 s
+row 121 28 29 s
+row 122 27 29 s
+row 123 26 29 s
+row 124 26 29 s
+row 125 27 29 s
+row 126 28 29 s
+row 121 49 50 s
+row 122 49 51 s
+row 123 49 52 s
+row 124 49 52 s
+row 125 49 51 s
+row 126 49 50 s
+# face symbols: erase, then one cell lines
+rect 213 108 222 116 g
+row 109 217 218 C
+row 110 216 217 C
+row 110 218 219 C
+row 111 216 217 C
+row 111 218 219 C
+row 112 215 216 C
+row 112 219 220 C
+row 113 214 215 C
+row 113 220 221 C
+row 114 213 222 C
+rect 200 120 209 129 g
+row 121 201 208 A
+row 122 201 202 A
+row 122 207 208 A
+row 123 201 202 A
+row 123 207 208 A
+row 124 201 202 A
+row 124 207 208 A
+row 125 201 202 A
+row 125 207 208 A
+row 126 201 202 A
+row 126 207 208 A
+row 127 201 208 A
+rect 227 120 235 129 g
+row 121 229 232 H
+row 122 228 229 H
+row 122 232 233 H
+row 123 227 228 H
+row 123 233 234 H
+row 124 227 228 H
+row 124 233 234 H
+row 125 227 228 H
+row 125 233 234 H
+row 126 228 229 H
+row 126 232 233 H
+row 127 229 232 H
+rect 213 132 222 141 g
+row 133 214 215 B
+row 133 220 221 B
+row 134 215 216 B
+row 134 219 220 B
+row 135 216 217 B
+row 135 218 219 B
+row 136 217 218 B
+row 137 216 217 B
+row 137 218 219 B
+row 138 215 216 B
+row 138 219 220 B
+row 139 214 215 B
+row 139 220 221 B
+# power light and power sign
+rect 220 155 226 159 d
+rect 221 156 225 158 D
+rect 227 154 235 161 d
+row 154 230 231 s
+row 155 228 229 s
+row 155 230 231 s
+row 155 232 233 s
+row 156 227 228 s
+row 156 230 231 s
+row 156 233 234 s
+row 157 227 228 s
+row 157 233 234 s
+row 158 228 229 s
+row 158 232 233 s
+row 159 229 232 s
+# keys under the screen: clean faces, then the print
+rect 58 172 74 177 h
+rect 83 172 92 177 h
+rect 99 172 108 177 h
+rect 116 172 129 177 h
+rect 136 172 148 177 h
+rect 155 172 175 177 h
+rect 180 172 199 177 h
+row 172 59 60 s
+row 172 61 62 s
+row 173 59 60 s
+row 173 61 62 s
+row 174 59 62 s
+row 175 59 60 s
+row 175 61 62 s
+row 176 59 60 s
+row 176 61 62 s
+row 172 63 66 s
+row 173 63 64 s
+row 173 65 66 s
+row 174 63 64 s
+row 174 65 66 s
+row 175 63 64 s
+row 175 65 66 s
+row 176 63 66 s
+row 172 67 68 s
+row 172 69 70 s
+row 173 67 70 s
+row 174 67 70 s
+row 175 67 68 s
+row 175 69 70 s
+row 176 67 68 s
+row 176 69 70 s
+row 172 71 74 s
+row 173 71 72 s
+row 174 71 73 s
+row 175 71 72 s
+row 176 71 74 s
+row 174 85 90 s
+row 174 101 106 s
+col 103 172 177 s
+row 172 120 121 s
+row 172 122 123 s
+row 172 124 125 s
+row 173 121 124 s
+row 174 119 121 s
+row 174 124 126 s
+row 175 121 124 s
+row 176 120 121 s
+row 176 122 123 s
+row 176 124 125 s
+row 172 141 142 s
+row 172 144 145 s
+row 173 140 142 s
+row 173 145 146 s
+row 174 139 142 s
+row 174 143 144 s
+row 174 145 146 s
+row 175 140 142 s
+row 175 145 146 s
+row 176 141 142 s
+row 176 144 145 s
+row 172 156 158 s
+row 173 155 156 s
+row 174 156 157 s
+row 175 157 158 s
+row 176 155 157 s
+row 172 159 161 s
+row 173 159 160 s
+row 174 159 161 s
+row 175 159 160 s
+row 176 159 161 s
+row 172 162 163 s
+row 173 162 163 s
+row 174 162 163 s
+row 175 162 163 s
+row 176 162 164 s
+row 172 165 167 s
+row 173 165 166 s
+row 174 165 167 s
+row 175 165 166 s
+row 176 165 167 s
+row 172 169 170 s
+row 173 168 169 s
+row 174 168 169 s
+row 175 168 169 s
+row 176 169 170 s
+row 172 171 174 s
+row 173 172 173 s
+row 174 172 173 s
+row 175 172 173 s
+row 176 172 173 s
+row 172 181 183 s
+row 173 180 181 s
+row 174 181 182 s
+row 175 182 183 s
+row 176 180 182 s
+row 172 184 187 s
+row 173 185 186 s
+row 174 185 186 s
+row 175 185 186 s
+row 176 185 186 s
+row 172 189 190 s
+row 173 188 189 s
+row 173 190 191 s
+row 174 188 191 s
+row 175 188 189 s
+row 175 190 191 s
+row 176 188 189 s
+row 176 190 191 s
+row 172 192 194 s
+row 173 192 193 s
+row 173 194 195 s
+row 174 192 194 s
+row 175 192 193 s
+row 175 194 195 s
+row 176 192 193 s
+row 176 194 195 s
+row 172 196 199 s
+row 173 197 198 s
+row 174 197 198 s
+row 175 197 198 s
+row 176 197 198 s
+# the keys bottom outline, closed
+row 178 58 74 a
+row 178 84 92 a
+row 178 99 108 a
+row 178 117 128 a
+row 178 137 147 a
+row 178 156 172 a
+row 178 180 198 a
+# left and right arms: one clean top highlight, then the face
+row 119 25 31 m
+row 119 49 54 m
+row 120 24 33 h
+row 120 47 56 h
+# the screen at power-on, as the real device shows it
+color Q #050608  the screen at power-on: black
+# the screen is dark while the device is off
+color U #1c1e28  the screen, off
+row 95 68 188 U
+row 96 68 189 U
+row 97 68 189 U
+row 98 68 189 U
+row 99 68 189 U
+row 100 68 189 U
+row 101 68 189 U
+row 102 68 189 U
+row 103 68 189 U
+row 104 68 189 U
+row 105 68 189 U
+row 106 68 189 U
+row 107 68 189 U
+row 108 68 189 U
+row 109 68 189 U
+row 110 68 189 U
+row 111 68 189 U
+row 112 68 189 U
+row 113 68 189 U
+row 114 68 189 U
+row 115 68 189 U
+row 116 68 189 U
+row 117 68 189 U
+row 118 68 189 U
+row 119 68 189 U
+row 120 68 189 U
+row 121 68 189 U
+row 122 68 189 U
+row 123 68 189 U
+row 124 68 189 U
+row 125 68 189 U
+row 126 68 189 U
+row 127 68 189 U
+row 128 68 189 U
+row 129 68 189 U
+row 130 68 189 U
+row 131 68 189 U
+row 132 68 189 U
+row 133 68 189 U
+row 134 68 189 U
+row 135 68 189 U
+row 136 68 189 U
+row 137 68 189 U
+row 138 68 189 U
+row 139 68 189 U
+row 140 68 189 U
+row 141 68 189 U
+row 142 68 189 U
+row 143 68 189 U
+row 144 68 189 U
+row 145 68 189 U
+row 146 68 189 U
+row 147 68 189 U
+row 148 68 189 U
+row 149 68 189 U
+row 150 68 189 U
+row 151 68 189 U
+row 152 68 189 U
+row 153 68 189 U
+row 154 68 189 U
+row 155 68 189 U
+row 156 68 189 U

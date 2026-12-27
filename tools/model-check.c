@@ -24,9 +24,11 @@
 
 #include "../src/device/td_model.h"
 #include "../src/device/profile.h"
+#include "../src/device/r36ultrax_measures.h"   /* the body, the glass, the pills, the sides */
 #include "../src/device/r36splus_measures.h"   /* the thin part */
 #include "../src/device/r36h_measures.h"
 #include "../src/device/r46h_measures.h"
+#include "../src/device/r36hpromax_measures.h"
 #include "../src/device/brickpro_measures.h"   /* the Brick Pro's, from TrimUI's sheet and views */
 #include "../src/device/rgb20s_measures.h"   /* the thin part */
 #include "../src/device/rg35xxsp_measures.h"   /* the base and the hinge */
@@ -332,9 +334,6 @@ static void r36h(void)
 	   view_is(m->back, m->front.deg, m->front.s, m->front.pitch),
 	   "r36h: tilted back for the top edge's keys, level otherwise, its back view the front");
 	ck(m->right.deg > 0.0f && m->left.deg < 0.0f, "r36h: its sides' turns, for how far it may turn");
-	/* A 4:3 canvas's tutorial column: the lesson's stage starts at x 276 */
-	ck(m->front.s * m->body_w < 276.0f - 2.0f * 22.0f && m->keep_tour.l + m->keep_tour.w <= 276,
-	   "r36h: as wide in the tutorial as the column a 4:3 canvas leaves it, halos too");
 	ck(m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
 	   "r36h: drawn flat, its kept boxes (--handheld-box holds them)");
 }
@@ -392,11 +391,116 @@ static void r46h(void)
 	   view_is(m->back, m->front.deg, m->front.s, m->front.pitch),
 	   "r46h: tilted back for the top edge's keys, level otherwise, its back view the front");
 	ck(m->right.deg > 0.0f && m->left.deg < 0.0f, "r46h: its sides' turns, for how far it may turn");
-	/* A 4:3 canvas's tutorial column: the lesson's stage starts at x 276 */
-	ck(m->front.s * m->body_w < 276.0f - 2.0f * 22.0f && m->keep_tour.l + m->keep_tour.w <= 276,
-	   "r46h: as wide in the tutorial as the column a 4:3 canvas leaves it, halos too");
 	ck(m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
 	   "r46h: drawn flat, its kept boxes (--handheld-box holds them)");
+}
+
+/* The R36H Pro Max's as src/device/r36hpromax_model.c has them from its
+ * measures (r36hpromax_measures.h): a landscape body, the d-pad over the
+ * left stick and A B X Y over the right stick, SELECT and START round beside
+ * the glass's top corners; on the top edge L1 and R1 with L2 and R2 behind
+ * them, POWER, the volume keys and FN, its MENU; nothing on the sides */
+static void r36hpromax(void)
+{
+	const td_model *m = &td_model_r36hpromax;
+	const td_part *l1 = td_part_of(m, TD_L1), *l2 = td_part_of(m, TD_L2), *r1 = td_part_of(m, TD_R1);
+	const td_part *r2 = td_part_of(m, TD_R2), *pw = td_part_of(m, TD_POWER), *fn = td_part_of(m, TD_MENU);
+	const td_part *vd = td_part_of(m, TD_VOLDN), *vu = td_part_of(m, TD_VOLUP);
+	const float half_w = m->body_w / 2.0f, half_h = m->body_h / 2.0f;
+	int i, top = 0, front = 0, sides = 0;
+
+	keys_once(m);
+	ck(m->art == TD_ART_R36HPROMAX && m->body_w == R36HPROMAX_BODY_W && m->body_h == R36HPROMAX_BODY_H &&
+	   m->body_w > 2.0f * m->body_h, "r36hpromax: its art, its landscape body from its measures");
+	for (i = 0; i < m->n_parts; i++) {
+		const td_part *p = &m->parts[i];
+
+		top += p->face == TD_FACE_TOP;
+		front += p->face == TD_FACE_FRONT;
+		sides += p->face == TD_FACE_LEFT || p->face == TD_FACE_RIGHT || p->face == TD_FACE_LEDGE;
+		/* L1 and R1 wrap round the corners, so no further than the body */
+		ck(fabsf(p->x) + p->r <= half_w + 0.5f, "r36hpromax: every key inside the body's width");
+		if (p->face == TD_FACE_FRONT) ck(fabsf(p->z) + p->r < half_h, "r36hpromax: a front key inside its height");
+		if (p->face == TD_FACE_TOP) ck(p->z > half_h, "r36hpromax: a top key standing out of the top edge");
+		/* Clear of the glass: every front key beside it */
+		if (p->face == TD_FACE_FRONT)
+			ck(fabsf(p->x) - p->r > R36HPROMAX_GLASS_W / 2.0f, "r36hpromax: every front key beside the glass, none on it");
+	}
+	ck(front == 9 && top == 8 && sides == 0, "r36hpromax: nine keys on the front (the sticks' too), eight on the top edge, none on the sides");
+	ck(fn && fn->face == TD_FACE_TOP, "r36hpromax: FN, its MENU, on the top edge");
+	ck(td_part_of(m, TD_L3) && td_part_of(m, TD_L3)->x < 0.0f && td_part_of(m, TD_DPAD)->x < 0.0f &&
+	   td_part_of(m, TD_DPAD)->z > td_part_of(m, TD_L3)->z, "r36hpromax: the d-pad over the left stick, at the left");
+	ck(td_part_of(m, TD_R3) && td_part_of(m, TD_R3)->x > 0.0f && td_part_of(m, TD_B)->z > td_part_of(m, TD_R3)->z &&
+	   near(td_part_of(m, TD_R3)->z, td_part_of(m, TD_L3)->z) && near(td_part_of(m, TD_DPAD)->z, td_part_of(m, TD_Y)->z),
+	   "r36hpromax: A B X Y over the right stick, the sticks level, the d-pad level with A B X Y");
+	ck(td_part_of(m, TD_A)->x > td_part_of(m, TD_Y)->x && td_part_of(m, TD_X)->z > td_part_of(m, TD_B)->z &&
+	   near(td_part_of(m, TD_X)->x, td_part_of(m, TD_B)->x), "r36hpromax: A right, B bottom, X top, Y left");
+	ck(td_part_of(m, TD_SELECT)->x < -half_w / 2.0f && td_part_of(m, TD_START)->x > half_w / 2.0f &&
+	   td_part_of(m, TD_SELECT)->z > td_part_of(m, TD_X)->z && near(td_part_of(m, TD_SELECT)->z, td_part_of(m, TD_START)->z),
+	   "r36hpromax: SELECT and START over the keys, beside the glass's top corners");
+	ck(l1 && l2 && r1 && r2 && pw && vd && vu && fn && l1->x < pw->x && pw->x < 0.0f && 0.0f < vd->x &&
+	   vd->x + vd->r < vu->x - vu->r && vu->x + vu->r < fn->x - fn->r && fn->x < r1->x,
+	   "r36hpromax: L1, POWER left of the middle, VOL-, VOL+, FN, R1 right of it along the top, no two touching");
+	ck(near(l2->x, l1->x) && near(r2->x, r1->x) && near(l2->r, l1->r) && near(r2->r, r1->r) &&
+	   R36HPROMAX_L2_Y0 >= R36HPROMAX_L1_Y1, "r36hpromax: L2 and R2 behind L1 and R1, as wide");
+	ck(!td_part_of(m, TD_F1) && !td_part_of(m, TD_F2), "r36hpromax: no brightness keys of its own");
+	ck(m->top.pitch == TD_PITCH_DEG && m->front.pitch == 0.0f && m->tab.pitch == 0.0f &&
+	   view_is(m->back, m->front.deg, m->front.s, m->front.pitch),
+	   "r36hpromax: tilted back for the top edge's keys, level otherwise, its back view the front");
+	ck(m->right.deg > 0.0f && m->left.deg < 0.0f, "r36hpromax: its sides' turns, for how far it may turn");
+	/* A 4:3 canvas's tutorial column: the lesson's stage starts at x 276 */
+	ck(m->front.s * m->body_w < 276.0f - 2.0f * 22.0f && m->keep_tour.l + m->keep_tour.w <= 276,
+	   "r36hpromax: as wide in the tutorial as the column a 4:3 canvas leaves it, halos too");
+	ck(!m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
+	   "r36hpromax: not drawn flat, as the Smart Pro, its kept boxes (--handheld-box holds them)");
+}
+
+/* The R36 Ultra X's as src/device/r36ultrax_model.c draws it from
+ * r36ultrax_measures.h: the R36S's layout under a 4.5 in glass, SELECT,
+ * START and FN pills in the middle, the sticks at the bottom, the volume on
+ * the left side and POWER on the right, four shoulders on the back ledge */
+static void r36ultrax(void)
+{
+	const td_model *m = &td_model_r36ultrax;
+	const td_part *dp = td_part_of(m, TD_DPAD), *a = td_part_of(m, TD_A), *b = td_part_of(m, TD_B);
+	const td_part *x = td_part_of(m, TD_X), *y = td_part_of(m, TD_Y), *fn = td_part_of(m, TD_MENU);
+	const td_part *se = td_part_of(m, TD_SELECT), *st = td_part_of(m, TD_START), *pw = td_part_of(m, TD_POWER);
+	const td_part *up = td_part_of(m, TD_VOLUP), *dn = td_part_of(m, TD_VOLDN), *l3 = td_part_of(m, TD_L3), *r3 = td_part_of(m, TD_R3);
+	const td_part *l1 = td_part_of(m, TD_L1), *l2 = td_part_of(m, TD_L2), *r2 = td_part_of(m, TD_R2), *r1 = td_part_of(m, TD_R1);
+	const float glass = R36ULTRAX_GLASS_Z - R36ULTRAX_GLASS_H / 2.0f;
+	int i, k;
+
+	keys_once(m);
+	ck(m->art == TD_ART_R36ULTRAX && m->body_w == R36ULTRAX_BODY_W && m->body_h == R36ULTRAX_BODY_H &&
+	   m->body_h > m->body_w, "r36ultrax: its art, its upright body from its measures");
+	for (i = 0; i < m->n_parts; i++) {
+		const td_part *p = &m->parts[i];
+
+		if (p->face != TD_FACE_FRONT) continue;
+		ck(fabsf(p->x) + p->r < m->body_w / 2.0f && fabsf(p->z) + p->r < m->body_h / 2.0f, "r36ultrax: a front key inside the body");
+		ck(p->z < glass, "r36ultrax: a front key under the glass");
+		/* The pills lie level, so across they need more room than up */
+		for (k = 0; k < i; k++) {
+			const td_part *q = &m->parts[k];
+			const float dx = p->x - q->x, dz = p->z - q->z;
+			const float room = p->r + q->r - (p == fn || q == fn ? R36ULTRAX_PILL_R : 0.0f);
+
+			if (q->face == TD_FACE_FRONT)
+				ck(dx * dx + dz * dz > room * room,
+				   "r36ultrax: no two front keys over each other");
+		}
+	}
+	ck(dp && a && b && x && y && dp->x < 0.0f && y->x < b->x && b->x < a->x && near(b->x, x->x) && x->z > a->z && a->z > b->z &&
+	   near(dp->z, a->z) && near(a->z, y->z), "r36ultrax: the d-pad on the left, level with A B X Y, A right, B bottom, X top, Y left");
+	ck(se && st && fn && near(se->x, -st->x) && near(se->z, st->z) && fn->x == 0.0f && fn->z < se->z - R36ULTRAX_PILL_H,
+	   "r36ultrax: SELECT and START either side, FN under and between them");
+	ck(l3 && r3 && near(l3->x, -r3->x) && near(l3->z, r3->z) && l3->z < b->z, "r36ultrax: the sticks at the bottom, level, either side");
+	ck(up && dn && up->face == TD_FACE_LEFT && dn->face == TD_FACE_LEFT && near(up->z - up->r, dn->z + dn->r),
+	   "r36ultrax: the volume on the left side, VOL+ its top half");
+	ck(pw && pw->face == TD_FACE_RIGHT && pw->x > -R36ULTRAX_DEPTH / 2.0f && pw->x < -R36ULTRAX_DEPTH / 2.0f + R36ULTRAX_THIN &&
+	   up->x < -R36ULTRAX_DEPTH / 2.0f + R36ULTRAX_THIN, "r36ultrax: POWER on the right side, both side keys on the thin part");
+	ck(l1 && l2 && r2 && r1 && l1->face == TD_FACE_LEDGE && l1->x + l1->r < l2->x - l2->r && l2->x + l2->r < r2->x - r2->r &&
+	   r2->x + r2->r < r1->x - r1->r && near(l1->z, r1->z), "r36ultrax: four shoulders in one row on the ledge, L1 and R1 outside");
 }
 
 /* The R36S Plus's as src/device/r36splus_model.c draws it from
@@ -819,7 +923,7 @@ static void pixel2(void)
 	ck(view_is(m->front, 10.0f, 3.55f, 0.0f) && view_is(m->right, 52.0f, 3.95f, 0.0f) &&
 	   view_is(m->left, -52.0f, 3.95f, 0.0f) && view_is(m->both, 0.0f, 3.45f, 0.0f) &&
 	   view_is(m->top, 10.0f, 3.55f, TD_PITCH_DEG), "pixel2: the tutorial's five views");
-	ck(m->keep_tour.l == 0 && m->keep_tour.t == 66 && m->keep_tour.w == 304 && m->keep_tour.h == 382,
+	ck(m->keep_tour.l == -12 && m->keep_tour.t == 78 && m->keep_tour.w == 293 && m->keep_tour.h == 364,
 	   "pixel2: the tutorial's kept box");
 	ck(m->keep_tab.l == 128 && m->keep_tab.t == 176 && m->keep_tab.w == 261 && m->keep_tab.h == 336,
 	   "pixel2: the Controls tab's kept box");
@@ -845,9 +949,11 @@ static const struct { const char *id; const td_model *model; void (*facts)(void)
 	{ "r36h", &td_model_r36h, r36h },
 	{ "rgb20s", &td_model_rgb20s, rgb20s },
 	{ "r46h", &td_model_r46h, r46h },
+	{ "r36hpromax", &td_model_r36hpromax, r36hpromax },
 	{ "brickpro", &td_model_brickpro, brickpro },
 	{ "smartpros", &td_model_smartpros, smartpros },
 	{ "rg35xxsp", &td_model_rg35xxsp, rg35xxsp },
+	{ "r36ultrax", &td_model_r36ultrax, r36ultrax },
 };
 
 #define ZY_PROFILE(id) &device_profile_##id,

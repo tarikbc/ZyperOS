@@ -48,16 +48,20 @@
 #define TOUR_TOP ((float)canvas_row_y())
 #define TOUR_FOOT ((float)canvas_more_h())
 
-/* The stage, 11.10: 680 x 340 at (172, 84). */
-#define STAGE_X 172
+/* The stage, 11.10: 560 x 340 at (232, 84). */
+#define STAGE_X 232
 #define STAGE_Y 84
-#define STAGE_W 680
+#define STAGE_W 560
 #define STAGE_H 340
 /* The glyph on the stage's bottom edge, the lines under it. */
 #define GLYPH_Y 424
 #define TITLE_Y 516
 #define LINE_Y  578
 #define NOTE_Y  624
+/* What a title, a line or a note keeps from the screen's right edge: the
+ * handheld's body keeps about as much from the left one. The longest line of
+ * the ten languages, 910 wide, is on one row in it. */
+#define WORDS_MARGIN (2 * DS_INSET)
 
 /* Zyper in a step: 120 high, his middle at (96, 684), so his hop (24 up)
  * clears the line above him; up from under the bottom edge for the reward
@@ -341,17 +345,31 @@ static float words_w(ui_font_role role, const char *s)
 	return (float)ui_text_width(ui_font(role), s);
 }
 
-/* A lesson's title, line or note: centered under the stage, or as near as
- * keeps it the inset from the right edge. Only the Pixel 2's block, moved
- * right for the handheld, has a line that needs it (Music's is wider than
- * the stage); the Brick's are all centered. */
-static void lesson_words(SDL_Renderer *r, ui_font_role role, const char *s, float cy, ds_rgb c)
+/* The one center a lesson's title, line and note share (a NULL is none):
+ * under the stage, or as near as keeps the widest of them WORDS_MARGIN from
+ * the right edge, so a long line takes the others with it. */
+static float words_cx(const char *title, const char *line, const char *note)
 {
-	float cx = 512.0f;
+	float w = title ? words_w(UI_F_TITLE, title) : 0.0f;
 
-	if (!s) return;
-	cx = fminf(cx, TOUR_CW - DS_INSET - g_ox - words_w(role, s) / 2.0f);
-	words(r, role, s, cx, cy, 0, c, 1.0f);
+	if (line) w = fmaxf(w, words_w(UI_F_META, line));
+	if (note) w = fmaxf(w, words_w(UI_F_META, note));
+	return fminf(512.0f, TOUR_CW - WORDS_MARGIN - g_ox - w / 2.0f);
+}
+
+/* A step's own at `now`. The reward's note and Settings' offer of another
+ * button come later than the lesson: where one is too wide for its place,
+ * the words move over as it comes. Settings taken by another button says a
+ * line of its own, at its place at once. */
+static float lesson_cx(const tour *t, uint32_t now)
+{
+	const tour_info *st = tour_step_info(t->step);
+	const bool told = t->done && t->other_took != IN_NONE, offer = tour_other_up(t, now);
+	const float cx = words_cx(st->title, told ? NULL : tour_line(t), told ? NULL : st->note);
+
+	if (!t->done && !offer) return cx;
+	return lerpf(cx, fminf(cx, words_cx(NULL, tour_line(t), tour_note(t, now))),
+	             told ? 1.0f : tour_ease(TC_OUT, now, offer ? tour_other_at(t) : t->done_at, DS_MS_MOVE));
 }
 
 /* ---- Zyper ------------------------------------------------------------------- */
@@ -541,7 +559,7 @@ static float scl(float d)
 }
 
 /* The focused card at rest, on the stage. */
-#define CARD_X 265
+#define CARD_X ((STAGE_W - CARD_W) / 2.0f)
 #define CARD_Y 50
 #define CARD_W 150
 #define CARD_H 200
@@ -567,7 +585,7 @@ static void shelf(SDL_Renderer *r, float fpos, const shelf_opt *o, const tour_ho
 			if (a > 2.9f || focus != (pass == 1) || (focus && o->hide_focus)) continue;
 			op = a <= 2.0f ? 1.0f - 0.12f * a : fmaxf(0.0f, 0.76f - 0.76f * (a - 2.0f) / 0.9f);
 			if (!focus) op *= o->dim;
-			lcard(r, TOUR_LITTLE[i].rgb, 340.0f + off_x(d), 150.0f, scl(d), op, fmaxf(0.0f, 1.0f - a),
+			lcard(r, TOUR_LITTLE[i].rgb, STAGE_W / 2.0f + off_x(d), 150.0f, scl(d), op, fmaxf(0.0f, 1.0f - a),
 			      focus ? o->focus_sx : 1.0f);
 		}
 }
@@ -591,7 +609,7 @@ static void card_fill(SDL_Renderer *r, float x, float y, float w, float h, float
 
 /* A stand-in game, in shades of its system's color - content, not chrome:
  * a sky, two hills, ground tiles that scroll, a row of blocks, three coins
- * that spin and a hero who hops. In the stage's units, 680 x 340. */
+ * that spin and a hero who hops. In the stage's units. */
 static void game(SDL_Renderer *r, unsigned sys, uint32_t now)
 {
 	const unsigned white = 0xFFFFFF, black = 0x000000;
@@ -604,7 +622,7 @@ static void game(SDL_Renderer *r, unsigned sys, uint32_t now)
 	float px, jt, jump, hy;
 	int i, leg;
 
-	grad_rr(r, 0, 0, 680, 340, 0, 0, col(sky1, 1.0f), col(sky2, 1.0f));
+	grad_rr(r, 0, 0, STAGE_W, STAGE_H, 0, 0, col(sky1, 1.0f), col(sky2, 1.0f));
 	for (i = 0; i < 3; i++) {
 		float x = (float)(fmod(fmod(clouds[i][0] - t * (0.015 + 0.006 * i), 860.0) + 860.0, 860.0)) - 120.0f;
 
@@ -612,7 +630,7 @@ static void game(SDL_Renderer *r, unsigned sys, uint32_t now)
 	}
 	ellipse(r, -80 + 190, 180 + 190, 190, 190, col(hill, 1.0f));
 	ellipse(r, 360 + 230, 200 + 230, 230, 230, col(hill2, 1.0f));
-	rr(r, 0, 276, 680, 64, 0, col(dark, 1.0f));
+	rr(r, 0, 276, STAGE_W, 64, 0, col(dark, 1.0f));
 	for (i = -1; i < 19; i++) rr(r, i * 40.0f - scroll, 276, 36, 22, 0, col(mid, 1.0f));
 	px = (float)fmod(fmod(560.0 - t * 0.08, 900.0) + 900.0, 900.0) - 120.0f;
 	for (i = 0; i < 3; i++) {
@@ -665,63 +683,54 @@ static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
  * small, as it is now (DESIGN.md 11.10), drawn once into a texture of its
  * own and drawn from there squashed across: SDL can scale a picture in x,
  * and the words on it turn with it. Its name over a rule in the system's
- * color, and three of its rows - Synopsis in focus, as the screen opens,
- * Year, and Favorite, Off or On with Y's glyph after it. Two textures, one
- * a word apart from the other: Favorite Off, and On, which Y crossfades to.
+ * color, and three of its rows - Synopsis, in focus as the screen opens,
+ * Year, and Favorite, Off or On. Three textures: as it opens, then the
+ * cursor on Favorite, Off, and On, which A crossfades to.
  * Its words are the info screen's own strings, so they say what it says in
  * every language. */
 #define DETAILS_W 504
 #define DETAILS_H 236
 /* Its rows: their pitch from the first's top, the plate inset, the words'
- * inset, and Y's glyph at a hint's size */
+ * inset */
 #define DET_ROW0  68.0f
 #define DET_ROW_H 52.0f
 #define DET_PLATE 12.0f
 #define DET_PAD   28.0f
-#define DET_KEY   32
-#define DET_KEY_GAP 10.0f
 
-static SDL_Texture *details_tex[2];
+enum { DET_OPEN, DET_FAV_OFF, DET_FAV_ON, DET_N };
+static SDL_Texture *details_tex[DET_N];
 static int details_theme = -1;
 static lang details_lang;   /* its words' language, with the theme its key */
 /* A render target that would not be made or set is not asked for again on
  * every frame, and is said once: the details are then not drawn. */
 static bool details_failed;
 
-/* Y's glyph on the Favorite row: its middle, in the sheet's units */
-static float det_key_x(void)
-{
-	return DETAILS_W - DET_PAD - ui_button_width("Y", DET_KEY) / 2.0f;
-}
-
 static float det_row_y(int i)
 {
 	return DET_ROW0 + DET_ROW_H * ((float)i + 0.5f);
 }
 
-static void details_paint(SDL_Renderer *r, bool fav)
+static void details_paint(SDL_Renderer *r, int which)
 {
 	const ds_theme *t = theme();
 	const float right = DETAILS_W - DET_PAD;
-	const float bw = (float)ui_button_width("Y", DET_KEY);
+	const int at = which == DET_OPEN ? 0 : 2;   /* the row in focus */
 
 	rr(r, 0, 0, DETAILS_W, DETAILS_H, DS_RADIUS_ROW, col(rgb(t->surface), 1.0f));
 	ring(r, 0, 0, DETAILS_W, DETAILS_H, DS_RADIUS_ROW, DS_FRAME, col(rgb(t->edge), 1.0f));
 	words(r, UI_F_META, "Chrono Trigger", DETAILS_W / 2.0f, 32, 0, t->text_soft, 1.0f);
 	rr(r, DET_PAD, 56, DETAILS_W - 2.0f * DET_PAD, DS_RULE, 0, col(ui_sys_mark(SNES), 1.0f));
-	/* Synopsis in focus: the accent plate, its word on-accent */
-	rr(r, DET_PLATE, DET_ROW0 + 2.0f, DETAILS_W - 2.0f * DET_PLATE, DET_ROW_H - 4.0f, 10.0f,
+	/* The row in focus: the accent plate, its words on-accent */
+	rr(r, DET_PLATE, det_row_y(at) - DET_ROW_H / 2.0f + 2.0f, DETAILS_W - 2.0f * DET_PLATE, DET_ROW_H - 4.0f, 10.0f,
 	   col(rgb(t->accent), 1.0f));
-	words(r, UI_F_META, T(S_GAMEMENU_SYNOPSIS), DET_PAD, det_row_y(0), -1, t->on_accent, 1.0f);
+	words(r, UI_F_META, T(S_GAMEMENU_SYNOPSIS), DET_PAD, det_row_y(0), -1, at == 0 ? t->on_accent : t->text_soft, 1.0f);
 	/* Year, a fact and no row to open: text-dim both sides */
 	words(r, UI_F_META, T(S_GAMEMENU_YEAR), DET_PAD, det_row_y(1), -1, t->text_dim, 1.0f);
 	words(r, UI_F_META, "1995", right, det_row_y(1), 1, t->text_dim, 1.0f);
-	/* Favorite, its state and Y's glyph after it */
-	words(r, UI_F_META, T(S_CONTROLS_FAVORITE), DET_PAD, det_row_y(2), -1, t->text_soft, 1.0f);
-	words(r, UI_F_META, T(fav ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), right - bw - DET_KEY_GAP,
-	      det_row_y(2), 1, t->text_dim, 1.0f);
-	ui_button(r, "Y", (int)lroundf(det_key_x()), (int)lroundf(det_row_y(2)), DET_KEY,
-	          UI_BUTTON_PLAIN);
+	/* Favorite and its state */
+	words(r, UI_F_META, T(S_CONTROLS_FAVORITE), DET_PAD, det_row_y(2), -1, at == 2 ? t->on_accent : t->text_soft, 1.0f);
+	words(r, UI_F_META, T(which == DET_FAV_ON ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), right, det_row_y(2), 1,
+	      at == 2 ? t->on_accent : t->text_dim, 1.0f);
 }
 
 static void details_make(SDL_Renderer *r)
@@ -729,12 +738,12 @@ static void details_make(SDL_Renderer *r)
 	const float was_op = g_op, was_x = g_ox, was_y = g_oy;
 	int i;
 
-	if (details_failed || (details_tex[0] && details_tex[1] && details_theme == theme_index() &&
+	if (details_failed || (details_tex[0] && details_tex[1] && details_tex[2] && details_theme == theme_index() &&
 	                       details_lang == i18n_lang()))
 		return;
 	g_op = 1.0f;
 	g_ox = g_oy = 0.0f;
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < DET_N; i++) {
 		if (!details_tex[i])
 			details_tex[i] = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET,
 			                                   DETAILS_W, DETAILS_H);
@@ -747,7 +756,7 @@ static void details_make(SDL_Renderer *r)
 		SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
 		SDL_SetRenderDrawColor(r, 0, 0, 0, 0);
 		SDL_RenderClear(r);
-		details_paint(r, i == 1);
+		details_paint(r, i);
 	}
 	g_op = was_op;
 	g_ox = was_x;
@@ -758,15 +767,15 @@ static void details_make(SDL_Renderer *r)
 	details_lang = i18n_lang();
 }
 
-/* The sheet `sx` of its width, centered on the stage; `fav` its Favorite
- * On, at `op` of g_op over the Off one, and only that one lifted */
-static void details_at(SDL_Renderer *r, float sx, int fav, float op)
+/* The sheet `which` at `sx` of its width, centered on the stage, at `op` of
+ * g_op; the one that is On goes over the Off one, so it alone has no lift */
+static void details_at(SDL_Renderer *r, float sx, int which, float op)
 {
-	const float w = DETAILS_W * sx, x = 340.0f - w / 2.0f, y = 158.0f - DETAILS_H / 2.0f;
-	SDL_Texture *tex = details_tex[fav];
+	const float w = DETAILS_W * sx, x = STAGE_W / 2.0f - w / 2.0f, y = 158.0f - DETAILS_H / 2.0f;
+	SDL_Texture *tex = details_tex[which];
 
 	if (details_failed || !tex || w <= 0.5f || op * g_op <= 0.004f) return;
-	if (!fav)
+	if (which != DET_FAV_ON)
 		ui_lift_k(r, &(SDL_Rect){ (int)lroundf(x + g_ox), (int)lroundf(y + g_oy), (int)lroundf(w),
 		                          DETAILS_H }, SNES, UI_LIFT_FOCUS_SMALL, g_op);
 	SDL_SetTextureAlphaMod(tex, (Uint8)(255.0f * clampf(op * g_op, 0.0f, 1.0f) + 0.5f));
@@ -775,23 +784,14 @@ static void details_at(SDL_Renderer *r, float sx, int fav, float op)
 
 static void details(SDL_Renderer *r, float sx)
 {
-	details_at(r, sx, 0, 1.0f);
+	details_at(r, sx, DET_OPEN, 1.0f);
 }
 
-/* Y in the details: Favorite's Off crossfades to On `a` of the way, and the
- * row's own Y presses with the big one, a selected key's (11.9) */
-static void details_fav(SDL_Renderer *r, float a, float press)
+/* A on Favorite in the details: its Off crossfades to On `a` of the way */
+static void details_fav(SDL_Renderer *r, float a)
 {
-	const ds_theme *t = theme();
-	const float x0 = 340.0f - DETAILS_W / 2.0f, y0 = 158.0f - DETAILS_H / 2.0f;
-	const float kx = x0 + det_key_x(), ky = y0 + det_row_y(2);
-
-	details_at(r, 1.0f, 0, 1.0f);
-	details_at(r, 1.0f, 1, a);
-	if (press <= 0.004f || details_failed || !details_tex[0]) return;
-	ellipse(r, kx, ky, DET_KEY / 2.0f + 2.0f, DET_KEY / 2.0f + 2.0f, col(rgb(t->surface), 1.0f));
-	ui_button_pressed(r, "Y", (int)lroundf(kx + g_ox), (int)lroundf(ky + g_oy), DET_KEY,
-	                  UI_BUTTON_PLAIN, press, 1.0f, g_op);
+	details_at(r, 1.0f, DET_FAV_OFF, 1.0f);
+	details_at(r, 1.0f, DET_FAV_ON, a);
 }
 
 /* A menu over the little shelf (MENU), open `z` of the way: 8.2's open, from
@@ -810,7 +810,7 @@ static void menu_panel_x(SDL_Renderer *r, float z, float quit)
 {
 	static const float lab_w[5] = { 118, 96, 132, 108, 84 }, val_w[5] = { 0, 34, 70, 58, 46 };
 	const ds_theme *t = theme();
-	const float k = 0.96f + 0.04f * z, cx = 340.0f, cy = 172.0f;
+	const float k = 0.96f + 0.04f * z, cx = STAGE_W / 2.0f, cy = 172.0f;
 	const float was = g_op;
 	int i;
 
@@ -844,7 +844,11 @@ static void menu_panel_x(SDL_Renderer *r, float z, float quit)
 	g_op = was;
 }
 
-/* MP4's Now Playing (SELECT), faded in `z`. */
+/* MP4's Now Playing (SELECT), faded in `z`: the cover, and in what the stage
+ * leaves beside it the heading, the album, the bar and its times */
+#define NP_COVER 160
+#define NP_X (DS_INSET + NP_COVER + DS_INSET)
+#define NP_W (STAGE_W - DS_INSET - NP_X)
 static void now_playing(SDL_Renderer *r, float z, uint32_t now)
 {
 	const ds_theme *t = theme();
@@ -853,17 +857,17 @@ static void now_playing(SDL_Renderer *r, float z, uint32_t now)
 
 	g_op = was * z;
 	rr(r, 0, 0, STAGE_W, STAGE_H, 0, col(mix(rgb(t->ground), rgb(t->surface), 1.0f / 3.0f), 1.0f));
-	ui_lift_k(r, &(SDL_Rect){ (int)(52 + g_ox), (int)(62 + g_oy), 200, 200 },
+	ui_lift_k(r, &(SDL_Rect){ (int)(DS_INSET + g_ox), (int)(82 + g_oy), NP_COVER, NP_COVER },
 	          rgb(t->accent), UI_LIFT_FOCUS_SMALL, g_op);
-	rr(r, 52, 62, 200, 200, 0, col(rgb(t->raised), 1.0f));
-	ellipse(r, 152, 162, 70, 70, col(rgb(t->edge), 1.0f));
-	ellipse(r, 152, 162, 16, 16, col(rgb(t->text_dim), 1.0f));
-	words(r, UI_F_META, T(S_TOUR_DEMO_NOW_PLAYING), 288, 92, -1, t->text_dim, 1.0f);
-	words(r, UI_F_LABEL, T(S_TOUR_DEMO_MIX), 288, 150, -1, t->text, 1.0f);
-	rr(r, 288, 204, 340, DS_BAR, 3, col(rgb(t->track), 1.0f));
-	rr(r, 288, 204, 340 * prog, DS_BAR, 3, col(rgb(t->accent_ink), 1.0f));
-	words(r, UI_F_META, "1:12", 288, 250, -1, t->text_dim, 1.0f);
-	words(r, UI_F_META, "3:40", 628, 250, 1, t->text_dim, 1.0f);
+	rr(r, DS_INSET, 82, NP_COVER, NP_COVER, 0, col(rgb(t->raised), 1.0f));
+	ellipse(r, DS_INSET + NP_COVER / 2.0f, 162, 56, 56, col(rgb(t->edge), 1.0f));
+	ellipse(r, DS_INSET + NP_COVER / 2.0f, 162, 13, 13, col(rgb(t->text_dim), 1.0f));
+	words(r, UI_F_META, T(S_TOUR_DEMO_NOW_PLAYING), NP_X, 104, -1, t->text_dim, 1.0f);
+	words(r, UI_F_MENU, T(S_TOUR_DEMO_MIX), NP_X, 156, -1, t->text, 1.0f);
+	rr(r, NP_X, 204, NP_W, DS_BAR, 3, col(rgb(t->track), 1.0f));
+	rr(r, NP_X, 204, NP_W * prog, DS_BAR, 3, col(rgb(t->accent_ink), 1.0f));
+	words(r, UI_F_META, "1:12", NP_X, 246, -1, t->text_dim, 1.0f);
+	words(r, UI_F_META, "3:40", STAGE_W - DS_INSET, 246, 1, t->text_dim, 1.0f);
 	g_op = was;
 }
 
@@ -871,6 +875,7 @@ static void now_playing(SDL_Renderer *r, float z, uint32_t now)
  * stand-in the loop slides onto the stage, the pill's top left at (x, y);
  * and the unlock's, its hold's segments (OSDBAR_UNLOCK). */
 #define STANDIN_K 0.8f
+#define STANDIN_PILL 452
 static SDL_Texture *bar_tex;
 static int bar_key = -1;
 
@@ -902,9 +907,9 @@ static void standin_bar(SDL_Renderer *r, int kind, int level, float done, float 
 		bar_key = key;
 	}
 	SDL_SetTextureAlphaMod(bar_tex, (Uint8)(255.0f * clampf(op * g_op, 0.0f, 1.0f) + 0.5f));
-	/* The buffer's margin is 12 units each side of the pill, at 0.8 */
+	/* The pill stands in the middle of its buffer, 12 units over it */
 	SDL_RenderCopyF(r, bar_tex, NULL,
-	                &(SDL_FRect){ x - 12.0f * STANDIN_K + g_ox, y - 12.0f * STANDIN_K + g_oy,
+	                &(SDL_FRect){ x - (OSDBAR_W - STANDIN_PILL) / 2.0f * STANDIN_K + g_ox, y - 12.0f * STANDIN_K + g_oy,
 	                              (float)w, (float)h });
 }
 
@@ -927,9 +932,9 @@ static void power_demo(SDL_Renderer *r, float t, bool zyper_on, const tour_hooks
 	}
 	rr(r, 0, 0, STAGE_W, STAGE_H, 0, col(rgb(th->ground), 1.0f - shelf_op));
 	if (zyper_on && t > DS_MS_FADE_OUT && hk && hk->poweroff && g_op > 0.004f)
-		hk->poweroff(hk->ctx, (unsigned)(t - DS_MS_FADE_OUT), 340.0f + g_ox, 118.0f + g_oy,
+		hk->poweroff(hk->ctx, (unsigned)(t - DS_MS_FADE_OUT), STAGE_W / 2.0f + g_ox, 118.0f + g_oy,
 		             160.0f, -120.0f + g_ox, (Uint8)(255.0f * clampf(g_op, 0.0f, 1.0f) + 0.5f));
-	words(r, UI_F_META, T(S_TOUR_DEMO_SAVED), 340, 244, 0, th->text_soft,
+	words(r, UI_F_META, T(S_TOUR_DEMO_SAVED), STAGE_W / 2.0f, 244, 0, th->text_soft,
 	      clampf((t - 2.0f * DS_MS_FADE_OUT) / DS_MS_FADE_OUT, 0.0f, 1.0f));
 }
 
@@ -1118,7 +1123,7 @@ static void unlock_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tou
 	 * real one, over the dark and the shelf coming back */
 	if (pill > 0.0f)
 		standin_bar(r, OSDBAR_UNLOCK, (int)(fill * OSDBAR_HOLD_STEPS + 0.0001f), open,
-		            (STAGE_W - 452.0f * STANDIN_K) / 2.0f, 22.0f - 14.0f * (1.0f - pin), pill);
+		            (STAGE_W - STANDIN_PILL * STANDIN_K) / 2.0f, 22.0f - 14.0f * (1.0f - pin), pill);
 }
 
 /* ---- a step's stage --------------------------------------------------------------- */
@@ -1131,12 +1136,12 @@ static void stage_at(SDL_Renderer *r, const tour *t, float a, uint32_t now, cons
 	switch (t->step) {
 	case TOUR_A: zoom(r, a, now, hk); break;
 	case TOUR_B: zoom(r, 1.0f - a, now, hk); break;
-	case TOUR_Y:
-		/* In the details X opened: Favorite turns On, as Y does there */
+	case TOUR_FAV:
+		/* In the details X opened, the cursor on Favorite: A turns it On */
 		o.dim = 0.25f;
 		o.hide_focus = true;
 		shelf(r, 0.0f, &o, hk);
-		details_fav(r, a, tour_part_press(t, TP_Y, now));
+		details_fav(r, a);
 		break;
 	case TOUR_X:
 		/* The card squashes across to nothing in the first half of turn,
@@ -1192,7 +1197,7 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 		lv = (vol ? 11 : 6) + (tl >= 600) + (tl >= 1000);
 		if (in * (1.0f - out) > 0.0f)
 			standin_bar(r, vol ? OSDBAR_VOLUME : OSDBAR_BRIGHT, lv, 0.0f,
-			            (STAGE_W - 452.0f * STANDIN_K) / 2.0f, 22.0f - 14.0f * (1.0f - in),
+			            (STAGE_W - STANDIN_PILL * STANDIN_K) / 2.0f, 22.0f - 14.0f * (1.0f - in),
 			            in * (1.0f - out));
 		return;
 	}
@@ -1242,14 +1247,13 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 /* ---- a step's frame ----------------------------------------------------------------- */
 
 /* A segment a step at the top center, 40 x 6 and 8 apart, narrower where
- * that many would pass the inset at the screen's right (the lessons' strip
- * stands over the stage, moved right for the handheld beside it), the same
- * in every step: done **accent-ink**, current
- * **text**, to come **track**. `cur` the lesson on, `done` its press. */
+ * that many would pass the screen's insets, the same in every step: done
+ * **accent-ink**, current **text**, to come **track**. `cur` the lesson on,
+ * `done` its press. */
 static void progress(SDL_Renderer *r, int n, int cur, bool done)
 {
 	const ds_theme *t = theme();
-	const float room = SCR_W - 2.0f * (TOURDEV_SHIFT + DS_INSET), gap = 8.0f;
+	const float room = SCR_W - 2.0f * DS_INSET, gap = 8.0f;
 	const float w = fminf(40.0f, floorf((room + gap) / (float)n) - gap);
 	const float left = (SCR_W - ((float)n * (w + gap) - gap)) / 2.0f;
 	int i;
@@ -1262,7 +1266,7 @@ static void progress(SDL_Renderer *r, int n, int cur, bool done)
 }
 
 /* The reward's check: a 76 **accent** disc with the **on-accent** check
- * centered on (cx, cy), a lesson's at the stage's top right, (852, 84), and a
+ * centered on (cx, cy), a lesson's at the stage's top right corner, and a
  * choice's on the kept one's top right corner. */
 static void check_at(SDL_Renderer *r, float cx, float cy, float op, float sc)
 {
@@ -1280,7 +1284,7 @@ static void check_at(SDL_Renderer *r, float cx, float cy, float op, float sc)
 
 static void check(SDL_Renderer *r, float op, float sc)
 {
-	check_at(r, 852.0f, 84.0f, op, sc);
+	check_at(r, STAGE_X + STAGE_W, STAGE_Y, op, sc);
 }
 
 /* The glyph part a key's name presses (TG_KEYS' halves) */
@@ -1555,7 +1559,7 @@ static float bubble_room(const tour *t)
  * goes, in the bubble's own motion, so his answer never lies over it (in a
  * language whose answer is two lines or a long one, the note's row is the
  * bubble's) */
-static void lesson_note(SDL_Renderer *r, const tour *t, uint32_t now, const char *s, ds_rgb c)
+static void lesson_note(SDL_Renderer *r, const tour *t, uint32_t now, const char *s, float cx, ds_rgb c)
 {
 	const corner_say b = corner_say_now(t, now);
 	float yield = 0.0f;
@@ -1563,17 +1567,15 @@ static void lesson_note(SDL_Renderer *r, const tour *t, uint32_t now, const char
 	if (!s) return;
 	if (b.say && b.op > 0.0f) {
 		const float nw = words_w(UI_F_META, s), nh = (float)ui_font_line(UI_F_META);
-		const float ncx = fminf(512.0f, TOUR_CW - DS_INSET - g_ox - nw / 2.0f) + g_ox;
 		float top, bw, bh;
 
 		bubble_box(b.say, BUBBLE_X, b.cy, bubble_room(t), &top, &bw, &bh);
 		/* 8 units clear, the room a word keeps from a key's glyph (11.4) */
-		if (BUBBLE_X + bw + 8.0f > ncx - nw / 2.0f && top - 8.0f < NOTE_Y + g_oy + nh / 2.0f)
+		if (BUBBLE_X + bw + 8.0f > cx + g_ox - nw / 2.0f && top - 8.0f < NOTE_Y + g_oy + nh / 2.0f)
 			yield = b.op;
 	}
 	if (yield >= 1.0f) return;
-	words(r, UI_F_META, s, fminf(512.0f, TOUR_CW - DS_INSET - g_ox - words_w(UI_F_META, s) / 2.0f),
-	      NOTE_Y, 0, c, 1.0f - yield);
+	words(r, UI_F_META, s, cx, NOTE_Y, 0, c, 1.0f - yield);
 }
 
 static void step_corner(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
@@ -1607,8 +1609,10 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	 * difference; with no handheld the block stands in the middle. */
 	const float lx = tourdev_shown(t) ? TOURDEV_SHIFT + 2.0f * TOUR_MID : TOUR_MID;
 
-	g_ox = lx;
+	/* The strip is the whole tutorial's, in the middle of the screen */
+	g_ox = TOUR_MID;
 	progress(r, tour_segments(t), tour_segment(t), t->done);
+	g_ox = lx;
 	/* The handheld: tourdev_make kept it at the frame's start */
 	tourdev_draw(r, t, now, device_op(t, now));
 
@@ -1641,15 +1645,17 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	/* The button and its words, fading in with the stage. */
 	g_op = fade_in;
 	glyph(r, t, t->step, 512, GLYPH_Y, now, tour_wrong_pulse(t, now));
-	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
-	lesson_words(r, UI_F_META, tour_line(t), LINE_Y, th->text_soft);
+	const float words_at = lesson_cx(t, now);
+
+	words(r, UI_F_TITLE, st->title, words_at, TITLE_Y, 0, th->text, 1.0f);
+	words(r, UI_F_META, tour_line(t), words_at, LINE_Y, 0, th->text_soft, 1.0f);
 	/* Settings' offer of another button comes in where a note is, in text:
 	 * it is the way on for a unit with no MENU key */
-	if (tour_other_up(t, now)) {
+	if (tour_other_up(t, now) && !t->other_known) {
 		g_op = tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE);
-		lesson_note(r, t, now, tour_note(t, now), th->text);
+		lesson_note(r, t, now, tour_note(t, now), words_at, th->text);
 	} else {
-		lesson_note(r, t, now, tour_note(t, now), th->text_dim);
+		lesson_note(r, t, now, tour_note(t, now), words_at, th->text_dim);
 	}
 	g_op = 1.0f;
 	/* Zyper's corner, his bubble and "START: skip" stay where they are */
@@ -2134,9 +2140,11 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 		g_op = fade_in;
 	}
 
-	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
-	lesson_words(r, UI_F_META, st->line, LINE_Y, th->text_soft);
-	lesson_note(r, t, now, st->note, th->text_dim);
+	const float words_at = words_cx(st->title, st->line, st->note);
+
+	words(r, UI_F_TITLE, st->title, words_at, TITLE_Y, 0, th->text, 1.0f);
+	words(r, UI_F_META, st->line, words_at, LINE_Y, 0, th->text_soft, 1.0f);
+	lesson_note(r, t, now, st->note, words_at, th->text_dim);
 	step_corner(r, t, now, hk);
 }
 
@@ -2149,7 +2157,7 @@ void tour_draw(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *h
 	if (!t || t->over) return;
 	/* Before anything is drawn to the screen: a texture drawn into is a
 	 * render target, and the screen is given back after it. */
-	if (t->step == TOUR_X || t->step == TOUR_Y) details_make(r);
+	if (t->step == TOUR_X || t->step == TOUR_FAV) details_make(r);
 	if (t->step == TOUR_SOUNDS || t->step == TOUR_MUSIC) tiles_make(r);
 	tourdev_make(r, t, now, device_op(t, now));
 	nclips = 0;
@@ -2185,7 +2193,7 @@ void tour_message(SDL_Renderer *r, const char *s, float op)
 
 void tour_draw_free(void)
 {
-	for (int k = 0; k < 2; k++) {
+	for (int k = 0; k < DET_N; k++) {
 		if (details_tex[k]) SDL_DestroyTexture(details_tex[k]);
 		details_tex[k] = NULL;
 	}

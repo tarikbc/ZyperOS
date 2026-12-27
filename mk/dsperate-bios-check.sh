@@ -21,10 +21,18 @@ docker image inspect $IMAGE >/dev/null 2>&1 ||
 	{ echo "no $IMAGE image: mk/build-dsperate.sh builds it" >&2; exit 1; }
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/dsperate-bios.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 cp "$SO" "$W/core.so"
 docker run --rm --platform linux/amd64 -v "$ROOT:/src:ro" -v "$W:/w" $IMAGE \
 	aarch64-linux-gnu-gcc -std=gnu11 -O1 -Wall -Wextra -Werror -I/src/diatom/src -I/src/diatom/vendor/lz4 \
 	-o /w/check /src/tools/dsperate-bios-check.c /src/src/dsbios.c /src/src/statepeek.c /src/diatom/src/statefile.c \
 	/src/diatom/vendor/lz4/lz4.c -ldl
 docker run --rm --platform linux/arm64 -v "$W:/w" ubuntu:24.04 /w/check /w/core.so /w
+DONE=1

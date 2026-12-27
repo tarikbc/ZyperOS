@@ -12,6 +12,7 @@ import { checkKept } from "../src/kept.js";
 import { guard, writeReads, newIsolate } from "../src/reads.js";
 import { startSession } from "../src/auth/session.js";
 import { newMachine } from "../src/machines.js";
+import { forgetWords } from "../src/words.js";
 import { controlRoomData, recordAlarms } from "../src/control-room.js";
 
 const HOUR = 3600000, DAY = 24 * HOUR, KEPT = "control_room_board";
@@ -34,14 +35,16 @@ describe("rows read, on a Board of the real one's size", () => {
     const report = () => call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token }, envOver });
     // The first after a change reads the tables; until the next one, nobody does
     await costs("the Control Room after a change", 1400, page("/board/control-room", c));
-    await costs("the Control Room", 150, page("/board/control-room", c));
+    // The words, the reporters and ZyperBot's answers of the 14 new posts are about 210 of these, read for each view
+    await costs("the Control Room", 300, page("/board/control-room", c));
     await costs("a report whose answer is made again", 300, report);
     await costs("a report", 30, report);
     // A machine's report between two reads moves no table: the page is made from the kept part
-    await costs("the Control Room, after a report", 155, page("/board/control-room", c));
+    await costs("the Control Room, after a report", 380, page("/board/control-room", c));
     expect(m.top(99)).not.toContain("FROM claim_people");
     await costs("the timer's alarms", 200, () => recordAlarms({ ...env, DB: m.DB }));
     await costs("the stamp", 25, page("/board/control-room/stamp", c));
+    await page("/board/pack")();
     await costs("the list, for a visitor", 550, page("/board"));
     await costs("a search of the list for words", 550, page("/board?q=words"));
     const words = m.rows();
@@ -54,13 +57,35 @@ describe("rows read, on a Board of the real one's size", () => {
       await costs(`${path}, for a visitor, kept`, 2, kept(path));
       expect(m.top()).toMatch(/^2 in 1: SELECT \(SELECT n FROM changes[^\n]*$|^1 in 1: SELECT \(SELECT n FROM changes[^\n]*$/);
     }
+    // The bar's count, which is kept for a minute (waitsNow in src/control-room.js): counted from the kept part,
+    // kept, and counted after a change: about 42 rows, none and about 1,350 of these are the count's
     await costs("an item, for a maintainer", 200, page("/board/50", c));
+    const again = () => call("/board/50", { cookie: c, envOver: { ...envOver, PAGE_CACHE_SECONDS: "300" } });
+    await again();
+    await costs("an item, for a maintainer, with the count kept", 160, again);
+    expect(m.top(99)).not.toContain("FROM machines");
+    await run("UPDATE changes SET n = n + 1 WHERE id = 1");
+    await costs("an item, for a maintainer, after a change", 1500, page("/board/50", c));
     // 14 new posts that ZyperBot has not read: no search for each (one is 627 rows, the 14 were 8,778)
     const fresh = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests r WHERE r.status = 'new' AND r.id NOT IN (SELECT request_id FROM bot_reviews)").first()).n;
     expect(fresh).toBe(14);
-    await costs("To review, with 14 new posts", 850, page("/board/inbox", c));
+    await costs("the Control Room, with 14 new posts", 380, page("/board/control-room", c));
     expect(m.top(99)).not.toContain("SELECT r.id, r.title, r.body");
-    await costs("the page to merge one of them", 850, page("/board/inbox/230/merge", c));
+    // The pack's ranking is kept until a bone, a name or a credit changes (src/ranking.js)
+    await run("UPDATE bones SET amount = amount + 1 WHERE id = 1");
+    await costs("the pack, after a change of its ranking", 330, page("/board/pack"));
+    await costs("the pack", 15, page("/board/pack"));
+    await costs("the pack of all time", 15, page("/board/pack?tab=all"));
+    await costs("the page to merge one of them", 480, page("/board/inbox/230/merge", c));
+    // A search for similar items, as a title is typed: every item's words once, then those of the changed ones
+    await forgetWords();
+    await costs("the first search for similar items in a data centre", 380, page("/board/api/similar?q=words+about+it"));
+    await costs("a search for similar items", 10, page("/board/api/similar?q=words+about+it"));
+    await run("UPDATE requests SET title = 'Another' WHERE id = 7");
+    await costs("a search for similar items, after a change", 12, page("/board/api/similar?q=words+about+it"));
+    // What happened on this person's items: 239 of them are theirs. The first call looks back a week
+    await costs("the tool's activity, a week back", 850, async () => tool(tok, s.id, "activity", {}, { envOver }));
+    await costs("the tool's activity", 60, async () => tool(tok, s.id, "activity", {}, { envOver }));
     await costs("the tool's inbox", 200, async () => tool(tok, s.id, "inbox", {}, { envOver }));
     await costs("a version, for a visitor", 250, page("/board/v/1.1.3"));
     await costs("the README's picture", 25, page("/board/readme.png"));
@@ -81,9 +106,11 @@ describe("a day of the Board", () => {
   // the page asks for the stamp each 15 seconds, and reads itself again each
   // minute, which is the most it does.
   //
-  // 1.62 million. 1.51 is what was measured; the rest are the count of the day's
-  // reads and the guesses at the end
-  const VISIBLE = 10, LIMIT = 1640000;
+  // About 2.3 million, as measured on 25 December 2026. A maintainer's pages are the
+  // most of it, at their worst: the Control Room for 10 hours with 14 new posts in it
+  // (0.95), and 300 other pages, each more than a minute after the one before it and
+  // after a change, for the bar's count (0.42)
+  const VISIBLE = 10, LIMIT = 2400000;
   it("24 busy hours are well under the free plan's rows", async () => {
     await bigBoard();
     const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB };
@@ -118,6 +145,7 @@ describe("a day of the Board", () => {
     }
     clock.mockRestore();
     await hour("the stamp", 240, page("/board/control-room/stamp", c), VISIBLE);
+    await page("/board/pack")();
     await hour("an item", 233, page("/board/50"));
     await hour("the list", 10, page("/board"));
     await hour("the README's picture", 19, page("/board/readme.png"));
@@ -138,7 +166,19 @@ describe("a day of the Board", () => {
     // How often these come was not measured: they are guesses, on the high side
     await hour("an item, signed in", 20, page("/board/50", c2));
     await hour("a search for a number", 2, page("/board?q=%2350"));
-    await hour("To review, with 14 posts", 12, page("/board/inbox", c), 1);
+    // On the live Board 20 searches an hour, on 24 December 2026. The items change now and then, and a data centre begins anew
+    const search = page("/board/api/similar?q=words+about+it");
+    await forgetWords(); await hour("the first search for similar items", 1, search, 4);
+    await run("UPDATE requests SET title = title || '.' WHERE id = 7");
+    await hour("a search for similar items, after a change", 25, search);
+    // The first call of a tool looks back a week, the next ones to the one before
+    await hour("the tool's first activity", 1, mcp("activity"), 4);
+    await hour("the tool's activity", 4, mcp("activity"));
+    await hour("the pack", 10, page("/board/pack"));
+    await run("UPDATE bones SET amount = amount + 1 WHERE id = 1");
+    await hour("the list, after a change of the pack's ranking", 2, page("/board"));
+    // Any page of a maintainer's: its bar counts the rows that wait, once a minute at most
+    await hour("a maintainer's page, after a change", 300, async () => { await move(); return page("/board/50", c)(); }, 1);
     await hour("the page to merge a post", 12, page("/board/inbox/230/merge", c), 1);
     const logged = () => { const fd = new FormData(); fd.append("body", "It stops here"); fd.append("pics", new File(["boot\n"], "boot.txt")); return call("/board/50/comment", { method: "POST", cookie: c2, body: fd, envOver }).then(r => expect(r.status).toBe(303)); };
     await hour("a comment with a log", 1, logged);
@@ -147,7 +187,7 @@ describe("a day of the Board", () => {
     said.push(["the kept numbers", 1, once]);
     const day = Math.round(said.reduce((a, [, n, one]) => a + n * one, 0)), table = said.map(([what, n, one]) => `${what}: ${Math.round(one)} rows, ${n} a day, ${Math.round(n * one)}`).join("\n");
     expect(day, `${day} rows a day\n${table}`).toBeLessThanOrEqual(LIMIT);
-  });
+  }, 30000);
 });
 
 describe("the part of the line that is kept", () => {

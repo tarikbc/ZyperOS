@@ -1,0 +1,50 @@
+{
+ "key": "LYNX",
+ "name": "Atari Lynx",
+ "description": "The backlight flickers and lights; INSERT GAME blinks, as with no card in; the light goes off",
+ "region": [
+  63,
+  107,
+  103,
+  54
+ ],
+ "still": "text",
+ "frames": [
+  [
+   "off",
+   520
+  ],
+  [
+   "off+on",
+   160
+  ],
+  [
+   "off",
+   120
+  ],
+  [
+   "dark",
+   400
+  ],
+  [
+   "text",
+   2000
+  ],
+  [
+   "text",
+   1400
+  ],
+  [
+   "text+off",
+   160
+  ],
+  [
+   "text",
+   240
+  ],
+  [
+   "off",
+   1000
+  ]
+ ]
+}

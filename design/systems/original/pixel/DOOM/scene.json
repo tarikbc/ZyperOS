@@ -1,0 +1,22 @@
+{
+ "key": "DOOM",
+ "name": "Doom",
+ "description": "The title kicks back and returns",
+ "region": [
+  16,
+  75,
+  222,
+  124
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   400
+  ],
+  [
+   "move",
+   400
+  ]
+ ]
+}

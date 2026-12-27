@@ -899,12 +899,33 @@ int main(int argc, char **argv)
 		      "a game whose zip is damaged: there to take");
 		r = refused_by("ERROR\tcode=core_load\tmsg=/c/y_libretro.so\twhy=machine\tname=\tversion=\n", &e, &got, 0);
 		CHECK(r == RES_DEAD && got && !strcmp(e.why, "machine") && e.name[0] == '\0', "another machine: no name");
+		/* A crash while a game's Vulkan start was not proven: its next starts
+		 * draw with OpenGL ES (src/vkstart.h) */
+		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\tdraw=vulkan\n", &e, &got, 0);
+		CHECK(r == RES_DEAD && plat_resident_vulkan_crashed(), "a crash in a Vulkan start is told as one");
+		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\n", &e, &got, 0);
+		CHECK(r == RES_DEAD && !plat_resident_vulkan_crashed(), "any other crash is not, nor the last game's kept");
+		r = refused_by("EXIT\treason=crash\tsignal=SIGSEGV\tdraw=vulkan\n", &e, &got, 0);
+		CHECK(r == RES_EXIT && plat_resident_crashed() && plat_resident_vulkan_crashed(),
+		      "nor is a crash after RUNNING, before the core's first frame, missed");
 		/* a game sent again forgets what was not taken */
 		r = refused_by("ERROR\tcode=core_load\tmsg=/c/z_libretro.so\twhy=other\tname=\tversion=\n", &e, &got, 1);
 		CHECK(r == RES_DEAD, "a refusal, left untaken");
 		r = refused_by("", &e, &got, 2);
 		CHECK(!got, "a new game starts with nothing left over from the last");
 		CHECK(!strcmp(plat_resident_error(), ""), "and no refusal's code");
+	}
+
+	/* An ERROR that answers another line is no refusal: the wait goes on to
+	 * what comes next, here the core's own */
+	{
+		plat_start_error e;
+		bool got;
+		int r = refused_by("ERROR\tcode=bad_pop\tmsg=/x/move.wav\nERROR\tcode=bad_option\tmsg=y\n"
+		                   "ERROR\tcode=core_missing\tmsg=no core given\n", &e, &got, 0);
+
+		CHECK(r == RES_DEAD && !strcmp(plat_resident_error(), "core_missing"),
+		      "a bad menu sound and a bad option before RUNNING: not what ends the start");
 	}
 
 	/* A core that dies as its game loads: Diatom's last line, then its end

@@ -19,7 +19,8 @@ empty Roms/Arcade:
 4. cps2 gone from the card: its games go;
 5. a game of cps1 started (px2-open's command): Diatom is given Roms/cps1's
    file, and its save state's folder is cps1's, as when cps1 was the shelf's
-   own;
+   own; with an auto state there it goes on from it, and px2-open --fresh
+   starts it from its beginning;
 6. Delete Game on it: its file, cover, state and details in cps1 go, and
    what the same name has in another folder stays;
 7. the copy on the shelf of a set in two folders deleted: the other one is
@@ -40,7 +41,9 @@ import sqlite3
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import fakediatom
 import scratch
@@ -123,12 +126,12 @@ class Start:
     def has(self, text):
         return text in self.log()
 
-    def open(self, path):
+    def open(self, path, more=''):
         """px2-open's command (src/ctl.h): the game started as A on it does"""
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(30)
         s.connect(str(self.ctl / 'ctl.sock'))
-        s.sendall(f'open\tpath={path}\n'.encode())
+        s.sendall(f'open\tpath={path}{more}\n'.encode())
         try:
             return s.recv(1400).decode(errors='replace').strip()
         except OSError as e:
@@ -228,6 +231,20 @@ def one_game(binary, card, tmp):
         check(bool(state) and all('/.zyperos/cps1/' in w for w in state), f"its state in cps1's folder ({state[:1]})")
     walk(binary, card, tmp, '5-play', played)
 
+    # With an auto state: it goes on from there, but for --fresh
+    auto = Path(fakediatom.games(card / 'ZyperOS')[-1]['--exit_state'])
+    auto.parent.mkdir(parents=True, exist_ok=True)
+    auto.write_text('x')
+    for name, more, resume in (('5-goes-on', '', str(auto)), ('5-fresh', '\tfresh=1', '')):
+        def again(s):
+            n = len(fakediatom.games(card / 'ZyperOS'))
+            said = s.open(card / 'Roms/cps1/sf2.zip', more)
+            ok = until(lambda: len(fakediatom.games(card / 'ZyperOS')) > n)
+            got = fakediatom.games(card / 'ZyperOS')[-1].get('--resume', '') if ok else said
+            check(ok and got == resume, f'px2-open{" --fresh" if more else ""}: '
+                  f'{"from its beginning" if more else "on from its auto state"} ({got!r})')
+        walk(binary, card, tmp, name, again)
+
     print('Delete Game on it')
     for rel in ('Roms/cps1/.media/sf2.png', 'Roms/cps3/.media/sf2.png', 'shared/.zyperos/cps1/sf2.zip.auto.state',
                 'shared/.zyperos/cps3/sf2.zip.auto.state'):
@@ -283,7 +300,8 @@ def shots(binary, card, tmp):
         (card / f).parent.mkdir(parents=True, exist_ok=True)
         (card / f).write_bytes(b'x')
         if 'openbor' in f:      # its time is its file's
-            t = time.mktime((2026, 11, 20, 9, 12, 45 - k, 0, 0, -1))
+            # in the launcher's zone (src/db.c's timezone), not this computer's
+            t = datetime(2026, 11, 20, 9, 12, 45 - k, tzinfo=ZoneInfo('America/New_York')).timestamp()
             os.utime(card / f, (t, t))
     subprocess.run([str(binary), '--set', 'startup_system=Screenshots'], env=env_of(card), cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

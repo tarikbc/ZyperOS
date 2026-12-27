@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request, person, vote } from "./helpers.js";
-import { similar, cutTitle } from "../src/requests.js";
+import { cutTitle } from "../src/requests.js";
+import { similar } from "../src/words.js";
 
 beforeEach(wipe);
 const post = (cookie, form) => call("/board/new", { method: "POST", cookie, form: { kind: "bug", handheld: "GKD Pixel 2", found_on: "1.1.1", ...form } });
@@ -114,7 +115,7 @@ describe("posting", () => {
     expect(r.status).toBe(429);
     expect(await r.text()).toContain("You posted 3 in the last 24 hours. Try again in 4 h.");
   });
-  it("shows text as typed: no HTML, long titles cut at a word", async () => {
+  it("shows no HTML of a text, long titles cut at a word", async () => {
     const [c] = await signedIn();
     const long = ("word ".repeat(40) + "end").trim();
     const r = await post(c, { title: long, body: "<img src=x onerror=alert(1)> **bold**", confirm: "new" });
@@ -123,7 +124,7 @@ describe("posting", () => {
     expect(row.title.length).toBeLessThanOrEqual(120);
     expect(row.title.endsWith("word")).toBe(true);
     const t = await text(await call(`/board/${id}`, { cookie: c }));
-    expect(t).toContain("&lt;img src=x onerror=alert(1)&gt; **bold**");
+    expect(t).toContain("&lt;img src=x onerror=alert(1)&gt; <strong>bold</strong>");
     expect(t).not.toContain("<img src=x");
   });
 });

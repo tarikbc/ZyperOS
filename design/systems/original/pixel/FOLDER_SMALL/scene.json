@@ -1,0 +1,13 @@
+{
+ "key": "FOLDER_SMALL",
+ "name": "Folder \u00b7 list",
+ "description": "Simple folder for list rows",
+ "kind": "utility",
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1000
+  ]
+ ]
+}

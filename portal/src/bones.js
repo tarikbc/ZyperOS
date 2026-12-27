@@ -43,9 +43,11 @@ export const TOYS = {
 
 // The most of each kind one person earns in a day
 const CAP = { answer: 120, verify: 25, bug_ok: 50, idea_ok: 50, merged_second: 25, logs_helped: 50 };
-const KIND_OF = { bug_ok: "bug", bug_fixed: "bug", idea_ok: "idea", idea_shipped: "idea", answer: "test", verify: "test", pr_merged: "code", pr_released: "code" };
+export const KIND_OF = { bug_ok: "bug", bug_fixed: "bug", idea_ok: "idea", idea_shipped: "idea", answer: "test", verify: "test", pr_merged: "code", pr_released: "code" };
 
 const OK = "status = 'ok'";
+// A test report that proves its logs, by the archive or by a maintainer's look
+export const LOGS_PROVED = "sent_at IS NOT NULL AND ((logs_ok = 1 AND checked != 2) OR checked = 1)";
 export async function totals(db, personId) {
   const r = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN status = 'ok' THEN amount END), 0) AS all_,
       COALESCE(SUM(CASE WHEN status = 'ok' AND season IS NULL THEN amount END), 0) AS season,
@@ -54,7 +56,7 @@ export async function totals(db, personId) {
 }
 export async function facts(db, personId) {
   const rows = (await db.prepare(`SELECT kind, COALESCE(season, 'now') AS s FROM bones WHERE person_id = ? AND ${OK}`).bind(personId).all()).results;
-  const logs = await db.prepare("SELECT 1 FROM reports WHERE person_id = ? AND sent_at IS NOT NULL AND ((logs_ok = 1 AND checked != 2) OR checked = 1)").bind(personId).first();
+  const logs = await db.prepare(`SELECT 1 FROM reports WHERE person_id = ? AND ${LOGS_PROVED}`).bind(personId).first();
   return {
     deeds: rows.length,
     kinds: new Set(rows.map(r => KIND_OF[r.kind]).filter(Boolean)).size,
@@ -165,6 +167,18 @@ export async function onPrMerged(env, ctx, personId, n) {
   }
   await giveToy(env, ctx, personId, "tag", `pr:${n}`);
 }
+// The authors of a shipped request's Fixes PRs, each once for each PR: not of one that
+// merged after the request was released, which is in no release yet. n: only of that PR,
+// at any time: a person linked it again. That can be too early for a firmware item that
+// somebody released by hand before the merge
+export async function authorsShipped(env, ctx, requestId, n = null) {
+  const db = env.DB;
+  const prs = (await db.prepare("SELECT number FROM prs WHERE request_id = ?1 AND rel = 'fixes' AND state = 'merged' AND (number = ?2 OR (?2 IS NULL AND COALESCE(merged_at, 0) <= (SELECT COALESCE(step_at, 9e15) FROM requests WHERE id = ?1)))").bind(requestId, n).all()).results;
+  for (const p of prs) {
+    const a = await db.prepare("SELECT person_id FROM bones WHERE kind = 'pr_merged' AND ref = ? AND status != 'revoked'").bind(`pr:${p.number}`).first();
+    if (a && !(await isMaint(db, a.person_id))) await award(env, a.person_id, "pr_released", `pr:${p.number}`, 30, { ctx });
+  }
+}
 // again: the work was cut short in this item (src/release.js, src/github.js). A bone
 // that is there already pays nothing more, but what follows it may be missing
 export async function onShipped(env, ctx, requestId, version, { again = false } = {}) {
@@ -181,12 +195,7 @@ export async function onShipped(env, ctx, requestId, version, { again = false } 
   }
   // "Works" and "Still broken" on it are confirmed by the release
   await release(env, ctx, "verify", `req:${r.id}`);
-  // The authors of its Fixes PRs
-  const prs = (await db.prepare("SELECT number FROM prs WHERE request_id = ? AND rel = 'fixes' AND state = 'merged'").bind(requestId).all()).results;
-  for (const p of prs) {
-    const a = await db.prepare("SELECT person_id FROM bones WHERE kind = 'pr_merged' AND ref = ? AND status != 'revoked'").bind(`pr:${p.number}`).first();
-    if (a && !(await isMaint(db, a.person_id))) await award(env, a.person_id, "pr_released", `pr:${p.number}`, 30, { ctx });
-  }
+  await authorsShipped(env, ctx, requestId);
   if (!again) return;
   const paid = (await db.prepare(`SELECT DISTINCT person_id AS id FROM bones WHERE (kind IN ('bug_fixed', 'idea_shipped', 'verify') AND ref = ?1)
     OR (kind = 'pr_released' AND ref IN (SELECT 'pr:' || number FROM prs WHERE request_id = ?2 AND rel = 'fixes'))`).bind(`req:${r.id}`, requestId).all()).results;

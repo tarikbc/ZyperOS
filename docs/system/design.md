@@ -62,7 +62,7 @@ Each kind of drawing has its own source, and none is drawn two times.
 
 - **A sprite on cells** is a text file in `design/pixel/`, one letter a cell, with the colors of `design/pixel/palette.txt`. The launcher, the Board and the site all draw from these files, so a thing looks the same in each. `design/tools/pixelart.py` loads a sprite, adds its outline, and writes it as a picture or as C. [design/pixel/README.md](../../design/pixel/README.md) has the format.
 - **Zyper** is cells in `design/tools/zyperdef.py`. `design/tools/genzyper.py` writes his head, the lockup and the wordmark to `design/brand/`.
-- **System and folder art** is drawn by hand in `design/systems/original/`. `make system-art` makes the launcher's atlases from it, and `make check-systemart` holds them.
+- **System and folder art** is drawn by hand in `design/systems/original/`. All but the three Game Boys are cells, one letter a cell, on a grid of 256 ([the README](../../design/systems/original/pixel/README.md) has the format). `make system-art` makes the launcher's atlases from it, and `make check-systemart` holds them.
 - **The marks of the launcher's own screens** are strokes in `src/ds/glyph.c`, held by `make check-glyphs`.
 - **The website's icons** are drawn by code in `design/tools/site-pixel-icons.py`, which writes `site/pixel/icons/`.
 

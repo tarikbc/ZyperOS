@@ -1,0 +1,6 @@
+# the player lets the color logo come in, then presses A to go on and A to confirm; the red light is dark before the screen starts
+lamp 60 96 64 102 blank
+lamp 58 97 65 101 blank
+cap a 187 118 211 151
+at full 1 1100 a 150
+at full 2 900 a 140

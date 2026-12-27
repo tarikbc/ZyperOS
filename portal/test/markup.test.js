@@ -30,7 +30,7 @@ describe("no block inside a paragraph", () => {
     const fresh = await request({ person_id: rid });
     const pages = [["/board"], ["/board/new"], ["/board/new?kind=bug"], ["/board/new?kind=idea"], ["/board/signin"], ["/board/privacy"], ["/board/developers"],
       [`/board/${id}`], [`/board/${id}`, c], [`/board/${id}`, m], [`/board/${closed}`, m], [`/board/${fresh}`, m], ["/board/me", c], ["/board/me", m],
-      ["/board/updates", c], ["/board/inbox", m], [`/board/${id}/edit`, m]];
+      ["/board/updates", c], ["/board/control-room", m], [`/board/${id}/edit`, m]];
     for (const [path, cookie] of pages) {
       const r = await call(path, { cookie });
       expect(blocksInP(await r.text()), `${path} ${cookie === m ? "maintainer" : cookie ? "reporter" : "signed out"}`).toEqual([]);

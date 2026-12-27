@@ -214,7 +214,23 @@ describe("how to get them, and asking for them", () => {
     expect(t).toContain("How to get your logs");
     expect(t).toContain("Download logs");
     expect(t).toContain("Last Restart");
+    // 1.1.2 and older keep no such file: their logs are only in the card's logs folder
+    const small = t.match(/<p class="small"><b>[\s\S]*?<\/p>/g).map(x => x.replace(/<[^>]+>/g, "").replace(/&gt;/g, ">"));
+    expect(small[0]).toMatch(/^No Wi-Fi\? From version 1\.1\.3, .* saves the logs on the card as zyperos-logs\.tar\.gz, in the folder ZyperOS\/logs\. Add that file here\.$/);
+    expect(small[1]).toMatch(/^Screen black, or no Wi-Fi on a version before 1\.1\.3\? Turn the handheld off .* folder /);
+    expect(t).not.toContain("top of the card");
     expect(await (await call("/board/new?kind=bug")).text()).toContain("Your logs and pictures, after you send");
+  });
+
+  it("the form says beside Send that files are added on the next page, signed out and signed in", async () => {
+    const [c] = await signedIn("sami");
+    const foot = t => t.match(/<div class="formfoot">[\s\S]*?<\/button><\/div>/)[0];
+    for (const cookie of ["", c]) {
+      const bug = foot(await (await get("/board/new?kind=bug", cookie)).text());
+      expect(bug).toContain("You add pictures, videos and logs on the next page, after you send.");
+      expect(bug.indexOf("on the next page")).toBeLessThan(bug.indexOf(">Send</button>"));
+      expect(foot(await (await get("/board/new?kind=idea", cookie)).text())).toContain("You add pictures, videos and files on the next page, after you send.");
+    }
   });
 });
 

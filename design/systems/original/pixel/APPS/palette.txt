@@ -1,0 +1,18 @@
+a #161b30 the outline, and the arrow
+b #fbf2d0 a mark
+c #4f86d6 the list key
+d #86b6f2 the list key, lit
+e #3a67ad the list key, in shade
+f #27477a the list key's side
+g #a6d23a the arrow key
+h #d6f277 the arrow key, lit
+i #7da82e the arrow key, in shade
+j #4a7024 the arrow key's side
+k #6a55b8 the disc key
+l #9a86e0 the disc key, lit
+m #51419a the disc key, in shade
+n #332a63 the disc key's side
+o #8a90a6 the plus key
+p #bcc2d3 the plus key, lit
+q #6b7289 the plus key, in shade
+r #474d63 the plus key's side

@@ -24,7 +24,7 @@
 #include "i18n.h"
 
 typedef enum {
-	CQ_WIFI_FORGET,          /* X on a saved network (MENU > Wi-Fi) */
+	CQ_WIFI_FORGET,          /* Forget in a saved network's details (MENU > Wi-Fi) */
 	CQ_WIFI_FORGET_JOINED,   /* ...the network the handheld is on */
 	CQ_P8_RESTART_DISPLAY,   /* your PICO-8's Display row, a mode not on */
 	CQ_P8_RESTART_BUTTONS,   /* your PICO-8's menu closing after new buttons */
@@ -64,11 +64,11 @@ typedef enum {
 	CQ_DL_SYS_VIDEOS,        /* Downloads' Systems, X on a Videos cell */
 	CQ_DL_SYS_SETS,          /* ...an Achievements cell */
 	CQ_DL_SYS_CHEATS,        /* ...a Cheats cell */
-	CQ_BT_FORGET,            /* X on a paired headset (MENU > Bluetooth) */
+	CQ_BT_FORGET,            /* Forget in a paired headset's details (MENU > Bluetooth) */
 	CQ_LINK_GAMBATTE,        /* the Link Cable row on a Game Boy game on mGBA */
 	CQ_STORE_DS_COPIES,      /* Storage's Unpacked DS Games (src/dscache.h) */
 	CQ_UPDATE_TEST,          /* MENU > Update Channel going to Test */
-	CQ_STICKS_RESET,         /* X on Calibrate Sticks, a calibration kept */
+	CQ_STICKS_RESET,         /* START on Calibrate Sticks, a calibration kept */
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
 	CQ_CARD2_ASK,            /* a second card not seen yet, in its slot (src/card2_shelf.h) */
 	CQ_STORE_BOTH,           /* Storage's Games on Both Cards: the second card's copies */
@@ -84,6 +84,11 @@ typedef enum {
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
+	/* A port that closed as it started, and why (src/portclosed.h): the
+	 * first four with Close alone, as no report can change them */
+	CQ_WHY_RETROARCH, CQ_WHY_MEMORY, CQ_WHY_PORTMASTER, CQ_WHY_FILES,
+	CQ_WHY_LIBRARY, CQ_WHY_OLD_SYSTEM, CQ_WHY_OLD_PORT, CQ_WHY_BAD_LIBRARY,
+	CQ_WHY_BAD_RUNTIME, CQ_WHY_PROGRAM, CQ_WHY_CRASH,
 	CQ_COUNT
 } cq_id;
 
@@ -109,6 +114,12 @@ enum {
 	/* Its heading is a format with one %s, the second card slot's name as
 	 * the handheld prints it ("TF2", plat_slot2_name): cq_heading */
 	CQ_HEAD_SLOT2 = 1u << 4,
+	/* Its heading is a name alone (a port's), no action: it says what
+	 * happened to it and asks nothing. `heading` is S_COUNT */
+	CQ_HEAD_NAME = 1u << 5,
+	/* One answer, the left, as wide as the panel: there is nothing to
+	 * choose. `right` is S_COUNT */
+	CQ_ONE = 1u << 6,
 };
 
 typedef struct {
@@ -117,7 +128,7 @@ typedef struct {
 	str_id text;        /* the question's words, a format */
 	str_id text2;       /* what goes with it, joined after (panel.join), or S_COUNT */
 	str_id left;        /* the safe answer, where the cursor starts */
-	str_id right;       /* the action */
+	str_id right;       /* the action; S_COUNT with CQ_ONE */
 	unsigned flags;
 } cq_def;
 
@@ -163,9 +174,9 @@ typedef struct {
 /* The cursor starts on the left answer, the safe one; on the right one
  * where the question says so (CQ_START_RIGHT) */
 cq_state cq_start(const cq_def *d, bool side);
-/* The heading as the panel writes it: its words, or with the second slot's
- * name `slot` in them (CQ_HEAD_SLOT2) */
-const char *cq_heading(cq_id q, const char *slot, char *out, size_t n);
+/* The heading as the panel writes it: its words, with the second slot's name
+ * `name` in them (CQ_HEAD_SLOT2), or `name` alone (CQ_HEAD_NAME) */
+const char *cq_heading(cq_id q, const char *name, char *out, size_t n);
 /* One key. `fresh`: pressed this pass, not a held repeat. A press on the
  * last answer goes round to the first; a held one stops at the end (the
  * caller's step sound plays edge once for it, step_sound). B gives the left

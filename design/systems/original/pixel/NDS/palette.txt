@@ -1,0 +1,37 @@
+a #0e1225
+b #131628
+c #181926
+d #424450  the olive specks in the dark keys, as the key face
+e #424450
+f #595b69
+g #676976
+h #707485
+i #787c8c
+j #848798
+k #8f92a2
+l #9fa2b0
+m #abadb9
+n #b0b2bf
+o #b4b5c1
+p #bcbdc7
+q #c4c4cd
+r #c9cbd6
+s #cccdd8
+t #eeeced
+A #7dbb24
+B #9ae034
+C #91d72b
+D #94d637
+E #86c828
+F #75b420
+G #96d839
+H #a1e434
+I #93d92c
+u #eef0f2  the screen
+v #8a8f9c  the screen
+w #e9b72c  the screen
+x #30343f  the screen
+y #b9bec8  the screen
+U #2f3240  the screen, off
+J #446016  a key that is down
+K #314c0d  a key that is down

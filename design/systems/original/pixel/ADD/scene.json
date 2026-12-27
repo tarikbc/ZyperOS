@@ -1,0 +1,38 @@
+{
+ "key": "ADD",
+ "name": "Add your games",
+ "description": "A blank cartridge hops and lands; its lime plus swells and two sparks flash",
+ "region": [
+  48,
+  26,
+  182,
+  200
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1400
+  ],
+  [
+   "up",
+   70
+  ],
+  [
+   "top",
+   100
+  ],
+  [
+   "down",
+   60
+  ],
+  [
+   "land",
+   90
+  ],
+  [
+   "pop",
+   100
+  ]
+ ]
+}

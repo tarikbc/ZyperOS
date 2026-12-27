@@ -27,7 +27,8 @@ typedef struct {
 	long since;
 } ctl_game_state;
 extern ctl_game_state g_ctl_game;
-/* The launch under way is px2-open's --fresh: no auto state this once */
+/* The launch under way is a fresh one, no auto state this once: px2-open's
+ * --fresh and the Search page's Y (by g_pick), and the shelf's own */
 extern bool g_ctl_fresh;
 
 /* The channel opened, and shut */

@@ -1,0 +1,230 @@
+# the cartridge in its pulled place (seated = 31 rows lower)
+color 1 #d9540a label, a dark flash
+color 2 #ff9144 label, its lit edge
+# shell
+rect 122 11 182 43 f
+row 7 124 180 a
+cell 123 8 a
+cell 122 9 a
+cell 121 10 a
+cell 181 9 a
+cell 180 8 a
+row 9 127 178 f
+row 10 126 178 n
+row 8 129 178 q
+col 121 11 43 a
+col 182 10 43 a
+rect 180 13 182 43 c
+cell 122 12 B
+cell 122 13 D
+# side grips: one lit line with its shade
+cell 123 14 n
+cell 124 14 a
+cell 124 14 n
+cell 125 14 a
+cell 125 15 n
+cell 126 15 a
+cell 126 16 n
+cell 127 16 a
+cell 127 17 n
+cell 128 17 a
+cell 127 18 n
+cell 128 18 a
+cell 127 19 n
+cell 128 19 a
+cell 127 20 n
+cell 128 20 a
+cell 127 21 n
+cell 128 21 a
+cell 127 22 n
+cell 128 22 a
+cell 127 23 n
+cell 128 23 a
+cell 127 24 n
+cell 128 24 a
+cell 127 25 n
+cell 128 25 a
+cell 127 26 n
+cell 128 26 a
+cell 127 27 n
+cell 128 27 a
+cell 127 28 n
+cell 128 28 a
+cell 127 29 n
+cell 128 29 a
+cell 127 30 n
+cell 128 30 a
+cell 127 31 n
+cell 128 31 a
+cell 127 32 n
+cell 128 32 a
+cell 127 33 n
+cell 128 33 a
+cell 126 34 n
+cell 127 34 a
+cell 125 35 n
+cell 126 35 a
+cell 124 36 n
+cell 125 36 a
+cell 123 36 n
+cell 124 36 a
+row 14 179 181 a
+cell 178 15 j
+cell 177 15 a
+cell 177 16 j
+cell 176 16 a
+cell 176 17 j
+cell 175 17 a
+cell 176 18 j
+cell 175 18 a
+cell 176 19 j
+cell 175 19 a
+cell 176 20 j
+cell 175 20 a
+cell 176 21 j
+cell 175 21 a
+cell 176 22 j
+cell 175 22 a
+cell 176 23 j
+cell 175 23 a
+cell 176 24 j
+cell 175 24 a
+cell 176 25 j
+cell 175 25 a
+cell 176 26 j
+cell 175 26 a
+cell 176 27 j
+cell 175 27 a
+cell 176 28 j
+cell 175 28 a
+cell 176 29 j
+cell 175 29 a
+cell 176 30 j
+cell 175 30 a
+cell 176 31 j
+cell 175 31 a
+cell 176 32 j
+cell 175 32 a
+cell 176 33 j
+cell 175 33 a
+cell 177 34 j
+cell 176 34 a
+cell 178 35 j
+cell 177 35 a
+cell 179 36 j
+cell 178 36 a
+row 13 123 126 a
+# label: frame, stripe with 32X, the orange field
+row 12 131 173 a
+col 130 13 30 a
+col 173 13 30 a
+row 30 131 173 a
+row 31 131 174 l
+rect 131 13 138 30 G
+rect 138 13 173 30 A
+row 13 138 173 2
+row 14 161 167 1
+row 14 169 171 1
+row 15 160 166 1
+row 15 168 170 1
+row 16 159 165 1
+row 16 167 169 1
+row 17 158 164 1
+row 17 166 168 1
+row 18 157 163 1
+row 18 165 167 1
+row 19 156 162 1
+row 19 164 166 1
+row 20 155 161 1
+row 20 163 165 1
+row 21 154 160 1
+row 21 162 164 1
+row 22 153 159 1
+row 22 161 163 1
+row 23 152 158 1
+row 23 160 162 1
+row 24 151 157 1
+row 24 159 161 1
+row 25 150 156 1
+row 25 158 160 1
+row 26 149 155 1
+row 26 157 159 1
+row 27 148 154 1
+row 27 156 158 1
+row 28 147 153 1
+row 28 155 157 1
+row 29 146 152 1
+row 29 154 156 1
+cell 132 24 a
+cell 132 23 a
+cell 132 22 a
+cell 133 22 a
+cell 134 23 a
+cell 134 22 a
+cell 135 22 a
+cell 136 24 a
+cell 136 23 a
+cell 136 22 a
+cell 132 20 a
+cell 132 19 a
+cell 132 18 a
+cell 133 18 a
+cell 134 20 a
+cell 134 19 a
+cell 134 18 a
+cell 135 20 a
+cell 136 20 a
+cell 136 19 a
+cell 136 18 a
+cell 132 16 a
+cell 132 14 a
+cell 133 16 a
+cell 133 14 a
+cell 134 15 a
+cell 135 16 a
+cell 135 14 a
+cell 136 16 a
+cell 136 14 a
+# the arc under the label, one line with its light
+row 33 131 136 a
+row 34 136 142 a
+row 35 142 162 a
+row 34 162 168 a
+row 33 168 173 a
+row 34 132 136 j
+row 35 137 142 j
+row 36 142 162 j
+row 35 162 167 j
+row 34 168 172 j
+# five equal ribs
+rect 137 38 139 41 a
+row 41 137 139 j
+rect 144 38 146 41 a
+row 41 144 146 j
+rect 151 38 153 41 a
+row 41 151 153 j
+rect 158 38 160 41 a
+row 41 158 160 j
+rect 165 38 167 41 a
+row 41 165 167 j
+# the foot: a dark mouth with contacts, a closed outline
+row 43 123 181 c
+row 43 134 170 a
+row 44 124 180 a
+cell 136 43 M
+cell 138 43 M
+cell 140 43 M
+cell 142 43 M
+cell 144 43 M
+cell 146 43 M
+cell 148 43 M
+cell 150 43 M
+cell 152 43 M
+cell 154 43 M
+cell 156 43 M
+cell 158 43 M
+cell 160 43 M
+cell 162 43 M
+cell 164 43 M
+cell 166 43 M
+cell 168 43 M

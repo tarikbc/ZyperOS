@@ -24,7 +24,8 @@ def check(images):
         for y in range(rect[1],rect[3]):
             for x in range(rect[0],rect[2]):
                 source=pixels[x,y]
-                if source[3]>200 and source[0]>150 and 40<source[1]<220 and source[2]<140:
+                # The symbol's own colors: its orange and yellow, and the flower's dark red petals
+                if source[3]>200 and source[0]>150 and 25<source[1]<220 and source[2]<140:
                     tested+=1
                     bad+=source!=pixels[x+256,y-4]
         if tested<500:failures.append(f'{key}: too few opaque symbol pixels to check')

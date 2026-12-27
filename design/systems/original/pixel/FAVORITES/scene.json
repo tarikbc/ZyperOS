@@ -1,0 +1,38 @@
+{
+ "key": "FAVORITES",
+ "name": "Favorites",
+ "description": "The heart pulls in and lets go, twice; on each beat two lime sparks jump from its upper right, then they go out",
+ "region": [
+  40,
+  44,
+  212,
+  177
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1100
+  ],
+  [
+   "in",
+   110
+  ],
+  [
+   "beat",
+   130
+  ],
+  [
+   "in",
+   110
+  ],
+  [
+   "beat2",
+   170
+  ],
+  [
+   "out",
+   110
+  ]
+ ]
+}

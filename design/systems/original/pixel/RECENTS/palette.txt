@@ -1,0 +1,14 @@
+a #161b30 the outline, and the hands
+b #a6d23a the rim
+c #d6f277 the rim, lit
+d #6c9a2b the rim, in shade
+e #4a7024 the rim's inner edge
+f #fbf2d0 the face
+g #d8cdaa the rim's shadow on the face
+h #8d8877 a minute mark
+i #e5484d the pin of the hands
+j #ff8d86 the pin, lit
+k #fffdf0 light on the glass
+l #f4ffc4 light on the rim's edge
+m #3a4160 a foot
+n #59618a a foot, lit

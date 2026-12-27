@@ -354,12 +354,7 @@ def system_walk(binary, desk, tmp, base, device):
     name = f'{device}, MENU > System'
     try:
         w = s.walk
-        ok = w.up() and w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-        for _ in range(8):
-            if w.at('System'):
-                break
-            w.step('r1', None)
-        rows = w.rows(most=24) if ok and w.at('System') else []
+        rows = w.rows(most=24) if w.up('systems') and w.leaves('menu') and w.tab('System') else []
         check('Hotkeys' in rows and 'Power Button' in rows,
               f'{name}: the System tab, its Hotkeys and Power Button ({rows})')
         check(rows and ROW not in rows, f'{name}: no {ROW} row there')

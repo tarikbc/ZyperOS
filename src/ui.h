@@ -263,6 +263,10 @@ void ui_text_memo_clear(void);
 /* A new frame starts: the rects and lines the host's overflow check kept of
  * the last are forgotten (src/ui.c, "the box a string must stay inside") */
 void ui_fit_frame(void);
+/* What was said is forgotten, and "fit: afresh" said: each string drawn from
+ * here on is said again, so a check can wait for one that an earlier step
+ * drew too (desk's `afresh`, tools/deskwalk.py). Nothing on the device. */
+void ui_fit_afresh(void);
 /* A string drawn some way that is not ui_text (a notice's, rendered for
  * Diatom to show): said as drawn to the host's check, which holds it to its
  * box where it is cut (ui_fit_text) */

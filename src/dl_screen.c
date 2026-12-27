@@ -17,6 +17,7 @@
 #include "media_screen.h"
 #include "mediatex.h"
 #include "menu_pick.h"
+#include "morelist.h"
 #include "mp4lib.h"
 #include "music_screen.h"
 #include "musicdl.h"
@@ -46,6 +47,7 @@
 #include "device/desk.h"
 #endif
 #include "zyperdraw.h"
+#include "textadd.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -593,6 +595,9 @@ static void kind_value(const dl_counts *c, dl_kind k, char *out, size_t n)
 	}
 }
 
+/* Videos For's choices: which games' video snaps a download gets */
+static const str_id VIDEOS_FOR[SNAPS_FOR_COUNT] = { S_SCRAPER_ALL_GAMES, S_LIBRARY_FAVORITES, S_SCRAPER_PLAYED };
+
 /* Where a kind comes from and its room on the card: the line over the keys
  * on its row */
 static void kind_facts(const dl_counts *c, dl_kind k, char *out, size_t n)
@@ -611,11 +616,10 @@ static void kind_facts(const dl_counts *c, dl_kind k, char *out, size_t n)
 		ui_fit_drawn(T(S_DOWNLOADS_LIBRETRO_FIRST));
 		break;
 	case DLK_VIDEOS: {
-		static const str_id FOR[SNAPS_FOR_COUNT] = { S_SCRAPER_ALL_GAMES, S_LIBRARY_FAVORITES, S_SCRAPER_PLAYED };
 		char on[96];
 
 		if (!s.on) { snprintf(out, n, "%s", oc); break; }
-		snprintf(on, sizeof on, TN(S_DOWNLOADS_FOR_ON_N, s.on), T(FOR[snaps_for()]), s.on);
+		snprintf(on, sizeof on, TN(S_DOWNLOADS_FOR_ON_N, s.on), T(VIDEOS_FOR[snaps_for()]), s.on);
 		snprintf(out, n, "%s \xc2\xb7 %s", on, oc);
 		ui_fit_drawn(on);
 		break;
@@ -1171,9 +1175,7 @@ static void kind_draw(dl_view *v, dl_frame *f, unsigned now)
 	if (!s.on) snprintf(ts[1], sizeof ts[1], "%s", T(S_DOWNLOADS_ALL_OFF));
 	else if (!s.todo) snprintf(ts[1], sizeof ts[1], "%s", k == DLK_ACH || k == DLK_CHEATS ? T(S_RADL_ALL_CHECKED) : T(S_DOWNLOADS_COMPLETE_LOW));
 	else if (k == DLK_VIDEOS) {
-		static const str_id FOR[SNAPS_FOR_COUNT] = { S_SCRAPER_ALL_GAMES, S_LIBRARY_FAVORITES, S_SCRAPER_PLAYED };
-
-		snprintf(ts[1], sizeof ts[1], "%s", T(FOR[snaps_for()]));
+		snprintf(ts[1], sizeof ts[1], "%s", T(VIDEOS_FOR[snaps_for()]));
 	} else if (k == DLK_ACH || k == DLK_CHEATS) snprintf(ts[1], sizeof ts[1], "%s", T(S_RADL_NEVER_CHECKED));
 	else snprintf(ts[1], sizeof ts[1], TN(S_SCRAPER_ON_N_SYSTEMS, s.todo_sys), s.todo_sys);
 	for (i = 0; i < 2; i++) {
@@ -1233,21 +1235,17 @@ static void kind_draw(dl_view *v, dl_frame *f, unsigned now)
 		ds_page_line(a->r, &pf, &it, 1);
 	}
 	{
-		const char *K[4] = { "A", "X", "Y", "B" };
-		const char *W[4] = { dl_live() ? T(S_DOWNLOADS_KEY_OPEN) : T(S_RADL_KEY_DOWNLOAD), T(S_SCRAPER_VIDEOS_FOR),
-		                     T(S_DOWNLOADS_KEY_SYSTEMS), T(S_DOWNLOADS_KEY_BACK) };
+		const char *K[3] = { "A", "Y", "B" };
+		const char *W[3] = { dl_live() ? T(S_DOWNLOADS_KEY_OPEN) : T(S_RADL_KEY_DOWNLOAD), T(S_DOWNLOADS_KEY_SYSTEMS),
+		                     T(S_DOWNLOADS_KEY_BACK) };
 
-		if (k == DLK_VIDEOS) foot(v, &pf, K, W, 4);
-		else if (k == DLK_CHEATS) {
+		if (k == DLK_CHEATS) {
 			const char *K2[2] = { "A", "B" };
-			const char *W2[2] = { W[0], W[3] };
+			const char *W2[2] = { W[0], W[2] };
 
 			foot(v, &pf, K2, W2, 2);
 		} else {
-			const char *K3[3] = { "A", "Y", "B" };
-			const char *W3[3] = { W[0], W[2], W[3] };
-
-			foot(v, &pf, K3, W3, 3);
+			foot(v, &pf, K, W, 3);
 		}
 	}
 }
@@ -1549,18 +1547,18 @@ static void game_facts(const dl_game *g, char *l1, size_t n1, char *l2, size_t n
 	size_t o = 0, m = 0;
 	int k;
 
-	if (g->st[DLK_COVERS] == GS_HAVE) o += (size_t)snprintf(have + o, sizeof have - o, "%s", T(S_DOWNLOADS_HAS_COVER));
-	if (g->st[DLK_VIDEOS] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_VIDEO));
-	if (g->st[DLK_NAMES] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_NAMES));
-	if (g->st[DLK_ACH] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_ACHIEVEMENTS));
-	if (g->st[DLK_CHEATS] == GS_HAVE && o < sizeof have)
-		o += (size_t)snprintf(have + o, sizeof have - o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_KIND_CHEATS));
+	if (g->st[DLK_COVERS] == GS_HAVE) text_addf(have, sizeof have, &o, "%s", T(S_DOWNLOADS_HAS_COVER));
+	if (g->st[DLK_VIDEOS] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_VIDEO));
+	if (g->st[DLK_NAMES] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_NAMES));
+	if (g->st[DLK_ACH] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_HAS_ACHIEVEMENTS));
+	if (g->st[DLK_CHEATS] == GS_HAVE)
+		text_addf(have, sizeof have, &o, "%s%s", o ? " \xc2\xb7 " : "", T(S_DOWNLOADS_KIND_CHEATS));
 	for (k = 0; k < DLK_KINDS; k++)
-		if (g->st[k] == GS_MISS && m < sizeof miss)
-			m += (size_t)snprintf(miss + m, sizeof miss - m, "%s%s", m ? ", " : "", T(MISS[k]));
+		if (g->st[k] == GS_MISS)
+			text_addf(miss, sizeof miss, &m, "%s%s", m ? ", " : "", T(MISS[k]));
 	snprintf(l1, n1, "%s", o ? have : T(S_DOWNLOADS_NOTHING_YET));
 	/* lists of facts: each part said drawn, for the shots' check */
 	for (k = 0; k < DLK_KINDS; k++) if (g->st[k] == GS_MISS) ui_fit_drawn(T(MISS[k]));
@@ -2548,12 +2546,11 @@ static void run_finish(dl_view *v)
 
 /* ---- panels over the page ---------------------------------------------------------------- */
 
-/* Videos For: which games' video snaps a download gets */
+/* Videos For (a row of Settings): each choice with how many and how much */
 typedef struct { const dl_counts *c; char val[SNAPS_FOR_COUNT][64]; } vfor_ctx;
 
 static int vfor_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
-	static const str_id FOR[SNAPS_FOR_COUNT] = { S_SCRAPER_ALL_GAMES, S_LIBRARY_FAVORITES, S_SCRAPER_PLAYED };
 	vfor_ctx *x = ctx;
 	const dl_counts *c = x->c;
 	int w, i;
@@ -2567,7 +2564,7 @@ static int vfor_build(void *ctx, menu_row *rows, int max, const char **heading)
 		for (i = 0; c && i < c->n; i++) if (dl_sys_on(DLK_VIDEOS, c->s[i].folder)) n += c->s[i].vid_need[w];
 		bytes_text(n * (c ? c->mb_video : 2.5) * 1e6, sz, sizeof sz);
 		snprintf(x->val[w], sizeof x->val[w], "%d \xc2\xb7 %s", n, sz);
-		rows[w] = (menu_row){ T(FOR[w]), x->val[w], true };
+		rows[w] = (menu_row){ T(VIDEOS_FOR[w]), x->val[w], true };
 	}
 	return SNAPS_FOR_COUNT;
 }
@@ -2719,16 +2716,16 @@ static void on_the_card(dl_view *v)
 	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS }, room_build, room_key, &x);
 }
 
-/* Settings (START): SteamGridDB's key, Video Snaps, Names and Details, and On
- * the Card. The two accounts are MENU > Connections' rows (DESIGN.md 11.53),
+/* Settings (START): SteamGridDB's key, Video Snaps, Videos For, Names and
+ * Details, and On the Card. The two accounts are MENU > Connections' rows (DESIGN.md 11.53),
  * where a kind that needs one sends the player (sys_menu_to_account). */
-enum { SET_SG, SET_SNAPS, SET_NAMES, SET_ROOM, SET_ROWS };
+enum { SET_SG, SET_SNAPS, SET_FOR, SET_NAMES, SET_ROOM, SET_ROWS };
 typedef struct {
 	dl_view *v;
 	char sg[32], room[32];
 	unsigned char sound[SET_ROWS];
 	menu_choice choice[SET_ROWS];
-	const char *onoff[2];
+	const char *onoff[2], *fors[SNAPS_FOR_COUNT];
 } set_ctx;
 
 static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -2758,6 +2755,7 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	else snprintf(s->room, sizeof s->room, "%s", T(S_DOWNLOADS_COUNTING));
 	rows[SET_SG] = (menu_row){ "SteamGridDB", s->sg, true };
 	rows[SET_SNAPS] = (menu_row){ T(S_SNAPS_HEADING), NULL, true };
+	rows[SET_FOR] = (menu_row){ T(S_SCRAPER_VIDEOS_FOR), T(VIDEOS_FOR[snaps_for()]), true };
 	s->onoff[0] = T(S_SCRAPER_ON);
 	s->onoff[1] = T(S_SCRAPER_OFF);
 	rows[SET_NAMES] = (menu_row){ T(S_SCRAPER_NAMES_DETAILS), scraper_names_on() ? s->onoff[0] : s->onoff[1], true };
@@ -2766,6 +2764,12 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	memset(s->choice, 0, sizeof s->choice);
 	s->sound[SET_NAMES] = MENU_SND_RING;
 	s->choice[SET_NAMES] = (menu_choice){ .n = 2, .cur = scraper_names_on() ? 0 : 1, .labels = s->onoff };
+	/* Its list is its own, each choice with how many and how much; Left and
+	 * Right step it in place, as every option row (DESIGN.md 11.3) */
+	for (k = 0; k < SNAPS_FOR_COUNT; k++) s->fors[k] = T(VIDEOS_FOR[k]);
+	s->sound[SET_FOR] = MENU_SND_RING;
+	s->choice[SET_FOR] = (menu_choice){ .n = SNAPS_FOR_COUNT, .cur = (unsigned char)snaps_for(), .labels = s->fors,
+	                                    .own = true };
 	return SET_ROWS;
 }
 
@@ -2778,10 +2782,15 @@ static menu_result set_key(app *a, void *ctx, in_button key, int sel)
 		scraper_names_set(!scraper_names_on());
 		return MENU_CHANGED;
 	}
+	if (sel == SET_FOR && (key == IN_LEFT || key == IN_RIGHT)) {
+		snaps_set_for((snaps_for() + (key == IN_RIGHT ? 1 : SNAPS_FOR_COUNT - 1)) % SNAPS_FOR_COUNT);
+		return MENU_CHANGED;
+	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	switch (sel) {
 	case SET_SG:    sgdb_screen(a); break;
 	case SET_SNAPS: snaps_screen(a); break;
+	case SET_FOR:   videos_for(s->v); break;
 	case SET_ROOM:  on_the_card(s->v); break;
 	default:        return MENU_STAY;
 	}
@@ -2867,10 +2876,12 @@ static bool video_there(const system_cfg *sc, const dl_game *g)
 	       es_art_video(dir, g->file, g->name);
 }
 
-/* What the card has for the game now, after a file landed or its Cover and
- * Video page closed. Its video as the list reads it (sysgames_load): on the
- * card, else missing, or off for a system that gets none; one deleted on
- * the Cover and Video page is missing again. */
+/* What the card has for the game now: as its panel opens, and after a file
+ * landed or its Cover and Video page closed. Its cover as a run asks for it
+ * (art_has_cover), which the list, one listing of .media, does not know when
+ * the file's name has other capitals or it is empty. Its video as the list
+ * reads it (sysgames_load): on the card, else missing, or off for a system
+ * that gets none; one deleted on the Cover and Video page is missing again. */
 static void one_look(game_ctx *x)
 {
 	dl_game *g = x->g;
@@ -2878,7 +2889,7 @@ static void one_look(game_ctx *x)
 	const char *root = dg_root(g), *folder = dg_folder(x->sc, g);
 
 	snprintf(dir, sizeof dir, "%s/%s", root, folder);
-	if (has_box_art(root, folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
+	g->st[DLK_COVERS] = art_has_cover(dir, g->file, g->name) ? GS_HAVE : GS_MISS;
 	g->st[DLK_VIDEOS] = video_there(x->sc, g) ? GS_HAVE : dl_sys_on(DLK_VIDEOS, x->sc->folder) ? GS_MISS : GS_OFF;
 	if (db_game_title(db_lib(), folder, g->file, t, sizeof t) && t[0]) g->st[DLK_NAMES] = GS_HAVE;
 	chv_path(root, folder, g->name, p, sizeof p);
@@ -2929,9 +2940,9 @@ static void one_next(game_ctx *x)
 				ss_run_videos(one_wants_video);
 				x->video_asked = true;
 			}
-			ok = k == DLK_NAMES && x->g->st[DLK_COVERS] == GS_HAVE
-			   ? ss_run_begin_metadata(folder, x->g->file, x->g->name, dir, x->sc->exts)
-			   : ss_run_begin(folder, x->g->file, x->g->name, dir, x->sc->exts);
+			/* a game that has its cover keeps it, whichever row asked: the
+			 * run looks at the card itself (ssrun.c) */
+			ok = ss_run_begin(folder, x->g->file, x->g->name, dir, x->sc->exts);
 			if (ok) { x->phase = ONE_SS; return; }
 			if (x->video_asked) ss_run_videos_default();
 			x->video_asked = false;
@@ -3069,39 +3080,16 @@ static menu_result game_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_STAY;
 }
 
-/* X on a cell of Systems whose files can go: its More, as X is everywhere.
- * One row, Delete, with what it frees; the question comes after it. */
-typedef struct { const char *name, *size; bool picked; } sysmore_ctx;
-
-static int sysmore_build(void *ctx, menu_row *rows, int max, const char **heading)
+/* X on a cell of Systems whose files can go: its details, as X is everywhere.
+ * One row, `what` it deletes (never a bare Delete under a system's name, which
+ * reads as its games). The question comes after it, with the same name and the
+ * room that comes back: beside the name it would be too long for the row in
+ * five languages. True when the row was picked. */
+static bool sys_more_delete(app *a, const dl_sys *s, str_id what)
 {
-	sysmore_ctx *x = ctx;
+	const menu_row row = { T(what), NULL, true };
 
-	(void)max;
-	*heading = x->name;
-	rows[0] = (menu_row){ T(S_DOWNLOADS_KEY_DELETE), x->size, true };
-	return 1;
-}
-
-static menu_result sysmore_key(app *a, void *ctx, in_button key, int sel)
-{
-	sysmore_ctx *x = ctx;
-
-	(void)a; (void)sel;
-	if (key == IN_X) return MENU_DONE;
-	if (key != IN_ACCEPT) return MENU_STAY;
-	x->picked = true;
-	return MENU_DONE;
-}
-
-/* True when Delete was picked */
-static bool sysmore_delete(dl_view *v, const char *name, const char *size)
-{
-	sysmore_ctx x = { name, size, false };
-
-	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a) }, sysmore_build,
-	         sysmore_key, &x);
-	return x.picked && v->a->running;
+	return more_list(a, s->name, &row, 1) == 0;
 }
 
 static void game_panel(dl_view *v, dl_game *g, const system_cfg *sc)
@@ -3112,6 +3100,7 @@ static void game_panel(dl_view *v, dl_game *g, const system_cfg *sc)
 	x.v = v;
 	x.g = g;
 	x.sc = sc;
+	one_look(&x);
 	g_one = &x;
 	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a) }, game_build, game_key, &x);
 	/* closed with a fetch going: let it go */
@@ -3295,11 +3284,7 @@ static void kind_keys(dl_view *v, dl_frame *f)
 	app *a = v->a;
 
 	if (a->in.pressed[IN_ACCEPT]) download(v, f->kind);
-	else if (a->in.pressed[IN_X] && f->kind == DLK_VIDEOS) {
-		uisound_play(DS_SOUND_ACCEPT);
-		videos_for(v);
-		dl_count_again(a, v->only);
-	} else if (a->in.pressed[IN_Y]) {
+	else if (a->in.pressed[IN_Y]) {
 		int col = f->kind;
 
 		uisound_play(DS_SOUND_ACCEPT);
@@ -3350,7 +3335,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			bytes_text((double)s->vid_bytes, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_VIDEOS, q, sizeof q, s->name, sz);
-			if (sysmore_delete(v, s->name, sz) && confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
+			if (sys_more_delete(a, s, S_STORAGE_DELETE_SNAPS) && confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
 				delete_kind(s, DLK_VIDEOS);
 				dl_count_stale();
 				dl_count_again(a, v->only);
@@ -3361,7 +3346,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			uisound_play(DS_SOUND_ACCEPT);
 			bytes_text(s->ach_ready * DL_MB_SET * 1e6, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_SETS, q, sizeof q, s->name, sz);
-			if (sysmore_delete(v, s->name, sz) && confirm_ask(a, CQ_DL_SYS_SETS, q)) {
+			if (sys_more_delete(a, s, S_DOWNLOADS_DELETE_SETS_HEADING) && confirm_ask(a, CQ_DL_SYS_SETS, q)) {
 				memset(&one, 0, sizeof one);
 				one.s[0] = *s;
 				one.n = 1;
@@ -3372,7 +3357,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 		} else if (f->col == DLK_CHEATS && s->cht_have + s->cht_none) {
 			uisound_play(DS_SOUND_ACCEPT);
 			cq_text(CQ_DL_SYS_CHEATS, q, sizeof q, s->name);
-			if (sysmore_delete(v, s->name, NULL) && confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
+			if (sys_more_delete(a, s, S_DOWNLOADS_DELETE_CHEATS_HEADING) && confirm_ask(a, CQ_DL_SYS_CHEATS, q)) {
 				for (int i = 0; i < a->sys.count; i++)
 					if (!strcmp(a->sys.systems[i].folder, s->folder)) cheats_delete_sys(&a->sys.systems[i]);
 				dl_count_stale();
@@ -3609,7 +3594,8 @@ static void test_look(dl_view *v, const char *what)
 		one_look(&x);
 		for (k = 0; k < DLK_KINDS; k++)
 			snprintf(now + strlen(now), sizeof now - strlen(now), " %d=%s", k, ST[v->games[i].st[k] & 3]);
-		fprintf(stderr, "downloads-test: look %s videos=%d was%s now%s\n", what, DLK_VIDEOS, was, now);
+		fprintf(stderr, "downloads-test: look %s covers=%d videos=%d was%s now%s\n", what, DLK_COVERS, DLK_VIDEOS, was,
+		        now);
 		return;
 	}
 	fprintf(stderr, "downloads-test: look %s not found\n", what);
@@ -4095,7 +4081,8 @@ void downloads_rows_report(app *a)
  *  21 a console's page                             22 Videos For
  *  23 Cheats' page
  *  25 the hub on Names and Details              26 Covers' page, nothing missing
- *  27 no network, nobody signed in or linked */
+ *  27 no network, nobody signed in or linked
+ *  44 X on Systems' Videos cell                45 X on its Achievements cell */
 int shot_downloads = -1;
 
 static void fixture(dl_counts *c, int st)
@@ -4204,9 +4191,10 @@ void downloads_shot(app *a)
 		push(&v, V_KIND);
 		top_of(&v)->kind = st == 9 ? DLK_VIDEOS : st == 10 ? DLK_NAMES : st == 23 ? DLK_CHEATS : DLK_COVERS;
 	}
-	if (st == 11 || st == 44) {
+	if (st == 11 || st == 44 || st == 45) {
 		push(&v, V_SYSTEMS);
-		top_of(&v)->col = st == 44 ? DLK_VIDEOS : DLK_NAMES;
+		top_of(&v)->col = st == 44 ? DLK_VIDEOS : st == 45 ? DLK_ACH : DLK_NAMES;
+		if (st >= 44) top_of(&v)->row = 1;   /* SNES: its videos and sets are on the card, so X has its Details */
 	}
 	if (st == 12 || st == 13) {
 		push(&v, V_SYSTEMS);
@@ -4285,7 +4273,7 @@ void downloads_shot(app *a)
 	}
 	g_base_page = dl_base;
 	g_base_ctx = &v;
-	if (st == 4 || st == 19 || st == 22 || st == 13 || st == 44) {
+	if (st == 4 || st == 19 || st == 22 || st == 13 || st == 44 || st == 45) {
 		menu_row rows[16];
 		const char *h;
 		int n = 0, sel = 0;
@@ -4297,11 +4285,9 @@ void downloads_shot(app *a)
 			memset(&s, 0, sizeof s);
 			s.v = &v;
 			n = set_build(&s, rows, SET_ROWS, &h);
-		} else if (st == 44) {
-			static sysmore_ctx m;
-
-			m = (sysmore_ctx){ v.c->n ? v.c->s[0].name : "", "883 MB", false };
-			n = sysmore_build(&m, rows, 16, &h);
+		} else if (st == 44 || st == 45) {
+			rows[n++] = (menu_row){ T(st == 44 ? S_STORAGE_DELETE_SNAPS : S_DOWNLOADS_DELETE_SETS_HEADING), NULL, true };
+			h = v.c->n > 1 ? v.c->s[1].name : "";
 		} else if (st == 19) {
 			static room_ctx r;
 

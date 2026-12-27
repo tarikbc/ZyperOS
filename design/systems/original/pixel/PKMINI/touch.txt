@@ -1,0 +1,610 @@
+# badge above the screen: inside cleared, the word cell by cell
+row 68 109 111 g
+cell 111 68 t
+row 68 112 115 g
+cell 115 68 t
+cell 116 68 g
+cell 117 68 t
+row 68 118 125 g
+cell 125 68 t
+row 68 126 141 g
+cell 141 68 t
+row 68 142 148 g
+row 69 109 111 g
+row 69 111 113 t
+row 69 113 115 g
+cell 115 69 t
+row 69 116 119 g
+row 69 119 122 t
+row 69 122 124 g
+row 69 124 127 t
+row 69 127 129 g
+row 69 129 131 t
+row 69 131 133 g
+row 69 133 136 t
+row 69 136 139 g
+row 69 139 142 t
+row 69 142 144 g
+row 69 144 146 t
+row 69 146 148 g
+row 70 109 111 g
+cell 111 70 t
+cell 112 70 g
+cell 113 70 t
+cell 114 70 g
+cell 115 70 t
+cell 116 70 g
+cell 117 70 t
+cell 118 70 g
+cell 119 70 t
+row 70 120 122 g
+cell 122 70 t
+row 70 123 125 g
+cell 125 70 t
+row 70 126 128 g
+cell 128 70 t
+row 70 129 131 g
+cell 131 70 t
+cell 132 70 g
+cell 133 70 t
+row 70 134 136 g
+cell 136 70 t
+cell 137 70 g
+cell 138 70 t
+row 70 139 141 g
+cell 141 70 t
+cell 142 70 g
+cell 143 70 t
+row 70 144 146 g
+cell 146 70 t
+cell 147 70 g
+row 71 109 111 g
+cell 111 71 t
+cell 112 71 g
+cell 113 71 t
+cell 114 71 g
+cell 115 71 t
+cell 116 71 g
+cell 117 71 t
+cell 118 71 g
+cell 119 71 t
+row 71 120 122 g
+cell 122 71 t
+row 71 123 125 g
+cell 125 71 t
+row 71 126 128 g
+row 71 128 132 t
+cell 132 71 g
+cell 133 71 t
+row 71 134 136 g
+cell 136 71 t
+cell 137 71 g
+cell 138 71 t
+row 71 139 141 g
+cell 141 71 t
+cell 142 71 g
+cell 143 71 t
+row 71 144 146 g
+cell 146 71 t
+cell 147 71 g
+row 72 109 111 g
+cell 111 72 t
+row 72 112 114 g
+row 72 114 116 t
+cell 116 72 g
+cell 117 72 t
+cell 118 72 g
+cell 119 72 t
+row 72 120 122 g
+cell 122 72 t
+row 72 123 125 g
+cell 125 72 t
+row 72 126 128 g
+cell 128 72 t
+row 72 129 133 g
+cell 133 72 t
+row 72 134 136 g
+cell 136 72 t
+cell 137 72 g
+cell 138 72 t
+row 72 139 141 g
+cell 141 72 t
+cell 142 72 g
+cell 143 72 t
+row 72 144 146 g
+cell 146 72 t
+cell 147 72 g
+row 73 109 111 g
+cell 111 73 t
+row 73 112 115 g
+cell 115 73 t
+cell 116 73 g
+cell 117 73 t
+cell 118 73 g
+cell 119 73 t
+row 73 120 122 g
+cell 122 73 t
+row 73 123 126 g
+cell 126 73 t
+row 73 127 129 g
+row 73 129 132 t
+cell 132 73 g
+cell 133 73 t
+row 73 134 136 g
+cell 136 73 t
+row 73 137 139 g
+row 73 139 142 t
+row 73 142 144 g
+row 73 144 146 t
+row 73 146 148 g
+# the words under the screen: white name, yellow mini, TM
+row 136 93 173 g
+row 137 93 173 g
+row 138 93 115 g
+row 138 115 117 t
+row 138 117 173 g
+row 139 93 95 g
+row 139 95 99 t
+row 139 99 107 g
+row 139 107 109 t
+row 139 109 114 g
+row 139 114 116 t
+row 139 116 150 g
+row 139 150 152 L
+row 139 152 160 g
+row 139 160 162 L
+row 139 162 173 g
+row 140 93 95 g
+row 140 95 97 t
+cell 97 140 g
+row 140 98 100 t
+row 140 100 107 g
+row 140 107 109 t
+row 140 109 173 g
+row 141 93 95 g
+row 141 95 97 t
+cell 97 141 g
+row 141 98 100 t
+row 141 100 102 g
+row 141 102 105 t
+row 141 105 107 g
+row 141 107 109 t
+cell 109 141 g
+row 141 110 112 t
+row 141 112 114 g
+row 141 114 117 t
+row 141 117 119 g
+row 141 119 125 t
+row 141 125 128 g
+row 141 128 131 t
+row 141 131 133 g
+row 141 133 137 t
+row 141 137 141 g
+row 141 141 147 L
+row 141 147 150 g
+row 141 150 152 L
+cell 152 141 g
+row 141 153 157 L
+row 141 157 160 g
+row 141 160 162 L
+row 141 162 173 g
+row 142 93 95 g
+row 142 95 99 t
+row 142 99 101 g
+row 142 101 103 t
+cell 103 142 g
+row 142 104 106 t
+cell 106 142 g
+row 142 107 111 t
+row 142 111 113 g
+row 142 113 115 t
+cell 115 142 g
+row 142 116 118 t
+cell 118 142 g
+row 142 119 121 t
+cell 121 142 g
+cell 122 142 t
+cell 123 142 g
+row 142 124 126 t
+cell 126 142 g
+row 142 127 129 t
+cell 129 142 g
+row 142 130 132 t
+cell 132 142 g
+row 142 133 135 t
+cell 135 142 g
+row 142 136 138 t
+row 142 138 141 g
+row 142 141 143 L
+cell 143 142 g
+cell 144 142 L
+cell 145 142 g
+row 142 146 148 L
+row 142 148 150 g
+row 142 150 152 L
+cell 152 142 g
+row 142 153 155 L
+cell 155 142 g
+row 142 156 158 L
+row 142 158 160 g
+row 142 160 162 L
+cell 162 142 g
+row 142 163 166 t
+cell 166 142 g
+cell 167 142 t
+row 142 168 171 g
+cell 171 142 t
+cell 172 142 g
+row 143 93 95 g
+row 143 95 97 t
+row 143 97 101 g
+row 143 101 103 t
+cell 103 143 g
+row 143 104 106 t
+cell 106 143 g
+row 143 107 110 t
+row 143 110 113 g
+row 143 113 118 t
+cell 118 143 g
+row 143 119 121 t
+cell 121 143 g
+cell 122 143 t
+cell 123 143 g
+row 143 124 126 t
+cell 126 143 g
+row 143 127 129 t
+cell 129 143 g
+row 143 130 132 t
+cell 132 143 g
+row 143 133 135 t
+cell 135 143 g
+row 143 136 138 t
+row 143 138 140 g
+row 143 140 142 L
+cell 142 143 g
+cell 143 143 L
+cell 144 143 g
+row 143 145 147 L
+row 143 147 149 g
+row 143 149 151 L
+cell 151 143 g
+row 143 152 154 L
+cell 154 143 g
+row 143 155 157 L
+row 143 157 159 g
+row 143 159 161 L
+row 143 161 164 g
+cell 164 143 t
+row 143 165 167 g
+row 143 167 169 t
+cell 169 143 g
+row 143 170 172 t
+cell 172 143 g
+row 144 93 95 g
+row 144 95 97 t
+row 144 97 101 g
+row 144 101 103 t
+cell 103 144 g
+row 144 104 106 t
+cell 106 144 g
+row 144 107 111 t
+row 144 111 113 g
+row 144 113 115 t
+row 144 115 119 g
+row 144 119 121 t
+cell 121 144 g
+cell 122 144 t
+cell 123 144 g
+row 144 124 126 t
+cell 126 144 g
+row 144 127 129 t
+cell 129 144 g
+row 144 130 132 t
+cell 132 144 g
+row 144 133 135 t
+cell 135 144 g
+row 144 136 138 t
+row 144 138 140 g
+row 144 140 142 L
+cell 142 144 g
+cell 143 144 L
+cell 144 144 g
+row 144 145 147 L
+row 144 147 149 g
+row 144 149 151 L
+cell 151 144 g
+row 144 152 154 L
+cell 154 144 g
+row 144 155 157 L
+row 144 157 159 g
+row 144 159 161 L
+row 144 161 164 g
+cell 164 144 t
+row 144 165 167 g
+cell 167 144 t
+cell 168 144 g
+cell 169 144 t
+cell 170 144 g
+cell 171 144 t
+cell 172 144 g
+row 145 93 95 g
+row 145 95 97 t
+row 145 97 102 g
+row 145 102 105 t
+row 145 105 107 g
+row 145 107 109 t
+cell 109 145 g
+row 145 110 112 t
+row 145 112 114 g
+row 145 114 118 t
+cell 118 145 g
+row 145 119 121 t
+cell 121 145 g
+cell 122 145 t
+cell 123 145 g
+row 145 124 126 t
+row 145 126 128 g
+row 145 128 131 t
+row 145 131 133 g
+row 145 133 135 t
+cell 135 145 g
+row 145 136 138 t
+row 145 138 140 g
+row 145 140 142 L
+cell 142 145 g
+cell 143 145 L
+cell 144 145 g
+row 145 145 147 L
+row 145 147 149 g
+row 145 149 151 L
+cell 151 145 g
+row 145 152 154 L
+cell 154 145 g
+row 145 155 157 L
+row 145 157 159 g
+row 145 159 161 L
+row 145 161 164 g
+cell 164 145 t
+row 145 165 167 g
+cell 167 145 t
+row 145 168 171 g
+cell 171 145 t
+cell 172 145 g
+row 146 93 173 g
+# POWER and RESET, five rows, one tone
+cell 100 192 A
+row 192 101 103 a
+row 192 103 106 A
+cell 106 192 a
+row 192 107 109 A
+cell 109 192 a
+row 192 110 113 A
+cell 113 192 a
+cell 114 192 A
+row 192 115 118 a
+cell 118 192 A
+row 192 119 121 a
+row 192 121 129 A
+row 192 129 131 a
+row 192 131 133 A
+row 192 133 136 a
+row 192 136 138 A
+row 192 138 140 a
+cell 140 192 A
+row 192 141 144 a
+cell 144 192 A
+row 192 145 148 a
+cell 148 192 A
+cell 100 193 A
+cell 101 193 a
+cell 102 193 A
+cell 103 193 a
+cell 104 193 A
+cell 105 193 a
+cell 106 193 A
+cell 107 193 a
+cell 108 193 A
+cell 109 193 a
+row 193 110 113 A
+cell 113 193 a
+cell 114 193 A
+cell 115 193 a
+row 193 116 119 A
+cell 119 193 a
+cell 120 193 A
+cell 121 193 a
+row 193 122 129 A
+cell 129 193 a
+cell 130 193 A
+cell 131 193 a
+cell 132 193 A
+cell 133 193 a
+row 193 134 137 A
+cell 137 193 a
+row 193 138 141 A
+cell 141 193 a
+row 193 142 146 A
+cell 146 193 a
+row 193 147 149 A
+cell 100 194 A
+row 194 101 103 a
+row 194 103 105 A
+cell 105 194 a
+cell 106 194 A
+cell 107 194 a
+cell 108 194 A
+cell 109 194 a
+cell 110 194 A
+cell 111 194 a
+cell 112 194 A
+cell 113 194 a
+cell 114 194 A
+row 194 115 117 a
+row 194 117 119 A
+row 194 119 121 a
+row 194 121 129 A
+row 194 129 131 a
+row 194 131 133 A
+row 194 133 135 a
+row 194 135 138 A
+cell 138 194 a
+row 194 139 141 A
+row 194 141 143 a
+row 194 143 146 A
+cell 146 194 a
+row 194 147 149 A
+cell 100 195 A
+cell 101 195 a
+row 195 102 105 A
+cell 105 195 a
+cell 106 195 A
+cell 107 195 a
+cell 108 195 A
+row 195 109 111 a
+cell 111 195 A
+row 195 112 114 a
+cell 114 195 A
+cell 115 195 a
+row 195 116 119 A
+cell 119 195 a
+cell 120 195 A
+cell 121 195 a
+row 195 122 129 A
+cell 129 195 a
+cell 130 195 A
+cell 131 195 a
+cell 132 195 A
+cell 133 195 a
+row 195 134 139 A
+cell 139 195 a
+cell 140 195 A
+cell 141 195 a
+row 195 142 146 A
+cell 146 195 a
+row 195 147 149 A
+cell 100 196 A
+cell 101 196 a
+row 196 102 106 A
+cell 106 196 a
+row 196 107 109 A
+cell 109 196 a
+row 196 110 113 A
+cell 113 196 a
+cell 114 196 A
+row 196 115 118 a
+cell 118 196 A
+cell 119 196 a
+cell 120 196 A
+cell 121 196 a
+row 196 122 129 A
+cell 129 196 a
+cell 130 196 A
+cell 131 196 a
+cell 132 196 A
+row 196 133 136 a
+cell 136 196 A
+row 196 137 139 a
+row 196 139 141 A
+row 196 141 144 a
+row 196 144 146 A
+cell 146 196 a
+row 196 147 149 A
+# letters on the two round keys
+row 163 173 183 C
+row 164 173 177 C
+row 164 177 180 t
+row 164 180 183 C
+row 165 173 176 C
+row 165 176 178 t
+cell 178 165 C
+row 165 179 181 t
+row 165 181 183 C
+row 166 173 175 C
+row 166 175 177 t
+row 166 177 180 C
+row 166 180 182 t
+cell 182 166 C
+row 167 173 175 C
+row 167 175 177 t
+row 167 177 180 C
+row 167 180 182 t
+cell 182 167 C
+row 168 173 175 C
+row 168 175 182 t
+cell 182 168 C
+row 169 173 175 C
+row 169 175 177 t
+row 169 177 180 C
+row 169 180 182 t
+cell 182 169 C
+row 170 173 175 C
+row 170 175 177 t
+row 170 177 180 C
+row 170 180 182 t
+cell 182 170 C
+row 171 173 183 C
+row 172 173 183 C
+row 178 154 165 C
+row 179 154 165 C
+cell 154 180 C
+row 180 155 160 t
+row 180 160 165 C
+cell 154 181 C
+row 181 155 157 t
+row 181 157 159 C
+row 181 159 161 t
+row 181 161 165 C
+cell 154 182 C
+row 182 155 157 t
+row 182 157 159 C
+row 182 159 161 t
+row 182 161 165 C
+cell 154 183 C
+row 183 155 160 t
+row 183 160 165 C
+cell 154 184 C
+row 184 155 157 t
+row 184 157 159 C
+row 184 159 161 t
+row 184 161 165 C
+cell 154 185 C
+row 185 155 157 t
+row 185 157 159 C
+row 185 159 161 t
+row 185 161 165 C
+cell 154 186 C
+row 186 155 160 t
+row 186 160 165 C
+row 187 154 165 C
+row 188 154 165 C
+# cross key: the bottom outline flat
+row 193 78 90 d
+row 194 78 90 d
+row 195 76 92 A
+row 196 76 92 A
+# specks on the blue face
+cell 75 166 A
+cell 64 179 A
+cell 64 180 A
+cell 64 181 A
+cell 152 193 A
+# left outline: no comb teeth; bottom outline: no crumbs
+cell 47 121 A
+cell 47 122 A
+cell 47 123 A
+cell 47 124 A
+cell 47 125 A
+cell 47 126 A
+cell 47 127 A
+cell 47 128 A
+cell 47 129 A
+cell 47 130 A
+cell 47 131 A
+cell 47 132 A
+cell 47 133 A
+cell 47 134 A
+cell 47 135 A
+cell 47 136 A
+cell 47 137 A
+cell 159 227 .
+cell 163 227 .

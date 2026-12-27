@@ -121,6 +121,18 @@ int desk_power_edge(void);
  * every step is read however late the ask comes. */
 void desk_note_focus(const char *screen, int cursor, const char *name);
 
+/* The frame went to the card for a game's video (src/shelf_draw.c): counted
+ * for `stats`' "media_reads", which a held list leaves as it was
+ * (tools/allgames-check.py) */
+void desk_media_read(void);
+
+/* A keyboard's text in desk mode (platform.h's plat_text): the computer's
+ * keyboard is the handheld's buttons here, so text comes from tools/desk's
+ * `type TEXT` alone, taken while the on-screen keyboard is open and refused
+ * otherwise. desk_text_take hands it over as plat_text_take does. */
+void desk_text(bool on);
+int desk_text_take(char *out, int cap);
+
 /* The eight stick gains last given to the host's stand-in stick reader
  * (src/device/brick.c's plat_stick_gains: the host has no driver to hold
  * them), for `state`'s "stick_gains" (null until the launcher gives any):

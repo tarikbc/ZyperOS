@@ -82,6 +82,7 @@ setup() {
 	: > "$T/dhcp.log"
 	: > "$T/actions"
 	: > "$T/looks"
+	: > "$T/locks"
 
 	# wpa_supplicant -B -P FILE: the interface set up first (a moment, as
 	# nl80211's is), then its control socket. One there already is another
@@ -132,10 +133,19 @@ echo "ifconfig \$*" >> "$T/actions"
 EOF
 	# The Brick's chip: each module a moment to load (the last uploads the
 	# chip's firmware). INSMOD_FAIL names one that does not, as the Smart
-	# Pro's driver said when its chip did not answer
+	# Pro's driver said when its chip did not answer. With INSMOD_HOLD=N the
+	# last one is still loading until the lock has been asked for N times
+	# (10 s at most, when finish ends the job)
 	cat > "$T/bin/insmod" << EOF
 #!/bin/sh
 sleep 0.1
+if [ -n "\${INSMOD_HOLD:-}" ] && [ "\${1##*/}" = xr829_wlan.ko ]; then
+	i=0
+	while [ "\$(grep -c . "$T/locks")" -lt "\$INSMOD_HOLD" ] && [ \$i -lt 100 ]; do
+		sleep 0.1
+		i=\$((i + 1))
+	done
+fi
 if [ "\${1##*/}" = "\${INSMOD_FAIL:-}.ko" ]; then
 	echo "insmod: can't insert '\$1': Connection timed out" >&2
 	exit 1
@@ -182,9 +192,17 @@ stop)
 esac
 exit 0
 EOF
-	if [ -z "$have_flock" ]; then
-		cat > "$T/bin/flock" << 'EOF'
+	# Each ask for the lock is said in locks, then taken by the computer's
+	# own flock, or perl's
+	if [ -n "$have_flock" ]; then
+		cat > "$T/bin/flock" << EOF
 #!/bin/sh
+echo ask >> "$T/locks"
+exec "$have_flock" "\$@"
+EOF
+	else
+		printf '#!/bin/sh\necho ask >> "%s"\n' "$T/locks" > "$T/bin/flock"
+		cat >> "$T/bin/flock" << 'EOF'
 exec perl -MFcntl=:flock -e 'open(my $f, ">&=", $ARGV[0]) or die "flock: $!\n"; flock($f, LOCK_EX) or die "flock: $!\n"' "$1"
 EOF
 	fi
@@ -213,6 +231,17 @@ svc_said() { sh "$SCRIPT" "$@" 2> "$T/said" > /dev/null; }
 said() { grep -qxF -- "$1" "$T/said"; }
 tries() { grep -c . "$T/tries"; }
 did() { grep -qx "$1" "$T/actions"; }
+# Until the command given says yes, looked at every 0.1 s; no after 100
+# looks. An event waited for, not a time by which a busy computer may not
+# have come to it
+until_ok() {
+	i=0
+	until "$@"; do
+		[ $i -ge 100 ] && return 1
+		sleep 0.1
+		i=$((i + 1))
+	done
+}
 # The line of the last action $1, 0 for none
 at() { grep -nx "$1" "$T/actions" | tail -n 1 | cut -d: -f1 | grep . || echo 0; }
 # The supplicant the PID file names, running
@@ -314,21 +343,31 @@ said_kmsg() { sed 's/ for .*//' "$T/kmsg" | tr '\n' ','; }
 mkdir -p "$T/usb.dev/usb1/1-1/1-1:1.0"
 rm -rf "$T/net/wlan0/device"
 ln -s "$T/usb.dev/usb1/1-1/1-1:1.0" "$T/net/wlan0/device"
-export WIFI_KMSG="$T/kmsg" WIFI_SETTLE=1
+# Stopped long before its time first, however slowly this computer comes to
+# the stop: what would say "up" runs after the start and is gone after the
+# stop, so it can never say it
+export WIFI_KMSG="$T/kmsg" WIFI_SETTLE=60
 svc start
+settle=$(cat "$T/run/wifi-settle.pid" 2> /dev/null)
+settling() { [ -n "$settle" ] && kill -0 "$settle" 2> /dev/null; }
+not_settling() { ! settling; }
+settling && was=yes || was=no
 [ "$(said_kmsg)" = "wifi: a USB adapter comes up," ] && ok "a USB adapter: said as it comes up" ||
 	bad "a USB adapter coming up said '$(said_kmsg)'"
-sleep 1.6
+svc stop
+until_ok not_settling
+[ $was = yes ] && not_settling &&
+	[ "$(said_kmsg)" = "wifi: a USB adapter comes up,wifi: a USB adapter goes down," ] &&
+	ok "a USB adapter stopped before its time: down, and never up for it" ||
+	bad "a USB adapter stopped before its time said '$(said_kmsg)' (its time running after the start: $was; after the stop: $(settling && echo yes || echo no))"
+settling && kill "$settle"
+: > "$T/kmsg"
+WIFI_SETTLE=1
+svc start
+until_ok grep -q '^wifi: a USB adapter up for ' "$T/kmsg"
 [ "$(said_kmsg)" = "wifi: a USB adapter comes up,wifi: a USB adapter up," ] && [ ! -e "$T/run/wifi-settle.pid" ] &&
 	ok "a USB adapter up for its time: said" || bad "a USB adapter that stayed up said '$(said_kmsg)'"
 svc stop
-: > "$T/kmsg"
-svc start
-svc stop
-sleep 1.6
-[ "$(said_kmsg)" = "wifi: a USB adapter comes up,wifi: a USB adapter goes down," ] &&
-	ok "a USB adapter stopped before its time: down, and never up for it" ||
-	bad "a USB adapter stopped before its time said '$(said_kmsg)'"
 rm -f "$T/net/wlan0/device"
 mkdir -p "$T/usb.dev/mmc_host/mmc1/mmc1:0001"
 ln -s "$T/usb.dev/mmc_host/mmc1/mmc1:0001" "$T/net/wlan0/device"
@@ -345,14 +384,22 @@ setup brick "$ROOT/plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/wpa_
 common brick
 # The hotspot's radio, then a stop as it is still loading the modules (the
 # hotspot closed as it opened, or Wi-Fi turned off then): the stop waits,
-# and the module comes out after it is in and wlan0 is up, never under it
+# and the module comes out after it is in and wlan0 is up, never under it.
+# The stop starts once radio has the lock (its first module in, whichever that
+# is: a computer with Wi-Fi of its own has cfg80211 already, and radio leaves
+# it out), and the last module is in only once the stop has asked for it: with
+# a fixed 0.15 s between the two, a busy computer let the stop come first
 : > "$T/actions"
+: > "$T/locks"
+INSMOD_HOLD=2
+export INSMOD_HOLD
 svc radio &
 a=$!
-sleep 0.15
+until_ok grep -q '^insmod ' "$T/actions" || bad "radio loaded no module in 100 looks"
 svc stop &
 b=$!
 finish $a $b
+unset INSMOD_HOLD
 in=$(at "insmod xr829_wlan.ko")
 up=$(at "ifconfig wlan0 up")
 out=$(at "rmmod xr829_wlan")

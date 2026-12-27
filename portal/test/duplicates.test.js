@@ -24,7 +24,7 @@ describe("This is mine too", () => {
     // Nobody else reads its words until a maintainer or moderator merges it
     expect(await (await call(`/board/${t}`)).text()).not.toContain("Also reported");
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
-    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain(`Wants to join #${t}`);
+    expect(await (await call("/board/control-room", { cookie: m })).text()).toContain(`Wants to join #${t}`);
     await call(`/board/inbox/${child.id}/merge/${t}`, { method: "POST", cookie: m });
     expect(await (await call(`/board/${t}`)).text()).toContain("Also reported");
   });

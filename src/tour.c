@@ -52,8 +52,8 @@ static const tour_loop LOOP_A = {
 	TP_A, 600, 760, 600, DS_MS_LAUNCH, TC_IN, 2500, false, 260, TC_FADE, 3400 };
 static const tour_loop LOOP_B = {
 	TP_B, 700, 860, 700, DS_MS_MOVE, TC_OUT, 2400, false, 260, TC_FADE, 3200 };
-static const tour_loop LOOP_Y = {
-	TP_Y, 600, 760, 600, DS_MS_QUICK, TC_OUT, 2200, false, DS_MS_FADE_OUT, TC_FADE, 3000 };
+static const tour_loop LOOP_FAV = {
+	TP_A, 600, 760, 600, DS_MS_QUICK, TC_OUT, 2200, false, DS_MS_FADE_OUT, TC_FADE, 3000 };
 static const tour_loop LOOP_X = {
 	TP_X, 600, 760, 600, DS_MS_TURN, TC_TURN, 2600, true, DS_MS_TURN, TC_TURN, 3600 };
 /* The menu opens at MENU's release: on the Pixel 2 that is when MENU comes
@@ -114,11 +114,10 @@ static const step_def STEPS[TOUR_STEPS] = {
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "B", NO_TEXT, "B", NULL, &LOOP_B },
 	[TOUR_X]       = { S_TOUR_X_TITLE, S_TOUR_X_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "X", NO_TEXT, "X", NULL, &LOOP_X },
-	/* After the details, since Favorite is a row of theirs: Y on the shelf
-	 * starts a game without its resume point (2026-11-08). The heart that
-	 * pops is the one a favorite gets. */
-	[TOUR_Y]       = { S_TOUR_Y_TITLE, S_TOUR_Y_LINE,
-	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "Y", NO_TEXT, "Y", NULL, &LOOP_Y },
+	/* After the details, since Favorite is a row of theirs, and A on it
+	 * marks the game: no button of its own (DESIGN.md 11.4) */
+	[TOUR_FAV]     = { S_TOUR_FAV_TITLE, S_TOUR_FAV_LINE,
+	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "A", NO_TEXT, "A", NULL, &LOOP_FAV },
 	/* No note of its own (2026-12-22: the screenshot's went): the line
 	 * says what MENU does, and the note's row is the offer's */
 	[TOUR_MENU]    = { S_TOUR_MENU_TITLE, S_TOUR_MENU_LINE,
@@ -299,13 +298,23 @@ const tour_info *tour_step_info(tour_step s)
 	return &info[s];
 }
 
+/* Settings answered with a button its line did not ask for, which its reward
+ * then says: any that was offered, but the stick's press of a unit known to
+ * have no MENU key, which is what the line asks for there */
+static bool took_other(const tour *t)
+{
+	return t->step == TOUR_MENU && t->other_took != IN_NONE && !(t->other_known && t->other_took != IN_SELECT);
+}
+
 const char *tour_note(const tour *t, uint32_t now)
 {
 	static char note[200];
 	const tour_info *st = tour_step_info(t->step);
 
-	if (t->done && t->other_took != IN_NONE) return T(S_TOUR_MENU_NOW_NOTE);
+	if (t->done && took_other(t)) return T(S_TOUR_MENU_NOW_NOTE);
 	if (t->done && st->note_done) return st->note_done;
+	/* Through its reward too, where the lesson's own button landed it */
+	if (t->step == TOUR_MENU && t->other_known) return T(S_TOUR_MENU_OR_HOLD);
 	if (!tour_other_up(t, now)) return st->note;
 	if (t->other_stick == TK_KEYS) snprintf(note, sizeof note, T(S_TOUR_MENU_OTHER_HOLD), g_menu_word);
 	else snprintf(note, sizeof note, T(S_TOUR_MENU_OTHER), g_menu_word, key_said(t->other_stick));
@@ -317,7 +326,7 @@ const char *tour_line(const tour *t)
 	static char line[200];
 	const tour_info *st = tour_step_info(t->step);
 
-	if (t->step == TOUR_MENU && t->done && t->other_took != IN_NONE) {
+	if (t->done && took_other(t)) {
 		snprintf(line, sizeof line, T(t->other_took == IN_SELECT ? S_TOUR_MENU_NOW_HOLD : S_TOUR_MENU_NOW),
 		         key_said(tour_key_of(t->other_took)));
 		return line;
@@ -327,7 +336,7 @@ const char *tour_line(const tour *t)
 
 int tour_reward_ms(const tour *t)
 {
-	return t->step == TOUR_MENU && t->other_took != IN_NONE ? DS_MS_TOUR_TOLD : DS_MS_TOUR_REWARD;
+	return took_other(t) ? DS_MS_TOUR_TOLD : DS_MS_TOUR_REWARD;
 }
 
 void tour_menu_keys(in_button shot, in_button lock, const char *shot_said, const char *lock_said)
@@ -954,6 +963,11 @@ void tour_set_other(tour *t, bool offers, in_button stick)
 	t->other_stick = stick == IN_R3 || stick == IN_L3 ? tour_key_of(stick) : TK_KEYS;
 }
 
+void tour_set_known(tour *t)
+{
+	t->other_known = t->other && t->other_stick != TK_KEYS;
+}
+
 void tour_own_menu(tour *t)
 {
 	t->other = false;
@@ -966,7 +980,7 @@ bool tour_other_up(const tour *t, uint32_t now)
 
 uint32_t tour_other_at(const tour *t)
 {
-	return t->other_early ? t->other_at : t->step_at + TOUR_OTHER_MS;
+	return t->other_known ? t->step_at : t->other_early ? t->other_at : t->step_at + TOUR_OTHER_MS;
 }
 
 in_button tour_other(const tour *t)
@@ -1042,7 +1056,7 @@ static const unsigned ANSWERS[TOUR_STEPS] = {
 	[TOUR_A]      = K(TK_A),
 	[TOUR_B]      = K(TK_B),
 	[TOUR_X]      = K(TK_X),
-	[TOUR_Y]      = K(TK_Y),
+	[TOUR_FAV]    = K(TK_A),
 	[TOUR_MENU]   = K(TK_MENU),
 	[TOUR_SELECT] = K(TK_SELECT),
 	[TOUR_VOL]    = K(TK_VOL),
@@ -1137,7 +1151,7 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	 * key would have taken the offer down: tour_own_menu), a chord of it
 	 * too. SELECT let go too soon is no wrong press: it is what was asked,
 	 * and the pill showed how far it got. */
-	if (tour_other_up(t, now)) {
+	if (tour_other_up(t, now) && in_step >= DEAF_MS) {
 		if (k == TK_SELECT) return TOUR_QUIET;
 		if (k == t->other_stick || k == TK_MENU || k == TK_SHOT) {
 			t->other_took = k != t->other_stick ? IN_SELECT : k == TK_L3 ? IN_L3 : IN_R3;

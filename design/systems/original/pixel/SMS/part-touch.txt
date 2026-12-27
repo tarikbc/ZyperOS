@@ -1,0 +1,56 @@
+# the cartridge in its pulled place (seated = 31 rows lower)
+color 2 #d6cdd6 label, its grid
+# top face, shell, side
+row 25 147 198 n
+row 26 146 198 n
+rect 144 28 198 77 f
+col 198 28 76 i
+col 199 28 76 g
+rect 200 28 202 76 d
+col 202 27 76 a
+col 142 28 77 a
+col 143 28 45 C
+col 143 45 60 p
+col 143 60 77 l
+# three equal ribs that go round the side
+row 31 142 200 a
+row 30 200 203 a
+row 32 144 198 j
+row 34 142 200 a
+row 33 200 203 a
+row 35 144 198 j
+row 37 142 200 a
+row 36 200 203 a
+row 38 144 198 j
+# label
+row 42 147 196 a
+col 146 43 69 a
+col 196 43 69 a
+row 69 147 196 a
+row 70 146 197 j
+rect 147 43 196 69 t
+col 153 58 66 2
+col 159 58 66 2
+col 165 58 66 2
+col 171 58 66 2
+col 177 58 66 2
+col 183 58 66 2
+col 189 58 66 2
+col 195 58 66 2
+row 58 147 196 2
+row 62 147 196 2
+text 148 45 A SEGA font=4 slant=1/4
+text 170 45 f MASTER
+text 170 51 f SYSTEM
+row 51 148 167 A
+rect 147 66 196 68 A
+# the foot: closed outline
+row 76 143 200 f
+row 77 143 201 a
+rect 147 77 196 78 f
+row 78 147 196 i
+col 146 77 79 a
+col 196 77 79 a
+row 76 200 202 a
+cell 202 76 .
+row 79 147 196 a

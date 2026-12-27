@@ -64,28 +64,16 @@ export function canSee(r, viewer) {
   return true;
 }
 
-const STOP = new Set(["with", "that", "this", "when", "after", "from", "have", "does", "what", "they", "there", "would", "could", "should", "please", "also", "just", "like", "some", "into", "your", "about"]);
-export const words = t => [...new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/)
-  .filter(w => w.length >= 4 && !STOP.has(w)))];
-
-// Requests that look like this text: title words count twice, body words
-// once, the same handheld one more; the best 5
-export async function similar(db, text, handheld, { exclude = 0, includeNew = true } = {}) {
-  const ws = words(text);
-  if (!ws.length) return [];
-  const rows = (await db.prepare(`SELECT r.id, r.title, r.body, r.status, r.handheld,
-      r.votes_n AS votes
-    FROM requests r WHERE r.status IN ('new', 'accepted', 'progress', 'ready', 'released') AND (? OR r.status != 'new') AND r.id != ? ORDER BY r.id DESC LIMIT 1000`).bind(includeNew ? 1 : 0, exclude).all()).results;
-  const flat = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "");
-  return rows.map(r => {
-    const t = flat(r.title), b = flat(r.body);
-    let score = 0;
-    for (const w of ws) { if (t.includes(w)) score += 2; else if (b.includes(w)) score += 1; }
-    if (score && handheld && r.handheld === handheld) score += 1;
-    return { id: r.id, title: r.title, status: r.status, votes: r.votes, handheld: r.handheld, score };
-  }).filter(r => r.score >= 2).sort((a, b) => b.score - a.score || b.votes - a.votes).slice(0, 5)
-    .map(({ score, ...r }) => r);
-}
+// A New item's link shows its title and its text to anyone (waitingPage in
+// src/pages/request.js), and the post form says so before it is sent, as Zyper's
+// does on Discord. Each post from a form that said it has a mark (tellLink).
+// With no mark an item stays for signed-in people: one from before, from a form
+// that was open since before, from a test report, or posted in someone's name.
+// So does a blocked person's.
+const LINK_TOLD = "waiting_link:";
+export const tellLink = (env, id) => env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')").bind(LINK_TOLD + id).run();
+export const linkOpen = async (env, r) => !!(await env.DB.prepare(`SELECT 1 FROM settings WHERE key = ?
+  AND NOT EXISTS (SELECT 1 FROM people WHERE id = ? AND blocked = 1)`).bind(LINK_TOLD + r.id, r.person_id ?? null).first());
 
 // How many requests a person may post in a day
 export function dayLimit(p) {
@@ -157,9 +145,10 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: await dayFullWords(env.DB, p, lim), status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await (await import("./meaning.js")).findSimilar(env, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
+    if (sim.length) return { similar: sim, draft: { ...(f.get("told") ? { told: "1" } : {}), kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: firstStatus(p) });
+  if (f.get("told")) await tellLink(env, id);
   // The logs the handheld sent, when the report came from its code
   if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p);
   await addVote(env.DB, id, p.id);

@@ -42,7 +42,7 @@ describe("translate", () => {
     expect(c.lang).toBe("pt");
     expect(c.orig_body).toContain("Funcionou");
     const t = await (await call(`/board/${id}`)).text();
-    expect(t).toMatch(/<p>It worked, but now the headphones do not play\.\nOnly the speaker\.<\/p><details class="orig"><summary>Translated from Portuguese<\/summary><p>Funcionou/);
+    expect(t).toMatch(/<p>It worked, but now the headphones do not play\.\nOnly the speaker\.<\/p><\/div><details class="orig"><summary>Translated from Portuguese<\/summary><p>Funcionou/);
   });
   it("reads a JSON answer in a code fence", async () => {
     const e = await toEnglish({ AI: model(() => "```json\n" + JSON.stringify({ lang: "es", title: "L2 does not work", body: "Not in PSX." }) + "\n```") }, { title: "L2 no funciona", body: "No en PSX." });

@@ -11,8 +11,20 @@ developer's comment tells everyone who follows it too, and one person's comments
 within an hour are one update. Signing in by email goes the same way, at most 40
 links a day; with no `RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
 request shows as New until a maintainer (anyone with write access to this
-repository) accepts it. A PR that says `Fixes zyperos.com/board/12` (or
-`Part of ...`) links to it; the merge and the release that has it move it to
+repository) accepts it. Until then it is in no list for visitors, but its link works
+for everyone: someone who is not signed in sees its title and its text, marked as
+waiting, and nothing else of it (`waitingPage` in `src/pages/request.js`). That page is
+never kept nor indexed, and its preview has no word of the reporter. The post form
+and Zyper's on Discord say so before they are sent, and each post from them has a mark
+(`waiting_link:<id>` in `settings`). An item with no mark stays for signed-in people: one from
+before, from a test report, or posted in someone's name. A blocked person's New item, a
+draft and a hidden item are not there.
+A PR that says `Fixes zyperos.com/board/12` (or
+`Part of ...`) links to it. The word is the first of its sentence, best on a line of
+its own; the address may be a Markdown link, and several go with commas and "and".
+Quotes, code, comments and an address with no word link nothing (`parseLinks` in
+`src/pr-links.js`; the "Board item" check of a pull request reads with it too, and says when
+an item is only named). The merge and the release that has it move it to
 Ready to test (an rc) and Released (a final), and everyone who follows it
 hears so, by email or as a Discord message from Zyper: one for a release, however
 many of its items a person follows ("A release, in parts", below).
@@ -25,11 +37,34 @@ same link again does only what is missing, so it finishes one that was cut short
 made so can be taken out, there or with `unlink_pr`, until it moved the item; one that the
 pull request's text makes is changed in that text.
 
+A maintainer edits a post's title and text on the item's page, or with the MCP's
+`edit_post`, which goes through the same `saveEdit` and leaves the kind, the handheld and
+the board as they are. Its draft keeps the SHA-256 of the words it replaces (`was`), so
+one that is older than somebody's edit of them is refused.
+
 One Cloudflare Worker (`src/index.js`) draws every page on the server, with
 one D1 database (`migrations/`), pictures in R2, and email through
 Cloudflare's Email Service. Its look is the site's: `public/board/board.css`
 carries the tokens `make design` writes (`design/tools/designdef.py`), and
 `tools/gen-header.mjs` copies the site's header and list of handhelds in.
+
+## How a text is drawn
+
+A post and a comment are kept as they were typed. `public/board/richtext.js` draws one
+when a page is made (`rich()` in `src/richtext.js`), and in the browser for Preview, so
+both show the same: `**bold**`, `*italic*`, `` `code` ``, blocks between lines of
+` ``` `, `- ` lists, `1. ` steps (also in a list), `> ` quotes, `## ` headings,
+`[words](address)` and a bare address. Its head says how it stays safe and quick. Each
+piece of the text is escaped there, so a new mark is added there and nowhere else, with
+its case in `test/richtext.test.js`.
+
+Most posts are plain words or a pasted log, so a mark counts only where nobody writes it
+by chance: `__init__`, `*.sh` and a `>` in the middle of a log stay. Words that are not
+the address itself have its host after them. An address is no link in a
+post that waits for acceptance, nor in a comment from a young account (`src/trust.js`). Where a text goes out as words (the page's
+description, the search, the index by meaning) `plain()` takes the marks away, and a
+translation that lost one shows as plain words. The original of a translated text and
+"Show the change" show it as it was typed, and so do the MCP's tools.
 
 ## Tests
 
@@ -130,8 +165,8 @@ npx wrangler secret put IMPORT_TOKEN
 
 ## ZyperBot, the first review of each new post
 
-ZyperBot (`src/zyperbot.js`) reads each New post before it reaches To review,
-and picks one step with Claude (the Anthropic API). It looks for the post's
+ZyperBot (`src/zyperbot.js`) reads each New post before it reaches a
+maintainer, and picks one step with Claude (the Anthropic API). It looks for the post's
 goal on the Board first, not its words: it reads the Board's index (the id,
 status and title of every item on the Board and of the ideas closed as not
 planned) beside the 20 items nearest by meaning (with their match, no lower
@@ -140,17 +175,19 @@ follows the maintainers' standing decisions in `src/zyperbot-decisions.js`, one 
 with the item that holds it; edit that list when a decision changes. It is
 the Board's own, with its own account, and works for every maintainer alike.
 
-A maintainer's own post is Accepted at once and never in To review. ZyperBot
+A maintainer's own post is Accepted at once and never waits for a review. ZyperBot
 reads it once in its first day, only for the same thing already on the Board:
 it merges the post when it is sure (Undo puts it back on the board), and asks
 in the staff channel when it is not. A post for a new handheld game console
 is accepted, one item a model, so people can vote.
 
-From a new post to To review:
+From a new post to its row in the Control Room (For you, below):
 
-1. The post is translated (as before) and waits for ZyperBot. It is not in
-   To review (a line there says how many wait, with a link to show them),
-   the MCP's inbox (`with_zyperbot`), the header's count or #mod-log's notice.
+1. The post is translated (as before) and waits for ZyperBot. It has no
+   row in For you, and is not in the MCP's inbox (it is in `with_zyperbot`), the
+   header's count or #mod-log's notice. The open Triage station lists it, with
+   **Review it now**: the post is a row at once, and ZyperBot still reads it when
+   its turn comes (the setting `review_now` has those posts).
 2. The 15-minute timer sends the waiting posts as one Message Batch (half
    price) when `ZYPERBOT_BATCH_SIZE` wait or the oldest has waited
    `ZYPERBOT_BATCH_WAIT` minutes. The rules, the decisions and the index are
@@ -158,43 +195,47 @@ From a new post to To review:
 3. Then ZyperBot takes its step when it is sure of it: its answer says how
    sure (high, medium or low), and only a step at `ZYPERBOT_CONFIDENCE`
    (high) or above runs. Any other is **Needs your call**, with its step
-   and why on the card.
+   and why on the row.
    - **Accept, merge, or close** (with a comment): ZyperBot takes the step
      itself, at once, in its own name, and the reporter hears it as from a
      maintainer. The points an accept or a merge gives are held until its
      Undo window ends (7 days), then count; a bug's toy comes then too. It closes only as a game's own bug, not enough to go on, or
      already done; a close comment with a link, an address or an email is a
-     maintainer's call instead. To review lists what ZyperBot did in the last 7
-     days, each with its one line why and an **Undo**: the post goes back to
-     New and to To review (an accept's points taken back, a merge's votes
+     maintainer's call instead. The open Triage station lists what ZyperBot did in
+     the last 7 days, each with its one line why and an **Undo**: the post goes
+     back to New and is a row again (an accept's points taken back, a merge's votes
      given back, a close's comment hidden).
-   - **Needs your call:** no step; the post reaches To review with
+   - **Needs your call:** no step; the post is a row with
      ZyperBot's line and the items to look at. A post that may not fit
      ZyperOS, or that a standing decision says no to, is always this:
      ZyperBot never closes a post as not planned. Zyper says so in the staff
-     channel (`DISCORD_REVIEW_ID`), once, with ZyperBot's line. That is the
+     channel (`DISCORD_REVIEW_ID`), once, with ZyperBot's line and a link to the
+     row, unless a maintainer opened the Control Room since. That is the
      one thing the maintainers hear on Discord: replies, logs, claims and
      posts open for a while stay on the bell, with no message and no email.
    - **More context needed:** ZyperBot asks the reporter itself, at once, in
      its own name, with a short note (left out when it carries a link, an
-     address or an email). The post waits on the reporter (To review lists
-     it apart, as does the MCP's `waiting_on_reporter`). Their answer sends
+     address or an email). The post waits on the reporter (the open Triage
+     station lists it, as does the MCP's `waiting_on_reporter`). Their answer sends
      it back to ZyperBot once, with what they wrote; no answer in 7 days and
-     it reaches To review, saying so. Nobody else can take the name ZyperBot.
+     it is a row, saying so. A maintainer's or a developer's own ask on a New post
+     waits in the same way, and its answer brings the post to the maintainer, not
+     to ZyperBot: one rule says where each post is, `statesOf` in
+     `src/zyperbot-queue.js`. Nobody else can take the name ZyperBot.
 4. A batch not ended after `ZYPERBOT_BATCH_LIMIT` minutes is cancelled. A
    post its batch did not answer, or that Claude declined in it (a batch
    takes no fallback model), is read alone, two a tick, with the fallback.
 
-On To review, a post that asked to join an item has "Merge into #N" on its card, and
+A post that asked to join an item has "Merge into #N" on its row, and
 one that ZyperBot read has its step. Any other has "Merge into…": that page says what
 the post looks like, the nearest item first with its votes, and merges into it in one
 press.
 
 A post is never held back: with ZyperBot off (no key, the key or the model
 refused, the day's reviews spent) or after `ZYPERBOT_WAIT_MAX` minutes of
-waiting, it reaches To review as before, and ZyperBot still reads it when it
+waiting, it is a row as before, and ZyperBot still reads it when it
 can. One review a post, and one more after its reporter's answer: an edit
-does not review it again; Review again on To review does (and drops its
+does not review it again; Review again on its row does (and drops its
 drafts). It sends only the post's title, text and fields, the reporter's own
 comments after its ask, and the Board's index and nearest items: never logs,
 pictures, videos or who posted (only that a maintainer did, when so).
@@ -207,9 +248,9 @@ Claude reads, so no post can make ZyperBot repeat it. What one review may
 cost is held by the post's own limits (title and text length) and by 4,000
 output tokens; what a day may cost, by `ZYPERBOT_DAILY`.
 
-Without the key it is off, and every post reaches To review as before. When
-the API refuses the key or the model, To review says so, and it tries again
-each tick.
+Without the key it is off, and every post is a row as before. When
+the API refuses the key or the model, the Control Room's alarm **ZyperBot is
+stopped** says so, and it tries again each tick.
 `wrangler.toml` sets:
 
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
@@ -217,8 +258,8 @@ each tick.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
   turns it off); a post stops being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
-  batch goes. At about 20 posts a day, about 4 batches, and a post reaches To
-  review about 2 hours 15 minutes after it came in, at most.
+  batch goes. At about 20 posts a day, about 4 batches, and a post reaches a
+  maintainer about 2 hours 15 minutes after it came in, at most.
 - `ZYPERBOT_BATCH_LIMIT` (180 minutes): a batch not ended by then is
   cancelled. `ZYPERBOT_WAIT_MAX` (360 minutes): the longest a post waits.
 - `ZYPERBOT_MODEL`: `claude-opus-5-5`, with the API's default fallback model
@@ -347,7 +388,7 @@ execute`. The account's own number is on Cloudflare's dashboard.
   title is typed: Post still looks for them.
 
 Everything else works: the list, items, posts, comments, votes, signing in, tips, Report
-a Bug, To review and the answers in For you.
+a Bug and the answers in For you.
 
 **Stop.** A request that began before it goes on to its end, a minute at most, so no
 step is cut in the middle.
@@ -422,11 +463,52 @@ there or not, and Discord does not say it later. It is never posted again by its
 `/board/discord` ("It is there", or "Post it"). `shouts.sent_at` keeps the state
 (`src/discord.js`).
 
-A pull request's event does its work in the request, and may be cut short too. Its number
-is kept in `webhook_deliveries` as begun (a time below 0) before the work and as seen after
-all of it, so Redeliver does what is missing, and each line, move, bone and toy once
-(`onPull` in `src/github.js`, `test/cut-short.test.js`). One message can be lost: the
-Discord one to a reporter with no account, when the cut comes between the move and it.
+## A pull request's events
+
+GitHub's events of one pull request can be cut short, fail, come two at once or out of
+order, or come again days later. `onPull` in `src/github.js` holds these rules, and
+`test/cut-short.test.js` tests them:
+
+- **Begun, then seen.** An event is kept in `webhook_deliveries` as begun
+  (`begun:<pull request>:<action>:<delivery>:<what>`) before the work, and its number as seen
+  after all of it. Redeliver does what is missing, and each line, move, bone and toy once.
+  One message can be lost: the Discord one to a reporter with no account, when the cut
+  comes between the move and it. One item that always fails does not hold the others.
+- **The newest counts.** `settings` keeps, for each pull request, GitHub's `updated_at` of
+  the newest event taken (`pull:<number>`), and an older one writes nothing. A merge is the
+  end: nothing opens it again. A reopen is newer than the close, so it opens the links again.
+- **After the merge nothing older counts.** The merge has the newest text. A link that an
+  older text has and the merge's has not was taken out by somebody, so a late "opened" or
+  "edited" links nothing, moves nothing and tells nobody. One from outside with no link
+  waits in the review queue as merged.
+- **A link that a maintainer took out stays out** (`takenOut`), whatever the pull request's
+  text says and whichever of its events comes, until a maintainer links it again. The
+  item's history is the record: the newest line about that link says it.
+- **A maintainer's link** obeys the same rules (`linkPr`). A merge that an event told of
+  meanwhile makes it a merged link, a close that is not older refuses it, and no older event
+  opens a merged one again.
+
+The alarm **An event from GitHub did not end** is on when an event is begun for more than 10
+minutes, amber, and red for a close, which may be a merge that nobody counted. It names the
+pull request and the delivery: press Redeliver for it (the repository's Settings > Webhooks
+> Recent Deliveries). It ends when that event ends.
+
+GitHub sends a delivery again for 3 days. After that the alarm asks for a hand instead: set
+the link (the item's page, Manage) or the item right. It does not end by itself while
+something is missing. It ends in one of two ways:
+
+- **The Board has what the event would have given** (`missingOf` in `src/github.js`):
+  its links, and for a merge the step of each item that it fixes and the author's bones,
+  when the author gets some. If only those are missing, the alarm says so: the same link
+  made again by hand (the item's page, Manage) pays them, and never twice. What the event
+  would give stands in
+  the id of the event's row, `begun:<pull request>:<action>:<delivery>:<what>`: `m` for a
+  merge, `o` for one from outside, `u` and GitHub's number of a merge's author, then each item with `f` (Fixes) or `p` (Part of). The
+  timer takes the row away.
+- **A maintainer presses Done by hand** in the Pull requests station (`src/event-ends.js`).
+  The station's alarm notes keep who pressed it and for which event. No tool can press it.
+
+## Emails in a day
 
 Resend's free plan sends 100 emails a day for the whole account. Sign-in links may take
 40 of them (`LINKS_A_DAY` in `src/auth/email.js`) and updates 40 (`A_DAY` in
@@ -473,6 +555,30 @@ logs, 50 in all), the person's day, and what is in an archive. A log is kept as 
 (`media.kind = 'log'`, with its `comment_id`), stands under Logs, and opens only for who
 sent it, the developers on the item's approved claim and maintainers. The comment says
 only how many came with it, and a hidden comment leaves its log under Logs.
+
+A maintainer can remove one log for good (`removeLog`): the file, its links and who read
+it go, the history says who did it, and its sender is told. A log's slot is one past the
+last one's, so the next upload has a place.
+
+People send what they copied by hand too, so before a text log is kept, `src/log-secrets.js`
+hides what they sign in with: the settings' keys that end in `.token`, `.password` or
+`.key` (the rule of `secret_key` in `src/db.c`), the two accounts' names, and `password=`,
+`psk=` and a sign-in in an address. The page says that it did, and what was found is kept
+nowhere. The settings database itself is refused, and an archive that names it or a Wi-Fi
+file. The text files of an archive are read
+the same way as they unpack, and one with a sign-in in it refuses the archive with that
+file's name, since an archive is kept as it came. A text that cannot be read (locked, damaged) refuses
+it too. An archive with more than 32 MB of
+text or 200 files is refused as well, since the Worker has little processor time for a
+request. For the same reason only 128 KB of text are searched while the sender waits (`SOON`).
+A log with more is kept first and searched in a request of its own (`searchLog` in
+`src/media.js`), which the sender's page asks for, and else the first other person who opens
+the log. Until then `media.type` says that it is not searched, and it opens for its sender
+only. What is found then is hidden in a text, and an archive with a sign-in goes for good; the
+sender gets an update with the reason. A handheld's own pack stays under both: the limits in `src/logcap.h` and `src/logpack.h`
+are read by `test/log-secrets.test.js`, which makes the largest pack from them. When it turns
+red, raise `LOOK_MB` or `FILES`. The handheld's own reports (`POST /board/tickets`) are not looked at:
+the handheld has hidden these words already, and no report is lost over one.
 
 Anyone signed in may add a log, with a comment or under Logs, and follows the item from
 then on. A comment is whole or not there: a file that is refused refuses the comment, and
@@ -535,14 +641,14 @@ requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Over the
 line is what waits for the maintainer who looks ("For you", below), under it are
-twenty alarms, the machines and a log. The stations, the alarms and the log
+twenty-one alarms, the machines and a log. The stations, the alarms and the log
 only read; For you answers what the Board itself can answer. An open page follows
 the Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
 
-A link that leaves the room (an item, a pull request, To review) opens in a tab of
+A link that leaves the room (an item, a pull request, the page to merge a post) opens in a tab of
 its own, so the room stays as it was left; a station, a panel and an anchor stay in
-this one. Every such link is made by `go` in `src/pages/control-room.js`.
+this one. Every such link is made by `go` in `src/pages/parts.js`.
 
 Three sources, each with its age on the page:
 
@@ -586,13 +692,16 @@ of jobs that run and wait, and a few gauges. Any setup fits it:
                               "held_by": { "what": "make check", "folder": "study", "session": "local_6d69abcd",
                                            "since": 1797940000000, "slots": 3 } } ] } ],
   "gauges": { "disk_free_gb": 212, "folders": 148, "folders_changed": 12 },
-  "gates": [ { "at": 1797900000000, "ok": false, "prs": 7 } ],
+  "gates": [ { "at": 1797900000000, "ok": false, "prs": 7, "kind": "full",
+               "halves": { "macOS": { "listed": 477, "ran": 476, "left_out": 0, "skipped": ["check-cli"], "missing": ["check-desk"] },
+                           "Ubuntu": { "listed": 477, "ran": 475, "left_out": 2 } } } ],
   "flaky": [ { "check": "check-pkkeys", "n": 5 } ] }
 ```
 
-`kind` is `build`, `train`, `device` or `other`: the Build slots and Merge
+`kind` is `build`, `train`, `device`, `light` or `other`: the Build slots and Merge
 train stations add up the `build` and `train` lanes of every machine that
-reports; a `device` lane shows in its machine's block. A job may say whose it
+reports; a `device` lane shows in its machine's block, a `light` one beside the
+build slots (Light places, below). A job may say whose it
 is: `session` (at most 80 of `A-Za-z0-9_-`), `folder` (the work folder it runs
 in), `lane` (`first` for the priority lane, or empty) and `place` (its place in
 the queue); a train that waits may say what holds it, `held_by`, the job at the
@@ -613,6 +722,73 @@ one stays. Its texts are data: shown escaped. A person has 5 machines at most.
 Only a maintainer's machine is heard: its owner's role is asked of GitHub
 again once a day, as on their own visits, and a blocked or deleted owner's
 machine stops at once. Any maintainer may remove a machine.
+
+**A gate** has a `kind`: `full` (both halves ran), `kept` (none ran: the train rests on
+an earlier gate) or `no-docker` (the Mac's half alone). Of each half (`halves`: `macOS`,
+`Ubuntu`) it may say the checks of the list (`listed`), how many `ran`, how many the
+half's command leaves out (`left_out`), and by name, 20 at most, those that ran and said
+they `skipped` and those that never ran (`missing`, with `missing_n` when there are more
+of them than names). When `ran` and `left_out` do not
+make `listed`, the gate did not pass, whatever its `ok` says. A half that is `null` has
+numbers that cannot be read: a gate that says it passed is then not counted anywhere, and
+its `ok` is kept as `null`; a failed one stays failed. Only full gates are in
+"Gates passed". "Gates failed in a row", and its alarm, count the red ones since the last
+full green one: a kept gate, and a green one without its Linux half, neither add to it nor
+end it, and their marks are empty. The open Merge train station lists the newest five with
+their kind and "ran 476 of 477"; a gate that gives no numbers says that they are not known. A
+report with no `kind` in any gate shows as before, and an older Board drops the new fields.
+
+A train that runs may have `rests`: it runs no gate of its own, and `rests.halves` has the
+numbers of the gate it rests on when they are known. It shows with those and with no end. The
+script reads it from the file `rests-on` in the train's own temporary folder.
+
+The script reads the gates from the records that `merge-train.py` keeps: `kind`, `kept_from` (the
+file of the record that a kept gate rests on, whose numbers it then has), and, on the part
+with `half`, `listed`, `ran`, `left_out`, `skipped` and `missing`. The names are 20 at most,
+so `left_out_n`, `skipped_n` and `missing_n` may give the whole numbers; one that cannot be
+makes the half `null`. A train that rests on a gate of the same main and pull requests
+only adds `merged` to that gate's record: it is still one gate, at the time in its `when`. A
+kept record has no part with `listed`, the name of a file says nothing of the kind, and any
+other field is ignored. A record with no `kind` is an old one and counts as a full gate. Each kind has its own usual length, so a gate without its
+Linux half moves no other train's end.
+
+**Light places** are for small jobs beside the build slots, with a queue of their
+own. The script reads them when its config has the part, folders like those of the
+slots (its first lines say each file):
+
+```json
+"light": { "name": "Light places", "locks": ["~/Library/Caches/ZyperOS/light/light.lock", "~/Library/Caches/ZyperOS/light/light.lock.2"],
+           "queue": "~/Library/Caches/ZyperOS/light/light.lock.queue", "wrapper": "light-lock\\.sh" }
+```
+
+Their lane has the kind `light`. A job that runs has `until`, the end of its time in
+milliseconds; one that waits may have `why`: `places` (none is free), `timing` (checks
+that measure time run) or `train` (a merge train or a preflight may measure time at any
+moment). The Build slots station says how many places are busy; open, it lists each job
+with what is left of its time, then who waits and for what. A job that its machine still
+reports a minute after its end is marked late. They count in no number, lamp or alarm of
+the line. A machine with no such lane shows none of it. An older Board refuses a
+report with a kind of lane it does not know, so every answer has `lane_kinds`, the kinds
+that this one knows, and the script sends the light places only after an answer that
+named `light`.
+
+**Workers** are computers that work for a machine, under it in the Machines panel. Such
+a computer has no token and sends nothing. The program that hands it its jobs looks at
+it and writes what it knows to a file; the machine's script reads that file (its first
+lines say the form) and opens no connection itself:
+
+```json
+"workers": [{ "name": "Laptop", "state": "~/Library/Caches/ZyperOS/laptop/state.json" }]
+```
+
+The report then has `workers`, 4 at most: `name`, `looked_at`, `answers`, `answered_at`,
+`main` and `small` (its places), `running` (`size`, `place`, `what`, `for`, `since`,
+`session`), `waiting` and `held`; times are in milliseconds (`src/worker-machines.js`).
+The name is the config's, never the computer's own. By the time of the machine's last
+report a worker `answers`, is `off` (a look was made and it did not answer) or is
+`unknown`: its last look is more than 12 minutes old, so nothing is said of what runs
+there. Workers count in no number, lamp or alarm of the line. An older Board leaves
+them out and refuses nothing for them.
 
 Of a job's command the script sends only the safe words: the program, a
 script's name, make's targets and listed settings, the pull requests after
@@ -677,27 +853,55 @@ list and a version's page are sorted in the Worker.
 
 The Control Room's page asks for nothing while its tab is hidden, and once when it
 shows again. A machine's report alone makes no read of the tables: the page is made
-from the kept value, about 145 rows, and 1,130 after a change of a table. A day of 24 busy
-hours, with 10 of them watched, is 1.62 million rows (`VISIBLE` in
-`test/budget.test.js`). It counts the page's most, one whole read a minute; with
-one in 3 minutes, as was measured, it is 1.16 million. What is left to save, with
+from the kept value, about 280 rows with 14 new posts, and 1,600 after a change of a table.
+A day of 24 busy hours, with 10 of them watched, is about 2.3 million rows (`VISIBLE` in
+`test/budget.test.js`). It counts the page's most, one whole read a minute, and
+300 other pages of maintainers at their worst (the bar's count, below). What is left to save, with
 what it costs on that Board:
 
-- **The Control Room's page after a change**, 0.68 million a day at most: each open
+- **The Control Room's page after a change**, 0.95 million a day at most: each open
   item, each claim, and the posts of 8 days.
 - **The reports while nobody looks**, 0.2 million: the line is read each 5 minutes
   for the alarms.
 - **An item's page**, 0.2 million. Its kept page ends with a change of any item. A
   version of its own would help only a page that is opened twice in 5 minutes.
 
-To review searches nothing for its cards: a search for what a post looks like reads
-every item's words, about 630 rows. The page to merge a post makes that search, for
-that post. To review itself is about 740 rows with 14 new posts, some 8 for each.
+A search for similar items (as a title is typed, on the page to merge a post, for
+ZyperBot and the MCP's `similar`) looks at every item's title and text. They are kept
+ready in the isolate and in the edge cache (`src/words.js`), and the database is asked
+only for the items that changed since, which `requests.words_v` tells
+(`migrations/0050_heavy_reads.sql`): no row when none did, one for each that did, and
+every item once for a data centre with no copy. A new column that a search uses goes in
+that trigger. After D1 is put back to an earlier time, raise `FORM` in `src/words.js`, so
+the copies are made anew.
+
+What happened on a person's items (the MCP's `activity`, `events/poll` and
+`events/stream`) is found by `src/mcp/happened.js`: by time for the last 6 hours, 5 to 40
+rows, and item by item for a longer look back, some 750 for a person with 239 items.
+
+The pack's ranking (the list's card and `/board/pack`) is one kept value
+(`src/ranking.js`, `settings.pack_ranking`), 2 rows, with each person's rank in it. It is
+made again, each bone that counts once, when `pack_changes` moved: triggers in the same migration count
+each change of a bone, a name, a block, a test report's proof and the credits from before
+the Board. A new source of the ranking needs its triggers too.
+
+The rows of new posts search nothing. The page to merge a post makes that search, for
+that post. Their words, who sent each and what ZyperBot says are a few rows for each
+post that is drawn (`postDetails` in `src/maint.js`), 30 at most.
+
+The bar's count is the lane's own (`waitsForYou` in `src/for-you.js`). The Control Room
+counts its lane, so its number is exact. Every other page takes a number that is a minute old
+at most (`waitsNow` in `src/control-room.js`): it is kept in Cloudflare's edge cache for
+each maintainer, which costs no row and no write. The Control Room leaves its own number
+there, and a maintainer's own change drops it. A page with a kept number reads nothing for
+it; one that counts reads about 42 rows, or about 1,350 when a table changed since the line
+was read. So 300 such pages in 10 hours, each at its
+worst, are about 0.42 million rows, 8% of the day.
 
 **What goes first.** The answer to a report has the work that goes first in the
 build queue, `queue.first`, a list of `{ pr, item, why }`: every open pull
 request of a contributor (`why` is `contributor`; anyone who is not the owner, a
-member, a collaborator or a bot, as in To review), then the open items marked
+member, a collaborator or a bot), then the open items marked
 Urgent (`urgent`), then those planned for the next release (`release`), each
 with its open pull requests, drafts too. An item with none has one entry with
 no `pr`. It holds 200 at most (`firstWork` in `src/control-room.js` says what is
@@ -725,9 +929,19 @@ last commit's checks, or from the commit's own date when it has none.
 or more of one session, of those a machine reports now.
 
 **Work has no version** is on when an item is In progress and planned for no
-version, so no release counts it and no version's page has it. The open Work
-station lists those items, and `control_room` gives them with the alarm
-(`items`: `{ id, title, kind }`), the lowest numbers first, 50 at most.
+version, so no release counts it and no version's page has it. It has only what a
+maintainer can plan now. Three kinds are left out, and the tile says how many of
+each, also when the alarm is off:
+
+- a question to the reporter is open. It is left out for 7 days from the question;
+  with no answer by then, the item is in the alarm again;
+- a volunteer works on it: the claim is approved and no maintainer is in it;
+- it is planned for a version after the next one.
+
+The open Work station lists the items that are counted, and `control_room` gives
+them with the alarm (`items`: `{ id, title, kind }`), the lowest numbers first, 50
+at most, with `not_counted`: `{ waits_for_reporter, with_a_volunteer,
+for_a_later_version }`.
 
 **A session waits for you** is on when a session has waited for a person for 15
 minutes, and red after 2 hours. A session that stopped after auto mode refused one
@@ -793,13 +1007,17 @@ for the lane:
 | `pr-<number>` | a contributor's pull request that waits for us | on GitHub, or "Not yet" on the row |
 | `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; after one minute of waiting (`ALARM.rowMin`), so a permission given at once is no row; not while a decision it posted says the same | in the session |
 | `item-<id>`, `draft-<id>` | their tools' drafts, one row an item, a new post's by itself | on the row, as on `/board/inbox/sessions` |
-| `posts` | the posts ZyperBot could not decide, with their count, less those a draft of theirs decides | in To review |
+| `post-<id>` | a New post that is ready for a maintainer; a draft of theirs on it is in the same row, as its first answer | on the row: accept, merge, close, hide, and block after 3 posts in 10 minutes |
 | `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
+| `claim-<id>` | somebody who asks to work on an item whose design is agreed | on the row, as on the item's page |
+| `prlink-<number>` | a contributor's pull request with no Board item (`unlinked_prs`) | on the row: Link, Make an item, Not needed |
+| `report-<id>` | a test report without logs of its build | on the report's own page |
+| `publish` | the posts moved from Discord and GitHub that are not published, with their count | at `/board/control-room/drafts` |
 | `alarm-<key>` | an alarm that is on and whose last note asks them by name | by its alarm |
 
 A contributor comes first, then what holds the line, then the rest, and the
-oldest first in each. A contributor's is a contributor's pull request, a session
-that works on its branch, and the alarm Contributors wait. The line is held by a
+oldest first in each. A contributor's is a contributor's pull request, one with no
+item, an ask to work on an item, a session that works on its branch, and the alarm Contributors wait. The line is held by a
 session whose job a merge train waits for (the queue's own `held_by`), and by
 the alarms with a red lamp's limits: `queue`, `held` and `gates`.
 
@@ -827,8 +1045,8 @@ their others. Its machine names it in each report (`coordinator: { session, host
 beat }`, the part of the same name in the script's config), and the Board remembers
 the last one a machine named. While the newest beat from the maintainer's own machines
 is at most 90 minutes old, the coordinator is on duty, and the routine rows wait with
-it first, in a fold under the others that the count leaves out: `draft`, `posts`,
-`close`, `pull`, and a session that waits for an answer or stopped after a refused
+it first, in a fold under the others that the count leaves out: `draft`, `post`,
+`close`, `pull`, `claim`, `prlink`, `report`, `publish`, and a session that waits for an answer or stopped after a refused
 step. The maintainer may still answer one there. These are always the maintainer's own: a
 decision, an alarm that asks them, a session that asks for a permission or shows a
 form, and the coordinator's own session. A row that waited more than a day moves up,
@@ -838,8 +1056,8 @@ moves up (`up_at`); the read tool `coordinator_rows` gives the coordinator's row
 with `on_duty` and `on_duty_until`.
 
 A new post whose reporter was asked something and did not answer waits for the
-reporter: it is in neither list until the answer, or until 7 days passed
-(`REPORTER_DAYS`). A draft on it is a step that waits for an OK now, so it stays a row.
+reporter, whoever asked: it is in neither list until the answer, or until 7 days
+passed (`statesOf` and `REPORTER_DAYS` in `src/zyperbot-queue.js`). A draft on it is a step that waits for an OK now, so it stays a row.
 
 A row that was answered leaves the rows that wait at once: the page's script reads the
 lane again right after the answer, with GitHub as it was read last (`?kept`). A
@@ -848,6 +1066,16 @@ with what was answered, how far it is and Undo while it can be undone; any other
 gone with its source. When GitHub gave nothing yet, or one of
 their machines is silent, the lane says so in place of "Nothing waits for you."
 `control_room` gives the rows that wait, in the same order, as `for_you`.
+
+The 30 oldest new posts are drawn, with how many wait. The bar's Control Room has the
+number of rows that wait for this maintainer, without those with the coordinator. A
+link to a row that is gone (`?row=post-<id>`, `item-`, `close-`, `claim-` or
+`report-`) opens the item, or the report. `/board/inbox`, the page To review of before,
+leads here, and `/board/inbox/<id>` to that post's row (`test/old-addresses.test.js`); the addresses of its forms are the same.
+
+A moderator (the Moderator role on Discord) may close, merge and hide a post and ask
+its reporter, on the item's page, and does not see the Control Room. Nobody has that
+role today: with the first one, this role needs a view of the posts alone.
 
 **Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`,
 `migrations/0046_decision_why.sql`). A session asks
@@ -970,7 +1198,7 @@ tool and the reason, never what the tool was given. A title and a branch have 12
 at most, a folder 200, `refused_what` 120, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
-The twenty alarms are kept over time (`src/alarms.js`, tables `alarms` and
+The twenty-one alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -983,7 +1211,7 @@ when it is on for any maintainer. A lit tile says since when, who took it and
 the last note; the open station lists the notes of the last week. Rows go 90
 days after their alarm went off.
 
-The answer to a report is `{ "ok": true, "alarms": [...], "queue": { "first": [...] }, "decisions": [...] }`:
+The answer to a report is `{ "ok": true, "lane_kinds": [...], "alarms": [...], "queue": { "first": [...] }, "decisions": [...] }`:
 every alarm as `{ key, level, on, since, taken_client }`, and the work that goes
 first. It is the last answer kept in
 `settings.control_room_alarms`, 5 minutes old at most. The script keeps the alarms in
@@ -994,13 +1222,14 @@ answered }`, never the words): the script keeps them in `decisions.json`, so a
 watcher can tell the session. The keys of the alarms: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
-`asks`, `lost`, `device`, `kept`, `reads`, `parts`.
+`asks`, `lost`, `device`, `kept`, `reads`, `parts`, `events`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 what waits for this maintainer (`for_you`: `{ id, kind, rank, since, who,
 question, about, from, level, answered_in, facts, url }` and the numbers of what
 it is about), each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,
-who waits for us (`contributors_waiting`: `{ pr, author, waits_for, since, not_yet? }`),
+the light places when a machine has them (`light`: `{ places, running, waiting }`, with
+`until` and `late`, or `why`), each machine's `workers` with their `state`, who waits for us (`contributors_waiting`: `{ pr, author, waits_for, since, not_yet? }`),
 each alarm with its `key`,
 `since`, `taken_by`, `taken_client` and `note`. Three more tools handle an
 alarm, each with `{ key, note }` (a note is 300 characters at most):
@@ -1042,7 +1271,8 @@ Then run `/mcp` in Claude Code and choose the server to sign in.
   and (maintainers) plan a version, area, Needs design, Urgent, Done means, and take
   a Control Room alarm, write on it or let it go. A
   maintainer's public changes (comments, posts, accept, close, merge, a pull
-  request's link made or taken out, questions to reporters) become drafts that wait for that maintainer at
+  request's link made or taken out, a post's title and text edited, questions to reporters, an area of site or
+  Discord, Needs design) become drafts that wait for that maintainer at
   `/board/inbox/sessions`.
 - **Approve your drafts** (only if you tick it on the consent page): the
   tool opens the draft's page on the Board, which shows every word, and you

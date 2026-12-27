@@ -1,0 +1,5 @@
+# the player presses the power key to turn the DS on, and presses it again to turn it off
+lamp 209 133 215 143 off
+cap power 49 155 65 163 wide=1
+at off 1 300 power 160
+at warn 4 660 power 160

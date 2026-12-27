@@ -1,0 +1,16 @@
+# start the game, run right and jump twice, the second jump long, turn back for a high hit, then a last jump forward
+cap up 36 203 42 209 wide=1
+cap down 36 215 42 221 wide=1
+cap left 30 209 36 215 wide=1
+cap right 42 209 48 215 wide=1
+cap start 59 213 69 217
+cap run 77 211 85 219 spread=60
+cap hit 87 207 95 215 spread=200
+cap jump 97 202 105 210 spread=60
+phrase start 80 rest 80 right+run 150 right+run+jump 90 right+run 80 right+run+jump 220
+phrase left 90 up+hit 130 rest 90 right+jump 100
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip up 36 215 42 221
+tip down 36 203 42 209
+tip left 42 209 48 215
+tip right 30 209 36 215

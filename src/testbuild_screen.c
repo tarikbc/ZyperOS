@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > About > Test This Build. See testbuild_screen.h; the panel is
+/* MENU > Help > Test This Build. See testbuild_screen.h; the panel is
  * src/reportpanel.c's, the link src/reportlink.c's, the logs
  * src/reportsend.c's: Report a Bug's own. */
 #include "testbuild_screen.h"

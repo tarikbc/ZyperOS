@@ -1,0 +1,40 @@
+a #15171f
+b #252631
+c #43222b
+d #2b2e3d
+e #383843
+f #434350
+g #484a61
+h #595867
+i #5a5b74
+j #686880
+k #757476
+l #78778c
+m #89889d
+n #9794a5
+o #ab9a8e
+p #b2b1b4
+q #d7c3ae
+r #cac8c7
+s #dad9d8
+t #f8f8f9
+A #f9dbb9
+B #b6424d
+C #fee6c2
+D #f6dcbe
+E #f8d5af
+F #dfc5aa
+G #85343d
+H #f52b35
+I #662c34
+J #a24049
+K #ee524c
+L #b4252d
+1 #e4e7ee  disc, lit
+2 #bfc6d4  disc
+3 #949cb0  disc, shade
+4 #46594c  ready light, off
+M #7cf06a  ready light, on
+N #ff4a44  light, on
+O #696879  a key's end that is up
+P #7b7b96  a key's end that is up

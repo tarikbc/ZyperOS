@@ -2,6 +2,7 @@
 /* Real bulk driver, ScreenScraper runner/parser, library and database. Only
  * network, credentials and the image shrinker are stubbed. No live account. */
 #include "../src/artscrape.h"
+#include "../src/card2io.h"
 #include "../src/db.h"
 #include "../src/library.h"
 #include "../src/ss.h"
@@ -23,6 +24,14 @@ static bool signed_in = true, no_cover_reply, wrong_reply, quota_reply, video_re
 static const char *snap_body = "XXXXftypisom-snap";
 static const char VIDEO[] = "{\"response\":{\"jeu\":{\"noms\":[{\"region\":\"us\",\"text\":\"Catalog Game 2\"}],"
 	"\"medias\":[{\"type\":\"video-normalized\",\"url\":\"https://test/snap.mp4\"}]}}}";
+/* Both, for a game asked about by itself (MENU > Downloads, a game's panel) */
+static const char BOTH[] = "{\"response\":{\"jeu\":{\"noms\":[{\"region\":\"us\",\"text\":\"Catalog Game 2\"}],"
+	"\"medias\":[{\"type\":\"box-2D\",\"url\":\"https://test/cover.png\"},"
+	"{\"type\":\"video-normalized\",\"url\":\"https://test/snap.mp4\"}]}}}";
+static bool both_reply;
+static bool page_reply;            /* the cover's URL answers a page */
+static const char *meanwhile;      /* a cover, or a video, put here by hand while one is on its way */
+static bool every_game(const char *folder, const char *file) { (void)folder; (void)file; return true; }
 static bool nes_only(const char *folder, const char *file) { (void)file; return !strcmp(folder, "NES"); }
 static bool no_nes(const char *folder) { return strcmp(folder, "NES") != 0; }
 static systems_cfg systems;
@@ -54,8 +63,12 @@ int net_async_poll(void)
 	if (strstr(url, "jeuInfos.php") && refusals > 0) { refusals--; http = 429; return -1; }
 	body = strstr(url, "jeuInfos.php")
 	     ? (wrong_reply ? WRONG : quota_reply ? QUOTA : no_cover_reply ? NO_COVER :
-	        video_reply ? VIDEO : GOOD)
-	     : strstr(url, "snap.mp4") ? snap_body : "\x89PNGnew-cover";
+	        both_reply ? BOTH : video_reply ? VIDEO : GOOD)
+	     : strstr(url, "snap.mp4") ? snap_body : page_reply ? "<html>Sign in</html>" : "\x89PNGnew-cover";
+	if (meanwhile && strstr(url, strstr(meanwhile, ".mp4") ? "snap.mp4" : "cover.png")) {
+		f = fopen(meanwhile, "wb");
+		if (f) { fputs(strstr(meanwhile, ".mp4") ? "my own video" : "\x89PNGmine", f); fclose(f); }
+	}
 	f = fopen(pending, "wb");
 	if (!f) return -1;
 	fputs(body, f);
@@ -102,6 +115,130 @@ static art_progress run(void)
 	art_status(&p);
 	return p;
 }
+/* EmulationStation's cover, as the launcher looks for it: here only
+ * images/<name>-image.jpg */
+static bool es_cover(const char *dir, const char *file, const char *stem)
+{
+	char p[1400];
+
+	(void)file;
+	snprintf(p, sizeof p, "%s/images/%s-image.jpg", dir, stem);
+	return access(p, F_OK) == 0;
+}
+
+/* One game asked about by itself, as its panel's Get What's Missing does:
+ * what ss_run_step said at the end */
+static int one(const char *dir, const char *folder, const char *stem)
+{
+	char file[300];
+	int r = 1, steps = 0;
+
+	requests = images = shrink_calls = 0;
+	snprintf(file, sizeof file, "%s.zip", stem);
+	CHECK(ss_run_begin(folder, file, stem, dir, "zip"));
+	while (r == 1 && steps++ < 100) r = ss_run_step();
+	ss_run_cancel();
+	return r;
+}
+
+/* Get What's Missing for one game: what is there is never written over, by any
+ * name or kind the shelf shows it under. It wrote over the player's own cover
+ * whenever the video was the thing missing (1.1.0 to 1.1.2). */
+static void whats_missing(void)
+{
+	char dir[1100], c2[1100], p[1400], cap[1400];
+
+	mkdir_at("SNES"); mkdir_at("SNES/.media"); mkdir_at("SNES/images");
+	mkdir_at("c2"); mkdir_at("c2/snes"); mkdir_at("c2/snes/.media");
+	snprintf(dir, sizeof dir, "%s/SNES", root);
+	snprintf(c2, sizeof c2, "%s/c2/snes", root);
+	fresh_db();
+	both_reply = true;
+	ss_run_videos(every_game);
+
+	/* Neither there: both come */
+	CHECK(one(dir, "SNES", "None 2") == 0 && images == 2 && shrink_calls == 1);
+	CHECK(matches("SNES/.media/None 2.png", "\x89PNGnew-cover") && matches("SNES/.media/None 2.mp4", "XXXXftypisom-snap"));
+	CHECK(!matches("SNES/.media/None 2.png.new", "\x89PNGnew-cover"));
+
+	/* A cover and no video: only the video */
+	write_at("SNES/.media/Own 2.png", "\x89PNGmine");
+	CHECK(one(dir, "SNES", "Own 2") == 0 && images == 1 && shrink_calls == 0);
+	CHECK(matches("SNES/.media/Own 2.png", "\x89PNGmine") && matches("SNES/.media/Own 2.mp4", "XXXXftypisom-snap"));
+	/* and with both there, neither */
+	CHECK(one(dir, "SNES", "Own 2") == 0 && images == 0 && matches("SNES/.media/Own 2.png", "\x89PNGmine"));
+
+	/* A file this version cannot draw is still somebody's; an empty one is nobody's */
+	write_at("SNES/.media/Webp 2.png", "RIFF0000WEBPVP8 ");
+	CHECK(one(dir, "SNES", "Webp 2") == 0 && images == 1 && matches("SNES/.media/Webp 2.png", "RIFF0000WEBPVP8 "));
+	write_at("SNES/.media/Empty 2.png", "");
+	CHECK(one(dir, "SNES", "Empty 2") == 0 && images == 2 && matches("SNES/.media/Empty 2.png", "\x89PNGnew-cover"));
+
+	/* EmulationStation's JPEG: no PNG put before it, and a PNG beside it as it was */
+	art_es_media(es_cover, NULL);
+	write_at("SNES/images/Es 2-image.jpg", "\xFF\xD8jpeg");
+	CHECK(one(dir, "SNES", "Es 2") == 0 && images == 1);
+	snprintf(p, sizeof p, "%s/.media/Es 2.png", dir);
+	CHECK(access(p, F_OK) != 0 && matches("SNES/images/Es 2-image.jpg", "\xFF\xD8jpeg"));
+	write_at("SNES/images/Beside 2-image.jpg", "\xFF\xD8jpeg");
+	write_at("SNES/.media/Beside 2.png", "\x89PNGmine");
+	CHECK(one(dir, "SNES", "Beside 2") == 0 && images == 1 && matches("SNES/.media/Beside 2.png", "\x89PNGmine"));
+	art_es_media(NULL, NULL);
+
+	/* In capitals, on a disk that takes the two for one, as FAT and exFAT do */
+	write_at("SNES/.media/CAPS 2.PNG", "\x89PNGmine");
+	snprintf(cap, sizeof cap, "%s/.media/Caps 2.png", dir);
+	if (access(cap, F_OK) == 0)
+		CHECK(one(dir, "SNES", "Caps 2") == 0 && images == 1 && matches("SNES/.media/Caps 2.png", "\x89PNGmine"));
+
+	/* One that comes while the fetch is under way */
+	snprintf(p, sizeof p, "%s/.media/Late 2.png", dir);
+	meanwhile = p;
+	CHECK(one(dir, "SNES", "Late 2") == 0 && images == 2 && shrink_calls == 0);
+	meanwhile = NULL;
+	CHECK(matches("SNES/.media/Late 2.png", "\x89PNGmine") && !matches("SNES/.media/Late 2.png.new", "\x89PNGnew-cover"));
+	CHECK(matches("SNES/.media/Late 2.mp4", "XXXXftypisom-snap"));
+	/* and a video that does */
+	snprintf(p, sizeof p, "%s/.media/Video 2.mp4", dir);
+	meanwhile = p;
+	CHECK(one(dir, "SNES", "Video 2") == 0 && images == 2 && !ss_run_got_video());
+	meanwhile = NULL;
+	CHECK(matches("SNES/.media/Video 2.mp4", "my own video") && matches("SNES/.media/Video 2.png", "\x89PNGnew-cover"));
+	CHECK(!matches("SNES/.media/Video 2.mp4.snap", "XXXXftypisom-snap"));
+
+	/* A page served as the cover lands nothing, and the next try asks again */
+	page_reply = true;
+	CHECK(one(dir, "SNES", "Page 2") == -1 && images == 1 && shrink_calls == 0);
+	page_reply = false;
+	snprintf(p, sizeof p, "%s/.media/Page 2.png", dir);
+	CHECK(access(p, F_OK) != 0);
+	CHECK(one(dir, "SNES", "Page 2") == 0 && images == 2 && matches("SNES/.media/Page 2.png", "\x89PNGnew-cover"));
+
+	/* The system's other folder, on the second card: its own cover stays, and a
+	 * game of the same name in the first is not the same game */
+	snprintf(p, sizeof p, "%s/c2", root);
+	card2io_mount(p);
+	lib_folder_also("SNES", "snes");         /* as src/card2_shelf.c says it */
+	write_at("c2/snes/.media/Own 2.png", "\x89PNGtheirs");
+	CHECK(one(c2, "snes", "Own 2") == 0 && images == 1);
+	CHECK(matches("c2/snes/.media/Own 2.png", "\x89PNGtheirs") && matches("c2/snes/.media/Own 2.mp4", "XXXXftypisom-snap"));
+	CHECK(one(c2, "snes", "Webp 2") == 0 && images == 2);
+	snprintf(cap, sizeof cap, "%s/.media/Video 2.mp4", c2);
+	meanwhile = cap;
+	CHECK(one(c2, "snes", "Video 2") == 0 && images == 2 && matches("c2/snes/.media/Video 2.mp4", "my own video"));
+	meanwhile = NULL;
+	snprintf(cap, sizeof cap, "%s/.media/Video 2.mp4.part", c2);
+	CHECK(access(cap, F_OK) != 0);
+	CHECK(matches("c2/snes/.media/Webp 2.png", "\x89PNGnew-cover") && matches("SNES/.media/Webp 2.png", "RIFF0000WEBPVP8 "));
+	lib_folder_also(NULL, NULL);
+	card2io_mount(NULL);
+
+	ss_run_videos(NULL);
+	both_reply = false;
+	snprintf(p, sizeof p, "rm -rf '%s/SNES' '%s/c2'", root, root);
+	CHECK(system(p) == 0);
+}
+
 static void check_covers(void)
 {
 	CHECK(matches("NES/.media/Covered 2.png", "\x89PNGhand-cover"));
@@ -245,6 +382,8 @@ int main(void)
 		}
 		snprintf(path, sizeof path, "%s/NES/Bare 2.zip", root); unlink(path);
 	}
+
+	whats_missing();
 
 	/* The quota result survives cancel; run this last. */
 	fresh_db(); quota_reply = true; p = run();

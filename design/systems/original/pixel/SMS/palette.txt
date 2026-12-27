@@ -1,0 +1,42 @@
+a #101222
+b #0f132b
+c #1b1d2c
+d #252840
+e #313242
+f #38384b
+g #3d3e55
+h #484758
+i #464863
+j #5e6080
+k #646374
+l #776c74
+m #797a95
+n #838396
+o #978e95
+p #bfb2b3
+q #bfbcc3
+r #eecbc7
+s #dfdadb
+t #f8f3f1
+A #df3d46
+B #db444b
+C #f9d1a4
+D #bc363f
+E #eca3aa
+F #7e2731
+G #f67a7d
+H #ee4144
+I #5f232a
+J #f3bdbf
+K #972c35
+L #cead93
+M #05752f
+N #505880
+0 #a5a1a9  port frames
+1 #3e3d4a  d-pad face
+2 #d6cdd6  label, its grid
+O #5f565d  a key that is down
+P #202237  a key that is down
+Q #ff6a6a  power light, bright
+R #6a1e2a  power light, off
+S #0a0b14  a key that is down

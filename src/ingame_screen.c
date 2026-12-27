@@ -2695,7 +2695,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 
 		/* Live OPTIONS from the resident, over the paused game; X on the
 		 * page is Quit, as on this menu's rows (gm_x_row) */
-		if (coreopts_page(a, q, c->bg)) {
+		if (coreopts_page(a, q, sv_game(sv, sv->cursor)->file, c->bg)) {
 			gm_quit();
 			return MENU_DONE;
 		}
@@ -2743,7 +2743,11 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 	}
 	/* The game's cheats, each on or off at once (DESIGN.md 11.66) */
 	case GM_CHEATS:
-		cheats_page(a, c->bg);
+		/* X on the page is Quit, as on this menu's rows (gm_x_row) */
+		if (cheats_page(a, c->bg)) {
+			gm_quit();
+			return MENU_DONE;
+		}
 		break;
 	/* Screen Colors (DESIGN.md 11.42): MENU > Display's own page, over the
 	 * paused game with this menu's backdrop and power rule, each step on

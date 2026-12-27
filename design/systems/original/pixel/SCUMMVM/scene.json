@@ -1,0 +1,70 @@
+{
+ "key": "SCUMMVM",
+ "name": "ScummVM",
+ "description": "On a torn treasure map the dotted way is drawn from its start to the cross and the cross is stamped; the compass needle swings to north, past it, back past its rest, and settles",
+ "region": [
+  40,
+  103,
+  164,
+  105
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "w0",
+   180
+  ],
+  [
+   "w3",
+   90
+  ],
+  [
+   "w6",
+   90
+  ],
+  [
+   "w9",
+   90
+  ],
+  [
+   "w12",
+   90
+  ],
+  [
+   "w16",
+   110
+  ],
+  [
+   "stamp",
+   90
+  ],
+  [
+   "n1",
+   70
+  ],
+  [
+   "north",
+   80
+  ],
+  [
+   "n2",
+   100
+  ],
+  [
+   "north",
+   70
+  ],
+  [
+   "n1",
+   60
+  ],
+  [
+   "n3",
+   100
+  ]
+ ]
+}

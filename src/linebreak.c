@@ -13,28 +13,68 @@
  * dozens. */
 #define LB_WORDS 80
 
+/* Where a cut of `s` at or before byte `n` goes: never inside a character,
+ * and the dots right after the last word, never after a space or the
+ * punctuation between words ("Symphony of..." and not "Symphony of ...",
+ * "Potatoes..." and not "Potatoes,...") */
+static size_t lb_cut(const char *s, size_t n)
+{
+	while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80) n--;
+	while (n > 0 && strchr(" ,;:-", s[n - 1])) n--;
+	return n;
+}
+
+/* The longest cut that fits. Each measure shapes the whole piece again, and
+ * one letter off at a time took a name of 60 letters 50 of them: 35 ms of one
+ * frame on the Pixel 2. So the place is guessed from the widths on each side
+ * of it, which takes three or four. A letter more can be a hair narrower
+ * where two of them kern, so the next cuts are tried as well. */
 void lb_fit(const char *src, char *dst, size_t dstn, int maxw,
             lb_width_fn width, void *ctx)
 {
-	size_t n;
+	size_t in = 0, out, n, most, last;   /* bytes that fit, and that do not */
+	float win = 0, wout;
+	int w, more = 0;
 
 	if (!dst || !dstn) return;
-	snprintf(dst, dstn, "%s", src ? src : "");
-	if (width(ctx, dst) <= maxw) return;
+	if (!src) src = "";
+	snprintf(dst, dstn, "%s", src);
+	if ((w = width(ctx, dst)) <= maxw || dstn < 4) return;
 
-	n = strlen(dst);
-	while (n > 0) {
-		n--;
-		while (n > 0 && ((unsigned char)dst[n] & 0xC0) == 0x80) n--;
-		/* the dots right after the last word, never after a space or the
-		 * punctuation between words ("Symphony of..." and not "Symphony
-		 * of ...", "Potatoes..." and not "Potatoes,...") */
-		while (n > 0 && strchr(" ,;:-", dst[n - 1])) n--;
-		if (n + 3 >= dstn) continue;
-		memcpy(dst + n, "...", 4);
-		if (width(ctx, dst) <= maxw) return;
-		dst[n] = '\0';
+	out = strlen(dst);
+	if (!out) return;
+	wout = (float)w;
+	/* Something comes off, and there is room for the dots */
+	most = out - 1 < dstn - 4 ? out - 1 : dstn - 4;
+	while (out - in > 1) {
+		const float k = wout > win ? ((float)maxw - win) / (wout - win) : .5f;
+
+		n = in + (size_t)(k * (float)(out - in));
+		if (n <= in) n = in + 1;
+		if (n >= out) n = out - 1;
+		if (n > most) n = most;
+		if (n <= in) break;
+		memcpy(dst, src, lb_cut(src, n));
+		memcpy(dst + lb_cut(src, n), "...", 4);
+		w = width(ctx, dst);
+		if (w <= maxw) { in = n; win = (float)w; }
+		else { out = n; wout = (float)w; }
 	}
+	last = lb_cut(src, out <= most ? out : in);
+	for (n = in + 1; n <= most && more < 2; n++) {
+		const size_t at = lb_cut(src, n);
+
+		if (at <= last) continue;
+		last = at;
+		more++;
+		memcpy(dst, src, at);
+		memcpy(dst + at, "...", 4);
+		if (width(ctx, dst) <= maxw) { in = n; more = 0; }
+	}
+	n = lb_cut(src, in);
+	memcpy(dst, src, n);
+	memcpy(dst + n, "...", 4);
+	if (!n && width(ctx, dst) > maxw) dst[0] = '\0';
 }
 
 /* `s` with any UTF-8 character its end cuts in half taken off: for a run

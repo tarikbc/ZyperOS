@@ -514,6 +514,19 @@ int main(int argc, char **argv)
 	CHECK(!strcmp(read_back(dest), "\x89PNGold"), "the old cover is now \"%s\"", read_back(dest));
 	CHECK(g_shrunk == 0, "a page went to the shrinker");
 
+	printf("  nor does one that came:\n");
+	fresh();
+	CHECK(one_game("Celeste Classic (homebrew)", dest) == -1, "a cover was put over the one there");
+	CHECK(!strcmp(read_back(dest), "\x89PNGold"), "the old cover is now \"%s\"", read_back(dest));
+	CHECK(g_shrunk == 0, "the old cover went to the shrinker");
+	{
+		char sg[700];
+
+		snprintf(sg, sizeof sg, "%s.sgdb", dest);
+		CHECK(!exists(sg), "the download was left beside the cover");
+	}
+	remove(dest);
+
 	printf("  a name under the bar asks for no covers:\n");
 	fresh();
 	g_search = "{\"success\":true,\"data\":[{\"id\":5,\"name\":\"Something Else Entirely\"}]}";

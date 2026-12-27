@@ -1,0 +1,13 @@
+{
+ "key": "BOOKS",
+ "name": "Audiobooks",
+ "description": "Book with headphones",
+ "kind": "card-folder",
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1000
+  ]
+ ]
+}

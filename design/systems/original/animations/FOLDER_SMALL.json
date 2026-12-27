@@ -10,6 +10,8 @@
   "kind": "utility",
   "static": true,
   "expected_poses": 1,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
     0,
     0,
@@ -22,26 +24,26 @@
       "ms": 1000
     }
   ],
-  "still_time_ms": 900,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 262144,
   "inputs": [
-    "source/FOLDER_SMALL.png"
+    "pixel/FOLDER_SMALL/palette.txt",
+    "pixel/FOLDER_SMALL/case.txt",
+    "pixel/FOLDER_SMALL/scene.json"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/utility.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/FOLDER_SMALL.png": "1935e343d29ef0d680bb0582d196e86d55a01c2698f05e19064830db2b889082"
+    "pixel/FOLDER_SMALL/palette.txt": "b5866fd31360832d6d20c52b7ba88d62431b4c84c14aaced4ca57029a89e6f22",
+    "pixel/FOLDER_SMALL/case.txt": "f02085fc604b08e3c6397b0760aa150e4e905746c3eac313855c75038f576cd8",
+    "pixel/FOLDER_SMALL/scene.json": "966f17cc1465c82b82ace6f6153a088eb206ae630db05c5700a19db38ca164bc"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/utility.js": "3e9f4302dffce99a22937b88c966df4deea66095873b9c6de0b48194573eaba2"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "FOLDER_SMALL.png",
   "still": "FOLDER_SMALL-still.png",
-  "atlas_sha256": "2c4b3056e15cfd2e7c14b78a974969aa7b08dfa954a586d0f1f59ed231636398",
-  "still_sha256": "84360364a76fb66a48c810c80d6861863d0b51fc2b4ed62e0ac8b41979b17149"
+  "atlas_sha256": "0998f1283e3d22a10749c5afa71ca1d8c9b7b0c9540ee5d8cd32341e4574d4a4",
+  "still_sha256": "0998f1283e3d22a10749c5afa71ca1d8c9b7b0c9540ee5d8cd32341e4574d4a4"
 }

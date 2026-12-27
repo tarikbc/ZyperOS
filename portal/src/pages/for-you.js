@@ -8,23 +8,28 @@
 // that one: it waits for nobody, and Undo is there while it can be undone.
 //
 // What the Board itself decides is answered here, with the forms that do it on
-// their own pages, and so is a decision that a session posted
+// their own pages, and so are a new post and a decision that a session posted
 // (src/decisions.js). The rest leads to its place: a session's other question
 // to its session, a pull request to GitHub.
 import { html, raw } from "../http.js";
 import { tr, tk } from "../i18n.js";
-import { RANKS, UP_MS } from "../for-you.js";
+import { RANKS, UP_MS, waitsForYou } from "../for-you.js";
 import { HOLD_MS } from "../pull-holds.js";
 import { draftBox, draftAct, draftWords, toolName } from "../mcp/drafts.js";
 import { closeWords } from "../takedown.js";
 import { FACTS, SENDS, LIMITS, visible } from "../decisions.js";
-import { span, GH, OFF, WAITS, ALARM, alarmSays, go } from "./control-room.js";
+import { reviewCard, unlinkedForms } from "../maint.js";
+import { NAME as BOT, botSays } from "../zyperbot.js";
+import { REPORTER_DAYS } from "../zyperbot-queue.js";
+import { span, GH, OFF, WAITS, ALARM, alarmSays } from "./control-room.js";
+import { KIND as WORD, hhName, go } from "./parts.js";
 
 const TAG = { contributor: tk("Contributor"), line: tk("Holds the line") };
 // What the page answers itself is level 1, what only its session may hear is
 // level 3. A step on GitHub or on an alarm is no answer of this page
 const KIND = { pull: { level: null, answer: "github" }, session: { level: 3, answer: "session" }, draft: { level: 1, answer: "page" },
-  posts: { level: 1, answer: "review" }, close: { level: 1, answer: "page" }, alarm: { level: null, answer: "alarm" } };
+  post: { level: 1, answer: "page" }, close: { level: 1, answer: "page" }, claim: { level: 1, answer: "page" }, prlink: { level: 1, answer: "page" },
+  report: { level: 1, answer: "review" }, publish: { level: 1, answer: "review" }, alarm: { level: null, answer: "alarm" } };
 const kindOf = r => (r.kind !== "decision" ? KIND[r.kind] : { level: r.decision.level, answer: r.decision.shown === 3 ? "session" : "page" });
 const ASKED = { reply: tk("Reply"), approve: tk("Approval"), choice: tk("Choice"), session: tk("In a session") };
 const FACT = { changes: tk("What changes"), breaks: tk("What can break"), touches: tk("Who it touches"), undo: tk("How to undo it") };
@@ -45,6 +50,15 @@ const from = kind => (kind === "pull" ? "GitHub" : kind === "session" ? tr("In a
 const ASKS = { permission: tk("It asks for a permission."), form: tk("It waits for a form."), answer: tk("It waits for your answer.") };
 const upper = s => s[0].toUpperCase() + s.slice(1);
 const sessionName = s => s.title || s.folder || tr("No name");
+
+// The new posts that are drawn: the oldest ones, and one that a link asks for.
+// Their words are read for these alone (postDetails in src/maint.js), and kept
+// as room.posts and room.reasons
+const POSTS_MAX = 30;
+export const newPosts = room => room.forYou.filter(r => r.kind === "post");
+export const drawnPosts = (room, asked) => newPosts(room).filter((r, i) => i < POSTS_MAX || r.id === asked);
+const drawn = room => r => r.kind !== "post" || room.posts.has(r.post.id);
+const draftFacts = b => b.drafts.flatMap(x => [[draftAct(x), draftWords(x)], ...(x.why ? [[tr("Why"), x.why]] : []), ...(x.result ? [[tr("Last try"), x.result]] : [])]);
 
 // A row in words: who, question and its second line, who asks, facts as
 // [label, value], a line above the buttons, and its links as [words, address]
@@ -67,11 +81,19 @@ function say(r, t, room) {
         links: s.pr ? [[tr("Pull request #{n}", { n: s.pr }), `${GH}pull/${s.pr}`]] : [] }; }
     case "draft": { const b = r.box, d = b.drafts[0];
       return { who: b.id ? tr("Item #{n}", { n: b.id }) : tr("A new post"), q: b.drafts.map(draftAct).join(" · "), sub: b.id ? d.item_title || "" : "", by: [...new Set(b.drafts.map(x => toolName(x.client)))].join(", "),
-        facts: b.drafts.flatMap(x => [[draftAct(x), draftWords(x)], ...(x.why ? [[tr("Why"), x.why]] : []), ...(x.result ? [[tr("Last try"), x.result]] : [])]), links: b.id ? [[tr("Open the item"), `/board/${b.id}`]] : [] }; }
-    case "posts": return { who: tr("{n} new posts", { n: r.n }), q: tr("Review the posts that ZyperBot could not decide"), by: "ZyperBot", facts: [], note: tr("In To review, each post has its own buttons."), links: [[tr("Open To review"), "/board/inbox"]] };
+        facts: draftFacts(b), links: b.id ? [[tr("Open the item"), `/board/${b.id}`]] : [] }; }
+    case "post": { const p = r.post, x = room.posts.get(p.id), bot = x && x.bot;
+      return { who: `${tr(WORD[p.kind])} · ${hhName(p.hh)}`, q: p.title, sub: [bot ? botSays(bot) : "", p.silent ? tr("No answer after {n} days.", { n: REPORTER_DAYS }) : ""].filter(Boolean).join(" "), by: x ? x.name : "",
+        facts: [...(bot && (bot.why || bot.error) ? [[BOT, bot.why || bot.error]] : []), ...(r.box ? draftFacts(r.box) : [])], links: [[tr("Open the item"), `/board/${p.id}`]] }; }
     case "close": { const c = r.ask;
       return { who: c.name || tr("The reporter"), q: tr("Asks to close #{id}", { id: c.id }), sub: c.title, facts: [[tr("Why"), tr(closeWords(c, c.close_ask))], ...(c.close_ask_note ? [[tr("Note"), c.close_ask_note]] : [])],
         note: tr("Others share it, so a maintainer decides."), links: [[tr("Open the item"), `/board/${c.id}`]] }; }
+    case "claim": return { who: r.claim.names, q: tr("Asks to work on #{id}", { id: r.claim.id }), sub: r.claim.title, facts: [], links: [[tr("Open the item"), `/board/${r.claim.id}`]] };
+    case "prlink": return { who: r.link.author_login, q: tr("Pull request #{n} has no Board item", { n: r.link.number }), sub: r.link.title, facts: [[tr("On GitHub"), r.link.state === "merged" ? tr("merged") : tr("open")]],
+      note: tr("Link it to the item it works on, or make one from it in the author's name, so everyone sees what is being worked on."), links: [[tr("Open on GitHub"), r.link.url]] };
+    case "report": { const x = r.report;
+      return { who: x.name, q: tr("{name}'s {v} report", { name: x.name, v: x.version }), sub: `${x.board || x.handheld} · ${tr("check it, then count its bones")}`, facts: [], links: [[tr("Open the report"), `/board/t/${x.version}/report/${x.id}`]] }; }
+    case "publish": return { who: tr("Drafts to publish · {n}", { n: r.n }), q: tr("{n} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.", { n: r.n }), facts: [], links: [[tr("Open the drafts"), "/board/control-room/drafts"]] };
     case "alarm": return { who: tr(ALARM[r.alarm.key]), q: upper(r.says), by: r.by, facts: [[tr("The alarm now"), alarmSays(r.alarm, t) || tr("It is on.")]], links: [[tr("Open the alarm"), `#al-${r.alarm.key}`]] };
   }
 }
@@ -80,13 +102,19 @@ function say(r, t, room) {
 // main button when nothing answers here
 function answers(r, w, room) {
   if (r.kind === "decision") return decide(r.decision, w);
+  if (r.kind === "post") return post(r, room);
   if (r.kind === "draft") return html`${draftBox(r.box, { lane: true })}<div class="fya">${w.links.map(([l, href]) => go(href, l, "fyl"))}</div>`;
-  const close = (decide, words, pri) => html`<form method="post" action="${`/board/${r.ask.id}/close-ask`}"><input type="hidden" name="back" value="control-room"><input type="hidden" name="decide" value="${decide}"><button class="${pri ? "btn pri" : "btn"}">${words}</button></form>`;
+  // A button of the row: the item's own form, which comes back here
+  const act = (to, words, pri, decide) => html`<form method="post" action="${to}"><input type="hidden" name="back" value="control-room">${decide ? html`<input type="hidden" name="decide" value="${decide}">` : ""}<button class="${pri ? "btn pri" : "btn"}">${words}</button></form>`;
   if (r.kind === "pull") return pullForm(r, w, room);
-  const here = r.kind === "close", main = !here && r.kind !== "session";
-  return html`<div class="fya">${here ? html`${close("close", tr("Close it"), true)}${close("keep", tr("Keep it open"))}` : ""}${w.links.map(([l, href]) => go(href, l, main ? "btn pri" : "fyl"))}</div>`;
+  if (r.kind === "prlink") return html`${unlinkedForms(r.link)}<div class="fya">${w.links.map(link)}</div>`;
+  const a = r.kind === "close" ? `/board/${r.ask.id}/close-ask` : r.kind === "claim" ? `/board/${r.claim.id}/claim` : "";
+  const here = r.kind === "close" ? [act(a, tr("Close it"), true, "close"), act(a, tr("Keep it open"), false, "keep")] : r.kind === "claim" ? [act(`${a}/approve`, tr("Approve"), true), act(`${a}/decline`, tr("Decline"))] : null, main = !here && r.kind !== "session";
+  return html`<div class="fya">${here || ""}${w.links.map(([l, href]) => go(href, l, main ? "btn pri" : "fyl"))}</div>`;
 }
 const link = ([l, href]) => go(href, l, "fyl");
+// A new post: its card, where a step that waits for an OK is the first answer
+const post = (r, room) => reviewCard(room.posts.get(r.post.id), { reasons: room.reasons, drafts: r.box ? r.box.drafts : [], box: drafts => draftBox({ id: r.post.id, drafts }, { lane: true }), silent: r.post.silent });
 // The messages a reply answers, folded; and its text, which is what goes out
 const exchange = (d, t) => (d.reply.exchange.length ? html`<details class="fold" id="${`ex-${d.id}`}"><summary>${tr("The exchange, {n} messages", { n: d.reply.exchange.length })}</summary><ol class="exch">${d.reply.exchange.map(m => html`<li${m.me ? raw(' class="me"') : ""}><b>${visible(m.name)}</b>${m.at ? html` <time datetime="${new Date(m.at).toISOString()}">${tr("{age} ago", { age: span(t - m.at) })}</time>` : ""}<p>${visible(m.text)}</p></li>`)}</ol></details>` : "");
 const rowsFor = (s, least = 4) => Math.min(16, Math.max(least, s.split("\n").reduce((n, l) => n + 1 + Math.floor(l.length / 90), 0)));
@@ -147,9 +175,9 @@ ${undo ? html`<form method="post" action="${`/board/control-room/decisions/${d.i
 function row(r, t, asked, room) {
   if (r.quiet) return (r.kind === "pull" ? heldPull : quiet)(r, t, asked, room);
   const w = say(r, t, room), rank = RANKS[r.rank], k = kindOf(r), d = r.decision, changed = d && d.answer_version && d.answer_version < d.version;
-  // A draft's own form shows its words, once, in their edit box, and a held
-  // decision its four facts, above the button
-  const facts = r.kind === "draft" ? [] : d && d.shown === 2 ? w.facts.slice(FOUR(d).length) : w.facts;
+  // A draft's own form shows its words, once, in their edit box, a post's card
+  // all of its own, and a held decision its four facts, above the button
+  const facts = r.kind === "draft" || r.kind === "post" ? [] : d && d.shown === 2 ? w.facts.slice(FOUR(d).length) : w.facts;
   return html`<details class="${`fy k-${r.kind}`}" name="for-you" id="${`fy-${r.id}`}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}<small>${tr("waits {age}", { age: span(t - r.since) })}</small></span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}${r.up ? html`<small>${tr("It waited more than a day with the coordinator.")}</small>` : ""}${BACK[r.back] ? html`<small>${BACK[r.back](span(t - r.hold.at))}</small>` : ""}</span>
 <span class="fyt">${TAG[rank] ? html`<span class="${`tg ${rank}`}">${tr(TAG[rank])}</span>` : ""}${changed ? html`<span class="tg line">${tr("Changed since your answer")}</span>` : ""}<span class="tg">${d ? (ASKED[d.kind] ? tr(ASKED[d.kind]) : "Board") : from(r.kind)}</span>${w.by ? html`<span class="by">${tr("from {name}", { name: w.by })}</span>` : ""}</span></summary>
 <div class="fyb">${factList(facts)}${w.note ? html`<p class="${k.answer === "session" ? "lv" : "fyn"}">${w.note}</p>` : ""}${d && d.reply ? exchange(d, t) : ""}${BACK[r.back] ? thoughts(r.hold.note) : ""}${answers(r, w, room)}</div></details>`;
@@ -161,9 +189,12 @@ function gaps(room, me) {
 }
 export function lane(room, me, asked) {
   const t = room.now, closed = r => r.quiet && r.decision && r.decision.closed_at && (t - r.decision.closed_at > IN_PLACE || !saidOf(r.decision));
-  const rows = room.forYou.filter(r => r.with === "you" && !r.quiet), told = room.forYou.filter(r => r.quiet && !closed(r)), aside = room.forYou.filter(r => r.with === "coordinator"), past = room.forYou.filter(closed).sort((a, b) => b.decision.closed_at - a.decision.closed_at), n = rows.length, missing = gaps(room, me);
+  const rows = waitsForYou(room.forYou), told = room.forYou.filter(r => r.quiet && !closed(r)), aside = room.forYou.filter(r => r.with === "coordinator"), past = room.forYou.filter(closed).sort((a, b) => b.decision.closed_at - a.decision.closed_at), n = rows.length, missing = gaps(room, me);
+  // A list of rows, and under it how many new posts it has when not all are drawn
+  const list = rs => { const posts = rs.filter(r => r.kind === "post"), shown = posts.filter(drawn(room)).length;
+    return html`${rs.filter(drawn(room)).map(r => row(r, t, asked, room))}${shown < posts.length ? html`<p class="count">${tr("The oldest {max} of {total}. The rest show as these are sorted.", { max: shown, total: posts.length })}</p>` : ""}`; };
   return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p></div>
-${rows.map(r => row(r, t, asked, room))}${told.length ? html`<details class="fold aside" id="fy-answered"${told.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Answered, {n}", { n: told.length })}</summary>${told.map(r => row(r, t, asked, room))}</details>` : ""}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${tr("Your coordinator takes these first. One that waits more than a day moves up to you.")}</p>${aside.map(r => row(r, t, asked, room))}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : saidOf(d)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
+${list(rows)}${told.length ? html`<details class="fold aside" id="fy-answered"${told.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Answered, {n}", { n: told.length })}</summary>${told.map(r => row(r, t, asked, room))}</details>` : ""}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${tr("Your coordinator takes these first. One that waits more than a day moves up to you.")}</p>${list(aside)}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : saidOf(d)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
 }
 
 // The rows that wait as data, for the MCP's control_room and coordinator_rows:
@@ -172,7 +203,7 @@ export const laneWords = room => room.forYou.filter(r => !r.quiet).map(r => {
   const w = say(r, room.now, room), k = kindOf(r), s = r.kind === "session" && r.session, d = r.decision;
   return { id: r.id, kind: r.kind, rank: RANKS[r.rank], since: new Date(r.since).toISOString(), who: w.who, question: w.q, ...(w.sub ? { about: w.sub } : {}), from: w.by || null, with: r.with, ...(r.with === "coordinator" ? { up_at: new Date(r.since + UP_MS).toISOString() } : {}), level: k.level, answered_in: k.answer,
     facts: w.facts.map(([label, value]) => ({ label, value })), url: `/board/control-room?row=${r.id}`,
-    ...(r.pr ? { pr: r.pr } : {}), ...(d ? { decision: d.id, version: d.version, asks: d.kind, answers: d.answers.map(a => a.label), ...(d.session ? { session: d.session } : {}) } : {}), ...(r.box ? { item: r.box.id || null, drafts: r.box.drafts.map(d => d.id) } : {}), ...(r.ask ? { item: r.ask.id } : {}), ...(r.n ? { posts: r.n } : {}), ...(r.alarm ? { alarm: r.alarm.key } : {}),
+    ...(r.pr ? { pr: r.pr } : {}), ...(d ? { decision: d.id, version: d.version, asks: d.kind, answers: d.answers.map(a => a.label), ...(d.session ? { session: d.session } : {}) } : {}), ...(r.post ? { item: r.post.id } : {}), ...(r.box ? { item: r.box.id || null, drafts: r.box.drafts.map(d => d.id) } : {}), ...(r.ask ? { item: r.ask.id } : {}), ...(r.claim ? { item: r.claim.id } : {}), ...(r.link ? { pr: r.link.number } : {}), ...(r.report ? { report: r.report.id } : {}), ...(r.kind === "publish" ? { drafts_to_publish: r.n } : {}), ...(r.alarm ? { alarm: r.alarm.key } : {}),
     ...(s ? { session: s.host || s.session, answers: s.answers, blocked: s.blocked } : {}) };
 });
 // The contributors' pull requests that wait, and that this maintainer said Not

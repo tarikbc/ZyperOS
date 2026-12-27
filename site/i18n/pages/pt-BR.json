@@ -81,6 +81,7 @@
  "Works": "Funciona",
  "Not yet": "Ainda não",
  "This hardware can't": "O hardware não permite",
+ "Not tested": "Não testado",
  "Since {version}": "Desde a {version}",
  "Wi-Fi": "Wi-Fi",
  "Bluetooth": "Bluetooth",
@@ -95,6 +96,7 @@
  "Works:": "Funciona:",
  "Not yet:": "Ainda não:",
  "This hardware can't:": "O hardware não permite:",
+ "Not tested:": "Não testado:",
  "New in {version}": "Novo na {version}",
  "USB adapter": "Adaptador USB",
  "Wi-Fi with a USB adapter": "Wi-Fi com um adaptador USB",
@@ -177,6 +179,8 @@
  "Add a handheld": "Adicionar um portátil",
  "They do the same.": "Eles fazem o mesmo.",
  "Works: ZyperOS {version} has it, and no fault is known.": "Funciona: o ZyperOS {version} tem isso e nenhum defeito é conhecido.",
+ "Not tested: ZyperOS {version} has it, and nobody has told us yet that it works there.": "Não testado: o ZyperOS {version} tem isso, e ninguém nos disse ainda que funciona nesse portátil.",
+ "Nobody has tried this one yet. Did it work on yours? {link}Tell us on the Board{end}: your handheld, what you did, and the file from Download logs in File Transfer.": "Ninguém testou isso ainda. Funcionou no seu? {link}Conte para a gente no Board{end}: o seu portátil, o que você fez e o arquivo do “Baixar logs” em Transferir arquivos.",
  "Yes, it runs on the {name}.": "Sim, roda no {name}.",
  "Yes. Which of these is yours?": "Sim. Qual destes é o seu?",
  "Download ZyperOS Installer.": "Baixe o ZyperOS Installer.",
@@ -212,5 +216,7 @@
  "It is sold under the R36S Plus's name with another chip inside. The R36S Plus ZyperOS runs on has R36S Plus-V20 on its board.": "É vendido com o nome do R36S Plus, com outro chip dentro. O R36S Plus em que o ZyperOS roda tem R36S Plus-V20 na placa.",
  "It has the Brick Pro's body with a Snapdragon chip and Android. The model is on the label on the back.": "Tem o corpo do Brick Pro, com um chip Snapdragon e Android. O modelo está na etiqueta atrás.",
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "O ZyperOS {latest} ainda não roda direito nestes. Cada página diz o que se sabe.",
- "Its post on the Board": "O post dele no Board"
+ "Its post on the Board": "O post dele no Board",
+ "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>O ZyperOS {version} ainda não saiu.</strong> {runs}",
+ "For ZyperOS {version}": "Para o ZyperOS {version}"
 }

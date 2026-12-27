@@ -1,0 +1,54 @@
+{
+ "key": "WS",
+ "name": "WonderSwan",
+ "description": "The maker's mark comes up in three clear steps, holds, and goes",
+ "region": [
+  104,
+  113,
+  61,
+  63
+ ],
+ "still": "mark",
+ "frames": [
+  [
+   "blank",
+   600
+  ],
+  [
+   "f1",
+   150
+  ],
+  [
+   "f2",
+   150
+  ],
+  [
+   "mark",
+   2000
+  ],
+  [
+   "mark",
+   1700
+  ],
+  [
+   "mark+start",
+   150
+  ],
+  [
+   "mark",
+   50
+  ],
+  [
+   "f2",
+   150
+  ],
+  [
+   "f1",
+   150
+  ],
+  [
+   "blank",
+   900
+  ]
+ ]
+}

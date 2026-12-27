@@ -647,6 +647,15 @@ static void game_page_facts(app *a, bool settled)
 	}
 	game_facts_read(a, owner, g, &g_game_page);
 }
+
+/* The frame goes to the card for a game's snap: a folder listed or looked at
+ * again, or a file looked for */
+#ifdef ZYPEROS_DESK
+#define MEDIA_READ() desk_media_read()
+#else
+#define MEDIA_READ() ((void)0)
+#endif
+
 /* ---- the focused game's video snap (src/snapshelf.h) --------------------
  *
  * Stepped from draw_games, from every loop that draws the shelf: in front
@@ -746,20 +755,25 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 	float k = 0;
 	int w = 0, h = 0;
 	bool front = g_home_live && settled && g, hold = false;
+	const bool moved = g && (snapshelf_refocus((snapshelf_at){ g_snap_focus.sys, g_snap_focus.cursor,
+	                                                           g_snap_focus.file, g_snap_focus.gen },
+	                                           (snapshelf_at){ a->sys_cursor, v->cursor, g->file,
+	                                                           snapshelf_media_gen() }) ||
+	                         (g_snap_focus.es_wait && es_ready(game_roms_root(&a->sys.systems[owner], g),
+	                                                           game_folder(&a->sys.systems[owner], g))));
 
 	/* Under a page or a menu, which snapshelf holds the Video view's snap
 	 * through (snapshelf.h) */
 	g_snap_shelf.covered = !g_home_live;
 
-	/* Which file, worked out when the focus moves rather than every frame */
-	if (!g) {
+	/* Which file, worked out when the focus moves rather than every frame,
+	 * and once it has stopped: a snap waits for that anyway, and on All
+	 * Games every row of a held list is another folder's */
+	if (!g || (moved && !settled)) {
 		g_snap_focus.sys = -1;
 		g_snap_focus.path[0] = '\0';
-	} else if (snapshelf_refocus((snapshelf_at){ g_snap_focus.sys, g_snap_focus.cursor, g_snap_focus.file,
-	                                            g_snap_focus.gen },
-	                             (snapshelf_at){ a->sys_cursor, v->cursor, g->file, snapshelf_media_gen() }) ||
-	           (g_snap_focus.es_wait && es_ready(game_roms_root(&a->sys.systems[owner], g),
-	                                             game_folder(&a->sys.systems[owner], g)))) {
+	} else if (moved) {
+		MEDIA_READ();
 		/* Where its files are: its own card's (src/card2_shelf.h) */
 		const char *roms = game_roms_root(&a->sys.systems[owner], g);
 		const char *folder = game_folder(&a->sys.systems[owner], g);
@@ -944,28 +958,33 @@ static bool snap_plain(const char *dir, const char *name)
 	       card2io_stat(p, &st) == 0 && S_ISREG(st.st_mode);
 }
 
+/* The folder's names as they were last listed, or NULL: nothing is read */
+static snap_names *snap_names_kept(const char *roms, const char *folder)
+{
+	for (int i = 0; i < SNAP_NAMES_KEEP; i++)
+		if (g_snap_names[i].folder[0] && !strcmp(g_snap_names[i].folder, folder) &&
+		    !strcmp(g_snap_names[i].roms, roms))
+			return &g_snap_names[i];
+	return NULL;
+}
+
 /* `roms` and `folder` where the snaps are (a second card's games keep
  * theirs on their own card), `sys_folder` the system's, whose console
  * setting says whether its snaps play */
 const snap_names *snap_names_for(const char *roms, const char *folder, const char *sys_folder)
 {
 	unsigned now = plat_now_ms();
-	snap_names *s = NULL;
+	snap_names *s = snap_names_kept(roms, folder);
 	char dir[CFG_STR * 4];
 	struct stat st;
 	struct dirent *e;
 	DIR *d;
 	int i, cap = 0;
 
-	for (i = 0; i < SNAP_NAMES_KEEP; i++)
-		if (g_snap_names[i].folder[0] && !strcmp(g_snap_names[i].folder, folder) &&
-		    !strcmp(g_snap_names[i].roms, roms)) {
-			s = &g_snap_names[i];
-			break;
-		}
 	/* A run's snaps listed at once, whatever the folder's time says: a FAT
 	 * card keeps it to 2 s (snapshelf_media_changed) */
 	if (s && now - s->looked < 2000 && s->gen == snapshelf_media_gen()) return s;
+	MEDIA_READ();
 	snprintf(dir, sizeof dir, "%s/%s/.media", roms, folder);
 	if (card2io_stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) st.st_mtime = 0;
 	if (!s) {
@@ -1011,8 +1030,9 @@ const snap_names *snap_names_for(const char *roms, const char *folder, const cha
 	return s;
 }
 
-/* games_info.snap_of: whether the shelf's item `i` has a snap to show */
-static bool game_has_snap(void *ctx, int i)
+/* Whether the shelf's item `i` has a snap to show. With `kept`, by what is
+ * in hand alone, and none where its folder is not. */
+static bool game_snap(void *ctx, int i, bool kept)
 {
 	app *a = ctx;
 	sysview *v = &a->view[a->sys_cursor];
@@ -1029,11 +1049,22 @@ static bool game_has_snap(void *ctx, int i)
 	if (!sc->folder[0] || is_mp4(sc)) return false;
 	/* Its own card's folder: a second card's game keeps its snaps there */
 	folder = game_folder(sc, g);
-	s = snap_names_for(game_roms_root(sc, g), folder, sc->folder);
+	s = kept ? snap_names_kept(game_roms_root(sc, g), folder)
+	         : snap_names_for(game_roms_root(sc, g), folder, sc->folder);
 	name = g->name;
-	if (!s->on) return false;
+	if (!s || !s->on) return false;
 	/* The screensaver's question too (saver_pool_build) */
 	return game_media_listed(game_roms_root(sc, g), folder, g->file, name, ES_VIDEO, s->stems, s->n);
+}
+
+/* games_info.snap_of, and while a direction is held */
+static bool game_has_snap(void *ctx, int i)
+{
+	return game_snap(ctx, i, false);
+}
+static bool game_has_snap_kept(void *ctx, int i)
+{
+	return game_snap(ctx, i, true);
 }
 
 /* The heading of a shelf: its system, and on a folder of its games the
@@ -1476,7 +1507,7 @@ static void draw_games(app *a)
 				.earned = g_game_page.earned, .total = g_game_page.total,
 				.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
 				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
-				.has_snap = g && !shots && game_has_snap(a, v->cursor),
+				.has_snap = g && !shots && game_snap(a, v->cursor, dir_held(a)),
 				.start_word = T(S_GAMES_TO_LIST),
 				.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
 				.every = in_held_every(&a->in),
@@ -1521,7 +1552,7 @@ static void draw_games(app *a)
 			.earned = g_game_page.earned, .total = g_game_page.total,
 			.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
-			.has_snap = g && !shots && game_has_snap(a, v->cursor),
+			.has_snap = g && !shots && game_snap(a, v->cursor, dir_held(a)),
 			.details = g_shot_band,
 			.grey_of = list_grey,
 			.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
@@ -1561,8 +1592,10 @@ static void draw_games(app *a)
 				.howto = splore_is_offer(a, owner, g),
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
 		.origin = shelf_origin(a, owner, g),
-		/* No video snap's mark on a shot, and no snap */
-		.snap_of = shots ? NULL : game_has_snap,
+		/* No video snap's mark on a shot, and no snap. While a direction is
+		 * held the marks are of the folders in hand: on a shelf of many
+		 * systems each step can bring another's (DESIGN.md 11.39) */
+		.snap_of = shots ? NULL : dir_held(a) ? game_has_snap_kept : game_has_snap,
 		/* The heart before the name, not on Favorites (2026-11-09), and on
 		 * Recents by the game's own system; not on a shot */
 		.favorite = g && !folder && !shots && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&

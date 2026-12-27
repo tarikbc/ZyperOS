@@ -1,0 +1,296 @@
+# stains: one tone per face
+row 133 129 174 q
+row 98 102 107 k
+row 98 116 129 k
+row 98 132 136 k
+cell 142 98 k
+row 98 144 146 k
+row 98 154 158 k
+row 98 162 167 k
+row 98 183 185 k
+row 100 153 159 k
+row 152 61 65 b
+row 152 76 78 b
+row 152 207 209 b
+row 85 181 183 d
+row 85 188 190 d
+row 85 192 194 d
+cell 44 168 q
+cell 45 168 q
+cell 46 168 q
+cell 47 168 q
+cell 48 168 q
+cell 49 168 q
+cell 50 168 q
+cell 51 168 q
+cell 52 168 q
+cell 53 168 q
+cell 54 168 q
+cell 55 168 q
+cell 56 168 q
+cell 57 168 q
+cell 58 168 q
+cell 59 168 q
+cell 60 168 q
+cell 61 168 q
+cell 62 168 q
+cell 63 168 q
+cell 64 168 q
+cell 65 168 q
+cell 66 168 q
+cell 67 168 q
+cell 68 168 q
+cell 69 168 q
+cell 70 168 q
+cell 71 168 q
+cell 72 168 q
+cell 73 168 q
+cell 74 168 q
+cell 75 168 q
+cell 76 168 q
+cell 77 168 q
+cell 78 168 q
+cell 79 168 q
+cell 80 168 q
+cell 81 168 q
+cell 82 168 q
+cell 83 168 q
+cell 84 168 q
+cell 85 168 q
+cell 86 168 q
+cell 87 168 q
+cell 88 168 q
+cell 89 168 q
+cell 90 168 q
+cell 91 168 q
+cell 92 168 q
+cell 93 168 q
+cell 94 168 q
+cell 95 168 q
+cell 96 168 q
+cell 97 168 q
+cell 98 168 q
+cell 99 168 q
+cell 100 168 q
+cell 101 168 q
+cell 102 168 q
+cell 103 168 q
+cell 104 168 q
+cell 105 168 q
+cell 106 168 q
+cell 107 168 q
+cell 108 168 q
+cell 109 168 q
+cell 110 168 q
+cell 111 168 q
+cell 112 168 q
+cell 113 168 q
+cell 114 168 q
+cell 115 168 q
+cell 116 168 q
+cell 117 168 q
+cell 118 168 q
+cell 119 168 q
+cell 120 168 q
+cell 121 168 q
+cell 122 168 q
+cell 123 168 q
+cell 124 168 q
+cell 125 168 q
+cell 126 168 q
+cell 127 168 q
+cell 128 168 q
+cell 129 168 q
+cell 130 168 q
+cell 131 168 q
+cell 132 168 q
+cell 133 168 q
+cell 134 168 q
+cell 135 168 q
+cell 136 168 q
+cell 137 168 q
+cell 138 168 q
+cell 139 168 q
+cell 140 168 q
+cell 141 168 q
+cell 142 168 q
+cell 143 168 q
+cell 144 168 q
+cell 145 168 q
+cell 146 168 q
+cell 147 168 q
+cell 148 168 q
+cell 149 168 q
+cell 150 168 q
+cell 151 168 q
+cell 152 168 q
+# NEO GEO
+rect 113 108 167 118 k
+row 110 118 121 E
+row 110 123 125 E
+row 111 118 122 E
+row 111 123 125 E
+row 112 118 120 E
+row 112 121 125 E
+row 113 117 119 E
+row 113 121 124 E
+row 114 117 119 E
+row 114 122 124 E
+row 115 117 119 E
+row 115 122 124 E
+row 110 126 132 E
+row 111 126 128 E
+row 112 126 130 E
+row 113 125 127 E
+row 114 125 127 E
+row 115 125 131 E
+row 110 134 138 E
+row 111 133 135 E
+row 111 137 139 E
+row 112 132 134 E
+row 112 137 139 E
+row 113 132 134 E
+row 113 137 139 E
+row 114 132 134 E
+row 114 136 138 E
+row 115 133 137 E
+row 110 145 150 E
+row 111 144 146 E
+cell 149 111 E
+row 112 143 145 E
+row 113 143 145 E
+row 113 147 150 E
+row 114 143 145 E
+row 114 148 150 E
+row 115 144 149 E
+row 110 152 158 E
+row 111 152 154 E
+row 112 152 156 E
+row 113 151 153 E
+row 114 151 153 E
+row 115 151 157 E
+row 110 160 164 E
+row 111 159 161 E
+row 111 163 165 E
+row 112 158 160 E
+row 112 163 165 E
+row 113 158 160 E
+row 113 163 165 E
+row 114 158 160 E
+row 114 162 164 E
+row 115 159 163 E
+rect 140 112 142 114 E
+# controller ports: round frame, four equal pins
+rect 91 139 106 140 a
+rect 89 141 108 146 a
+row 140 91 106 l
+cell 90 140 a
+cell 106 140 a
+col 88 141 147 a
+col 108 141 147 a
+cell 90 141 l
+cell 106 141 l
+col 89 142 146 l
+col 107 142 146 l
+cell 89 141 a
+cell 107 141 a
+rect 92 143 93 145 m
+rect 96 143 97 145 m
+rect 100 143 101 145 m
+rect 104 143 105 145 m
+row 146 101 107 a
+row 147 100 107 a
+row 148 100 107 a
+row 147 102 106 l
+cell 106 146 l
+cell 107 146 a
+cell 88 141 a
+cell 108 141 a
+cell 108 146 a
+cell 89 140 e
+cell 107 140 e
+cell 107 147 e
+rect 154 139 169 140 a
+rect 152 141 171 146 a
+row 140 154 169 l
+cell 153 140 a
+cell 169 140 a
+col 151 141 147 a
+col 171 141 147 a
+cell 153 141 l
+cell 169 141 l
+col 152 142 146 l
+col 170 142 146 l
+cell 152 141 a
+cell 170 141 a
+rect 155 143 156 145 m
+rect 159 143 160 145 m
+rect 163 143 164 145 m
+rect 167 143 168 145 m
+row 146 153 170 a
+row 147 152 170 a
+row 148 152 170 a
+row 147 154 169 l
+cell 169 146 l
+cell 170 146 a
+cell 153 146 l
+cell 152 146 a
+cell 151 141 a
+cell 171 141 a
+cell 171 146 a
+cell 152 140 e
+cell 170 140 e
+cell 170 147 e
+# jack
+rect 116 140 127 149 e
+row 141 119 123 a
+cell 118 142 a
+row 142 119 123 l
+cell 123 142 a
+cell 117 143 a
+cell 118 143 l
+row 143 119 123 a
+cell 123 143 l
+cell 124 143 a
+cell 117 144 a
+cell 118 144 l
+row 144 119 123 a
+cell 123 144 l
+cell 124 144 a
+cell 117 145 a
+cell 118 145 l
+row 145 119 123 a
+cell 123 145 l
+cell 124 145 a
+cell 118 146 a
+row 146 119 123 l
+cell 123 146 a
+row 147 119 123 a
+# mode switch
+rect 128 141 149 149 e
+rect 130 142 148 146 a
+rect 131 143 147 145 c
+row 146 129 149 l
+rect 133 141 145 148 a
+rect 134 142 144 147 e
+rect 135 143 136 146 m
+rect 137 143 138 146 m
+rect 140 143 141 146 m
+rect 142 143 143 146 m
+# power switch
+rect 51 141 62 147 e
+row 141 51 62 k
+col 52 142 146 k
+col 54 142 146 k
+col 56 142 146 k
+col 58 142 146 k
+col 60 142 146 k
+row 141 62 72 a
+rect 62 141 64 147 a
+rect 64 142 71 146 d
+row 148 49 74 l
+# front edge line, groove, base
+row 134 120 174 p
+row 134 177 208 o
+row 133 177 208 p
+row 99 100 185 e

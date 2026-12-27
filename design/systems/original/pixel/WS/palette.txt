@@ -1,0 +1,23 @@
+a #0e1224
+b #121520
+c #10142c
+d #141832
+e #484859
+f #545059
+g #686676
+h #737280
+i #a19da5
+j #a4b19b
+k #b1acb4
+l #bbb8be
+m #c9bfc5
+n #cec4ca
+o #d5cbd0
+p #dcd3d5
+q #e5dddc
+r #eee6e6
+s #f2ecea
+t #fbf4ef
+u #5d6656  the screen
+v #8c947f  the screen
+w #2b3229  the screen

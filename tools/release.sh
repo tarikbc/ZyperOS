@@ -478,6 +478,13 @@ publish() {
 	fi
 }
 
+# A release rests on whole gates only: with this set, no gate goes on from
+# one that stopped, and no kept gate that went on counts (tools/merge-train.py,
+# tools/check-run.py), in whatever this script or a program under it runs
+export CHECK_RELEASE_GATE=1
+# ... and it draws every language picture: no kept pass of tools/i18n-shots.py
+export ZYPEROS_SHOTS_CACHE=0
+
 say "Checks"
 sh tools/check-version.sh
 # A version with a hyphen (0.2.0-beta.1) is a pre-release, which the
@@ -493,7 +500,6 @@ case $VERSION in *-*) PRERELEASE=--prerelease ;; *) PRERELEASE= ;; esac
 [ $RC = 1 ] || [ -n "$KIT" ] || ! echo "$VERSION" | grep -Eq -- '-rc\.[0-9]+$' ||
 	stop "$VERSION is a release candidate's version: tools/release.sh --rc makes one"
 [ -z "$(git status --porcelain)" ] || stop "the working tree has changes: commit them first"
-git fetch -q origin
 HEAD=$(git rev-parse HEAD)
 # A kit: main as GitHub has it at some commit, with only its version and its
 # notes changed. Each version file's change is its version line alone
@@ -524,6 +530,10 @@ kit_change() {
 	echo "release.sh: a kit of main at $(git rev-parse --short "$BASE"), with its version and notes"
 }
 if [ $PUBLISH = 1 ]; then
+	# Main as GitHub has it now, which says what a published release is made
+	# from. Nothing else here reads origin/main, so a build that publishes
+	# nothing needs no network for it (tools/release-offline-check.sh)
+	git fetch -q origin
 	if [ -n "$KIT" ] || [ $RC = 1 ]; then
 		kit_change
 	else
@@ -549,7 +559,7 @@ fi
 sh mk/core-stamp.sh check "$VENDOR" || stop "a patched core in $VENDOR is stale or unstamped"
 # ...and libco's old aarch64 co_switch in no core, as mk/payload.sh asks too
 # (mk/libco-aarch64.sh)
-sh mk/libco-aarch64.sh scan "$VENDOR/cores/"*.so || stop "a core in $VENDOR has libco's old co_switch"
+sh mk/libco-aarch64.sh scan $(ls "$VENDOR"/cores/*.so "$VENDOR"/cores-*/*.so 2>/dev/null) || stop "a core in $VENDOR has libco's old co_switch"
 # With no public key in res/update/keys the image has System Update off, and
 # the release has no update files. With one, a published release must carry a
 # signed list: the private key is checked for now, before the long build.
@@ -661,6 +671,7 @@ stop_tree() {
 	kill "$1" 2>/dev/null || true
 }
 cleanup() {
+	exit_rc=$?
 	# A lane still building (this stopped before the lanes ended): stopped,
 	# before its source goes. Its container ends with its docker run
 	# (plastron's Makefile runs them with --init)
@@ -668,6 +679,9 @@ cleanup() {
 	for p in $LANE_PIDS; do wait "$p" 2>/dev/null || true; done
 	git worktree remove --force "$SRC" 2>/dev/null || true
 	if [ $HAVE_LOCK = 1 ]; then rm -rf $LOCK; echo "release.sh: $LOCK released"; fi
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
 }
 trap cleanup EXIT
 git worktree add -q --detach "$SRC" "$HEAD"
@@ -837,6 +851,8 @@ if [ $PUBLISH = 0 ]; then
 	echo
 	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')--publish does that."
 	[ $QEMU = 0 ] || echo "QEMU's image as fetch takes it: ZYPEROS_QEMU_RELEASE_URL=file://$OUT tools/qemu-run.sh fetch"
+	DONE=1
 	exit 0
 fi
 publish
+DONE=1

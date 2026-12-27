@@ -209,7 +209,7 @@ def player_two(out, devices):
             f'<span class="p2-device" data-for="{d["id"]}" data-model="{d["id"]}" style="--ratio:{pw}/{ph}">'
             f'<img class="p2-model-poster" src="{version(out, m["poster"])}" width="{pw}" height="{ph}" alt="{esc(m["label"])}." loading="lazy" decoding="async">'
             f'<canvas class="p2-model-canvas" data-p2-model-view width="640" height="800" role="img" '
-            f'aria-label="{esc(d["name"])} running Star Trail. Its screen shows the same game as the phone." aria-hidden="true"></canvas></span>')
+            f'aria-label="{esc(d["name"])} running Fetch. Its screen shows the same game as the phone." aria-hidden="true"></canvas></span>')
     return "".join(parts)
 
 

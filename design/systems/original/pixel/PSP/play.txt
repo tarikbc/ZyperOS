@@ -1,0 +1,4 @@
+# the player presses cross on the chosen mark of the menu; the screen then goes dark
+lamp 220 154 226 160 off
+cap cross 210 131 224 144
+at wave1 4 200 cross 150

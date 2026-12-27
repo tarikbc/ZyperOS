@@ -13,7 +13,11 @@
  * same size and weight measures it: in English, with the faces opened as
  * home.c opens them; again after they are closed and opened anew (new faces,
  * perhaps at the old ones' addresses); and in 日本語, where the Japanese
- * page face is asked for a line with a character only Chinese's may have. */
+ * page face is asked for a line with a character only Chinese's may have.
+ *
+ * And the other way round: a Vietnamese name, whose letters the Chinese,
+ * Japanese and Korean cuts lack, measures as Lexend measures it in those
+ * languages, in the role faces and the page faces. */
 #include "../src/ui.h"
 #include "../src/design.h"
 #include "../src/i18n.h"
@@ -129,6 +133,22 @@ static void measured(const char *pass, const char *face, TTF_Font *f, int set, b
 	}
 }
 
+/* A name in letters only Lexend has */
+static void lettered(const char *pass, const char *face, TTF_Font *f, int set, bool title, int pt)
+{
+	static const char NAME[] = "Xuân Dương, Tuấn Anh";
+	int want = width_in(0, title, pt, NAME, false), got = f ? ui_text_width(f, NAME) : -1;
+
+	if (want == width_in(set, title, pt, NAME, false)) {
+		fprintf(stderr, "FAIL %s: \"%s\" is %d wide in Lexend and in the cut alike\n", pass, NAME, want);
+		fails++;
+	} else if (got != want) {
+		fprintf(stderr, "FAIL %s: \"%s\" in %s (%d pt) measures %d; in Lexend, which has its letters, %d\n",
+		        pass, NAME, face, pt, got, want);
+		fails++;
+	}
+}
+
 /* home.c's faces for a set, opened as page_fonts_init and
  * page_fonts_cjk_open open them, measured, and closed as page_fonts_quit
  * closes them */
@@ -138,6 +158,8 @@ static void page_faces(const char *pass, int set)
 
 	for (size_t i = 0; i < NPAGE; i++) f[i] = open_cut(set, PAGE[i].title, PAGE[i].pt);
 	for (size_t i = 0; i < NPAGE; i++) measured(pass, PAGE[i].name, f[i], set, PAGE[i].title, PAGE[i].pt);
+	for (size_t i = 0; set && i < NPAGE; i++) lettered(pass, PAGE[i].name, f[i], set, PAGE[i].title, PAGE[i].pt);
+	if (set) lettered(pass, "the menu's face", ui_font(UI_F_MENU), set, false, ui_font_line(UI_F_MENU));
 	/* As page_fonts_quit closes them: the measures of the faces forgotten
 	 * first, since a face opened later may land at a closed one's address */
 	ui_text_memo_clear();
@@ -166,6 +188,9 @@ int main(void)
 	i18n_set(LANG_KO);
 	ui_fonts_for(LANG_KO);
 	page_faces("한국어", 3);
+	i18n_set(LANG_ZH_HANS);
+	ui_fonts_for(LANG_ZH_HANS);
+	page_faces("简体中文", 1);
 	i18n_set(LANG_EN);
 	ui_fonts_for(LANG_EN);
 	ui_quit();
@@ -176,6 +201,6 @@ int main(void)
 		fprintf(stderr, "check-cjkface: %d failed\n", fails);
 		return 1;
 	}
-	printf("check-cjkface: Chinese, Japanese and Korean names are drawn in faces that have them, whatever face was asked for\n");
+	printf("check-cjkface: Chinese, Japanese and Korean names are drawn in faces that have them, whatever face was asked for, and a Vietnamese one in Lexend\n");
 	return 0;
 }

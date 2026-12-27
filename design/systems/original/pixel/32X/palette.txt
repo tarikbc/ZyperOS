@@ -1,0 +1,45 @@
+a #0e0f18
+b #181824
+c #292837
+d #363543
+e #433836
+f #3e3d4d
+g #454354
+h #565263
+i #605d6d
+j #746d7b
+k #7f6f5f
+l #8379a1
+m #8b818c
+n #90849b
+o #9c8e95
+p #ad9986
+q #aba2ae
+r #bcb5b9
+s #cfc9cb
+t #f4eeed
+A #fc690f
+B #f9d9ad
+C #a54e56
+D #f8d3a4
+E #f6c97c
+F #f3d7b3
+G #fcc42e
+H #d4b798
+I #72373d
+J #a38b6f
+K #d22c2c
+L #f6503c
+M #cca770
+N #8e171e
+1 #d9540a  label, a dark flash
+2 #ff9144  label, its lit edge
+O #ca9d25  a key that is down
+P #ca540c  a key that is down
+Q #ae4308  a key that is down
+R #696181  a key that is down
+S #23222f  a key that is down
+T #b8a180  a key that is down
+U #ff5a50  power light, bright
+V #3a1820  power light, off
+W #867a80  a key that is down

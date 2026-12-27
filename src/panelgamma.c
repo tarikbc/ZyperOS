@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
 /* The display controller's gamma table, empty or dimming. See src/panelgamma.h. */
 #include "panelgamma.h"
+#include "textadd.h"
 
 #include <fcntl.h>
 #include <math.h>
@@ -205,31 +206,32 @@ int panelgamma_screen_write(const char *path, const panelgamma_color *c, const p
 {
 	panelgamma_color v = *c;
 	char tmp[256], text[256];
-	int fd, len, ok, i;
+	size_t len = 0;
+	int fd, ok, i;
 
 	panelgamma_color_clamp(&v);
 	if (!path || snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) return -1;
-	len = snprintf(text, sizeof text, "temp=%d tint=%d contrast=%d gamma=%d",
-	               v.temp, v.tint, v.contrast, v.gamma);
+	text_addf(text, sizeof text, &len, "temp=%d tint=%d contrast=%d gamma=%d",
+	          v.temp, v.tint, v.contrast, v.gamma);
 	/* Night Mode, when it has a warmth and a time to be on */
 	if (night && night->warmth > 0 && (night->always || night->n > 0)) {
-		len += snprintf(text + len, sizeof text - (size_t)len, " warmth=%d nights=",
-		                night->warmth > PANELGAMMA_NIGHT_MAX ? PANELGAMMA_NIGHT_MAX : night->warmth);
+		text_addf(text, sizeof text, &len, " warmth=%d nights=",
+		          night->warmth > PANELGAMMA_NIGHT_MAX ? PANELGAMMA_NIGHT_MAX : night->warmth);
 		if (night->always)
-			len += snprintf(text + len, sizeof text - (size_t)len, "always");
+			text_addf(text, sizeof text, &len, "always");
 		else
 			for (i = 0; i < night->n && i < PANELGAMMA_NIGHTS; i++)
-				len += snprintf(text + len, sizeof text - (size_t)len, "%s%lld-%lld",
-				                i ? "," : "", night->from[i], night->until[i]);
+				text_addf(text, sizeof text, &len, "%s%lld-%lld",
+				          i ? "," : "", night->from[i], night->until[i]);
 	}
-	len += snprintf(text + len, sizeof text - (size_t)len, "\n");
+	text_addf(text, sizeof text, &len, "\n");
 	/* A new temporary each time, as src/themefile.c makes its own: a link
 	 * left at this name in /tmp is not followed (O_EXCL after the unlink),
 	 * and a race lost there fails the write, which the caller logs */
 	unlink(tmp);
 	fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
 	if (fd < 0) return -1;
-	ok = write(fd, text, (size_t)len) == len;
+	ok = write(fd, text, len) == (ssize_t)len;
 	ok = close(fd) == 0 && ok;
 	if (!ok || rename(tmp, path) != 0) {
 		unlink(tmp);

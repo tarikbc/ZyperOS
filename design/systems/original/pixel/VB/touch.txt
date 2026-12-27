@@ -1,0 +1,577 @@
+# stains: one tone per face
+cell 119 95 a
+cell 107 96 a
+cell 207 96 a
+cell 117 98 a
+cell 124 99 a
+cell 106 101 a
+cell 120 101 a
+cell 123 101 a
+cell 193 101 a
+cell 105 102 a
+cell 121 102 a
+row 103 101 104 a
+cell 100 104 a
+cell 100 105 a
+cell 100 106 a
+row 106 132 137 a
+cell 100 107 a
+cell 137 107 a
+cell 137 108 a
+cell 100 109 a
+cell 137 109 a
+cell 100 110 a
+cell 137 110 a
+cell 99 111 a
+cell 101 111 a
+cell 167 111 a
+cell 177 112 a
+cell 163 114 a
+cell 92 116 a
+cell 143 123 a
+cell 64 133 a
+cell 143 136 a
+cell 143 137 a
+cell 76 138 a
+cell 62 143 a
+cell 71 144 a
+cell 147 145 a
+cell 150 147 a
+cell 129 161 a
+cell 65 167 a
+cell 122 168 a
+cell 34 171 a
+cell 40 176 a
+cell 70 178 a
+row 181 27 29 a
+cell 114 182 a
+cell 116 182 a
+cell 160 187 a
+cell 38 189 a
+cell 75 189 a
+cell 79 189 a
+cell 88 190 a
+row 190 93 95 a
+cell 100 190 a
+cell 124 190 a
+cell 87 191 a
+cell 72 192 a
+cell 90 192 a
+cell 28 193 a
+cell 101 194 a
+cell 122 194 a
+cell 62 195 a
+cell 100 195 a
+cell 121 196 a
+cell 82 197 a
+cell 119 197 a
+row 199 33 35 a
+cell 84 199 a
+cell 117 199 a
+cell 35 200 a
+cell 35 201 a
+cell 79 201 a
+cell 40 202 a
+cell 51 203 a
+cell 73 203 a
+cell 78 203 a
+cell 81 203 a
+cell 41 204 a
+cell 72 204 a
+cell 76 204 a
+cell 169 204 a
+cell 74 205 a
+cell 98 206 a
+cell 104 207 a
+cell 227 207 a
+cell 220 208 a
+cell 226 208 a
+cell 48 209 a
+cell 105 209 a
+cell 106 210 a
+cell 106 211 a
+cell 169 211 a
+cell 106 212 a
+cell 106 213 a
+cell 106 214 a
+cell 214 214 a
+cell 106 215 a
+cell 106 216 a
+cell 107 217 a
+cell 108 218 a
+row 218 203 205 a
+cell 108 219 a
+cell 108 220 a
+cell 108 221 a
+cell 108 222 a
+row 222 186 188 a
+cell 184 224 a
+cell 108 225 a
+cell 108 226 a
+cell 108 227 a
+cell 171 227 a
+cell 108 228 a
+cell 108 229 a
+cell 108 230 a
+cell 108 231 a
+cell 108 232 a
+cell 108 233 a
+cell 109 234 a
+cell 171 236 a
+cell 110 237 a
+cell 42 238 a
+cell 123 238 a
+cell 179 238 a
+cell 32 239 a
+cell 112 239 a
+cell 121 239 a
+row 240 33 41 a
+row 240 113 115 a
+row 240 120 122 a
+cell 212 60 a
+cell 210 64 a
+cell 225 64 a
+cell 225 65 a
+cell 225 66 a
+cell 225 67 a
+cell 225 68 a
+cell 225 69 a
+cell 227 79 a
+cell 210 86 a
+row 88 214 220 a
+cell 227 88 a
+row 80 61 63 E
+row 80 112 118 E
+row 81 61 63 E
+row 81 112 119 E
+row 82 62 65 E
+row 82 108 110 E
+row 82 112 121 E
+cell 63 83 E
+row 83 118 121 E
+row 84 67 70 E
+row 84 105 109 E
+row 84 119 123 E
+row 85 66 70 E
+row 85 107 109 E
+row 85 120 123 E
+cell 70 86 E
+row 86 73 76 E
+row 86 103 105 E
+row 86 123 125 E
+row 87 70 83 E
+row 87 100 106 E
+row 87 123 127 E
+row 88 76 83 E
+row 88 100 103 E
+row 88 124 127 E
+row 89 83 87 E
+row 89 89 100 E
+row 89 126 129 E
+row 90 83 87 E
+row 90 90 100 E
+row 90 126 130 E
+row 91 128 130 E
+# dark red specks on the dark parts
+# VIRTUAL BOY on the visor
+rect 69 62 113 74 A
+cell 71 63 b
+cell 73 63 b
+cell 71 64 b
+cell 73 64 b
+cell 71 65 b
+cell 73 65 b
+cell 71 66 b
+cell 73 66 b
+cell 71 67 b
+cell 73 67 b
+cell 71 68 b
+cell 73 68 b
+cell 71 69 b
+cell 73 69 b
+cell 72 70 b
+cell 72 71 b
+cell 75 63 b
+cell 75 64 b
+cell 75 65 b
+cell 75 66 b
+cell 75 67 b
+cell 75 68 b
+cell 75 69 b
+cell 75 70 b
+cell 75 71 b
+row 63 77 79 b
+cell 77 64 b
+cell 79 64 b
+cell 77 65 b
+cell 79 65 b
+cell 77 66 b
+cell 79 66 b
+row 67 77 79 b
+cell 77 68 b
+cell 79 68 b
+cell 77 69 b
+cell 79 69 b
+cell 77 70 b
+cell 79 70 b
+cell 77 71 b
+cell 79 71 b
+row 63 81 84 b
+cell 82 64 b
+cell 82 65 b
+cell 82 66 b
+cell 82 67 b
+cell 82 68 b
+cell 82 69 b
+cell 82 70 b
+cell 82 71 b
+cell 85 63 b
+cell 87 63 b
+cell 85 64 b
+cell 87 64 b
+cell 85 65 b
+cell 87 65 b
+cell 85 66 b
+cell 87 66 b
+cell 85 67 b
+cell 87 67 b
+cell 85 68 b
+cell 87 68 b
+cell 85 69 b
+cell 87 69 b
+cell 85 70 b
+cell 87 70 b
+row 71 85 88 b
+cell 90 63 b
+cell 89 64 b
+cell 91 64 b
+cell 89 65 b
+cell 91 65 b
+cell 89 66 b
+cell 91 66 b
+row 67 89 92 b
+cell 89 68 b
+cell 91 68 b
+cell 89 69 b
+cell 91 69 b
+cell 89 70 b
+cell 91 70 b
+cell 89 71 b
+cell 91 71 b
+cell 93 63 b
+cell 93 64 b
+cell 93 65 b
+cell 93 66 b
+cell 93 67 b
+cell 93 68 b
+cell 93 69 b
+cell 93 70 b
+row 71 93 96 b
+row 63 99 101 b
+cell 99 64 b
+cell 101 64 b
+cell 99 65 b
+cell 101 65 b
+cell 99 66 b
+cell 101 66 b
+row 67 99 101 b
+cell 99 68 b
+cell 101 68 b
+cell 99 69 b
+cell 101 69 b
+cell 99 70 b
+cell 101 70 b
+row 71 99 101 b
+row 63 103 106 b
+cell 103 64 b
+cell 105 64 b
+cell 103 65 b
+cell 105 65 b
+cell 103 66 b
+cell 105 66 b
+cell 103 67 b
+cell 105 67 b
+cell 103 68 b
+cell 105 68 b
+cell 103 69 b
+cell 105 69 b
+cell 103 70 b
+cell 105 70 b
+row 71 103 106 b
+cell 107 63 b
+cell 109 63 b
+cell 107 64 b
+cell 109 64 b
+cell 107 65 b
+cell 109 65 b
+cell 107 66 b
+cell 109 66 b
+cell 108 67 b
+cell 108 68 b
+cell 108 69 b
+cell 108 70 b
+cell 108 71 b
+# VIRTUAL BOY on the pad
+rect 57 209 98 219 f
+cell 59 211 p
+cell 61 211 p
+cell 59 212 p
+cell 61 212 p
+cell 59 213 p
+cell 61 213 p
+cell 59 214 p
+cell 61 214 p
+cell 59 215 p
+cell 61 215 p
+cell 60 216 p
+cell 60 217 p
+cell 63 211 p
+cell 63 212 p
+cell 63 213 p
+cell 63 214 p
+cell 63 215 p
+cell 63 216 p
+cell 63 217 p
+row 211 65 67 p
+cell 65 212 p
+cell 67 212 p
+cell 65 213 p
+cell 67 213 p
+row 214 65 67 p
+cell 65 215 p
+cell 67 215 p
+cell 65 216 p
+cell 67 216 p
+cell 65 217 p
+cell 67 217 p
+row 211 69 72 p
+cell 70 212 p
+cell 70 213 p
+cell 70 214 p
+cell 70 215 p
+cell 70 216 p
+cell 70 217 p
+cell 73 211 p
+cell 75 211 p
+cell 73 212 p
+cell 75 212 p
+cell 73 213 p
+cell 75 213 p
+cell 73 214 p
+cell 75 214 p
+cell 73 215 p
+cell 75 215 p
+cell 73 216 p
+cell 75 216 p
+row 217 73 76 p
+cell 78 211 p
+cell 77 212 p
+cell 79 212 p
+cell 77 213 p
+cell 79 213 p
+row 214 77 80 p
+cell 77 215 p
+cell 79 215 p
+cell 77 216 p
+cell 79 216 p
+cell 77 217 p
+cell 79 217 p
+cell 81 211 p
+cell 81 212 p
+cell 81 213 p
+cell 81 214 p
+cell 81 215 p
+cell 81 216 p
+row 217 81 84 p
+row 211 87 89 p
+cell 87 212 p
+cell 89 212 p
+cell 87 213 p
+cell 89 213 p
+row 214 87 89 p
+cell 87 215 p
+cell 89 215 p
+cell 87 216 p
+cell 89 216 p
+row 217 87 89 p
+row 211 91 94 p
+cell 91 212 p
+cell 93 212 p
+cell 91 213 p
+cell 93 213 p
+cell 91 214 p
+cell 93 214 p
+cell 91 215 p
+cell 93 215 p
+cell 91 216 p
+cell 93 216 p
+row 217 91 94 p
+cell 95 211 p
+cell 97 211 p
+cell 95 212 p
+cell 97 212 p
+cell 95 213 p
+cell 97 213 p
+cell 96 214 p
+cell 96 215 p
+cell 96 216 p
+cell 96 217 p
+# d-pads: two equal
+rect 35 182 55 190 a
+rect 36 181 54 190 a
+rect 40 176 50 195 a
+rect 41 175 49 195 a
+cell 35 189 f
+cell 54 189 f
+cell 40 194 f
+cell 49 194 f
+rect 37 183 53 188 j
+rect 42 177 48 193 j
+row 177 42 48 n
+row 183 37 42 n
+row 183 48 53 n
+col 37 184 188 l
+col 42 178 183 l
+col 42 188 193 l
+row 184 44 46 f
+row 185 43 47 f
+row 186 44 46 f
+rect 100 182 120 190 a
+rect 101 181 119 190 a
+rect 105 176 115 195 a
+rect 106 175 114 195 a
+cell 100 189 f
+cell 119 189 f
+cell 105 194 f
+cell 114 194 f
+rect 102 183 118 188 j
+rect 107 177 113 193 j
+row 177 107 113 n
+row 183 102 107 n
+row 183 113 118 n
+col 102 184 188 l
+col 107 178 183 l
+col 107 188 193 l
+row 184 109 111 f
+row 185 108 112 f
+row 186 109 111 f
+# buttons: four equal rounds
+rect 53 189 63 199 f
+rect 63 190 73 200 f
+rect 82 190 92 200 f
+rect 92 188 102 198 f
+row 189 56 60 a
+row 190 54 62 a
+row 191 54 62 a
+row 192 53 63 a
+row 193 53 63 a
+row 194 53 63 a
+row 195 53 63 a
+row 196 54 62 a
+row 197 54 62 a
+row 198 56 60 a
+row 190 56 60 p
+row 191 55 61 p
+row 192 54 62 p
+row 193 54 62 p
+row 194 54 62 p
+row 195 54 62 p
+row 196 55 61 p
+row 197 56 60 p
+row 190 56 60 s
+row 197 56 60 o
+row 190 66 70 a
+row 191 64 72 a
+row 192 64 72 a
+row 193 63 73 a
+row 194 63 73 a
+row 195 63 73 a
+row 196 63 73 a
+row 197 64 72 a
+row 198 64 72 a
+row 199 66 70 a
+row 191 66 70 p
+row 192 65 71 p
+row 193 64 72 p
+row 194 64 72 p
+row 195 64 72 p
+row 196 64 72 p
+row 197 65 71 p
+row 198 66 70 p
+row 191 66 70 s
+row 198 66 70 o
+row 190 85 89 a
+row 191 83 91 a
+row 192 83 91 a
+row 193 82 92 a
+row 194 82 92 a
+row 195 82 92 a
+row 196 82 92 a
+row 197 83 91 a
+row 198 83 91 a
+row 199 85 89 a
+row 191 85 89 A
+row 192 84 90 A
+row 193 83 91 A
+row 194 83 91 A
+row 195 83 91 A
+row 196 83 91 A
+row 197 84 90 A
+row 198 85 89 A
+row 191 85 89 G
+row 198 85 89 B
+row 188 95 99 a
+row 189 93 101 a
+row 190 93 101 a
+row 191 92 102 a
+row 192 92 102 a
+row 193 92 102 a
+row 194 92 102 a
+row 195 93 101 a
+row 196 93 101 a
+row 197 95 99 a
+row 189 95 99 A
+row 190 94 100 A
+row 191 93 101 A
+row 192 93 101 A
+row 193 93 101 A
+row 194 93 101 A
+row 195 94 100 A
+row 196 95 99 A
+row 189 95 99 G
+row 196 95 99 B
+# power slider: equal ribs, clean slot
+row 178 65 87 a
+rect 79 179 87 180 a
+row 183 66 87 a
+rect 66 179 69 183 B
+rect 79 180 86 183 B
+col 69 180 183 s
+col 70 180 183 o
+col 71 180 183 s
+col 72 180 183 o
+col 73 180 183 s
+col 74 180 183 o
+col 75 180 183 s
+col 76 180 183 o
+col 77 180 183 s
+col 78 180 183 o
+row 179 69 79 t
+# seam under the slider
+rect 77 189 79 203 b
+# neck: three equal slots, hub ring
+rect 135 123 144 138 g
+rect 137 127 142 129 b
+rect 137 131 142 133 b
+rect 137 135 142 137 b
+rect 137 140 141 143 h
+row 147 133 142 f
+row 148 132 143 f
+row 149 131 144 f
+row 150 131 144 f
+row 151 131 144 f
+row 152 132 143 f
+row 153 133 142 f
+row 149 133 142 h
+row 150 133 142 h
+row 151 133 142 h

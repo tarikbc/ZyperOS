@@ -1,7 +1,7 @@
 {
   "key": "PICO8",
   "name": "PICO-8",
-  "description": "Pixel flower bounces",
+  "description": "The flower hops",
   "cell": 256,
   "cols": 2,
   "rows": 1,
@@ -10,11 +10,13 @@
   "kind": "system",
   "static": false,
   "expected_poses": 2,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    143,
-    83,
-    63,
-    62
+    153,
+    92,
+    42,
+    44
   ],
   "frames": [
     {
@@ -26,30 +28,30 @@
       "ms": 400
     }
   ],
-  "still_time_ms": 700,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 524288,
   "inputs": [
-    "source/PICO8.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/PICO8/palette.txt",
+    "pixel/PICO8/case.txt",
+    "pixel/PICO8/scene.json",
+    "pixel/PICO8/poses/move.txt",
+    "pixel/PICO8/poses/rest.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/PICO8.png": "4fb41a7ff20d41bd3aedc90a8be2f970d0695fb7a26a95f24b803177c3e1a630",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/PICO8/palette.txt": "cdd6aad3900d17992fbbe8fe8987d0d6e3d7d8fbfbe90717d0341c6683b44af0",
+    "pixel/PICO8/case.txt": "5360f3a93b110e42610aedda9e04350f285c6a327257f7a54c33737e93cacf0a",
+    "pixel/PICO8/scene.json": "78a18efa2e4d1d643c22a8f79a51f6c902646c709f55c98b12752af1a103d0c6",
+    "pixel/PICO8/poses/move.txt": "d4afe001eb3d8139f66d10a39a5cc3f19619fcefd5a39aadede7eb7f21c96603",
+    "pixel/PICO8/poses/rest.txt": "26a44aaa74c4b7fa8f2afc33e7e19c8515fa150730f975cc320bc6c1efe1f5ab"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "PICO8.png",
   "still": "PICO8-still.png",
-  "atlas_sha256": "8cf4c5abc7c02ea3efd1deeba1cd8efde4b3e943371e9c127e140519961914b2",
-  "still_sha256": "9471524f4763e47b3fab2cced9a63777fcab5d162c1b3025f068d59e432a671a"
+  "atlas_sha256": "31013133276abccd362f871edd2c298cc29371a38dd460b23ca364c8d2c59f49",
+  "still_sha256": "94aee1c30816c0bbd5590ab51ef1c7d4ad9d21d12e603021244bb38f680e6ab5"
 }

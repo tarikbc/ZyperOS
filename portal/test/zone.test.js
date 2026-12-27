@@ -18,6 +18,21 @@ const LATE = at("2026-12-23T02:35:00Z");
 beforeEach(wipe);
 afterEach(() => vi.restoreAllMocks());
 
+describe("UTC, the timer's zone", () => {
+  it("makes no Intl clock, whose first one costs more than a tick has", () => {
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    expect(iso(dayStart(LATE, "UTC"))).toBe("2026-12-23T00:00");
+    byDay([LATE], LATE, "UTC");
+    expect(made).not.toHaveBeenCalled();
+    dayStart(LATE, "Asia/Kathmandu");
+    expect(made).toHaveBeenCalled();
+  });
+  it("says the same days as a zone with UTC's clock that has one", () => {
+    for (const t of [LATE, at("2026-12-31T23:59:59.999Z"), at("2027-01-01T00:00:00Z"), at("2028-02-29T12:00:00.5Z"), at("2026-03-01T00:00:00.001Z")])
+      for (const more of [-1, 0, 1]) expect(dayStart(t, "UTC", more), `${t} ${more}`).toBe(dayStart(t, "Africa/Abidjan", more));
+  });
+});
+
 describe("the zone of who looks", () => {
   const req = (cookie, timezone) => new Request("https://zyperos.com/board", { headers: cookie ? { Cookie: cookie } : {}, cf: { timezone } });
   it("is the browser's, else the connection's, else UTC", () => {

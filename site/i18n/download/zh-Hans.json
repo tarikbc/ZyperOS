@@ -2,7 +2,6 @@
  "Download ZyperOS for Retro Handhelds": "下载适用于复古掌机的 ZyperOS",
  "Download ZyperOS Installer for macOS, Windows, Linux or Android, and write ZyperOS to a microSD card for your retro handheld.": "下载适用于 macOS、Windows、Linux 或 Android 的 ZyperOS Installer，把 ZyperOS 写入你复古掌机的 microSD 卡。",
  "Choose your computer or phone, download ZyperOS Installer and prepare your next microSD card.": "选择你的电脑或手机，下载 ZyperOS Installer，准备好下一张 microSD 卡。",
- "ZyperOS. Custom firmware for retro handhelds. Free and open source.": "ZyperOS. 复古掌机的第三方固件。免费开源。",
  "Skip to content": "跳到正文",
  "Site": "网站",
  "ZyperOS home": "ZyperOS 首页",
@@ -17,7 +16,6 @@
  "Support": "赞助",
  "Download <span aria-hidden=\"true\">↓</span>": "下载 <span aria-hidden=\"true\">↓</span>",
  "Download ZyperOS.": "下载 ZyperOS。",
- "A fresh start for your TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 or Anbernic RG35XX SP.": "让你的 TrimUI Brick、TrimUI Brick Pro、TrimUI Smart Pro、TrimUI Smart Pro S、R36S、GKD Pixel 2、Powkiddy RGB20S、BatleXP G350或Anbernic RG35XX SP 焕然一新。",
  "ZyperOS Installer downloads the system and writes it to your microSD card.": "ZyperOS Installer 会下载系统并写入你的 microSD 卡。",
  "Free and open source.": "免费且开源。",
  "Choose your computer or phone.": "选择你的电脑或手机。",
@@ -49,7 +47,6 @@
  "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "请备份你想保留的文件。 <strong>“Erase and install”会清空所选的卡。</strong>",
  "Check the card name and capacity before you confirm.": "确认前请检查卡的名称和容量。",
  "Steps for your handheld": "你的掌机的安装步骤",
- "Made for TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 and Anbernic RG35XX SP.": "为 TrimUI Brick、TrimUI Brick Pro、TrimUI Smart Pro、TrimUI Smart Pro S、R36S、GKD Pixel 2、Powkiddy RGB20S、BatleXP G350和Anbernic RG35XX SP 打造。",
  "Footer": "页脚",
  "ZyperOS": "ZyperOS",
  "About": "关于",
@@ -64,5 +61,7 @@
  "Close": "关闭",
  "Menu": "菜单",
  "Your tip arrived. Show your name?": "你的赞助已收到。要显示你的名字吗？",
- "Devices": "设备"
+ "Devices": "设备",
+ "A fresh start for your TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, R36S Plus, R36H, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 or Anbernic RG35XX SP.": "让你的 TrimUI Brick、TrimUI Brick Pro、TrimUI Smart Pro、TrimUI Smart Pro S、R36S、R36S Plus、R36H、GKD Pixel 2、Powkiddy RGB20S、BatleXP G350或Anbernic RG35XX SP 焕然一新。",
+ "Made for TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, R36S Plus, R36H, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 and Anbernic RG35XX SP.": "为 TrimUI Brick、TrimUI Brick Pro、TrimUI Smart Pro、TrimUI Smart Pro S、R36S、R36S Plus、R36H、GKD Pixel 2、Powkiddy RGB20S、BatleXP G350和Anbernic RG35XX SP 打造。"
 }

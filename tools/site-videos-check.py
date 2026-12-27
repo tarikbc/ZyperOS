@@ -101,7 +101,10 @@ def pages(d, out):
         word = site_videos.Page(d, blog_i18n.Lang(L), str).words["Translation"]
         same(f"{name} translations", [tuple(t) for t in p.translations],
              [(n, f"{word} {videos[i]['quote']['translations'][code]}") for n, i in enumerate(four) if videos[i]["language"] != code])
-        same(f"{name} list", [a["href"] for a in p.links["list"]], [address(i, 0) for i in every])
+        froms = [videos[i].get("start", 0) for i in every]
+        same(f"{name} list", [a["href"] for a in p.links["list"]], [address(i, at) for i, at in zip(every, froms)])
+        same(f"{name} list's popups", [(a.get("data-yt"), a.get("data-at")) for a in p.links["list"]],
+             [(i, str(at)) if videos[i]["embed"] else (None, None) for i, at in zip(every, froms)])
         for src in {s.split("?")[0] for s in p.pictures} | {a["data-face"].split("?")[0] for a in got if "data-face" in a}:
             if not (out / src.lstrip("/")).is_file():
                 bad.append(f"{name}: {src} is not in the site")

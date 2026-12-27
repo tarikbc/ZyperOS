@@ -28,8 +28,11 @@ const EYE_LONG = 3.7;
 // studio: how much the studio's reflections give its materials (env, the
 // scene's environment strength), and a tone on their colours, so the model
 // sits near its poster and its maker's colour (site/devices.json).
-export async function mount(canvas, { motionAllowed = () => true, screenSource = null, turntable = true, interactive = true, pose = REST, glb = PIXEL2.glb, shots = PIXEL2.shots, frameMm = null, studio = {} } = {}) {
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+export async function mount(canvas, { motionAllowed = () => true, screenSource = null, turntable = true, interactive = true, pose = REST, glb = PIXEL2.glb, shots = PIXEL2.shots, frameMm = null, studio = {}, needsGpu = false } = {}) {
+	// needsGpu: no model where the browser would draw it on the processor. A
+	// model with a game on its screen is drawn for each of the game's frames,
+	// and that would take the time the game itself needs
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, failIfMajorPerformanceCaveat: needsGpu });
 	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.15;

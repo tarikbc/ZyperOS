@@ -3,9 +3,12 @@
 #include "desk.h"
 #include "inmodel.h"   /* the buttons' words */
 
+#include "../covertile.h"  /* cover_tile_made: `state`'s tiles */
 #include "../device.h"
 #include "../db.h"         /* db_reads: `stats`' lib_reads */
 #include "../texload.h"    /* texload_idle: `state`'s art */
+#include "../ui.h"         /* ui_fit_afresh */
+#include "../kbtype.h"     /* `type`: its text, kept for the on-screen keyboard */
 #include "deskface.h"
 #include "keymap.h"
 #include "profile.h"
@@ -17,6 +20,7 @@
 #endif
 
 #include "../../diatom/include/diatom_deskfb.h"
+#include "../textadd.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -31,6 +35,10 @@
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+
+/* ui.h's: a screen cleared is a new frame to the host's check. What desk mode
+ * clears is the window */
+#undef SDL_RenderClear
 
 static SDL_Window   *g_win;
 static SDL_Renderer *g_ren;
@@ -304,6 +312,24 @@ static char g_wshot[512];
 static int  g_wshot_fd = -1;
 static void reply(int fd, const char *fmt, ...);
 
+/* tools/desk's `type`: its text, while the on-screen keyboard is open
+ * (desk_text), until src/keyboard.c takes it (src/kbtype.h) */
+static bool g_text_on;
+static char g_typed[256];
+static int g_typed_n;
+
+void desk_text(bool on)
+{
+	g_text_on = on;
+	g_typed_n = 0;
+	kbtype_wipe(g_typed, sizeof g_typed);
+}
+
+int desk_text_take(char *out, int cap)
+{
+	return kbtype_take(g_typed, &g_typed_n, out, cap);
+}
+
 static void window_shot(SDL_Renderer *r)
 {
 	int w = 0, h = 0;
@@ -423,6 +449,7 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 
 	float want = 0;
 
+	cover_tile_watch();
 	g_pw = p->screen.turn % 180 ? p->screen.panel_h : p->screen.panel_w;
 	g_ph = p->screen.turn % 180 ? p->screen.panel_w : p->screen.panel_h;
 	/* The zoom asked for: the display's pixels a panel pixel */
@@ -1114,7 +1141,7 @@ static void held_json(char *out, size_t cap)
 	out[0] = '\0';
 	for (int b = 0; b < IN_COUNT; b++)
 		if ((g_held >> b & 1) && btn_name(b))
-			used += (size_t)snprintf(out + used, used < cap ? cap - used : 0, "%s\"%s\"", used ? "," : "", btn_name(b));
+			text_addf(out, cap, &used, "%s\"%s\"", used ? "," : "", btn_name(b));
 }
 
 static char g_focus_screen[96] = "", g_focus_name[96] = "";
@@ -1142,6 +1169,10 @@ static void json_copy(char *out, size_t cap, const char *in)
 static int g_trail[TRAIL_MAX], g_ntrail;
 static bool g_trail_lost;
 
+static unsigned g_media_reads;
+
+void desk_media_read(void) { g_media_reads++; }
+
 void desk_note_focus(const char *screen, int cursor, const char *name)
 {
 	char was[sizeof g_focus_screen];
@@ -1163,7 +1194,7 @@ static void trail_json(char *out, size_t cap)
 
 	out[0] = '\0';
 	for (int i = 0; i < g_ntrail; i++)
-		used += (size_t)snprintf(out + used, used < cap ? cap - used : 0, "%s%d", i ? "," : "", g_trail[i]);
+		text_addf(out, cap, &used, "%s%d", i ? "," : "", g_trail[i]);
 	g_ntrail = 0;
 }
 
@@ -1207,14 +1238,16 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		 * songpop first: until then the screen still changes by itself;
 		 * every: the time to Up's and to Down's next repeat at their last
 		 * one (src/keyrepeat.h: a list's sooner the longer it is held,
-		 * the one pace's REPEAT_RATE_MS), 0 from a press to its first */
+		 * the one pace's REPEAT_RATE_MS), 0 from a press to its first;
+		 * tiles: a list's covers scaled on the frame, and by the art
+		 * workers (src/covertile.h) */
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
 		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
-		          "\"every\":[%u,%u]}",
+		          "\"every\":[%u,%u],\"tiles\":[%u,%u]}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
@@ -1222,7 +1255,20 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
-		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN]);
+		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN],
+		      cover_tile_made(true), cover_tile_made(false));
+	} else if (!strcmp(verb, "type")) {
+		/* The rest of the line as typed on a keyboard, spaces and all */
+		const char *text = line + strlen(verb);
+
+		if (*text == ' ') text++;
+		if (!g_text_on) {
+			reply(fd, "{\"ok\":false,\"error\":\"no on-screen keyboard is open\"}");
+		} else {
+			int n = kbtype_add(g_typed, (int)sizeof g_typed, &g_typed_n, text);
+
+			reply(fd, "{\"ok\":true,\"typed\":%d}", n);
+		}
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);
@@ -1264,10 +1310,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		size_t used = 0;
 		unsigned n = g_nlat < 16 ? g_nlat : 16;
 		for (unsigned i = 0; i < n; i++)
-			used += (size_t)snprintf(lat + used, sizeof lat - used, "%s%.1f", i ? "," : "",
-			                         g_lat[(g_nlat - n + i) % 16]);
-		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld}",
-		      fps_last_second(), g_presents, lat, db_reads(db_lib()));
+			text_addf(lat, sizeof lat, &used, "%s%.1f", i ? "," : "",
+			          g_lat[(g_nlat - n + i) % 16]);
+		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld,"
+		          "\"media_reads\":%u}",
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads);
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);
@@ -1293,9 +1340,19 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		ok = ok && stick_put(st, i, 0, x) && stick_put(st, i, 1, y);
 		g_dirty = true;
 		reply(fd, ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"stick l|r X Y (-1800..1800), on a handheld with that stick\"}");
+	} else if (!strcmp(verb, "afresh")) {
+		/* Drawn again, so what is on the screen now is said too */
+		ui_fit_afresh();
+		g_dirty = true;
+		reply(fd, "{\"ok\":true}");
 	} else if (!strcmp(verb, "power-clock") && (*a1 == '0' || *a1 == '1')) {
 		/* POWER's hold stands still at 0 and goes on at 1 (plat_power_clock) */
 		plat_power_clock(*a1 == '1');
+		g_dirty = true;
+		reply(fd, "{\"ok\":true}");
+	} else if (!strcmp(verb, "menu-clock") && (*a1 == '0' || *a1 == '1')) {
+		/* SELECT's hold as MENU, and MENU+START's, likewise (plat_menu_clock) */
+		plat_menu_clock(*a1 == '1');
 		g_dirty = true;
 		reply(fd, "{\"ok\":true}");
 	} else if (!strcmp(verb, "quit")) {
@@ -1305,9 +1362,9 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		SDL_PushEvent(&q);
 		reply(fd, "{\"ok\":true}");
 	} else {
-		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | latency BUTTON | "
+		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | menu-clock 0|1 | latency BUTTON | "
 		          "shot FILE.png [window] | wait-frames N | stats | zoom N | frame 0|1 | hints [0|1] | help [0|1] | "
-		          "stick l|r X Y | power-clock 0|1 | quit\"}");
+		          "stick l|r X Y | afresh | power-clock 0|1 | quit\"}");
 	}
 	free(line);
 }

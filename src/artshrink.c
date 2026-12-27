@@ -116,8 +116,11 @@ static void shrink_now(const char *path)
 	 * that is subtly wrong corrupts art silently, and decoding has since moved
 	 * off the render thread (src/texload.c), so 3ms of decode is no longer what
 	 * anyone feels. */
-	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp &&
-	    card2_img_save_png(dst, tmp) == 0) {
+	if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp || card2io_drop(tmp, path) != 0) {
+		/* One a power cut left may be the cover's own data (src/leftover.h):
+		 * written over by nobody, and the cover stays as large as it is */
+		fprintf(stderr, "art: no name to make it smaller by: %s\n", path);
+	} else if (card2_img_save_png(dst, tmp) == 0) {
 		fprintf(stderr, "art: %dx%d -> %dx%d %ums %s\n",
 		        src->w, src->h, tw, th, SDL_GetTicks() - t0,
 		        strrchr(path, '/') ? strrchr(path, '/') + 1 : path);

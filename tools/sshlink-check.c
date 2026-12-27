@@ -18,6 +18,13 @@
  * restart then failed to make it again ("File exists") until a reboot. Here
  * in a temp folder, with the card's key folder linked from it as .ssh.
  *
+ * And what the SSH before this one left (sshlink_stop at a start): a mount
+ * namespace is noted by its number, which the kernel gives again once the
+ * namespace is gone, so a port that started meanwhile can have it. On Linux
+ * with the right to mount, a process of ours and a stranger, each under the
+ * noted number: ours is ended, the stranger is not. Elsewhere it says it
+ * skipped.
+ *
  * No device, no dropbear. Every answer is a number, a string or a file.
  */
 #include <stdbool.h>
@@ -26,6 +33,14 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#ifdef __linux__
+#include <fcntl.h>
+#include <sched.h>
+#include <signal.h>
+#include <sys/mount.h>
+#include <sys/wait.h>
+#endif
 
 #include "../src/rmtree.h"
 #include "../src/sshlink.h"
@@ -149,6 +164,77 @@ static void run_folder(void)
 	CHECK(!there(t), "the temp folder stayed");
 }
 
+#ifdef __linux__
+/* A process in a mount namespace of its own, with a shadow over /etc/shadow
+ * if `shadow` names one, as dropbear's child lays it (src/sshlink.c's spawn).
+ * Its pid, 0 without the right to do that. */
+static pid_t in_ns(const char *shadow)
+{
+	int up[2];
+	char ok = 0;
+	pid_t pid;
+
+	if (pipe(up) != 0) return 0;
+	pid = fork();
+	if (pid == 0) {
+		close(up[0]);
+		if (unshare(CLONE_NEWNS) != 0 ||
+		    mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) != 0 ||
+		    (shadow && mount(shadow, "/etc/shadow", NULL, MS_BIND, NULL) != 0) ||
+		    write(up[1], "y", 1) != 1) _exit(1);
+		for (;;) pause();
+	}
+	close(up[1]);
+	if (pid > 0 && read(up[0], &ok, 1) != 1) { waitpid(pid, NULL, 0); pid = 0; }
+	close(up[0]);
+	return pid > 0 ? pid : 0;
+}
+
+/* sshlink_stop with `pid`'s namespace noted, as a start after it does:
+ * whether `pid` went */
+static bool ended_by_stop(pid_t pid)
+{
+	char path[64], ns[64];
+	ssize_t len;
+	bool gone;
+
+	snprintf(path, sizeof path, "/proc/%d/ns/mnt", (int)pid);
+	len = readlink(path, ns, sizeof ns - 1);
+	ns[len > 0 ? len : 0] = '\0';
+	put("/tmp/zyperos-ssh.ns", ns);
+	sshlink_stop();
+	usleep(100 * 1000);
+	gone = waitpid(pid, NULL, WNOHANG) == pid;
+	if (!gone) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); }
+	return gone;
+}
+
+static void left_over(void)
+{
+	char t[] = "/tmp/sshlink-check.XXXXXX", p[256];
+	pid_t port, ours;
+
+	printf("  what the SSH before this one left:\n");
+	if (!mkdtemp(t)) { CHECK(false, "no temp folder"); return; }
+	snprintf(p, sizeof p, "%s/zyperos-ssh", t);
+	mkdir(p, 0700);
+	snprintf(p, sizeof p, "%s/zyperos-ssh/shadow", t);
+	put(p, "root:*:1::::::\n");
+	port = in_ns(NULL);
+	if (!port) {
+		printf("    skipped: no right to a mount namespace here\n");
+		rm_tree(t);
+		return;
+	}
+	CHECK(!ended_by_stop(port), "a port with the noted number was ended");
+	ours = in_ns(p);
+	CHECK(ours > 0, "no namespace with a shadow of its own");
+	if (ours > 0) CHECK(ended_by_stop(ours), "a session of the SSH before was left running");
+	CHECK(!there("/tmp/zyperos-ssh.ns"), "the note stayed");
+	rm_tree(t);
+}
+#endif
+
 static sshlink_count feed(const char *const *lines)
 {
 	sshlink_count c = { 0, 0, false };
@@ -160,6 +246,19 @@ static sshlink_count feed(const char *const *lines)
 int main(void)
 {
 	sshlink_count c;
+
+#ifdef __linux__
+	left_over();
+#endif
+	printf("  the mount that only SSH's own namespace has:\n");
+	CHECK(sshlink_own_mount("98 97 0:31 /zyperos-ssh/shadow /etc/shadow rw,relatime - tmpfs tmpfs rw\n"), "ours not known");
+	CHECK(sshlink_own_mount("98 97 0:31 /zyperos-ssh/shadow//deleted /etc/shadow rw - tmpfs tmpfs rw\n"),
+	      "ours not known once its file is gone");
+	CHECK(sshlink_own_mount("98 97 8:1 /tmp/zyperos-ssh/shadow /etc/shadow rw - ext4 /dev/root rw\n"),
+	      "ours not known with /tmp on the root");
+	CHECK(!sshlink_own_mount("98 97 0:31 /other/shadow /etc/shadow rw - tmpfs tmpfs rw\n"), "another's shadow is ours");
+	CHECK(!sshlink_own_mount("98 97 0:31 /zyperos-ssh/shadow /mnt rw - tmpfs tmpfs rw\n"), "ours at another place counts");
+	CHECK(!sshlink_own_mount("98 97 0:31 / / rw - overlay overlay rw\n") && !sshlink_own_mount(""), "any mount is ours");
 
 	printf("  a sign-in, by PIN or by key, and its end:\n");
 	{
@@ -294,6 +393,15 @@ int main(void)
 		sshlink_mode m;
 		int k;
 
+		/* The computer there before usb0 has its address (the network's own
+		 * thread puts it): nothing to listen on yet, so waited for, and the
+		 * plug not spent on a dropbear that ends at once */
+		plug.cable_no_addr = true;
+		for (k = 0; k < 5; k++) {
+			m = sshlink_step(&p, &plug, SSHLINK_OFF);
+			CHECK(m == SSHLINK_OFF && !p.spent, "look %d with no address on usb0: %d spent %d", k, (int)m, p.spent);
+		}
+		plug.cable_no_addr = false;
 		m = sshlink_step(&p, &plug, SSHLINK_OFF);
 		CHECK(m == SSHLINK_CABLE, "a computer plugged in: %d", (int)m);
 		p.mode = m;
@@ -304,6 +412,12 @@ int main(void)
 			CHECK(m == SSHLINK_CABLE && !p.spent, "look %d ended the cable's SSH it started: %d spent %d",
 			      k, (int)m, p.spent);
 		}
+		/* Its address not on usb0 for a look (put there again): one that
+		 * runs is left alone */
+		plug.cable_no_addr = true;
+		m = sshlink_step(&p, &plug, SSHLINK_CABLE);
+		CHECK(m == SSHLINK_CABLE && !p.spent, "the cable's SSH ended for an address missing: %d", (int)m);
+		plug.cable_no_addr = false;
 		/* Five wrong passwords: it ends by itself, and stays off */
 		m = sshlink_step(&p, &plug, SSHLINK_OFF);
 		CHECK(m == SSHLINK_OFF && p.spent, "a lockout came back at once: %d", (int)m);

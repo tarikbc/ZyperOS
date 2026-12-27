@@ -1,0 +1,44 @@
+a #06060f
+b #0e0e1f
+c #14131d
+d #1b1b21
+e #22222a
+f #2c2c35
+g #34333d
+h #393942
+i #40404b
+j #464655
+k #595964
+l #65646f
+m #73737e
+n #808091
+o #8f8e9b
+p #ababb7
+q #c2c2cb
+r #c0c3d3
+s #d8d9e1
+t #f9f9f9
+A #ec6dc0
+B #5280f3
+C #30d856
+D #73ea03
+E #f33f4a
+F #ec66be
+G #ef3240
+H #f2363c
+I #32dc56
+J #f13f44
+K #e95db9
+L #4d7af1
+M #68e001
+N #f23945
+u #1d4fa8  the screen
+v #e8eaee  the screen
+w #dfeaf8  the screen
+x #8fc0f2  the screen
+y #8b8f99  the screen
+z #3f7fd6  the screen
+Q #050608  the screen at power-on: black
+U #1c1e28  the screen, off
+O #306201  a key that is down
+P #313139  a key that is down

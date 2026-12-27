@@ -1,48 +1,179 @@
 {
   "key": "RECENTS",
   "name": "Recents",
-  "description": "Clock's minute hand moves (a placeholder drawn by script)",
+  "description": "The clock winds back an hour, passes its stop, and runs forward again",
   "cell": 256,
-  "cols": 2,
-  "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "cols": 8,
+  "rows": 2,
+  "unique": 15,
+  "duration_ms": 3740,
   "kind": "system",
   "static": false,
-  "placeholder": true,
-  "expected_poses": 2,
+  "expected_poses": 15,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    120,
-    80,
-    32,
-    40
+    76,
+    74,
+    104,
+    104
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1600
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 110
+    },
+    {
+      "tile": 2,
+      "ms": 80
+    },
+    {
+      "tile": 3,
+      "ms": 60
+    },
+    {
+      "tile": 4,
+      "ms": 50
+    },
+    {
+      "tile": 5,
+      "ms": 45
+    },
+    {
+      "tile": 6,
+      "ms": 45
+    },
+    {
+      "tile": 7,
+      "ms": 45
+    },
+    {
+      "tile": 8,
+      "ms": 45
+    },
+    {
+      "tile": 9,
+      "ms": 50
+    },
+    {
+      "tile": 10,
+      "ms": 60
+    },
+    {
+      "tile": 11,
+      "ms": 80
+    },
+    {
+      "tile": 12,
+      "ms": 110
+    },
+    {
+      "tile": 13,
+      "ms": 700
+    },
+    {
+      "tile": 11,
+      "ms": 90
+    },
+    {
+      "tile": 10,
+      "ms": 70
+    },
+    {
+      "tile": 9,
+      "ms": 50
+    },
+    {
+      "tile": 8,
+      "ms": 40
+    },
+    {
+      "tile": 7,
+      "ms": 40
+    },
+    {
+      "tile": 6,
+      "ms": 40
+    },
+    {
+      "tile": 5,
+      "ms": 40
+    },
+    {
+      "tile": 4,
+      "ms": 40
+    },
+    {
+      "tile": 3,
+      "ms": 40
+    },
+    {
+      "tile": 2,
+      "ms": 50
+    },
+    {
+      "tile": 1,
+      "ms": 70
+    },
+    {
+      "tile": 14,
+      "ms": 90
     }
   ],
   "still_time_ms": 0,
-  "decoded_atlas_bytes": 524288,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "placeholders/recents.py"
+    "pixel/RECENTS/palette.txt",
+    "pixel/RECENTS/case.txt",
+    "pixel/RECENTS/scene.json",
+    "pixel/RECENTS/poses/back.txt",
+    "pixel/RECENTS/poses/over.txt",
+    "pixel/RECENTS/poses/past.txt",
+    "pixel/RECENTS/poses/w00.txt",
+    "pixel/RECENTS/poses/w01.txt",
+    "pixel/RECENTS/poses/w02.txt",
+    "pixel/RECENTS/poses/w03.txt",
+    "pixel/RECENTS/poses/w04.txt",
+    "pixel/RECENTS/poses/w05.txt",
+    "pixel/RECENTS/poses/w06.txt",
+    "pixel/RECENTS/poses/w07.txt",
+    "pixel/RECENTS/poses/w08.txt",
+    "pixel/RECENTS/poses/w09.txt",
+    "pixel/RECENTS/poses/w10.txt",
+    "pixel/RECENTS/poses/w11.txt"
   ],
   "renderers": [
-    "placeholders/recents.py"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "placeholders/recents.py": "f68d60a7d9900828b3284bd2e8100f9a6fe949a6c52a875e0ab10cd0366a3e14"
+    "pixel/RECENTS/palette.txt": "82a8bd588386f85b3934b6165e6269a515c00ae88ead979b7c5a4a59a3bbbd2d",
+    "pixel/RECENTS/case.txt": "7d69e186ab7b219ec07b431d8698f39dd9ff44f59cf56354c59554be139b854f",
+    "pixel/RECENTS/scene.json": "26216b40f5a85a0aee3b47b41c8f7c8ee7452774b9606da02fbb48a80dfce20d",
+    "pixel/RECENTS/poses/back.txt": "3b263cc241a6cea65f207d6ee45af70c98ca5cd51eda89473229d5e7347f8e0c",
+    "pixel/RECENTS/poses/over.txt": "f5db66fd79e02dc156a5b5797a7f067335cae4be36648f971e6e4be3d3fee9c2",
+    "pixel/RECENTS/poses/past.txt": "d0dff60f0bef03ce83e54f406879235843ea207fced2cb3bd816f32c5a1364bb",
+    "pixel/RECENTS/poses/w00.txt": "a4bcaccfe421373f2e02b4dcc9742331e9dac9eeac999af50c0fd9a1173cfd17",
+    "pixel/RECENTS/poses/w01.txt": "f2de486431e9e1b3e51b07a4dae4af0b8e8c1d4f8a478af14beeb411a3d37e92",
+    "pixel/RECENTS/poses/w02.txt": "0c41c43b72048d08daf12d025d149cede2997711619a32f444c3f74dea40fb15",
+    "pixel/RECENTS/poses/w03.txt": "c6d9d33838d882667443bc86a199d63da224e3758ca1c59b27acaa749a26816e",
+    "pixel/RECENTS/poses/w04.txt": "90aaa97c505b5563593368086e2f0b30390f34ce3c29cd5101e45b285ce85444",
+    "pixel/RECENTS/poses/w05.txt": "09c9b60f3967b327256d6757aefee556d541f41042e1eae758bce2ebdd4cf19f",
+    "pixel/RECENTS/poses/w06.txt": "17360cccc4c6dacccb24409e8ba43cd68dcc6b0ac806aac3ed4c282c543f0601",
+    "pixel/RECENTS/poses/w07.txt": "f94e3c2f6d975230b665589fd2b035bc0cdf4ece8902b5cc94aa1a1c288ab03d",
+    "pixel/RECENTS/poses/w08.txt": "90a3d24c7ef95f312a290616dd9828936324ffc73fa20be648a0796fcc3d2b2e",
+    "pixel/RECENTS/poses/w09.txt": "2f0eff5be3826c5882ba4b987485691921c5a4329ad502329563bf431c265956",
+    "pixel/RECENTS/poses/w10.txt": "60dba94ca0b5874ed2b8c81f70a2a5d47bf76a6c76e715a63acf295ca913ef4d",
+    "pixel/RECENTS/poses/w11.txt": "67932b37213349811ce02166822e4848a8ea2f6f851beaa9bb14e8eb366c0268"
   },
   "renderer_sha256": {
-    "placeholders/recents.py": "f68d60a7d9900828b3284bd2e8100f9a6fe949a6c52a875e0ab10cd0366a3e14"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "RECENTS.png",
   "still": "RECENTS-still.png",
-  "atlas_sha256": "6da64df05ec47eea8ee1bbaa9d435f07e7e3990649f00641ccf901a05fa5b58f",
-  "still_sha256": "28837e50d1d6157e301be4bba4a1b8ad13d4c54d8038bebc799baec7a584247b"
+  "atlas_sha256": "31f5f8adaa782b4516c82d1afe9fe79741b2cca7ce0eeb10dbf1df124f5c1918",
+  "still_sha256": "5744421f773c613a6bfb9ac49ab63a2322359976c3f2e39db2d4f5f25c764225"
 }

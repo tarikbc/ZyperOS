@@ -522,29 +522,12 @@ static void use_moved(app *a)
 	}
 }
 
-/* The card's size as Storage heads its page: "256 GB" for a card of a
- * size sold, else to a tenth */
-static void size_text(unsigned long long bytes, char *out, size_t n)
-{
-	unsigned long long sold = st_nominal(bytes);
-	char num[32];
-
-	if (sold != bytes || bytes % 1000000000ull == 0) {
-		snprintf(num, sizeof num, "%llu", sold / 1000000000ull);
-	} else {
-		unsigned long long tenths = bytes / 100000000ull + (bytes % 100000000ull >= 50000000ull);
-
-		snprintf(num, sizeof num, "%llu%s%llu", tenths / 10, T(S_MENU_DECIMAL_POINT), tenths % 10);
-	}
-	snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
-}
-
 void card2_ask_text(unsigned long long bytes, const char *kind, int count, const char *shown,
                     char *out, size_t n)
 {
 	char size[48], games[160];
 
-	size_text(bytes, size, sizeof size);
+	sys_menu_card_size(st_nominal(bytes), size, sizeof size);
 	if (shown && shown[0]) snprintf(games, sizeof games, TN(S_CARD2_ASK_GAMES, count), count, shown);
 	else snprintf(games, sizeof games, TN(S_CARD2_ASK_GAMES_TOP, count), count);
 	/* Its words in the question's, which the panel wraps where it may:
@@ -677,27 +660,6 @@ bool card2_shelf_deny(const game_entry *g)
 	snprintf(line, sizeof line, T(S_CARD2_POP_PUT_BACK), plat_slot2_name());
 	say(UI_GLYPH_CARD_OUT, line);
 	return true;
-}
-
-void card2_grey_surface(SDL_Surface *s)
-{
-	if (!s || SDL_LockSurface(s) != 0) return;
-	for (int y = 0; y < s->h; y++) {
-		Uint8 *row = (Uint8 *)s->pixels + (size_t)y * s->pitch;
-
-		for (int x = 0; x < s->w; x++) {
-			Uint32 *px = (Uint32 *)(row + (size_t)x * s->format->BytesPerPixel), c;
-			Uint8 r, g, b, al, l;
-
-			if (s->format->BytesPerPixel != 4) break;
-			c = *px;
-			SDL_GetRGBA(c, s->format, &r, &g, &b, &al);
-			/* Rec. 601's weights, then at CARD2_GREY_LIGHT of its light */
-			l = (Uint8)((r * 77u + g * 150u + b * 29u) / 256u * CARD2_GREY_LIGHT / 100u);
-			*px = SDL_MapRGBA(s->format, l, l, l, al);
-		}
-	}
-	SDL_UnlockSurface(s);
 }
 
 /* The shelves' pictures made again, grey or not, as the card left or came

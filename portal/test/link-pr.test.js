@@ -19,7 +19,7 @@ beforeEach(async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
     const u = String(url), p = u.match(/^https:\/\/api\.github\.com\/repos\/tarikbc\/ZyperOS\/pulls\/(\d+)$/);
     asked.push(u);
-    if (u.includes("api.github.com") && silent) throw new Error("no answer");
+    if (new URL(u).hostname === "api.github.com" && silent) throw new Error("no answer");
     if (p) return pulls[p[1]] ? Response.json(pulls[p[1]]) : Response.json({ message: "Not Found" }, { status: 404 });
     if (u.includes("/compare/")) return Response.json({ status: "ahead" });
     if (u.includes("/releases?")) return Response.json(releases);

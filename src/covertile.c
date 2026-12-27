@@ -17,27 +17,44 @@ static const Uint32 *row_of(const SDL_Surface *s, int y)
 	return (const Uint32 *)((const Uint8 *)s->pixels + y * s->pitch);
 }
 
+/* The pixels [from, to) of one row, each with the weight `w`: in whole
+ * numbers, as nearly every pixel of a cover is wholly inside its mean */
+static void add(px4 *o, float *all, const Uint32 *p, int from, int to, float w)
+{
+	Uint32 a = 0, r = 0, g = 0, b = 0;   /* a row of 65,000 fits */
+
+	if (from >= to || w <= 0) return;
+	for (int x = from; x < to; x++) {
+		const Uint32 c = p[x], k = c >> 24;
+
+		a += k;
+		r += k * ((c >> 16) & 255);
+		g += k * ((c >> 8) & 255);
+		b += k * (c & 255);
+	}
+	o->a += w * (float)a;
+	o->r += w * (float)r / 255;
+	o->g += w * (float)g / 255;
+	o->b += w * (float)b / 255;
+	*all += w * (float)(to - from);
+}
+
 /* The mean of the art from (x0, y0) to (x1, y1), its own pixels, each by how
  * much of it is inside */
 static px4 mean(const SDL_Surface *s, float x0, float y0, float x1, float y1)
 {
 	px4 o = { 0, 0, 0, 0 };
+	const int from = (int)x0, to = (int)fminf(ceilf(x1), (float)s->w);
 	float all = 0;
 
 	for (int y = (int)y0; y < s->h && y < y1; y++) {
 		const Uint32 *p = row_of(s, y);
 		const float hy = fminf(y1, y + 1.0f) - fmaxf(y0, (float)y);
 
-		for (int x = (int)x0; x < s->w && x < x1; x++) {
-			const float w = hy * (fminf(x1, x + 1.0f) - fmaxf(x0, (float)x));
-			const float a = (float)(p[x] >> 24), wa = w * a / 255;
-
-			o.a += w * a;
-			o.r += wa * (float)((p[x] >> 16) & 255);
-			o.g += wa * (float)((p[x] >> 8) & 255);
-			o.b += wa * (float)(p[x] & 255);
-			all += w;
-		}
+		if (from >= to) break;
+		add(&o, &all, p, from, from + 1, hy * (fminf(x1, from + 1.0f) - x0));
+		add(&o, &all, p, from + 1, to - 1, hy);
+		if (to - 1 > from) add(&o, &all, p, to - 1, to, hy * (fminf(x1, (float)to) - (float)(to - 1)));
 	}
 	if (all > 0) { o.a /= all; o.r /= all; o.g /= all; o.b /= all; }
 	return o;
@@ -82,6 +99,21 @@ static int art_height(const SDL_Surface *s)
 	return h;
 }
 
+#ifdef ZYPEROS_DESK
+static SDL_threadID frame_thread;
+static SDL_atomic_t made[2];
+
+void cover_tile_watch(void)
+{
+	frame_thread = SDL_ThreadID();
+}
+
+unsigned cover_tile_made(bool on_frame)
+{
+	return (unsigned)SDL_AtomicGet(&made[on_frame]);
+}
+#endif
+
 SDL_Surface *cover_tile(const SDL_Surface *art, const cover_tile_look *l)
 {
 	const int n = l->side;
@@ -93,6 +125,9 @@ SDL_Surface *cover_tile(const SDL_Surface *art, const cover_tile_look *l)
 	if (!art || n <= 0 || art->w <= 0 || art->h <= 0 || art->format->format != SDL_PIXELFORMAT_ARGB8888)
 		return NULL;
 	if (!(t = SDL_CreateRGBSurfaceWithFormat(0, n, n, 32, SDL_PIXELFORMAT_ARGB8888))) return NULL;
+#ifdef ZYPEROS_DESK
+	SDL_AtomicAdd(&made[SDL_ThreadID() == frame_thread], 1);
+#endif
 	ah = (float)art_height(art);
 	rel = art->w / ah;
 	cutout = gg_cutout(art);

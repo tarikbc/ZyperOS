@@ -158,6 +158,8 @@
       "k36p1",
       "eep4",
       "k36p4",
+      "r36prop4",
+      "rx6h",
       "ultrav1",
       "ultrav2",
       "ultrax",
@@ -171,7 +173,8 @@
     ],
     "handhelds": [
       "r36h",
-      "r46h"
+      "r46h",
+      "r36hpromax"
     ],
     "board_parts": [
       "rgb20s",
@@ -262,7 +265,7 @@
         "tested": false,
         "handheld": null,
         "parts": null,
-        "light": "blue"
+        "light": null
       },
       {
         "id": "v30",
@@ -273,7 +276,7 @@
         "tested": false,
         "handheld": null,
         "parts": null,
-        "light": "blue"
+        "light": null
       },
       {
         "id": "plus-v20",
@@ -326,7 +329,7 @@
         "panel": "r45hv22",
         "clone": null,
         "tested": false,
-        "handheld": "r46h",
+        "handheld": "r36hpromax",
         "parts": "r45hv22",
         "light": null
       },
@@ -512,6 +515,28 @@
         "group": "clone",
         "panel": null,
         "clone": "k36p4",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "r36prop4",
+        "name": "XiFan R36 Pro (K36 · Panel 4 screen)",
+        "group": "clone",
+        "panel": null,
+        "clone": "r36prop4",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "rx6h",
+        "name": "RX6H",
+        "group": "clone",
+        "panel": null,
+        "clone": "rx6h",
         "tested": false,
         "handheld": null,
         "parts": null,

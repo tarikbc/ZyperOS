@@ -1,0 +1,579 @@
+# deck: seams, cream edges, plain faces
+cell 112 116 d
+cell 110 119 d
+cell 110 120 d
+cell 110 112 p
+row 113 110 112 p
+cell 112 114 p
+cell 108 117 p
+row 118 106 109 p
+cell 105 120 p
+row 121 105 108 A
+row 121 195 197 A
+row 121 205 212 A
+row 122 104 108 A
+row 122 194 197 A
+row 122 205 210 A
+row 123 103 108 A
+row 123 170 177 A
+row 123 178 181 A
+row 123 182 210 A
+row 123 212 215 A
+cell 81 123 p
+row 123 85 87 p
+row 123 90 92 p
+row 128 78 80 g
+row 128 81 92 g
+cell 93 128 g
+row 128 211 214 g
+row 128 216 218 g
+row 128 221 223 g
+cell 224 128 g
+cell 130 130 g
+cell 134 130 g
+cell 144 130 g
+row 130 156 158 g
+row 132 157 159 g
+cell 158 133 g
+row 131 159 161 p
+row 132 159 161 p
+row 128 196 198 q
+row 129 196 198 q
+row 130 196 198 q
+cell 212 152 q
+cell 210 156 q
+cell 213 148 g
+cell 213 149 g
+cell 213 152 g
+cell 211 156 g
+row 157 209 212 g
+row 158 209 212 g
+cell 149 151 q
+cell 123 152 q
+cell 121 155 q
+cell 147 155 q
+row 156 129 131 q
+cell 147 156 q
+cell 184 156 q
+cell 121 157 q
+cell 125 157 q
+row 157 127 132 q
+cell 146 157 q
+cell 184 157 q
+cell 118 158 q
+cell 121 158 q
+row 158 123 134 q
+cell 148 158 q
+cell 120 154 q
+cell 121 152 g
+row 153 121 123 g
+row 154 121 123 g
+row 149 150 152 g
+row 150 150 152 g
+row 151 150 152 g
+row 152 149 151 g
+cell 149 153 g
+row 154 148 150 g
+row 155 148 150 g
+cell 148 156 g
+row 157 147 149 g
+row 158 146 148 g
+row 159 146 148 g
+row 149 84 86 g
+row 150 84 86 g
+row 151 82 85 g
+cell 83 152 g
+cell 80 155 g
+cell 80 156 g
+row 147 126 140 h
+cell 150 147 h
+row 148 126 139 h
+cell 185 159 A
+cell 208 158 A
+row 159 80 84 A
+row 159 86 90 A
+row 159 99 102 A
+row 159 103 108 A
+row 159 114 116 A
+cell 119 159 A
+row 159 175 183 A
+cell 116 160 A
+cell 119 160 A
+cell 147 161 A
+row 161 155 158 A
+cell 79 161 n
+row 161 88 90 n
+row 161 92 97 n
+row 161 104 106 n
+row 161 109 112 n
+cell 86 170 n
+cell 113 170 n
+cell 79 172 n
+cell 79 173 n
+row 174 83 85 n
+row 175 82 84 n
+row 176 79 83 n
+cell 79 177 n
+row 183 91 95 n
+row 183 102 104 n
+row 183 109 112 n
+cell 92 184 n
+row 184 109 115 n
+cell 182 167 n
+row 168 181 183 n
+row 169 180 183 n
+row 170 179 181 n
+cell 147 173 n
+cell 182 173 n
+row 174 147 149 n
+row 174 181 183 n
+row 175 147 149 n
+row 175 181 183 n
+row 176 147 149 n
+row 176 181 183 n
+cell 147 177 n
+row 177 181 183 n
+row 178 147 149 n
+row 178 181 183 n
+cell 147 179 n
+row 179 181 183 n
+row 180 181 183 n
+cell 147 181 n
+cell 149 181 n
+row 181 181 183 n
+row 182 147 151 n
+row 182 179 183 n
+row 183 149 151 n
+row 183 154 156 n
+row 183 171 181 n
+row 184 150 152 n
+row 184 153 156 n
+row 184 170 180 n
+cell 144 164 m
+cell 144 165 m
+cell 144 166 m
+cell 144 167 m
+cell 144 168 m
+cell 144 169 m
+cell 144 170 m
+cell 144 171 m
+cell 144 172 m
+cell 144 175 m
+cell 144 176 m
+row 177 143 145 m
+row 178 131 144 m
+row 176 206 208 n
+# purple keys: one outline, one shade under the face
+row 134 93 96 H
+row 134 128 130 H
+cell 93 135 H
+row 135 128 130 H
+row 136 128 130 H
+cell 91 137 H
+row 137 128 130 H
+row 138 90 92 H
+cell 129 138 H
+cell 90 139 H
+cell 127 140 H
+cell 88 141 H
+row 141 126 128 H
+cell 88 142 H
+row 142 126 128 H
+cell 127 143 H
+cell 86 144 H
+row 145 86 88 H
+row 145 124 126 H
+row 146 86 88 H
+row 146 124 126 H
+row 147 86 122 H
+cell 125 147 H
+row 148 86 123 H
+cell 125 148 H
+row 144 88 90 D
+cell 124 144 D
+row 145 88 112 D
+row 145 113 122 D
+cell 89 146 D
+cell 91 146 D
+row 146 94 100 D
+row 146 101 112 D
+row 146 114 123 D
+row 134 157 170 H
+row 134 171 179 H
+row 134 185 187 H
+row 134 190 194 H
+row 135 156 158 H
+cell 195 135 H
+row 136 194 196 H
+cell 195 137 H
+cell 155 138 H
+cell 195 138 H
+row 139 193 195 H
+row 140 193 195 H
+cell 154 141 H
+row 141 192 195 H
+row 142 152 154 H
+row 142 192 194 H
+row 143 152 154 H
+row 143 191 193 H
+row 144 191 193 H
+cell 192 145 H
+cell 152 146 H
+row 147 152 154 H
+row 147 156 187 H
+cell 190 147 H
+row 148 152 154 H
+row 148 155 173 H
+row 148 176 187 H
+row 148 189 192 H
+cell 155 144 D
+cell 124 142 D
+cell 124 143 D
+row 132 122 128 p
+row 133 97 129 H
+row 134 124 126 C
+cell 128 140 s
+cell 190 141 D
+rect 149 168 183 184 n
+row 169 153 178 b
+row 170 152 179 b
+row 171 151 153 b
+row 171 153 178 i
+row 171 178 180 b
+row 172 151 153 b
+row 172 153 178 i
+row 172 178 180 b
+row 173 151 153 b
+row 173 153 178 i
+row 173 178 180 b
+row 174 151 153 b
+row 174 153 155 i
+row 174 155 176 a
+row 174 176 178 i
+row 174 178 180 b
+row 175 151 153 b
+row 175 153 155 i
+row 175 155 158 a
+row 175 158 161 j
+row 175 161 164 a
+row 175 164 167 j
+row 175 167 170 a
+row 175 170 173 j
+row 175 173 176 a
+row 175 176 178 i
+row 175 178 180 b
+row 176 151 153 b
+row 176 153 155 i
+row 176 155 158 a
+row 176 158 161 j
+row 176 161 164 a
+row 176 164 167 j
+row 176 167 170 a
+row 176 170 173 j
+row 176 173 176 a
+row 176 176 178 i
+row 176 178 180 b
+row 177 151 153 b
+row 177 153 155 i
+row 177 155 158 a
+row 177 158 161 j
+row 177 161 164 a
+row 177 164 167 j
+row 177 167 170 a
+row 177 170 173 j
+row 177 173 176 a
+row 177 176 178 i
+row 177 178 180 b
+row 178 151 153 b
+row 178 153 155 i
+row 178 155 176 a
+row 178 176 178 i
+row 178 178 180 b
+row 179 151 153 b
+row 179 153 178 i
+row 179 178 180 b
+row 180 151 153 b
+row 180 153 178 i
+row 180 178 180 b
+row 181 152 179 b
+row 182 153 178 b
+rect 84 168 116 176 n
+rect 113 168 117 184 n
+row 169 87 112 b
+row 170 86 113 b
+row 171 85 87 b
+row 171 87 112 i
+row 171 112 114 b
+row 172 85 87 b
+row 172 87 112 i
+row 172 112 114 b
+row 173 85 87 b
+row 173 87 112 i
+row 173 112 114 b
+row 174 85 87 b
+row 174 87 89 i
+row 174 89 110 a
+row 174 110 112 i
+row 174 112 114 b
+row 175 85 87 b
+row 175 87 89 i
+row 175 89 92 a
+row 175 92 95 j
+row 175 95 98 a
+row 175 98 101 j
+row 175 101 104 a
+row 175 104 107 j
+row 175 107 110 a
+row 175 110 112 i
+row 175 112 114 b
+cell 91 176 a
+row 176 92 95 j
+row 176 95 98 a
+row 176 98 101 j
+row 176 101 104 a
+row 176 104 107 j
+row 176 107 110 a
+row 176 110 112 i
+row 176 112 114 b
+row 177 92 95 j
+row 177 95 98 a
+row 177 98 101 j
+row 177 101 104 a
+row 177 104 107 j
+row 177 107 110 a
+row 177 110 112 i
+row 177 112 114 b
+row 178 93 110 a
+row 178 110 112 i
+row 178 112 114 b
+row 179 93 112 i
+row 179 112 114 b
+row 180 93 112 i
+row 180 112 114 b
+row 181 93 113 b
+row 182 93 112 b
+cell 84 180 e
+row 181 83 86 e
+cell 79 184 e
+rect 121 191 144 193 .
+# pad: faces and edges
+cell 116 199 l
+cell 122 199 l
+cell 102 205 l
+cell 101 206 l
+cell 101 207 l
+cell 113 207 l
+cell 101 208 l
+cell 113 208 l
+cell 115 210 l
+cell 99 211 l
+cell 91 218 l
+row 220 99 103 l
+cell 122 220 l
+cell 93 221 l
+row 221 101 103 l
+cell 125 227 l
+cell 125 228 l
+cell 125 229 l
+row 197 75 77 p
+cell 52 211 p
+row 220 67 69 p
+cell 62 221 p
+row 221 67 69 p
+cell 82 223 p
+row 199 31 33 p
+row 200 74 76 p
+cell 26 202 p
+cell 124 203 p
+row 204 123 126 p
+cell 36 208 p
+cell 36 209 p
+row 210 34 37 p
+row 210 46 48 p
+cell 29 212 p
+row 217 67 69 p
+cell 129 219 p
+cell 129 220 p
+cell 36 222 p
+cell 36 223 p
+cell 60 223 p
+row 224 61 63 p
+row 231 95 97 p
+cell 95 232 p
+row 235 99 101 p
+row 200 67 69 A
+cell 27 201 A
+cell 25 203 A
+cell 23 204 A
+cell 22 208 A
+cell 18 219 A
+cell 60 222 j
+cell 20 230 j
+cell 26 231 j
+row 234 23 25 j
+cell 122 234 j
+cell 122 235 j
+row 237 50 52 j
+cell 94 237 j
+row 237 96 98 j
+row 237 117 119 j
+cell 30 238 j
+cell 37 238 j
+cell 49 238 j
+cell 98 238 j
+cell 116 238 j
+cell 30 239 j
+row 239 35 40 j
+row 239 44 49 j
+row 239 98 104 j
+row 239 107 110 j
+row 239 114 117 j
+# pad: cross
+rect 29 204 55 228 p
+rect 37 204 47 228 a
+rect 30 211 54 221 a
+rect 39 206 45 226 e
+rect 32 213 52 219 e
+rect 39 213 45 219 b
+row 206 39 45 g
+row 213 32 39 g
+row 213 45 52 g
+# pad: SELECT and START
+rect 59 217 86 225 p
+row 218 61 69 a
+row 219 60 62 a
+row 219 62 67 g
+cell 67 219 e
+row 219 68 70 a
+row 220 60 62 a
+row 220 62 68 e
+row 220 68 70 a
+row 221 60 62 a
+row 221 62 68 e
+row 221 68 70 a
+row 222 61 69 a
+row 218 75 83 a
+row 219 74 76 a
+row 219 76 81 g
+cell 81 219 e
+row 219 82 84 a
+row 220 74 76 a
+row 220 76 82 e
+row 220 82 84 a
+row 221 74 76 a
+row 221 76 82 e
+row 221 82 84 a
+row 222 75 83 a
+# pad: four round keys
+cell 91 213 l
+row 214 90 92 l
+row 215 90 92 l
+row 216 90 92 l
+row 217 90 92 l
+rect 91 209 125 224 l
+rect 100 202 113 230 l
+row 203 104 110 a
+row 204 103 111 a
+row 205 102 112 a
+row 206 102 112 a
+row 207 102 112 a
+row 208 102 112 a
+row 209 102 112 a
+row 210 102 112 a
+row 211 103 111 a
+row 212 104 110 a
+row 204 104 110 G
+row 205 103 111 G
+row 206 103 111 G
+row 207 103 111 G
+row 208 103 111 G
+row 209 103 111 G
+row 210 103 111 G
+row 211 104 110 G
+row 204 104 109 I
+row 205 103 106 I
+row 206 103 105 I
+row 211 93 99 a
+row 212 92 100 a
+row 213 91 101 a
+row 214 91 101 a
+row 215 91 101 a
+row 216 91 101 a
+row 217 91 101 a
+row 218 91 101 a
+row 219 92 100 a
+row 220 93 99 a
+row 212 93 99 G
+row 213 92 100 G
+row 214 92 100 G
+row 215 92 100 G
+row 216 92 100 G
+row 217 92 100 G
+row 218 92 100 G
+row 219 93 99 G
+row 212 93 98 I
+row 213 92 95 I
+row 214 92 94 I
+row 211 115 121 a
+row 212 114 122 a
+row 213 113 123 a
+row 214 113 123 a
+row 215 113 123 a
+row 216 113 123 a
+row 217 113 123 a
+row 218 113 123 a
+row 219 114 122 a
+row 220 115 121 a
+row 212 115 121 F
+row 213 114 122 F
+row 214 114 122 F
+row 215 114 122 F
+row 216 114 122 F
+row 217 114 122 F
+row 218 114 122 F
+row 219 115 121 F
+row 212 115 120 C
+row 213 114 117 C
+row 214 114 116 C
+row 219 104 110 a
+row 220 103 111 a
+row 221 102 112 a
+row 222 102 112 a
+row 223 102 112 a
+row 224 102 112 a
+row 225 102 112 a
+row 226 102 112 a
+row 227 103 111 a
+row 228 104 110 a
+row 220 104 110 F
+row 221 103 111 F
+row 222 103 111 F
+row 223 103 111 F
+row 224 103 111 F
+row 225 103 111 F
+row 226 103 111 F
+row 227 104 110 F
+row 220 104 109 C
+row 221 103 106 C
+row 222 103 105 C
+cell 97 238 b
+cell 92 137 H
+cell 96 133 H
+cell 129 134 s
+cell 129 135 s
+cell 129 136 s
+row 137 129 131 s
+cell 129 138 s
+cell 129 139 s
+cell 129 134 H
+cell 129 135 H
+cell 129 136 H
+cell 129 137 H
+cell 129 138 H
+cell 92 135 q
+cell 91 136 q
+cell 90 137 q
+cell 87 143 q
+row 197 99 101 l
+cell 100 198 l
+row 232 92 95 p

@@ -629,6 +629,10 @@ static int d_got_running;
  * launcher once the wait says the game never started */
 static plat_start_error d_start_err;
 static int d_start_err_set;
+/* The last game's crash came in its Vulkan start (draw=vulkan) */
+static bool d_vk_crashed;
+
+bool plat_resident_vulkan_crashed(void) { return d_vk_crashed; }
 
 bool plat_resident_started(void)
 {
@@ -660,6 +664,21 @@ static char d_errcode[24];
 
 const char *plat_resident_error(void) { return d_errcode; }
 
+/* Whether an ERROR before RUNNING is a start's end: these are the codes Diatom
+ * leaves a game with before it runs (diatom/src/main.c, run_session). Any
+ * other is an answer to one of the lines sent with the game - a menu sound
+ * that is missing (bad_pop), a kept option its core no longer has
+ * (bad_option) - and the game goes on. */
+static bool d_ends_start(const char *code)
+{
+	static const char *const ends[] = { "core_load", "core_missing", "bios_missing", "rom_unreadable", "crash" };
+	size_t i;
+
+	for (i = 0; i < sizeof ends / sizeof ends[0]; i++)
+		if (!strcmp(code, ends[i])) return true;
+	return false;
+}
+
 /* An ERROR line that came before RUNNING: a core that would not load says
  * why (code=core_load, diatom/src/corefail.h), and so does a game whose zip
  * is damaged (code=rom_unreadable, why=damaged), and the launcher keeps it
@@ -678,6 +697,15 @@ static void d_note_start_error(const char *line)
 	d_field(line, "msg", e.core, sizeof e.core);
 	d_start_err = e;
 	d_start_err_set = 1;
+}
+
+/* A crash line's draw=vulkan (diatom/src/crashline.h) */
+static void d_note_vulkan(const char *line)
+{
+	char draw[16];
+
+	d_field(line, "draw", draw, sizeof draw);
+	d_vk_crashed = !strcmp(draw, "vulkan");
 }
 
 bool plat_resident_start_error(plat_start_error *out)
@@ -702,6 +730,7 @@ bool plat_resident_send(const plat_game_run *run)
 	d_got_running = 0;
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
+	d_vk_crashed = false;
 	d_lock_asked = d_stop_asked = false;
 
 	{
@@ -1536,6 +1565,7 @@ static int diatom_wait(void)
 				if (strncmp(l, "EXIT\treason=user", 16) != 0)
 					fprintf(stderr, "diatom: %s\n", l);
 				d_crashed = strstr(l, "reason=crash") != NULL;
+				if (d_crashed) d_note_vulkan(l);
 				d_apply_levels();
 				/* The crashed one is on its way out, and its socket stays
 				 * open until it is gone. Kept, it is a resident that
@@ -1546,6 +1576,8 @@ static int diatom_wait(void)
 				return RES_EXIT;
 			}
 			else if (strncmp(l, "ERROR", 5) == 0) {
+				char code[sizeof d_errcode];
+
 				fprintf(stderr, "diatom: %s\n", l);
 				if (d_on_quick && d_got_running) {
 					const char *m = strstr(l, "\tmsg=");
@@ -1557,8 +1589,9 @@ static int diatom_wait(void)
 					else if (strstr(l, "code=state_rejected") && m)
 						d_on_quick(PLAT_QUICK_LOAD_FAILED, m + 5);
 				}
-				/* Before RUNNING it means the game never started and the
-				 * display is still ours. After, it is a failed menu op the
+				/* Before RUNNING, one that ends a start (d_ends_start)
+				 * means the game never started and the display is still
+				 * ours. After, it is a failed menu op the
 				 * menu already showed; the game is still going.
 				 *
 				 * Getting this wrong is expensive, which is why the flag is
@@ -1570,9 +1603,11 @@ static int diatom_wait(void)
 				 * framebuffer - two presenters, which wedges the display
 				 * engine in-kernel, and the supervisor powered the device
 				 * off. */
-				if (!d_got_running) {
-					d_field(l, "code", d_errcode, sizeof d_errcode);
+				d_field(l, "code", code, sizeof code);
+				if (!d_got_running && d_ends_start(code)) {
+					snprintf(d_errcode, sizeof d_errcode, "%s", code);
 					d_note_start_error(l);
+					d_note_vulkan(l);
 					/* On its way out, as EXIT reason=crash above: kept,
 					 * the next game was sent to a Diatom that was gone
 					 * and no new one was started */

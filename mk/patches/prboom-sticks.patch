@@ -1,0 +1,38 @@
+prboom (libretro/libretro-prboom 4849268): the two analog sticks in the
+classic layout.
+
+The core reads the sticks only in its "modern" layout, which also moves Fire,
+Use and Run to other buttons. A libretro frontend starts it in the classic
+one (RETRO_DEVICE_JOYPAD), so on a handheld with sticks neither of them did
+anything. Here the classic layout reads them as the modern one does: the left
+stick walks and steps sideways, the right one turns, beside the d-pad and
+with every button where it was. The run key the right stick's speed follows
+is the classic layout's own, Y, which process_gamepad_right_analog already
+asks for.
+
+The right stick's other axis looks up and down in Heretic and Hexen, and in
+Doom does nothing: there the modern layout gives it to the mouse's forward
+movement, so a turn a little off the level would also walk.
+
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -3639,7 +3639,7 @@
+ 			int mag = (abs(rsy) > (ANALOG_RANGE - analog_deadzone) / 2) ? 2 : 1;
+ 			gamepad_lookdelta = (rsy < 0) ? mag : -mag;
+ 		}
+-		else
++		else if (doom_devices[0] != RETROPAD_CLASSIC)
+ 		{
+ 			event_mouse.type = ev_mouse;
+ 			event_mouse.data3 = ANALOG_MOUSE_SPEED * rsy / (ANALOG_RANGE - analog_deadzone)
+@@ -3684,6 +3684,10 @@
+                                    heretic ? &gp_heretic_classic : &gp_classic;
+             process_gamepad_buttons(ret, gp->num_buttons, gp->action_lut);
+          }
++			/* The sticks beside the d-pad, as in the modern layout; a pad with
++			 * none reads centered, and nothing changes for it */
++			process_gamepad_left_analog();
++			process_gamepad_right_analog(ret & (1 << RETRO_DEVICE_ID_JOYPAD_Y), ret & (1 << RETRO_DEVICE_ID_JOYPAD_L2));
+ 			break;
+ 		case RETROPAD_MODERN:
+          if (libretro_supports_bitmasks)

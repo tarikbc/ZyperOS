@@ -1,0 +1,566 @@
+# left cream edge: one cream, closed outline
+row 76 62 214 b
+col 66 77 79 E
+row 78 64 66 E
+rect 58 79 60 84 b
+rect 60 79 63 84 E
+rect 56 84 58 89 b
+rect 58 84 60 89 E
+col 60 85 89 h
+col 61 85 89 a
+rect 53 89 55 93 b
+rect 55 89 58 93 E
+row 89 58 60 h
+col 58 90 93 h
+col 59 90 93 a
+rect 51 93 53 97 b
+rect 53 93 55 97 E
+rect 55 93 57 97 h
+rect 49 97 51 101 b
+rect 51 97 53 101 E
+rect 53 97 55 101 h
+rect 46 101 48 106 b
+rect 48 101 51 106 E
+rect 51 101 53 105 h
+cell 51 105 h
+cell 52 105 a
+rect 44 106 46 110 b
+rect 46 106 48 110 E
+rect 48 106 50 108 h
+col 48 108 110 h
+cell 49 108 a
+cell 49 109 h
+rect 42 110 44 115 b
+rect 44 110 46 115 E
+rect 46 110 48 115 h
+rect 39 115 41 119 b
+rect 41 115 44 119 E
+rect 44 115 46 119 h
+rect 37 119 39 123 b
+rect 39 119 41 123 E
+rect 41 119 43 123 h
+rect 35 123 37 127 b
+rect 37 123 39 127 E
+rect 39 123 41 127 h
+rect 33 127 35 131 b
+rect 35 127 37 131 E
+rect 37 127 39 131 h
+rect 31 131 33 137 b
+rect 33 131 35 137 E
+rect 35 131 37 137 h
+rect 28 137 30 142 b
+rect 30 137 32 142 E
+rect 32 137 34 142 h
+rect 26 142 28 146 b
+rect 28 142 30 146 E
+row 142 30 32 h
+rect 24 146 26 149 b
+rect 26 146 28 149 E
+# under the cartridge: no ghost of its edge on the case
+rect 118 80 120 85 k
+row 80 152 156 k
+rect 120 81 155 85 k
+rect 116 85 156 88 a
+row 88 63 214 n
+# right side: one light edge, one dark face
+row 89 216 218 l
+cell 218 89 e
+cell 219 90 l
+cell 224 93 e
+row 98 225 227 e
+cell 226 99 e
+col 224 105 107 e
+col 228 116 118 e
+col 230 122 124 e
+cell 231 123 e
+col 235 126 129 e
+rect 233 127 235 129 e
+cell 238 128 e
+rect 235 133 237 135 e
+cell 234 134 l
+col 240 136 138 e
+rect 238 137 240 139 e
+col 237 138 140 e
+cell 238 144 e
+cell 239 145 e
+# switch panel: plain face
+rect 59 89 62 91 a
+rect 62 89 214 108 h
+rect 214 89 216 91 a
+rect 216 90 218 97 a
+rect 59 91 61 93 a
+col 61 91 108 h
+col 214 91 108 h
+col 215 91 94 a
+rect 56 93 60 95 a
+col 60 93 108 h
+col 215 94 108 h
+rect 56 95 59 97 a
+col 59 95 108 h
+rect 218 96 220 103 a
+rect 54 97 58 99 a
+col 58 97 108 h
+col 216 97 108 h
+col 217 97 100 a
+rect 54 99 57 101 a
+col 57 99 108 h
+col 217 100 108 h
+rect 52 101 56 103 a
+col 56 101 108 h
+row 101 220 223 a
+rect 220 102 222 107 a
+rect 52 103 55 105 a
+col 55 103 108 h
+col 218 103 108 h
+col 219 103 106 a
+rect 52 105 54 107 a
+col 54 105 108 h
+row 106 49 52 a
+col 219 106 108 h
+row 108 54 220 n
+# five equal levers and the power lever
+row 89 87 91 a
+row 89 101 105 a
+row 89 169 173 a
+row 89 185 189 a
+row 89 201 205 a
+row 90 65 76 h
+row 90 86 88 a
+row 90 88 90 t
+row 90 90 92 a
+row 90 100 102 a
+row 90 102 104 t
+row 90 104 106 a
+row 90 168 170 a
+row 90 170 172 t
+row 90 172 174 a
+row 90 184 186 a
+row 90 186 188 t
+row 90 188 190 a
+row 90 200 202 a
+row 90 202 204 t
+row 90 204 206 a
+rect 65 91 68 99 h
+rect 68 91 75 93 a
+col 75 91 107 h
+col 86 91 95 a
+row 91 87 89 t
+row 91 89 91 s
+col 91 91 95 a
+col 100 91 95 a
+row 91 101 103 t
+row 91 103 105 s
+col 105 91 95 a
+col 168 91 95 a
+row 91 169 171 t
+row 91 171 173 s
+col 173 91 95 a
+col 184 91 95 a
+row 91 185 187 t
+row 91 187 189 s
+col 189 91 95 a
+col 200 91 95 a
+row 91 201 203 t
+row 91 203 205 s
+col 205 91 95 a
+cell 87 92 t
+row 92 88 90 s
+cell 90 92 r
+cell 101 92 t
+row 92 102 104 s
+cell 104 92 r
+cell 169 92 t
+row 92 170 172 s
+cell 172 92 r
+cell 185 92 t
+row 92 186 188 s
+cell 188 92 r
+cell 201 92 t
+row 92 202 204 s
+cell 204 92 r
+col 68 93 99 a
+rect 69 93 74 97 g
+col 74 93 106 a
+cell 87 93 s
+row 93 88 90 r
+cell 90 93 q
+cell 101 93 s
+row 93 102 104 r
+cell 104 93 q
+cell 169 93 s
+row 93 170 172 r
+cell 172 93 q
+cell 185 93 s
+row 93 186 188 r
+cell 188 93 q
+cell 201 93 s
+row 93 202 204 r
+cell 204 93 q
+col 87 94 102 a
+cell 88 94 r
+cell 89 94 q
+col 90 94 102 a
+col 101 94 102 a
+cell 102 94 r
+cell 103 94 q
+col 104 94 102 a
+col 169 94 102 a
+cell 170 94 r
+cell 171 94 q
+col 172 94 102 a
+col 185 94 102 a
+cell 186 94 r
+cell 187 94 q
+col 188 94 102 a
+col 201 94 102 a
+cell 202 94 r
+cell 203 94 q
+col 204 94 102 a
+col 88 95 101 o
+col 89 95 101 l
+col 102 95 101 o
+col 103 95 101 l
+col 170 95 101 o
+col 171 95 101 l
+col 186 95 101 o
+col 187 95 101 l
+col 202 95 101 o
+col 203 95 101 l
+rect 85 96 87 106 a
+rect 91 96 93 106 a
+rect 99 96 101 106 a
+rect 105 96 107 106 a
+rect 167 96 169 106 a
+rect 173 96 175 106 a
+rect 183 96 185 106 a
+rect 189 96 191 106 a
+rect 199 96 201 106 a
+rect 205 96 207 106 a
+row 97 69 74 a
+col 69 98 100 t
+rect 70 98 72 101 s
+row 98 72 74 a
+rect 65 99 67 107 h
+col 67 99 103 a
+col 68 99 102 t
+cell 72 99 s
+col 73 99 106 a
+col 69 100 102 s
+cell 72 100 r
+cell 70 101 s
+cell 71 101 r
+col 72 101 103 q
+row 101 88 90 a
+row 101 102 104 a
+row 101 170 172 a
+row 101 186 188 a
+row 101 202 204 a
+cell 68 102 s
+row 102 69 71 r
+col 71 102 104 q
+rect 87 102 91 105 g
+rect 101 102 105 105 g
+rect 169 102 173 105 g
+rect 185 102 189 105 g
+rect 201 102 205 105 g
+col 67 103 107 h
+col 68 103 106 a
+cell 69 103 r
+cell 70 103 q
+col 72 103 106 a
+rect 69 104 72 106 a
+row 105 87 91 a
+row 105 101 105 a
+row 105 169 173 a
+row 105 185 189 a
+row 105 201 205 a
+row 106 68 75 h
+# cartridge slot: closed frame, front lip
+rect 113 92 160 94 a
+rect 113 94 115 106 a
+rect 115 94 158 97 h
+rect 158 94 160 106 a
+rect 115 97 117 105 h
+rect 117 97 156 101 a
+rect 156 97 158 105 h
+rect 117 101 119 106 a
+rect 119 101 154 103 h
+rect 154 101 156 106 a
+rect 119 103 154 105 k
+row 105 115 117 a
+row 105 119 154 a
+row 105 156 158 a
+row 106 113 160 h
+# seven equal vent bars: two rows, step of four
+rect 50 109 224 113 a
+rect 48 110 50 117 a
+rect 50 113 222 115 i
+rect 222 113 224 117 a
+rect 224 114 226 121 a
+rect 46 115 48 121 a
+rect 50 115 222 117 a
+rect 48 117 223 119 i
+col 223 117 121 a
+rect 43 119 46 125 a
+rect 48 119 223 121 a
+rect 226 119 228 129 a
+rect 46 121 225 123 i
+col 225 121 125 a
+rect 41 123 43 129 a
+rect 46 123 225 125 a
+rect 228 124 230 133 a
+col 43 125 129 a
+rect 44 125 226 127 i
+rect 39 127 41 133 a
+rect 44 127 226 129 a
+col 41 129 133 a
+rect 42 129 228 131 i
+col 230 129 137 a
+rect 37 131 39 137 a
+rect 42 131 228 133 a
+col 39 133 137 a
+rect 40 133 229 135 i
+col 229 133 137 a
+col 231 134 143 a
+rect 40 135 229 137 a
+col 232 135 143 a
+rect 34 137 38 143 a
+rect 38 137 231 139 i
+rect 38 139 231 143 a
+col 233 140 143 a
+col 234 141 143 a
+row 142 32 34 a
+cell 235 142 a
+# wood: grain without crumbs; mark in one cream
+col 33 143 145 C
+row 150 37 44 B
+row 150 124 131 A
+cell 207 150 B
+cell 215 150 B
+row 150 217 219 B
+cell 225 150 B
+row 152 48 52 A
+row 152 95 99 B
+cell 174 152 A
+col 215 153 155 s
+cell 213 156 B
+row 156 214 216 s
+col 218 157 159 B
+row 157 225 230 B
+rect 200 158 204 160 B
+row 159 178 181 A
+cell 209 159 B
+cell 223 159 B
+row 160 175 178 B
+cell 220 160 B
+cell 224 160 s
+cell 217 161 s
+cell 221 161 B
+row 161 222 224 s
+row 161 225 228 B
+# base strip
+cell 236 117 .
+col 30 143 146 h
+rect 28 146 30 148 h
+col 28 148 150 h
+row 148 237 244 g
+row 149 240 243 g
+col 241 150 153 g
+col 26 151 155 h
+row 152 27 30 h
+col 27 153 155 h
+cell 234 154 g
+cell 240 154 g
+col 32 157 162 h
+rect 30 158 32 160 h
+cell 233 158 g
+col 31 160 163 h
+col 30 162 164 h
+cell 236 163 g
+col 34 164 168 h
+row 165 35 37 h
+cell 33 166 h
+rect 65 166 72 169 h
+col 229 166 169 h
+row 166 233 235 g
+cell 77 167 h
+row 167 106 109 h
+rect 208 167 210 169 h
+col 214 167 169 h
+rect 226 167 229 169 h
+row 168 58 60 h
+cell 207 168 h
+row 168 210 214 h
+# stick: cap and shaft in clean bands
+row 150 63 65 b
+row 150 65 71 E
+rect 71 150 73 155 o
+row 150 73 75 b
+cell 63 151 b
+row 151 64 70 E
+col 70 151 155 o
+cell 73 151 b
+rect 61 152 63 191 b
+row 152 63 68 E
+rect 68 152 70 155 o
+rect 73 152 75 155 o
+rect 75 152 77 191 b
+row 153 63 67 E
+col 67 153 155 o
+row 154 63 65 E
+row 154 65 67 o
+rect 63 155 65 191 n
+rect 65 155 72 191 g
+rect 72 155 75 191 d
+# controller face, cream edge
+row 178 40 59 E
+col 60 178 180 b
+rect 78 178 89 180 E
+row 179 40 50 E
+row 179 54 58 E
+cell 59 179 E
+rect 35 180 37 184 b
+rect 37 180 39 184 E
+cell 41 180 i
+row 180 52 54 i
+rect 65 180 72 191 i
+col 39 182 184 i
+rect 33 184 35 192 b
+rect 35 184 37 192 E
+col 95 187 189 i
+cell 54 188 i
+cell 37 189 i
+row 189 52 54 i
+cell 86 189 i
+row 190 53 55 i
+cell 84 190 i
+cell 87 190 i
+col 52 191 193 i
+col 55 191 193 i
+rect 31 192 33 199 b
+rect 33 192 35 199 E
+cell 35 192 i
+cell 41 192 i
+cell 42 193 i
+cell 51 193 i
+cell 78 194 i
+cell 54 196 i
+col 82 196 200 i
+col 55 197 200 i
+col 81 197 200 i
+row 198 53 55 i
+rect 79 198 81 200 i
+rect 83 198 85 200 i
+rect 28 199 30 205 b
+rect 30 199 32 205 E
+cell 54 199 i
+col 46 200 202 i
+rect 56 200 59 202 i
+col 87 200 203 i
+col 86 201 203 i
+row 202 49 51 i
+rect 83 203 86 205 i
+row 204 51 53 i
+row 204 86 88 i
+rect 25 205 27 211 b
+rect 27 205 30 211 E
+row 205 30 32 i
+rect 53 205 55 208 i
+rect 84 205 86 207 i
+col 101 206 211 i
+cell 103 206 l
+cell 84 207 i
+row 208 51 53 i
+cell 103 208 l
+cell 52 209 i
+cell 30 210 i
+row 210 42 45 i
+cell 86 210 i
+rect 27 211 30 221 i
+rect 30 211 99 214 o
+# red fire button
+row 182 43 50 J
+row 183 43 48 J
+rect 48 183 50 189 H
+row 184 41 46 J
+rect 46 184 48 189 H
+rect 50 184 52 187 H
+row 185 41 44 J
+rect 44 185 46 189 H
+row 186 41 43 J
+col 43 186 189 H
+row 187 41 43 H
+cell 50 187 H
+col 51 187 189 L
+cell 41 188 L
+cell 42 188 H
+cell 50 188 L
+rect 43 189 50 191 L
+# boot: three equal rings, mirrored about the stick
+rect 61 176 63 192 b
+rect 63 176 65 191 n
+rect 65 176 72 191 g
+rect 72 176 75 191 d
+rect 75 176 77 192 b
+row 184 54 61 i
+row 184 77 93 i
+rect 54 185 58 187 i
+rect 58 185 61 187 b
+rect 77 185 80 187 b
+rect 80 185 93 187 i
+rect 54 187 57 189 i
+rect 57 187 59 197 b
+rect 59 187 61 194 n
+rect 77 187 79 194 n
+rect 79 187 81 197 b
+rect 81 187 93 189 i
+rect 53 189 57 191 b
+rect 81 189 85 191 b
+rect 85 189 93 194 i
+rect 53 191 55 203 b
+rect 55 191 57 199 n
+rect 63 191 75 194 b
+rect 81 191 83 199 n
+rect 83 191 85 203 b
+rect 61 192 63 196 n
+rect 75 192 77 196 n
+row 193 45 53 i
+rect 45 194 47 211 i
+rect 47 194 53 196 b
+rect 59 194 61 199 b
+rect 63 194 75 196 n
+rect 77 194 79 199 b
+rect 85 194 91 196 b
+rect 91 194 93 211 i
+rect 47 196 49 205 b
+rect 49 196 51 203 n
+rect 51 196 53 201 b
+rect 61 196 77 200 b
+rect 85 196 87 201 b
+rect 87 196 89 203 n
+rect 89 196 91 205 b
+rect 57 197 59 200 n
+rect 79 197 81 200 n
+rect 55 199 57 205 b
+rect 59 199 61 202 n
+rect 77 199 79 202 n
+rect 81 199 83 205 b
+rect 57 200 59 205 b
+rect 61 200 77 202 n
+rect 79 200 81 205 b
+rect 51 201 53 205 n
+rect 85 201 87 205 n
+rect 59 202 79 205 b
+rect 49 203 51 207 b
+rect 53 203 55 207 n
+rect 83 203 85 207 n
+rect 87 203 89 207 b
+rect 47 205 49 211 i
+rect 51 205 53 207 b
+rect 55 205 83 207 n
+rect 85 205 87 207 b
+rect 89 205 91 211 i
+rect 49 207 52 211 i
+rect 52 207 86 209 b
+rect 86 207 89 211 i
+rect 52 209 86 211 i

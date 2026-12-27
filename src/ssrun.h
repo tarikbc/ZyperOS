@@ -21,7 +21,8 @@
  * check, or no cover on offer. -1 is the ordinary case for a game they do not
  * have, and it is the caller's signal to fall through to libretro. Valid
  * metadata is stored before the cover request, even when there is no cover
- * or the download later fails or is canceled. */
+ * or the download later fails or is canceled. A game that has a cover
+ * (art_has_cover) is not asked for one: its metadata and its video only. */
 bool ss_run_begin(const char *folder, const char *file, const char *stem,
                   const char *rom_dir, const char *exts);
 /* Same validation and CRC retry, but no image request. Step returns 0 only

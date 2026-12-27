@@ -1,0 +1,13 @@
+# the empty slot: a dark hole, its far wall one tone up, the two spring flaps low in the dark, guide rails at the ends
+rect 127 78 189 83 a
+row 79 129 187 d
+row 80 129 187 c
+col 158 79 81 a
+rect 127 79 129 83 b
+rect 187 79 189 83 b
+# the near lip in one tone, the frame round it plain
+row 83 124 193 a
+rect 125 75 191 78 j
+row 74 126 190 l
+# the back rim of the round deck stood one row over the seated cartridge
+rect 149 54 175 56 .

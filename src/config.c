@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "config.h"
+#include "textadd.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -83,6 +84,10 @@ static void bios_sizes_apply(system_cfg *s, const fw_line *fw, int nfw)
 	names_sized(s->type_bios, s->type_bios_bytes, s->type_bios_md5, fw, nfw);
 }
 
+static bool g_two_sticks;
+
+void cfg_two_sticks_set(bool both) { g_two_sticks = both; }
+
 /* sys|display name|rom folder|core|tag|card|RRGGBB|extensions */
 bool cfg_load_systems(const char *path, systems_cfg *out)
 {
@@ -90,7 +95,7 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	FILE *f = fopen(path, "r");
 	if (!f) return false;
 	char line[1024];
-	/* power|tag|level, map|tag|spec, controller|tag|n, stick|tag|dpad,
+	/* power|tag|level, map|tag|spec, map2|tag|spec, controller|tag|n, stick|tag|dpad,
 	 * rumble|tag|percent, bios|tag|names (and bios|tag|names|extensions), es|tag|names and
 	 * needs|tag|what lines, applied
 	 * once every system is read, so they may sit anywhere in the file; and
@@ -202,7 +207,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			continue;
 		}
-		if (n == 3 && (!strcmp(fld[0], "power") || !strcmp(fld[0], "map") || !strcmp(fld[0], "pace") ||
+		if (n == 3 && (!strcmp(fld[0], "power") || !strcmp(fld[0], "map") || !strcmp(fld[0], "map2") ||
+		               !strcmp(fld[0], "pace") ||
 		               !strcmp(fld[0], "controller") || !strcmp(fld[0], "stick") ||
 		               !strcmp(fld[0], "lstick") || !strcmp(fld[0], "dpadgames") ||
 		               !strcmp(fld[0], "rumble") || !strcmp(fld[0], "needs") ||
@@ -245,6 +251,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			}
 			else if (!strcmp(extra[i].kind, "map"))
 				snprintf(s->map, sizeof s->map, "%s", extra[i].value);
+			else if (!strcmp(extra[i].kind, "map2"))
+				continue;   /* below, over a map| line wherever each is */
 			else if (!strcmp(extra[i].kind, "stick"))
 				snprintf(s->stick, sizeof s->stick, "%s", extra[i].value);
 			else if (!strcmp(extra[i].kind, "stickoff"))
@@ -278,6 +286,15 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 			else
 				s->controller = (unsigned)strtoul(extra[i].value, NULL, 10);
 		}
+	for (int i = 0; g_two_sticks && i < nextra; i++)
+		for (int k = 0; k < out->count; k++)
+			if (!strcmp(extra[i].kind, "map2") && !strcmp(out->systems[k].tag, extra[i].tag)) {
+				system_cfg *s = &out->systems[k];
+
+				if (!s->map_two) memcpy(s->map_one, s->map, sizeof s->map_one);
+				s->map_two = true;
+				snprintf(s->map, sizeof s->map, "%s", extra[i].value);
+			}
 	/* The files a shelf's core needs from the player, for a core it lists */
 	for (int i = 0; i < nbr; i++)
 		for (int k = 0; k < out->count; k++) {
@@ -330,21 +347,22 @@ void cfg_run_keys(const system_cfg *s, bool dual, const char *pace, char *out, i
 void cfg_run_keys_at(const system_cfg *s, bool dual, const char *pace, int rumble,
                      char *out, int cap)
 {
-	int n = 0;
+	const size_t room = (size_t)cap;
+	size_t n = 0;
 
 	out[0] = '\0';
-	if (dual) n += snprintf(out + n, (size_t)(cap - n), "screens=2\tframeskip=late");
-	else if (s->late_skip) n += snprintf(out + n, (size_t)(cap - n), "frameskip=late");
-	if (s->power[0] && n < cap)
-		n += snprintf(out + n, (size_t)(cap - n), "%spower=%s", n ? "\t" : "", s->power);
-	if (s->controller && n < cap)
-		n += snprintf(out + n, (size_t)(cap - n), "%scontroller=%u", n ? "\t" : "", s->controller);
+	if (dual) text_addf(out, room, &n, "screens=2\tframeskip=late");
+	else if (s->late_skip) text_addf(out, room, &n, "frameskip=late");
+	if (s->power[0])
+		text_addf(out, room, &n, "%spower=%s", n ? "\t" : "", s->power);
+	if (s->controller)
+		text_addf(out, room, &n, "%scontroller=%u", n ? "\t" : "", s->controller);
 	/* The motor's share in percent, 0 (Off) to 99; all of it says nothing */
-	if (rumble >= 0 && rumble < 100 && n < cap)
-		n += snprintf(out + n, (size_t)(cap - n), "%srumble=%d", n ? "\t" : "", rumble);
-	if (s->pace[0] && n < cap) {
+	if (rumble >= 0 && rumble < 100)
+		text_addf(out, room, &n, "%srumble=%d", n ? "\t" : "", rumble);
+	if (s->pace[0]) {
 		if (!pace || (strcmp(pace, "smooth") && strcmp(pace, "exact"))) pace = s->pace;
-		n += snprintf(out + n, (size_t)(cap - n), "%space=%s", n ? "\t" : "", pace);
+		text_addf(out, room, &n, "%space=%s", n ? "\t" : "", pace);
 	}
 	/* The stick is not here: whether a game has it on is its own
 	 * (rms_run_stick), added by the launch */

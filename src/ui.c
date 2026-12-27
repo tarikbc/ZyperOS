@@ -15,6 +15,7 @@
 #include "platform.h"  /* PLAT_TARGET_FORMAT, a render target's format */
 #include "ds/button.h"  /* which glyph a button name draws on this handheld */
 #include "folderart.h" /* a folder's card and row, in pixel art */  /* the PlayStation's shapes, drawn in running text */
+#include "textadd.h"
 
 #include <SDL_image.h>
 #include <math.h>
@@ -842,7 +843,7 @@ static void script_order(int order[SETS], int active, const char *s)
 /* The script faces face_for found for faces of no role, by
  * set, size and cut: each opened the first time a line wants it, and kept
  * until ui_quit. The frame thread's, as face_for is. */
-#define KIN_N (12 * (SETS - 1))
+#define KIN_N (12 * SETS)
 static struct { int set, pt; bool title, tried; TTF_Font *f; } kin[KIN_N];
 
 static TTF_Font *kin_face(int set, int pt, bool title)
@@ -875,6 +876,47 @@ static void kin_free(void)
 	}
 }
 
+/* Whether face f has every character of s, a line with no Chinese, Japanese
+ * or Korean in it: two bytes long and three, and no shape (padglyph.h) */
+static bool has_letters(TTF_Font *f, const char *s)
+{
+	const unsigned char *u = (const unsigned char *)s;
+
+	for (; *u; u++) {
+		unsigned c;
+
+		if (*u >= 0xC2 && *u <= 0xDF && u[1]) {
+			c = (*u & 0x1Fu) << 6 | (u[1] & 0x3F);
+			u += 1;
+		} else if (*u >= 0xE0 && *u <= 0xEF && u[1] && u[2]) {
+			c = (*u & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
+			u += 2;
+			if (c >= 0xE000 && c <= 0xF8FF) continue;
+		} else {
+			continue;
+		}
+		if (!TTF_GlyphIsProvided32(f, c)) return false;
+	}
+	return true;
+}
+
+/* The face for a line with no Chinese, Japanese or Korean in it: f, or where
+ * f is one of their cuts and lacks a letter of s, Lexend at f's size and
+ * weight when it has them all. The cuts have Latin letters up to U+017F, so a
+ * Vietnamese name (Xuân Dương) was boxes in 简体中文, 日本語 and 한국어. */
+static TTF_Font *letters_face(TTF_Font *f, const char *s)
+{
+	TTF_Font *g = NULL;
+	bool title = false;
+	int pt = 0;
+
+	if (set_on == SET_LATIN || has_letters(f, s)) return f;
+	for (int i = 0; i < UI_F_COUNT && !g; i++)
+		if (f == font_sets[set_on][i]) g = font_sets[SET_LATIN][i];
+	if (!g && face_rec_of(f, &pt, &title)) g = kin_face(SET_LATIN, pt, title);
+	return g && has_letters(g, s) ? g : f;
+}
+
 /* The face s is drawn in when f is asked for: f, or where s has Chinese or
  * Japanese characters f has not, the first face of f's role that has them
  * all, the set that is on first, then Japanese's where s has kana and
@@ -891,7 +933,8 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
 	int role = -1, order[SETS], pt = 0;
 	bool title = false;
 
-	if (!has_cjk(s) || covers(f, s)) return f;
+	if (!has_cjk(s)) return letters_face(f, s);
+	if (covers(f, s)) return f;
 	for (int k = 0; k < SETS && role < 0; k++)
 		for (int i = 0; i < UI_F_COUNT; i++)
 			if (f == font_sets[k][i]) { role = i; break; }
@@ -1578,12 +1621,15 @@ static void fit_box(SDL_Renderer *r, const SDL_Rect *q)
 	if (fit_n < FIT_RECTS) fit_rect[fit_n++] = seen;
 }
 
+/* What has been said, each once a run, until ui_fit_afresh */
+static unsigned fit_said[4096];
+
 /* The text with its line ends as \n, on one line of the log */
 static void fit_say(const char *what, const char *head, const char *s)
 {
 	if (fit_away) return;
-	static unsigned said[4096];
-	char line[1100], *o = line;
+	char line[1100], *o;
+	size_t at = 0;
 	unsigned h = 5381;
 	int i;
 
@@ -1591,16 +1637,22 @@ static void fit_say(const char *what, const char *head, const char *s)
 	for (const char *p = head; *p; p++) h = h * 33 + (unsigned char)*p;
 	for (const char *p = s; *p; p++) h = h * 33 + (unsigned char)*p;
 	if (!h) h = 1;
-	for (i = (int)(h % 4096); said[i] && said[i] != h; i = (i + 1) % 4096) {}
-	if (said[i]) return;
-	said[i] = h;
-	o += snprintf(line, sizeof line, "%s", head);
-	for (; *s && o < line + sizeof line - 3; s++) {
+	for (i = (int)(h % 4096); fit_said[i] && fit_said[i] != h; i = (i + 1) % 4096) {}
+	if (fit_said[i]) return;
+	fit_said[i] = h;
+	text_addf(line, sizeof line, &at, "%s", head);
+	for (o = line + at; *s && o < line + sizeof line - 3; s++) {
 		if (*s == '\n') { *o++ = '\\'; *o++ = 'n'; }
 		else *o++ = *s;
 	}
 	*o = '\0';
 	fprintf(stderr, "fit: %s: %s\n", what, line);
+}
+
+void ui_fit_afresh(void)
+{
+	memset(fit_said, 0, sizeof fit_said);
+	fprintf(stderr, "fit: afresh\n");
 }
 
 void ui_fit_drawn(const char *s)
@@ -1770,6 +1822,7 @@ static void i18n_fit_seen(const char *src, const char *dst)
 void ui_fit_frame(void) {}
 void ui_fit_tight(const char *s, int w, int room, int row_w) { (void)s; (void)w; (void)room; (void)row_w; }
 void ui_fit_cut(const char *s, char lines[][LB_LINE], int n) { (void)s; (void)lines; (void)n; }
+void ui_fit_afresh(void) {}
 void ui_fit_drawn(const char *s) { (void)s; }
 void ui_fit_value(const char *s) { (void)s; }
 void ui_fit_mark(const SDL_Rect *q) { (void)q; }

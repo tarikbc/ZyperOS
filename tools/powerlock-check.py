@@ -172,6 +172,14 @@ class Launcher:
     def drawn(self, text):
         return text in walk.drawn_lines(self.log())
 
+    def afresh(self):
+        """What is drawn from here on is said again (deskwalk's afresh)"""
+        walk.afresh(self.sock)
+
+    def drawn_afresh(self, text):
+        """`text` drawn since the last afresh()"""
+        return text in walk.drawn_lines(walk.fresh(self.log()))
+
     def count(self, line):
         return self.log().count(line)
 
@@ -198,8 +206,7 @@ class Launcher:
         return False
 
     def key(self, k):
-        self.ask(f'press {k}')
-        self.ask(f'release {k}')
+        walk.tap(self.sock, k)
 
     def click(self):
         """POWER pressed and let go 40 ms later, timed by desk mode itself,
@@ -298,11 +305,17 @@ def home_press(binary, desk, tmp):
             return
         # SELECT closes Now Playing back to the album's page it was opened
         # from; B from there is the shelf, the Library and the home
-        L.key('select')
-        for _ in range(3):
+        # The next frame drawn after each of the first two, as desk mode's
+        # `state` keeps the shelf's name under both, then each screen by its
+        # own: a press read on the pass that closes the screen before is let
+        # go by
+        for k in ('select', 'b'):
+            L.key(k)
+            L.ask('wait-frames 1')
+        for there, what in (('MP4 / Library', 'the Library'), ('systems', 'the home')):
             L.key('b')
-        if not L.waited(lambda: L.state().get('screen') == 'systems', 'SELECT, then B: MP4 closed, the home back'):
-            return
+            if not L.waited(lambda: L.state().get('screen') == there, f'SELECT, then B: {what}'):
+                return
         mark, n = len(L.daemon.got), L.count(LOCKED)
         L.click()
         # the lock says what it is over once its still is blurred, a line
@@ -348,8 +361,11 @@ def to_shelf(L):
     L.key('select')
     ok = L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
     if ok:
-        L.key('down')
-        L.key('down')
+        # Each row waited for: two presses read in one late pass are one step
+        for row in ('Artists', 'Albums'):
+            L.key('down')
+            ok = ok and L.waited(lambda: L.state().get('focus') == row, f'DOWN: {row}')
+    if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
     return ok
@@ -365,7 +381,10 @@ def to_video(L):
         ok = L.waited(lambda: L.drawn('Open Road'), 'A: the album\'s tracks drawn')
     if ok:
         L.key('a')
-        ok = L.waited(lambda: 'VIDEO\tshow=1' in L.daemon.got, 'A on it: the video player up (VIDEO show=1)')
+        # and its key Pause: the launcher has heard that it plays, so the
+        # next A pauses it
+        ok = (L.waited(lambda: 'VIDEO\tshow=1' in L.daemon.got, 'A on it: the video player up (VIDEO show=1)') and
+              L.waited(lambda: L.drawn('Pause'), 'the video playing drawn'))
     return ok
 
 
@@ -403,10 +422,13 @@ def video_paused_press(binary, desk, tmp):
     try:
         if not (home(L) and to_video(L)):
             return
+        L.afresh()
         L.key('a')
         if not L.waited(lambda: L.daemon.state == 'paused', 'A: the video paused'):
             return
-        if not L.waited(lambda: L.drawn('Play'), 'the video paused drawn'):
+        # as in paused_press: Play said since the press, not the one drawn
+        # before the daemon said it plays
+        if not L.waited(lambda: L.drawn_afresh('Play'), 'the video paused drawn'):
             return
         L.click()
         off = L.waited(lambda: OFF in L.log(), 'a click of POWER: the power-off')
@@ -425,13 +447,17 @@ def game_press(binary, desk, tmp):
             return
         if not L.waited(lambda: '<connect>' in L.daemon.got, 'the song handed over: the daemon reached'):
             return
+        # The menu drawn, so it takes B: PAUSE is sent before it is up
+        if not L.waited(lambda: L.state().get('focus') == 'Continue', 'the in-game menu, on Continue'):
+            return
         L.ask('tap b 40')
         if not L.waited(lambda: d.words().count('RESUME') >= 1, 'B: the game goes on (RESUME)'):
             return
         mark, pauses, n = len(L.daemon.got), d.words().count('PAUSE'), L.count(LOCKED)
         L.click()
-        locked = L.waited(lambda: L.count(LOCKED) > n, 'a click of POWER in the game: locked')
-        check(locked and d.words().count('PAUSE') > pauses and 'STOP' not in d.words() and OFF not in L.log()
+        locked = L.waited(lambda: L.count(LOCKED) > n and d.words().count('PAUSE') > pauses,
+                          'a click of POWER in the game: paused and locked')
+        check(locked and 'STOP' not in d.words() and OFF not in L.log()
               and 'lock: locked (POWER with music playing, over a game)' in L.log(),
               'a click of POWER pauses the game (PAUSE) and locks over it; the game is not stopped')
         if not locked:
@@ -533,11 +559,14 @@ def paused_press(binary, desk, tmp):
     try:
         if not (home(L) and lg.to_now_playing(L)):
             return
+        L.afresh()
         L.key('a')
         if not L.waited(lambda: L.daemon.state == 'paused', 'A: the song paused'):
             return
-        # the launcher has heard it once it has drawn the paused song's key
-        if not L.waited(lambda: L.drawn('Play'), 'Now Playing drawn paused'):
+        # the launcher has heard it once it has drawn the paused song's key,
+        # Play, which it also draws as the page opens, before the daemon says
+        # that it plays: so since the press
+        if not L.waited(lambda: L.drawn_afresh('Play'), 'Now Playing drawn paused'):
             return
         L.click()
         off = L.waited(lambda: OFF in L.log(), 'a click of POWER: the power-off')

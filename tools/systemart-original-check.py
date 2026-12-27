@@ -11,12 +11,30 @@ ROOT = Path(__file__).resolve().parents[1]
 # Every shelf: config/systems.cfg's card stems and the shelves it does not
 # list; then the designs that are not shelves: PortMaster, the two generic
 # folders and the card's own folders
-SYNTHETIC = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','ALLGAMES','MP4'}
+SYNTHETIC = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','ALLGAMES','APPS','ADD','MP4'}
 CARD_FOLDERS = {'MUSIC','ROMS','BOOKS','VIDEOS','BIOS','SAVES','STATES','BGM'}
 SUPPLEMENTAL = {'PORTMASTER','FOLDER','FOLDER_SMALL'} | CARD_FOLDERS
-TWO_POSE = {'FAVORITES','RECENTS','COLLECTIONS','SCREENSHOTS','ALLGAMES','MP4','ARCADE','SCUMMVM','MAME','PICO8','OPENBOR','PORTS','DOOM','TIC80','PORTMASTER'}
+TWO_POSE = {'PICO8','PORTS','DOOM','TIC80'}
 LIDS = {'SATURN','DC','NEOCD','SEGACD','NES'}
 CARTRIDGES = {'32X','A2600','A5200','A7800','GENESIS','N64','NEOGEO','PCE','SMS','VB','COLECO','MSX2'}
+PIXEL_TOOL = '../../tools/systemart-pixel.py'
+
+
+PIXEL_GRIDS = (128, 256)
+
+
+def whole_cells(image, grid):
+    """A design drawn as cells: every cell whole (256 / grid pixels square), each pixel solid or empty."""
+    step = 256//grid
+    small = image.resize((image.width//step, image.height//step), Image.Resampling.NEAREST)
+    return (small.resize(image.size, Image.Resampling.NEAREST).tobytes() == image.tobytes()
+            and set(image.getchannel('A').getdata()) <= {0, 255})
+
+
+def palette_colors(path):
+    """The colors a design drawn as cells may show: its palette.txt, 'letter #rrggbb name' a line."""
+    lines = [line.split() for line in path.read_text().splitlines() if line.strip() and not line.startswith('#')]
+    return {tuple(int(parts[1][i:i+2], 16) for i in (1, 3, 5)) for parts in lines}
 
 
 def main():
@@ -57,9 +75,21 @@ def main():
             if key in TWO_POSE:
                 assert asset['unique']==2 and asset.get('expected_poses')==2, f'{key}: expected two object poses'
                 assert asset['frames']==[{'tile':0,'ms':400},{'tile':1,'ms':400}], f'{key}: wrong two-frame timing'
-            if key in LIDS:
+            if asset.get('pixel'):
+                # A design drawn as cells (design/systems/original/pixel): its cells are its inputs
+                assert PIXEL_TOOL in asset['renderer_sha256'], f'{key}: its cells have no builder'
+                assert asset.get('grid') in PIXEL_GRIDS, f'{key}: its grid is not one of {PIXEL_GRIDS}'
+                assert f'pixel/{key}/palette.txt' in asset['input_sha256'], f'{key}: its palette is missing'
+                assert f'pixel/{key}/case.txt' in asset['input_sha256'] and f'pixel/{key}/scene.json' in asset['input_sha256'], f'{key}: its cells are missing'
+                # Its loop is its scene.json's: the same poses, in the same order, for the same times
+                scene = json.loads((directory.parent/'pixel'/key/'scene.json').read_text())
+                names = list(dict.fromkeys(name for name, _ in scene['frames']))
+                assert asset['unique'] == asset.get('expected_poses') == len(names), f'{key}: its pose count is not its scene\'s'
+                assert asset['frames'] == [{'tile': names.index(name), 'ms': ms} for name, ms in scene['frames']], f'{key}: its loop is not its scene\'s'
+                assert asset['duration_ms'] == sum(ms for _, ms in scene['frames']), f'{key}: its duration is not its scene\'s'
+            elif key in LIDS:
                 assert 'groups/console-lids.js' in asset['renderer_sha256'], f'{key}: mechanical lid/tray action is missing'
-            if key in CARTRIDGES:
+            elif key in CARTRIDGES:
                 assert 'groups/console-cartridges.js' in asset['renderer_sha256'], f'{key}: cartridge loading is missing'
             if key=='MP4':
                 assert asset['name']=='MP4', 'MP4 has the wrong display name'
@@ -74,6 +104,12 @@ def main():
                 assert image.size == size, f'{key}: wrong {kind} size'
                 assert image.mode == 'RGBA', f'{key}: transparency is missing'
                 assert image.getchannel('A').getextrema()[0] == 0, f'{key}: no transparent background'
+                if asset.get('pixel'):
+                    assert whole_cells(image, asset.get('grid', 128)), f'{key}: the {kind} has a blended pixel or a part between two cells'
+                    # One hard palette: no color that the design's palette.txt does not name
+                    shown = {color[:3] for _, color in image.getcolors(image.width*image.height) if color[3]}
+                    extra = shown - palette_colors(directory.parent/'pixel'/key/'palette.txt')
+                    assert not extra, f'{key}: the {kind} has {len(extra)} colors its palette does not name'
                 if kind=='atlas':
                     assert image.width*image.height*4 == asset['decoded_atlas_bytes']
                     assert asset['decoded_atlas_bytes'] <= 16*1024*1024

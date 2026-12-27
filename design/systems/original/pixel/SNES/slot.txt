@@ -1,0 +1,14 @@
+# the empty slot: its far wall one tone up, the spring door in the dark, the lit near lip
+rect 114 110 194 117 a
+row 111 115 193 d
+row 112 115 193 a
+rect 117 113 191 115 e
+row 113 117 191 g
+col 116 112 116 a
+col 152 114 115 d
+# the front of the slot: a lit lip, a plain face
+row 117 112 193 m
+rect 111 118 193 121 g
+row 121 110 193 e
+rect 192 118 194 122 a
+row 109 114 195 p

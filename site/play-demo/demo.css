@@ -1,0 +1,8 @@
+/* The play page in zyperos.com's demo phone (mk/site_play.py links this
+ * after the page's own style sheets). The page is the handheld's, unchanged;
+ * here is only what a page inside another page needs: a drag that ends at
+ * the page's edge may go on to the site's page. */
+html, body { overscroll-behavior: auto; }
+/* The phone in the demo is a phone on any computer: the line of a computer's
+ * keys stays away (the section names them under the phone) */
+.keys { display: none; }

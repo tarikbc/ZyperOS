@@ -1,0 +1,108 @@
+# the Game Pak in its pulled place (seated = 56 rows lower). Its label is plain, as in the drawing.
+color 1 #9474ae label, its sheen
+color 2 #6a4e84 label, its foot in shade
+# plastic, plain
+rect 114 32 190 73 o
+rect 115 30 126 32 o
+rect 178 30 190 32 o
+rect 124 26 179 28 o
+# closed outline: the two shoulders, the sides
+row 27 116 123 b
+cell 115 28 b
+row 28 116 123 A
+cell 114 29 b
+row 29 115 123 A
+cell 123 25 b
+col 123 26 28 b
+col 113 31 73 A
+cell 113 30 b
+cell 114 30 A
+col 112 31 73 b
+row 27 184 191 b
+col 183 24 28 b
+col 182 25 29 g
+col 181 25 28 i
+row 28 183 191 A
+row 29 181 190 A
+col 190 30 73 i
+col 191 30 73 g
+col 192 29 73 b
+cell 191 72 b
+cell 192 72 .
+# ribs: four a side, one every nine rows
+row 38 113 125 e
+row 39 114 125 s
+row 38 178 190 e
+row 39 178 190 s
+row 47 113 125 e
+row 48 114 125 s
+row 47 178 190 e
+row 48 178 190 s
+row 56 113 125 e
+row 57 114 125 s
+row 56 178 190 e
+row 57 178 190 s
+row 65 113 125 e
+row 66 114 125 s
+row 65 178 190 e
+row 66 178 190 s
+# label: frame, field, sheen, shade
+row 27 127 176 a
+col 126 28 48 a
+col 176 28 48 a
+row 48 127 176 a
+row 49 127 178 s
+col 177 28 49 q
+rect 127 28 176 48 B
+rect 127 45 176 48 2
+row 28 163 168 1
+cell 170 28 1
+row 29 162 167 1
+cell 169 29 1
+row 30 161 166 1
+cell 168 30 1
+row 31 160 165 1
+cell 167 31 1
+row 32 159 164 1
+cell 166 32 1
+row 33 158 163 1
+cell 165 33 1
+row 34 157 162 1
+cell 164 34 1
+row 35 156 161 1
+cell 163 35 1
+row 36 155 160 1
+cell 162 36 1
+row 37 154 159 1
+cell 161 37 1
+row 38 153 158 1
+cell 160 38 1
+row 39 152 157 1
+cell 159 39 1
+row 40 151 156 1
+cell 158 40 1
+row 41 150 155 1
+cell 157 41 1
+row 42 149 154 1
+cell 156 42 1
+row 43 148 153 1
+cell 155 43 1
+row 44 147 152 1
+cell 154 44 1
+# the panel under the label
+rect 129 56 175 73 m
+row 55 129 175 e
+row 56 129 175 j
+col 128 56 73 e
+col 175 56 73 e
+rect 132 56 134 73 h
+col 171 56 73 h
+col 172 57 73 s
+# screws
+rect 118 69 121 72 b
+cell 119 70 l
+row 72 118 121 s
+rect 183 69 186 72 b
+cell 184 70 l
+row 72 183 186 s
+row 73 113 190 h

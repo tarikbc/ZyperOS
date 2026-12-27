@@ -1,0 +1,41 @@
+a #151827
+b #272938
+c #272c43
+d #3e3e4f
+e #4d3e39
+f #48485c
+g #4f516f
+h #5a586c
+i #6e6561
+j #66667b
+k #79768d
+l #86839c
+m #98897a
+n #9a96a9
+o #a6a3af
+p #cfbeaa
+q #d1d0d5
+r #dfdee1
+s #f6e5c9
+t #f8f8f9
+A #f9e3bd
+B #1c347a
+C #a94b5d
+D #6190d6
+E #faddb3
+F #3f5393
+G #e3cbac
+H #6b88cf
+I #cdaa74
+J #79323d
+K #f4484a
+L #4d71c0
+M #c9454a
+N #7784aa
+0 #2e2f3f  dark strip and d-pad hub
+O #566da6  a key that is down
+P #1f2336  a key that is down
+Q #ff5a50  power light, bright
+R #3a1820  power light, off
+S #7d7d80  a key that is down
+T #c0bfc2  a key that is down

@@ -35,7 +35,14 @@ if [ -z "${EQCHAIN_SDK:-}" ]; then
 	[ -f "$ALSA_CONF" ] || { echo "eqchain: skip, no $ALSA_CONF"; exit 0; }
 fi
 W=$(mktemp -d)
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 P=$REPO/plastron/buildroot/package/zyperos-eq/src
 $CC -O2 -fPIC -shared -Wall -Wextra -I"$REPO/src" -o "$W/zyperos_eq.so" "$P/zyperos_eq.c" -lm
 $CC -O2 -fPIC -DPIC -shared -Wall -Wextra -o "$W/libasound_module_pcm_dmixlike.so" "$REPO/tools/pcm-dmixlike.c" -lasound
@@ -81,3 +88,4 @@ if [ "$fails" != 0 ]; then
 	exit 1
 fi
 echo "ok: a port's chain opens at every rate a program asks, as SDL asks it, and carries the boost"
+DONE=1

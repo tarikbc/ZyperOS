@@ -207,22 +207,19 @@ static bool ctl_resolve(app *a, const ctl_cmd *c, bool rescan, ctl_target *t,
  * this launch alone, and nothing is written (core_step writes a choice). */
 static void ctl_open_now(app *a, const ctl_target *t, bool fresh)
 {
-	system_cfg *s = &a->sys.systems[t->sys];
-	char was[CFG_STR];
+	core_loan loan;
 
-	snprintf(was, sizeof was, "%s", s->core);
-	snprintf(s->core, sizeof s->core, "%s", t->core);
-	g_ctl_fresh = fresh;
+	core_lend(a, t->sys, t->core, &loan);
 	memset(&a->in, 0, sizeof a->in);
 	g_pick.shelf = t->sys;
 	g_pick.game = t->game;
 	g_pick.hold_ms = 0;
+	g_pick.fresh = fresh;
 	/* The core is the target's: named, the game's own or the shelf's */
 	g_launch_core_named = true;
 	pick_launch(a);
 	g_launch_core_named = false;
-	g_ctl_fresh = false;
-	snprintf(s->core, sizeof s->core, "%s", was);
+	core_return(a, &loan);
 }
 
 /* The running game asked to end, as the in-game menu's Quit asks: over the

@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "textadd.h"
+
 #ifdef __linux__
 #include <dirent.h>
 #include <sys/klog.h>
@@ -208,14 +211,14 @@ void hw_memory_rate_from(const char *cur, const char *steps, const char *governo
 		if (k > 0 && (size_t)k < sizeof list - at) at += (size_t)k;
 		if (hz > top) top = hz;
 	}
-	at = (size_t)snprintf(out, n, "%lld MHz", (now + 500000) / 1000000);
-	if (at < n && top && now / 1000000 < top / 1000000)
-		at += (size_t)snprintf(out + at, n - at, ", NOT at its top step, %lld MHz",
-		                       (top + 500000) / 1000000);
-	if (at < n && list[0])
-		snprintf(out + at, n - at, " (steps%s, %.*s)", list,
-		         governor && *governor ? (int)strcspn(governor, "\n") : 1,
-		         governor && *governor ? governor : "-");
+	at = 0;
+	text_addf(out, n, &at, "%lld MHz", (now + 500000) / 1000000);
+	if (top && now / 1000000 < top / 1000000)
+		text_addf(out, n, &at, ", NOT at its top step, %lld MHz", (top + 500000) / 1000000);
+	if (list[0])
+		text_addf(out, n, &at, " (steps%s, %.*s)", list,
+		          governor && *governor ? (int)strcspn(governor, "\n") : 1,
+		          governor && *governor ? governor : "-");
 }
 
 void hw_memory_rate_text(char *out, size_t n)

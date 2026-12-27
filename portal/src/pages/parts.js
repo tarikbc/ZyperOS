@@ -67,3 +67,10 @@ export const unsaved = words => (words ? html`<p class="sub"><b>${tr("Your comme
 // A handheld's name as the list shows it: the stored "Every handheld" and
 // "Another handheld" in the page's language, a model's own name as it is
 export const hhName = h => (!h || h === "Every handheld" ? tr("Every handheld") : h === "Another handheld" ? tr("Another handheld") : h);
+
+// A link of the Control Room. One that leaves it opens in a tab of its own, so
+// the room stays as it was left, and says so to a screen reader; a station, a
+// panel or an anchor stays in this one
+const STAYS = /^(#|\/board\/control-room(?:[?#]|$))/;
+export const go = (href, inner, cls = "") => { const out = !STAYS.test(href);
+  return html`<a${cls ? html` class="${cls}"` : ""} href="${href}"${out ? raw(' target="_blank" rel="noopener"') : ""}>${inner}${out ? html`<span class="sr"> ${tr("Opens in a new tab")}</span>` : ""}</a>`; };

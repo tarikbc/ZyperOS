@@ -1,0 +1,13 @@
+# the pad of the 5200: a stick that does not spring back fast, START, twelve number keys, side keys
+lean r1 34 157 45 180 3
+lean r2 34 157 45 180 6
+# a key with bright print is two caps: the key, then its print (the print alone, so that it keeps its color)
+cap start 17 168 25 172 wide=1
+cap start-p 18 169 24 172 wide=1
+cap five 42 208 50 214 wide=1
+cap five-p 45 208 48 214 wide=1
+cap eight 43 215 51 221 wide=1
+cap eight-p 46 215 49 221 wide=1
+cap fire 11 175 18 190 spread=80
+# START, two numbers on the keypad, then a long steady turn with single shots and a slow way back to the middle
+phrase start+start-p 160 rest 200 five+five-p 100 rest 110 eight+eight-p 130 rest 230 r1 80 r2 300 r2+fire 120 r2 210 r2+fire 120 r2 80 r1 170

@@ -1,0 +1,9 @@
+# the empty slot: dark, its far wall one tone up, a guide rail at each end, the lit near lip
+rect 137 89 208 98 a
+rect 139 90 206 92 d
+row 92 141 204 c
+rect 139 92 141 97 c
+rect 204 92 206 97 c
+row 98 134 209 m
+row 88 136 209 i
+row 87 137 212 i

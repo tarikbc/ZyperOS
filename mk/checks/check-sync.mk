@@ -18,7 +18,8 @@ CHECKS += check-sync
 #| off takes nothing, nothing of one handheld's hardware in any file, the accounts only with
 #| their group, the networks only the ones a handheld lacks); the folders other devices see (one
 #| a system, the PSP's one, the states' without the library, a system's saves without what Diatom
-#| keeps beside one, a line an earlier version's folder lacks sent for it alone, Staggered for 30 days); two saves
+#| keeps beside one, the PSP's without the shader caches PPSSPP makes for each handheld too, a line an earlier
+#| version's folder lacks sent for it alone with its owner's own lines kept, Staggered for 30 days); two saves
 #| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
 #| carries whose change won), each auto state with the save it was made with, a save alone after
 #| a state, the pick under the game's names and the rest in the older copies at the folder's root,
@@ -47,7 +48,8 @@ CHECKS += check-sync
 #| are not shared with holding nothing; a newer save on the confirmed device, an index the folder's
 #| summary has not counted, a summary begun before the index came, and a device just connected
 #| still holding it; a newer save waited for that turned out made apart from this one's own, held
-#| until its conflict copy is on the card, and not held with its device gone; and Syncthing in every image a release builds
+#| until its conflict copy is on the card, and not held with its device gone; a start that went on
+#| without the network and a newer save after it, both kept for Two Saves; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it
@@ -59,7 +61,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE

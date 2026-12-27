@@ -1,151 +1,129 @@
 {
   "key": "NGPC",
   "name": "Neo Geo Pocket Color",
-  "description": "Original startup \u00b7 color",
+  "description": "On black, NEO GEO lands letter by letter in colors; then the whole name on white, COLOR in its colors, and the maker's name",
   "cell": 256,
   "cols": 8,
-  "rows": 4,
-  "unique": 26,
+  "rows": 2,
+  "unique": 12,
   "duration_ms": 7000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 12,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    84,
-    93,
-    87,
-    78
+    58,
+    95,
+    151,
+    73
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 438
+      "ms": 400
     },
     {
       "tile": 1,
-      "ms": 109
+      "ms": 300
     },
     {
       "tile": 2,
-      "ms": 110
+      "ms": 220
     },
     {
       "tile": 3,
-      "ms": 109
+      "ms": 220
     },
     {
       "tile": 4,
-      "ms": 109
+      "ms": 220
     },
     {
       "tile": 5,
-      "ms": 110
+      "ms": 220
     },
     {
       "tile": 6,
-      "ms": 109
+      "ms": 220
     },
     {
       "tile": 7,
-      "ms": 110
+      "ms": 220
     },
     {
       "tile": 8,
-      "ms": 109
+      "ms": 300
     },
     {
       "tile": 9,
-      "ms": 109
+      "ms": 400
     },
     {
       "tile": 10,
-      "ms": 110
+      "ms": 1100
     },
     {
       "tile": 11,
-      "ms": 109
+      "ms": 150
     },
     {
-      "tile": 12,
-      "ms": 109
+      "tile": 10,
+      "ms": 1650
     },
     {
-      "tile": 13,
-      "ms": 110
+      "tile": 11,
+      "ms": 140
     },
     {
-      "tile": 14,
-      "ms": 109
-    },
-    {
-      "tile": 15,
-      "ms": 110
-    },
-    {
-      "tile": 16,
-      "ms": 109
-    },
-    {
-      "tile": 17,
-      "ms": 109
-    },
-    {
-      "tile": 18,
-      "ms": 438
-    },
-    {
-      "tile": 19,
-      "ms": 109
-    },
-    {
-      "tile": 20,
-      "ms": 110
-    },
-    {
-      "tile": 21,
-      "ms": 1968
-    },
-    {
-      "tile": 21,
-      "ms": 1532
-    },
-    {
-      "tile": 22,
-      "ms": 109
-    },
-    {
-      "tile": 23,
-      "ms": 109
-    },
-    {
-      "tile": 24,
-      "ms": 110
-    },
-    {
-      "tile": 25,
-      "ms": 218
+      "tile": 10,
+      "ms": 1240
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 8388608,
+  "still_time_ms": 2720,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "source/NGPC.png"
+    "pixel/NGPC/palette.txt",
+    "pixel/NGPC/case.txt",
+    "pixel/NGPC/scene.json",
+    "pixel/NGPC/poses/black.txt",
+    "pixel/NGPC/poses/blank.txt",
+    "pixel/NGPC/poses/color.txt",
+    "pixel/NGPC/poses/full.txt",
+    "pixel/NGPC/poses/full+a.txt",
+    "pixel/NGPC/poses/n1.txt",
+    "pixel/NGPC/poses/n2.txt",
+    "pixel/NGPC/poses/n3.txt",
+    "pixel/NGPC/poses/n4.txt",
+    "pixel/NGPC/poses/n5.txt",
+    "pixel/NGPC/poses/n6.txt",
+    "pixel/NGPC/poses/white.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/handhelds.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/NGPC.png": "e7a9b87d642b119e8c1e1f627219f7e60c91986f5084e8911f7b9e21bb88fab2"
+    "pixel/NGPC/palette.txt": "1c26017d89f9e3e5a4f6b9f3d0d4932a83cd8e6c7acbd48f4555f11b55904f84",
+    "pixel/NGPC/case.txt": "1ce412a4ad69a144d04bd079f106a782d7479d3be5c9a56d36d357e7feb32341",
+    "pixel/NGPC/scene.json": "d01e21ab5fd0269e40851a5e0ea24fd6faf8c4420724934eda2b92f4adbf4c64",
+    "pixel/NGPC/poses/black.txt": "48f6b7a9c3d305bc574415d20a2dd5f9c00d31ee8f75df4a4fc99a64578a51bc",
+    "pixel/NGPC/poses/blank.txt": "bb3460c537ba0b4c42cea56d8d9b2147dd5cda171cb8b0cae703a8909cb5ee78",
+    "pixel/NGPC/poses/color.txt": "3119bca838803892337c0fd478741e7aad3e85fd462b152cb507e4d4f7672361",
+    "pixel/NGPC/poses/full.txt": "6dd1de1a6bb0916ab148fabb9e06ce526b975e98c0e909ce26eb13c47017c807",
+    "pixel/NGPC/poses/full+a.txt": "0dbb613c04bf897bf97e27b9dece49eb64c8a4ea1eb57754adf230d1419d584f",
+    "pixel/NGPC/poses/n1.txt": "d20c87ef2f9187123edd883b51f7df5f95b9d459db677cb6311bbe5918bc170d",
+    "pixel/NGPC/poses/n2.txt": "912166249f7a79b8f91ee9c97a3a11df09e22ab681774ee99ad58689a990fa64",
+    "pixel/NGPC/poses/n3.txt": "ed384f5280eb024a5533db597f9e7ef4eca2993b8df013731accd13745ebc415",
+    "pixel/NGPC/poses/n4.txt": "36ec9a4fdd2606974841a903a7f0bcffb1b5814739ed4934352bcf60b64b203a",
+    "pixel/NGPC/poses/n5.txt": "a4ea34b62a1eadf36ce02eff6ede42aab0d29b5606b23dcba5833552405713a9",
+    "pixel/NGPC/poses/n6.txt": "085764bf8b5f351beb9e66583634ce7cbe9ea7e20f95e530824b364311f4e5ac",
+    "pixel/NGPC/poses/white.txt": "efa6179d24ebb152911a4a33cb51029f76525f6dd0494f530a07035a053acaa6"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/handhelds.js": "722a144f4b739ce9a1b150640c84dea288f0bf44adc16ff4e852af45d04541ab"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "NGPC.png",
   "still": "NGPC-still.png",
-  "atlas_sha256": "37d0cf9deb876f6eed872472eee4473360ec223a7a7ae88e07dbc9fa36d9cef1",
-  "still_sha256": "853c5b186dd81cae515c14373b127890a7ecaf2ef7dc662f7c71ee24884c96d1"
+  "atlas_sha256": "10b46d6a47ef12340c97d58e046855b58ea98b0c66153ea9f0ab3ce71fa452ed",
+  "still_sha256": "b02a908f42ea5d2cdbabda067f7a6d2d906b891402e4648f62326b5ac2eb2e39"
 }

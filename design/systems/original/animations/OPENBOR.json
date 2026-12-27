@@ -1,55 +1,93 @@
 {
   "key": "OPENBOR",
   "name": "OpenBOR",
-  "description": "Fist punches",
+  "description": "A boxing glove draws back and hits; a star comes out from behind it and bursts, and the glove comes back past its rest and settles",
   "cell": 256,
-  "cols": 2,
+  "cols": 8,
   "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "unique": 8,
+  "duration_ms": 2010,
   "kind": "system",
   "static": false,
-  "expected_poses": 2,
+  "expected_poses": 8,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
+    56,
     51,
-    44,
-    156,
-    181
+    143,
+    171
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1300
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 150
+    },
+    {
+      "tile": 2,
+      "ms": 40
+    },
+    {
+      "tile": 3,
+      "ms": 50
+    },
+    {
+      "tile": 4,
+      "ms": 70
+    },
+    {
+      "tile": 5,
+      "ms": 220
+    },
+    {
+      "tile": 6,
+      "ms": 70
+    },
+    {
+      "tile": 7,
+      "ms": 110
     }
   ],
-  "still_time_ms": 700,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 2097152,
   "inputs": [
-    "source/OPENBOR.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/OPENBOR/palette.txt",
+    "pixel/OPENBOR/case.txt",
+    "pixel/OPENBOR/scene.json",
+    "pixel/OPENBOR/poses/away.txt",
+    "pixel/OPENBOR/poses/back.txt",
+    "pixel/OPENBOR/poses/burst.txt",
+    "pixel/OPENBOR/poses/go.txt",
+    "pixel/OPENBOR/poses/held.txt",
+    "pixel/OPENBOR/poses/hit.txt",
+    "pixel/OPENBOR/poses/rest.txt",
+    "pixel/OPENBOR/poses/under.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/OPENBOR.png": "3a0872ed87c271b69578e9e8fd05350cae5545c07c7e3d32d2e20288c242f4c7",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/OPENBOR/palette.txt": "b230be0a39cfcbb6e1ec9f6483da4cd3dcfdc57865d48e2d714ccc6235ef53e6",
+    "pixel/OPENBOR/case.txt": "78b121df21f6614ff1c1aeb1a5171a4c48a7436792e17b5f2aa2f48f6faf976a",
+    "pixel/OPENBOR/scene.json": "f8e78044ab875e218960a33e701084ef507650ff3345e260fd2fb77995ef616f",
+    "pixel/OPENBOR/poses/away.txt": "cdcce953cadc8b91d9d266dcc92f9c2fad54abf92cacbea930a29f58a5b550cf",
+    "pixel/OPENBOR/poses/back.txt": "34a98909800b89c4957a14a11aad1373dc50f8f8437692da17ae6bcd87159b0a",
+    "pixel/OPENBOR/poses/burst.txt": "4fc6f63ae6bc81ed51d46c13e35cda4fb5cfada1a8b4f6617dafa11b978aed50",
+    "pixel/OPENBOR/poses/go.txt": "021aa6f0dd82f69cb675ac1e3d3c46d8cde8742d3ccb6da0214e3d3b1bd39b2e",
+    "pixel/OPENBOR/poses/held.txt": "8e354f1fd2007de4ed1d80eae5c9a6428a45f28870aa5bd5ecb8e8b3bdfb12e7",
+    "pixel/OPENBOR/poses/hit.txt": "a1262e2ae1068d11fb56ff0389bd3bf6ebcc20644b84d869920d6d4a0838d426",
+    "pixel/OPENBOR/poses/rest.txt": "0cb8aae794bd3e56aa5fded5a7219f4daccc54785141503c98c7643acd9fd46a",
+    "pixel/OPENBOR/poses/under.txt": "637699957030decff5ce51affbb5820cc6df583ee2b4275ba00e023d16a0be7e"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "OPENBOR.png",
   "still": "OPENBOR-still.png",
-  "atlas_sha256": "ae50b7fdea9a94d01d2eb24e6f7485d0d45a6e07ae096ec17e73870a119dae66",
-  "still_sha256": "1a87fd49c022146f79257ba80893b8f1792b34cf6b22b1ef1e0529b47c7bbb6b"
+  "atlas_sha256": "7eb6cab19bbf755f9c15c7b20bdc846dd9cec2db7103c349829ba070432269ca",
+  "still_sha256": "822ce2a51357bfccf878eff123bec66412f5d550f9a2218b19cc0f4de3ea002e"
 }

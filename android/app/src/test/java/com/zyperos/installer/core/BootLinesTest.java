@@ -54,8 +54,8 @@ public class BootLinesTest {
     public void writesTheLightsColourOfABoardThatHasOneAndReadsItBack() throws Exception {
         InstallerData.R36s r = Repo.data().r36s;
         assertEquals("green", r.board("v21").light);
-        assertEquals("blue", r.board("v30").light);
-        assertEquals("blue", r.board("v22-2534").light);
+        assertNull("its tree says blue, a unit of it is green", r.board("v30").light);
+        assertNull("its tree says blue, no unit has shown it", r.board("v22-2534").light);
         assertNull(r.board("v22").light);
         File img = r36s("panel-4v22.dtbo", "light-green.dtbo", "light-blue.dtbo");
         try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
@@ -64,24 +64,20 @@ public class BootLinesTest {
             fat.flush();
             BootLines.checkBoard(fat, r, r.board("v21"));
             assertEquals("green", R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
-            BootLines.board(fat, r, r.board("v30"));
-            fat.flush();
-            BootLines.checkBoard(fat, r, r.board("v30"));
-            assertEquals("blue", R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
             // A board whose colour is not known: the line goes
             BootLines.board(fat, r, r.board("v22"));
             fat.flush();
             BootLines.checkBoard(fat, r, r.board("v22"));
             assertNull(R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
-            assertThrows(CoreException.class, () -> BootLines.checkBoard(fat, r, r.board("v30")));
+            assertThrows(CoreException.class, () -> BootLines.checkBoard(fat, r, r.board("v21")));
         }
         // An image from before the lights' overlays: no line, and it installs
         File old = r36s("panel-4v22.dtbo");
         try (RandomAccessFile f = new RandomAccessFile(old, "rw")) {
             BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
-            BootLines.board(fat, r, r.board("v30"));
+            BootLines.board(fat, r, r.board("v21"));
             fat.flush();
-            BootLines.checkBoard(fat, r, r.board("v30"));
+            BootLines.checkBoard(fat, r, r.board("v21"));
             assertNull(R36sBoot.lightIn(read(fat, "r36s-boot.txt")));
         }
     }
@@ -97,10 +93,10 @@ public class BootLinesTest {
             BootLines.checkBoard(fat, r, r.board("hl-r45h-v22"));
             String text = read(fat, "r36s-boot.txt");
             assertEquals("r45hv22", R36sBoot.panelIn(text));
-            assertEquals("r46h", R36sBoot.handheldIn(text));
+            assertEquals("r36hpromax", R36sBoot.handheldIn(text));
             assertEquals("r45hv22", R36sBoot.partsIn(text));
             for (String id : new String[]{null, "hl-r45h-v22"}) {
-                R36sBoot.CardLines card = new R36sBoot.CardLines("r45hv22", null, "r46h", "r45hv22", null, id);
+                R36sBoot.CardLines card = new R36sBoot.CardLines("r45hv22", null, "r36hpromax", "r45hv22", null, id);
                 BootLines.keepBoard(fat, r, card);
                 fat.flush();
                 BootLines.checkKeptBoard(fat, r, card);
@@ -114,7 +110,7 @@ public class BootLinesTest {
                 CoreException e = assertThrows(CoreException.class, () -> BootLines.board(fat, r, r.board("hl-r45h-v22")));
                 assertEquals(CoreException.Kind.NO_OVERLAY, e.kind);
                 assertArrayEquals(before, fat.read("r36s-boot.txt"));
-                R36sBoot.CardLines card = new R36sBoot.CardLines("r45hv22", null, "r46h", "r45hv22", null, "hl-r45h-v22");
+                R36sBoot.CardLines card = new R36sBoot.CardLines("r45hv22", null, "r36hpromax", "r45hv22", null, "hl-r45h-v22");
                 CoreException update = assertThrows(CoreException.class, () -> BootLines.keepBoard(fat, r, card));
                 assertEquals(CoreException.Kind.KEPT_OLDER, update.kind);
                 assertArrayEquals(before, fat.read("r36s-boot.txt"));

@@ -46,6 +46,9 @@ LOG=$RUN/log
 SIZE=262144
 PSTORE=/sys/fs/pstore
 RCU_PANIC=/proc/sys/kernel/panic_on_rcu_stall
+# What tells a unit's board from its look-alikes, on a handheld sold with
+# several under one name (the R36S's boardreport); no such program elsewhere
+BOARDREPORT=${BOARDREPORT:-/usr/sbin/boardreport}
 
 # Seconds since the kernel started, as the kernel's own lines count them
 stamp() {
@@ -327,6 +330,9 @@ start() {
 	read -r _ _ _ _ _ _ WR0 _ < /sys/block/$DISK/stat
 	device "$1" >> $LOG 2> /dev/null
 	kept >> $LOG 2> /dev/null
+	# Before the copy, as the file above is made: a cluster added after it
+	# would be written while the card is busiest
+	[ -x "$BOARDREPORT" ] && "$BOARDREPORT" save "$MNT" $LOG
 	# A CPU stuck in the kernel for 21 s (an RCU stall, which the kernel
 	# reports by itself) panics instead while this runs: a hang that would
 	# have stayed on screen until the battery ran out then reboots 30 s

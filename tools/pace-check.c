@@ -82,16 +82,16 @@ int main(void)
 	 * (the address sanitizer is on in make check) */
 	{
 		menu_row rows[] = {
-			{ "Cable", "\xe2\x9c\x93", true }, MENU_RULE, MENU_HR,
+			{ "Cable", "\xe2\x9c\x93", true }, MENU_RULE, MENU_HR, MENU_GAP,
 			{ "a hint under the steps", MENU_NOTE_MARK, false },
 			{ "a body", MENU_BODY_MARK, false }, { NULL, NULL, false },
 		};
-		unsigned a = pace_menu(1, "Heading", rows, 6, 0);
+		unsigned a = pace_menu(1, "Heading", rows, 7, 0);
 
-		CHECK(a == pace_menu(1, "Heading", rows, 6, 0), "the same rows hash apart");
-		CHECK(a != pace_menu(1, "Heading", rows, 6, 1), "the cursor is not in the key");
+		CHECK(a == pace_menu(1, "Heading", rows, 7, 0), "the same rows hash apart");
+		CHECK(a != pace_menu(1, "Heading", rows, 7, 1), "the cursor is not in the key");
 		rows[0].value = "waiting";
-		CHECK(a != pace_menu(1, "Heading", rows, 6, 0), "a value is not in the key");
+		CHECK(a != pace_menu(1, "Heading", rows, 7, 0), "a value is not in the key");
 		CHECK(pace_menu(1, NULL, NULL, 0, -1) == pace_menu(1, NULL, NULL, 0, -1), "no rows: not the same key");
 	}
 

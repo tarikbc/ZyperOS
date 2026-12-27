@@ -113,6 +113,13 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets);
 /* The same, asked of the supplicant: three wpa_cli forks, so a caller on a
  * per-frame path keeps its own clock. False with no supplicant. */
 bool wifi_rejoining(void);
+/* How long a join is waited for, wifi_connect's and a game's start's */
+#define WIFI_JOIN_WAIT_MS 20000u
+/* Whether a join under way is still waited for: WIFI_JOIN_WAIT_MS from the
+ * first look that saw it. An access point can refuse the
+ * handheld, have another security than the one saved, or give no address, and
+ * the supplicant tries for ever. `since` starts at 0. Pure. */
+bool wifi_join_waits(unsigned *since, bool joining, unsigned now_ms);
 
 /* Associate, and on success write the credential to wpa_supplicant.conf and
  * take a DHCP lease. `psk` may be NULL or empty for an open network. Blocking,

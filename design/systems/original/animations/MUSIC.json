@@ -10,6 +10,8 @@
   "kind": "card-folder",
   "static": true,
   "expected_poses": 1,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
     0,
     0,
@@ -22,26 +24,26 @@
       "ms": 1000
     }
   ],
-  "still_time_ms": 900,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 262144,
   "inputs": [
-    "source/MUSIC.png"
+    "pixel/MUSIC/palette.txt",
+    "pixel/MUSIC/case.txt",
+    "pixel/MUSIC/scene.json"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/card-folders.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/MUSIC.png": "e3fc6b6284c04f5b21acc945ca0d86060ffac0d54e91fff3845e56b358be8fc6"
+    "pixel/MUSIC/palette.txt": "05e7e6799f0ad9e23a06fb6d83b8797b42458ba15f8919a42438aff61c3edf7d",
+    "pixel/MUSIC/case.txt": "70db5ad42b066f4e584471879bd94909bd2a6c970f2f9957ff9d193aa4c7d277",
+    "pixel/MUSIC/scene.json": "dd4898e8caeb0dda0987a28613980d181153e3372474b4398e8a9270c3915246"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/card-folders.js": "2d88a4acd99659a1889af79b4080a40a3615792bd23c1ab43d67198152aab498"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "MUSIC.png",
   "still": "MUSIC-still.png",
-  "atlas_sha256": "51165f9e788f7945b416d05b93d85d3ac8c2043d62bb0a7e99192a35d1e925e3",
-  "still_sha256": "c91598385fbd22ed1f3294db73d468d0390a9883d6e500be86bf9250e063c1c0"
+  "atlas_sha256": "c837db7ee9e268504a9c34371a1e1dad95562c52f22f22f784fdfb7ff9ddadba",
+  "still_sha256": "c837db7ee9e268504a9c34371a1e1dad95562c52f22f22f784fdfb7ff9ddadba"
 }

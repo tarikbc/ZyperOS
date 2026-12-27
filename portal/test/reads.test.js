@@ -52,6 +52,8 @@ describe("the database that counts", () => {
     expect(await said(DB)).toEqual(await said(env.DB));
     expect((await DB.prepare("SELECT title FROM requests WHERE id > ? AND title != ?").bind(0, "One").all()).results).toEqual([{ title: "Two" }]);
     const upd = "UPDATE requests SET body = 'x'";
+    // The triggers' own changes are in the number, and a second run changes no words
+    await run(upd);
     expect((await DB.prepare(upd).run()).meta.changes).toBe((await env.DB.prepare(upd).run()).meta.changes);
     expect((await DB.batch([DB.prepare("SELECT COUNT(*) AS n FROM requests"), DB.prepare("SELECT title FROM requests WHERE title = ?").bind("Two")])).map(r => r.results)).toEqual([[{ n: 2 }], [{ title: "Two" }]]);
     await expect(DB.prepare("SELECT * FROM no_table").all()).rejects.toThrow(/no such table/);
@@ -84,7 +86,7 @@ describe("the database that counts", () => {
   });
   it("is what every way into the Worker gets: a page, a tool, the timer, Zyper's forms", async () => {
     const [c] = await signedIn("tarik", { github: "tarikbc", maint: true }), before = async () => { const x = isolate({ rows: READS.write }); return x; };
-    for (const [what, f] of [["a page", x => call("/board", { envOver: { DB: x.DB } })], ["a maintainer's", x => call("/board/inbox", { cookie: c, envOver: { DB: x.DB } })], ["the timer", x => worker.scheduled({ scheduledTime: NOON }, { ...env, DB: x.DB }, { waitUntil() {} })]]) {
+    for (const [what, f] of [["a page", x => call("/board", { envOver: { DB: x.DB } })], ["a maintainer's", x => call("/board/control-room", { cookie: c, envOver: { DB: x.DB } })], ["the timer", x => worker.scheduled({ scheduledTime: NOON }, { ...env, DB: x.DB }, { waitUntil() {} })]]) {
       const x = await before(); await f(x);
       expect(x.of(WRITES), what).toBeGreaterThan(0);
     }
@@ -285,7 +287,7 @@ describe("the two steps", () => {
 });
 
 // The routes' own addresses, one each (test/cache-control.test.js has the GET ones)
-const PATHS = ["/board", "/board/new", "/board/1", "/board/control-room", "/board/inbox", "/board/inbox?drafts=1", "/board/inbox/2/close", "/board/1/edit", "/board/inbox/2/merge", "/board/inbox/2/merge/1", "/board/v/1.1.3", "/board/founding", "/board/discord", "/board/inbox/sessions", "/board/pack",
+const PATHS = ["/board", "/board/new", "/board/1", "/board/control-room", "/board/control-room/drafts", "/board/inbox/2/close", "/board/1/edit", "/board/inbox/2/merge", "/board/inbox/2/merge/1", "/board/v/1.1.3", "/board/founding", "/board/discord", "/board/inbox/sessions", "/board/pack",
   "/board/t/1.1.3-rc.1", "/board/me", "/board/updates", "/board/me/delete", "/board/community.json", "/board/tips/latest.json", "/board/inbox/tips"];
 async function board() {
   const [c, p] = await signedIn("tarik", { github: "tarikbc", maint: true });

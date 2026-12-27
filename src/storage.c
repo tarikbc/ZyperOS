@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > Storage's numbers: src/storage.h says what and why. */
 #include "storage.h"
+#include "card2io.h"
 #include "dscache.h"
 
 #include "atomic.h"
@@ -103,8 +104,8 @@ size_t st_media_suffix(const char *name, bool *video)
 {
 	/* The longest first: ".png.part" before ".part" would never be asked,
 	 * but ".mp4.snap" must not read as ".snap" */
-	static const char *const SUF[] = { ".png.part", ".mp4.part", ".mp4.snap", ".png.sgdb",
-	                                   ".png.tmp", ".png", ".mp4" };
+	static const char *const SUF[] = { ".png.part", ".mp4.part", ".mp4.snap", ".png.sgdb.part", ".png.sgdb",
+	                                   ".png.new.part", ".png.new", ".png.tmp", ".png", ".mp4" };
 	size_t n = strlen(name), i;
 
 	for (i = 0; i < sizeof SUF / sizeof SUF[0]; i++)
@@ -697,7 +698,7 @@ static unsigned long long unused_in(const char *dir, const char **names, int nn,
 		if (has_name(names, nn, stem)) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
 		if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-		if (del && unlink(p) != 0) continue;
+		if (del && card2io_unlink(p) != 0) continue;
 		sum += alloc_of(&st);
 		if (video) (*snaps)++;
 		else (*covers)++;

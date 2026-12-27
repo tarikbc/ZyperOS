@@ -32,8 +32,10 @@ The genuine tree itself stays as it is for every other board.
          as its stock tree has them (3140 mAh, board R36S-V12 Panel 0's), and
          its name.
 
-  r45hv22  the R36H Pro Max on HL-R45H-V22: LDO9 powers its USB Wi-Fi,
-           with the test card's backlight PWM, rumble GPIO and OPP settings.
+  r45hv22  the R36H Pro Max on HL-R45H-V22: LDO9 powers its USB Wi-Fi, FN
+           is on GPIO0_B5, active low, as the joypad's BTN_MODE, its motor's
+           line is GPIO2_C5, its backlight's PWM period 40 us, and its
+           CPU's 1.416 GHz step is off.
 
   rgb20s the Powkiddy RGB20S: GPIO0_B7 is its rumble motor's line, driven by
          PWM0, not the OTG port's 5 V switch (vcc_host) it is on the genuine
@@ -55,8 +57,9 @@ led-low-color "green", "blue"; overlays/light-ID.dtbo names one, which
 r36s-boot.txt's zy_light=ID picks, laid after the board's overlay:
 
   green  my R36S-V21, seen green.
-  blue   R36S-V22 2534 and R36S-V30 2603, whose makers' trees say so
-         (led-high-color "red", led-low-color "blue" on their gpio_leds).
+  blue   for a player who sees blue. The makers' trees of R36S-V22 2534 and
+         R36S-V30 2603 say it (led-low-color "blue" on their gpio_leds), and
+         a V30 2603 is green: no board's card gets it from the installers.
 
   r36s-board-check.py
       Each overlay: its .dtbo is dtc's build of its .dts; it holds the
@@ -158,7 +161,6 @@ JOYPAD_PROPS = ['pwm-names', 'pwms', 'rumble-boost-strong', 'rumble-boost-weak']
 MOTOR_LABELS = ['joypad', 'pwm0', 'usb20_otg', 'vcc_host']
 # GPIO0_B7: bank 0, pin 15
 B7 = (0, 15)
-FN_MARKER = 'zyperos,joypad-fn'
 FN_PIN = 'r45hv22_fn_pin'
 FN_GROUP = 'r45hv22-buttons'
 FN_GPIO = (0, 13, 1)
@@ -170,7 +172,7 @@ def targets(b):
     return (['/'] if b['model'] else []) + ([b['rail']] if 'rail' in b else []) + ([JOYPAD] if 'rumble' in b else []) + \
         ([BATTERY] if 'battery' in b else []) + ([BACKLIGHT] if 'backlight_pwm' in b else []) + \
         ([b['disabled_opp']] if 'disabled_opp' in b else []) + \
-        (['/chosen', 'pinctrl'] if b.get('fn') else [])
+        (['pinctrl'] if b.get('fn') else [])
 
 
 def battery_ok(node, b):
@@ -276,9 +278,6 @@ def check_overlay(bid, b):
 
 
 def check_fn_overlay(o, pad):
-    marker = o.by.get('/chosen')
-    check(marker is not None and marker.props == {FN_MARKER: b''} and not marker.kids,
-          'chosen declares only the physical Fn marker')
     pinctrl = o.by.get('pinctrl')
     group = pinctrl.at(FN_GROUP) if pinctrl is not None else None
     pin = group.at('fn-pin') if group is not None else None
@@ -515,7 +514,7 @@ def check_wiring():
           'boot-slots.cmd: zyperos.board= names the board for Report a Bug (its id, else the clone or the panel)')
     txt = read('plastron/buildroot/board/r36s/r36s-boot.txt')
     check(not re.search(r'^\s*zy_board=', txt, re.M) and all('\n#zy_board=%s\n' % i in txt for i in BOARDS if i not in own)
-          and all('zy_board_id=%s' % i in txt for i in own),
+          and all('(its id is %s)' % i in txt for i in own),
           'r36s-boot.txt: each board\'s line there, commented out (a card as built picks none)')
     # The light's colours: every overlay on the card, laid after the
     # board's, never on a clone's tree, each line commented out
@@ -553,7 +552,7 @@ def check_wiring():
                           '/overlays/light-blue.dtbo']),
                         ('zy_panel=4v22\nzy_board_id=v21\n', ['/overlays/panel-4v22.dtbo']),
                         ('zy_clone=v2p1\nzy_board_id=v30\n', ['/overlays/clone-v2p1.dtbo']),
-                        ('zy_panel=r45hv22\nzy_board=r45hv22\nzy_handheld=r46h\n',
+                        ('zy_panel=r45hv22\nzy_board=r45hv22\nzy_handheld=r36hpromax\n',
                          ['/overlays/panel-r45hv22.dtbo', '/overlays/board-r45hv22.dtbo']),
                         ('zy_clone=v2p1\nzy_light=blue\n', ['/overlays/clone-v2p1.dtbo'])):
         card = dict(files, **{'/r36s-boot.txt': lines})
@@ -615,7 +614,7 @@ def check_applied(bid, b, base, tool):
                 pad = sym(z, JOYPAD)
                 pins = sym(z, 'pinctrl') + '/' + FN_GROUP
                 added = {pins, pins + '/fn-pin'}
-                changed |= {('/chosen', FN_MARKER), ('/__symbols__', FN_PIN),
+                changed |= {('/__symbols__', FN_PIN),
                             (pad, 'pinctrl-0'), (pad + '/sw13', 'gpios'), (pad + '/sw13', 'linux,code')}
             skip = lambda path: path in added or (rail is not None and (path == rail or path.startswith(rail + '/')))
             rest = lambda root: [(p_, [kv for kv in props if (p_, kv[0]) not in changed])
@@ -665,11 +664,9 @@ def has_lines(root, b):
 
 
 def fn_lines(root):
-    chosen = root.at('/chosen')
     pad, pin, buttons, pull_up = (labelled(root, label) for label in (JOYPAD, FN_PIN, 'btn_pins', 'pcfg_pull_up'))
     sw = pad.at('sw13') if pad is not None else None
-    return (chosen is not None and chosen.props.get(FN_MARKER) == b''
-            and sw is not None and sw.u32s('linux,code') == [BTN_MODE]
+    return (sw is not None and sw.u32s('linux,code') == [BTN_MODE]
             and cc.gpio_of(root, by_phandle(root), sw, 'gpios') == FN_GPIO
             and pin is not None and buttons is not None and pull_up is not None
             and pin.path == sym(root, 'pinctrl') + '/' + FN_GROUP + '/fn-pin'

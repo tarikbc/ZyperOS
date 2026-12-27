@@ -31,7 +31,18 @@
  * in it, and the game runs on from it. FLAG is 8 there, as the buildbot core
  * always had it, since one side has no record of the card.
  *
- * Each in a process of its own, as a game is. Exit 0 when all hold. */
+ * Then one game after another in the same process, as Diatom plays them: it
+ * keeps the core loaded. Upstream formats the cards in retro_init alone, so
+ * the next game, with no .srm yet, had the last one's card in slot 1:
+ *
+ *   - the next game: its card is an empty one before its first frame, in
+ *     slot 1, and in slot 2 by the hash its state records.
+ *   - its own .srm, copied in after the load, is what it plays with.
+ *   - a reset keeps the card.
+ *   - slot 2 on "shared", the core's default and ZyperOS's: one file for all
+ *     games, so the next game has what the last one saved there.
+ *
+ * The others each in a process of their own. Exit 0 when all hold. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -50,7 +61,8 @@
 #define SECTOR  0x3F            /* the one the program writes */
 #define NEW     8u              /* FLAG's "new card" */
 
-static char sysdir[600], savedir[600], exe[600];
+static char sysdir[600], savedir[600], exe[600], exe2[600];
+static const char *slot2 = "none";
 static int fails;
 
 static void core_log(enum retro_log_level l, const char *fmt, ...)
@@ -81,7 +93,7 @@ static bool env(unsigned cmd, void *data)
 
 		/* Slot 1 is the frontend's, as Diatom has it: the .srm */
 		if (!strcmp(v->key, "pcsx_rearmed_memcard1")) { v->value = "libretro"; return true; }
-		if (!strcmp(v->key, "pcsx_rearmed_memcard2")) { v->value = "none"; return true; }
+		if (!strcmp(v->key, "pcsx_rearmed_memcard2")) { v->value = slot2; return true; }
 		/* No BIOS file: the core's own */
 		if (!strcmp(v->key, "pcsx_rearmed_bios"))     { v->value = "HLE"; return true; }
 		/* The interpreter: a container may not map code */
@@ -123,8 +135,12 @@ static const uint32_t PROGRAM[] = {
 	0x00000000, 0xA620000A, 0x03E00008, 0x00000000,
 };
 
-/* A PS-EXE: the header, then the program, loaded and started at 0x80010000 */
-static int write_exe(const char *path)
+#define SELECT1 0x34080003u     /* the program's "TX on, slot 1 selected" */
+#define SELECT2 0x34082003u     /* the same for slot 2 */
+
+/* A PS-EXE: the header, then the program, loaded and started at 0x80010000.
+ * `select` is SELECT1, or SELECT2 for one that plays with slot 2's card */
+static int write_exe(const char *path, uint32_t select)
 {
 	static uint8_t f[0x1000];
 	FILE *o;
@@ -136,7 +152,8 @@ static int write_exe(const char *path)
 	put32(f + 0x1C, 0x800);                 /* t_size */
 	put32(f + 0x30, 0x801FFF00);            /* s_addr */
 	memcpy(f + 0x4C, "Sony Computer Entertainment Inc. for North America area", 55);
-	for (i = 0; i < sizeof PROGRAM / 4; i++) put32(f + 0x800 + 4 * i, PROGRAM[i]);
+	for (i = 0; i < sizeof PROGRAM / 4; i++)
+		put32(f + 0x800 + 4 * i, PROGRAM[i] == SELECT1 ? select : PROGRAM[i]);
 	o = fopen(path, "wb");
 	if (!o || fwrite(f, 1, sizeof f, o) != sizeof f) return -1;
 	return fclose(o);
@@ -189,11 +206,32 @@ static void (*run)(void);
 #define SYM(ret, name, args) ret (*name)args = (ret (*)args)dlsym(h, #name); \
 	if (!name) { printf("  FAIL no %s in the core\n", #name); return 1; }
 
+/* A program loaded in the core, and what it plays with */
+static int load(const char *path)
+{
+	SYM(bool, retro_load_game, (const struct retro_game_info *))
+	SYM(void *, retro_get_memory_data, (unsigned))
+	SYM(size_t, retro_get_memory_size, (unsigned))
+	struct retro_game_info game;
+
+	memset(&game, 0, sizeof game);
+	game.path = path;
+	if (!retro_load_game(&game)) { printf("  FAIL the core did not load the program\n"); return 1; }
+	ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+	card = retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+	card_n = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+	if (!ram) { printf("  FAIL no main RAM from the core\n"); return 1; }
+	if (!card || card_n != 128 * 1024) {
+		printf("  FAIL no memory card in slot 1 from the core (%zu bytes)\n", card_n);
+		return 1;
+	}
+	memset(ram + AT, 0, 24);                /* nothing of the last program's */
+	return 0;
+}
+
 /* The core, up with the program loaded: what Diatom does before a state */
 static int boot(void)
 {
-	struct retro_game_info game;
-
 	h = dlopen(getenv("CORE"), RTLD_NOW);
 	if (!h) { printf("  FAIL dlopen: %s\n", dlerror()); return 1; }
 	{
@@ -204,10 +242,7 @@ static int boot(void)
 		SYM(void, retro_set_input_poll, (retro_input_poll_t))
 		SYM(void, retro_set_input_state, (retro_input_state_t))
 		SYM(void, retro_init, (void))
-		SYM(bool, retro_load_game, (const struct retro_game_info *))
 		SYM(void, retro_run, (void))
-		SYM(void *, retro_get_memory_data, (unsigned))
-		SYM(size_t, retro_get_memory_size, (unsigned))
 
 		retro_set_environment(env);
 		retro_set_video_refresh(video);
@@ -216,20 +251,9 @@ static int boot(void)
 		retro_set_input_poll(poll_);
 		retro_set_input_state(input);
 		retro_init();
-		memset(&game, 0, sizeof game);
-		game.path = exe;
-		if (!retro_load_game(&game)) { printf("  FAIL the core did not load the program\n"); return 1; }
 		run = retro_run;
-		ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
-		card = retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
-		card_n = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
 	}
-	if (!ram) { printf("  FAIL no main RAM from the core\n"); return 1; }
-	if (!card || card_n != 128 * 1024) {
-		printf("  FAIL no memory card in slot 1 from the core (%zu bytes)\n", card_n);
-		return 1;
-	}
-	return 0;
+	return load(exe);
 }
 
 static uint32_t at(unsigned off) { return get32(ram + AT + off); }
@@ -333,7 +357,110 @@ static int resumed(const char *tag, int how)
 	return fails;
 }
 
-/* One run on `core`, in a process of its own, as a game is */
+/* The program on to its write */
+static int to_write(void)
+{
+	int i;
+
+	for (i = 0; i < 120 && at(4) != 2; i++) run();
+	if (at(0) == MAGIC && at(4) == 2) return 0;
+	printf("  FAIL the program did not run to its write (%08x, %u)\n", at(0), at(4));
+	return 1;
+}
+
+/* What mk/patches/pcsx_rearmed-memcard-resume.patch records in a state: its
+ * magic, then the FNV-1a of slot 1's card and of slot 2's */
+#define RECORD 0x4644434Du      /* "MCDF" */
+
+static uint64_t fnv(const uint8_t *d, size_t n)
+{
+	uint64_t v = 0xcbf29ce484222325ull;
+
+	while (n--) v = (v ^ *d++) * 0x100000001b3ull;
+	return v;
+}
+
+static int slot2_hash(uint64_t *v)
+{
+	SYM(size_t, retro_serialize_size, (void))
+	SYM(bool, retro_serialize, (void *, size_t))
+	size_t n = retro_serialize_size(), i;
+	uint8_t *s = calloc(1, n);
+	int found = 0;
+
+	if (!s || !retro_serialize(s, n)) { printf("  FAIL no state\n"); return 1; }
+	for (i = 0; i + 20 <= n && !found; i++)
+		if (get32(s + i) == RECORD) {
+			*v = get32(s + i + 12) | (uint64_t)get32(s + i + 16) << 32;
+			found = 1;
+		}
+	free(s);
+	if (!found) printf("  FAIL no record of the cards in the state\n");
+	return !found;
+}
+
+/* Games in the core Diatom keeps loaded: the first saves on slot 1's card, the
+ * second on slot 2's, one has a .srm of its own, and two share slot 2's file */
+static int next_game(const char *tag, int how)
+{
+	SYM(void, retro_unload_game, (void))
+	SYM(void, retro_reset, (void))
+	static uint8_t empty[128 * 1024], srm[128 * 1024];
+	char file[700];
+	uint8_t *shared;
+	size_t n;
+	uint64_t v;
+	int i;
+
+	(void)tag;
+	(void)how;
+	memcpy(empty, card, card_n);            /* as retro_init left it */
+	if (to_write()) return 1;
+	check(sector_is(0xA5), "the first game's save is on slot 1's card");
+
+	retro_unload_game();
+	if (load(exe2)) return 1;
+	check(!memcmp(card, empty, card_n), "the next game, with no .srm: slot 1's card is an empty one");
+	if (to_write() || slot2_hash(&v)) return 1;
+	check(v != fnv(empty, sizeof empty), "its save is on slot 2's card");
+
+	retro_unload_game();
+	if (load(exe)) return 1;
+	run();
+	if (slot2_hash(&v)) return 1;
+	check(v == fnv(empty, sizeof empty), "the game after it: slot 2's card is an empty one");
+
+	retro_unload_game();
+	if (load(exe)) return 1;
+	memcpy(srm, empty, sizeof srm);
+	memset(srm + 10 * 128, 0x5A, 128);
+	memcpy(card, srm, card_n);              /* its .srm, as Diatom reads it in */
+	if (to_write()) return 1;
+	memset(srm + SECTOR * 128, 0xA5, 128);
+	check(!memcmp(card, srm, card_n), "a game with a .srm: its card is that and what it wrote");
+	retro_reset();
+	put32(ram + AT + 4, 0);
+	for (i = 0; i < 30; i++) run();
+	check(!memcmp(card, srm, card_n), "after a reset: the same card");
+
+	slot2 = "shared";
+	snprintf(file, sizeof file, "%s/pcsx-card2.mcd", savedir);
+	retro_unload_game();
+	if (load(exe2) || to_write()) return 1;
+	shared = read_file(file, &n);
+	if (!shared || n != sizeof empty) { printf("  FAIL no shared card in the save folder\n"); return 1; }
+	for (i = 0; i < 128 && shared[SECTOR * 128 + i] == 0xA5; i++) ;
+	check(i == 128, "slot 2 on \"shared\": a game's save is in the file");
+	retro_unload_game();
+	if (load(exe)) return 1;
+	run();
+	if (slot2_hash(&v)) return 1;
+	check(v == fnv(shared, n), "the next game: slot 2's card is that file, the save in it");
+	free(shared);
+	return fails;
+}
+
+/* One run on `core`, in a process of its own */
 static int in_child(const char *core, int (*fn)(const char *, int), const char *tag, int how)
 {
 	pid_t p = fork();
@@ -341,6 +468,7 @@ static int in_child(const char *core, int (*fn)(const char *, int), const char *
 
 	if (p == 0) {
 		setenv("CORE", core, 1);
+		if (fn == next_game) slot2 = "libretro";
 		_exit(boot() ? 1 : fn(tag, how));
 	}
 	if (p < 0 || waitpid(p, &st, 0) != p) return 1;
@@ -363,9 +491,10 @@ int main(int argc, char **argv)
 	snprintf(sysdir, sizeof sysdir, "%s/system", dir);
 	snprintf(savedir, sizeof savedir, "%s/saves", dir);
 	snprintf(exe, sizeof exe, "%s/mcdtest.exe", dir);
+	snprintf(exe2, sizeof exe2, "%s/mcdtest2.exe", dir);
 	mkdir(sysdir, 0755);
 	mkdir(savedir, 0755);
-	if (write_exe(exe)) { perror(exe); return 2; }
+	if (write_exe(exe, SELECT1) || write_exe(exe2, SELECT2)) { perror(exe); return 2; }
 
 	printf("the memory card across a resume, in %s\n", core);
 	if (in_child(core, played, "core", 0)) {
@@ -384,6 +513,8 @@ int main(int argc, char **argv)
 		bad |= in_child(core, resumed, "other", OTHER_CORE);
 		bad |= in_child(other, resumed, "core", THIS_CORE);
 	}
+	printf("one game after another in the loaded core\n");
+	bad |= in_child(core, next_game, "next", 0);
 	printf(bad ? "FAILED\n" : "all ok\n");
 	return bad;
 }

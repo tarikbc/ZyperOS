@@ -44,9 +44,9 @@ pub const PANELS: [&str; 11] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 22] = [
-    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "ultrav1",
-    "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
+pub const CLONES: [&str; 24] = [
+    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "r36prop4",
+    "rx6h", "ultrav1", "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548", "ssv06",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -55,7 +55,7 @@ pub const CLONES: [&str; 22] = [
 /// Plus's own panel names it), or whose panel another handheld has too (the
 /// R46H's V20 panel, which the R40XX Pro Max's stock tree has). The only
 /// values zy_handheld= is given here.
-pub const HANDHELDS: [&str; 2] = ["r36h", "r46h"];
+pub const HANDHELDS: [&str; 3] = ["r36h", "r46h", "r36hpromax"];
 
 /// The genuine boards' own parts a board's zy_board= line names: each one's
 /// overlay, overlays/board-ID.dtbo (plastron's board/r36s/overlays/), laid on
@@ -199,7 +199,8 @@ pub const NOT_SURE: &str = "not-sure";
 /// 640x480, overlays made from their stock trees) and a motor on a line the
 /// R36S has none on: their lines name the panel, the handheld (zy_handheld=
 /// r46h) and the board's parts (zy_board=r46h or r46hv22). HL-R45H-V22
-/// uses the R46H software profile with its own panel and board overlays.
+/// is the R36H Pro Max, a landscape case of its own with an FN key on its
+/// top edge, a 1024x768 panel and its board's parts (zy_board=r45hv22).
 /// Other revisions of HL-R45H and HL-R40PRO-MAX, HL-R50H, HL-R50S remain unlisted.
 ///
 /// The Powkiddy RGB20S is the R36S's board design with a panel of its own
@@ -229,14 +230,13 @@ pub const NOT_SURE: &str = "not-sure";
 /// K36's board, a row for each of the same two panels, their right stick
 /// not turned round as the K36's is (the board comes both ways): the Panel 4
 /// one's stock tree came on a board printed R36S-V20 2025-05-18.
+/// And the RX6H, whose stock trees (rf3700kg3sa_boe.dtb) give one overlay.
 ///
-/// The light's colour with its line low, where it is known: blue for
-/// R36S-V30 (its stock tree, 2603, the only one dArkOSen-R36S has, says
-/// led-low-color "blue") and for R36S-V22 2534 (its stock tree says the
-/// same; the V22's other trees, 2535, 2545, 2548 and its plain one, name no
-/// colour, so that row stays apart); green for R36S-V21 (its stock trees
-/// name no colour; my R36S-V21, on panel 4v22, is green). No other board's
-/// tree names one, so their cards say "Green or Blue".
+/// The light's colour with its line low, where a unit has shown it: green
+/// for R36S-V21 (my R36S-V21, on panel 4v22). A stock tree is no proof:
+/// R36S-V30's (2603) says led-low-color "blue", and a unit printed 2603 is
+/// green (2026-12-24). R36S-V22 2534's says blue too, and no unit has shown
+/// it. So their cards, and every other board's, say "Green or Blue".
 ///
 /// And the boards printed Y3506 (the R36S "Soy Sauce"), on a tree of their
 /// own (plastron's board/r36s/dts/rk3326-gameconsole-r36s-y3506-zyperos.dts,
@@ -247,7 +247,7 @@ pub const NOT_SURE: &str = "not-sure";
 /// made for them, for a board whose screen stays black with its mark's; and
 /// boards Y3506_V04_20250529 marked 2548 and Y3506_V06_20260120, each from
 /// its own tree: Panel 2's panel, their own sound and battery.
-pub const BOARDS: [Board; 50] = [
+pub const BOARDS: [Board; 52] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false, handheld: None, parts: None, light: None },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -261,12 +261,12 @@ pub const BOARDS: [Board; 50] = [
     board("v21-2537", "R36S-V21 2537 or 2547", "common", "4"),
     // R36S-V22 2024-12-18, and its 2535, 2545 and 2548: panel 4v22
     board("v22", "R36S-V22", "common", "4v22"),
-    // R36S-V22 2024-12-18 2534: panel 4v22, and its light blue low, as its
-    // stock tree says
-    lit(board("v22-2534", "R36S-V22 2534", "common", "4v22"), "blue"),
-    // R36S-V30 2025-18-11 2603: panel 4v22, and its light blue low, as its
-    // stock tree says
-    lit(board("v30", "R36S-V30", "common", "4v22"), "blue"),
+    // R36S-V22 2024-12-18 2534: panel 4v22; its stock tree says its light is
+    // blue low, not seen on a unit, so no colour
+    board("v22-2534", "R36S-V22 2534", "common", "4v22"),
+    // R36S-V30 2025-18-11 2603: panel 4v22; its stock tree says its light is
+    // blue low, and a unit of it is green, so no colour
+    board("v30", "R36S-V30", "common", "4v22"),
     // R36S Plus-V20 2025-03-18 (2551): the R36S Plus, its 720x720 ST7703
     // panel the same in dArkOSen-R36S's, dArkOSRE-R36's and arkos4clone's
     // trees for it
@@ -279,8 +279,8 @@ pub const BOARDS: [Board; 50] = [
     // HL-R36H-V21 2024-11-18: the R36H, panel 4v22 (its tree is R36S-V21
     // 2544's but for its name and one line of the BSP charger's)
     carried("hl-r36h-v21", "HL-R36H-V21", "4v22", "r36h"),
-    // HL-R45H-V22: tested with its 1024x768 panel and board overlays and the R46H profile.
-    carried_parts("hl-r45h-v22", "HL-R45H-V22 (R36H Pro Max)", "r45hv22", "r46h", "r45hv22"),
+    // HL-R45H-V22: the R36H Pro Max, its 1024x768 panel and its board's parts
+    carried_parts("hl-r45h-v22", "HL-R45H-V22 (R36H Pro Max)", "r45hv22", "r36hpromax", "r45hv22"),
     // HL-R46H-V20 2025-09-09: the R46H, its 1024x768 panel (its tree is
     // R36S-V21 2544's but for its name, its panel, its backlight and a
     // motor on GPIO2_C5)
@@ -320,6 +320,12 @@ pub const BOARDS: [Board; 50] = [
     // R36S-V20 2025-05-18 too
     clone("eep4", "R36S EE clone · Panel 4", false),
     clone("k36p4", "K36 · Panel 4", false),
+    // For the R36 Pros that run on K36 · Panel 4: the same screen and sticks,
+    // their speaker on the headphone output and their own battery
+    clone("r36prop4", "XiFan R36 Pro (K36 · Panel 4 screen)", false),
+    // The RX6H: the K36 Panel 4's lines and panel, its right stick alone
+    // turned round, its speaker on an amplifier fed from the headphone output
+    clone("rx6h", "RX6H", false),
     clone("ultrav1", "R36 Ultra · V1", false),
     clone("ultrav2", "R36 Ultra · V2", false),
     // GRC802-MB V1.1-20260305: its 1024x768 panel, FN, L2 and R2 on lines of
@@ -855,10 +861,11 @@ pub(crate) mod tests {
         // The light's colour with its line low, where it is known
         let light = |id: &str| find(id).unwrap().light;
         assert_eq!(light("v21"), Some("green"));
-        assert_eq!(light("v22-2534"), Some("blue"));
-        assert_eq!(light("v30"), Some("blue"));
+        // Their stock trees say blue, and a unit of the V30 is green
+        assert_eq!(light("v22-2534"), None);
+        assert_eq!(light("v30"), None);
         let lit: Vec<&str> = BOARDS.iter().filter(|b| b.light.is_some()).map(|b| b.id).collect();
-        assert_eq!(lit, ["v21", "v22-2534", "v30"]);
+        assert_eq!(lit, ["v21"]);
         // dArkOSRE's list: V2 Panel 1, V3 Panel 3 and Panel A, G80CA Panel 8
         let tested: Vec<&str> = BOARDS.iter().filter(|b| b.tested).map(|b| b.id).collect();
         assert_eq!(tested, ["v2p1", "v3p3", "v3pa", "g80p8"]);
@@ -1106,11 +1113,11 @@ pub(crate) mod tests {
         let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
         let at = lines.iter().position(|l| *l == "#zy_light=green").expect("its help's example");
         assert_eq!(lines[at + 1], "zy_light=green", "after its example");
-        let out = into_boot(lit(), "v30").unwrap();
-        assert_eq!(light_in(&boot_txt(&out).unwrap()), Some("blue"));
-        assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v22-2534").unwrap()).unwrap()), Some("blue"));
+        for id in ["v22-2534", "v30"] {
+            assert_eq!(light_in(&boot_txt(&into_boot(lit(), id).unwrap()).unwrap()), None, "{id}");
+        }
         // Made again for a board whose colour is not known: the line gone
-        let again = boot_txt(&into_boot(out, "v22").unwrap()).unwrap();
+        let again = boot_txt(&into_boot(into_boot(lit(), "v21").unwrap(), "v22").unwrap()).unwrap();
         assert_eq!(again, with_board_id(&with_board(CARDS, "4v22"), Some("v22")));
         assert_eq!(light_in(&again), None);
         // With the motor ticked, the light still
@@ -1118,8 +1125,8 @@ pub(crate) mod tests {
         // A clone board never gets one
         assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v2p1").unwrap()).unwrap()), None);
         // An image from before the lights' overlays: no line, and it installs
-        let old = boot_txt(&into_boot(r36s_boot(&PANELS), "v30").unwrap()).unwrap();
-        assert_eq!(old, with_board_id(&with_board(CARDS, "4v22"), Some("v30")));
+        let old = boot_txt(&into_boot(r36s_boot(&PANELS), "v21").unwrap()).unwrap();
+        assert_eq!(old, with_board_id(&with_board(CARDS, "4v22"), Some("v21")));
         assert_eq!(light_in(&old), None);
         // The card's file names each colour's line, commented out
         for l in LIGHTS {
@@ -1175,7 +1182,7 @@ pub(crate) mod tests {
             [
                 ("hl-r36h-v20", Some("4"), Some("r36h")),
                 ("hl-r36h-v21", Some("4v22"), Some("r36h")),
-                ("hl-r45h-v22", Some("r45hv22"), Some("r46h")),
+                ("hl-r45h-v22", Some("r45hv22"), Some("r36hpromax")),
                 ("hl-r46h-v20", Some("r46h"), Some("r46h")),
                 ("hl-r46h-v22", Some("r46hv22"), Some("r46h")),
             ]
@@ -1369,11 +1376,11 @@ pub(crate) mod tests {
         let out = into_boot(r36s_boot(&PANELS), "hl-r45h-v22").unwrap();
         let text = boot_txt(&out).unwrap();
         assert_eq!((panel_in(&text), handheld_in(&text), parts_in(&text), board_id_in(&text)),
-                   (Some("r45hv22"), Some("r46h"), Some("r45hv22"), Some("hl-r45h-v22")));
-        for existing in [text.as_str(), "zy_panel=r45hv22\nzy_handheld=r46h\nzy_board=r45hv22\n"] {
+                   (Some("r45hv22"), Some("r36hpromax"), Some("r45hv22"), Some("hl-r45h-v22")));
+        for existing in [text.as_str(), "zy_panel=r45hv22\nzy_handheld=r36hpromax\nzy_board=r45hv22\n"] {
             let kept = boot_txt(&keep_into_boot(r36s_boot(&PANELS), existing).unwrap()).unwrap();
             assert_eq!((panel_in(&kept), handheld_in(&kept), parts_in(&kept), board_id_in(&kept)),
-                       (Some("r45hv22"), Some("r46h"), Some("r45hv22"), board_id_in(existing)));
+                       (Some("r45hv22"), Some("r36hpromax"), Some("r45hv22"), board_id_in(existing)));
         }
         let other = boot_txt(&into_boot(out, "v12-panel4").unwrap()).unwrap();
         assert_eq!((panel_in(&other), handheld_in(&other), parts_in(&other), board_id_in(&other)),

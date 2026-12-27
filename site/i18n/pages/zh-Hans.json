@@ -81,6 +81,7 @@
  "Works": "可用",
  "Not yet": "暂不支持",
  "This hardware can't": "硬件做不到",
+ "Not tested": "未测试",
  "Since {version}": "自 {version} 起",
  "Wi-Fi": "Wi-Fi",
  "Bluetooth": "Bluetooth",
@@ -95,6 +96,7 @@
  "Works:": "可用：",
  "Not yet:": "暂不支持：",
  "This hardware can't:": "硬件做不到：",
+ "Not tested:": "未测试：",
  "New in {version}": "{version} 新增",
  "USB adapter": "USB 适配器",
  "Wi-Fi with a USB adapter": "用 USB 适配器上 Wi-Fi",
@@ -177,6 +179,8 @@
  "Add a handheld": "添加掌机",
  "They do the same.": "它们功能相同。",
  "Works: ZyperOS {version} has it, and no fault is known.": "可用：ZyperOS {version} 有此功能，且没有已知问题。",
+ "Not tested: ZyperOS {version} has it, and nobody has told us yet that it works there.": "未测试：ZyperOS {version} 有此功能，但还没有人告诉我们它在那款掌机上能用。",
+ "Nobody has tried this one yet. Did it work on yours? {link}Tell us on the Board{end}: your handheld, what you did, and the file from Download logs in File Transfer.": "这一项还没有人试过。在你的掌机上能用吗？{link}在 Board 上告诉我们{end}：你的掌机型号、你做了什么，以及文件传输中“下载日志”得到的文件。",
  "Yes, it runs on the {name}.": "可以，它能在 {name} 上运行。",
  "Yes. Which of these is yours?": "可以。哪一台是你的？",
  "Download ZyperOS Installer.": "下载 ZyperOS Installer。",
@@ -212,5 +216,7 @@
  "It is sold under the R36S Plus's name with another chip inside. The R36S Plus ZyperOS runs on has R36S Plus-V20 on its board.": "它以 R36S Plus 的名义出售，里面是另一颗芯片。ZyperOS 支持的 R36S Plus，主板上印着 R36S Plus-V20。",
  "It has the Brick Pro's body with a Snapdragon chip and Android. The model is on the label on the back.": "它用的是 Brick Pro 的机身，搭载 Snapdragon 芯片和 Android。型号在背面标签上。",
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} 在这些机型上还不能正常运行。每个页面都写明了目前已知的情况。",
- "Its post on the Board": "它在 Board 上的帖子"
+ "Its post on the Board": "它在 Board 上的帖子",
+ "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} 尚未发布。</strong> {runs}",
+ "For ZyperOS {version}": "适用于 ZyperOS {version}"
 }

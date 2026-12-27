@@ -91,6 +91,20 @@ describe("updates by email never flood", () => {
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE sent = 0").first()).n).toBe(0);
   });
   const ask = (id, needs, note, by) => env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = 1 WHERE id = ?").bind(needs, note, by, id).run();
+  it("a question for the logs of an R36S that may be a clone asks for the first start's record too", async () => {
+    // A person each: a second email to one waits some hours
+    let n = 0;
+    const k = await person("kai"), about = async o => {
+      box.sent.length = 0;
+      const p = await mailer("dario" + ++n, `d${n}@example.com`);
+      const id = await request({ title: "Games stop", status: "accepted", ...o }); await ask(id, "logs,board", null, k);
+      await say(id, `kai asks you about #${id}: your logs, your board. Open the page to answer.`, p); await tick();
+      expect(box.sent[0].html.includes("R36SBOOT")).toBe(box.sent[0].text.includes("R36SBOOT")); return box.sent[0].text;
+    };
+    expect(await about({ handheld: "R36S" })).toMatch(/- Your logs: The Logs part of the page says how to get them\. If your R36S is a clone, please also add zyperos-setup\.txt: .* Download logs does not include it\.\n- Your board: /);
+    expect(await about({ handheld: "R36S", board: "R36S-V21" })).not.toContain("zyperos-setup");
+    expect(await about({ handheld: "GKD Pixel 2" })).not.toContain("zyperos-setup");
+  });
   it("a question says what is missing, where to find it and the note, with a button to answer", async () => {
     const p = await mailer("dario", "d@example.com"), k = await person("kai"), id = await request({ title: "Games stop", status: "accepted" });
     await ask(id, "logs,board", "Does it <b>also</b> stop in other games?", k);

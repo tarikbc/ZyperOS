@@ -25,7 +25,7 @@ function api(reply) {
   const calls = [];
   return { calls, beta: { messages: { create: async req => { calls.push(req); return typeof reply === "function" ? reply(req) : reply; } } } };
 }
-// A maintainer, on To review
+// A maintainer, in the Control Room
 async function tarik() {
   const [cookie, id] = await signedIn("tarik", { github: "tarikbc", maint: true });
   return { cookie, id, env: { ...env, ANTHROPIC_API_KEY: "sk-test" } };
@@ -200,8 +200,9 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
   });
 });
 
-describe("ZyperBot takes accept, merge and close itself; To review lists them with an Undo", () => {
-  const inboxOf = async t => (await call("/board/inbox", { cookie: t.cookie })).text();
+describe("ZyperBot takes accept, merge and close itself; the Triage station lists them with an Undo", () => {
+  const triageOf = async t => { const p = await (await call("/board/control-room?open=triage", { cookie: t.cookie })).text(); return p.split('data-sheet="triage"')[1].split("</section>")[0]; };
+  const inboxOf = async t => (await call("/board/control-room", { cookie: t.cookie })).text();
   const undo = (t, id, o = {}) => call(`/board/inbox/${id}/zyperbot/undo`, { method: "POST", cookie: t.cookie, form: {}, ...o });
   it("merge: at once, in its name; the reporter hears it; Undo gives the post back its votes", async () => {
     const t = await tarik();
@@ -216,22 +217,22 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     expect(await one("SELECT person_id FROM events WHERE request_id = ? ORDER BY id DESC LIMIT 1", id)).toEqual({ person_id: bot });
     expect(await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ? AND person_id = ?", into, ben)).toEqual({ n: 1 });
     expect(await one("SELECT acted_at IS NOT NULL AS acted, moved FROM bot_reviews WHERE request_id = ?", id)).toEqual({ acted: 1, moved: String(ben) });
-    // To review: what ZyperBot did, with an Undo; no card for the post
-    let inbox = await inboxOf(t);
-    expect(inbox).toContain("ZyperBot did");
-    expect(inbox).toContain(`<b>Merge into #${into}</b> · Same black screen as #${into}.`);
-    expect(inbox).toContain(`action="/board/inbox/${id}/zyperbot/undo"`);
-    expect(inbox).not.toContain(`/board/inbox/${id}/accept`);
-    // Undo: back in New with its vote, and on To review with its line
-    expect((await undo(t, id)).headers.get("location")).toBe("/board/inbox");
+    // The Triage station: what ZyperBot did, with an Undo; no card for the post
+    const did = await triageOf(t);
+    expect(did).toContain('ZyperBot did <span class="cnt">1</span>');
+    expect(did).toContain(`<b>Merge into #${into}</b> · Same black screen as #${into}.`);
+    expect(did).toContain(`action="/board/inbox/${id}/zyperbot/undo"`);
+    expect(await inboxOf(t)).not.toContain(`/board/inbox/${id}/accept`);
+    // Undo: back in New with its vote, and a post to review with its line
+    expect((await undo(t, id)).headers.get("location")).toBe("/board/control-room?open=triage");
     expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "new", merged_into: null });
     expect(await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ? AND person_id = ?", id, ben)).toEqual({ n: 1 });
-    inbox = await inboxOf(t);
-    expect(inbox).not.toContain(`action="/board/inbox/${id}/zyperbot/undo"`);
+    expect(await triageOf(t)).not.toContain("ZyperBot did");
+    const inbox = await inboxOf(t);
     expect(inbox).toContain("Its step was undone.");
     expect(inbox).toContain(`/board/inbox/${id}/accept`);
     // Once only
-    expect((await undo(t, id)).headers.get("set-cookie")).toContain("zb_ok=not-undone");
+    expect((await undo(t, id)).headers.get("set-cookie")).toContain("zb_ok=not-step-undone");
   });
   it("accept: on the board at once; Undo takes back the reporter's points", async () => {
     const t = await tarik();
@@ -253,7 +254,7 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     const bot = Number((await one("SELECT value FROM settings WHERE key = 'zyperbot_person'")).value);
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "Not a ZyperOS thing (a game or a core's own bug)" });
     expect(await one("SELECT body, person_id, hidden FROM comments WHERE request_id = ?", id)).toEqual({ body: comment, person_id: bot, hidden: 0 });
-    expect(await inboxOf(t)).toContain("<b>Close, not a ZyperOS thing</b>");
+    expect(await triageOf(t)).toContain("<b>Close, not a ZyperOS thing</b>");
     await undo(t, id);
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "new", close_reason: null });
     expect(await one("SELECT hidden FROM comments WHERE request_id = ?", id)).toEqual({ hidden: 1 });
@@ -285,9 +286,14 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     expect((await undo(t, id, { cookie: mod })).status).toBe(404);
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
     await env.DB.prepare("UPDATE requests SET status = 'progress' WHERE id = ?").bind(id).run();
-    expect((await undo(t, id)).headers.get("set-cookie")).toContain("zb_ok=not-undone");
+    expect((await undo(t, id)).headers.get("set-cookie")).toContain("zb_ok=not-step-undone");
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
-    expect(await inboxOf(t)).not.toContain("ZyperBot did");
+    expect(await triageOf(t)).not.toContain("ZyperBot did");
+    // A step older than 7 days is there no more
+    await env.DB.prepare("UPDATE requests SET status = 'accepted' WHERE id = ?").bind(id).run();
+    expect(await triageOf(t)).toContain("ZyperBot did");
+    await env.DB.prepare("UPDATE bot_reviews SET acted_at = acted_at - ?").bind(7 * 86400000 + 1000).run();
+    expect(await triageOf(t)).not.toContain("ZyperBot did");
   });
   it("a post ZyperBot flagged keeps Accept as the main button and no merge guess", async () => {
     const t = await tarik();
@@ -297,7 +303,7 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     const inbox = await inboxOf(t);
     expect(inbox).toContain("ZyperBot: Needs your call.");
     expect(inbox).toContain(`<button class="btn pri full">Accept</button>`);
-    expect(inbox).toContain(`href="/board/inbox/${id}/merge">Merge into…</a>`);
+    expect(inbox).toContain(`href="/board/inbox/${id}/merge" target="_blank" rel="noopener">Merge into…<`);
     expect(inbox).not.toContain("Looks like");
   });
   it("a draft it made before it took its own steps still runs from the card's main button", async () => {
@@ -310,9 +316,45 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     const inbox = await inboxOf(t);
     expect(inbox).toContain(`<button class="btn pri full" name="action" value="all:${d}">Merge into #${into}</button>`);
     expect(inbox).toContain("Merge elsewhere…");
-    const r = await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, form: { action: `all:${d}`, back: "inbox" } });
-    expect(r.headers.get("location")).toMatch(/^\/board\/inbox(\?|$)/);
+    const r = await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, form: { action: `all:${d}`, back: "control-room" } });
+    expect(r.headers.get("location")).toBe("/board/control-room");
     expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "merged", merged_into: into });
+  });
+  it("only the step its line shows is behind the one button; any other draft in its name is shown with its words", async () => {
+    const t = await tarik(), into = await request({ title: "Black screen after boot", status: "accepted" }), else_ = await request({ title: "Another", status: "accepted" }), id = await post();
+    await env.DB.prepare("INSERT INTO bot_reviews (request_id, action, into_id, why, created_at) VALUES (?, 'merge', ?, 'Same.', 0)").bind(id, into).run();
+    const add = async (tool, args, client = "ZyperBot") => (await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, ?, ?, ?, 's', ?, 0) RETURNING id").bind(t.id, client, tool, JSON.stringify({ id, ...args }), id).first()).id;
+    const step = await add("merge", { into }), others = [await add("merge", { into: else_ }), await add("comment", { body: "Exact <words>" }), await add("accept", {}), await add("merge", { into }, "A tool")];
+    const row = await inboxOf(t);
+    expect(row.match(/name="action" value="all:[\d,]+">Merge into #\d+/g)).toEqual([`name="action" value="all:${step}">Merge into #${into}`]);
+    expect(row).not.toContain(`value="approve:${step}"`);
+    for (const d of others) expect(row, d).toContain(`value="approve:${d}"`);
+    expect(row).toContain("Exact &lt;words&gt;</textarea>");
+    expect(row).toContain(`Merge into #${else_}`);
+    // With no step that matches there is no such button
+    await env.DB.prepare("UPDATE bot_reviews SET action = 'close', close_reason = 'not_enough', into_id = NULL").run();
+    await add("close", { other: "My own words" });
+    const again = await inboxOf(t);
+    expect(again).not.toContain('class="wide"');
+    expect(again).toContain("My own words");
+  });
+  it("no tool carries its name: one that takes it is a tool, from the page that allows it to its drafts", async () => {
+    const { toolToken, session, tool } = await import("./oauth-helpers.js"), { givenName } = await import("../src/mcp/drafts.js");
+    for (const name of ["ZyperBot", " zyperbot ", "Zyper\u200bBot", "Zyper Bot", "\uff3a\uff59\uff50\uff45\uff52\uff22\uff4f\uff54"]) expect(givenName(name), name).toBe("a tool");
+    for (const name of ["Claude Code", "Zyper Board", "A tool"]) expect(givenName(name)).toBe(name);
+    expect(givenName(undefined)).toBe("a tool");
+    const t = await tarik();
+    for (const name of ["ZyperBot", " zyperbot ", "Zyper\u200bBot"]) {
+      const into = await request({ title: "Black screen after boot", status: "accepted" }), id = await post();
+      await env.DB.prepare("INSERT INTO bot_reviews (request_id, action, into_id, why, created_at) VALUES (?, 'merge', ?, 'Same.', 0)").bind(id, into).run();
+      const tok = await toolToken(t.cookie, { name }), s = await session(tok), d = (await tool(tok, s.id, "merge", { id, into })).data.draft;
+      expect((await one("SELECT client FROM mcp_drafts WHERE id = ?", d)).client).toBe("a tool");
+      const row = await inboxOf(t);
+      expect(row).toContain(`value="approve:${d}"`);
+      expect(row).not.toContain(`value="all:${d}"`);
+    }
+    expect((await all("SELECT DISTINCT client FROM mcp_grants")).map(x => x.client)).toEqual(["a tool"]);
+    expect((await all("SELECT DISTINCT client FROM mcp_sessions")).map(x => x.client)).toEqual(["a tool"]);
   });
   it("a merge into a New item, or one it was not shown, is Tarik's call: nothing done", async () => {
     const t = await tarik();
@@ -338,9 +380,9 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     expect(await one("SELECT action, related FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: "flag", related: String(sleep) });
     const inbox = await inboxOf(t);
     expect(inbox).toContain("ZyperBot: Needs your call.");
-    expect(inbox).toContain(`Look at: <a href="/board/${sleep}">#${sleep} Sleep Mode</a>`);
+    expect(inbox).toContain(`Look at: <a href="/board/${sleep}" target="_blank" rel="noopener">#${sleep} Sleep Mode<`);
   });
-  it("flag: no step, its line on To review", async () => {
+  it("flag: no step, its line on the post's row", async () => {
     const t = await tarik();
     const id = await post();
     await readAll(t.env, ctx, { client: api(answer({ action: "flag_for_maintainers", why: "A handheld ZyperOS does not support yet." })) });
@@ -419,7 +461,7 @@ describe("ZyperBot defers only when it is not sure", () => {
   });
 });
 
-describe("To review in the background", () => {
+describe("a post's row in the background", () => {
   it("a button sent with x-zb-async answers its word as JSON, no page and no cookie", async () => {
     const t = await tarik();
     const id = await post();
@@ -427,24 +469,24 @@ describe("To review in the background", () => {
     const r = await call(`/board/inbox/${id}/accept`, { method: "POST", cookie: t.cookie, form: {}, headers: { "x-zb-async": "1" } });
     expect(r.status).toBe(200);
     expect(r.headers.get("set-cookie") || "").not.toContain("zb_ok");
-    expect(await r.json()).toEqual({ ok: "accepted", to: "/board/inbox" });
+    expect(await r.json()).toEqual({ ok: "accepted", to: "/board/control-room" });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
     // Without the header it is the page's redirect, as before
     const id2 = await post({ title: "Another" });
     expect((await call(`/board/inbox/${id2}/hide`, { method: "POST", cookie: t.cookie, form: {} })).status).toBe(303);
   });
-  it("a card: Merge into #N is one press, and Close's reasons open in the card", async () => {
+  it("a card: Merge into #N is one press, and Close's reasons open in the row", async () => {
     const t = await tarik();
     const id = await post();
     const like = await request({ title: "Black screen after the boot logo", status: "accepted" });
     await env.DB.prepare("UPDATE requests SET merged_into = ? WHERE id = ?").bind(like, id).run();
-    const inbox = await (await call("/board/inbox", { cookie: t.cookie })).text();
+    const inbox = await (await call("/board/control-room", { cookie: t.cookie })).text();
     expect(inbox).toContain(`<form method="post" action="/board/inbox/${id}/merge/${like}"><button class="btn full">Merge into #${like}</button></form>`);
-    expect(inbox).toContain(`<details class="closepick"><summary class="btn">Close…</summary>`);
+    expect(inbox).toContain(`<details class="closepick" id="close-pick-${id}"><summary class="btn">Close…</summary>`);
     expect(inbox).toContain(`<form method="post" action="/board/inbox/${id}/close"><input type="hidden" name="reason" value="Not enough to go on: please post again with steps">`);
-    expect(inbox).toContain(`name="other" maxlength="200" required`);
+    expect(inbox).toContain(`id="close-other-${id}" name="other" maxlength="200" required`);
     const r = await call(`/board/inbox/${id}/close`, { method: "POST", cookie: t.cookie, form: { other: "A test post." }, headers: { "x-zb-async": "1" } });
-    expect(await r.json()).toEqual({ ok: "closed", to: "/board/inbox" });
+    expect(await r.json()).toEqual({ ok: "closed", to: "/board/control-room" });
   });
 });
 
@@ -572,16 +614,17 @@ function bot(answerFor) {
 }
 const ok = (a, o) => ({ type: "succeeded", message: answer(a, o) });
 const age = (id, minutes) => env.DB.prepare("UPDATE requests SET created_at = ? WHERE id = ?").bind(Date.now() - minutes * 60000, id).run();
-const inbox = (t, q = "") => call("/board/inbox" + q, { cookie: t.cookie, envOver: { ANTHROPIC_API_KEY: "sk-test" } }).then(r => r.text());
+const room = (t, q = "") => call("/board/control-room" + q, { cookie: t.cookie, envOver: { ANTHROPIC_API_KEY: "sk-test" } }).then(r => r.text());
+// Its For you lane alone: the Triage station has a post's title too
+const inbox = async t => (await room(t)).split('id="for-you"')[1].split("</section>")[0];
 
 describe("ZyperBot comes first: the queue and its batches", () => {
-  it("a new post waits for ZyperBot out of To review, the MCP inbox and the count, and shows with its result", async () => {
+  it("a new post waits for ZyperBot out of For you, the MCP inbox and the count, and shows with its result", async () => {
     const t = await tarik();
     const id = await post({ title: "Wi-Fi icon stays grey" });
     let page = await inbox(t);
     expect(page).not.toContain("Wi-Fi icon stays grey");
-    expect(page).toContain("1 post waits for ZyperBot");
-    expect(await inbox(t, "?all=1")).toContain("Wi-Fi icon stays grey");
+    expect(await room(t)).toMatch(/With ZyperBot now <span class="cnt">1<\/span><\/h3><ul class="zbrows"><li class="zbrow"><div>\s*<a href="\/board\/\d+"[^>]*><b>#\d+<\/b> Wi-Fi icon stays grey/);
     const { TOOLS } = await import("../src/mcp/tools.js");
     const p = { id: t.id, roles: new Set(["maint", "mod", "dev"]) };
     let mcp = await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: p, args: {} });
@@ -591,9 +634,37 @@ describe("ZyperBot comes first: the queue and its batches", () => {
     page = await inbox(t);
     expect(page).toContain("Wi-Fi icon stays grey");
     expect(page).toContain("ZyperBot: Needs your call.</b> A clear bug, but a new handheld.");
-    expect(page).not.toContain("waits for ZyperBot");
+    expect(await room(t)).not.toContain('With ZyperBot now <span class="cnt">');
     mcp = await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: p, args: {} });
     expect(mcp.new.map(x => x.id)).toEqual([id]);
+  });
+  it("Review it now makes a post that waits for ZyperBot a row, and ZyperBot still reads it", async () => {
+    const t = await tarik(), id = await post({ title: "Wi-Fi icon stays grey" }), other = await post({ title: "Another" }), at = async x => (await reviewStates(t.env)).get(x);
+    const now = (x, cookie = t.cookie) => call(`/board/inbox/${x}/now`, { method: "POST", cookie, form: {} });
+    expect(await room(t)).toContain(`<form method="post" action="/board/inbox/${id}/now"><button class="btn">Review it now</button></form>`);
+    const [mod] = await signedIn("mo");
+    expect((await now(id, mod)).status).toBe(404);
+    expect((await now(id)).headers.get("location")).toBe(`/board/control-room?row=post-${id}`);
+    // Everywhere it is ready, and #mod-log is not told: a maintainer has it already
+    expect(await at(id)).toMatchObject({ state: "review", todo: true, undecided: false });
+    expect((await at(other)).state).toBe("bot");
+    let page = await room(t, `?row=post-${id}`);
+    expect(page).toContain(`id="fy-post-${id}" open>`);
+    expect(page).not.toContain(`action="/board/inbox/${id}/now"`);
+    expect(page).not.toContain(`id="fy-post-${other}"`);
+    expect((await now(other)).status).toBe(303);
+    expect([(await at(id)).state, (await at(other)).state]).toEqual(["review", "review"]);
+    // Review again gives one back to ZyperBot; the other stays a row with what ZyperBot says
+    await call(`/board/inbox/${other}/zyperbot`, { method: "POST", cookie: t.cookie });
+    expect([(await at(id)).state, (await at(other)).state]).toEqual(["review", "bot"]);
+    await reviewPost(t.env, ctx, id, { client: api(answer({ action: "flag_for_maintainers", why: "Not sure." })) });
+    page = await inbox(t);
+    expect(page).toContain("ZyperBot: Needs your call.</b> Not sure.");
+    // One that is not New is taken by nobody, and leaves the list
+    await call(`/board/inbox/${id}/accept`, { method: "POST", cookie: t.cookie, form: {} });
+    expect((await now(id)).status).toBe(404);
+    await now(other);
+    expect(JSON.parse((await one("SELECT value FROM settings WHERE key = 'review_now'")).value)).toEqual([other]);
   });
   it("a batch goes when 5 posts wait, or when the oldest has waited 120 minutes; all share the cached rules, decisions and index", async () => {
     const t = await tarik();
@@ -721,9 +792,9 @@ describe("ZyperBot comes first: the queue and its batches", () => {
     const id = await post({ person_id: ben, title: "Freezes in the menu" });
     await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs"], note: "Please send your logs." })) });
     expect((await reviewStates(t.env)).get(id).state).toBe("reporter");
-    let page = await inbox(t);
-    expect(page).toContain("Waiting on the reporter");
-    expect(page).toMatch(/ZyperBot asked [^<]* ago; it reads the answer first/);
+    const page = await room(t, "?open=triage");
+    expect(page).toContain('Waiting on the reporter <span class="cnt">1</span>');
+    expect(page).toMatch(/ZyperBot asked [^<]* ago</);
     expect(page).not.toContain("ZyperBot: Asked the reporter");
     const { TOOLS } = await import("../src/mcp/tools.js");
     expect((await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: { id: t.id, roles: new Set(["maint"]) }, args: {} })).waiting_on_reporter.map(x => x.id)).toEqual([id]);
@@ -759,6 +830,36 @@ describe("ZyperBot comes first: the queue and its batches", () => {
     await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs"] })) });
     await env.DB.prepare("UPDATE requests SET asked_at = ? WHERE id = ?").bind(Date.now() - 8 * 86400000, id).run();
     expect((await reviewStates(t.env)).get(id).state).toBe("review");
+    expect(await inbox(t)).toContain("No answer after 7 days.");
+  });
+  it("an ask of a maintainer waits on the reporter in the same way, and its answer comes to the maintainer, not to ZyperBot", async () => {
+    const t = await tarik(), [rc, ben] = await signedIn("ben"), { TOOLS } = await import("../src/mcp/tools.js");
+    const flagged = await post({ person_id: ben, title: "Freezes in the menu" }), unread = await post({ person_id: ben, title: "No sound at all" });
+    await reviewPost(t.env, ctx, flagged, { client: api(answer({ action: "flag_for_maintainers", why: "Not clear." })) });
+    const at = async id => (await reviewStates(t.env)).get(id), tool = async () => TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: { id: t.id, roles: new Set(["maint"]) }, args: {} });
+    expect([(await at(flagged)).state, (await at(unread)).state]).toEqual(["review", "bot"]);
+    for (const id of [flagged, unread]) await call(`/board/${id}/ask`, { method: "POST", cookie: t.cookie, form: { need: "retry" } });
+    // ZyperBot reads neither while the reporter is asked, and no list has them as ready
+    for (const id of [flagged, unread]) expect(await at(id)).toMatchObject({ state: "reporter", todo: false, undecided: false, silent: false, asker: "tarik" });
+    const list = await tool();
+    expect([list.new, list.with_zyperbot, list.waiting_on_reporter.map(x => x.id)]).toEqual([[], [], [flagged, unread]]);
+    const asked = (await one("SELECT asked_at FROM requests WHERE id = ?", flagged)).asked_at;
+    for (const id of [flagged, unread]) await call(`/board/${id}/comment`, { method: "POST", cookie: rc, form: { body: "It still happens." } });
+    for (const id of [flagged, unread]) expect(await at(id)).toMatchObject({ state: "review", todo: false, silent: false, asker: null });
+    expect((await at(flagged)).at).toBeGreaterThanOrEqual(asked);
+    const c = api(answer({ action: "accept" }));
+    await readAll(t.env, ctx, { client: c });
+    expect(c.calls).toHaveLength(0);
+    // Unless the maintainer wants it read
+    await call(`/board/inbox/${unread}/zyperbot`, { method: "POST", cookie: t.cookie });
+    expect(await at(unread)).toMatchObject({ state: "bot", todo: true });
+  });
+  it("no answer to a maintainer's ask in 7 days: ready again, saying so", async () => {
+    const t = await tarik(), id = await post({ person_id: await person("ben") });
+    await reviewPost(t.env, ctx, id, { client: api(answer({ action: "flag_for_maintainers" })) });
+    await call(`/board/${id}/ask`, { method: "POST", cookie: t.cookie, form: { need: "logs" } });
+    await env.DB.prepare("UPDATE requests SET asked_at = asked_at - ? WHERE id = ?").bind(7 * 86400000 + 1000, id).run();
+    expect((await reviewStates(t.env)).get(id)).toMatchObject({ state: "review", silent: true, undecided: false });
     expect(await inbox(t)).toContain("No answer after 7 days.");
   });
   it("#mod-log hears only of what ZyperBot cannot decide, at once and once, with why", async () => {
@@ -872,7 +973,7 @@ describe("when the API does not answer", () => {
     await call(`/board/inbox/${id}/zyperbot`, { method: "POST", cookie: t.cookie });
     expect(await one("SELECT COUNT(*) AS n FROM bot_tries WHERE request_id = ?", id)).toEqual({ n: 0 });
   });
-  it("a refused key or model stops the tick: no review kept, no second call, and To review says so until one goes through", async () => {
+  it("a refused key or model stops the tick: no review kept, no second call, and the alarm says so until one goes through", async () => {
     const t = await tarik();
     await post(); await post({ title: "Two" });
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -882,9 +983,9 @@ describe("when the API does not answer", () => {
       expect(c.calls).toHaveLength(1);
     }
     expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 0 });
-    expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).toContain("ZyperBot stopped: the API refused its key or its model");
+    expect(await room(t)).toMatch(/id="al-bot" class="al on bad"[^>]*><b>ZyperBot is stopped<\/b><span>ZyperBot stopped: the API refused its key or its model \(404 .+\)\. It tries again/);
     await readAll(t.env, ctx, { client: api(answer({ action: "flag_for_maintainers" })) });
-    expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).not.toContain("ZyperBot stopped");
+    expect(await room(t)).not.toContain("ZyperBot stopped");
   });
   it("a post's request the API refuses is kept with why, so the posts after it are not held behind it", async () => {
     const t = await tarik();
@@ -895,7 +996,7 @@ describe("when the API does not answer", () => {
     await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
     expect((await one("SELECT action, error FROM bot_reviews WHERE request_id = ?", id))).toEqual({ action: null, error: `The API refused it: ${bad.message}` });
-    expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).toContain("ZyperBot: Could not review it.");
+    expect(await room(t)).toContain("ZyperBot: Could not review it.");
   });
   it("a refusal, an answer cut short or one it cannot read is Tarik's call", () => {
     const input = new Map();

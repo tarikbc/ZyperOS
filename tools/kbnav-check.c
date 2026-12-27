@@ -441,6 +441,14 @@ int main(void)
 		   "a press let go within one frame still deletes once");
 	}
 
+	/* B on a search's keyboard: with nothing left to delete a press of its
+	 * own closes it, never the hold that cleared the field */
+	printf("B on an empty search:\n");
+	ck(kb_back_closes(true, 0, true), "a press with nothing left closes a search");
+	ck(!kb_back_closes(true, 1, true), "with a letter left it deletes");
+	ck(!kb_back_closes(true, 0, false), "the hold that cleared the field stops there");
+	ck(!kb_back_closes(false, 0, true), "a name's or a password's keyboard stays");
+
 	/* A name's keyboard (a collection's): Shift for its first letter only */
 	{
 		bool first = true;
@@ -456,6 +464,18 @@ int main(void)
 		ck(kb_layer_typed(1, &first, 'A') == 1, "a Shift by hand (no first-letter wait) stays on");
 		first = true;
 		ck(kb_layer_typed(2, &first, '#') == 2 && first, "a symbol keeps the symbols and the wait");
+	}
+
+	/* A letter is one step and one delete, whatever its bytes */
+	{
+		const char *s = "a\xc3\xa9\xe3\x83\x89\xf0\x9f\x98\x80" "b";   /* 1, 2, 3, 4 and 1 bytes */
+		static const int at[] = { 0, 1, 3, 6, 10, 11 };
+
+		for (int i = 0; i < 5; i++) {
+			ck(kb_right(s, at[i]) == at[i + 1], "right goes over a whole letter");
+			ck(kb_left(s, at[i + 1]) == at[i], "left goes over a whole letter");
+		}
+		ck(kb_left(s, 0) == 0 && kb_right(s, 11) == 11, "the ends stay");
 	}
 
 	check_pop();

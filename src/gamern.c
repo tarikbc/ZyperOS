@@ -7,6 +7,8 @@
 #include "favorites.h"
 #include "leftover.h"
 #include "library.h"
+#include "syncconfl.h"
+#include "syncgroups.h"
 #include "titletext.h"
 #include "../diatom/include/diatom_save.h"
 
@@ -19,6 +21,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 /* ---- names ---------------------------------------------------------------- */
@@ -248,6 +251,213 @@ static void pair(gr_plan *p, const char *from, const char *to, bool copy, bool m
 	if (!copy) kept_along(p, from, to);
 }
 
+/* ---- with Sync on: what stays under the old name -------------------------- */
+
+/* Names every one of Sync's folders ignores (src/syncfolders.h) */
+#define STAGE ".zyperos-new"
+
+unsigned gr_synced(bool on, unsigned groups)
+{
+	if (!on) return 0;
+	return (groups & (1u << SG_SAVES) ? GD_SYNC_SAVES : 0) | (groups & (1u << SG_STATES) ? GD_SYNC_STATES : 0) |
+	       (groups & (1u << SG_GAMEOPTS) ? GD_SYNC_CHEATS : 0);
+}
+
+/* The files that are one version of a game: they go together or not at all.
+ * `with`: a clock, a picture or a language, which go with the others and say
+ * nothing of their own */
+typedef struct {
+	char f[8][GD_PATH], t[8][GD_PATH];
+	bool with[8];
+	int  n;
+} save_set;
+
+static bool set_add(gr_plan *p, save_set *s, const char *f, const char *t, bool with)
+{
+	if (s->n >= 8 || snprintf(s->f[s->n], GD_PATH, "%s", f) >= GD_PATH ||
+	    snprintf(s->t[s->n], GD_PATH, "%s", t) >= GD_PATH) { too_long(p); return false; }
+	s->with[s->n++] = with;
+	return true;
+}
+
+/* A file with something in it: an empty one is none, as Diatom has it */
+static bool full(const char *path)
+{
+	struct stat st;
+
+	return !stat(path, &st) && S_ISREG(st.st_mode) && st.st_size > 0;
+}
+
+/* The row of a file a rename left under its old name. It says how the file was
+ * then, and under which name the game's own went on */
+static bool left_key(const gr_plan *p, const char *path, char *out, size_t n)
+{
+	const size_t s = strlen(p->saves), t = strlen(p->states);
+
+	if (!strncmp(path, p->saves, s) && path[s] == '/') return fmt(out, n, "renamed-left.save.%s", path + s + 1);
+	if (!strncmp(path, p->states, t) && path[t] == '/') return fmt(out, n, "renamed-left.state.%s", path + t + 1);
+	return false;
+}
+
+/* The file's size and a sum of its bytes (FNV-1a), and not
+ * its time, which a handheld with a wrong clock can write twice */
+static bool file_sum(const char *path, char *out, size_t n)
+{
+	unsigned long long h = 14695981039346656037ULL, size = 0;
+	unsigned char b[16384];
+	FILE *f = fopen(path, "rb");
+	size_t got;
+	bool ok;
+
+	if (!f) return false;
+	while ((got = fread(b, 1, sizeof b, f)) > 0) {
+		for (size_t i = 0; i < got; i++) h = (h ^ b[i]) * 1099511628211ULL;
+		size += got;
+	}
+	ok = !ferror(f);
+	fclose(f);
+	return ok && fmt(out, n, "%llu %016llx", size, h);
+}
+
+/* Whether the file at `path` is still what a rename left at `left`, when the
+ * game went from there to `on` */
+static bool as_left(const gr_plan *p, const char *path, const char *left, const char *on)
+{
+	char key[GD_PATH + 32], to[GD_PATH + 32], was[GD_PATH + 128], now[GD_PATH + 128], sum[64];
+
+	return left_key(p, left, key, sizeof key) && left_key(p, on, to, sizeof to) &&
+	       db_get_str(db_lib(), key, was, sizeof was, NULL) && file_sum(path, sum, sizeof sum) &&
+	       fmt(now, sizeof now, "%s %s", sum, to) && !strcmp(was, now);
+}
+
+/* The same size and, for Syncthing (modTimeWindowS), the same time: other bytes
+ * in its place would be no change to the other devices */
+static bool looks_same(const char *a, const char *b)
+{
+	struct stat x, y;
+
+	return !stat(a, &x) && !stat(b, &y) && x.st_size == y.st_size &&
+	       llabs((long long)x.st_mtime - (long long)y.st_mtime) <= SYNCCONFL_WINDOW_S;
+}
+
+static bool same_bytes(const char *a, const char *b)
+{
+	char x[16384], y[16384];
+	struct stat p, q;
+	FILE *f, *g = NULL;
+	size_t n = 0;
+	bool same;
+
+	if (stat(a, &p) || stat(b, &q) || p.st_size != q.st_size || !(f = fopen(a, "rb"))) return false;
+	same = (g = fopen(b, "rb")) != NULL;
+	while (same && (n = fread(x, 1, sizeof x, f)) > 0) same = fread(y, 1, n, g) == n && !memcmp(x, y, n);
+	same = same && !ferror(f);
+	fclose(f);
+	if (g) fclose(g);
+	return same;
+}
+
+static bool taken(gr_plan *p, const char *path)
+{
+	p->why = GR_TAKEN;
+	snprintf(p->bad, sizeof p->bad, "%s", path);
+	return false;
+}
+
+static void carry_step(gr_plan *p, const char *from, const char *to, gr_carry how, gr_left left)
+{
+	if (p->why != GR_OK) return;
+	if (p->n >= GR_MAX) { p->why = GR_TOO_MANY; return; }
+	snprintf(p->from[p->n], GD_PATH, "%s", from);
+	snprintf(p->to[p->n], GD_PATH, "%s", to);
+	p->copy[p->n] = true;
+	p->carry[p->n] = (unsigned char)how;
+	p->left[p->n] = (unsigned char)left;
+	p->n++;
+}
+
+/* The steps for the files of `s`, `owned` when a game of the new name builds
+ * them too; or the name is taken. True when the new name gets this game's own
+ * (and what is kept beside a save goes with it) */
+static bool carry_set(gr_plan *p, const save_set *s, bool owned, bool *one_game)
+{
+	/* clash: a file both have, with other bytes. back: all of the new name's
+	 * are what an earlier rename of this game left. behind: all of this
+	 * game's are, and the new name's were played since. strange: one the new
+	 * name alone has, and no rename of this game left it there. That is this
+	 * game's only where the save is the same one under both (one_game) */
+	bool any = false, alias = false, there = false, extra = false, unsure = false, strange = false;
+	bool clash = false, back = true, behind = true;
+	int k, at = 0;
+
+	if (p->why != GR_OK) return false;
+	for (k = 0; k < s->n; k++) {
+		const char *from = s->f[k], *to = s->t[k];
+		const bool f = full(from), t = full(to), one = same_file(from, to);
+		char tmp[GD_PATH + 8];
+
+		any |= exists(from);
+		alias |= one;
+		if (one || !t) {
+			if (f && !one && !s->with[k]) behind = false;
+			/* What a power cut left of a save there: with none of its own the
+			 * game would take that one */
+			if (!f && !one && ext_is(to, "srm") && fmt(tmp, sizeof tmp, "%s.tmp", to) && full(tmp)) {
+				if (!there) at = k;
+				there = unsure = true;
+			}
+			continue;
+		}
+		if (!there) at = k;
+		there = true;
+		if (s->with[k]) {
+			/* The language the Auto there was left in, where this one has none */
+			if (!f && ext_is(to, "lang")) back = false;
+			continue;
+		}
+		if (!f) {
+			extra = true;
+			strange |= !as_left(p, to, to, from);
+			/* A save the power cut off: a start of the game puts it right,
+			 * from what Diatom wrote beside it */
+			snprintf(tmp, sizeof tmp, "%s.tmp", from);
+			unsure |= exists(from) || (ext_is(from, "srm") && exists(tmp));
+			continue;
+		}
+		if (same_bytes(from, to)) { *one_game |= !k; continue; }
+		if (!clash) at = k;
+		clash = true;
+		if (!as_left(p, to, to, from) || looks_same(from, to)) back = false;
+		if (!as_left(p, from, to, from)) behind = false;
+	}
+	/* Also for a game with no save of its own: it would play on the other's */
+	if (there && !alias && (owned || unsure || (strange && !*one_game))) return taken(p, s->t[at]);
+	if (!any) return false;
+	/* A change of capitals alone, where the card has one name for both: one
+	 * file, and Sync's own rule for the two spellings (src/synccase.h) */
+	if (alias) {
+		for (k = 0; k < s->n; k++) pair(p, s->f[k], s->t[k], false, false);
+		return true;
+	}
+	if (extra) back = false;
+	if (clash && !back && !behind) return taken(p, s->t[at]);
+	for (k = 0; k < s->n; k++) {
+		const char *from = s->f[k], *to = s->t[k];
+		const bool f = full(from), t = full(to), same = f && t && same_bytes(from, to);
+
+		if (!f || (clash && !back && !t)) continue;
+		carry_step(p, from, to, !t ? GR_CARRY_COPY : clash && back && !same ? GR_CARRY_OVER : GR_CARRY_THERE,
+		           s->with[k] ? GR_LEFT_NO : clash && !back && !same ? GR_LEFT_BEFORE : GR_LEFT_SAME);
+	}
+	return !clash || back;
+}
+
+/* A copy beside what stays, only where the new name has none */
+static void pair_left(gr_plan *p, const char *from, const char *to)
+{
+	if (!exists(to) || same_file(from, to)) pair(p, from, to, !same_file(from, to), false);
+}
+
 /* The plan's steps from `n` on stay when step `after` does; 0 for none */
 static void tie(gr_plan *p, int n, int after)
 {
@@ -285,6 +495,28 @@ static int save_pair(gr_plan *p, const char *from, const char *to, bool copy, in
 	return srm ? srm : tmp;
 }
 
+/* The same beside a save that stays with Sync on and whose copy the new name
+ * has: copies too. The step of the save that has no name yet, 0 for none */
+static int beside_left(gr_plan *p, const char *from, const char *to)
+{
+	char a[GD_PATH], b[GD_PATH];
+	int n;
+
+	for (int i = 1; i < DIATOM_SAVE_ASIDE_MAX; i++) {
+		if (!diatom_save_aside(a, sizeof a, from, i) || !diatom_save_aside(b, sizeof b, to, i)) {
+			too_long(p);
+			return 0;
+		}
+		pair_left(p, a, b);
+	}
+	if (!diatom_save_newer(a, sizeof a, from) || !diatom_save_newer(b, sizeof b, to)) { too_long(p); return 0; }
+	pair_left(p, a, b);
+	if (!fmt(a, sizeof a, "%s.tmp", from) || !fmt(b, sizeof b, "%s.tmp", to)) { too_long(p); return 0; }
+	n = p->n;
+	pair_left(p, a, b);
+	return p->n > n ? n : 0;
+}
+
 /* The installer's backups of files of one folder (gd_backups), each to its
  * file's new name with its ending */
 typedef struct {
@@ -292,6 +524,7 @@ typedef struct {
 	const char        *dir;
 	const char *const *from, *const *to;
 	const bool        *shared;
+	bool               left;          /* what is here stays (Sync on) */
 } bak_mv;
 
 static void bak_pair(void *ctx, int which, const char *entry)
@@ -304,13 +537,14 @@ static void bak_pair(void *ctx, int which, const char *entry)
 		too_long(b->p);
 		return;
 	}
-	pair(b->p, a, t, b->shared[which], false);
+	if (b->left) pair_left(b->p, a, t);
+	else pair(b->p, a, t, b->shared[which], false);
 }
 
 static void backups_pair(gr_plan *p, bool on, const char *dir, const char *const *from,
-                         const char *const *to, const bool *shared, int n)
+                         const char *const *to, const bool *shared, bool left, int n)
 {
-	bak_mv b = { p, dir, from, to, shared };
+	bak_mv b = { p, dir, from, to, shared, left };
 
 	if (p->why != GR_OK || !on) return;
 	if (gd_backups(dir, from, n, bak_pair, &b) < 0 && p->why == GR_OK) {
@@ -376,7 +610,9 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	char to[LIB_NAME], romdir[GD_PATH], stem[LIB_NAME], ob[LIB_PATH], nb[LIB_PATH], a[GD_PATH], b[GD_PATH];
 	char pre[LIB_PATH];
 	const char *own, *slash, *core = g->core ? g->core : "";
-	bool hooked = lib_shelf_hooked(g->exts);
+	bool hooked = lib_shelf_hooked(g->exts), carried = false, one_game = false;
+	const bool keep = card && (card->keep_saves & GD_SYNC_SAVES), keep_st = card && (card->keep_saves & GD_SYNC_STATES);
+	const bool keep_ch = card && (card->keep_saves & GD_SYNC_CHEATS);
 	size_t i;
 
 	memset(p, 0, sizeof *p);
@@ -390,6 +626,8 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	if (!strcmp(to, g->name)) { p->why = GR_SAME; return false; }
 	if (!gr_renames(core, g->file, g->dir)) { p->why = GR_KEEPS_NAME; return false; }
 	snprintf(p->roms, sizeof p->roms, "%s", card->roms);
+	snprintf(p->saves, sizeof p->saves, "%s", card->saves);
+	snprintf(p->states, sizeof p->states, "%s", card->states);
 	snprintf(p->folder, sizeof p->folder, "%s", g->folder);
 	snprintf(p->file, sizeof p->file, "%s", g->file);
 	snprintf(p->name, sizeof p->name, "%s", g->name);
@@ -431,6 +669,29 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	 * PCSX ReARMed reads beside a .cue), in the same folder of games; its
 	 * saves flat in Saves/ by the stem, and OpenBOR's under its own */
 	stem_of(g->file, stem, sizeof stem);
+	snprintf(ob, sizeof ob, "%s", gd_state_base(g->file, g->name, hooked));
+	snprintf(nb, sizeof nb, "%s", gd_state_base(p->new_file, to, hooked));
+	/* Sync on: its save, its clock and its Auto, which are one version of it */
+	if (keep || keep_st) {
+		static const char *const EXT[] = { "srm", "rtc" }, *const AUTO[] = { "state", "bmp", "lang" };
+		save_set v = { .n = 0 };
+
+		for (i = 0; keep && !slash && i < sizeof EXT / sizeof EXT[0]; i++)
+			if (!fmt(a, sizeof a, "%s/%s/%s.%s", card->saves, g->folder, stem, EXT[i]) ||
+			    !fmt(b, sizeof b, "%s/%s/%s.%s", card->saves, g->folder, to, EXT[i]) ||
+			    !set_add(p, &v, a, b, i > 0)) { too_long(p); return false; }
+		/* A save at the top of Saves/ alone, and one in the console's folder
+		 * under the new name, which would be read first */
+		if (keep && !slash && !full(v.f[0]) && full(v.t[0]) && fmt(a, sizeof a, "%s/%s.srm", card->saves, stem) &&
+		    exists(a)) return taken(p, v.t[0]);
+		for (i = 0; keep_st && strcmp(ob, nb) && i < sizeof AUTO / sizeof AUTO[0]; i++)
+			if (!fmt(a, sizeof a, "%s/%s/%s.auto.%s", card->states, g->folder, ob, AUTO[i]) ||
+			    !fmt(b, sizeof b, "%s/%s/%s.auto.%s", card->states, g->folder, nb, AUTO[i]) ||
+			    !set_add(p, &v, a, b, i > 0)) { too_long(p); return false; }
+		carried = carry_set(p, &v, (keep && !slash && shares_stem_in(others, nothers, g->folder, to)) ||
+		                           (keep_st && strcmp(ob, nb) && shares_state(others, nothers, g->folder, nb)), &one_game);
+		if (p->why != GR_OK) return false;
+	}
 	if (!slash) {
 		static const struct { const char *ext, *with[2]; } SIDE[] = {
 			{ "ccd", { "img", "sub" } }, { "mds", { "mdf", NULL } },
@@ -467,7 +728,9 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++) {
 			if (!fmt(a, sizeof a, "%s/%s.%s", dir, stem, SYS[i]) ||
 			    !fmt(b, sizeof b, "%s/%s.%s", dir, to, SYS[i])) { too_long(p); return false; }
-			if (!i) read_first = save_pair(p, a, b, shared_in, 0);
+			if (keep) {
+				if (!i && (carried || !full(b))) read_first = beside_left(p, a, b);
+			} else if (!i) read_first = save_pair(p, a, b, shared_in, 0);
 			else {
 				int n = p->n;
 
@@ -480,7 +743,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 			nfp[i] = nf[i];
 			sh[i] = shared_in;
 		}
-		backups_pair(p, card->backups, dir, ofp, nfp, sh, (int)(sizeof SYS / sizeof SYS[0]));
+		backups_pair(p, card->backups, dir, ofp, nfp, sh, keep, (int)(sizeof SYS / sizeof SYS[0]));
 		for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++) {
 			if (!fmt(a, sizeof a, "%s/%s.%s", card->saves, stem, FLAT[i]) ||
 			    !fmt(b, sizeof b, "%s/%s.%s", card->saves, to, FLAT[i])) { too_long(p); return false; }
@@ -499,9 +762,10 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 			sh[i] = shared;
 		}
 		/* and the installer's backups of each (gd_backups) */
-		backups_pair(p, card->backups, card->saves, ofp, nfp, sh, (int)(sizeof FLAT / sizeof FLAT[0]));
+		backups_pair(p, card->backups, card->saves, ofp, nfp, sh, false, (int)(sizeof FLAT / sizeof FLAT[0]));
 		if (ext_is(g->file, "pak") && strstr(core, "OpenBOR")) {
 			static const char *const OB[] = { "sav", "hi", "scr", "cfg", "inp", "controls" };
+			save_set v = { .n = 0 };
 
 			for (i = 0; i < sizeof OB / sizeof OB[0]; i++) {
 				if (!fmt(a, sizeof a, "%s/openbor/Saves/%s.%s", card->saves, stem, OB[i]) ||
@@ -509,8 +773,11 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 					too_long(p);
 					return false;
 				}
-				pair(p, a, b, shared, false);
+				/* In a folder Sync shares too */
+				if (!keep) pair(p, a, b, shared, false);
+				else if (!set_add(p, &v, a, b, false)) return false;
 			}
+			carry_set(p, &v, shares_stem(others, nothers, to), &(bool){ false });
 		}
 	}
 
@@ -540,24 +807,30 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	/* 3. Its states and their pictures, the six slots, Auto and Undo Load's, and the
 	 * language a DS game's Auto was left in: by the launch file's base, or
 	 * a hooked shelf's folder name (gd_state_base) */
-	snprintf(ob, sizeof ob, "%s", gd_state_base(g->file, g->name, hooked));
-	snprintf(nb, sizeof nb, "%s", gd_state_base(p->new_file, to, hooked));
 	if (strcmp(ob, nb)) {
 		bool shared = shares_state(others, nothers, g->folder, ob);
 
 		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
+			save_set v = { .n = 0 };
+			/* Undo Load's is this card's alone: Sync leaves it out */
+			const bool stays = keep_st && strcmp(SLOTS[i], "undo");
+
+			if (keep_st && !i) continue;                 /* Auto: above */
 			if (!fmt(a, sizeof a, "%s/%s/%s.%s.state", card->states, g->folder, ob, SLOTS[i]) ||
 			    !fmt(b, sizeof b, "%s/%s/%s.%s.state", card->states, g->folder, nb, SLOTS[i]))
 				{ too_long(p); return false; }
-			pair(p, a, b, shared, false);
+			if (!stays) pair(p, a, b, shared, false);
+			else if (!set_add(p, &v, a, b, false)) return false;
 			if (!fmt(a, sizeof a, "%s/%s/%s.%s.bmp", card->states, g->folder, ob, SLOTS[i]) ||
 			    !fmt(b, sizeof b, "%s/%s/%s.%s.bmp", card->states, g->folder, nb, SLOTS[i]))
 				{ too_long(p); return false; }
-			pair(p, a, b, shared, false);
+			if (!stays) pair(p, a, b, shared, false);
+			else if (!set_add(p, &v, a, b, true)) return false;
+			carry_set(p, &v, shares_state(others, nothers, g->folder, nb), &one_game);
 		}
 		if (!fmt(a, sizeof a, "%s/%s/%s.auto.lang", card->states, g->folder, ob) ||
 		    !fmt(b, sizeof b, "%s/%s/%s.auto.lang", card->states, g->folder, nb)) { too_long(p); return false; }
-		pair(p, a, b, shared, false);
+		if (!keep_st) pair(p, a, b, shared, false);
 		/* and the installer's backups of each state and picture */
 		{
 			enum { NS = 2 * (sizeof SLOTS / sizeof SLOTS[0]) };
@@ -575,7 +848,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 				sh[i] = shared;
 			}
 			if (!fmt(dir, sizeof dir, "%s/%s", card->states, g->folder)) { too_long(p); return false; }
-			backups_pair(p, card->backups, dir, osp, nsp, sh, NS);
+			backups_pair(p, card->backups, dir, osp, nsp, sh, keep_st, NS);
 		}
 	}
 
@@ -610,19 +883,22 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	 * (a disc folder's discs keep their names): the player's file by the
 	 * stem and by the file's name (NextUI's), and libretro's folder for it,
 	 * in Cheats/<console>/. A stem another game of the shelf has keeps its
-	 * file where it is, a copy going with this one; libretro's folder then
-	 * stays (a download gets it again) */
+	 * file where it is, a copy going with this one, and with Sync on, when
+	 * it shares Cheats/, every game does; libretro's folder then stays (a
+	 * download gets it again) */
 	if (card->cheats && !slash) {
 		const char *ob_ = strrchr(g->file, '/'), *nb_ = strrchr(p->new_file, '/');
-		bool shared = shares_stem_in(others, nothers, g->folder, stem);
+		bool shared = keep_ch || shares_stem_in(others, nothers, g->folder, stem);
 
 		if (!fmt(a, sizeof a, "%s/%s/%s.cht", card->cheats, g->folder, stem) ||
 		    !fmt(b, sizeof b, "%s/%s/%s.cht", card->cheats, g->folder, to)) { too_long(p); return false; }
-		pair(p, a, b, shared, false);
+		if (keep_ch) pair_left(p, a, b);
+		else pair(p, a, b, shared, false);
 		if (!fmt(a, sizeof a, "%s/%s/%s.cht", card->cheats, g->folder, ob_ ? ob_ + 1 : g->file) ||
 		    !fmt(b, sizeof b, "%s/%s/%s.cht", card->cheats, g->folder, nb_ ? nb_ + 1 : p->new_file))
 			{ too_long(p); return false; }
-		pair(p, a, b, false, false);
+		if (keep_ch) pair_left(p, a, b);
+		else pair(p, a, b, false, false);
 		if (!shared) {
 			if (!fmt(a, sizeof a, "%s/%s/.libretro/%s", card->cheats, g->folder, stem) ||
 			    !fmt(b, sizeof b, "%s/%s/.libretro/%s", card->cheats, g->folder, to)) { too_long(p); return false; }
@@ -715,17 +991,187 @@ static void retag(const char *tag, const char *zip)
 	}
 }
 
+/* ---- with Sync on: the copies, before anything moves ---------------------- */
+
+static bool carries(const gr_plan *p, int i) { return p->carry[i] == GR_CARRY_COPY || p->carry[i] == GR_CARRY_OVER; }
+
+/* The file open at `in` copied to `stage`, a leftover of `to` or free, written
+ * out and with its file's own time: a save as old as the one it copies (Sync
+ * and the pages of older saves go by it, and an Auto by the time of its save) */
+static bool stage_copy(int in, const char *stage, const char *to)
+{
+	const char *leaf;
+	char buf[65536];
+	struct stat st;
+	int out = -1, dir;
+	ssize_t got = 0;
+	bool ok = true;
+
+	/* One that a power cut left can be `to`'s own data (src/leftover.h) */
+	if (in < 0 || fstat(in, &st) || lseek(in, 0, SEEK_SET) || (dir = safemove_folder(stage, &leaf)) < 0) return false;
+	if (leftover_drop_at(dir, leaf, dir, base_of(to)) ||
+	    (out = openat(dir, leaf, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644)) < 0) {
+		close(dir);
+		return false;
+	}
+	while (ok && (got = read(in, buf, sizeof buf)) > 0) ok = write(out, buf, (size_t)got) == got;
+	{
+		struct timespec t[2] = { { st.st_mtime, 0 }, { st.st_mtime, 0 } };
+
+		ok = ok && !got && !futimens(out, t) && !fsync(out);
+	}
+	ok = !close(out) && ok;
+	if (!ok) unlinkat(dir, leaf, 0);
+	close(dir);
+	return ok;
+}
+
+/* The older copies of the folder that Sync shares and `path` is in:
+ * Saves/<console>/.stversions, and .stversions/<console> of the states */
+static bool older_dir(const gr_plan *p, const char *path, char *vdir, size_t n)
+{
+	const size_t s = strlen(p->saves), t = strlen(p->states);
+	const char *slash = strrchr(path, '/'), *top;
+
+	if (!slash) return false;
+	if (!strncmp(path, p->states, t) && path[t] == '/')
+		return fmt(vdir, n, "%s/.stversions%.*s", p->states, (int)(slash - path - t), path + t);
+	if (strncmp(path, p->saves, s) || path[s] != '/' || !(top = strchr(path + s + 1, '/'))) return false;
+	return fmt(vdir, n, "%.*s/.stversions%.*s", (int)(top - path), path, (int)(slash - top), top);
+}
+
+/* What the copies did, for the way back: how far they came, and each file one
+ * went over, open */
+typedef struct {
+	int put, held[GR_MAX];
+} carried_to;
+
+/* The staged copy of step `i` into its place. Over a file: a copy of that one
+ * is in the older copies first, so the name has a whole file at any moment;
+ * and only when it is still the one the plan saw, and not one Sync brought */
+static bool carry_put(const gr_plan *p, int i, carried_to *c)
+{
+	const char *from, *to = base_of(p->to[i]);
+	char stage[GD_PATH + 16], kept[GD_PATH + 16], vdir[GD_PATH];
+	struct stat a, b;
+	int at, r;
+	bool over = false;
+
+	snprintf(stage, sizeof stage, "%s" STAGE, p->to[i]);
+	if (p->carry[i] == GR_CARRY_OVER) {
+		if ((c->held[i] = open(p->to[i], O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0 ||
+		    !older_dir(p, p->to[i], vdir, sizeof vdir) ||
+		    !fmt(kept, sizeof kept, "%s/%s" STAGE, vdir, to)) return false;
+		mkdir_for(vdir);
+		mkdir_for(kept);
+		if (!stage_copy(c->held[i], kept, p->to[i])) return false;
+		if ((p->left[i] != GR_LEFT_NO && !as_left(p, kept, p->to[i], p->from[i])) ||
+		    !syncconfl_older(vdir, base_of(kept), to)) {
+			card2io_unlink(kept);
+			return false;
+		}
+		if (fstat(c->held[i], &a) || stat(p->to[i], &b) || a.st_ino != b.st_ino || a.st_size != b.st_size ||
+		    a.st_mtime != b.st_mtime) return false;
+		over = true;
+	} else if (!stat(p->to[i], &b) && !b.st_size) over = true;      /* an empty one is none */
+	if ((at = safemove_folder(stage, &from)) < 0) return false;
+	r = over ? safemove_synced_at(at, from, at, to) : safemove_new_at(at, from, at, to);
+	close(at);
+	if (r != SAFEMOVE_NOT) c->put = i + 1;
+	return r == SAFEMOVE_DONE;
+}
+
+static void carry_close(const gr_plan *p, carried_to *c)
+{
+	for (int i = 1; i < p->n; i++)
+		if (c->held[i] >= 0) close(c->held[i]);
+}
+
+/* The new name as it was: the copies gone, and what one went over back */
+static void carry_back(const gr_plan *p, carried_to *c)
+{
+	char stage[GD_PATH + 16];
+
+	for (int i = 1; i < p->n; i++) {
+		if (!carries(p, i)) continue;
+		snprintf(stage, sizeof stage, "%s" STAGE, p->to[i]);
+		if (i >= c->put) card2io_unlink(stage);
+		else if (c->held[i] < 0) card2io_unlink(p->to[i]);
+		else if (stage_copy(c->held[i], stage, p->to[i])) {
+			const char *from;
+			int at = safemove_folder(stage, &from);
+
+			if (at < 0) continue;
+			safemove_synced_at(at, from, at, base_of(p->to[i]));
+			close(at);
+		}
+	}
+}
+
+/* The saves and states that stay, copied to the new name: every copy whole
+ * beside its place first, so a card with no room or a power cut leaves the old
+ * name as it was and never half a file under the new one */
+static bool gr_saves_carry(const gr_plan *p, carried_to *c)
+{
+	char stage[GD_PATH + 16];
+	bool ok = true;
+
+	c->put = 0;
+	for (int i = 0; i < GR_MAX; i++) c->held[i] = -1;
+	for (int i = 1; i < p->n && ok; i++) {
+		int in;
+
+		if (!carries(p, i)) continue;
+		snprintf(stage, sizeof stage, "%s" STAGE, p->to[i]);
+		in = open(p->from[i], O_RDONLY | O_CLOEXEC);
+		ok = stage_copy(in, stage, p->to[i]);
+		if (in >= 0) close(in);
+	}
+	for (int i = 1; i < p->n && ok; i++)
+		if (carries(p, i)) ok = carry_put(p, i, c);
+	return ok;
+}
+
+/* What the library says of each file left under the old name (as_left): only
+ * where the new name has its bytes, or what came after them. Any other says
+ * nothing, and a later rename to that name takes it for a save of its own */
+static void carry_rows(const gr_plan *p)
+{
+	char at[GD_PATH + 32], on[GD_PATH + 32], v[GD_PATH + 128], a[64], b[64];
+
+	db_begin(db_lib());
+	for (int i = 1; i < p->n; i++) {
+		bool say;
+
+		if (p->left[i] == GR_LEFT_NO || !left_key(p, p->from[i], at, sizeof at) ||
+		    !left_key(p, p->to[i], on, sizeof on)) continue;
+		if (p->left[i] == GR_LEFT_BEFORE)
+			say = as_left(p, p->from[i], p->to[i], p->from[i]) && file_sum(p->from[i], a, sizeof a);
+		else
+			say = file_sum(p->from[i], a, sizeof a) && file_sum(p->to[i], b, sizeof b) && !strcmp(a, b);
+		db_del(db_lib(), on);
+		if (say && fmt(v, sizeof v, "%s %s", a, on)) db_set_str(db_lib(), at, v);
+		else db_del(db_lib(), at);
+	}
+	db_commit(db_lib());
+}
+
 void gr_plan_run(const gr_plan *p, gr_done *d)
 {
 	bool stayed[GR_MAX] = { false };
+	carried_to c;
 
 	memset(d, 0, sizeof *d);
 	if (p->why != GR_OK || p->n <= 0) return;
-	d->game_moved = move(p->from[0], p->to[0]);
+	d->game_moved = gr_saves_carry(p, &c) && move(p->from[0], p->to[0]);
+	if (!d->game_moved) carry_back(p, &c);
+	carry_close(p, &c);
 	if (!d->game_moved) { d->failed = 1; return; }
+	carry_rows(p);
 	for (int i = 1; i < p->n; i++) {
 		bool ok;
 
+		if (p->carry[i]) { d->copied += carries(p, i); continue; }
 		if (p->after[i] && stayed[p->after[i]]) { stayed[i] = true; d->failed++; continue; }
 		mkdir_for(p->to[i]);
 		ok = p->copy[i] ? copy_file(p->from[i], p->to[i]) : move(p->from[i], p->to[i]);

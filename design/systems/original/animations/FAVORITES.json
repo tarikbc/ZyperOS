@@ -1,55 +1,79 @@
 {
   "key": "FAVORITES",
   "name": "Favorites",
-  "description": "Heart beats",
+  "description": "The heart pulls in and lets go, twice; on each beat two lime sparks jump from its upper right, then they go out",
   "cell": 256,
-  "cols": 2,
+  "cols": 5,
   "rows": 1,
-  "unique": 2,
-  "duration_ms": 800,
+  "unique": 5,
+  "duration_ms": 1730,
   "kind": "system",
   "static": false,
-  "expected_poses": 2,
+  "expected_poses": 5,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    32,
+    40,
     44,
-    193,
-    185
+    212,
+    177
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 400
+      "ms": 1100
     },
     {
       "tile": 1,
-      "ms": 400
+      "ms": 110
+    },
+    {
+      "tile": 2,
+      "ms": 130
+    },
+    {
+      "tile": 1,
+      "ms": 110
+    },
+    {
+      "tile": 3,
+      "ms": 170
+    },
+    {
+      "tile": 4,
+      "ms": 110
     }
   ],
-  "still_time_ms": 700,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 1310720,
   "inputs": [
-    "source/FAVORITES.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/FAVORITES/palette.txt",
+    "pixel/FAVORITES/case.txt",
+    "pixel/FAVORITES/scene.json",
+    "pixel/FAVORITES/poses/beat.txt",
+    "pixel/FAVORITES/poses/beat2.txt",
+    "pixel/FAVORITES/poses/in.txt",
+    "pixel/FAVORITES/poses/out.txt",
+    "pixel/FAVORITES/poses/rest.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/FAVORITES.png": "96dc1ce6cfac52541c6b956674bcdfd6451e3d527b9a6d468188961fe1dd5b01",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/FAVORITES/palette.txt": "96da31a975fe6db66faf10ce4ab8ff903b58c5cd1b65b99a7839e9efd7160f85",
+    "pixel/FAVORITES/case.txt": "a6236f580003508344cfc2987f372fbecae7598db970d40fe357971f272291c8",
+    "pixel/FAVORITES/scene.json": "74493644826c619ec4be71fe825dbf7979649706c32495eff5f6d56cf9f37ea1",
+    "pixel/FAVORITES/poses/beat.txt": "d004efbf4d1ba64ec1a4abb2e380af302e932baf0c5cd42e71bf2437214dc430",
+    "pixel/FAVORITES/poses/beat2.txt": "51e98c3271e3439e4480c8e61bdb347cee42878a02d2e01e772818c0cdde4259",
+    "pixel/FAVORITES/poses/in.txt": "0cd27d13cfca1bb732fc876fdaadf3f9169e4ab1a16c0aa400e5866c3a5c2b98",
+    "pixel/FAVORITES/poses/out.txt": "2478cb9eea6d9ad99470484caa5118b4c96eb0dcdd7688addbf961c292fcdc2f",
+    "pixel/FAVORITES/poses/rest.txt": "9b040eebcdd6bfac137e015449a7bcf5693476bacb216d01364444dd9be508b1"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "FAVORITES.png",
   "still": "FAVORITES-still.png",
-  "atlas_sha256": "755590179b60211e716b2d0d2507a05ae641f169cca0709fcb2dc07e36b57708",
-  "still_sha256": "8e2c47449349dc027a19c9307ce2a7e05fb7b0b1869a8a94763a46c4cf77372f"
+  "atlas_sha256": "056b1381a5081fa92b9e92b74654da917580825899378f96924cc5662ba25c6b",
+  "still_sha256": "18cfbdf617e64e3e576cb6bfed7cfea310799b1bad8e64397002e7e554bcedae"
 }

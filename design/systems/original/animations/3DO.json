@@ -1,151 +1,265 @@
 {
   "key": "3DO",
-  "name": "3DO",
-  "description": "Disc tray \u00b7 open and close",
+  "name": "3DO Interactive Multiplayer",
+  "description": "The tray comes out of the front to its stop, the disc is changed, the tray is pushed and goes back in; the access light reads the disc",
   "cell": 256,
   "cols": 8,
   "rows": 4,
-  "unique": 26,
+  "unique": 28,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 28,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    62,
-    115,
-    102,
-    35
+    49,
+    109,
+    109,
+    83
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 770
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 130
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 100
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 70
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 80
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 460
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 260
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 60
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 270
     },
     {
       "tile": 15,
-      "ms": 94
+      "ms": 130
     },
     {
       "tile": 16,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 17,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 18,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 19,
-      "ms": 94
+      "ms": 60
     },
     {
-      "tile": 20,
-      "ms": 94
+      "tile": 3,
+      "ms": 70
     },
     {
-      "tile": 21,
-      "ms": 94
-    },
-    {
-      "tile": 22,
-      "ms": 93
-    },
-    {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "tile": 2,
+      "ms": 90
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 200
+    },
+    {
+      "tile": 20,
+      "ms": 90
+    },
+    {
+      "tile": 0,
+      "ms": 70
+    },
+    {
+      "tile": 20,
+      "ms": 90
+    },
+    {
+      "tile": 0,
+      "ms": 110
+    },
+    {
+      "tile": 20,
+      "ms": 320
+    },
+    {
+      "tile": 21,
+      "ms": 200
+    },
+    {
+      "tile": 22,
+      "ms": 300
+    },
+    {
+      "tile": 21,
+      "ms": 80
+    },
+    {
+      "tile": 23,
+      "ms": 80
+    },
+    {
+      "tile": 21,
+      "ms": 80
+    },
+    {
+      "tile": 23,
+      "ms": 80
+    },
+    {
+      "tile": 24,
+      "ms": 360
+    },
+    {
+      "tile": 25,
+      "ms": 200
+    },
+    {
+      "tile": 0,
+      "ms": 100
+    },
+    {
+      "tile": 26,
+      "ms": 160
+    },
+    {
+      "tile": 0,
+      "ms": 100
+    },
+    {
+      "tile": 27,
+      "ms": 110
+    },
+    {
+      "tile": 0,
+      "ms": 80
     }
   ],
-  "still_time_ms": 4300,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 8388608,
   "inputs": [
-    "source/3DO.png",
-    "source/3DO-tray-angle.png"
+    "pixel/3DO/palette.txt",
+    "pixel/3DO/case.txt",
+    "pixel/3DO/scene.json",
+    "pixel/3DO/poses/closed.txt",
+    "pixel/3DO/poses/disc1.txt",
+    "pixel/3DO/poses/disc2.txt",
+    "pixel/3DO/poses/disc3.txt",
+    "pixel/3DO/poses/disc4.txt",
+    "pixel/3DO/poses/disc5.txt",
+    "pixel/3DO/poses/gripb.txt",
+    "pixel/3DO/poses/key.txt",
+    "pixel/3DO/poses/new.txt",
+    "pixel/3DO/poses/new!.txt",
+    "pixel/3DO/poses/open.txt",
+    "pixel/3DO/poses/out1.txt",
+    "pixel/3DO/poses/out2.txt",
+    "pixel/3DO/poses/out3.txt",
+    "pixel/3DO/poses/out3b.txt",
+    "pixel/3DO/poses/out4.txt",
+    "pixel/3DO/poses/out4b.txt",
+    "pixel/3DO/poses/out5.txt",
+    "pixel/3DO/poses/out5b.txt",
+    "pixel/3DO/poses/over.txt",
+    "pixel/3DO/poses/play-fire+gas.txt",
+    "pixel/3DO/poses/play-gas.txt",
+    "pixel/3DO/poses/play-left+gas.txt",
+    "pixel/3DO/poses/play-pause.txt",
+    "pixel/3DO/poses/play-right+brake.txt",
+    "pixel/3DO/poses/play-right+gas.txt",
+    "pixel/3DO/poses/play-up+fire.txt",
+    "pixel/3DO/poses/read.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/3DO.png": "85aca379aaefe72846f225185a1ed67d8fe7161ce001088cd59aea5c19384205",
-    "source/3DO-tray-angle.png": "735376474b757bfa5c5c80032e55d8462607530678404623cffd3a92ea44b449"
+    "pixel/3DO/palette.txt": "970d207d3097ffba4c6c171cacc874ccb8a1c7426ff8ed6663e9af7e035d74dd",
+    "pixel/3DO/case.txt": "e48afcf18785272bc419f6607b40b356b0cd91e41d0ad65a4edf00a3edef10b9",
+    "pixel/3DO/scene.json": "907a4b8d6e0a6a4e77843c24c757c9f8a1e4af0ad9d7eba83820f9a5db7916b5",
+    "pixel/3DO/poses/closed.txt": "42523bee8a87c59a2cb4e0d61b8573900eca8eee3dca222c3570245be2c8df30",
+    "pixel/3DO/poses/disc1.txt": "2632b37ffb1aa6a17a00b65ce428024aa54ec3ab58cf3c0439268deb517aeb53",
+    "pixel/3DO/poses/disc2.txt": "514b66c8799277f1369d56f973a1221fd99dc6ec612a19c52735c42edc4e296b",
+    "pixel/3DO/poses/disc3.txt": "87d03a4192ae8e45b2cbd0cfcf12b543f8557a18d9cbc18364da5d3a66c42c38",
+    "pixel/3DO/poses/disc4.txt": "a8d1a97556e42d92172959bb7216eebc2ae7fe001b22407961e6e9a429982d71",
+    "pixel/3DO/poses/disc5.txt": "826ec974bd0f19965a948576096e87596d2729485597683cd3c0777447e270db",
+    "pixel/3DO/poses/gripb.txt": "a781dc62d3aa2d0e7a2069ced7092de69b7b8e958629e8a73b6e12000d323a9a",
+    "pixel/3DO/poses/key.txt": "929cbc84c69875dc97c14eaff0317342557590b3128b5a4f31372bf4a2dbbcab",
+    "pixel/3DO/poses/new.txt": "8830f5116ef4f0f0665dca83aa545ea77903cad8a2ca5dbf06fc8f566dde5871",
+    "pixel/3DO/poses/new!.txt": "20c4f1f6e62f2ad222b3d66efcc2723325b2dc772c00dd56dafa6e9b2569b850",
+    "pixel/3DO/poses/open.txt": "407b6fb0a969038aa4753da4e170f38160d8acf0bbca30fac0f28c4fb44ab3d2",
+    "pixel/3DO/poses/out1.txt": "7a01d9318f11d6cf16730491053da554faea24f0c2d355091af936b3fe3caa30",
+    "pixel/3DO/poses/out2.txt": "6eaaa72a848267e8b13967c26048d207fd3c3efa1a842b886388c10fc75766f8",
+    "pixel/3DO/poses/out3.txt": "c299eae53efcc381136a4c29f8ec6c0314444fd2c6ef12fa9a8908ca3193ff4b",
+    "pixel/3DO/poses/out3b.txt": "09db3439bc0dd1620d96628884cfb6c311b1c6531afafeb3f1c84c9ca0c4ec5f",
+    "pixel/3DO/poses/out4.txt": "9c74ac8199a44ac55c773848596c17072439da55b294c1ce26f1924ea976100c",
+    "pixel/3DO/poses/out4b.txt": "ebee8702cfbb4b1ae5c803636b252576216551115c61f778681ac3c5d8bb6e89",
+    "pixel/3DO/poses/out5.txt": "84834779d046456ebca1acef5e75f3f0120d1e26e7d1f0f904a0e1c684ce4f74",
+    "pixel/3DO/poses/out5b.txt": "a350f98be404cdc5416c139891cfe8d1d68b066233b08724265d3f059347b297",
+    "pixel/3DO/poses/over.txt": "69d96ea3af275134962c675e1a6b7f4fddb12ac95149a3655af4e4c3ae4bd642",
+    "pixel/3DO/poses/play-fire+gas.txt": "710bf4e5bb158b0cdbb69852aef578599434425475bb67841e98df05555f7697",
+    "pixel/3DO/poses/play-gas.txt": "1be6f35b057f225a27a8c137ecdd8494f26987e0f4b6e15fed3ac1a8523557b7",
+    "pixel/3DO/poses/play-left+gas.txt": "de4fa54fd1aa6689105c5f4a9485fcfc2cb4fb6da5349a72c79ee491c672200e",
+    "pixel/3DO/poses/play-pause.txt": "4f388417bcd67519c1cf44f5311117703471781bb986413c6c4167b461b43e3a",
+    "pixel/3DO/poses/play-right+brake.txt": "761844721e95646d9d800123ffb02fcf896b6ecc4a81456870442204e653b5b2",
+    "pixel/3DO/poses/play-right+gas.txt": "01f77188118e7f27db873f742e919ae79c305e03299801a13b4227bfc0a210c6",
+    "pixel/3DO/poses/play-up+fire.txt": "a7178bf0134daa248554475f5e4ecc0a0e0cf918a69c03c02134e11774973005",
+    "pixel/3DO/poses/read.txt": "56f6320fb809a80dd1055fc2fff316b57e3a65bca8048325844220849e7139fe"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "3DO.png",
   "still": "3DO-still.png",
-  "atlas_sha256": "a970c8923670b1ba56b9629448ac1613ffcb69a66e808d7f85a6950ee5f6c187",
-  "still_sha256": "bc301b40b9ac9a7062c6f9c5a6724a4f77b07c8843725468f84c9e5dbb0be66d"
+  "atlas_sha256": "ddc308acede2317f64ca34085903259f16d6831e0da945a05c25cf6fbdce38ad",
+  "still_sha256": "45cdf50371b0d916c6719b37dcda53f0a9336319621878e6bf91dfaced441b32"
 }

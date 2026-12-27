@@ -40,12 +40,6 @@ bool card2_shelf_grey(const game_entry *g);
  * true when `g` is one, and nothing starts */
 bool card2_shelf_deny(const game_entry *g);
 
-/* A grey game's picture, its cover or its card, made grey in place (the
- * lab's grayscale at 75% of its light: DESIGN.md "A second card"), before
- * it is a texture: every view draws a grey game's from it */
-void card2_grey_surface(SDL_Surface *s);
-#define CARD2_GREY_LIGHT 75
-
 /* The status corner's mark (src/status.h): whether the card is being read,
  * checked or listed, and its pulse's step at `now`; *next is when the step
  * changes, 0 once it stands still (after its first minute, as the

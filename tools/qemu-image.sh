@@ -39,6 +39,7 @@ echo "QEMU's image of ZyperOS $VERSION at $(git rev-parse --short HEAD), plastro
 SRC=$(mktemp -d)/zyperos
 HAVE_LOCK=0
 cleanup() {
+	exit_rc=$?
 	# plastron's log, which goes with the worktree: beside out/qemu-image
 	if [ -f "$SRC/plastron/out/release-qemu.log" ]; then
 		mkdir -p "$ROOT/out"
@@ -47,6 +48,9 @@ cleanup() {
 	fi
 	git worktree remove --force "$SRC" 2>/dev/null || true
 	if [ $HAVE_LOCK = 1 ]; then rm -rf $LOCK; echo "qemu-image: $LOCK released"; fi
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
 }
 trap cleanup EXIT
 git worktree add -q --detach "$SRC" "$HEAD"
@@ -76,3 +80,4 @@ shasum -a 256 "$NAME" "$SOURCES" > SHA256SUMS
 printf 'ZyperOS %s (%s), plastron/ included\n' "$VERSION" "$HEAD" > BUILT-FROM
 cat SHA256SUMS
 echo "Built in $OUT. Fetch it as a release's: ZYPEROS_QEMU_RELEASE_URL=file://$OUT tools/qemu-run.sh fetch"
+DONE=1

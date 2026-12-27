@@ -251,7 +251,15 @@ void tour_other_from(tour *t)
 	const device_profile *p = plat_profile();
 	const mb_choice st = mb_stick(p);
 
-	tour_set_other(t, mb_offered(p, MB_OWN) && mk_menu_button() == MB_OWN, st != MB_COUNT ? mb_stand_in(st) : IN_NONE);
+	const in_button b = st != MB_COUNT ? mb_stand_in(st) : IN_NONE;
+
+	/* Or a unit known to have no such key, its MENU the stick's press */
+	if (mk_no_key() && st != MB_COUNT && mk_menu_button() == st) {
+		tour_set_other(t, true, b);
+		tour_set_known(t);
+		return;
+	}
+	tour_set_other(t, mb_offered(p, MB_OWN) && mk_menu_button() == MB_OWN, b);
 }
 
 void tour_run(app *a, bool first)

@@ -13,6 +13,7 @@
 #include "menu.h"        /* MENU_IS_MARK: a row's mark is no key */
 #include "platform.h"    /* ZYPEROS_SCREEN_W: the design space */
 #include "ui.h"
+#include "../textadd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -155,11 +156,11 @@ void ds_page_meta(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows,
 
 	/* the whole, for its width and for the check that it fits */
 	line[0] = '\0';
-	for (k = 0; k < n && at < sizeof line; k++) {
+	for (k = 0; k < n; k++) {
 		bool note = ROW_IS_NOTE(rows[k]);
 
-		at += (size_t)snprintf(line + at, sizeof line - at, "%s%s%s%s", k ? DS_PAGE_SEP : "", rows[k].label,
-		                       note ? "" : "  ", note ? "" : rows[k].value);
+		text_addf(line, sizeof line, &at, "%s%s%s%s", k ? DS_PAGE_SEP : "", rows[k].label,
+		          note ? "" : "  ", note ? "" : rows[k].value);
 	}
 	w = ui_text_width(ft, line);
 	if (w > room) {

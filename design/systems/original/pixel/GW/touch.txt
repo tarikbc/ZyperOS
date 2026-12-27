@@ -1,0 +1,703 @@
+# logo: face cleared, frame and GAME & WATCH set by hand
+row 92 38 53 n
+row 92 53 68 p
+row 93 37 39 n
+row 93 39 67 a
+row 93 67 69 p
+row 94 36 38 n
+cell 38 94 a
+cell 67 94 a
+cell 68 94 r
+cell 69 94 p
+cell 36 95 m
+cell 37 95 a
+row 95 41 45 a
+row 95 48 52 a
+row 95 54 56 a
+cell 56 95 r
+row 95 59 61 a
+row 95 62 67 a
+cell 68 95 a
+cell 69 95 p
+cell 36 96 a
+row 96 40 42 a
+cell 43 96 n
+row 96 44 46 a
+row 96 47 49 a
+row 96 49 51 p
+row 96 51 53 a
+row 96 54 57 a
+row 96 58 61 a
+row 96 62 64 a
+cell 69 96 a
+cell 36 97 a
+cell 39 97 n
+row 97 40 42 a
+cell 45 97 r
+row 97 47 49 a
+row 97 49 51 n
+row 97 51 53 a
+row 97 54 61 a
+row 97 62 64 a
+cell 69 97 a
+cell 36 98 a
+row 98 39 41 a
+row 98 42 45 a
+cell 45 98 r
+row 98 46 52 a
+row 98 53 55 a
+cell 55 98 r
+cell 56 98 a
+cell 57 98 o
+row 98 58 60 a
+cell 60 98 o
+row 98 61 65 a
+cell 65 98 p
+cell 69 98 a
+cell 36 99 a
+row 99 39 41 a
+row 99 43 45 a
+cell 45 99 r
+row 99 46 48 a
+row 99 48 50 r
+row 99 50 52 a
+row 99 53 55 a
+cell 56 99 r
+cell 57 99 p
+row 99 58 60 a
+cell 60 99 p
+row 99 61 63 a
+cell 69 99 a
+cell 36 100 a
+row 100 39 41 a
+cell 41 100 m
+row 100 43 45 a
+cell 45 100 r
+row 100 46 48 a
+row 100 48 50 r
+row 100 50 52 a
+cell 52 100 r
+row 100 53 55 a
+cell 56 100 r
+cell 57 100 p
+row 100 58 60 a
+cell 60 100 r
+row 100 61 63 a
+cell 63 100 o
+cell 69 100 a
+cell 36 101 a
+row 101 40 44 a
+cell 44 101 o
+row 101 46 48 a
+row 101 50 52 a
+cell 52 101 p
+row 101 53 55 a
+cell 56 101 r
+row 101 58 60 a
+row 101 61 66 a
+cell 69 101 a
+cell 36 102 a
+cell 51 102 r
+cell 69 102 a
+cell 36 103 a
+row 103 51 54 a
+cell 69 103 a
+cell 36 104 a
+row 104 50 52 a
+cell 52 104 r
+row 104 53 55 a
+cell 69 104 a
+cell 36 105 a
+row 105 51 54 a
+cell 54 105 r
+cell 69 105 a
+cell 36 106 a
+row 106 50 52 a
+cell 52 106 r
+cell 53 106 a
+cell 54 106 r
+cell 55 106 a
+cell 69 106 a
+cell 36 107 a
+row 107 50 52 a
+cell 52 107 p
+cell 53 107 r
+cell 54 107 a
+cell 55 107 r
+cell 69 107 a
+cell 36 108 a
+row 108 51 54 a
+cell 55 108 a
+cell 69 108 a
+cell 36 109 a
+cell 69 109 a
+cell 36 110 a
+row 110 39 41 a
+cell 43 110 o
+row 110 44 46 a
+cell 46 110 o
+cell 47 110 r
+row 110 48 51 a
+row 110 51 53 r
+row 110 53 57 a
+row 110 57 59 r
+row 110 59 62 a
+cell 62 110 p
+row 110 63 65 a
+row 110 66 68 a
+cell 69 110 a
+cell 36 111 a
+row 111 39 41 a
+cell 43 111 p
+row 111 44 46 a
+cell 46 111 o
+row 111 47 49 a
+cell 49 111 r
+row 111 50 52 a
+row 111 52 54 r
+row 111 54 56 a
+cell 56 111 r
+cell 57 111 p
+row 111 58 60 a
+row 111 60 63 p
+row 111 63 65 a
+row 111 66 68 a
+cell 69 111 a
+cell 36 112 a
+row 112 39 41 a
+cell 42 112 a
+cell 43 112 p
+row 112 44 46 a
+cell 46 112 p
+row 112 47 49 a
+cell 49 112 r
+row 112 50 52 a
+cell 53 112 o
+row 112 54 56 a
+cell 56 112 r
+row 112 58 60 a
+cell 62 112 p
+row 112 63 65 a
+row 112 66 68 a
+cell 69 112 a
+cell 36 113 a
+row 113 38 40 a
+cell 40 113 n
+cell 41 113 a
+cell 42 113 r
+row 113 43 45 a
+cell 45 113 r
+row 113 46 48 a
+cell 48 113 p
+row 113 49 51 a
+cell 51 113 n
+row 113 53 55 a
+cell 56 113 r
+row 113 57 59 a
+row 113 62 67 a
+cell 69 113 a
+cell 36 114 a
+row 114 38 40 a
+cell 40 114 n
+cell 41 114 a
+row 114 43 45 a
+cell 45 114 p
+row 114 46 51 a
+cell 51 114 o
+row 114 53 55 a
+cell 56 114 r
+row 114 57 59 a
+row 114 62 64 a
+cell 64 114 p
+row 114 65 67 a
+cell 69 114 a
+cell 36 115 a
+row 115 38 45 a
+cell 45 115 o
+row 115 46 48 a
+cell 48 115 o
+row 115 49 51 a
+cell 51 115 p
+row 115 53 55 a
+cell 56 115 p
+row 115 57 59 a
+row 115 60 62 p
+row 115 62 64 a
+row 115 65 67 a
+cell 69 115 a
+cell 36 116 a
+cell 39 116 a
+cell 40 116 n
+cell 43 116 a
+cell 44 116 n
+row 116 46 48 a
+row 116 49 51 a
+cell 51 116 p
+row 116 53 55 a
+cell 57 116 r
+row 116 58 61 a
+row 116 62 64 a
+row 116 65 67 a
+cell 69 116 a
+cell 36 117 n
+cell 37 117 a
+cell 44 117 n
+cell 50 117 o
+row 117 53 55 r
+cell 58 117 p
+cell 59 117 o
+cell 63 117 p
+cell 66 117 p
+cell 68 117 a
+cell 69 117 o
+row 118 36 38 m
+cell 38 118 a
+cell 67 118 a
+cell 68 118 o
+row 119 37 39 l
+row 119 39 67 a
+cell 67 119 o
+# BALL, redrawn with even 2-cell strokes
+row 90 192 195 n
+row 90 195 197 m
+row 90 201 203 n
+cell 207 90 m
+cell 213 90 m
+row 91 192 197 b
+cell 197 91 o
+row 91 201 205 b
+cell 207 91 n
+row 91 208 210 b
+cell 213 91 m
+row 91 214 216 b
+row 92 192 194 b
+row 92 196 198 b
+row 92 200 202 b
+row 92 204 206 b
+cell 207 92 n
+row 92 208 210 b
+cell 213 92 m
+row 92 214 216 b
+row 93 192 194 b
+cell 194 93 n
+cell 195 93 l
+row 93 196 198 b
+row 93 200 202 b
+cell 202 93 m
+cell 203 93 l
+row 93 204 206 b
+cell 207 93 m
+row 93 208 210 b
+cell 213 93 l
+row 93 214 216 b
+row 94 192 197 b
+cell 197 94 l
+row 94 200 206 b
+cell 207 94 n
+row 94 208 210 b
+cell 213 94 l
+row 94 214 216 b
+row 95 192 194 b
+row 95 196 198 b
+row 95 200 202 b
+row 95 204 206 b
+cell 207 95 n
+row 95 208 210 b
+cell 213 95 l
+row 95 214 216 b
+row 96 192 194 b
+row 96 194 196 n
+row 96 196 198 b
+row 96 200 202 b
+row 96 204 206 b
+cell 207 96 o
+row 96 208 210 b
+cell 210 96 n
+cell 213 96 m
+row 96 214 216 b
+cell 216 96 m
+row 97 192 197 b
+row 97 200 202 b
+row 97 204 206 b
+cell 207 97 n
+row 97 208 213 b
+cell 213 97 m
+row 97 214 219 b
+# three small keys, one shape; GAME A, GAME B, TIME
+row 106 189 197 c
+cell 197 106 n
+row 107 188 198 c
+cell 198 107 n
+cell 204 107 m
+cell 205 107 l
+cell 208 107 l
+cell 213 107 m
+cell 215 107 m
+cell 216 107 j
+row 107 220 222 j
+cell 187 108 o
+cell 188 108 c
+cell 189 108 m
+row 108 190 196 l
+cell 196 108 m
+cell 197 108 c
+row 108 198 200 n
+cell 203 108 m
+row 108 204 206 b
+cell 207 108 m
+cell 208 108 b
+row 108 209 211 m
+cell 211 108 b
+row 108 212 214 m
+cell 215 108 b
+row 108 217 220 b
+cell 222 108 i
+cell 223 108 b
+row 109 187 189 c
+row 109 189 197 g
+row 109 197 199 c
+cell 199 109 n
+cell 203 109 b
+cell 205 109 n
+cell 207 109 b
+cell 208 109 m
+cell 209 109 b
+cell 210 109 m
+row 109 211 213 b
+cell 213 109 m
+row 109 214 216 b
+cell 216 109 l
+cell 217 109 b
+row 109 219 222 j
+cell 222 109 b
+cell 224 109 b
+row 110 187 189 c
+row 110 189 197 g
+row 110 197 199 c
+cell 199 110 m
+cell 203 110 b
+cell 204 110 n
+cell 205 110 b
+row 110 207 210 b
+cell 210 110 l
+cell 211 110 b
+cell 213 110 b
+cell 215 110 b
+row 110 217 219 b
+cell 219 110 l
+row 110 222 225 b
+row 111 187 189 c
+row 111 189 197 g
+row 111 197 199 c
+cell 199 111 m
+cell 203 111 b
+cell 205 111 b
+cell 207 111 b
+cell 209 111 b
+cell 211 111 b
+cell 215 111 b
+cell 217 111 b
+cell 222 111 b
+cell 224 111 b
+row 112 187 189 c
+cell 189 112 e
+row 112 190 196 d
+cell 196 112 e
+row 112 197 199 c
+row 112 204 206 b
+cell 207 112 b
+cell 209 112 b
+cell 211 112 b
+cell 215 112 b
+row 112 217 220 b
+cell 222 112 b
+cell 224 112 b
+row 113 188 198 c
+row 114 189 197 c
+row 117 189 193 n
+row 117 193 197 m
+cell 188 118 n
+row 118 189 197 c
+cell 197 118 m
+row 119 188 198 c
+cell 198 119 m
+cell 204 119 n
+cell 205 119 m
+cell 207 119 m
+cell 208 119 l
+cell 210 119 l
+cell 213 119 m
+cell 215 119 n
+cell 216 119 l
+row 119 219 221 l
+row 119 221 223 j
+cell 187 120 m
+cell 188 120 c
+cell 189 120 m
+row 120 190 196 l
+cell 196 120 m
+cell 197 120 c
+cell 198 120 i
+cell 199 120 m
+cell 203 120 n
+row 120 204 206 b
+cell 207 120 l
+cell 208 120 b
+row 120 209 211 m
+cell 211 120 b
+row 120 212 214 m
+cell 215 120 b
+row 120 217 220 b
+row 120 222 224 b
+row 121 187 189 c
+row 121 189 197 g
+row 121 197 199 c
+cell 199 121 m
+cell 203 121 b
+cell 205 121 o
+cell 207 121 b
+cell 208 121 l
+cell 209 121 b
+cell 210 121 l
+row 121 211 213 b
+cell 213 121 l
+row 121 214 216 b
+cell 216 121 l
+cell 217 121 b
+row 121 219 222 j
+cell 222 121 b
+cell 224 121 b
+row 122 187 189 c
+row 122 189 197 g
+row 122 197 199 c
+cell 199 122 m
+cell 203 122 b
+cell 204 122 m
+cell 205 122 b
+row 122 207 210 b
+cell 210 122 m
+cell 211 122 b
+cell 213 122 b
+cell 215 122 b
+cell 216 122 m
+row 122 217 219 b
+row 122 219 221 l
+cell 221 122 j
+row 122 222 224 b
+row 123 187 189 c
+row 123 189 197 g
+row 123 197 199 c
+cell 203 123 b
+cell 205 123 b
+cell 207 123 b
+cell 209 123 b
+cell 211 123 b
+cell 215 123 b
+cell 217 123 b
+row 123 219 221 l
+cell 221 123 j
+cell 222 123 b
+cell 224 123 b
+row 124 187 189 c
+cell 189 124 e
+row 124 190 196 d
+cell 196 124 e
+row 124 197 199 c
+row 124 204 206 b
+cell 207 124 b
+cell 209 124 b
+cell 211 124 b
+cell 215 124 b
+row 124 217 220 b
+row 124 222 224 b
+row 125 188 198 c
+row 126 189 197 c
+row 129 189 194 l
+row 129 194 198 m
+cell 188 130 n
+row 130 189 197 c
+row 130 197 199 m
+cell 187 131 m
+row 131 188 198 c
+cell 198 131 l
+cell 199 131 m
+row 131 204 207 m
+cell 208 131 m
+cell 210 131 n
+cell 213 131 l
+row 131 215 217 l
+cell 217 131 j
+cell 187 132 m
+cell 188 132 c
+cell 189 132 m
+row 132 190 196 l
+cell 196 132 m
+cell 197 132 c
+row 132 198 200 m
+row 132 203 206 b
+cell 207 132 b
+cell 208 132 l
+cell 209 132 b
+row 132 210 212 m
+cell 212 132 l
+cell 213 132 b
+row 132 215 218 b
+row 133 187 189 c
+row 133 189 197 g
+row 133 197 199 c
+cell 199 133 m
+cell 204 133 b
+cell 205 133 m
+cell 207 133 b
+cell 208 133 l
+row 133 209 211 b
+row 133 212 214 b
+cell 215 133 b
+cell 216 133 l
+row 134 187 189 c
+row 134 189 197 g
+row 134 197 199 c
+cell 199 134 m
+cell 204 134 b
+cell 205 134 l
+cell 207 134 b
+cell 208 134 l
+cell 209 134 b
+cell 210 134 m
+cell 211 134 b
+cell 213 134 b
+row 134 215 217 b
+cell 217 134 l
+row 135 187 189 c
+row 135 189 197 g
+row 135 197 199 c
+cell 204 135 b
+cell 207 135 b
+cell 209 135 b
+cell 213 135 b
+cell 215 135 b
+row 136 187 189 c
+cell 189 136 e
+row 136 190 196 d
+cell 196 136 e
+row 136 197 199 c
+cell 204 136 b
+cell 207 136 b
+cell 209 136 b
+cell 213 136 b
+row 136 215 218 b
+row 137 188 198 c
+row 138 189 197 c
+# LEFT and RIGHT
+cell 41 176 b
+row 176 46 49 b
+row 176 50 53 b
+cell 53 176 o
+row 176 54 57 b
+row 176 57 59 n
+row 176 195 198 b
+cell 198 176 l
+cell 200 176 b
+cell 201 176 l
+row 176 203 206 b
+cell 206 176 j
+cell 207 176 b
+cell 208 176 j
+cell 209 176 l
+cell 210 176 b
+cell 211 176 l
+row 176 212 215 b
+cell 215 176 l
+cell 216 176 i
+cell 41 177 b
+cell 46 177 b
+cell 50 177 b
+cell 51 177 r
+cell 55 177 b
+cell 56 177 o
+cell 57 177 n
+cell 195 177 b
+cell 196 177 n
+cell 198 177 b
+cell 200 177 b
+cell 201 177 j
+cell 202 177 b
+cell 203 177 j
+cell 204 177 i
+cell 207 177 b
+row 177 208 210 j
+cell 210 177 b
+cell 211 177 j
+cell 212 177 i
+cell 213 177 b
+row 177 214 216 i
+cell 41 178 b
+row 178 46 48 b
+row 178 50 52 b
+cell 52 178 o
+cell 55 178 b
+cell 57 178 r
+row 178 195 198 b
+cell 198 178 j
+cell 200 178 b
+cell 201 178 j
+cell 202 178 b
+cell 203 178 l
+row 178 204 206 b
+cell 206 178 i
+row 178 207 211 b
+cell 211 178 l
+cell 213 178 b
+cell 215 178 i
+cell 41 179 b
+cell 46 179 b
+cell 50 179 b
+cell 51 179 n
+cell 55 179 b
+cell 57 179 p
+cell 195 179 b
+cell 196 179 l
+cell 197 179 b
+cell 198 179 l
+cell 200 179 b
+cell 201 179 j
+cell 202 179 b
+row 179 203 205 l
+cell 205 179 b
+cell 206 179 l
+cell 207 179 b
+cell 208 179 j
+cell 209 179 l
+cell 210 179 b
+cell 211 179 l
+cell 213 179 b
+cell 215 179 j
+row 180 41 45 b
+row 180 46 49 b
+cell 50 180 b
+cell 51 180 o
+cell 55 180 b
+cell 57 180 p
+cell 195 180 b
+cell 198 180 b
+cell 200 180 b
+cell 201 180 j
+row 180 203 206 b
+cell 206 180 j
+cell 207 180 b
+row 180 208 210 j
+cell 210 180 b
+cell 211 180 j
+cell 213 180 b
+cell 215 180 j
+# black specks in the outlines of the two red keys
+row 148 44 46 b
+cell 56 148 b
+row 148 199 202 b
+cell 210 148 b
+cell 40 152 b
+cell 38 166 b
+cell 59 168 b
+cell 196 168 b
+cell 213 171 b
+cell 201 172 b

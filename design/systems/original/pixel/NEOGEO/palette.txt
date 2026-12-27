@@ -1,0 +1,41 @@
+a #13161e
+b #101629
+c #1e2031
+d #2c2e3e
+e #3a3b4b
+f #453e3f
+g #444356
+h #41445e
+i #4a495a
+j #685445
+k #5a5967
+l #666370
+m #736f7d
+n #807884
+o #8c848c
+p #9f908b
+q #b9a499
+r #c2b9b3
+s #d3baa7
+t #ede0d2
+A #ebcab1
+B #f4d2b5
+C #f4ceae
+D #d7baa3
+E #f1c981
+F #b29264
+G #f2ce8d
+H #caab7d
+I #ddbc80
+J #f4caa4
+K #bba07a
+L #8c7257
+M #a99273
+N #fce5ca
+1 #2a2342  label, its night
+2 #7a3f4e  label, its dusk
+3 #c8693f  label, its low light
+O #a05432  a key that is down
+P #7f736f  a key that is down
+Q #534337  a key that is down
+R #62323e  a key that is down

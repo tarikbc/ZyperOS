@@ -39,7 +39,10 @@ first start forgets the tutorial. So this shoots the host build headless
     its taller canvas; on the Smart Pro (--device smartpro) its own in the
     column a 16:9 canvas widens; on the R36H (--device r36h) its own
     landscape one, each lesson's keys lit where the drawing puts them and
-    no other key, its MENU the MENU Button's R3; on the TrimUI Brick Pro
+    no other key, its MENU the MENU Button's R3; on the R36H Pro Max
+    (--device r36hpromax) its own landscape one, its MENU the FN key on its
+    top edge; on the R36 Ultra X (--device r36ultrax) its own, the volume on
+    the left and POWER on the right; on the TrimUI Brick Pro
     (--device brickpro) its own the same way, its shoulders from the back;
     and a handheld in config/handhelds with a model of its own and no row
     in HANDHELD fails;
@@ -90,10 +93,10 @@ TEXT_DIM = {"light": (90, 93, 90), "dark": (150, 153, 152)}     # **text-dim**
 TEXT_SOFT = {"light": (61, 64, 62), "dark": (195, 195, 186)}    # **text-soft**: a button hint's word
 
 CORNER = (20, 580, 172, 768)    # Zyper's corner, his hop and his bubble's start
-STAGE = (172, 84, 852, 424)     # the stage
+STAGE = (232, 84, 792, 424)     # the stage
 BUBBLE = (168, 600, 1000, 720)  # his bubble beside him, one line or two
 LEGEND = (600, 700, 1024, 750)  # START's hint, "(START) skip"
-CHECK = (852, 59)               # inside the check disc, above its tick
+CHECK = (792, 59)               # inside the check disc, above its tick
 HELLO = (100, 180, 440, 570)    # the finish's large Zyper, away from the corner
 GROUND = {"light": (230, 228, 218), "dark": (17, 19, 16)}         # **ground**
 
@@ -171,14 +174,19 @@ def first_start():
 # The handheld beside each lesson, on the Pixel 2 (--fn-volume): DESIGN.md 11.10
 # and src/tourdevice.h. Its column is left of the moved stage; a lesson's key
 # is lit in **accent** on the side of the column it is on.
-SHIFT = 104                     # TOURDEV_SHIFT
-COLUMN_L = (0, 82, 138, 442)    # the column's halves about the handheld's middle
-COLUMN_R = (138, 82, 276, 442)
+# The rows of a lesson's title, line and note (TITLE_Y, LINE_Y and NOTE_Y of
+# src/tourdraw.c), between them no ink of another
+WORD_ROWS = ((500, 532), (566, 592), (612, 638))
+TITLE_CLEAR = 6                 # units of ground between a title and the handheld beside it
+SHIFT = 144                     # TOURDEV_SHIFT
+COLUMN_L = (0, 60, 184, 540)    # the column's halves about the handheld's middle
+COLUMN_R = (184, 60, 360, 540)
+WIDE_R = 660                    # its right end on the 1624 canvas, which widens it by 300 on each side
 ON_ACCENT = (17, 19, 16)                                         # **on-accent**
 MENU_DOT = {"light": (61, 64, 62), "dark": (150, 153, 152)}      # text-soft, text-dim
 INSET = 24                      # **inset**: text from every screen edge
 WORDS = (1024 - INSET, 480, 1024, 660)  # right of the title, line and note
-LIT_SIDE = {"move": "lr", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "r",
+LIT_SIDE = {"move": "lr", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "r",
             "quit": "R", "shot": "lr", "lock": "lr", "unlock": "lr",
             "select": "lr", "vol": "l", "bright": "lr", "power": "r"}
 # The shoulders on the top edge, L1/R1 outside and L2/R2 inside: the ones a
@@ -188,7 +196,44 @@ SHOULDERS = ("l1", "r1", "l2", "r2")
 LIT_SHOULDERS = {"move": ("l1", "r1"), "select": ("l2", "r2"), "shot": ("l1",), "lock": ("l2",)}
 
 
-def places(name, *args, right=COLUMN_R[2]):
+def key_places(img, color):
+    """Each key's pixels in a --tour-ids picture, wherever in it they are:
+    `color` its keys by their colors. The whole picture is read: a larger
+    handheld or a wider canvas moves its keys, and a box measured off an
+    older one missed them."""
+    bpp, rows = img
+    raw, out = [bytes(c) for c in color], {}
+    for y, row in enumerate(rows):
+        if not any(c in row for c in raw):
+            continue
+        for x in range(len(row) // bpp):
+            key = color.get(zc.px(img, x, y))
+            if key:
+                out.setdefault(key, []).append((x, y))
+    return out
+
+
+def lit_on(img, where, inks):
+    """The keys of `where` lit in `img`, each with its lit pixels."""
+    on = {k: sum(1 for x, y in at if zc.px(img, x, y) in inks) for k, at in where.items() if k != "rest"}
+    return {k: n for k, n in on.items() if n > 5}
+
+
+# The keys on a handheld's front face, which has the body all round them
+FACE_KEYS = ("dpad", "a", "b", "x", "y", "select", "start", "l3", "r3")
+
+
+def cut_keys(where, keys):
+    """Which of `keys` on the front face are cut off: a pixel of theirs with
+    none of the handheld beside it, or none of theirs at all. (A shoulder
+    ends at the handheld's outline by itself: its kept box is measured,
+    handheld_box.)"""
+    body = {at for ats in where.values() for at in ats}
+    return [k for k in keys if k in FACE_KEYS and
+            (k not in where or any((x - 1, y) not in body or (x + 1, y) not in body for x, y in where[k]))]
+
+
+def places(name, *args):
     """Where the drawing puts each key of the handheld in a pose: the same
     shot with --tour-ids, which draws each key's own face in a color of its
     own (said on stderr, "TOUR-ID: l2 047df8"), MENU's dots in one each and
@@ -196,9 +241,7 @@ def places(name, *args, right=COLUMN_R[2]):
     key's pixels are where its face shows in that frame, turned, hidden
     behind the body or under a neighbour's ring as the frame has it, from
     the drawing's own camera: no box measured off an old one. Name: its
-    pixels in the handheld's column (to x `right` on the 4:3 block, wider
-    where a 16:9 canvas widens it), where the block is on the shot's canvas
-    (down)."""
+    pixels in the picture (key_places)."""
     path = os.path.join(D, name + ".png")
     p = subprocess.run([BIN, "--shot", path, "--tour-ids"] + list(args), env=env(), cwd=ROOT,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -214,14 +257,7 @@ def places(name, *args, right=COLUMN_R[2]):
         ck(False, "%s: the shot of the keys' places failed (exit %d), see %s"
            % (name, p.returncode, os.path.join(D, "log")))
         return None
-    img, out = zc.load(path, 1536), {}
-    _, y0, x1, y1 = down((0, COLUMN_L[1], right, COLUMN_L[3]), img)
-    for y in range(y0, y1):
-        for x in range(0, x1):
-            key = color.get(zc.px(img, x, y))
-            if key:
-                out.setdefault(key, []).append((x, y))
-    return out
+    return key_places(zc.load(path, 1536), color)
 
 
 def shifted_same(p2, brick, box):
@@ -248,6 +284,19 @@ def handheld_box(*device):
     ck(p.returncode == 0 and not out and n >= 400,
        "the tutorial's handheld%s stays in its kept box: %d poses out of %d measured"
        % (" (%s)" % " ".join(device) if device else "", len(out), n))
+
+
+def title_gap(img, theme="light"):
+    """The clear columns left of a lesson's title, between it and the
+    handheld, in the title's rows; its first column is an edge's blend"""
+    top, bottom = 484, 545
+    ground = zc.px(img, 1023, WORDS[1] - 10)
+    x0 = min((x for y in range(top, bottom) for x in range(INSET, 1024 - INSET)
+              if zc.px(img, x, y) == TEXT[theme]), default=0)
+    n = 0
+    while n < 40 and x0 - 3 - n >= 0 and all(zc.px(img, x0 - 3 - n, y) == ground for y in range(top, bottom)):
+        n += 1
+    return n
 
 
 def pixel2():
@@ -285,6 +334,16 @@ def pixel2():
                        if zc.px(img, x, y) != ground)
             ck(near == 0, "%s %s: the lesson's words keep the inset from the right edge "
                "(%d pixels in it)" % (th, step, near))
+            # One center for the title and what is under it: a line that has
+            # to move left for the edge takes the others along
+            mids = []
+            for top, bottom in WORD_ROWS:
+                ink = [x for y in range(top, bottom, 2) for x in range(INSET, 1024 - INSET)
+                       if zc.px(img, x, y) != ground]
+                if ink:
+                    mids.append((min(ink) + max(ink)) / 2)
+            ck(len(mids) > 1 and max(mids) - min(mids) <= 6,
+               "%s %s: the lesson's words share one center (%s)" % (th, step, mids))
         # MENU's three dots read as three, lit (the Settings lesson) and at
         # rest (Power), in both themes: down the key's middle, the column
         # through its middle dot, from the key's top to its bottom there
@@ -315,7 +374,9 @@ def pixel2():
                 continue
             ck(count(brick, ACCENT, (0, 82, 172, 442)) == 0,
                "%s %s: the host has no handheld at the left" % (th, step))
-            off = shifted_same(p2, brick, (STAGE[0], 20, STAGE[2] - 4, 660))
+            # MENU's note is too wide to move that far: it keeps the inset
+            # from the right edge, held above
+            off = shifted_same(p2, brick, (STAGE[0], 60, STAGE[2] - 4, 660 if step == "power" else 604))
             ck(off == 0, "%s %s: the lesson block is the host's moved %d right (%d pixels "
                "differ)" % (th, step, SHIFT, off))
         # Zyper's corner, his bubble and START: skip stay where they were.
@@ -336,6 +397,13 @@ def pixel2():
                           if zc.px(p2, x, y) != zc.px(brick, x, y))
                 ck(off == 0, "%s %s: no handheld and nothing moved (%d pixels differ)"
                    % (th, step, off))
+    # The title nearest to the handheld of the ten languages: Power's in
+    # French, which its long line takes left. Clear ground is left of it, so
+    # a longer word cannot run into the handheld
+    img = shot("p2-power-fr", "--theme", "light", "--fn-volume", "--lang", "fr", "--tour", "power", "2000")
+    if img is not None:
+        gap = title_gap(img)
+        ck(gap >= TITLE_CLEAR, "fr power: the title is clear of the handheld (%d clear columns left of it)" % gap)
 
 
 # --device (src/device/profile.h): the tutorial reads only a device's chords
@@ -359,7 +427,7 @@ def devices():
 # the side of the column it shows on - the shoulders, on its back ledge,
 # from the back, turned round, where L1 and L2 are at the right - and the
 # glass only from the front. Its F1 and F2 one ring, MENU the bottom row's.
-BRICK_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "l",
+BRICK_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "l",
                   "quit": "lr", "shot": "c", "lock": "c", "unlock": "c",
                   "select": "c", "vol": "l", "bright": "lr", "power": "r"}
 # The lessons whose keys are on the back ledge and the front (the d-pad with
@@ -376,14 +444,14 @@ def smartpro():
           "its kept box, the lit key on its side")
     handheld_box("--device", "smartpro")
     # The column from the canvas's left edge to the lesson block's, split at
-    # the handheld's middle: 0, 310 and 620 on a canvas 1368 wide; the 4:3
-    # block's 138 and 448 moved as the block is (down)
+    # the handheld's middle: 0, 484 and 960 on a canvas 1624 wide; the 4:3
+    # block's 184 and 660 moved as the block is (down)
     for th in ("light", "dark"):
         for step, side in SMARTPRO_LIT_SIDE.items():
             img = shot("sp-%s-%s" % (step, th), "--theme", th, "--device", "smartpro", "--tour", step, "2000")
             if img is None:
                 continue
-            mid = down((138, 82, 448, 442), img)
+            mid = down((COLUMN_R[0], COLUMN_R[1], WIDE_R, COLUMN_R[3]), img)
             col_l, col_r = (0, mid[1], mid[0], mid[3]), mid
             left, right = count(img, ACCENT, col_l), count(img, ACCENT, col_r)
             ck(("l" in side) == (left > 30) and ("r" in side) == (right > 30),
@@ -394,7 +462,7 @@ def smartpro():
 # Where each lesson's lit keys are on the Smart Pro: the d-pad and L/R both
 # ends, A B X Y and START's lesson's SELECT at the right, MENU at the left,
 # the volume keys right of the middle, POWER left of it
-SMARTPRO_LIT_SIDE = {"move": "lr", "a": "r", "y": "r", "menu": "l", "quit": "lr", "shot": "l", "lock": "l", "unlock": "r",
+SMARTPRO_LIT_SIDE = {"move": "lr", "a": "r", "fav": "r", "menu": "l", "quit": "lr", "shot": "l", "lock": "l", "unlock": "r",
                      "vol": "r", "power": "l"}
 
 
@@ -418,7 +486,7 @@ def brick():
                % (th, step, {"l": "left", "r": "right", "lr": "both sides", "c": "middle"}[side],
                   left, right))
             if th == "light":
-                glass = count(img, GLASS, (0, 82, 276, 442))
+                glass = count(img, GLASS, (0, 60, 360, 540))
                 ck(glass >= 400, "brick %s: facing front or a side, the glass showing (%d glass "
                    "pixels)" % (step, glass))
         for step in BRICK_SPIN:
@@ -430,7 +498,7 @@ def brick():
             ck(left > 30 and right > 30, "brick %s %s at %s ms: turned to its back, both shoulders "
                "lit (lit pixels left %d, right %d)" % (th, step, BRICK_BACK_MS, left, right))
             if th == "light":
-                glass = count(img, GLASS, (0, 82, 276, 442))
+                glass = count(img, GLASS, (0, 60, 360, 540))
                 ck(glass < 400, "brick %s at %s ms: turned round to its back, no glass (%d glass "
                    "pixels)" % (step, BRICK_BACK_MS, glass))
         # The block moved as for the Pixel 2: the host's own (no handheld)
@@ -441,7 +509,7 @@ def brick():
             host = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, "2000")
             if None in (own[step], host):
                 continue
-            off = shifted_same(own[step], host, (STAGE[0], 20, STAGE[2] - 4, 660))
+            off = shifted_same(own[step], host, (STAGE[0], 60, STAGE[2] - 4, 660))
             if step == "menu":
                 ck(off > 0, "brick %s menu: MENU is the word on the Brick's key, not the host's "
                    "three dots (%d pixels differ)" % (th, off))
@@ -456,7 +524,7 @@ def brick():
 # ledge. Brightness lights FN and the rocker: the right half at least. The
 # d-pad's lesson lights L1 and R1 too, whose paddles stand out past the
 # back, so R1's edge shows on the right: the left half is judged alone.
-R36S_LIT_SIDE = {"move": "L", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+R36S_LIT_SIDE = {"move": "L", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "c",
                  "quit": "cr", "shot": "c", "lock": "c", "unlock": "c",
                  "select": "c", "vol": "r", "bright": "cr", "power": "l"}
 
@@ -497,13 +565,45 @@ def rgb20s():
     slab_lessons("rgb20s", R36S_LIT_SIDE)
 
 
+# The R36 Ultra X (--device r36ultrax, src/device/r36ultrax_model.c), its own
+# upright handheld: the R36S's order of keys, SELECT, START and FN pills in
+# the middle, but the volume on its left side and POWER on its right, as the
+# G350's. Both are short, a few pixels of light each on its canvas (1344 x
+# 1008, the block at its own size), so each lesson's keys are judged on their
+# own faces, as the Brick Pro's: the front at 2000 ms, then the shoulders'
+# lessons turned round to the back.
+# Over the R36H's (R36H_LIT): the lessons its FN and its shoulders change.
+R36ULTRAX_LIT = {"move": ("dpad", "l3"), "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",),
+                 "lock": ("menu",), "select": ("select",), "bright": ("voldn", "volup", "menu")}
+R36ULTRAX_BACK = {"move": ("l1", "r1"), "select": ("l2", "r2")}
+
+
+def r36ultrax():
+    print("on the R36 Ultra X: its own handheld beside each lesson, each lesson's keys lit where the "
+          "drawing puts them, and no other, the shoulders from the back")
+    handheld_box("--device", "r36ultrax")
+    lit_keys("r36ultrax", {**R36H_LIT, **R36ULTRAX_LIT})
+    lit_keys("r36ultrax", R36ULTRAX_BACK, ms=BRICK_BACK_MS, front=False)
+    # Lit where the drawing puts them is not yet on the handheld's own side
+    for th in ("light", "dark"):
+        for step, side in (("vol", "l"), ("power", "r")):
+            img = shot("r36ultrax-side-%s-%s" % (step, th), "--theme", th, "--device", "r36ultrax",
+                       "--tour", step, "2000")
+            if img is None:
+                continue
+            left, right = count(img, ACCENT, down(COLUMN_L, img)), count(img, ACCENT, down(COLUMN_R, img))
+            ck((left > 5, right > 5) == (side == "l", side == "r"),
+               "r36ultrax %s %s: the lit key is on the %s of the handheld (lit pixels left %d, right %d)"
+               % (th, step, "left" if side == "l" else "right", left, right))
+
+
 # The BatleXP G350 (--device g350, src/device/g350_model.c), its own
 # handheld: upright, the d-pad left and A B X Y right under the glass, the
 # round M (its MENU) in the middle level with X, SELECT and START either side
 # of the middle below, the volume rocker on the left side and POWER on the
 # right, the shoulders on its back ledge. Leave a Game lights M and X, the
 # lock M, Brightness M and the rocker: the left half at least.
-G350_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+G350_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "c",
                  "quit": "cr", "shot": "c", "lock": "c", "unlock": "c",
                  "select": "c", "vol": "l", "bright": "cl", "power": "r"}
 
@@ -521,7 +621,7 @@ def g350():
 # the left side and POWER on the right, the shoulders on the base's top
 # behind the lid, seen from the back. The G350's sides: Leave a Game lights
 # MENU and X, Brightness MENU and the volume key
-RG35XXSP_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+RG35XXSP_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "c",
                      "quit": "cr", "shot": "c", "lock": "c", "unlock": "c",
                      "select": "c", "vol": "l", "bright": "cl", "power": "r"}
 
@@ -556,7 +656,7 @@ def slab_lessons(dev, lit_side):
                                   "cr": "middle and right", "cl": "middle and left", "L": "left"}[side],
                   left, right))
             if th == "light":
-                glass = count(img, GLASS, down((0, 82, 276, 442), img))
+                glass = count(img, GLASS, down((0, 60, 360, 540), img))
                 ck(glass >= 400, "%s %s: facing front or a side, the glass showing (%d glass "
                    "pixels)" % (dev, step, glass))
         for step in BRICK_SPIN:
@@ -613,7 +713,7 @@ def quit_checks():
             ck(len(m) == 1, "%s %s: MENU counted, one check, MENU's (%s)" % (dev, th, m))
             ck(len(d) == 2 and m and d[0] == m[0],
                "%s %s: X landed, its check beside MENU's, both there (%s)" % (dev, th, d))
-            ck(count(done, ACCENT, (852 + dx, 40 + dy, 1000 + dx, 130 + dy)) > 1000,
+            ck(count(done, ACCENT, (792 + dx, 40 + dy, 940 + dx, 130 + dy)) > 1000,
                "%s %s: and the reward's check disc, at the stage's top right" % (dev, th))
 
 
@@ -714,36 +814,62 @@ def choices():
 # them (--tour-ids) and no other: **accent** or the ring's **accent-ink** on
 # the key's own face. The top edge's keys are too small to fill with accent;
 # their ring's ink is on them.
-R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
             "menu": ("r3",), "quit": ("x", "r3"), "shot": ("l1", "r3"), "lock": ("l2", "r3"), "unlock": ("select", "start"),
             "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
             "bright": ("voldn", "volup", "r3"), "power": ("power",)}
 ACCENT_INK = {"light": (71, 107, 0), "dark": (190, 242, 60)}    # **accent-ink**
 
 
-def lit_keys(dev, lit, ms="2000", front=True, right=COLUMN_R[2]):
+def lit_keys(dev, lit, ms="2000", front=True):
     """Each lesson's keys on `dev`, by name, lit where the drawing puts them
     `ms` into it (--tour-ids) and no other: **accent** or the ring's
     **accent-ink** on the key's own face. Facing front, the glass shows;
-    turned round to the back (front False), none does. The column to x
-    `right`, wider on a 16:9 canvas."""
-    where = {step: places("%s-%s-%s-ids" % (dev, step, ms), "--device", dev, "--tour", step, ms, right=right)
+    turned round to the back (front False), none does. None of the lesson's
+    keys on the front face is cut off. Its places, by lesson."""
+    where = {step: places("%s-%s-%s-ids" % (dev, step, ms), "--device", dev, "--tour", step, ms)
              for step in lit}
     for th in ("light", "dark"):
         for step, want in lit.items():
             img = shot("%s-own-%s-%s-%s" % (dev, step, ms, th), "--theme", th, "--device", dev, "--tour", step, ms)
             if img is None or where[step] is None:
                 continue
-            on = {k: n for k, n in ((k, sum(1 for x, y in at if zc.px(img, x, y) in (ACCENT, ACCENT_INK[th])))
-                                    for k, at in where[step].items() if k != "rest") if n > 5}
+            on = lit_on(img, where[step], (ACCENT, ACCENT_INK[th]))
             ck(sorted(on) == sorted(want) and all(k in where[step] for k in want),
                "%s %s %s at %s ms: lit %s and no other key (lit pixels %s)"
                % (dev, th, step, ms, "/".join(want).upper(), on))
             if th == "light":
-                glass = count(img, GLASS, down((0, 82, right, 442), img))
+                cut = cut_keys(where[step], want)
+                ck(not cut, "%s %s at %s ms: its keys are whole%s"
+                   % (dev, step, ms, ", cut off: " + "/".join(cut).upper() if cut else ""))
+                if not where[step]:
+                    continue
+                xs, ys = zip(*(at for ats in where[step].values() for at in ats))
+                glass = count(img, GLASS, (min(xs), min(ys), max(xs) + 1, max(ys) + 1))
                 ck((glass >= 400) == front, "%s %s at %s ms: %s (%d glass pixels)"
                    % (dev, step, ms, "facing front, the glass showing" if front else
                       "turned round to its back, no glass", glass))
+    return where
+
+
+def planted(dev, where):
+    """The two faults this has to see, planted in the A lesson's pictures: A
+    in its gray, and all from A's middle on cut away"""
+    img = shot("%s-planted" % dev, "--theme", "light", "--device", dev, "--tour", "a", "2000")
+    if img is None or not where.get("a") or "a" not in where["a"]:
+        ck(False, "%s: no A to plant a fault in" % dev)
+        return
+    at, inks = where["a"]["a"], (ACCENT, ACCENT_INK["light"])
+    bpp, rows = img
+    rows = [bytearray(row) for row in rows]
+    for x, y in at:
+        rows[y][x * bpp:x * bpp + 3] = bytes((160, 160, 152))
+    ck("a" in lit_on(img, where["a"], inks) and "a" not in lit_on((bpp, rows), where["a"], inks),
+       "%s: a dark A is seen as not lit" % dev)
+    middle = (min(x for x, y in at) + max(x for x, y in at)) // 2
+    left = {k: [(x, y) for x, y in ats if x < middle] for k, ats in where["a"].items()}
+    ck(cut_keys(left, ("a",)) == ["a"] and cut_keys({k: v for k, v in left.items() if k != "a"}, ("a",)) == ["a"],
+       "%s: an A cut in its middle, or gone, is seen as cut off" % dev)
 
 
 def r36h():
@@ -761,7 +887,21 @@ def r46h():
     print("on the R46H: its own handheld beside each lesson, each lesson's keys lit where the "
           "drawing puts them, and no other")
     handheld_box("--device", "r46h")
-    lit_keys("r46h", R36H_LIT)
+    planted("r46h", lit_keys("r46h", R36H_LIT))
+
+
+# The R36H Pro Max (--device r36hpromax, src/device/r36hpromax_model.c), its
+# own landscape handheld: the R46H's front, and on its top edge L2 and R2
+# behind L1 and R1, the volume keys and FN, its MENU.
+R36HPROMAX_LIT = {**R36H_LIT, "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"),
+                  "lock": ("l2", "menu"), "bright": ("voldn", "volup", "menu")}
+
+
+def r36hpromax():
+    print("on the R36H Pro Max: its own handheld beside each lesson, each lesson's keys lit where the "
+          "drawing puts them, and no other")
+    handheld_box("--device", "r36hpromax")
+    lit_keys("r36hpromax", R36HPROMAX_LIT)
 
 
 # The TrimUI Brick Pro (--device brickpro, src/device/brickpro_model.c), its
@@ -771,7 +911,7 @@ def r46h():
 # shoulders on its back ledge. Each lesson's keys lit where the drawing puts
 # them and no other, the front at 2000 ms, then the shoulders' lessons
 # turned round to the back.
-BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
                 "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",), "lock": ("menu",), "unlock": ("select", "start"),
                 "select": ("select",), "vol": ("voldn", "volup"), "bright": ("f1", "f2"),
                 "power": ("power",)}
@@ -791,7 +931,7 @@ def brickpro():
 # block's left edge, 448 on the block): its sticks are keys, L3 and R3, the left one lit with the
 # d-pad it moves as, and HOME stands on its top edge beside POWER. Each
 # lesson's keys, by name, lit where the drawing puts them and no other.
-SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
                  "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"), "lock": ("l2", "menu"), "unlock": ("select", "start"),
                  "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
                  "bright": ("voldn", "volup", "menu"), "power": ("power",), "sticks": ("l3",)}
@@ -801,12 +941,12 @@ def smartpros():
     print("on the Smart Pro S: its own handheld in the column a 16:9 canvas widens, every pose in its "
           "kept box, each lesson's keys lit where the drawing puts them, and no other")
     handheld_box("--device", "smartpros")
-    lit_keys("smartpros", SMARTPROS_LIT, right=448)
+    lit_keys("smartpros", SMARTPROS_LIT)
 
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
             "g350": g350, "r36splus": r36splus, "r36h": r36h, "rgb20s": rgb20s, "brickpro": brickpro, "smartpros": smartpros,
-            "r46h": r46h, "rg35xxsp": rg35xxsp}
+            "r46h": r46h, "r36hpromax": r36hpromax, "r36ultrax": r36ultrax, "rg35xxsp": rg35xxsp}
 
 
 def has_model(dev):
@@ -847,7 +987,7 @@ def main():
     for th in ("light", "dark"):
         wait = shot("a-wait-" + th, "--theme", th, "--tour", "a", "2000")
         done = shot("a-done-" + th, "--theme", th, "--tour", "a", "4000", "300")
-        wrong = shot("y-wrong-" + th, "--theme", th, "--tour", "y", "3000",
+        wrong = shot("fav-wrong-" + th, "--theme", th, "--tour", "fav", "3000",
                      "--tour-wrong", "x", "420")
         longest = shot("vol-wrong-" + th, "--theme", th, "--tour", "vol", "3000",
                        "--tour-wrong", "select", "420")

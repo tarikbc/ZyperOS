@@ -10,6 +10,8 @@
   "kind": "card-folder",
   "static": true,
   "expected_poses": 1,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
     0,
     0,
@@ -22,26 +24,26 @@
       "ms": 1000
     }
   ],
-  "still_time_ms": 900,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 262144,
   "inputs": [
-    "source/BIOS.png"
+    "pixel/BIOS/palette.txt",
+    "pixel/BIOS/case.txt",
+    "pixel/BIOS/scene.json"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/card-folders.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/BIOS.png": "fb59a83febf505de4630f03a1ffd8e67a4c83854de46e542ac374c1fed2f82e3"
+    "pixel/BIOS/palette.txt": "6a31a8e703ba5fef894d71204a7e830aefb6af6b98847eb5ec62eb54f8cb1c88",
+    "pixel/BIOS/case.txt": "e161f27d5ad340e146246035dd63a5e4f1b082ad27231c7a38422ce2369f49df",
+    "pixel/BIOS/scene.json": "c848eab3c2c0fdc725d836cf3a13d40e7258f0f8989cd88f7c624593c0fdd6d4"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/card-folders.js": "2d88a4acd99659a1889af79b4080a40a3615792bd23c1ab43d67198152aab498"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "BIOS.png",
   "still": "BIOS-still.png",
-  "atlas_sha256": "a9aab560a72f96120736bd66fc40e28f548bf3fe4477f81405b682f8887aa627",
-  "still_sha256": "0c3b231ad7dc9a8d549b86649f53e47d638e3e4a9c136f5d6cb1e7a0e955d05c"
+  "atlas_sha256": "1385c470fcbcedd06f5d1f851541168d188dab41b9bfce99ce72dca9078c46a5",
+  "still_sha256": "1385c470fcbcedd06f5d1f851541168d188dab41b9bfce99ce72dca9078c46a5"
 }

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "db.h"
+#include "textadd.h"
 
 static const char *const SRC[AS_SOURCES] = { "lr", "ss", "sg" };
 static const char *const KIND[AK_KINDS] = { "box", "box3d", "title", "shot", "fan" };
@@ -28,16 +29,17 @@ static bool plain(const char *s)
 
 bool artsrc_format(const art_source *s, char *out, size_t n)
 {
-	int len;
+	size_t at = 0;
 
 	if (!out || !n) return false;
 	out[0] = '\0';
 	if (!s || s->src < 0 || s->src >= AS_SOURCES || s->kind < 0 || s->kind >= AK_KINDS) return false;
 	if (!plain(s->region) || !plain(s->by)) return false;
-	len = snprintf(out, n, "%s|%s|%s|%s", SRC[s->src], KIND[s->kind], s->region, s->by);
-	if (len >= 0 && (size_t)len < n && s->size > 0)
-		len += snprintf(out + len, n - (size_t)len, "|%lld %lld", s->size, s->small);
-	if (len < 0 || (size_t)len >= n) { out[0] = '\0'; return false; }
+	if (!text_addf(out, n, &at, "%s|%s|%s|%s", SRC[s->src], KIND[s->kind], s->region, s->by) ||
+	    (s->size > 0 && !text_addf(out, n, &at, "|%lld %lld", s->size, s->small))) {
+		out[0] = '\0';
+		return false;
+	}
 	return true;
 }
 

@@ -1,0 +1,46 @@
+{
+ "key": "MAME",
+ "name": "MAME",
+ "description": "On an upright cabinet the ship moves and shoots, the lime invader is hit and comes back; the stick, the fire button and the coin light follow",
+ "region": [
+  60,
+  14,
+  136,
+  226
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1000
+  ],
+  [
+   "m1",
+   140
+  ],
+  [
+   "m2",
+   140
+  ],
+  [
+   "fire",
+   90
+  ],
+  [
+   "fly",
+   90
+  ],
+  [
+   "hit",
+   110
+  ],
+  [
+   "gone",
+   160
+  ],
+  [
+   "new",
+   180
+  ]
+ ]
+}

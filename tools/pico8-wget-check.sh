@@ -55,8 +55,10 @@ EOF
 cp "$T/sys/wget" "$T/nocurl/wget"
 chmod +x "$T/sys/curl" "$T/sys/wget" "$T/nocurl/wget"
 
-# Run the shim as pico8_64's system() does: by name, on PATH
-run() { PATH="$BIN:$T/sys:$PATH" wget "$@"; }
+# Run the shim as pico8_64's system() does: by name, on PATH. Not on this
+# computer's own PATH: the shim starts a shell for each folder there, and 70
+# of them took minutes on a busy Mac
+run() { PATH="$BIN:$T/sys:/usr/bin:/bin" wget "$@"; }
 args() { tr '\n' ' ' < "$T/curl.args"; }
 has() { grep -qx -- "$1" "$T/curl.args"; }
 # $1 follows $2 in the arguments
@@ -133,22 +135,20 @@ PATH="$BIN:$T/nocurl" "$BIN/wget" "$U" -q -O "$F" 2> "$T/err"
 
 # bin/ named another way on PATH (with a "/./"): still passed over, not run
 # again and again; and a PATH with no wget but this one: an error, not a loop
-# (each in the background, ended after 10 s: a loop fails, never hangs)
-limited() {
-	"$@" &
-	lp=$!
-	( sleep 10; kill "$lp" 2> /dev/null ) &
-	lw=$!
-	wait "$lp"
-	lrc=$?
-	kill "$lw" 2> /dev/null
-	wait "$lw" 2> /dev/null
-	return $lrc
-}
-rm -f "$T/wget.args"
-limited env PATH="$T/card/ZyperOS/pico8/./bin:$T/sys:$PATH" wget --spider "$U" > /dev/null 2>&1; rc=$?
-[ -f "$T/wget.args" ] && ok "bin/ spelled another way on PATH: the system's wget" || bad "bin/ spelled another way: exit $rc"
-limited env PATH="$BIN" "$BIN/wget" --spider "$U" > /dev/null 2> "$T/err"; rc=$?
+# (a loop is the shim run again and again, so each run is counted, and the
+# fourth ends it: by its runs, never by the clock, as one good call took over
+# 10 s on a busy Mac)
+{
+	sed 1q "$SHIM"
+	echo "read -r n < \"$T/runs\"; n=\$((n + 1)); echo \$n > \"$T/runs\"; [ \$n -le 3 ] || exit 99"
+	sed 1d "$SHIM"
+} > "$BIN/wget"
+rm -f "$T/wget.args"; echo 0 > "$T/runs"
+PATH="$T/card/ZyperOS/pico8/./bin:$T/sys:/usr/bin:/bin" wget --spider "$U" > /dev/null 2>&1; rc=$?
+runs=$(cat "$T/runs")
+[ -f "$T/wget.args" ] && [ "$runs" -eq 1 ] && ok "bin/ spelled another way on PATH: the system's wget" || bad "bin/ spelled another way: exit $rc, $runs runs of itself"
+echo 0 > "$T/runs"
+PATH="$BIN" "$BIN/wget" --spider "$U" > /dev/null 2> "$T/err"; rc=$?
 [ $rc -eq 127 ] && grep -q "no other wget" "$T/err" && ok "no other wget at all: exit 127, said" || bad "no other wget: exit $rc $(cat "$T/err")"
 
 # PICO-8.sh: bin/ beside it, first on PATH, before pico8_64 starts; and the

@@ -1,0 +1,12 @@
+a #161b30 the outline, and the plus
+b #c6ccda the cartridge
+c #eef1f7 the cartridge, lit
+d #9097ab the cartridge, in shade
+e #fbf2d0 the blank label
+f #d8cdaa the label's ruled lines
+g #232a47 the cartridge's foot, round its pins
+h #fbcf33 a pin
+i #c8922a a pin, in shade
+j #a6d23a the plus disc, and the sparks
+k #d6f277 the plus disc, lit
+l #6c9a2b the plus disc, in shade

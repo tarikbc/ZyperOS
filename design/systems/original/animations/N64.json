@@ -1,177 +1,255 @@
 {
   "key": "N64",
   "name": "Nintendo 64",
-  "description": "Cartridge lowers into the top slot",
+  "description": "The cartridge is pulled up out of the top slot, put back on the connector, and seated with a push",
   "cell": 256,
   "cols": 8,
-  "rows": 4,
-  "unique": 26,
+  "rows": 3,
+  "unique": 23,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 23,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    106,
-    12,
-    76,
-    65
+    65,
+    22,
+    135,
+    179
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 770
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 150
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 100
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 210
+    },
+    {
+      "tile": 8,
+      "ms": 280
+    },
+    {
+      "tile": 11,
+      "ms": 210
+    },
+    {
+      "tile": 10,
+      "ms": 80
+    },
+    {
+      "tile": 8,
+      "ms": 60
+    },
+    {
+      "tile": 7,
+      "ms": 60
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 60
+    },
+    {
+      "tile": 5,
+      "ms": 60
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 170
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 70
     },
     {
       "tile": 15,
-      "ms": 94
+      "ms": 60
+    },
+    {
+      "tile": 2,
+      "ms": 150
     },
     {
       "tile": 16,
-      "ms": 94
-    },
-    {
-      "tile": 17,
-      "ms": 94
-    },
-    {
-      "tile": 18,
-      "ms": 93
-    },
-    {
-      "tile": 19,
-      "ms": 94
-    },
-    {
-      "tile": 20,
-      "ms": 94
-    },
-    {
-      "tile": 21,
-      "ms": 94
-    },
-    {
-      "tile": 22,
-      "ms": 93
-    },
-    {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "ms": 90
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 200
+    },
+    {
+      "tile": 17,
+      "ms": 120
+    },
+    {
+      "tile": 0,
+      "ms": 140
+    },
+    {
+      "tile": 18,
+      "ms": 50
+    },
+    {
+      "tile": 19,
+      "ms": 460
+    },
+    {
+      "tile": 20,
+      "ms": 80
+    },
+    {
+      "tile": 19,
+      "ms": 90
+    },
+    {
+      "tile": 20,
+      "ms": 80
+    },
+    {
+      "tile": 19,
+      "ms": 170
+    },
+    {
+      "tile": 20,
+      "ms": 430
+    },
+    {
+      "tile": 19,
+      "ms": 110
+    },
+    {
+      "tile": 18,
+      "ms": 50
+    },
+    {
+      "tile": 0,
+      "ms": 210
+    },
+    {
+      "tile": 21,
+      "ms": 160
+    },
+    {
+      "tile": 0,
+      "ms": 130
+    },
+    {
+      "tile": 22,
+      "ms": 100
+    },
+    {
+      "tile": 0,
+      "ms": 300
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 8388608,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 6291456,
   "inputs": [
-    "source/N64.png",
-    "source/32X-cartridge-v2.png",
-    "source/A2600-cartridge.png",
-    "source/A5200-cartridge.png",
-    "source/A7800-cartridge.png",
-    "source/GENESIS-cartridge.png",
-    "source/N64-cartridge.png",
-    "source/NEOGEO-cartridge.png",
-    "source/PCE-cartridge.png",
-    "source/SMS-cartridge.png",
-    "source/VB-cartridge.png",
-    "source/COLECO-cartridge.png",
-    "source/MSX2-cartridge.png"
+    "pixel/N64/palette.txt",
+    "pixel/N64/case.txt",
+    "pixel/N64/scene.json",
+    "pixel/N64/poses/deep+.txt",
+    "pixel/N64/poses/l1+.txt",
+    "pixel/N64/poses/l10+.txt",
+    "pixel/N64/poses/l15+.txt",
+    "pixel/N64/poses/l19+.txt",
+    "pixel/N64/poses/l2+.txt",
+    "pixel/N64/poses/l20+.txt",
+    "pixel/N64/poses/l21+.txt",
+    "pixel/N64/poses/l22+.txt",
+    "pixel/N64/poses/l3+.txt",
+    "pixel/N64/poses/l4+.txt",
+    "pixel/N64/poses/l5+.txt",
+    "pixel/N64/poses/l9+.txt",
+    "pixel/N64/poses/off.txt",
+    "pixel/N64/poses/offsw.txt",
+    "pixel/N64/poses/on-bomb.txt",
+    "pixel/N64/poses/on-half.txt",
+    "pixel/N64/poses/on-pull.txt",
+    "pixel/N64/poses/on-pull+fire.txt",
+    "pixel/N64/poses/on-reset.txt",
+    "pixel/N64/poses/on-view.txt",
+    "pixel/N64/poses/seated.txt",
+    "pixel/N64/poses/sw.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/consoles.js",
-    "groups/console-cartridges.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/N64.png": "9bcf6d42a0c7bafb484f205865d32670fa62a18d8714716ffa41d831f6f3d90b",
-    "source/32X-cartridge-v2.png": "026839d6b7cb7919324d7cf2395ab775fb432a487eaef5d5433f50fd85589cc7",
-    "source/A2600-cartridge.png": "ee583f605ea139d888cecd4018531d8e2e950ee68e68b8a7f784f9771628cd12",
-    "source/A5200-cartridge.png": "73358c522814d74da6ea41e6c33793fbe64a6ec5cfb7ef40bd652c9fab5f9f08",
-    "source/A7800-cartridge.png": "536203323500f6056e67657bc70a56197b6fe2b9c3095b4ae7439443a1f1e278",
-    "source/GENESIS-cartridge.png": "396f65dcf37b94e99c45feeca12b99bfb14be6e48de7d1f1a1c9627bbc9c6d8b",
-    "source/N64-cartridge.png": "015f9fd24ecc0060373e9aad49c561b7258411d959052a958c53f3c2122654e7",
-    "source/NEOGEO-cartridge.png": "05b029fdeca0b9734becf4510e0bcca1536cc99e3f3179130a1a3622e69ee22b",
-    "source/PCE-cartridge.png": "43c6a972fed4cdb7c973042dc10f3890b7a571380cfee8ec918b5d43d1814758",
-    "source/SMS-cartridge.png": "63f0c2de91c37a4c2c87cdbf79a62a151ce58181dbef23ee1884169f12a65c2d",
-    "source/VB-cartridge.png": "eef72ac9b6797bf8e49b326c1176b34f5cc4e0bce1e2a29935d0b0c0eaed0fe5",
-    "source/COLECO-cartridge.png": "b2531b7565029682ceeafc974b53aa8aa3dd0d37d8a1c8f858fde8007833963f",
-    "source/MSX2-cartridge.png": "21a03826de9347f1e2c9401dcb1f63662c3257355d72304abc08e1e5869d39cb"
+    "pixel/N64/palette.txt": "6b1be8067bbbcb17427989b0eb7912bd08777a01a1a61b5833b74d48bf842cc4",
+    "pixel/N64/case.txt": "4096b6339f9f559a41c082b0509009f56cfefe728c58513ddf8cfb2b06dc280d",
+    "pixel/N64/scene.json": "64de29ae810862c2c9e217795d775389cf1b4a1d6340603f35911ba82babd5c9",
+    "pixel/N64/poses/deep+.txt": "87027cab392ffb1e721c4f40f883aa1076a2a20c6f59c165f03bb8a6f7c34768",
+    "pixel/N64/poses/l1+.txt": "3dc7f32547f345f3914bea220e7399482acdddc9dcab8ac69ced3840be36b6b8",
+    "pixel/N64/poses/l10+.txt": "09c3c4d5a1ff4d1c57f6f0f53a0edf8416b02a4fb2888fae14b1391956e3f628",
+    "pixel/N64/poses/l15+.txt": "63496257886caada16825d513ce7756e1d54386369994d4943a300fff9ddb15e",
+    "pixel/N64/poses/l19+.txt": "13616fdb7aca772a9f63de85f81e7fa574c7667ea6f33d271f150dfde5844ce0",
+    "pixel/N64/poses/l2+.txt": "f32028a0ffe05b1bd21ffa35755fdc198cc53ec8d237bb54cd0156589e108246",
+    "pixel/N64/poses/l20+.txt": "8e3338ecbb17779bf1c2938e233381dd58ddc173173955d262cabccfe3540d1e",
+    "pixel/N64/poses/l21+.txt": "7bc5cb8c122aec85fe5c435f97c536664994c839a6c7b306faf9687034fd8e7a",
+    "pixel/N64/poses/l22+.txt": "32025c06155bf9bf0464bf126bb9c842426546449a30a80f169464d92e0846cb",
+    "pixel/N64/poses/l3+.txt": "097827bae2d114c39daa42b8f8cf6964dca05125cef17b83908c60b5d45a8003",
+    "pixel/N64/poses/l4+.txt": "85b3eabe641bd7ce56d2ae3cf5005c07d068b6b1ec37bcbd6123b4100d3c4ed1",
+    "pixel/N64/poses/l5+.txt": "32d0c47df7ecb4c48521fc5a77f0a3ddac0cc2c694c4f02092147e50b1f5ba0f",
+    "pixel/N64/poses/l9+.txt": "0e0d2fad747679be32e3ee6fc6c076cbe1dff31e3889da2d1c1906b442789a5c",
+    "pixel/N64/poses/off.txt": "f5ddeb8daa5cd03b384b7cd3d9c5cc323cd8aaee83cf3c4da4b497a8ecbb2cfa",
+    "pixel/N64/poses/offsw.txt": "ba9eb3c27bdec530de4cd3466c6c422b80965075bafc44373c556f661e694f2f",
+    "pixel/N64/poses/on-bomb.txt": "ee97c213d620e543da9599cab2ae7d8061768331b710db369f19137be933c95c",
+    "pixel/N64/poses/on-half.txt": "4664822d4476aa6ec48a75137e557ac4f799427ae9542921f9de0b79777498ad",
+    "pixel/N64/poses/on-pull.txt": "f296a02531935a01fe9b2acd3933ef4702fab2498b6e6851168644c5f04822b5",
+    "pixel/N64/poses/on-pull+fire.txt": "1aca1542764beab0f989c0e0f254f709aff159d337de45bfb65af8108dfa9563",
+    "pixel/N64/poses/on-reset.txt": "a2816961a50e83a3e8a111586a0bca638465faba679773019002b3a10cf034ea",
+    "pixel/N64/poses/on-view.txt": "b155f995e61523b0d1685364ae551b49959941718c64c24dae7fca0cb54ebd09",
+    "pixel/N64/poses/seated.txt": "fe8da5551ea1a3c54091f51a22b8322fd7c0ac3eea75441a4ea149da18bc995b",
+    "pixel/N64/poses/sw.txt": "6223b0a0ce064e1420b71eefe14b3c495f19a2e8fc70f85af388d84358767e3e"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/consoles.js": "a103191b346682f962f9fb7031856ce9ba78f60ae750ad6e13d517fd813c4a4c",
-    "groups/console-cartridges.js": "54ac3803340cc8bd98ff46363d8c3334560c7570387725ad9fc998946a875976"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "N64.png",
   "still": "N64-still.png",
-  "atlas_sha256": "6629e7195be4fe220abb17d28e5a7e1d3ff165723ff04d9a8778a8e8f6623725",
-  "still_sha256": "f93e9c9d47cdf64ce0fc6747d765e06e666b9554894fc879e2cc55f5267e3c09"
+  "atlas_sha256": "279b38c867bf99646c5c298282304fe4c90d3013f7a1a01e622826234afa1c85",
+  "still_sha256": "b7841a84ebb6fb64e2d6fa444f231f465efbc26ed55a16a14171a887d71eb9b1"
 }

@@ -238,6 +238,9 @@ unsigned anim_now(void);
  * (B where no answer is B's, MENU, POWER). */
 int  confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, void *ctx,
                     usbpower_guard *guard);
+/* The name the next question's heading is (CQ_HEAD_NAME: a port's), before
+ * confirm_ask_ex or confirm_preview */
+void confirm_name(app *a, const char *name);
 /* True for the right answer, the action: a question whose left is Cancel */
 bool confirm_ask(app *a, cq_id q, const char *text);
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx);
@@ -294,6 +297,9 @@ bool timed_message(app *a, const char *heading, const menu_row *rows,
 bool result_message(app *a, const char *heading, const char *text);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
+/* The same for the words of a search, every one of them: B with nothing left
+ * to delete closes it (kb_search_next) */
+kb_result keyboard_search(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
@@ -508,9 +514,9 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > About > Report a Bug's screen (src/reportpanel.h),
+/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > About > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
        PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
 typedef struct {

@@ -26,16 +26,23 @@
  * second and a third pick; with the power gone at each step of a change; and
  * where a version before this one left it, with the name Put Back gives a
  * cover between the two. On a card that takes no more at any of those steps
- * the change is said not to have worked, and none is lost. A change beside another thread's transaction on the
- * library works, and leaves that one open.
+ * the change is said not to have worked, and none is lost. What a run fetched
+ * lands only where there is no cover (mf_file_landed), a video where there is
+ * none, and a page a server answered with nowhere. A link or a FIFO at a name a
+ * fetch writes to goes first, in RAM too, and nothing is written through it. A
+ * change beside another thread's transaction on the library works, and leaves
+ * that one open.
  *
  * Links src/mediafile.c (by tools/media-cut.c), src/artsrc.c and src/db.c, and not SDL or the
  * network.
  */
 #include "../src/artsrc.h"
+#include "../src/card2io.h"
 #include "../src/db.h"
 #include "../src/mediafetch.h"
 
+#include <dirent.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +51,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+extern int media_cut, media_full, media_refused;      /* tools/media-cut.c */
+extern bool media_full_once;
+extern const char *media_meanwhile;
 static char root[] = "/tmp/zyperos-media-check-XXXXXX";
 static int failures;
 
@@ -55,6 +65,38 @@ static void put(const char *path, const char *text)
 
 	if (f) { fputs(text, f); fclose(f); }
 }
+
+/* `a` and `b` with one time, as two names of one data have */
+static void same_time(const char *a, const char *b)
+{
+	struct timespec t[2] = { { 1000, 0 }, { 1000, 0 } };
+
+	CHECK(!utimensat(AT_FDCWD, a, t, 0) && !utimensat(AT_FDCWD, b, t, 0), "no old time to give");
+}
+
+static bool holds(const char *path, const char *text);
+
+/* How many hidden kept files in `dir` hold `text`; they are gone then */
+static int kept_in(const char *dir, const char *text)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	char p[1900];
+	int n = 0;
+
+	while (d && (e = readdir(d))) {
+		if (e->d_name[0] != '.' || !strstr(e->d_name, ".zyperos-kept")) continue;
+		snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+		if (!holds(p, text)) continue;
+		n++;
+		unlink(p);
+		rewinddir(d);
+	}
+	if (d) closedir(d);
+	return n;
+}
+
+static int kept_away(const char *text) { return kept_in(root, text); }
 
 static bool holds(const char *path, const char *text)
 {
@@ -194,7 +236,7 @@ static void players_own(void)
 	           fan = { .src = AS_SG, .kind = AK_FAN, .by = "Midgarsormr" }, got;
 	struct stat was;
 	covers c;
-	char small[700];
+	char small[700], twin[1700], media[1300], other[1300];
 
 	printf("the player's own cover, and others tried:\n");
 	lay(&c, "Own", REAL, NULL, NULL);
@@ -215,6 +257,41 @@ static void players_own(void)
 	CHECK(!mf_file_shrunk(c.dest, small, &was) && holds(c.dest, "the jp-box"), "the first made smaller too late is not put over the second");
 	CHECK(stat(c.dest, &was) == 0 && mf_file_put_back(c.roms, "SNES", "Own") && !mf_file_shrunk(c.dest, small, &was) &&
 	      holds(c.dest, REAL), "nor over the one put back");
+
+	lay(&c, "Own", "the first", NULL, NULL);
+	CHECK(pick(&c, "Own", "us-box", &us), "a source's again");
+	put(small, "s1");
+	media_meanwhile = c.dest;
+	CHECK(stat(c.dest, &was) == 0 && !mf_file_shrunk(c.dest, small, &was) && !media_meanwhile &&
+	      holds(c.dest, "the player's own, meanwhile"), "nor over one that came while its record was written");
+	put(small, "s1");
+	snprintf(media, sizeof media, "%s/SNES/.media", c.roms);
+	snprintf(twin, sizeof twin, "%s/.Own.png.zyperos-kept", media);
+	put(twin, "the player's own, meanwhile");
+	same_time(c.dest, twin);
+	CHECK(stat(c.dest, &was) == 0 && mf_file_shrunk(c.dest, small, &was) && holds(c.dest, "s1"), "one with its data kept is made smaller");
+	CHECK(kept_in(media, "the player's own, meanwhile") == 2, "and both names of that data are kept");
+
+	/* A cover that goes for good, where two names may share one data after a
+	 * rename cut off: neither is written over (src/leftover.h) */
+	snprintf(other, sizeof other, "%s/.before", media);
+	lay(&c, "Own", REAL, NULL, NULL);
+	CHECK(pick(&c, "Own", "us-box", &us) && holds(c.before, REAL), "a source's, over the player's own");
+	snprintf(twin, sizeof twin, "%s/.Own.png.zyperos-kept", media);
+	put(twin, "us-box");
+	same_time(c.dest, twin);
+	CHECK(pick(&c, "Own", "the jp-box", &jp) && holds(c.before, REAL), "another over it");
+	CHECK(kept_in(media, "us-box") == 2, "the one replaced shares its data with a kept one: both are kept");
+	snprintf(twin, sizeof twin, "%s.pick", c.dest);
+	put(twin, "the jp-box");
+	same_time(c.dest, twin);
+	CHECK(pick(&c, "Own", "us-box", &us) && holds(c.before, REAL), "and one more, with a pick left of the last");
+	CHECK(kept_in(media, "the jp-box") == 2, "a pick left is the cover's own data: both are kept");
+	put(c.before, "us-box");
+	same_time(c.dest, c.before);
+	artsrc_records("SNES", "Own", &(art_source){ .src = AS_SS, .size = 6 }, &(art_source){ .src = AS_SS, .size = 6 });
+	CHECK(pick(&c, "Own", "the jp-box", &jp) && holds(c.before, "us-box"), "over a cover and a Before of one data");
+	CHECK(kept_in(media, "us-box") + kept_in(other, "us-box") == 1, "the Before that goes is the cover's own data: it is kept");
 
 	/* One put there by hand over a source's: the record is not its */
 	lay(&c, "Own", "the first", NULL, NULL);
@@ -309,8 +386,6 @@ static void left_between(void)
 
 /* ---- the power ----------------------------------------------------------- */
 
-extern int media_cut, media_full, media_refused;      /* tools/media-cut.c */
-extern bool media_full_once;
 static const char *g_me;
 static const art_source ONE = { .src = AS_SS, .kind = AK_BOX, .region = "us" }, TWO = { .src = AS_LR, .kind = AK_BOX, .by = "Game (Japan)" };
 
@@ -482,6 +557,109 @@ static void beside_another(void)
 	CHECK(db_begin(db_lib()), "one more open");
 	CHECK(change("back", 0) == 0 && holds(dest, REAL), "Put Back works");
 	CHECK(db_commit(db_lib()), "and it ends too");
+}
+
+/* What a run fetched, put in its place only where there is no cover */
+static void fetched(void)
+{
+	char dest[700], got[720], part[760], aside[760], video[700], ram[700], name[64] = "";
+	struct stat st;
+
+	printf("a cover a run fetched:\n");
+	snprintf(dest, sizeof dest, "%s/Fetched.png", root);
+	snprintf(part, sizeof part, "%s.part", dest);
+	snprintf(aside, sizeof aside, "%s/.Fetched.png.zyperos-kept", root);
+	CHECK(mf_file_landing(dest, ".new", "/ram.png", got, sizeof got) && strcmp(got, dest) && !strncmp(got, dest, strlen(dest)),
+	      "it is fetched to %s, beside its place", got);
+	CHECK(!mf_file_there(dest), "no file is no cover");
+	put(got, "\x89PNGnew");
+	CHECK(mf_file_landed(got, dest) == 1 && holds(dest, "\x89PNGnew") && stat(got, &st) != 0, "and lands with none there");
+
+	put(dest, "RIFF0000WEBP, as somebody put it there");
+	put(got, "\x89PNGnew");
+	CHECK(mf_file_there(dest), "a file this version cannot draw is one");
+	CHECK(!mf_file_landed(got, dest) && holds(dest, "RIFF0000WEBP, as somebody put it there") && stat(got, &st) != 0,
+	      "and stays, the one fetched gone");
+
+	put(dest, "");
+	CHECK(!mf_file_there(dest), "an empty file is none");
+	put(got, "\x89PNGnew");
+	CHECK(mf_file_landed(got, dest) == 1 && holds(dest, "\x89PNGnew"), "and gives its name up");
+	CHECK(stat(aside, &st) != 0, "with nothing left of it");
+
+	put(dest, "Fetched (USA).png\n");
+	CHECK(mf_link_target(dest, name, sizeof name) && !strcmp(name, "Fetched (USA)"), "a link's text names \"%s\"", name);
+	CHECK(!mf_file_there(dest), "and is no cover");
+	put(got, "\x89PNGnew");
+	CHECK(mf_file_landed(got, dest) == 1 && holds(dest, "\x89PNGnew") && stat(aside, &st) != 0, "and gives its name up too");
+	put(dest, "Fetched (USA).png\n");
+	put(aside, "Fetched (USA).png\n");
+	same_time(dest, aside);
+	put(got, "\x89PNGnew");
+	CHECK(mf_file_landed(got, dest) == 1 && holds(dest, "\x89PNGnew") && kept_away("Fetched (USA).png\n") == 2,
+	      "one that may share its data with a kept file stays kept beside it");
+	put(dest, "../Fetched.png");
+	CHECK(!mf_link_target(dest, name, sizeof name) && mf_file_there(dest), "a path is no name");
+	unlink(dest);
+
+	CHECK(mkdir(dest, 0700) == 0, "a folder in its place");
+	put(got, "\x89PNGnew");
+	CHECK(mf_file_landed(got, dest) == -1 && stat(got, &st) != 0 && stat(part, &st) != 0, "is said, with nothing left");
+	CHECK(stat(dest, &st) == 0 && S_ISDIR(st.st_mode), "and the folder where it was");
+	rmdir(dest);
+
+	put(got, "<html>Sign in to this network</html>");
+	CHECK(mf_file_landed(got, dest) == -1 && stat(got, &st) != 0 && stat(dest, &st) != 0, "a page is no cover, and nothing lands");
+	put(dest, "");
+	put(got, "<html>Sign in to this network</html>");
+	CHECK(mf_file_landed(got, dest) == -1 && stat(dest, &st) == 0 && !st.st_size, "nor over an empty file");
+	unlink(dest);
+
+	/* What a cut-off run left under the names a fetch writes to */
+	snprintf(part, sizeof part, "%s.part", got);
+	put(part, "half");
+	put(got, "\x89PNGwhole");
+	CHECK(mf_file_landing(dest, ".new", "/ram.png", got, sizeof got) && stat(part, &st) != 0 && stat(got, &st) != 0,
+	      "a part and a picture that are two files are gone before the next");
+	put(part, "\x89PNGtwin");
+	put(got, "\x89PNGtwin");
+	same_time(part, got);
+	CHECK(mf_file_landing(dest, ".new", "/ram.png", got, sizeof got) && stat(part, &st) != 0 && stat(got, &st) != 0,
+	      "two that may be one data leave their names");
+	CHECK(kept_away("\x89PNGtwin") == 2, "and both are kept, hidden");
+
+	/* What is no file at those names: gone, and nothing written through it */
+	snprintf(aside, sizeof aside, "%s/target", root);
+	put(aside, "not a cover's");
+	CHECK(!symlink(aside, part) && !mkfifo(got, 0600), "a link and a FIFO at those names");
+	CHECK(mf_file_landing(dest, ".new", "/ram.png", got, sizeof got) && lstat(part, &st) != 0 && lstat(got, &st) != 0,
+	      "both are gone before the next");
+	CHECK(!symlink(aside, got) && !card2io_fopen_new(got) && !unlink(got), "a new file is not made through a link");
+	CHECK(!mkfifo(got, 0600) && !card2io_fopen_new(got) && !unlink(got), "nor in a FIFO");
+	snprintf(video, sizeof video, "%s/card2", root);
+	card2io_mount(video);
+	snprintf(video, sizeof video, "%s/card2/Far.png", root);
+	snprintf(ram, sizeof ram, "%s/ram.png", root);
+	snprintf(part, sizeof part, "%s.part", ram);
+	CHECK(!symlink(aside, part) && !symlink(aside, ram), "links at the names in RAM");
+	CHECK(mf_file_landing(video, ".new", ram, got, sizeof got) && !strcmp(got, ram) && lstat(part, &st) != 0 &&
+	      lstat(ram, &st) != 0, "for a second card's cover they are gone before the next");
+	card2io_mount(NULL);
+	CHECK(holds(aside, "not a cover's"), "and what they name is as it was");
+	unlink(aside);
+
+	printf("a video a run fetched:\n");
+	snprintf(video, sizeof video, "%s/Fetched.mp4", root);
+	CHECK(mf_file_landing(video, ".snap", "/ram.mp4", got, sizeof got), "it has a place to come to");
+	put(got, "0000ftypnew");
+	CHECK(mf_video_landed(got, video) == 1 && holds(video, "0000ftypnew") && stat(got, &st) != 0, "and lands with none there");
+	put(video, "the player's own, of any kind");
+	put(got, "0000ftypnew");
+	CHECK(!mf_video_landed(got, video) && holds(video, "the player's own, of any kind") && stat(got, &st) != 0,
+	      "the player's own stays, the one fetched gone");
+	unlink(video);
+	put(got, "<html>Sign in to this network</html>");
+	CHECK(mf_video_landed(got, video) == -1 && stat(got, &st) != 0 && stat(video, &st) != 0, "a page is no video");
 }
 
 static void be32(unsigned char *p, uint32_t v)
@@ -747,6 +925,7 @@ int main(int argc, char **argv)
 	records_first();
 	full_card();
 	beside_another();
+	fetched();
 	lengths();
 	crafted_files();
 	unreachable();

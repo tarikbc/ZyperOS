@@ -1,0 +1,5 @@
+# the player starts Mine Storm from its name with button 4, then fires (button 4) just before each shot leaves the ship
+cap b4 158 223 170 233
+at title2 1 1600 b4 150
+at g1 1 520 b4 140
+at g1 2 520 b4 140

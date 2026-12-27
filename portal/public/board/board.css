@@ -277,8 +277,8 @@ textarea { min-height: 140px; resize: vertical; }
 .tag { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--text); color: var(--ground); }
 textarea.short { min-height: 90px; }
 .ibx { padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--edge); margin-top: 14px; }
-.ibx .from { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--text-dim); padding-top: 12px; border-top: 1px solid var(--edge); }
-.ibx .from b { color: var(--text); }
+.post .from { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--text-dim); padding-top: 12px; border-top: 1px solid var(--edge); }
+.post .from b { color: var(--text); }
 .flag { color: var(--warning); font-weight: 600; }
 .looks { font-size: 15px; padding: 10px 12px; border-radius: 12px; background: var(--ground); }
 .ibtn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }
@@ -290,14 +290,14 @@ textarea.short { min-height: 90px; }
 .botfoot { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin-top: 6px; }
 .botfoot form { margin: 0 0 0 auto; }
 .botfoot .btn.textonly { min-height: 0; padding: 4px 8px; font-size: 14px; }
-/* To review in the background (board.js): a card at work, done, or not */
+/* A card or a row in the background (board.js): at work, done, or not */
 .ibx.busy, .zbrow.busy, .draft.busy { opacity: .6; }
 .ibx.busy :is(button, a, summary), .zbrow.busy button, .draft.busy button { pointer-events: none; }
 .ibx.did, .zbrow.did, .draft.did { opacity: .55; }
 .ibx.did :is(.ibtn, .botfoot form, form), .zbrow.did form, .draft.did .btns { display: none; }
 .ibres { margin: 10px 0 0; font-weight: 600; }
 .ibres.warn { color: var(--warning); }
-/* Close's reasons, open in the card */
+/* Close's reasons, open in the row */
 .closepick > summary { list-style: none; width: 100%; box-sizing: border-box; }
 .closepick > summary::-webkit-details-marker { display: none; }
 .ibtn .closepick[open] { grid-column: 1 / -1; }
@@ -397,6 +397,11 @@ input.sr:focus-visible + .btn, .filebtn:focus-within { outline: 3px solid var(--
 }
 .logs { margin-top: 24px; }
 .loglist { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 6px; }
+.rmlog { display: inline-block; vertical-align: middle; }
+.rmlog[open] { display: block; }
+.rmlog > summary { cursor: pointer; width: fit-content; list-style: none; padding: 9px 0; font-size: 14px; color: var(--text-soft); text-decoration: underline; text-underline-offset: 4px; }
+.rmlog > summary::-webkit-details-marker { display: none; }
+.rmlog p { margin: 0 0 8px; }
 .loglist a { font: 500 14px/1.3 "IBM Plex Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
 .how { margin: 10px 0; padding: 12px 14px; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
 .how summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
@@ -640,6 +645,8 @@ select option { color: var(--text); background: var(--surface); }
 @media (min-width: 560px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .formfoot { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 4px; }
 .formfoot .small { margin: 0; }
+.formfoot > div { flex: 1 1 260px; display: grid; gap: 4px; }
+.formfoot .filesnote { margin: 0; font-size: 15px; color: var(--text); }
 .formfoot .btn { min-width: 160px; }
 @media (max-width: 559px) { .formfoot .btn { width: 100%; } }
 .similar:not(:empty) { margin-top: 4px; padding: 10px 12px; border-radius: var(--radius-row); border: 1px dashed var(--edge); }
@@ -984,8 +991,11 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .consent .warn { border-left: 3px solid var(--warning); padding: 6px 10px; margin: 10px 0; }
 .consent .scopes { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
 .consent .check { display: flex; gap: 8px; align-items: center; }
-.tools { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.tools { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tools li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+/* A tool names itself: a long name breaks, and Cancel keeps its place in the box */
+.tools li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tools form { flex: none; margin: 0; }
 .tools small { display: block; color: var(--text-soft); font-size: 13px; }
 .via { font-size: 12px; color: var(--text-dim); }
 /* Comments: Helpful votes and pictures */
@@ -1100,7 +1110,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 10px}
 .thumb{position:relative;width:72px;height:54px}
 .thumb img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--edge);display:block}
-.thumb .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);background:var(--text);color:var(--ground);display:grid;place-items:center;cursor:pointer;padding:0}
+.thumb .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;min-height:0;border-radius:50%;border:2px solid var(--surface);background:var(--text);color:var(--ground);display:grid;place-items:center;cursor:pointer;padding:0}
+.thumb .x::after{content:"";position:absolute;inset:-7px}
 .thumb .x .px{width:8px;height:8px}
 .ctools{display:flex;align-items:center;gap:6px;padding:6px 8px 8px;border-top:1px solid var(--edge)}
 .composer .addf{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border-radius:10px;color:var(--text-soft);cursor:pointer}
@@ -1262,6 +1273,9 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .marks i { width: 16px; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
 .marks i.on { background: var(--accent); }
 .stepsay { margin: 0 0 14px; color: var(--text-dim); font-size: 14.5px; }
+/* A New item's link for a visitor: the mark above it that nobody accepted it yet */
+.waitnote { margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent-ink); }
+.waitnote b { color: var(--accent-ink); }
 /* Manage: the team's controls in one menu */
 .manage { position: relative; }
 .manage > summary { list-style: none; cursor: pointer; }
@@ -1439,12 +1453,13 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .fya form { margin: 0; }
 .fyb .btn { min-height: 40px; padding: 0 16px; font-size: 15px; text-decoration: none; }
 .fyb .fyl { padding: 8px 4px; font-size: 13.5px; color: var(--text-soft); text-underline-offset: 4px; }
-.fyb .drafts { max-width: 92ch; }
+.fyb :is(.drafts, .prrow, .post) { max-width: 92ch; }
+.fyb .looks { background: var(--surface); }
 .fy > .ibres { margin: 0; padding: 0 14px 14px; }
 /* Answered here: the row stays, quiet, with what happened, until the page reads again */
 .fy.busy { opacity: .6; pointer-events: none; }
 .fy.did { opacity: .8; }
-.fy.did .fya form, .fy.did .btns { display: none; }
+.fy.did .fya form, .fy.did .btns, .fy.did .ibtn, .fy.did .botfoot form { display: none; }
 /* A decision of a session (src/decisions.js): its form, the held button of one
    that changes production, and the quiet row of an answered one */
 .dec { margin: 0; }
@@ -1473,7 +1488,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .fold { max-width: 92ch; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--edge); }
 .fold > summary { padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--text-soft); cursor: pointer; border-radius: 12px; }
 .fold > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
-.fyb .fold > .exact, .foryou .fold > .log { margin: 0 12px 12px; }
+.fyb .fold > :is(.exact, .body), .foryou .fold > .log { margin: 0 12px 12px; }
 .foryou > .fold { max-width: none; margin: 10px 0 0; }
 /* What was answered, and what waits with the coordinator first: the same rows, folded */
 .aside > p { margin: 0 12px; font-size: 14px; color: var(--text-soft); }
@@ -1529,7 +1544,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .cr .warn > .cells i.f { background: var(--light); }
 .cr .bad > .cells i.f { background: var(--warning); }
 .cr .cells i.lim::before { content: ""; position: absolute; left: -2px; top: -4px; bottom: -4px; width: 1px; background: var(--text-dim); }
-.cr .cells.off i { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
+.cr .cells.off i, .cr .gates i.off { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
 /* The release: twenty blocks on its wide card, filled by the share that is merged */
 .cr .cells.rel { margin-top: 12px; }
 .cr .cells.rel i { height: 12px; }
@@ -1630,6 +1645,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .cr .minis.tight { gap: 5px; }
 .cr .minis.tight .mini { padding: 9px 12px; font-size: 14px; border-radius: 12px; background: var(--ground); }
 .cr .mini .ti { min-width: 0; overflow-wrap: anywhere; }
+.cr .mini .btn { flex: none; white-space: nowrap; }
 .cr span.mini:hover { translate: none; box-shadow: none; border-color: var(--edge); }
 .cr .cnt.warn { background: rgba(var(--warning-rgb), .16); color: var(--warning); }
 .cr .ann { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -1659,7 +1675,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .cr .qc + .qc { margin-top: 12px; }
 .cr .qc p { margin: 0 0 5px; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
 .cr .qc p b { margin-right: 4px; font-size: 14px; color: var(--text); }
-/* The trains in their open station: a block each, its pull requests in it */
+/* The trains in their open station: a block each, its pull requests in it. The light places' jobs too, in the build slots' */
 .cr .trains ol, .cr .trains ul { list-style: none; margin: 0; padding: 0; display: grid; }
 .cr .trains ol { gap: 8px; }
 .cr .tr { padding: 12px 14px; border-radius: 14px; background: var(--ground); border: 1px solid var(--edge); }
@@ -1680,12 +1696,21 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .cr .mh .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .cr .mach.silent .units, .cr .mach.silent .gauges { opacity: .45; }
 .cr .units { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.cr .unit { display: grid; gap: 3px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--ground); border: 1px solid var(--edge); }
+.cr .unit { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--ground); border: 1px solid var(--edge); }
 .cr .unit b { font-size: 13px; }
 .cr .unit .w { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
 .cr .unit .t { font-size: 12.5px; color: var(--text-dim); }
 /* The handhelds under the slots, and a session's title where its id would be */
 .cr .units + .units { margin-top: 6px; }
+.cr .units.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cr .pl { display: flex; justify-content: space-between; gap: 8px; }
+.cr .pl span { color: var(--text-dim); }
+/* A computer that works for the machine above it hangs on a line of its own */
+.cr .under { margin: 16px 0 0 5px; padding: 2px 0 0 15px; border-left: 2px solid var(--edge); }
+.cr .under h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cr .under.off .units, .cr .under.off .gauges { opacity: .55; }
+.cr .under .says { margin: 0 0 4px; font-size: 14px; color: var(--text-soft); }
+.cr .under .none { margin-top: 8px; font-size: 13px; }
 /* A handheld says who uses it, in a sentence: a row each, not a third of the panel */
 .cr .units.hands { grid-template-columns: minmax(0, 1fr); }
 .cr .sname { display: inline-block; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
@@ -1859,3 +1884,50 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 }
 .td-add > summary { font-size: 17px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; }
 .td-add[open] > summary { margin-bottom: 12px; }
+
+/* A person's text, drawn (richtext.js). A paragraph keeps its line breaks and
+   its spaces, as every text did before; the space around the parts is here */
+.rich { color: var(--text-soft); line-height: 1.55; overflow-wrap: anywhere; white-space: normal; }
+.rich > * { margin: 12px 0 0; }
+.rich > :first-child, .rich li > :first-child, .rich blockquote > :first-child { margin-top: 0; }
+.cm .rich { margin: 2px 0 0; }
+.rich p, .cm .rich p { color: inherit; white-space: pre-wrap; }
+.cm .rich > p { margin: 10px 0 0; }
+.cm .rich > p:first-child { margin-top: 0; }
+.rich strong { font-weight: 600; color: var(--text); }
+.rich ul, .rich ol { padding: 0 0 0 26px; }
+.rich ul { list-style: disc; }
+.rich li ul { list-style: circle; }
+.rich li { margin: 6px 0 0; padding-left: 4px; }
+.rich li > *, .cm .rich li > p { margin: 6px 0 0; }
+.rich li > :first-child, .cm .rich li > p:first-child { margin-top: 0; }
+.rich li::marker { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.rich h3, .rich h4 { margin: 20px 0 0; font-size: 17px; line-height: 1.35; color: var(--text); }
+.rich h4 { font-size: 15px; }
+.rich h3 + *, .rich h4 + * { margin-top: 6px; }
+.rich blockquote { padding: 2px 0 2px 14px; border-left: 3px solid var(--track); color: var(--text-dim); }
+.rich blockquote > * { margin: 8px 0 0; }
+.rich code { font: .9em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 1px 5px; border-radius: var(--radius-chip); background: var(--raised); color: var(--text); }
+.rich pre { max-height: 420px; overflow: auto; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--ground); white-space: pre; overflow-wrap: normal; }
+.rich.body > pre { background: var(--surface); }
+.rich pre code { padding: 0; background: none; font-size: 13.5px; }
+/* A log's long lines: they scroll in their block, and wrap on a phone */
+@media (max-width: 519px) { .rich pre { white-space: pre-wrap; overflow-wrap: anywhere; } }
+.rich pre:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* A name written right to left turns no word beside the link around */
+.rich a, .rich .host { unicode-bidi: isolate; }
+.rich a { text-underline-offset: 4px; }
+.rich .host { color: var(--text-dim); font-size: .9em; }
+/* The buttons over a text field, and Preview in the field's place */
+.fmt { display: flex; align-items: center; gap: 2px; }
+.fmt[hidden] { display: none; }
+.fmt .iconbtn .px { width: 22px; height: auto; }
+.fmt .iconbtn .px-bold { width: 14px; }
+.fmt .iconbtn:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: -2px; }
+.fmt [data-preview] { margin-left: auto; min-height: 42px; border-color: transparent; }
+.fmt [data-preview][aria-pressed="true"] { background: var(--raised); border-color: var(--edge); }
+.composer .fmt { padding: 2px 6px 0; }
+.rich.shown { min-height: 150px; padding: 12px 14px; border: 1px dashed var(--field-edge); border-radius: 12px; }
+.rich.shown[hidden] { display: none; }
+.composer .rich.shown { min-height: 84px; border: 0; }
+.rich.shown .none { color: var(--text-dim); }

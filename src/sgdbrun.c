@@ -17,12 +17,13 @@
 #include "artshrink.h"
 #include "card2io.h"
 #include "fileio.h"
+#include "mediafetch.h"
 #include "monoclock.h"
 #include "net.h"
 #include "sgdb.h"
 
 /* A cover for the second card comes here first: curl writes by a path and
- * follows a link, so it is copied on from RAM (card2io_place) */
+ * follows a link, so it is copied on from RAM (card2io_place_new) */
 #ifndef SGDB_RAM
 #define SGDB_RAM "/tmp/zyperos-sgdb-cover"
 #endif
@@ -94,8 +95,7 @@ bool sgdb_run_begin(const char *stem, const char *dest)
 	sgdb_title(stem, g.want, sizeof g.want);
 	if (!g.want[0]) return false;
 	if (snprintf(g.dest, sizeof g.dest, "%s", dest) >= (int)sizeof g.dest ||
-	    (card2io_rel(dest) ? snprintf(g.got, sizeof g.got, "%s", SGDB_RAM)
-	                       : snprintf(g.got, sizeof g.got, "%s.sgdb", dest)) >= (int)sizeof g.got) {
+	    !mf_file_landing(dest, ".sgdb", SGDB_RAM, g.got, sizeof g.got)) {
 		memset(&g, 0, sizeof g);
 		return false;
 	}
@@ -235,18 +235,13 @@ int sgdb_run_step(void)
 			g.phase = G_FAIL;
 			return -1;
 		}
-		/* Over the cover there, from beside it; onto the second card from
-		 * RAM, refused through a link (card2io_place) */
-		{
-			char part[SGDB_PATH_MAX + 8];
-
-			snprintf(part, sizeof part, "%s.part", g.dest);
-			if (!card2io_place(g.got, part, g.dest)) {
-				say("cover: %s - could not be put in its place", art_answer());
-				unlink(g.got);
-				g.phase = G_FAIL;
-				return -1;
-			}
+		/* From beside its place, or onto the second card from RAM, unless a
+		 * cover came there meanwhile */
+		if ((r = mf_file_landed(g.got, g.dest)) != 1) {
+			say("cover: %s - %s", art_answer(),
+			    r ? "could not be put in its place" : "one came meanwhile, and stays");
+			g.phase = G_FAIL;
+			return -1;
 		}
 		say("cover: %s, %ld bytes", art_answer(),
 		    card2io_stat(g.dest, &st) == 0 ? (long)st.st_size : 0L);

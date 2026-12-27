@@ -268,7 +268,8 @@ export async function welcomeRoute(req, env) {
 // (DISCORD_REVIEW_ID, #mod-log) with why, no pings, once each, on the tick
 // that finds it. The staff hear of nothing else there: not of a post ZyperBot
 // sorted or waits on, and not that one has been open for a while. Quiet
-// without a channel, and for what a moderator saw on the review page already.
+// without a channel, and for what was in the Control Room when a maintainer
+// opened it. Each post's line leads to its row there.
 const KINDS = { bug: "bug", idea: "idea" };
 export async function tellPending(env) {
   if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
@@ -282,13 +283,18 @@ export async function tellPending(env) {
   posts.push(...(await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, b.why FROM requests r JOIN bot_reviews b ON b.request_id = r.id
     WHERE ${ownCheck(t)} AND b.action = 'flag' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 5`).all()).results.map(r => ({ ...r, own: true })));
   if (!posts.length) return;
-  const lines = [`ZyperBot needs a maintainer for ${posts.length === 1 ? "1 post" : `${posts.length} posts`}:`,
-    ...posts.map(r => `- ${KINDS[r.kind] || "post"} #${r.id}: **${safe(r.title).slice(0, 90)}** (${safe(r.handheld || "Every handheld")})${r.why ? `\n  ${safe(r.why).slice(0, 220)}` : ""}${r.own ? `\n  ${env.ORIGIN || "https://zyperos.com"}/board/${r.id}` : ""}`),
-    `${env.ORIGIN || "https://zyperos.com"}/board/inbox`];
-  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content: lines.join("\n").slice(0, 1990), allowed_mentions: { parse: [] }, flags: 4 });
-  await db.batch(posts.map(r => db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ?").bind(t, r.id)));
+  // As many whole lines as one message holds; the next tick tells the rest
+  const at = r => `${env.ORIGIN || "https://zyperos.com"}/board/${r.own ? r.id : `control-room?row=post-${r.id}`}`, lines = [], told = [];
+  let size = 60;
+  for (const r of posts) {
+    const l = `- ${KINDS[r.kind] || "post"} #${r.id}: **${safe(r.title).slice(0, 90)}** (${safe(r.handheld || "Every handheld")})${r.why ? `\n  ${safe(r.why).slice(0, 220)}` : ""}\n  ${at(r)}`;
+    if ((size += l.length + 1) > 1990) break;
+    lines.push(l); told.push(r);
+  }
+  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content: [`ZyperBot needs a maintainer for ${told.length === 1 ? "1 post" : `${told.length} posts`}:`, ...lines].join("\n"), allowed_mentions: { parse: [] }, flags: 4 });
+  await db.batch(told.map(r => db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ?").bind(t, r.id)));
 }
-// A moderator opened the review page: what came in before is checked
+// A maintainer opened the Control Room: what came in before is seen
 export async function inboxSeen(env) {
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('inbox_seen_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(now())).run();
 }

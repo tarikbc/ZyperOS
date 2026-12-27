@@ -1,177 +1,263 @@
 {
   "key": "A7800",
   "name": "Atari 7800",
-  "description": "Cartridge lowers into the top slot",
+  "description": "The cartridge is pulled up out of the top slot, put back on the connector, and seated with a push",
   "cell": 256,
   "cols": 8,
   "rows": 4,
-  "unique": 26,
+  "unique": 27,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 27,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    108,
-    2,
-    66,
-    78
+    35,
+    4,
+    163,
+    208
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 740
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 150
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 100
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 210
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 280
+    },
+    {
+      "tile": 11,
+      "ms": 210
+    },
+    {
+      "tile": 10,
+      "ms": 80
+    },
+    {
+      "tile": 12,
+      "ms": 60
+    },
+    {
+      "tile": 7,
+      "ms": 60
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 60
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 15,
-      "ms": 94
+      "ms": 170
     },
     {
       "tile": 16,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 17,
-      "ms": 94
+      "ms": 60
+    },
+    {
+      "tile": 2,
+      "ms": 150
     },
     {
       "tile": 18,
-      "ms": 93
-    },
-    {
-      "tile": 19,
-      "ms": 94
-    },
-    {
-      "tile": 20,
-      "ms": 94
-    },
-    {
-      "tile": 21,
-      "ms": 94
-    },
-    {
-      "tile": 22,
-      "ms": 93
-    },
-    {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 200
+    },
+    {
+      "tile": 19,
+      "ms": 120
+    },
+    {
+      "tile": 0,
+      "ms": 140
+    },
+    {
+      "tile": 20,
+      "ms": 200
+    },
+    {
+      "tile": 21,
+      "ms": 100
+    },
+    {
+      "tile": 20,
+      "ms": 90
+    },
+    {
+      "tile": 22,
+      "ms": 100
+    },
+    {
+      "tile": 0,
+      "ms": 130
+    },
+    {
+      "tile": 23,
+      "ms": 280
+    },
+    {
+      "tile": 0,
+      "ms": 60
+    },
+    {
+      "tile": 20,
+      "ms": 110
+    },
+    {
+      "tile": 24,
+      "ms": 340
+    },
+    {
+      "tile": 0,
+      "ms": 220
+    },
+    {
+      "tile": 25,
+      "ms": 80
+    },
+    {
+      "tile": 0,
+      "ms": 90
+    },
+    {
+      "tile": 26,
+      "ms": 80
+    },
+    {
+      "tile": 0,
+      "ms": 520
     }
   ],
-  "still_time_ms": 4300,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 8388608,
   "inputs": [
-    "source/A7800.png",
-    "source/32X-cartridge-v2.png",
-    "source/A2600-cartridge.png",
-    "source/A5200-cartridge.png",
-    "source/A7800-cartridge.png",
-    "source/GENESIS-cartridge.png",
-    "source/N64-cartridge.png",
-    "source/NEOGEO-cartridge.png",
-    "source/PCE-cartridge.png",
-    "source/SMS-cartridge.png",
-    "source/VB-cartridge.png",
-    "source/COLECO-cartridge.png",
-    "source/MSX2-cartridge.png"
+    "pixel/A7800/palette.txt",
+    "pixel/A7800/case.txt",
+    "pixel/A7800/scene.json",
+    "pixel/A7800/poses/deep+.txt",
+    "pixel/A7800/poses/l1+.txt",
+    "pixel/A7800/poses/l11+.txt",
+    "pixel/A7800/poses/l12+.txt",
+    "pixel/A7800/poses/l19+.txt",
+    "pixel/A7800/poses/l2+.txt",
+    "pixel/A7800/poses/l24+.txt",
+    "pixel/A7800/poses/l25+.txt",
+    "pixel/A7800/poses/l26+.txt",
+    "pixel/A7800/poses/l27+.txt",
+    "pixel/A7800/poses/l28+.txt",
+    "pixel/A7800/poses/l3+.txt",
+    "pixel/A7800/poses/l4+.txt",
+    "pixel/A7800/poses/l5+.txt",
+    "pixel/A7800/poses/l6+.txt",
+    "pixel/A7800/poses/off.txt",
+    "pixel/A7800/poses/on-a.txt",
+    "pixel/A7800/poses/on-b.txt",
+    "pixel/A7800/poses/on-l.txt",
+    "pixel/A7800/poses/on-r.txt",
+    "pixel/A7800/poses/on-r+a.txt",
+    "pixel/A7800/poses/on-r+a+b.txt",
+    "pixel/A7800/poses/on-r+b.txt",
+    "pixel/A7800/poses/on-reset.txt",
+    "pixel/A7800/poses/pk.txt",
+    "pixel/A7800/poses/pk2.txt",
+    "pixel/A7800/poses/seated.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/consoles.js",
-    "groups/console-cartridges.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/A7800.png": "a2881c82252fb5619d95a99edc19d505c330da64fa742584954ca86fbff09927",
-    "source/32X-cartridge-v2.png": "026839d6b7cb7919324d7cf2395ab775fb432a487eaef5d5433f50fd85589cc7",
-    "source/A2600-cartridge.png": "ee583f605ea139d888cecd4018531d8e2e950ee68e68b8a7f784f9771628cd12",
-    "source/A5200-cartridge.png": "73358c522814d74da6ea41e6c33793fbe64a6ec5cfb7ef40bd652c9fab5f9f08",
-    "source/A7800-cartridge.png": "536203323500f6056e67657bc70a56197b6fe2b9c3095b4ae7439443a1f1e278",
-    "source/GENESIS-cartridge.png": "396f65dcf37b94e99c45feeca12b99bfb14be6e48de7d1f1a1c9627bbc9c6d8b",
-    "source/N64-cartridge.png": "015f9fd24ecc0060373e9aad49c561b7258411d959052a958c53f3c2122654e7",
-    "source/NEOGEO-cartridge.png": "05b029fdeca0b9734becf4510e0bcca1536cc99e3f3179130a1a3622e69ee22b",
-    "source/PCE-cartridge.png": "43c6a972fed4cdb7c973042dc10f3890b7a571380cfee8ec918b5d43d1814758",
-    "source/SMS-cartridge.png": "63f0c2de91c37a4c2c87cdbf79a62a151ce58181dbef23ee1884169f12a65c2d",
-    "source/VB-cartridge.png": "eef72ac9b6797bf8e49b326c1176b34f5cc4e0bce1e2a29935d0b0c0eaed0fe5",
-    "source/COLECO-cartridge.png": "b2531b7565029682ceeafc974b53aa8aa3dd0d37d8a1c8f858fde8007833963f",
-    "source/MSX2-cartridge.png": "21a03826de9347f1e2c9401dcb1f63662c3257355d72304abc08e1e5869d39cb"
+    "pixel/A7800/palette.txt": "d306107ade7c6a898cb03039cf05e60a4dfd205e4107b1120bc7056cf2c73600",
+    "pixel/A7800/case.txt": "0a88fb05c4d1ef57c8b59a9fdfe2ac86dda759dd9e813f74a8804994a0f1a5c4",
+    "pixel/A7800/scene.json": "29616e784be7865b197f6ee0874735cdb0fef927697a0c0edb2326c643370ea7",
+    "pixel/A7800/poses/deep+.txt": "cbeeb6b50aa9dc0677f6ec3dea84d6b0bb207ceb9f704614137bbfc7518d5f95",
+    "pixel/A7800/poses/l1+.txt": "fed9c7db2a231e18de49f6330fcca836b5bed9781a2fa6bf7f33cdd20a0d05ca",
+    "pixel/A7800/poses/l11+.txt": "43c7cfdd04f585e6a29d5ca0df534aa835c34119ffeea770b88a313c0a2c8c2b",
+    "pixel/A7800/poses/l12+.txt": "9413c9b5dc29df49172c569d6fbfaab5b6e60e9cdbee9ca5b45176a340cd7c28",
+    "pixel/A7800/poses/l19+.txt": "3ff4e4218685af48f891ef79bab2766518c118b5959cbbde6d508e77b5bc1b77",
+    "pixel/A7800/poses/l2+.txt": "9094b58432d78d24137d2ca47a2e52c066537c96b4d11e268ae36679d4336358",
+    "pixel/A7800/poses/l24+.txt": "e084531251901ec4e130d3353b2b5b84e7cf4057d0ae42e689e44ef218705043",
+    "pixel/A7800/poses/l25+.txt": "328a292b0c1e8de405770362aa1adcb4091ce32c9daa3be05dea2c7ac1cfdf6c",
+    "pixel/A7800/poses/l26+.txt": "f94c576e6b494c2112e203a8bdcdb62da996ca2a04ae534d69bbaad1f5f9ef93",
+    "pixel/A7800/poses/l27+.txt": "f8b5e60c356fd408b65738c8e8d16cb291efe50c88f7f2c6d88a7bc1e44cf648",
+    "pixel/A7800/poses/l28+.txt": "87f7b8dac9e1ee9bf6e2d3d4da0662b0ac415500bebccb2f46191112bc367d71",
+    "pixel/A7800/poses/l3+.txt": "c361cd2765b9d295748bb1922e8401741af2209e93ba4f881d1c748ffed9b11f",
+    "pixel/A7800/poses/l4+.txt": "74f14c89d1862ec64c7e1db9d413216c8e17ab833f361e201ed053104437d82b",
+    "pixel/A7800/poses/l5+.txt": "43cd7252ec075bd05ddb252206f447747ff2bd12fe0e95193c4a64b139d7ea6a",
+    "pixel/A7800/poses/l6+.txt": "1b38bd5172bd4b41157ae07a301b21bfaa7fc2b0821a65f2f701c38f6e4c709d",
+    "pixel/A7800/poses/off.txt": "0256358c99f859e6cedacbff8159a0bab81cc5ae72a95b961bae462f3123b9c3",
+    "pixel/A7800/poses/on-a.txt": "b2002a1e73608c517edafca4cfc8ae14389b8012c1eb9f2bd49edb2a566fe684",
+    "pixel/A7800/poses/on-b.txt": "ec6ae99846230fe4bd35f0ab8e7ac7d0ef5bb6e660340be7fb8823cacde3ba64",
+    "pixel/A7800/poses/on-l.txt": "6ed8a001b4bf0ee5a1fefb4ab48af5537e7211b095218fcd8271ee8202da8fda",
+    "pixel/A7800/poses/on-r.txt": "c1aa87a6a9ced9c5ec197479095f52a54cf0cc4cbce42b3df5b05665e80e7f35",
+    "pixel/A7800/poses/on-r+a.txt": "31bcfa57451f7135f3f2207365532cbbcb0698fa16f79c3826470259a68e4432",
+    "pixel/A7800/poses/on-r+a+b.txt": "4a505752628f86378be8d54f84c0b5d852de24ebdf664bd09785e1975b9e839f",
+    "pixel/A7800/poses/on-r+b.txt": "b81895f3a6df2368a506bccd6e34f838a5aef3277dde98d297629f2b5b9f166f",
+    "pixel/A7800/poses/on-reset.txt": "f94265a13819efee70cec6022d572f1b0729798d98ba8e9eec30fa73e7e6f1e6",
+    "pixel/A7800/poses/pk.txt": "f99a8125aec1c5e06d50ba3e9b2c12341d3e6f5f9362c9a0dc105090f6fa4160",
+    "pixel/A7800/poses/pk2.txt": "05944c816eb9a8c91e1ce87a1820ae4085023d5acc5135c39e59fd3aa1e86bdc",
+    "pixel/A7800/poses/seated.txt": "490fbb3c8fb518e55f78192f3bea1bcd3f1970ce0ed540fdae263d49d7421807"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/consoles.js": "a103191b346682f962f9fb7031856ce9ba78f60ae750ad6e13d517fd813c4a4c",
-    "groups/console-cartridges.js": "54ac3803340cc8bd98ff46363d8c3334560c7570387725ad9fc998946a875976"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "A7800.png",
   "still": "A7800-still.png",
-  "atlas_sha256": "f0cf761388f9a88e1a9fc7f7b234bab5b829ba7b1979036254cb20f343120695",
-  "still_sha256": "717ae4994256f757ddc9c241c7cddd8d06166694f1c249179b8bea2f6855e05f"
+  "atlas_sha256": "1969afe2a9bb45a7cc645255fbb36c1f37ce34feaf1bf0a9af8186cb48510a82",
+  "still_sha256": "ab70250b06fbabc482e843d67872431295120d044d4378cdea48a201906316e6"
 }

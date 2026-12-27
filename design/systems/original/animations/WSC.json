@@ -1,127 +1,143 @@
 {
   "key": "WSC",
   "name": "WonderSwan Color",
-  "description": "Original startup \u00b7 Bandai mark",
+  "description": "The maker's mark comes up in three clear steps, holds, and goes",
   "cell": 256,
   "cols": 8,
-  "rows": 3,
-  "unique": 20,
+  "rows": 2,
+  "unique": 13,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 13,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    85,
-    99,
-    99,
-    59
+    87,
+    102,
+    94,
+    75
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 375
+      "ms": 340
     },
     {
       "tile": 1,
-      "ms": 188
+      "ms": 160
+    },
+    {
+      "tile": 0,
+      "ms": 100
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 200
     },
     {
       "tile": 3,
-      "ms": 187
+      "ms": 110
     },
     {
       "tile": 4,
-      "ms": 188
+      "ms": 110
     },
     {
       "tile": 5,
-      "ms": 93
+      "ms": 110
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 7,
-      "ms": 94
+      "ms": 110
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 350
     },
     {
       "tile": 9,
-      "ms": 93
+      "ms": 150
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 2000
+    },
+    {
+      "tile": 10,
+      "ms": 1000
     },
     {
       "tile": 11,
-      "ms": 94
+      "ms": 150
+    },
+    {
+      "tile": 10,
+      "ms": 200
+    },
+    {
+      "tile": 9,
+      "ms": 150
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 150
     },
     {
-      "tile": 13,
-      "ms": 93
-    },
-    {
-      "tile": 14,
-      "ms": 1969
-    },
-    {
-      "tile": 14,
-      "ms": 1594
-    },
-    {
-      "tile": 15,
-      "ms": 94
-    },
-    {
-      "tile": 16,
-      "ms": 93
-    },
-    {
-      "tile": 17,
-      "ms": 94
-    },
-    {
-      "tile": 18,
-      "ms": 94
-    },
-    {
-      "tile": 19,
-      "ms": 187
+      "tile": 0,
+      "ms": 500
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 6291456,
+  "still_time_ms": 1850,
+  "decoded_atlas_bytes": 4194304,
   "inputs": [
-    "source/WSC.png"
+    "pixel/WSC/palette.txt",
+    "pixel/WSC/case.txt",
+    "pixel/WSC/scene.json",
+    "pixel/WSC/poses/blank.txt",
+    "pixel/WSC/poses/blank+power.txt",
+    "pixel/WSC/poses/f1.txt",
+    "pixel/WSC/poses/f2.txt",
+    "pixel/WSC/poses/k0.txt",
+    "pixel/WSC/poses/k1.txt",
+    "pixel/WSC/poses/k2.txt",
+    "pixel/WSC/poses/k3.txt",
+    "pixel/WSC/poses/k4.txt",
+    "pixel/WSC/poses/k5.txt",
+    "pixel/WSC/poses/k6.txt",
+    "pixel/WSC/poses/mark.txt",
+    "pixel/WSC/poses/mark+start.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/handhelds.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/WSC.png": "2adaf7eea0f39ee57c41ab367be5f9cd5ae98791b2cddb8de1faaed28b7a83c2"
+    "pixel/WSC/palette.txt": "189796b787b6e8685348af549ca66f75ec4ad161bbfb6e851bc86a55ff01e544",
+    "pixel/WSC/case.txt": "d51ea6955f7c548e32cf0652f74ba4f800224da42ec0f012e2a8b6f389bc202f",
+    "pixel/WSC/scene.json": "c40335ad369aef43be99f259b3f0d22e8d18dc93c671d16a8f49af4b8ef11ab4",
+    "pixel/WSC/poses/blank.txt": "7ec5fc12d502e7405d0ae9ea96f2e64e3c2c8e599ec74f2c62701605093c56e9",
+    "pixel/WSC/poses/blank+power.txt": "029f711f79897801ece15698101f9f87eefd0a7aacd7e03d5a9c3183f57fbfcf",
+    "pixel/WSC/poses/f1.txt": "8b32120a773540bf4793076cfb4c654c75371d8c46266ca2cac7240877d3a0aa",
+    "pixel/WSC/poses/f2.txt": "a09dd87ce654688506a0cc8ff7aacd7688ce2b0bc337c4b9fe0abbb77981b3a2",
+    "pixel/WSC/poses/k0.txt": "455f4a2302b93ef68fae8034f04d0ae5593156489f50bb97301c10922618a751",
+    "pixel/WSC/poses/k1.txt": "66be3a3e38f714d9d27224eb21cd7ea25cfa3236ac3505c2df44aa5518bfdb6f",
+    "pixel/WSC/poses/k2.txt": "5051240c218e143f2e5da6426de617472e10c58bae4eabb1a60fd1103a034398",
+    "pixel/WSC/poses/k3.txt": "8ada8684136e36c00693d20ed89133ab7435366cfef357610443cfbef6682ce7",
+    "pixel/WSC/poses/k4.txt": "5fca41ab7830914ea2bb1ae9e5b50eee00e9beacb82faae9ca719477b9df5d43",
+    "pixel/WSC/poses/k5.txt": "6fae2591ef08dba0db61b4b270c4f055b50754bad9802d4802a14d83fd432070",
+    "pixel/WSC/poses/k6.txt": "30b5a2990488dab7b42e338f301e06ba78c5e50afdf0dde5c5de8dbb8d55ec20",
+    "pixel/WSC/poses/mark.txt": "6e1b611efbcb05d306acf5a055cf3377dc2c92c7b0d739ccb54795b6b68f9c42",
+    "pixel/WSC/poses/mark+start.txt": "64d195d746fd296b3b2b8c6c7f5fbe0983653a504137104f50f1ab855ad197ce"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/handhelds.js": "722a144f4b739ce9a1b150640c84dea288f0bf44adc16ff4e852af45d04541ab"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "WSC.png",
   "still": "WSC-still.png",
-  "atlas_sha256": "f1e5838b2a02448f229b18c07874af3b8300b2aadc873203afc8b3d0a6433fc9",
-  "still_sha256": "720489e430bf46129b472b4c817508a0dfd1ec120f4e623ab9df1e0a8771aa07"
+  "atlas_sha256": "9a4439f36599de1fb169484204e248fac98847b389c900c93736975409af6258",
+  "still_sha256": "30c5b082a7f4d28fddd11d98a720b9dd5dba391061db79c9910b3146be4675c3"
 }

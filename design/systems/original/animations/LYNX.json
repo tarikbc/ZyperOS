@@ -1,63 +1,91 @@
 {
   "key": "LYNX",
   "name": "Atari Lynx",
-  "description": "Lynx II \u00b7 backlight control",
+  "description": "The backlight flickers and lights; INSERT GAME blinks, as with no card in; the light goes off",
   "cell": 256,
-  "cols": 2,
+  "cols": 5,
   "rows": 1,
-  "unique": 2,
+  "unique": 5,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 5,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    85,
-    105,
-    84,
-    59
+    63,
+    107,
+    103,
+    54
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 563
+      "ms": 520
     },
     {
       "tile": 1,
-      "ms": 1969
-    },
-    {
-      "tile": 1,
-      "ms": 1968
-    },
-    {
-      "tile": 1,
-      "ms": 657
+      "ms": 160
     },
     {
       "tile": 0,
-      "ms": 843
+      "ms": 120
+    },
+    {
+      "tile": 2,
+      "ms": 400
+    },
+    {
+      "tile": 3,
+      "ms": 2000
+    },
+    {
+      "tile": 3,
+      "ms": 1400
+    },
+    {
+      "tile": 4,
+      "ms": 160
+    },
+    {
+      "tile": 3,
+      "ms": 240
+    },
+    {
+      "tile": 0,
+      "ms": 1000
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 524288,
+  "still_time_ms": 1200,
+  "decoded_atlas_bytes": 1310720,
   "inputs": [
-    "source/LYNX.png"
+    "pixel/LYNX/palette.txt",
+    "pixel/LYNX/case.txt",
+    "pixel/LYNX/scene.json",
+    "pixel/LYNX/poses/dark.txt",
+    "pixel/LYNX/poses/off.txt",
+    "pixel/LYNX/poses/off+on.txt",
+    "pixel/LYNX/poses/text.txt",
+    "pixel/LYNX/poses/text+off.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/handhelds.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/LYNX.png": "1eb38176262ee2a7300b7cf25b666ff6ccc3873f59e0efc4af8d823f77b07d67"
+    "pixel/LYNX/palette.txt": "0ef024b922531111beaaa90b4f601e27b1f3a32a6f678f94d08b84bf59082a1c",
+    "pixel/LYNX/case.txt": "1e432c29630fc9739d0246a27c273eba752d587b95ee6033cef13c247d498553",
+    "pixel/LYNX/scene.json": "5b0d23a37ae2419ebfbd5bc0dc0bfc1183cbe94f28d01ec5791988969ca9cdde",
+    "pixel/LYNX/poses/dark.txt": "170ff94733f9989982134291b03c02b124e0d0eff562790a5c26026309b07e14",
+    "pixel/LYNX/poses/off.txt": "aa349a107b6a294f4dbf209130f260d2f6dc7413d47d56cea7ecb747a6c6cc24",
+    "pixel/LYNX/poses/off+on.txt": "c45928724153e3cc88eb7df0a2e0317238c50ea82a4251fbcb3359b69a83e840",
+    "pixel/LYNX/poses/text.txt": "cc260519b00b7253872d1b222527a17cbc8b758a200b0a97d0ac2e091a0aec91",
+    "pixel/LYNX/poses/text+off.txt": "6d3a98f2d2ad0bddb6e5d10d7230ff01460078c574d92f8dd397a7471f82f4b5"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/handhelds.js": "722a144f4b739ce9a1b150640c84dea288f0bf44adc16ff4e852af45d04541ab"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "LYNX.png",
   "still": "LYNX-still.png",
-  "atlas_sha256": "8e0b378213a1e668e715082248ad9033daf5f4f77efd2084c9283545bc2e04aa",
-  "still_sha256": "330f36c86d73300eca9a78ab8bdc0b9e67a10ac16f7b5f5bd724532248ed0c65"
+  "atlas_sha256": "9e2fcedcddfc09bd96866c60c415be86cbd9c511f569a8ce5c77362666385720",
+  "still_sha256": "2456225879a3e9c3ea4256d0401d1d08d507aa463a1a3c47b76e9698babb3dd8"
 }

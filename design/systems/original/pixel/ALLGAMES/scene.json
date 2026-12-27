@@ -1,0 +1,38 @@
+{
+ "key": "ALLGAMES",
+ "name": "All Games",
+ "description": "In a crate of games the disc turns half a turn while the tall cartridge comes up, falls back and settles",
+ "region": [
+  48,
+  52,
+  182,
+  92
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "a",
+   70
+  ],
+  [
+   "b",
+   80
+  ],
+  [
+   "top",
+   100
+  ],
+  [
+   "c",
+   70
+  ],
+  [
+   "land",
+   80
+  ]
+ ]
+}

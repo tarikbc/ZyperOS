@@ -12,9 +12,11 @@ DIATOM_PORT = $(ZYDEV_DIATOM_PORT)
 # Its EGL and GLES are the image's provider's, whichever it is (pvr-ge8300 on
 # the Brick, mesa3d-px2 on the Pixel 2, mali-g57 on the Smart Pro S): their
 # headers and pkg-config files, for the GPU path; and GBM with libdrm where
-# the display is DRM's
+# the display is DRM's; and the Vulkan headers src/vkhw.c is compiled with,
+# where the system has them
 DIATOM_DEPENDENCIES = sdl2 zlib xz libegl libgles host-pkgconf \
-	$(if $(BR2_PACKAGE_HAS_LIBGBM),libgbm libdrm)
+	$(if $(BR2_PACKAGE_HAS_LIBGBM),libgbm libdrm) \
+	$(if $(BR2_PACKAGE_VULKAN_HEADERS),vulkan-headers)
 # xz: liblzma, for a zip's LZMA entries (src/zip.c); the system has it
 # already for the launcher's CHD reader (the zyperos package)
 DIATOM_LICENSE = MPL-2.0

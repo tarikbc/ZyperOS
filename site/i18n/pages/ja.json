@@ -81,6 +81,7 @@
  "Works": "動く",
  "Not yet": "まだ",
  "This hardware can't": "ハード非対応",
+ "Not tested": "未確認",
  "Since {version}": "{version} から",
  "Wi-Fi": "Wi-Fi",
  "Bluetooth": "Bluetooth",
@@ -95,6 +96,7 @@
  "Works:": "動く：",
  "Not yet:": "まだ：",
  "This hardware can't:": "ハード非対応：",
+ "Not tested:": "未確認：",
  "New in {version}": "{version} の新機能",
  "USB adapter": "USB アダプター",
  "Wi-Fi with a USB adapter": "USB アダプターで Wi-Fi",
@@ -177,6 +179,8 @@
  "Add a handheld": "機種を追加",
  "They do the same.": "できることは同じです。",
  "Works: ZyperOS {version} has it, and no fault is known.": "動く：ZyperOS {version} にあり、不具合は知られていません。",
+ "Not tested: ZyperOS {version} has it, and nobody has told us yet that it works there.": "未確認：ZyperOS {version} にありますが、その機種で動いたという報告はまだありません。",
+ "Nobody has tried this one yet. Did it work on yours? {link}Tell us on the Board{end}: your handheld, what you did, and the file from Download logs in File Transfer.": "これはまだ誰も試していません。お持ちの機種では動きましたか？{link}Board で教えてください{end}：機種名、やったこと、そしてファイル転送の「ログをダウンロード」で取得したファイル。",
  "Yes, it runs on the {name}.": "はい、{name} で動きます。",
  "Yes. Which of these is yours?": "はい。お持ちの機種はどれですか？",
  "Download ZyperOS Installer.": "ZyperOS Installer をダウンロードします。",
@@ -212,5 +216,7 @@
  "It is sold under the R36S Plus's name with another chip inside. The R36S Plus ZyperOS runs on has R36S Plus-V20 on its board.": "R36S Plus の名前で売られていますが、中のチップが違います。ZyperOS が動く R36S Plus は、基板に R36S Plus-V20 とあります。",
  "It has the Brick Pro's body with a Snapdragon chip and Android. The model is on the label on the back.": "Brick Pro の本体に、Snapdragon チップと Android が入っています。型番は背面のラベルにあります。",
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} は、これらの機種ではまだ正しく動きません。わかっていることは各ページに書いています。",
- "Its post on the Board": "Board の投稿"
+ "Its post on the Board": "Board の投稿",
+ "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>ZyperOS {version} はまだリリースされていません。</strong> {runs}",
+ "For ZyperOS {version}": "ZyperOS {version} 向け"
 }

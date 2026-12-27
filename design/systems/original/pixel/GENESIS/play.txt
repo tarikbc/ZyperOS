@@ -1,0 +1,10 @@
+# run, stop, crouch and rev up (three quick taps while down is held), let go and run, jump
+cap right 60 205 70 212
+cap down 52 211 61 220
+cap b 111 201 122 212 spread=60
+cap c 122 197 133 208 spread=60
+phrase right 420 rest 110 down 200 down+b 80 down 60 down+b 80 down 60 down+b 80 down 90
+phrase right 360 right+c 210 right 180
+# the cross tips on its middle: the far arm comes up as the near arm goes down
+tip right 44 204 52 211
+tip down 52 197 59 205

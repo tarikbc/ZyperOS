@@ -1,0 +1,4 @@
+# the player presses POWER to turn the Pokemon mini on, and presses it again when the name has shown
+cap power 105 199 117 208
+at blank 1 300 power 150
+at full 2 1500 power 150

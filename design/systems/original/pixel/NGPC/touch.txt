@@ -1,0 +1,251 @@
+# small print, logo ticks, speaker slots, key letters set by hand
+rect 86 77 124 85 h
+row 79 88 89 t
+row 79 92 93 t
+row 80 88 90 t
+row 80 92 93 t
+row 81 88 89 t
+row 81 90 91 t
+row 81 92 93 t
+row 82 88 89 t
+row 82 91 93 t
+row 83 88 89 t
+row 83 92 93 t
+row 79 94 98 t
+row 80 94 95 t
+row 81 94 97 t
+row 82 94 95 t
+row 83 94 98 t
+row 79 100 103 t
+row 80 99 100 t
+row 80 103 104 t
+row 81 99 100 t
+row 81 103 104 t
+row 82 99 100 t
+row 82 103 104 t
+row 83 100 103 t
+row 79 108 112 t
+row 80 107 108 t
+row 81 107 108 t
+row 81 110 112 t
+row 82 107 108 t
+row 82 111 112 t
+row 83 108 111 t
+row 79 113 117 t
+row 80 113 114 t
+row 81 113 116 t
+row 82 113 114 t
+row 83 113 117 t
+row 79 119 122 t
+row 80 118 119 t
+row 80 122 123 t
+row 81 118 119 t
+row 81 122 123 t
+row 82 118 119 t
+row 82 122 123 t
+row 83 119 122 t
+rect 136 77 171 91 h
+row 79 139 142 t
+row 80 138 139 t
+row 80 142 143 t
+row 81 138 139 t
+row 81 142 143 t
+row 82 138 139 t
+row 82 142 143 t
+row 83 139 142 t
+row 79 146 149 t
+row 80 145 146 t
+row 81 145 146 t
+row 82 145 146 t
+row 83 146 149 t
+row 79 151 152 t
+row 79 154 155 t
+row 80 151 152 t
+row 80 153 154 t
+row 81 151 153 t
+row 82 151 152 t
+row 82 153 154 t
+row 83 151 152 t
+row 83 154 156 t
+row 79 157 161 t
+row 80 157 158 t
+row 81 157 160 t
+row 82 157 158 t
+row 83 157 161 t
+row 79 163 168 t
+row 80 165 166 t
+row 81 165 166 t
+row 82 165 166 t
+row 83 165 166 t
+row 86 138 142 K
+row 87 137 139 K
+row 88 137 139 K
+row 89 138 142 K
+row 86 145 148 K
+row 87 144 145 K
+row 87 148 149 K
+row 88 144 145 K
+row 88 148 149 K
+row 89 145 148 K
+row 86 152 154 K
+row 87 152 154 K
+row 88 152 154 K
+row 89 152 156 K
+row 86 159 162 K
+row 87 158 159 K
+row 87 162 163 K
+row 88 158 159 K
+row 88 162 163 K
+row 89 159 162 K
+row 86 165 169 K
+row 87 165 166 K
+row 87 168 170 K
+row 88 165 168 K
+row 89 165 166 K
+row 89 168 170 K
+rect 30 86 57 93 A
+row 87 31 34 t
+row 88 31 32 t
+row 88 34 35 t
+row 89 31 34 t
+row 90 31 32 t
+row 91 31 32 t
+row 87 37 39 t
+row 88 36 37 t
+row 88 39 40 t
+row 89 36 37 t
+row 89 39 40 t
+row 90 36 37 t
+row 90 39 40 t
+row 91 37 39 t
+row 87 41 42 t
+row 87 45 46 t
+row 88 41 42 t
+row 88 45 46 t
+row 89 41 42 t
+row 89 43 44 t
+row 89 45 46 t
+row 90 41 42 t
+row 90 43 44 t
+row 90 45 46 t
+row 91 42 43 t
+row 91 44 45 t
+row 87 47 51 t
+row 88 47 48 t
+row 89 47 50 t
+row 90 47 48 t
+row 91 47 51 t
+row 87 52 55 t
+row 88 52 53 t
+row 88 55 56 t
+row 89 52 55 t
+row 90 52 53 t
+row 90 54 55 t
+row 91 52 53 t
+row 91 55 56 t
+rect 194 86 222 93 A
+row 87 197 199 t
+row 88 196 197 t
+row 88 199 200 t
+row 89 196 197 t
+row 89 199 200 t
+row 90 196 197 t
+row 90 199 200 t
+row 91 197 199 t
+row 87 201 204 t
+row 88 201 202 t
+row 88 204 205 t
+row 89 201 204 t
+row 90 201 202 t
+row 91 201 202 t
+row 87 206 209 t
+row 88 207 208 t
+row 89 207 208 t
+row 90 207 208 t
+row 91 207 208 t
+row 87 210 211 t
+row 88 210 211 t
+row 89 210 211 t
+row 90 210 211 t
+row 91 210 211 t
+row 87 213 215 t
+row 88 212 213 t
+row 88 215 216 t
+row 89 212 213 t
+row 89 215 216 t
+row 90 212 213 t
+row 90 215 216 t
+row 91 213 215 t
+row 87 217 218 t
+row 87 220 221 t
+row 88 217 219 t
+row 88 220 221 t
+row 89 217 219 t
+row 89 220 221 t
+row 90 217 218 t
+row 90 219 221 t
+row 91 217 218 t
+row 91 220 221 t
+cell 113 186 t
+row 189 115 117 F
+rect 33 164 66 178 B
+rect 40 165 43 168 a
+rect 38 168 41 171 a
+rect 37 171 40 174 a
+rect 35 174 38 177 a
+rect 47 165 50 168 a
+rect 45 168 48 171 a
+rect 44 171 47 174 a
+rect 42 174 45 177 a
+rect 54 165 57 168 a
+rect 52 168 55 171 a
+rect 51 171 54 174 a
+rect 49 174 52 177 a
+rect 61 165 64 168 a
+rect 59 168 62 171 a
+rect 58 171 61 174 a
+rect 56 174 59 177 a
+rect 216 120 226 130 g
+row 121 218 223 t
+row 122 218 220 t
+row 122 222 224 t
+row 123 218 220 t
+row 123 222 224 t
+row 124 218 223 t
+row 125 218 220 t
+row 125 222 224 t
+row 126 218 220 t
+row 126 222 224 t
+row 127 218 220 t
+row 127 222 224 t
+row 128 218 223 t
+rect 195 135 204 145 g
+row 136 198 201 t
+row 137 198 201 t
+row 138 197 199 t
+row 138 200 202 t
+row 139 197 199 t
+row 139 200 202 t
+row 140 196 198 t
+row 140 201 203 t
+row 141 196 203 t
+row 142 196 198 t
+row 142 201 203 t
+row 143 196 198 t
+row 143 201 203 t
+rect 233 94 235 173 I
+row 70 47 61 E
+row 70 63 70 E
+row 71 63 69 E
+rect 132 69 141 71 A
+rect 126 71 140 73 b
+rect 140 71 141 74 A
+rect 134 73 140 74 b
+row 69 134 136 K
+row 70 134 136 K
+row 71 133 135 K
+row 71 137 139 K
+row 72 137 139 K
+row 73 139 141 K
+row 74 138 140 K
+row 73 46 62 G

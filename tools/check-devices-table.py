@@ -104,6 +104,11 @@ def main():
                 dt.call("Input.dispatchKeyEvent", type=kind, key=name, code=name, windowsVirtualKeyCode=code)
             time.sleep(0.1)
 
+        def tab():
+            for kind in ("rawKeyDown", "keyUp"):
+                dt.call("Input.dispatchKeyEvent", type=kind, key="Tab", code="Tab", windowsVirtualKeyCode=9)
+            time.sleep(0.1)
+
         def tap(x, y):
             dt.call("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}])
             dt.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
@@ -147,6 +152,48 @@ def main():
             problems += js("dvLook(document.activeElement.closest('td'), 'keyboard')")
             key("Escape", 27)
             problems += js("dvLook(null, 'Escape')")
+
+            # Not tested asks for a report: its label has a link that the pointer, Tab and a tap reach, and Escape closes it
+            untried = "[...document.querySelectorAll('.dv-table tbody td.dv-untried')].find(c => !c.hidden && !c.parentNode.hidden)"
+            x, y = middle(untried)
+            dt.call("Input.dispatchMouseEvent", type="mouseMoved", x=x - 2, y=y)
+            dt.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
+            time.sleep(0.1)
+            problems += js(f"dvLook({untried}, 'Not tested')")
+            lx, ly = js("(() => { const r = document.querySelector('#dv-tip a').getClientRects()[0]; return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+            for i in range(1, 25):  # the pointer's way from the mark to the link, a few pixels at a time
+                dt.call("Input.dispatchMouseEvent", type="mouseMoved", x=x + (lx - x) * i / 24, y=y + (ly - y) * i / 24)
+            time.sleep(0.1)
+            if not js(f"document.elementFromPoint({lx}, {ly}) === document.querySelector('#dv-tip a') && document.querySelector('.dv-at') === {untried}"):
+                problems.append("Not tested: its label went away before the pointer came to its link")
+            dt.call("Input.dispatchMouseEvent", type="mouseMoved", x=5, y=5)
+            time.sleep(0.1)
+            problems += js("dvLook(null, 'pointer gone from the link')")
+            js(f"{untried}.focus()")
+            tab()
+            if not js("document.activeElement === document.querySelector('#dv-tip a') && !document.getElementById('dv-tip').hidden"):
+                problems.append("Not tested: Tab from its cell does not go to the link in its label")
+            key("Escape", 27)
+            if not js(f"document.getElementById('dv-tip').hidden && document.activeElement === {untried}"):
+                problems.append("Not tested: Escape in its label does not close it and go back to the cell")
+            for c in js("[...document.querySelectorAll('.dv-table tbody td')].filter(c => !c.classList.contains('dv-untried')).slice(0, 1).map(c => c.className)"):
+                js("document.querySelector('.dv-table tbody td:not(.dv-untried)').focus()")
+                if not js("document.querySelector('#dv-tip p').hidden"):
+                    problems.append(f"a cell that is {c} asks for a report as Not tested does")
+
+            # The same note on the legend's mark, a button: by Tab, to its link, and closed by Escape
+            js("document.querySelector('.dv-legend [data-ask]').focus()")
+            if not js("!!document.querySelector('.dv-note:popover-open')"):
+                problems.append("Not tested in the legend: its note does not open on the focus")
+            line = "(() => { const n = document.querySelector('.dv-note'), a = n && n.querySelector('a'); return !!a && getComputedStyle(n).display === 'block' && getComputedStyle(a).display === 'inline' && getComputedStyle(a).textDecorationLine === 'underline'; })()"
+            if not js(line):
+                problems.append("Not tested in the legend: its note's link is not in the line of its sentence, underlined")
+            tab()
+            if not js("document.activeElement === document.querySelector('.dv-note a')"):
+                problems.append("Not tested in the legend: Tab does not go to its note's link")
+            key("Escape", 27)
+            if js("!!document.querySelector('.dv-note') || !document.activeElement.matches('[data-ask]')"):
+                problems.append("Not tested in the legend: Escape does not close its note and go back to the mark")
 
             # The label's class is the label's alone: the answer's hints have their own look
             others = js("document.querySelectorAll('.dv-say').length")
@@ -210,6 +257,17 @@ def main():
             x, y = js("(() => { const r = document.getElementById('dv-c').getBoundingClientRect(); document.getElementById('dv-c').scrollIntoView({ block: 'center', behavior: 'instant' }); const s = document.getElementById('dv-c').getBoundingClientRect(); return [s.left + 20, s.top + s.height / 2]; })()")
             tap(x, y)
             problems += js("dvLook(null, 'tap outside')")
+            # A finger on a card's Not tested: its note, inside the screen, and a second tap takes it back
+            mark = "(document.querySelector('.dv-card [data-ask]') || document.querySelector('.dv-legend [data-ask]'))"
+            x, y = middle(mark)
+            tap(x, y)
+            if not js("(() => { const n = document.querySelector('.dv-note:popover-open'); if (!n) return false; const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()"):
+                problems.append("Not tested outside the table, tapped: its note is not open, or leaves the screen")
+            if not js(line):
+                problems.append("Not tested outside the table, tapped: its note's link is not in the line of its sentence, underlined")
+            tap(x, y)
+            if js("!!document.querySelector('.dv-note')"):
+                problems.append("Not tested outside the table: a second tap leaves its note open")
 
             # A link with a long number after a board's print: the answer comes at once. The last look,
             # as a page that does not answer takes the browser with it
@@ -231,7 +289,7 @@ def main():
         print("check-devices-table:", p)
     if problems:
         sys.exit(1)
-    print("check-devices-table: a cell under the pointer, the keyboard and a finger marks its own row and handheld, the label stays in the table, the names stay on screen, the keyboard keeps its focus, a long link answers at once")
+    print("check-devices-table: a cell under the pointer, the keyboard and a finger marks its own row and handheld, the label stays in the table, the names stay on screen, Not tested's note keeps its link in reach, the keyboard keeps its focus, a long link answers at once")
 
 
 if __name__ == "__main__":

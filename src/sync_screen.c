@@ -121,7 +121,7 @@ void sync_tick(app *a, bool home)
 	if (!syncd_engine() || g_shot_kind) return;
 	/* On the shelf's own pass no game runs, however the last one ended */
 	if (home) syncd_game_over();
-	battery_now(&pct, &charging);
+	if (!battery_now(&pct, &charging)) pct = -1;   /* no reading is not 0% */
 	f.radio = g_radio = plat_has_wifi();
 	f.network = g_network = net_internet(NULL) || menu_wifi(NULL, 0) == WIFI_CONNECTED;
 	f.charging = charging;
@@ -217,7 +217,7 @@ static const char *legend2(const char *k1, str_id w1, const char *k2, str_id w2)
 
 /* One pass of a pairing page's input: what was pressed, heard by the
  * caller; MENU, POWER and the idle timer close it */
-typedef enum { PK_NONE, PK_A, PK_B, PK_X, PK_UP, PK_DOWN, PK_GONE } page_key;
+typedef enum { PK_NONE, PK_A, PK_B, PK_Y, PK_UP, PK_DOWN, PK_GONE } page_key;
 
 static page_key page_input(app *a)
 {
@@ -230,7 +230,7 @@ static page_key page_input(app *a)
 	}
 	if (a->in.pressed[IN_ACCEPT]) return PK_A;
 	if (a->in.pressed[IN_BACK]) return PK_B;
-	if (a->in.pressed[IN_X]) return PK_X;
+	if (a->in.pressed[IN_Y]) return PK_Y;
 	if (in_repeat(&a->in, IN_UP)) return PK_UP;
 	if (in_repeat(&a->in, IN_DOWN)) return PK_DOWN;
 	return PK_NONE;
@@ -619,7 +619,7 @@ static void computer_page(app *a)
 }
 
 /* Pair From Away: this handheld's device ID as a QR code, the only place
- * it is ever shown (X: as text, in its eight groups, for typing); a device
+ * it is ever shown (Y: as text, in its eight groups, for typing); a device
  * that added it asks here once it reaches this one, over any network */
 static bool away_page(app *a)
 {
@@ -699,8 +699,8 @@ static bool away_page(app *a)
 				pv.code = qr;
 				pv.lines[0] = T(S_SYNC_AWAY_LINE);
 			}
-			pv.legend = legend2("X", text ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE, "B", S_KEYHINT_CLOSE);
-			if (pk == PK_X) { uisound_play(text ? DS_SOUND_BACK : DS_SOUND_ACCEPT); text = !text; }
+			pv.legend = legend2("Y", text ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE, "B", S_KEYHINT_CLOSE);
+			if (pk == PK_Y) { uisound_play(text ? DS_SOUND_BACK : DS_SOUND_ACCEPT); text = !text; }
 			if (pk == PK_A) uisound_play(DS_SOUND_DENY);
 			if (pk == PK_B) { uisound_play(DS_SOUND_BACK); break; }
 		}
@@ -1236,7 +1236,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 	const game_entry *ge;
 	char stem[512], rel[1024], base[1024], from[SYNCD_NAME], line[256], tag[16], bios[512];
 	const char *folder, *slash;
-	unsigned t0 = plat_now_ms();
+	unsigned t0 = plat_now_ms(), join_at = 0;
 	int pct;
 
 	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
@@ -1252,13 +1252,18 @@ bool sync_before_game(app *a, int sys, int cursor)
 	 * of a few seconds stops Syncthing, and a start in it would read
 	 * nothing on its way and start the older save (an R36S, 2026-12-18:
 	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
-	 * already announced). */
+	 * already announced). A join that does not come is given up after 20 s
+	 * (wifi_join_waits), or every start would wait there until B. */
 	for (;;) {
 		bool joining;
 		int coming = 0;
 
 		sync_tick(a, false);
 		joining = plat_has_wifi() && (menu_wifi(NULL, 0) == WIFI_CONNECTING || (!g_network && rejoin_now()));
+		if (joining && !wifi_join_waits(&join_at, joining, plat_now_ms())) {
+			fprintf(stderr, "sync: Wi-Fi did not join: the start goes on without it\n");
+			joining = false;
+		}
 		if (!joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
 		if (!joining && !coming) break;
 		plat_input_poll(&a->in);
@@ -1641,7 +1646,7 @@ bool sync_shot(app *a, const char *k)
 			pv.code = qr;
 			pv.lines[0] = T(S_SYNC_AWAY_LINE);
 		}
-		pv.legend = legend2("X", !strcmp(k, "away-text") ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE,
+		pv.legend = legend2("Y", !strcmp(k, "away-text") ? S_SYNC_HINT_HIDE_CODE : S_SYNC_HINT_SHOW_CODE,
 		                    "B", S_KEYHINT_CLOSE);
 		page_draw_at(a, T(S_SYNC_AWAY), &pv, 1.0f, false);
 		return true;

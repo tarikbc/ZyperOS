@@ -1,0 +1,40 @@
+a #0e121c
+b #181d32
+c #2c214d
+d #303346
+e #464760
+f #555259
+g #52556f
+h #5e6078
+i #70718b
+j #7c7d94
+k #8a817e
+l #908ea3
+m #9d99ac
+n #a9a6b4
+o #b2aab8
+p #c1b9c0
+q #cbc3ca
+r #d2c3bb
+s #d9d0d6
+t #f4e1cb
+A #fce5c7
+B #7e5f98
+C #8c4bcd
+D #5e2d99
+E #e5a0fb
+F #6c35ad
+G #ae8ded
+H #2e2055
+I #c7acf4
+J #452b73
+K #9683cc
+L #5d508f
+M #b775d8
+N #ccb89c
+1 #9474ae  label, its sheen
+2 #6a4e84  label, its foot in shade
+O #292c3c  a key that is down
+P #3c3d53  a key that is down
+Q #616583  a key's end that is up
+R #ab94d2  a key that is down

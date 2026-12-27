@@ -1,0 +1,70 @@
+{
+ "key": "PSP",
+ "name": "PlayStation Portable",
+ "description": "The screen lights white with the maker's name; then the blue menu with its wave, which moves in three clear steps",
+ "region": [
+  68,
+  95,
+  157,
+  63
+ ],
+ "still": "wave1",
+ "frames": [
+  [
+   "off",
+   500
+  ],
+  [
+   "sony",
+   1500
+  ],
+  [
+   "wave1",
+   400
+  ],
+  [
+   "wave2",
+   400
+  ],
+  [
+   "wave3",
+   400
+  ],
+  [
+   "wave1",
+   400
+  ],
+  [
+   "wave2",
+   400
+  ],
+  [
+   "wave3",
+   400
+  ],
+  [
+   "wave1",
+   400
+  ],
+  [
+   "wave2",
+   400
+  ],
+  [
+   "wave3",
+   400
+  ],
+  [
+   "wave1",
+   200
+  ],
+  [
+   "wave1+cross",
+   150
+  ],
+  [
+   "wave1",
+   50
+  ]
+ ]
+}

@@ -1,0 +1,23 @@
+a #161b30 the outline
+b #4f5b82 the crate
+c #7684b3 the crate's rim, lit
+d #3a4363 the crate, in shade
+e #232a47 the crate's grip
+f #a6d23a the crate's tag, and the tall cartridge's label
+g #6c9a2b lime, in shade
+h #8a90a6 the tall cartridge
+i #bcc2d3 the tall cartridge, lit
+j #636a82 the tall cartridge, in shade
+k #4f86d6 the short cartridge
+l #86b6f2 the short cartridge, lit
+m #3a67ad the short cartridge, in shade
+n #fbf2d0 a label
+o #d9573f the game card
+p #f58a6a the game card, lit
+q #a23a34 the game card, in shade
+r #c6ccda the disc
+s #eef1f7 the disc, lit
+t #9097ab the disc, in shade
+u #f29ac0 the disc's sheen
+v #fbcf33 the disc's sheen, and the card's pins
+w #7fd3ee the disc's sheen

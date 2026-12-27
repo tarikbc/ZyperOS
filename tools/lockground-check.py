@@ -233,8 +233,7 @@ class Launcher:
         return False
 
     def key(self, k):
-        self.ask(f'press {k}')
-        self.ask(f'release {k}')
+        walk.tap(self.sock, k)
 
     def held(self, k):
         return k in self.state().get('held', [])
@@ -297,8 +296,11 @@ def to_shelf(L):
     L.key('select')
     ok = L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
     if ok:
-        L.key('down')
-        L.key('down')
+        # Each row waited for: two presses read in one late pass are one step
+        for row in ('Artists', 'Albums'):
+            L.key('down')
+            ok = ok and L.waited(lambda: L.state().get('focus') == row, f'DOWN: {row}')
+    if ok:
         L.key('a')
         ok = L.waited(lambda: L.drawn('Grid'), 'Albums: MP4\'s shelf drawn')
     return ok
@@ -384,7 +386,7 @@ def now_playing(binary, desk, tmp):
               'and Now Playing drew it under the panel, still locked')
         check(L.unlock(), 'SELECT+START held for Hold to Unlock opens it')
         # MP4's own keys: over the same live picture. On a song they are
-        # SELECT+START (X is the song's More; it locks on a book or a video)
+        # SELECT+START (X is the song's details; it locks on a book or a video)
         n, k = L.unlocks(), L.locks()
         L.ask('press select+start')
         L.ask('release select+start')
@@ -398,23 +400,27 @@ def now_playing(binary, desk, tmp):
 
 
 def shelf_more(binary, desk, tmp):
-    """X where it was the lock itself: More, with Lock Screen as its row"""
+    """X where it was the lock itself: Details, with Lock Screen as its row"""
     print('X on a cover shelf, a song playing:')
     L = Launcher(binary, desk, tmp, 'shelf-more')
     try:
         if not (L.waited(L.sock.exists, 'the launcher up') and L.waited(lambda: L.drawn('Open games'), 'the home drawn')
                 and to_now_playing(L)):
             return
-        L.key('b')                 # Now Playing: the album's page
-        L.key('b')                 # the shelf
+        # B: the album's page; B: the shelf. The next frame drawn after each,
+        # as desk mode's `state` keeps the shelf's name under both: a press
+        # read on the pass that closes the screen before is let go by
+        for _ in range(2):
+            L.key('b')
+            L.ask('wait-frames 1')
         k = L.locks()
         L.key('x')
-        ok = L.waited(lambda: L.drawn('Lock Screen'), 'X on the shelf: More, with Lock Screen')
-        check(ok and L.locks() == k, 'X opens More, with Lock Screen as its row, and locks nothing by itself')
+        ok = L.waited(lambda: L.drawn('Lock Screen'), 'X on the shelf: Details, with Lock Screen')
+        check(ok and L.locks() == k, 'X opens Details, with Lock Screen as its row, and locks nothing by itself')
         if not ok:
             return
         L.key('a')
-        check(L.waited(lambda: L.locks() > k, 'A on Lock Screen: locked'), 'Lock Screen in More locks')
+        check(L.waited(lambda: L.locks() > k, 'A on Lock Screen: locked'), 'Lock Screen in Details locks')
         check(L.unlock(), 'and SELECT+START opens it')
     finally:
         L.end()
@@ -483,7 +489,7 @@ def main():
     if fails:
         print(f'check-lockground: {len(fails)} failed (logs and shots in {tmp})')
         return 1
-    print('ok: the lock is over the home\'s picture blurred, over MP4 drawn live, a row of More on a cover shelf, '
+    print('ok: the lock is over the home\'s picture blurred, over MP4 drawn live, a row of Details on a cover shelf, '
           'and lit over a video playing')
     return 0
 

@@ -75,8 +75,7 @@ describe("when others share it", () => {
       .toBe(`sami, who posted #${id}, thinks it was their card, setup or settings. If it still happens to you, say so in a comment.`);
     expect(await text(call(`/board/${id}`))).toContain("The reporter asks to close it");
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
-    expect(await text(call("/board", { cookie: m }))).toMatch(/To review <b>1<\/b>/);
-    expect(await text(call("/board/inbox", { cookie: m }))).toContain("Asks to close");
+    expect(await text(call("/board/control-room", { cookie: m }))).toContain(`Asks to close #${id}`);
     await call(`/board/${id}/close-ask`, { method: "POST", cookie: m, form: { decide: "keep" } });
     expect(await one("SELECT status, close_ask FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", close_ask: null });
     // A week later the reporter may ask again
@@ -104,7 +103,7 @@ describe("where it shows", () => {
     await vote(id, await person("v"));
     await down(id, c, "works");
     t = await text(call(`/board/${id}`));
-    expect(t.indexOf("The reporter asks to close it")).toBeLessThan(t.indexOf('<p class="body">The body text'));
+    expect(t.indexOf("The reporter asks to close it")).toBeLessThan(t.indexOf('<div class="body rich"><p>The body text'));
   });
 });
 

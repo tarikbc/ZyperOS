@@ -33,7 +33,7 @@ describe("the import", () => {
     expect((await call(`/board/${id}`, { cookie: c })).status).toBe(404);
     expect(await (await call("/board?f=new", { cookie: c })).text()).not.toContain("Cover art");
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
-    const t = await (await call("/board/inbox?drafts=1", { cookie: m })).text();
+    const t = await (await call("/board/control-room/drafts", { cookie: m })).text();
     expect(t).toContain("Cover art: box, screenshot or title");
     expect(t).toContain(`<p class="meta">Idea`);
     expect(t).toContain(` · #${id}</p>`);

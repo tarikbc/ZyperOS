@@ -356,7 +356,9 @@ grid's names; `ui_face_at`), looks the same way among the Chinese and
 Japanese cuts of its size and weight, opened the first time a line needs one:
 `ui_face_open` keeps each face's size and cut for it. Until 2026-11-23 it
 drew such a line in Lexend, and a Japanese song title in the top bar was
-all boxes (Discord; `make check-cjkface`). The button letters
+all boxes (Discord; `make check-cjkface`). A line with none of those scripts
+whose letters the set that is on lacks (the Noto cuts end at U+017F, so
+a Vietnamese name) is drawn in Lexend at the same size. The button letters
 and the cards the launcher draws stay Lexend in every language: they are
 marks. Measured on an M3 against Lexend (2026-11-07): 1 ms to open the eight
 sizes, 0.5 MB more memory, and a new line of Chinese about six times
@@ -1146,7 +1148,9 @@ The home uses pixel console sprites on **ground**, without slabs,
 perspective cards, reflections, decorative frames, or overlays. The sprites
 are ZyperOS's own system art (`design/systems/original`, 2026-11-12): every
 console and handheld drawn for ZyperOS, 256 units square, with a motion of
-its own. *(2026-11-13: no trace of the old art left behind.)*
+its own; all but the Game Boy, Game Boy Color and Game Boy Advance are cells
+on one grid of 256, written as text in `pixel/`. *(2026-11-13: no
+trace of the old art left behind.)*
 
 MENU > Home Screen offers **Spotlight** (default), **Gallery** and **Grid**
 (below); Right steps on, Left back, and A opens the three as a list (11.3's option rows). Old `cards` and `cards_dir` settings have no effect. Fancy Pants,
@@ -1273,14 +1277,15 @@ while MP4 plays behind the shelf, MP4's track before and the next instead
 (11.14). *(2026-11-06.)*
 
 Only the focused sprite animates, in the motion drawn for it: a handheld its
-startup, a console its cartridge going in or its lid or tray, a symbol its two
-poses of 400 ms each (Favorites' heart beats, MP4's note moves beside its
-video). Each frame keeps its timing, colors and transparency. The asset
+startup, a console its cartridge or its lid or tray, with its keys, lights and
+pad, a symbol a loop of its own (Favorites' heart beats twice, MP4's film runs
+while its note hops). Ports, Doom, PICO-8 and TIC-80 have two poses.
+Each frame keeps its timing, colors and transparency. The asset
 compiler (design/tools/systemart.py) writes, for each design, its first pose whole
 and the moving region of every pose packed under it, and a still 128 units
 square; the renderer keeps the focused design's first pose as a texture and
 writes the region of the pose due into it, and only the focus's atlas and its
-two neighbors' are decoded, at most 2.1 MiB each. The row and every other
+two neighbors' are decoded, at most 4 MiB each. The row and every other
 place draw the stills. Movement uses **ms.move** and **out**, including
 interrupted reversals.
 
@@ -1326,7 +1331,7 @@ scraped title appears below, followed by play time and the achievement
 count. Missing metadata is omitted rather than invented.
 A is **Resume** only when the existing resume path is available, otherwise
 **Play**. B returns to systems, START steps the shelf's View on, Covers to Grid
-to List to Video and round (11.39, 11.47, 11.57), Y starts the game from the start, and X opens game details, whose
+to List to Video and round (11.39, 11.47, 11.57), Y starts the game from the start, and X opens game details (Favorite is a row there), whose
 facts end with the game's File, brackets and all (11.69), and whose last row is Delete Game (11.31). The foot spreads their hints from B at the
 left to X at the right (11.4).
 Long titles wrap or fit within their region, clear of the action and footer.
@@ -1627,7 +1632,7 @@ letter and five-row steps are gone.)*
 (Wi-Fi's, as an adapter starts) moves the cursor with its row, so A never
 opens another one; where its own row goes, it keeps its place. The Wi-Fi
 screen's networks and Bluetooth's devices the same, each list read again as
-the screen is open: A joins or pairs, and X forgets, the one it is on. So do
+the screen is open: A joins or pairs the one it is on, and X is its Details. So do
 the menus of MP4 and of a system, Sync's Devices, and Storage, where a page
 opened from the card comes back to its own row though the sizes moved it.
 
@@ -1666,6 +1671,10 @@ question with three answers or more stays as it is (11.18, 11.36).
   states, cover and video go too. This cannot be undone."), however long:
   it is never moved to the heading. A heading too wide for the panel is
   broken onto two lines, never slid.
+- **One answer alone** where there is nothing to choose (why a port closed,
+  11.33): one slab the panel's width with B's glyph, A and B both give it,
+  a direction only plays **edge**. There the heading is a name and the text a
+  sentence, not a question.
 - **The question wraps** to the answers' row: the panel's width
   (`menu_std_width`, at most `menu_most_w`'s 864, the 4:3 room on the Smart
   Pro's wide canvas too) and its pads, less confirm-inset (26) on each side,
@@ -1722,7 +1731,7 @@ any of them (check-i18n-shots' `ask-*`).
 
 
 **MENU's tabs.** MENU is in six tabs, **Games**, **Display**, **Sound**,
-**Connections**, **System** and **About**, and **L1** and **R1** go round
+**Connections**, **System** and **Help**, and **L1** and **R1** go round
 them (src/sys_menu.h, `sys_menu_tab_of`). The heading band is the tab row:
 the tab that is on in **label** **text**, centered where the heading was,
 and the home's underline, an **accent-ink** bar 6 high, on the heading's rule
@@ -1763,12 +1772,19 @@ where it was.)*
 | **Display** | Appearance, Theme, Home Screen, System Order, Home Systems, Game Names (11.71), Battery Icon, Screensaver, Shader and Strength (ZyperOS's own screens', 11.50; not on the Smart Pro), Screen Colors, Night Mode (its page: Night Mode, Night Warmth, Night From, Until) |
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
-| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), Developer Mode (once unlocked, 11.18) |
-| **About** | About ZyperOS, Report a Bug (11.84), Controls, Show Tutorial |
+| **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while it is on, 11.80) |
+| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86) |
+
+*(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
+how the buttons work, telling us things and developer pages. It is **Help**
+now, "I need help, or something is wrong"; About ZyperOS and the developer
+rows are System's last.)*
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
-or a paired headset (Bluetooth) asks first, a question with two answers
-(above): **Forget Network**, "Forget Casa 5G?" (and "You are connected to
+or a paired headset (Bluetooth) opens **Details** (11.4): its name over
+**Connect** (a headset that is connected has **Disconnect**, the network the
+handheld is on neither), as A does, and **Forget**. Forget asks
+first, a question with two answers (above): **Forget Network**, "Forget Casa 5G?" (and "You are connected to
 it and will lose the network." on the one the handheld is on), or **Forget
 Headset**, "Forget WH-1000XM4? Pair it again to use it.", Cancel and
 **Forget**, the cursor on Cancel, Forget in **warning**. *(Bluetooth's forgot
@@ -1841,6 +1857,46 @@ checks read it back as text (tools/legend.h, `legend_text`). The words are
 keyhint.*, each language's as it wrote the old legend's. The older text
 form, "A: go   Y: by game", is gone.
 
+**What each button is, on every screen** (2026-12-23: a player learns a
+button once):
+
+| Button | What it is |
+|---|---|
+| A | does what the row says, or opens it |
+| B | back |
+| X | **Details**: what is known of the item under the cursor and what can be done with it. Favorite, Forget, Remove, Delete and Sign Out are rows there, never a button. X again closes it. Where an item has nothing more, X plays **deny** and the foot does not name it |
+| Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Never Favorite, and it deletes nothing |
+| START | the View on a shelf; Options, a list's order or Done on a page |
+| SELECT | MP4 |
+| MENU | the settings of the place, and closes every screen |
+| L1/R1 | the tab, the page or the track before and after |
+| L2/R2 | the song before and after |
+
+A list opens Details with `more_list` (src/morelist.h), a panel with the item's
+name as its heading; a game's is its details page (11.31).
+
+**The word by X is Details**, on every page and in every language the one
+string of the games shelf (`games.details`, S_GAMES_DETAILS): a new page
+takes it and makes no word of its own. *(2026-12-23: it was More on the lists
+and Details on a game.)* Only Report a Bug's code page says something else,
+**What It Sends**: nothing is under a cursor there, and what leaves the
+handheld is named before it does.
+
+It is another thing only where its reason stands:
+
+| Where | What differs | Why |
+|---|---|---|
+| A game, its pad on a friend's phone (Player 2), and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
+| The keyboard (11.5) | X shift, Y the symbols, START Done | the pad types |
+| A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
+| MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
+| Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
+| Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
+
+`make check-buttonrule` holds it (tools/buttonrule-check.py): every place in
+the launcher that reads X or Y, and every hint that names one, is in its
+table with what it does, so a new screen says which of these it is or fails.
+
 ### 11.5 Keyboard
 The whole keyboard of src/keyboard.c, every decision in it kept because each
 saves presses on a D-pad: four rows of ten keys with the digits on every
@@ -1862,6 +1918,13 @@ space mark. A mark is the same in every language and never crowds its key.
 units to spare at each side.)* One line under the row, in **meta**
 **text-dim**, names the two with no key: L1/R1 cursor, MENU cancel. A has no
 caption: it is OK everywhere.
+
+**A search closes on B.** On the keyboard of a search (Search Games, MP4's
+Search, a game's cheats) a press of B with nothing left to delete closes it
+and plays **back**, as B goes back everywhere else. The search is left empty,
+not back at the words that were deleted. A hold that clears the field stops
+there: closing is a press of its own. A name's or a password's keyboard keeps
+MENU as its one way out. *(2026-12-25)*
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
@@ -2454,7 +2517,7 @@ driver 64.
 ### 11.10 Tutorial
 It runs once, the first time the launcher starts on a handheld whose device
 database has `tour.done` at 0 (seeded so), before the shelf is first drawn,
-and again from **MENU > Show Tutorial** (between Controls and About), which
+and again from **MENU > Help > Show Tutorial** (under Controls, *2026-12-22*), which
 closes the menu so it ends on the shelf. A handheld that ran a ZyperOS from
 before the tutorial shows it once after the upgrade too *(My call,
 2026-11-04)*; `tour_wanted` is the one rule. Finishing or skipping it sets
@@ -2476,8 +2539,8 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Move Around | D-pad, and L1/R1 lit on the handheld (and the left stick, where there is one) | the little shelf steps one card right and back; "L1/R1 jump 3 systems." under the line | two moves, LEFT or RIGHT, the d-pad's or the left stick's; the little shelf follows them as far as it has cards. L1/R1 jump it 3 cards as on the home, as far as it has cards (edge at its end), and are neither a wrong press nor a move. The player's first move or jump ends the step-right-and-back, which stops where it is, and the shelf goes on from there (tour_move_shelf_pos). UP, DOWN, the right stick and every other button are wrong presses: "That's Up. Try LEFT or RIGHT.", "That's Left on the right stick. Try LEFT or RIGHT." (pt-BR "Moveu o analógico direito à esquerda.", as a stick is moved) |
 | Open a Game | A | the focused card grows into a playing game | A |
 | Go Back | B | the game shrinks back to its card | B |
-| See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off with Y's glyph | X |
-| Keep a Favorite | Y | in those details Favorite turns from Off to On, the row's own Y pressing with the glyph; the line says Y does it in the details | Y |
+| See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off | X |
+| Keep a Favorite | A | in those details the cursor is on Favorite, which turns from Off to On; "In the details, press A on Favorite." | A |
 | Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
 | Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
@@ -2552,7 +2615,12 @@ FN."):
   as it is the one place that does: "R3 opens settings now." or "Holding
   SELECT opens settings now.", and "MENU > System > Hotkeys changes it."
   under it;
-- MENU's own key pressed takes the offer down and lands the lesson as ever.
+- MENU's own key pressed takes the offer down and lands the lesson as ever;
+- a unit known to have no such key (a clone board whose overlay says so,
+  11.61) asks for its stick's press from the start, "Press R3 for settings,
+  anywhere.", with "Or hold SELECT." as its note and both lit: no wait, no
+  question. R3 has the usual reward, as nothing changed; SELECT held says it
+  is the button now.
 
 `check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
 R3 and with SELECT held.
@@ -2577,8 +2645,10 @@ favorite.)*
 the little shelf's card, where a favorite has had no heart since 2026-11-09,
 and the details X opened were a panel the info screen stopped being long
 ago, a cover beside the name, system, year and play time. Both are the info
-screen now, in its own words, and Y does there what it does on the
-handheld.)*
+screen now, in its own words.)*
+
+*(2026-12-23: the step is A on the Favorite row, as the details have it:
+Favorite has no button of its own any more (11.4).)*
 
 The demonstrations are drawn from shapes and tokens on the stage - a little
 shelf of five system-colored cards (Game Boy, NES, SNES, Game Boy Color, Neo
@@ -2612,7 +2682,7 @@ of the player's own goes on from wherever the loop was.
 - **Progress**: a segment for each lesson and each choice (18, or 17 without menu music, and one more with the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
-- **Stage**: 680 x 340 at (172, 84), **ground** mixed a third toward
+- **Stage**: 560 x 340 at (232, 84), **ground** mixed a third toward
   **surface**, **radius.panel**, a 3-unit **edge** drawn over what plays in it.
 - The button glyph sits on the stage's bottom edge, centered at (512, 424).
 - Title in **title** **text** on y 516, line in **meta** **text-soft** on y 578,
@@ -2627,12 +2697,14 @@ of the player's own goes on from wherever the loop was.
   all on its sides - finds them. *(My pick in the tutorial-buttons lab,
   2026-11-05: "Turns to the key", over a figure that faces front with the
   side keys as tabs on its edges.)*
-  For it the lesson block - progress, stage, check, glyph, title and lines -
-  moves right 104 units, so every x above is 104 more; Zyper's corner, his
-  bubble and "START: Skip" stay. A title, line or note wider than that
-  leaves keeps the **inset** from the right edge instead, ending where
-  "START: Skip" ends (Music's line, wider than the stage, sits a little
-  left of the stage's middle). On a device with no drawing (the host's
+  For it the lesson block - stage, check, glyph, title and lines - moves
+  right 144 units, so every x above is 144 more; the progress, Zyper's
+  corner, his bubble and "START: Skip" stay. A title, line or note wider than that
+  leaves keeps two **inset**s, 48, from the right edge instead, about what the
+  handheld's body keeps from the left one, and the lesson's other words move
+  left with it: title, line and note always have one center, the stage's
+  middle or left of it. The longest line of the ten languages, 910
+  wide, is on one row in it. On a device with no drawing (the host's
   own, beside F1 and F2) nothing moves and there is no handheld.
   src/tourdevice.c draws it in code, no image files,
   from the device's model (src/device/td_model.h: where each key is and on
@@ -2699,8 +2771,17 @@ of the player's own goes on from wherever the loop was.
     brightness step's keys had no + and -; the model's chevrons are not
     drawn)*. The
     handheld's own green is not drawn: lime is the lit key's alone (3.3).
-  - **Turned to the key**: turned about its upright axis, its middle at
-    (138, 262), and seen in perspective by the one camera below, so a
+  - **As large as its column holds** *(2026-12-23)*: the column is 352 x 464
+    units from (8, 52), under the progress, 16 short of the stage and over the
+    lesson's title, so the longest title is clear of the handheld; a wider canvas widens it by the whole difference. One rule
+    for every handheld (`tourdev_fit`): the sizes below are its model's own,
+    and the box its views reach in every lesson and turn (`keep_tour`) is
+    scaled to fill the column, by one factor for all its views, and stands in
+    the column's middle. The Pixel 2 is 1.2 times its model's sizes so, the
+    R36S and the Brick 1.31, the Smart Pro 1.65. A new handheld needs no size
+    of its own for the tutorial, only its box.
+  - **Turned to the key**: turned about its upright axis, and seen in
+    perspective by the one camera below, so a
     turned handheld's near side is larger than its far side; the units a
     millimetre are at its middle. A side shows only once the eye is past
     its plane. The D-pad, A, B, Y, X and SELECT: 10 degrees to
@@ -2827,7 +2908,7 @@ of the player's own goes on from wherever the loop was.
     the sounds' and the music's tiles are drawn once a theme into textures
     (drawn every frame, the four speakers held the Pixel 2 to 41.5 fps).
 - **Reward**: a 76-unit **accent** disc with an **on-accent** check at the
-  stage's top right, (852, 84), appearing in **quick** (out); Zyper, 120 high,
+  stage's top right corner, appearing in **quick** (out); Zyper, 120 high,
   comes up from under the bottom edge in **move** to (96, 684), hops and pants
   once he is up, and a bubble beside him at x 168 says a cheer ("Nice!", "Got
   it!", "Woof!", "Perfect!", "Good one!") in **meta**, **ground** on
@@ -2840,7 +2921,7 @@ of the player's own goes on from wherever the loop was.
   the corner's comes up.
 - **A press of the wrong button**: **deny**, Zyper up from the bottom edge with
   the rig's failure, the right glyph pulsing twice (6%, in **tour-pulse**),
-  and his bubble saying "That's X. Try Y." for **hold-short**, after which he
+  and his bubble saying "That's X. Try A." for **hold-short**, after which he
   goes down. In the power step the bubble says it alone, his place taken by
   the stage's Zyper. A bubble too wide to keep 16 units clear of "START: Skip"
   takes its second sentence to a second line above. Where the bubble would
@@ -3229,16 +3310,26 @@ still turn the page. The last, headed **Thanks**, is one page walked by hand
 as The name is (**Up**/**Down** a line at a time, held they repeat, stopping
 at the top and the bottom, the same soft edges): the README's Credits as
 rows, who on the left and what of theirs on the right, short enough that no
-row scrolls sideways, Eric Reinsmidt first; then, under a rule and the
-heading **Help with other handhelds**, the people who help with the other
-handhelds ZyperOS runs on, a name and the handheld each (src/about_screen.c's
-`ABOUT_HANDHELD_THANKS`, shown only while it has a row), names and handhelds
-written as they are in every language; a helper's handhelds too long to sit
-beside the name with a row's height of air go on under it, right-aligned on
-a row of their own, broken after a comma (`TrimUI Brick,` then `Smart Pro,
-R36S`), never cut; and held at the foot, under the footer's rule, the note
-"All licenses are in Licenses/". The last two have a QR code each, one a
-page so a phone's scanner never picks the wrong one, since a handheld cannot
+row scrolls sideways, Eric Reinsmidt first; then everyone who wrote code for
+ZyperOS, translated it or tested it, each group under a rule and a heading of
+its own, **Code**, **Translations** and **Testing**. Under Code a row is a
+name and the part: a part with a name in ZyperOS is that name in its language
+(**Core Settings**), a handheld is written as it is in every language, and a
+person's next part is a row under the first with no name. Under Translations
+it is a name and the language in its own words (`한국어`). A text too long to
+sit beside its name with a row's height of air goes on under it, right-aligned
+on rows of their own, never cut. Under Testing a handheld's name has a row of
+its own, and under it are its testers' names from the same left edge, a comma
+between two, as wide as the page's other rows so a long list does not widen
+the panel, and no name in two lines; over each handheld but the first is the
+air of a rule with none in it (`MENU_GAP`), so a name belongs to the list
+under it. The page is as long as its lists, so no name is left out:
+the tables are src/about_thanks.c's, the only place a name is written, and
+`check-about-thanks` reads every one of them back from the page. After them,
+under a rule, **Thank you for every tip** over the row **The list**,
+`zyperos.com/tip`, with no name of theirs here; and held at the foot,
+under the footer's rule, the note "All licenses are in Licenses/". The last
+two have a QR code each, one a page so a phone's scanner never picks the wrong one, since a handheld cannot
 open a link. The fifth, headed **Thank You**, says "Thank you for playing,
 testing and sharing ZyperOS." beside the Discord's code, named **Join the
 Discord** over `discord.gg/Ust8sE22Tm`. The sixth, headed **Support
@@ -3767,7 +3858,8 @@ note at the top. The Now line is this document's: the screen today says what
 the transfer is doing, and the lab's whole screen had room for it.)*
 
 ### 11.17 System Update
-MENU > System Update, just above About ZyperOS, on a card that has the
+MENU > System Update, on System over Update Channel and About ZyperOS
+(*2026-12-22*), on a card that has the
 update program (docs/updates.md). Its value is the installed version, or the
 news: "0.2.0 available", "downloading", "restart to update". The label and the
 news share the row (12, Copy), so MENU names it by the glossary's short form
@@ -4075,10 +4167,10 @@ the USB mode lab, 2026-12-08: Web Portal and Flash Drive, the portal with
 ZyperOS's globe, starting on Web Portal, B back to the shelf, asked every
 time.)*
 
-MENU > System > **Developer Mode**, System's last row: a development image's
+MENU > System > **Developer Mode**, under About ZyperOS: a development image's
 is a switch, on or off: on, the link is always up and nothing is asked. A
 release image's is there once Developer Mode is unlocked, with no value, and
-opens its page; About's hold (L2 and R2, five seconds) turns it on and turns
+opens its page; About ZyperOS's hold (L2 and R2, five seconds) turns it on and turns
 it off again, "Developer Mode is off". *(Tarik, 2026-12-19: in System, no
 value, no switch on its page.)*
 
@@ -4106,7 +4198,7 @@ SSH takes, the Developer folder's and ssh-copy-id's alike ("1 key on the
 card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
 "SSH locked"); then "A Change  B Close". The cursor rests on SSH over Wi-Fi.
-The page has no Developer Mode switch: About's hold turns it off. SSH over Wi-Fi
+The page has no Developer Mode switch: About ZyperOS's hold turns it off. SSH over Wi-Fi
 turned on says once, as a message with "B Close", that over Wi-Fi only a key
 signs in, never the password, and how the first key gets on. Turning
 Developer Mode off turns it off too.
@@ -4755,6 +4847,9 @@ showing the charge; any button lights it again. POWER held for
 **hold-power**, one second, the same as Power Button's Hold (11.47; since
 1.0.6), starts ZyperOS: a start the charger made goes on, and a
 power-off on a charger starts afresh, back into a game as any start goes. The
+hold counts only once POWER has been up on this screen: a POWER still down
+from the power-off that brought it is that power-off's, however long it
+lasts, and fills no bar. The
 cable out: "Unplugged" for **hold-short**, the screen dims to the ground and
 the handheld turns off; the cable back while it dims, or in the 5 s after
 it, brings the screen back, and back later in the power-off, the handheld
@@ -4904,9 +4999,11 @@ The line-low colour is green on some R36S boards and blue on others
 tells which. So ZyperOS's R36S tree names both ("green", "blue"), and a
 board whose colour is known names its own (`zy_light=green` or `blue` in
 r36s-boot.txt, an overlay over the tree, which ZyperOS Installer writes for
-the board picked: blue for the R36S-V30 and V22 2534, whose makers' trees
-say so, green for the R36S-V21, mine). The choices' names are the tree's
-words by Theme's accent names (3.5): Green or Blue where the card says, and
+the board picked, where a unit has shown it: green for the R36S-V21, mine.
+A maker's tree is not enough: the R36S-V30's says blue, and a V30 of the
+same print is green, so its card and the V22 2534's name none). The
+choices' names are the tree's words by Theme's accent names (3.5): Green or
+Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
 colour is one. A clone board whose lights are not known names nothing:
@@ -4919,7 +5016,8 @@ dark, so their light can show nothing at rest, as the genuine R36S's cannot.
 Such a board's tree says so beside the colours (`led-goes-dark`), and Color
 has Off as its last choice. It ships with its low colour at rest: Blue on a
 board with both, then Red, then Off; Blue and Off where only the blue is
-sure; and Off, as its light always was, then Red, where there is red alone.
+sure; Green or Blue in Blue's place where a stock tree alone says blue and no
+unit has shown it (the K36, the EE clone Panel 4, the Y3506); and Off, as its light always was, then Red, where there is red alone.
 Left and Right go round them; A turns two over and opens the list of three
 (9). Off has no dot before it. With Off every part shows as it always does,
 in the colours it has with the low colour at rest, and the light is dark
@@ -5406,7 +5504,7 @@ phone's Settings shows its storage *(2026-11-07: a page in the menu
 that shows the storage, as the iPhone's does; my picks in
 the Storage lab)*. The row's value is
 the room left, "7.4 GB free", asked of the card at most every 2 s, as About
-asks it.
+asks it. From 1000 GB a size is in terabytes, "3.9 TB".
 
 **The page** is a full page on **ground**, as System Update's (11.17):
 
@@ -5451,7 +5549,8 @@ asks it.
 - **Under the list**, the focused row's facts in **meta** **text-dim**, at
   most two balanced lines 40 apart, the last at cap y 720 (its box 28 from the screen's foot): "116 games · saves and states 1.3 GB · art 900 MB", "318 songs",
   what a recommendation is. Their room is the page's tallest caption, with
-  the more mark's and the sort key's line (22) right over it, and
+  the more mark's and the sort key's line (22) right over it, the line's
+  capitals 3 under the list's window, and
   the list keeps the whole rows that fit over it, laid out by rules (src/ds/flex.h):
   a page whose captions take two lines in a longer language shows a row
   fewer, the same while the cursor moves, and the sort key never meets them.
@@ -5505,20 +5604,23 @@ sizes, before the systems, from the cache too, so a page opened at once has
 them; a delete takes its row and its bytes out at once. B goes back to the
 card, on the folder's row.
 
-**The order**, X on every list of the page: the card's, a system's (the
-Ports shelf's with its folders), a media folder's *(2026-11-08: X changes
-the order: by size, A to Z or last
-played)*. X steps Size, A to Z, Last Played and round, with **move**'s
+**Details**, X on a game of a system's page: its page (11.31), with
+Delete Game and Favorite in them; its key is at the left of the order's
+line while the cursor is on a game. On any other row X plays **deny**.
+
+**The order**, Y on every list of the page: the card's, a system's (the
+Ports shelf's with its folders), a media folder's *(X until 2026-12-23,
+when X became Details everywhere, 11.4)*. Y steps Size, A to Z, Last Played and round, with **move**'s
 sound, and the cursor stays on its row. Size is the largest first; A to Z
 by the row's name, case not counting; Last Played the newest first (a
 system's by its newest game), then what was never played by size. A media
-folder has no Last Played, as MP4 keeps no record of what was played, so X
+folder has no Last Played, as MP4 keeps no record of what was played, so Y
 there steps Size and A to Z. Every order falls back to the others and then
 to the row's place, so a list never reshuffles between two draws (src/sort.h's
 rule). The recommendations stay first on the card, and Delete Video Snaps on
 a system's page. Each list keeps its order, as Sort By keeps a shelf's: the
 card's, each system's by its tag, each media folder's. Under the list at the
-right, on the more-rows mark's line, X's glyph and the order it is now
+right, on the more-rows mark's line, Y's glyph and the order it is now
 ("Size", "A to Z", "Last Played") in **meta** **text-dim**: the button and
 what it is, as the keyboard's action row names its keys (11.5). Up or Down
 is a row, pressed or held, as in every list: held, sooner the longer it is
@@ -5672,7 +5774,7 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   and is not the same file as its twin on the system card (device and
   inode); the game's own files go all of them or none, and each is deleted
   by its name in its opened folder.
-- A rule, then what is on the card by the list's order (X: Size and A to Z;
+- A rule, then what is on the card by the list's order (Y: Size and A to Z;
   no Last Played, as its games' play time is no shelf's when it is not used
   for games): each system with its home sprite, its size, and under the
   list its games and where they are on the card, "212 games · roms/psx";
@@ -5776,7 +5878,7 @@ stand-in second card of 256 GB from ROCKNIX, and `--press l1|r1` with
 `--shot-at` for a turn; on a handheld with one slot each is the page as it
 was. `tools/storage-shots.py` takes them all in both themes and every
 language. The numbers, the cache, the media pages' rows and their deletes,
-X's orders, the second card's numbers, cache and Games on Both Cards, the
+Y's orders, the second card's numbers, cache and Games on Both Cards, the
 tabs' turns and ends, and MENU's row with both cards are held by `make
 check-storage`; the tabs, Use for Games and Eject against a stand-in
 cardslot (its state file and FIFO) in the real launcher by `make
@@ -5893,6 +5995,19 @@ Update's page (11.17) with its own words, and its own art.
   with no more than a few lines after it in the log (a traceback it logged
   and went on from is none), or no display; and a start that left no log
   and ended within 20 s.
+- **A port that closed as it started** says why over the Ports shelf, when
+  its run left a sure cause in the log (`src/portwhy.c`; launch.sh's
+  `/tmp/zyperos_port_ran` says how long it ran and which it was,
+  `src/portclosed.c` picks the question). 11.3's panel with the port's name
+  for its heading and one sentence that says what happened. **Close** alone,
+  the panel's width, where no report can change it: a port around RetroArch,
+  no memory left, no PortMaster, files the card could not read. **Close** and
+  **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
+  repair: a library ZyperOS does not have, or one too old, on either side, or
+  one the port cannot use; a runtime the system cannot open; a program it
+  cannot run; a crash. Nothing after a port that ran longer than 20 s (the
+  memory's end apart, at any time), that was quit, or whose log has no sure
+  cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of
   the ones up to 256 KB checked, the ends of the bigger), and its settings
@@ -5901,6 +6016,19 @@ Update's page (11.17) with its own words, and its own art.
   `runtimes.json`. And launch.sh puts PortMaster's own `PortMaster.sh` back
   over the shelf's each start, as PortMaster's update replaces only the
   folder's copy on a system it has no layout for.
+- **A port's missing runtimes** come at its start, in PortMaster's windows and
+  its English, nothing of ours drawn over a port
+  (`res/portmaster/port-runtimes.py` has the words). In the patch window,
+  before the port's setup: "Downloading DotNet 8.0.12, 30 MB (1 of 2)", then
+  "DotNet 8.0.12: 12 of 30 MB" at each tenth. As a start script mounts one,
+  PortMaster's message: the same first words, with "The port starts when it is
+  done.", then how far at each quarter. What stops it is one text that names
+  every runtime still missing and what to do: no network ("This port needs
+  DotNet 8.0.12 and GMToolkit (151 MB). Connect to Wi-Fi and start it
+  again."), no room, or a download that did not finish. A setup that failed
+  says "The setup did not finish. Check that all of the game's files are
+  there, then start the port again.", unless the port has a text of its own
+  for it.
 
 Host shots: `--portmaster [running,nonet,nopython,installed,repair,failed,card]`,
 the page as the file ZYPEROS_PM_STATUS names says (`failed` with the log
@@ -6755,7 +6883,10 @@ turning View moves only the middle:
   Down go faster the longer they are held, as every list's (11.3), the
   plate and the window gliding as much quicker *(2026-12-13)*. Held faster
   than the first pace, the focused game's cover on the right is drawn if
-  it is in hand and none is asked, as its snap waits for the let-go: a
+  it is in hand and none is asked, as its snap waits for the let-go, and
+  so does the card's read for one (on All Games every row is another
+  folder's, and so on the cover row, whose play marks are then those of
+  the folders already read): a
   cover put on costs about 5 ms of a frame on the Pixel 2, and at two
   frames a row it cost every other frame, for a cover seen for two. The
   one the hold slows or stops on is asked at once, the newest first
@@ -7762,7 +7893,11 @@ system's name** edits `map.<TAG>`, which reaches every game with no table of
 its own at its next start (and this one at once), its default ZyperOS's. A
 table is stored as the pairs in which it differs from its default, in SETMAP's
 form (`b:y,y:b,r1:b~3`) after a version, `1;`, so a later release's default
-still reaches the buttons a player never set. **No key equals its default**:
+still reaches the buttons a player never set. Where a system has a map of its
+own for two sticks (`map2|`, Doom's), the pairs are over its `map|` line on
+every handheld: a table made before that map, or without two sticks, is the
+same table with them, and two sticks' own default is only for a player who
+changed nothing. **No key equals its default**:
 when a change leaves a table equal to its default (Left and then Right again),
 its key is deleted, so undoing a change undoes "own buttons" too. "Own
 buttons" is the map alone: `stick.<TAG>.<file>` ("1" or "0"; absent is the
@@ -8062,7 +8197,7 @@ sentence under a picture, and the keys, are in the middle.
 - Once the token has ended, the devices known by then still connect: the page
   says to sign in again to see new ones, and Sign In is a row of this
   handheld's details, in Turn Off's place.
-- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
+- **Could Not Connect** says why, with Try Again; X is Details, with Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
 than a tile they are **support**'s together, and past that it is cut and whole
@@ -8477,9 +8612,9 @@ page of switches in MENU, and a new group, Recents, beside Favorites.)*
 play time's sessions (src/stats.h, `stats_recent`), newest first, from every
 system with games, on the home or turned off it. It sits right after Favorites, first when there is
 none, and is named **Recents** in the language that is on. Its card is a
-placeholder until a real design comes: a pixel-art clock with ZyperOS's lime
-rim, its minute hand stepping between twelve and one in two poses of 400 ms,
-as Favorites' heart beats (design/systems/original/placeholders/recents.py).
+pixel-art desk clock with ZyperOS's lime rim: its hands wind back an hour,
+pass their stop and settle, then run forward again
+(design/systems/original/pixel/RECENTS).
 Its shelf's order is **Last Played** as it ships, so the game just played is
 first; it is built again when a game ends, and MENU > Sort By sorts it
 otherwise, kept by its tag as Favorites' is. Its MENU is Favorites': Games,
@@ -8966,7 +9101,7 @@ it lacks nothing, the icon dim when the system's switch is off; nine at
 most, or eight and `+N`); two **raised** tiles, what the card has (On the
 Card, Named) and what a download adds (Missing, To Download, To Look Up) with
 its size; over the keys what it adds and from where. A downloads that kind
-alone, X is Videos for (Videos), Y Systems, B Back. **Achievements** opens
+alone, Y Systems, B Back. Which games get a video is Videos For, in Settings. **Achievements** opens
 1.0.6's page (11.49), its B Back.
 
 **Systems** (Y): a row per system (its icon and name), a column per kind
@@ -8977,8 +9112,11 @@ Details · 30 to look up`). Up and Down go round, Left and Right stop at the
 ends. A switches the cell (covers `scraper.covers.<folder>`, videos
 `snaps.get.<folder>`, names `dl.names.<folder>` - the covers switch until
 set apart -, achievements `dl.off.ach.<folder>`); X on a cell whose files
-can go opens its More, the system's name over one row, Delete with what it
-frees, and the question comes after it; Y opens its games.
+can go opens its details, the system's name over one row that names what goes
+(**Delete Video Snaps**, **Delete Achievement Sets**, **Delete Cheats**, never a
+bare Delete, which under a system's name reads as its games); the question
+after it has the same name, the room that comes back, and that the games and
+saves stay; Y opens its games.
 
 **A system's games** (Y on a row): the system's name, `96 games`, a list of
 its games with a mark per kind at its right - lit (on the card), dim
@@ -8990,15 +9128,17 @@ Cover or Video opens its Cover and Video page (11.34); A on Names or
 Achievements gets them, and Get What's Missing everything it lacks, in the
 panel, each value `Getting…` until its file lands: names with the cover and
 the video in one ScreenScraper request, the set by the game's hash as a
-first play gets it.
+first play gets it. A cover that is there, under any name or kind the shelf
+shows, stays: no run writes over one, and only Cover and Video changes it.
 
 **Settings** (START), a panel: **SteamGridDB** with its key, **Video
-Snaps** (11.19's page), **Names and Details** (On or Off), **On the Card**
+Snaps** (11.19's page), **Videos For** (All Games, Favorites or Played: Left
+and Right step it, and A opens its list, each with how many and how much), **Names and Details** (On or Off), **On the Card**
 (each kind's room; A on Videos or Achievements deletes them all after a
 question (11.3); Covers and Names say why they are not deleted here).
 
 **The accounts** are not Downloads' but MENU > Connections' last two rows,
-**ScreenScraper** and **RetroAchievements**, under Developer Mode.
+**ScreenScraper** and **RetroAchievements**, under USB Accessories.
 ScreenScraper's row is the account's page: no page opens from it.
 RetroAchievements' opens one: **Account**, which says and does what the row
 says, and **Progress Pop-ups** (11.7). *(My picks in the accounts
@@ -9468,10 +9608,10 @@ the keyboard comes back on what was typed, as Rename's (11.41).
 (first when there are neither), once a collection has a game on the
 shelves: a collection whose games are all off the card is not there, as a
 folder with no game is left out (11.39). A game of a system turned off the
-home stays in its collections, as it stays on Favorites and Recents (11.48). Its card is a placeholder until a real design comes: a stack of
-three cartridges, the top one's label lime, lifted off the stack and put
-back in two poses of 400 ms each, as Favorites' heart beats
-(`design/systems/original/placeholders/collections-card.py`). Under its
+home stays in its collections, as it stays on Favorites and Recents (11.48). Its card is a stack of
+three cartridges, each with its own label: a night sky, a list and a
+landscape. One after the other lifts, falls and settles
+(`design/systems/original/pixel/COLLECTIONS`). Under its
 name, its games, each once however many lists name it. Home Systems (11.48)
 can hide it, its row there once the card has a collection; it is On as it
 ships.
@@ -10317,7 +10457,9 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   use, and no choice leaves a player with no MENU.
 - **A unit without the key its profile prints** (an R36S clone with no FN)
   is told by the tutorial, where its player answers Settings with another
-  button (11.10). Kept as `menubutton.nokey` in the device's database, it
+  button (11.10), or by the board's device tree (`zyperos,no-menu-key` at its
+  root, which a clone's overlay carries: the RX6H's), so MENU is R3 from the
+  first start. Kept as `menubutton.nokey` in the device's database, it
   makes every answer here that of a handheld that prints no MENU key: its own
   key is no choice, and MENU is drawn and named as the button chosen, which
   is always kept as its word, so portkeys and Diatom need not know. The key
@@ -10776,6 +10918,15 @@ which the question's second sentence says in the in-game menu's own word
 for Reset. *(`coreopts_own`, `coreopts_reset`, src/coreopts.h;
 check-coreopts, check-confirm, check-coreopts-x.)*
 
+**A PSP game whose Vulkan start crashed** *(1.1.3)* draws with OpenGL ES
+from then on, whatever the option says (src/vkstart.h). The option's row
+says so: OpenGL, for that game alone. Choosing Vulkan there is the way
+back: the note goes, and the game's next start is on Vulkan. If it crashes
+again, the same press starts it on OpenGL ES and the note is back. Reset
+Core Settings lets the note go too, and is live while there is one. OpenGL
+chosen by hand is a pick as any other, for every PSP game. *(`vkstart_shown`,
+`vkstart_picked`; check-vkstart, check-coreopts-vulkan, check-game-start.)*
+
 **With no game running** *(1.1.3, a player on the Board: a Dreamcast core
 setting made every game stop at its start, and the reset was only inside a
 game)*. The same Reset two more ways, neither one asking a core:
@@ -10896,8 +11047,10 @@ their names), then libretro's, each file under a seam named for its code type, t
 name after the game's ("GameShark"), or libretro. A, Left or Right turns a
 cheat over at once; its On is in **accent-ink**. Turn All Off is the last
 row. Under them, pinned: **Y Search** (the keyboard; the list shows what
-matches, its heading the word in quotes) and **X On First** (the ones that
-are on move to the top; again for In Order). B goes back.
+matches, its heading the word in quotes) and **START On First** (the ones
+that are on move to the top; again for In Order). **X Quit** is
+named there too, as from any row of the in-game menu the page opened from
+(11.28): X was On First here in 1.1.2. B goes back.
 
 **A game with none** says why, where the list would be: "libretro has no
 cheats for this game." when the Downloads page looked, or "No cheats on the
@@ -11090,9 +11243,9 @@ src/shots_screen.h's list.)*
 (first when there are none of the three), once the card has a shot: no shot,
 no card, as an empty Favorites shows none. Named **Screenshots** in the
 language that is on, "5 screenshots" under its name, A's hint **Open**. Its
-card is a placeholder until a real design comes: a pixel camera, its lens
-ringed in lime, its flash firing, two poses of 400 ms each as Favorites'
-heart beats (`design/systems/original/placeholders/screenshots-card.py`).
+card is two prints, a picture and a video: the front one is pulled out and
+goes behind, the other comes forward, and they change back
+(`design/systems/original/pixel/SCREENSHOTS`).
 Home Systems (11.48) has its row once the card has a shot, On as it ships;
 its tag is SHOT.
 
@@ -11290,7 +11443,7 @@ too). The menu's width is measured with the longer of On and Off.
   others share an initial: Down from "Zelda II", the last favorite, lands on
   "Zanac", the first of the others, and Up comes back. Each part is its own
   run of initials.
-- **A favorite marked or taken away** on the details page (X, then Y), or by
+- **A favorite marked or taken away** on the details page (X, then its row), or by
   File Transfer, sorts the shelf again as the page closes: the game goes up
   among the favorites, or back among the others at its place in the order,
   and the cursor goes with it, so the page closes onto the game it was
@@ -11322,7 +11475,9 @@ shelf names its games:
 - **Short**, as it ships, and nothing changes for anyone who never sets it:
   the downloaded name (MENU > Downloads' Names, or a gamelist.xml's), else
   the file's name less its brackets, its article in front (`lib_title`):
-  "Final Fantasy VII", "The Legend of Zelda - Link's Awakening".
+  "Final Fantasy VII", "The Legend of Zelda - Link's Awakening". Between the
+  two, a Doom game (`src/wadnames.h`): PrBoom and mods look an IWAD up by its
+  file name, so `freedoom1.wad` keeps it and is shown as "Freedoom: Phase 1".
 - **File Name**: the file's whole name, every bracket in it, less the
   extension, its article where the file has it: "Final Fantasy VII (USA)
   (Disc 1)", "Legend of Zelda, The - Link's Awakening (USA, Europe) (Rev 2)".
@@ -11371,8 +11526,8 @@ ways); `check-gamenames-shots` the List view's rows under each, as the Pixel
 *(2026-11-23, with the slow start of 11.20: something that helps debug it
 if players ever see it; my picks in the boot notice lab, 2026-11-24:
 Zyper's bubble on the home, the report and the Discord, the code "K1W ·
-0.6 s", also a freeze while playing, a row in About. 2026-12-22, my picks in
-the restart report lab, now that the Board takes reports: the bubble has one
+0.6 s", also a freeze while playing, a row in About ZyperOS. 2026-12-22, my
+picks in the restart report lab, now that the Board takes reports: the bubble has one
 key, X, which opens Report a Bug, in place of the Discord's sentence; he
 waits for a press; A on About's first page opens it too; a crash of ZyperOS
 itself is said the same way; no logs sent without a press.)*
@@ -11523,8 +11678,11 @@ or the card lacks ignored. Its details page (X on the game) has the
 **Core** row it always had on a shelf of two cores, now stepped by Left,
 Right or A: the shelf's, said as the shelf's ("mgba (Shelf's)"), then each
 core the shelf offers, round, kept at once; the shelf's removes the key.
-The shelf's Core row and its other games stay as they were. Only the
-Link Cable's question sets it from a game. Its value is Off, Waiting (this one hosts
+The shelf's Core row and its other games stay as they were, also when a
+shelf came or went while the game ran (the first game ever puts Recents
+on the home and moves every shelf): the core goes back by the system's
+tag, never by its place (`core_lend`, `core_return`,
+src/launch_screen.c). Only the Link Cable's question sets it from a game. Its value is Off, Waiting (this one hosts
 and the other has not joined), Linked, or Lost (the other one went). With no
 adapter in, the row is quiet and says Needs Wi-Fi (12's one name for no
 network). The Pixel 2 and the Brick (`plat_link_wifi`, the hotspot it is
@@ -12193,8 +12351,8 @@ other button plays **deny**.
 never ends, so the right stick could never be reached.)* **Y**, from a
 stick's spin on (not in the rest, which has no stick yet), gives up the stick
 being measured, and the keys at the foot say **Skip Stick**. Y is the one
-face button free in the measure: B cancels, X is Reset where a calibration is
-kept, A is OK and a press of it by mistake would give a stick up, and START
+face button free in the measure: B cancels, X is Details on every screen (11.4)
+and has nothing to show here, A is OK and a press of it by mistake would give a stick up, and START
 skips the whole of the tutorial; Y is where a screen's second action is
 (11.4's keyboard, Try It's other gains), and it is named as the handheld
 prints it, on every handheld that has the row. A skipped stick **keeps what
@@ -12209,7 +12367,12 @@ no Try It. Try It after one skip shows the skipped stick as it is,
 uncalibrated if it was. The shared rule is `stickcal_skip` and
 `stickcal_finish` (`src/stickcal.h`); no handheld is named.
 
-**Reset.** With a calibration kept, X is **Reset** in the keys. It asks first
+**Reset.** With a calibration kept, START is **Reset** in the keys for as
+long as the measure is up. *(It was Y while the sticks rest, before the first
+spin: that is over in 600 ms, so a player who read it and pressed had skipped
+the left stick.)* Beside Skip Stick the keys stay on one row: in a language
+whose three are wider than the panel, B's leaves, as on Now Playing's foot.
+It asks first
 (11.3's question, the cursor on Cancel): **Reset Sticks**, "Put back the
 sticks as they came? Your calibration goes.", Reset in the warning color.
 Reset deletes the kept reaches and puts back the reader's own. On the R36S,
@@ -12479,7 +12642,8 @@ the few games with a wheel, a dial or a paddle still read the stick as that.
 Not the systems with a stick of their own (the Atari 5200's and the
 Vectrex's analog joysticks, the Saturn's 3D pad, the DualShock, the N64, the
 Dreamcast, NAOMI, Atomiswave, the PSP), nor a core that reads the stick as
-something else (PrBoom moves with it, freej2me's keypad, ScummVM's pointer).
+something else (PrBoom walks and steps sideways with it, by
+`mk/patches/prboom-sticks.patch`, freej2me's keypad, ScummVM's pointer).
 `check-lstick` fails on a system in neither list.
 
 **How it moves.** As the stick moves the launcher's lists
@@ -12941,11 +13105,11 @@ language.
 ### 11.80 Developer Tools
 
 *(My design, 2026-12-11.)* Pages for debugging and growing
-ZyperOS on the handheld itself, behind **MENU > About**'s last row,
+ZyperOS on the handheld itself, behind **MENU > System**'s last row (*2026-12-22*; About's until then),
 **Developer Tools**, which is there only while Developer Mode is on (the
 Developer Mode row says On; `src/sys_menu.h`, PM_DEVTOOLS). A player who
 never unlocks Developer Mode sees no new row. The row's name is in the
-language on, as About's other rows (`sysmenu.devtools`; *2026-12-12, in
+language on, as MENU's other rows (`sysmenu.devtools`; *2026-12-12, in
 English in every language before*); the pages' words are English only, as
 the test kits' pages were: a tool for people who use SSH, kept out of
 `res/strings` so translators never get it, its raw names (BTN_SOUTH, gpio3
@@ -13054,7 +13218,7 @@ level beside it, the tree's direction, active level,
 pull and owner, the kernel's label for it now, and **Writes: Read Only**.
 Nothing on the page writes a line.
 
-**Hardware Check** (Output): the test kits' page (Y on About on the Brick
+**Hardware Check** (Output): the test kits' page (Y on About ZyperOS on the Brick
 and the Smart Pro kits until now) for every handheld. Its rows: **Rumble**,
 Left/Right choosing Low, Medium or Full (Rumble's own levels) and A buzzing
 the motor once at it for 300 ms through Rumble's buzz (`plat_rumble_buzz`);
@@ -13224,8 +13388,8 @@ writes but the snapshot, the log pack and the lights' walk),
 `check-devtools-shots`
 (the list and each page in its states on every handheld in both themes,
 nothing cut, the readout beside the rows on a wide screen alone, and
-About's row there only with Developer Mode on), `check-menus` (the row last
-in About, only with Developer Mode on), `check-kitwalk` (the lights' walk).
+System's row there only with Developer Mode on), `check-menus` (the row last
+on System, only with Developer Mode on), `check-kitwalk` (the lights' walk).
 
 ### 11.81 Swap in memory
 
@@ -13760,12 +13924,13 @@ pictures, with a save alone, and with a maker not known).
 
 ### 11.84 Report a Bug
 
-MENU > About's second row, right after About ZyperOS: a screen with one
+MENU > Help > Report a Bug, under Show Tutorial (*2026-12-22*; About's second
+row until then): a screen with one
 job, a QR code a phone scans to open the Board's bug form at
 zyperos.com/board filled in with what About already shows. Sized for the
 smallest screen ZyperOS runs on, the GKD Pixel 2's 2.4 inches (49 x 37 mm,
 640 x 480). *(My picks in the Report a Bug lab, 2026-12-18: its own
-screen, not a page of About; the logs always, with Wi-Fi on; the board by
+screen, not a page of About ZyperOS; the logs always, with Wi-Fi on; the board by
 the id ZyperOS Installer writes. The first design was crowded: on the
 Pixel 2 only the code, its name and one line.)*
 
@@ -13795,7 +13960,7 @@ never under 416 units (52 grid steps); the words go on more lines in it
 large in every language. It keeps the room of the longest status, so
 nothing moves as the logs go; words too long for the two ends to fit apart
 put the status under the rest, and the panel grows. Under a rule the
-hints: **X** while the logs are on the card (below), **Y** What It Sends
+hints: **Y** while the logs are on the card (below), **X** What It Sends
 and **B** Back. Nothing else is on it. In English on a 4:3 canvas the tile
 is 424 units, the code 33 squares of 10 units (330 units, about 16 mm on
 the Pixel 2) and 37 of 9 with a ticket.
@@ -13863,11 +14028,11 @@ the line is **Logs sent**. **What It Sends** says **Logs**
 holds five and no more on an R36S family card with a Last Restart code; the
 folder alone, as with the file's name it is wider than the panel).
 
-**What It Sends** (Y): a panel of rows, read-only as About's pages, no
+**What It Sends** (X): a panel of rows, read-only as About's pages, no
 legend: **Handheld** (the profile's name), **Board** (where the kernel names
 one: the id, or "Panel 4v22" for an older card), **Version**, **Last
 Restart** (where About has one) and, once sent, **Logs** with their size.
-B or Y goes back; the logs go on meanwhile.
+B or X goes back; the logs go on meanwhile.
 
 **Motion and sound.** Both open and close as every panel (8.2): **accept**
 on Y, **back** on B, **reward** when the Board has the logs.
@@ -13890,8 +14055,8 @@ shots: `--report off|sending|sent|failed|limit|what`, the board from
 ### 11.85 Test This Build
 
 On a test build only, a release candidate (`-rc.N`) or a test card's build
-whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > About's
-first row, its value the build's name (`rc.3`) in **accent-ink**
+whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > Help's
+first row (*2026-12-22*), its value the build's name (`rc.3`) in **accent-ink**
 (`report_test_build`, src/reportlink.h; no row on a release, a kit or an
 integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
 tests on the handheld, one screen, three steps; the logs after the tests,
@@ -13940,7 +14105,7 @@ Last Step again until the next version.
 **The first start** of a test build, once a version (`testbuild.asked`):
 on the shelf, after the tutorial or a game the start went back into, a
 question with two answers, **This Is a Test Build**, "Thank you for testing
-1.1.2-rc.3! Your tests are in MENU › About › Test This Build.", Later or
+1.1.2-rc.3! Your tests are in MENU › Help › Test This Build.", Later or
 **Start Testing** (the cursor on it), which opens the screen. Kept as asked
 whatever the answer, but POWER. Never in a shot, nor in a check's headless
 run; a host's desk build tries a test build with `--test-build VERSION` or
@@ -13950,9 +14115,9 @@ run; a host's desk build tries a test build with `--test-build VERSION` or
 Board has the logs, **deny** on A where there is nothing to press.
 
 **Checks.** `check-reportlink`: the tests' link and which versions are test
-builds. `check-menus`: the row first in About on a test build, its value in
+builds. `check-menus`: the row first in Help on a test build, its value in
 accent-ink, none on a release. `check-confirm`: the three questions. The
-i18n shots `menu-about-test`, `testbuild-start`, `testbuild-sending`,
+i18n shots `menu-help-test`, `testbuild-start`, `testbuild-sending`,
 `testbuild-failed`, `testbuild-limit`, `testbuild-last`,
 `testbuild-last-off`, `ask-test-start`, `ask-test-done` and
 `ask-test-done-off`. Host shots: `--testbuild
@@ -13960,7 +14125,7 @@ start|sending|failed|limit|last|last-off`.
 
 ### 11.86 Suggest an Idea
 
-MENU > About's row right after Report a Bug, on every build: Report a Bug's
+MENU > Help's row right after Report a Bug (*2026-12-22*), on every build: Report a Bug's
 screen (11.84) with **Suggest an Idea** for its name and "Scan it: the Board
 opens on an idea." for its line, the code the Board's form on an idea,
 `zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&k=i` (the board as
@@ -14035,10 +14200,10 @@ Screenshots, **after them** and before the first system (first when there
 is none of them): the last of the groups, where the games of many systems
 end and one system's begin. Favorites stays first. Named **All Games** in
 the language that is on, its count under it ("10312 games"), A's hint
-**Open games**. Its card is a placeholder until a real design comes, made
-as Collections' is: a crate of games, a cartridge in ZyperOS's lime popping
-up out of it and back, two poses of 400 ms each, as Favorites' heart beats
-(`design/systems/original/placeholders/allgames-card.py`). On the Grid it
+**Open games**. Its card is a crate of games, two cartridges, a game card
+and a disc: the disc turns half a turn while the tall cartridge, its label
+in ZyperOS's lime, comes up out of the crate, falls back and settles
+(`design/systems/original/pixel/ALLGAMES`). On the Grid it
 is a tile like any other, and its tile glides in and out as Home Systems
 turns it on and off (11.1).
 
@@ -14160,7 +14325,8 @@ One row is always open, so the list is as tall wherever the cursor is. As it
 moves, the row it leaves closes by what the next one opens, over **move**,
 and no other row moves. The two lines come in over **quick** as their row
 opens, never after it: the games round the cursor have theirs read ahead, one
-a frame, and kept. Held down, the list is names and covers. Two copies of a
+a frame, and kept. Held down, the list is names and covers, and no details are
+read until the frame that shows them. Two copies of a
 game on one system have what tells them apart in their names already.
 
 **The fill** goes a section past the margins, as the List's, by Highlight
@@ -14169,9 +14335,11 @@ the name and its details keep one edge.
 
 **The tile** (`src/covertile.h`): the whole cover, never cropped, on a
 square of its own colors, blurred and toned toward the **ground**. It is made
-once, at the panel's own pixels, as the picture lands; covers land as they
-come, a **raised** square in their place till then, and what the window has
-passed is not waited for. A game with **no art** has a tile in its system's
+once, at the panel's own pixels, by the art worker that read the picture, so
+a held direction costs the frame its upload and no more. The covers of the
+twelve rows ahead are asked for before their rows come; one not in yet is a
+**raised** square till then, and what the window has passed is not waited
+for, and is kept for a turn back. A game with **no art** has a tile in its system's
 color with its short tag in **chrome**, 4 clear of its edges: on two lines
 where one is too wide (NEO GEO), and SCD, SVM and BOR for the three whose
 first word alone would fill it.
@@ -14200,7 +14368,7 @@ Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
 MP4 opened on its shelf of albums, and an album was the only way to a song.
 Music now has a first page, and pages behind it, picked in the Music Player
 lab (2026-12-22): a Library, with a row for each way to browse; Up and Down
-on Now Playing for a song's two pages; X for a song's More, with its
+on Now Playing for a song's two pages; X for a song's details, with its
 favorite inside. `src/music_screen.c`; the shelf is 11.67's, reached as Albums.
 
 **What the pages are built from.** The card's folders are still the library
@@ -14258,7 +14426,7 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   songs it has. A playlist opens as an album's page does, "Playlist" where
   the artist stands; one with no songs says "No songs yet" in its rows'
   place, its mark on a tile where a cover would be. On a playlist's page a
-  song's More has **Move Up** and **Move Down** (where a song is over or
+  song's details have **Move Up** and **Move Down** (where a song is over or
   under it), and the cursor goes with the song. X on one of the card's own
   playlists opens a list under its name, **Rename Playlist** (the keyboard,
   its name in it) and **Delete Playlist**, which asks first ("Delete Road
@@ -14270,10 +14438,10 @@ mark before them in **accent-ink** (the song that plays; a favorite).
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
-(Artists, Songs) and a page elsewhere; **X is the focused song's More**,
+(Artists, Songs) and a page elsewhere; **X is the focused song's details**,
 and what is done to a song is a row of it: **Favorite** makes it one, or no
 longer one, heard as a game's favorite is (reward, back) and said in the
-pill. Y does nothing on a row of songs (2026-12-23: X is More on every
+pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
 screen, and a favorite is never a key of its own);
 SELECT opens Now Playing while something plays or is paused, and on Now
 Playing closes it back to the page (opened straight onto Now Playing, MP4
@@ -14281,7 +14449,7 @@ closes, one button in and the same button out); MENU is MP4's menu; SELECT
 with START, and a short press on POWER, lock. A on the song that plays opens
 Now Playing and does not start it over.
 
-**More** is a panel over the page, headed with the song: **Play Next** and
+**Details** is a panel over the page, headed with the song: **Play Next** and
 **Add to Up Next** (left out for the song that plays), **Add to Playlist**,
 **Favorite** (Remove Favorite on one), **Remove from Playlist** on a
 playlist's own page, **Go to Artist**, **Go to Album**, and for the song that
@@ -14293,8 +14461,8 @@ playlist has already is said and asked again. X closes what X opened. A song put
 the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
-**Now Playing** keeps its looks (11.64). On a song, X is More, with
-Favorite inside; Y is the play mode, as it was (More has a Mode row too);
+**Now Playing** keeps its looks (11.64). On a song, X is Details, with
+Favorite inside; Y is the play mode, as it was (its details have a Mode row too);
 **Up is Lyrics** and **Down
 is Up Next**: the words are over the tape and the queue under it, as pages
 on a phone. The top bar's middle says so, as a hint: the d-pad with its up
@@ -14302,14 +14470,14 @@ and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
 to the tape; from Up Next, Up on its first row, B or SELECT go back to the
 tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
 alone. In Up Next A plays the focused song now, the list going on from it,
-and X opens the song's More, as on every list of songs: on a song that waits
+and X opens the song's details, as on every list of songs: on a song that waits
 its first row is Remove from Up Next ("Removed from Up Next"), and it has no
-Add to Up Next; on the song that plays it is Now Playing's More, and A pauses
+Add to Up Next; on the song that plays it is Now Playing's details, and A pauses
 and plays. A book and a video have neither page. Where X was the lock
 itself - a book's Now Playing, an album's old track list, the cover shelves -
-it opens More, what plays for its heading and **Lock Screen** for its row
+it opens Details, what plays for its heading and **Lock Screen** for its row
 (`mp4_keys`); with nothing playing there is nothing to lock over, and X says
-so with a sound. A video keeps the lock on X until it has a More of its own.
+so with a sound. A video keeps the lock on X until it has details of its own.
 SELECT with START, MENU+L2 and POWER lock as before.
 
 **Lyrics** (`music_lyrics`, `src/lyrics.h`): the song and who it is by on
@@ -14357,11 +14525,11 @@ is in its title, or in its artist, album and title together, accents and
 case aside, the best first as Search Games ranks games. What it found is a
 list of songs as any other (`Music / Search`, the words typed under the
 cover, "Search" and the count under them): A plays the list from the song, X
-is More, Y the favorite. B on the list is the keyboard again with the words
+is Details, Y the favorite. B on the list is the keyboard again with the words
 in it; nothing found says so (`No songs match "..."`) and asks again.
 
 **Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu under Shuffle All,
-and the last row of Now Playing's More. Off, 15 min, 30 min, 60 min, End of
+and the last row of Now Playing's details. Off, 15 min, 30 min, 60 min, End of
 Song, round with Left and Right and on with A, as a ring row turns. Its
 value is the minutes it has left. When it is due the music pauses, and is
 not stopped: the song is where it was, and Auto Off turns the handheld off
@@ -14374,7 +14542,7 @@ has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
 playlists, the note its mark and its count at the end. A plays the folder's
 songs from the first and opens Now Playing; they need not be in Music too.
 They are no songs of the library: no page lists them, they are no favorite
-(Y denies), and their More has Mode and Sleep Timer alone.
+(Y denies), and their details have Mode and Sleep Timer alone.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.

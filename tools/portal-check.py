@@ -1239,13 +1239,20 @@ def main():
             page.dt.call('Page.setDownloadBehavior', behavior='allow', downloadPath=str(got))
 
             def landed():
-                return sorted(f.name for f in got.iterdir() if not f.name.endswith('.crdownload'))
+                """All that is in the folder, but for the browser's part files,
+                and which of the four are there whole, the name as the bytes"""
+                there = sorted(f.name for f in got.iterdir() if not f.name.endswith('.crdownload'))
+                return there, [n for n in there if n in BRICK_FILES and (got / n).read_bytes() == n.encode()]
 
-            def until_landed(n, seconds=30):
+            def until_landed(ok, seconds=30):
+                """The folder once ok(there, whole) says so, or as it is at the
+                end: a check judges and prints the same look at it"""
                 end = time.time() + seconds
-                while time.time() < end and len(landed()) < n:
+                while True:
+                    now = landed()
+                    if ok(*now) or time.time() >= end:
+                        return now
                     time.sleep(0.1)
-                return len(landed()) >= n
 
             try:
                 fresh(page, f'{server.origin}/#settings')
@@ -1269,14 +1276,14 @@ def main():
                     page.dt.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
                     page.dt.call('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', clickCount=1)
                     page.dt.call('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button='left', clickCount=1)
-                    until_landed(i + 1)
-                until_landed(len(BRICK_FILES), 5)
-                check(landed() == sorted(BRICK_FILES) and
-                      all((got / n).read_bytes() == n.encode() for n in landed()),
-                      f'each link clicked brought its own file to the computer, all four: {landed()}')
+                    until_landed(lambda there, whole: len(whole) > i)
+                there, whole = until_landed(lambda there, whole: there == whole == sorted(BRICK_FILES), 5)
+                came = there == whole == sorted(BRICK_FILES)
+                check(came, f'each link clicked brought its own file to the computer, all four: {there}' +
+                      ('' if came else f', whole: {whole}'))
                 check(page.js("location.href") == here and page.js("!!document.querySelector('#updbody .steps')"),
                       'and the page stayed where it was')
-                if landed() == sorted(BRICK_FILES):
+                if came:
                     picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('updpicker')")
                     page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'],
                                  files=[str(got / n) for n in BRICK_FILES[:3]])

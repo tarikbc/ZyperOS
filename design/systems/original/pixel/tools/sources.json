@@ -1,0 +1,107 @@
+{
+ "SATURN": {
+  "src": "SATURN.png",
+  "vb": null,
+  "agree": 0.977
+ },
+ "NEOCD": {
+  "src": "NEOCD.png",
+  "vb": null,
+  "agree": 0.966
+ },
+ "SEGACD": {
+  "src": "SEGACD.png",
+  "vb": null,
+  "agree": 0.952
+ },
+ "3DO": {
+  "src": "3DO.png",
+  "vb": null,
+  "agree": 0.986
+ },
+ "NES": {
+  "src": "NES.png",
+  "vb": null,
+  "agree": 0.984
+ },
+ "N64": {
+  "src": "N64.png",
+  "vb": null,
+  "agree": 0.908
+ },
+ "SNES": {
+  "src": "SNES.png",
+  "vb": null,
+  "agree": 0.891
+ },
+ "GENESIS": {
+  "src": "GENESIS.png",
+  "vb": null,
+  "agree": 0.939
+ },
+ "32X": {
+  "src": "32X.png",
+  "vb": null,
+  "agree": 0.931
+ },
+ "SMS": {
+  "src": "SMS.png",
+  "vb": null,
+  "agree": 0.879
+ },
+ "NEOGEO": {
+  "src": "NEOGEO.png",
+  "vb": [
+   -70,
+   -140,
+   1394,
+   1394
+  ],
+  "agree": 0.893
+ },
+ "PCE": {
+  "src": "PCE.png",
+  "vb": null,
+  "agree": 0.952
+ },
+ "VB": {
+  "src": "VB.png",
+  "vb": null,
+  "agree": 0.942
+ },
+ "COLECO": {
+  "src": "COLECO.png",
+  "vb": null,
+  "agree": 0.931
+ },
+ "MSX2": {
+  "src": "MSX2.png",
+  "vb": null,
+  "agree": 0.937
+ },
+ "A2600": {
+  "src": "A2600.png",
+  "vb": null,
+  "agree": 0.958
+ },
+ "A7800": {
+  "src": "A7800.png",
+  "vb": null,
+  "agree": 0.93
+ },
+ "A5200": {
+  "src": "A5200.png",
+  "vb": null,
+  "agree": 0.948
+ },
+ "AW": {
+  "src": "AW.png",
+  "vb": null,
+  "agree": 0.866
+ },
+ "NAOMI": {
+  "src": "NAOMI.png",
+  "vb": null,
+  "agree": 0.781
+ }
+}

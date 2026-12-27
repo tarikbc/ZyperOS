@@ -16,18 +16,18 @@ describe("the Board's header", () => {
   it("says a place once: its pill is the current one, and the path beside Board is for the other pages", async () => {
     const [m] = await signedIn("Tarik Caramanico", { github: "tarikbc", maint: true }), bar = async (path, cookie, o = {}) => { const t = await text(call(path, { cookie, ...o })); return t.slice(t.indexOf('<nav class="bbar"'), t.indexOf('class="corner"')); };
     const places = b => [...b.matchAll(/<a class="pill" href="([^"]+)"(?: aria-current="(\w+)")?>([^<]+?)(?: <b>\d+<\/b>)?<\/a>/g)].map(x => [x[3], x[2] || ""]);
-    for (const [path, name] of [["/board/control-room", "Control Room"], ["/board/control-room?open=work", "Control Room"], ["/board/inbox", "To review"], ["/board/inbox/tips", "Tips"], ["/board/inbox/tips?all=1", "Tips"]]) {
+    for (const [path, name] of [["/board/control-room", "Control Room"], ["/board/control-room?open=work", "Control Room"], ["/board/inbox/tips", "Tips"], ["/board/inbox/tips?all=1", "Tips"]]) {
       const b = await bar(path, m);
-      expect(places(b), path).toEqual(["Control Room", "To review", "Tips"].map(n => [n, n === name ? "page" : ""]));
+      expect(places(b), path).toEqual(["Control Room", "Tips"].map(n => [n, n === name ? "page" : ""]));
       expect(b.split(name), path).toHaveLength(2);
       expect(b).not.toContain('class="here"');
     }
     // A page of a place has its own name, and the place is marked all the same
     let b = await bar("/board/inbox/sessions", m);
     expect(b).toContain('<span class="here">From your sessions</span>');
-    expect(places(b)[1]).toEqual(["To review", "true"]);
+    expect(places(b)[0]).toEqual(["Control Room", "true"]);
     b = await bar("/board", m);
-    expect(places(b).map(x => x[1])).toEqual(["", "", ""]);
+    expect(places(b).map(x => x[1])).toEqual(["", ""]);
     expect(b).toContain("<span>Tarik Caramanico</span></a>");
     // A reporter, and somebody signed out: no places
     const [c] = await signedIn("sami"), id = await request({ status: "accepted" });
@@ -72,12 +72,13 @@ describe("pixel glyphs", () => {
 });
 
 describe("small words", () => {
-  it("1 comment, and the maintainer's list is To review", async () => {
+  it("1 comment, and the maintainer's place is the Control Room", async () => {
     const id = await request({ status: "accepted", title: "One" });
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     await call(`/board/${id}/comment`, { method: "POST", cookie: m, form: { body: "a note" } });
     const t = await text(call("/board", { cookie: m }));
     expect(t).toContain("· 1 comment ·");
-    expect(t).toContain(">To review<");
+    expect(t).toContain(">Control Room<");
+    expect(t).not.toContain("To review");
   });
 });

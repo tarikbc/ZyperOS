@@ -12,7 +12,8 @@
  * last resort, which no question in the launcher needs: check-confirm). An
  * answer is in **menu** when each word fits its half, in **meta** (both)
  * when one does not, and the two stack only when one does not fit its half
- * even in **meta**. */
+ * even in **meta**. One answer alone (no right one) is as wide as the panel,
+ * as a stacked one is. */
 #ifndef ZYPEROS_DS_CONFIRM_H
 #define ZYPEROS_DS_CONFIRM_H
 
@@ -34,7 +35,7 @@ enum {
 typedef struct {
 	const char *heading;
 	const char *text;         /* the question, whole: wrapped here */
-	const char *answer[2];    /* left, right */
+	const char *answer[2];    /* left, right; NULL for no right one */
 	unsigned mark[2];
 	int width;                /* the content's width: menu_std_width */
 	int sel;                  /* the answer under the cursor */

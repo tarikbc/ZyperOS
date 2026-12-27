@@ -1,0 +1,9 @@
+# the empty slot: far wall one tone up, the two connectors of the board pair low in the dark, the lit near lip
+rect 97 79 196 80 d
+rect 97 80 196 82 c
+rect 95 82 196 90 a
+rect 101 85 145 87 d
+rect 149 85 192 87 d
+row 86 103 143 a
+row 86 151 190 a
+row 90 93 184 n

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The boot screen's theme words: see boottheme.h. */
 #include "boottheme.h"
+#include "textadd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -76,13 +77,13 @@ void boottheme_from_cmdline(const char *cmdline, char *line, size_t n)
 	int has_z = word_of(cmdline ? cmdline : "", "zyzone", z, sizeof z);
 	int has_l = word_of(cmdline ? cmdline : "", "zylang", l, sizeof l);
 	int has_b = word_of(cmdline ? cmdline : "", "zybright", b, sizeof b);
-	int k;
+	size_t at = 0;
 
 	if (!n) return;
 	if (!has_t && !has_z && !has_l) { line[0] = 0; return; }
-	k = snprintf(line, n, "zytheme=%s zyzone=%s", t, z);
-	if (has_l && k >= 0 && (size_t)k < n) k += snprintf(line + k, n - (size_t)k, " zylang=%s", l);
-	if (has_b && k >= 0 && (size_t)k < n) snprintf(line + k, n - (size_t)k, " zybright=%s", b);
+	text_addf(line, n, &at, "zytheme=%s zyzone=%s", t, z);
+	if (has_l) text_addf(line, n, &at, " zylang=%s", l);
+	if (has_b) text_addf(line, n, &at, " zybright=%s", b);
 }
 
 /* `want` without its word `key` and what follows it, where `said` has none */

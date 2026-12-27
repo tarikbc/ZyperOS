@@ -23,6 +23,13 @@ The exact files are listed in [NOTICE](NOTICE). Zyper is my dog, and ZyperOS is
 named after him. That is why I ask for his name and his face to stay with this
 project.
 
+## Other people's marks
+
+The console names, logos, and hardware shapes that ZyperOS shows belong to the
+companies that made them. The system art draws them for one reason: so you can
+see which system a game is for. None of those companies made ZyperOS, and none
+of them sponsors or endorses it.
+
 ## You do not need to ask
 
 - Say the name. Review it, blog about it, compare it to your own system, teach it,

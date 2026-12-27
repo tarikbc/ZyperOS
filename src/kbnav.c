@@ -94,6 +94,11 @@ bool kb_hold_armed(bool armed, bool on, bool pressed, bool down)
 	return armed;
 }
 
+bool kb_back_closes(bool search, int len, bool pressed)
+{
+	return search && len == 0 && pressed;
+}
+
 void kb_move(int *row, int *col, kb_dir d)
 {
 	int n;
@@ -236,4 +241,26 @@ int kp_digits(const char *seed, char *out, int n, int places)
 		if (*seed >= '0' && *seed <= '9' && kp_room(len, n, places)) out[len++] = *seed;
 	out[len] = '\0';
 	return len;
+}
+
+/* A byte inside a letter, not its first */
+static bool kb_inside(char c)
+{
+	return ((unsigned char)c & 0xC0) == 0x80;
+}
+
+int kb_left(const char *s, int cur)
+{
+	if (cur <= 0) return 0;
+	cur--;
+	while (cur > 0 && kb_inside(s[cur])) cur--;
+	return cur;
+}
+
+int kb_right(const char *s, int cur)
+{
+	if (!s[cur]) return cur;
+	cur++;
+	while (kb_inside(s[cur])) cur++;
+	return cur;
 }

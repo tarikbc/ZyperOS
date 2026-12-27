@@ -1,0 +1,46 @@
+{
+ "key": "OPENBOR",
+ "name": "OpenBOR",
+ "description": "A boxing glove draws back and hits; a star comes out from behind it and bursts, and the glove comes back past its rest and settles",
+ "region": [
+  56,
+  51,
+  143,
+  171
+ ],
+ "still": "rest",
+ "frames": [
+  [
+   "rest",
+   1300
+  ],
+  [
+   "back",
+   150
+  ],
+  [
+   "go",
+   40
+  ],
+  [
+   "hit",
+   50
+  ],
+  [
+   "burst",
+   70
+  ],
+  [
+   "held",
+   220
+  ],
+  [
+   "away",
+   70
+  ],
+  [
+   "under",
+   110
+  ]
+ ]
+}

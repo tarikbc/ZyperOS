@@ -1,0 +1,5 @@
+# the juggler's hands go where the player sends them: LEFT as the ball comes down on the left, RIGHT on the right
+cap left 37 146 63 172
+cap right 193 146 219 172
+at b0 1 60 left 150
+at b6 1 60 right 150

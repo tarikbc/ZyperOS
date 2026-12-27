@@ -89,15 +89,24 @@ def run(desk, tmp, card):
                 ok = waited(lambda: 'MP4 / Library' in w.drawn(), 'SELECT: MP4 opens on its Library')
             if ok:
                 w.press('down')        # no song plays: Playlists, then Artists
+                ok = waited(lambda: front()[1] == 'Artists', 'DOWN: Artists')
+            if ok:
                 w.press('a')
                 ok = waited(lambda: 'Music / Artists' in w.drawn(), 'A on Artists: the artists')
             if ok:
                 w.press('a')
                 ok = waited(lambda: 'All Songs' in w.drawn(), 'A on an artist: its page, All Songs first')
             if ok:
-                w.press('down')        # All Songs, then its albums by name: First Light
+                # All Songs, then its albums by name: First Light. The album's
+                # first song has its name too, so the page is known by its
+                # heading: read by the name alone, the artist's page was taken
+                # for the album's when the launcher drew late
+                w.press('down')
+                ok = waited(lambda: front()[1] == 'First Light', 'DOWN: First Light')
+            if ok:
+                artist = front()[0]
                 w.press('a')
-                ok = waited(lambda: front()[1] == 'First Light', 'A on its first album: the album\'s page, on its first song')
+                ok = waited(lambda: front()[0] not in ('', artist) and front()[1] == 'First Light', 'A on its first album: the album\'s page, on its first song')
             check(ok, 'an album\'s page is in front, the cursor on a song')
             page = front()
 

@@ -1,155 +1,235 @@
 {
   "key": "NAOMI",
   "name": "NAOMI",
-  "description": "ROM-board case inserts and lifts",
+  "description": "The ROM case is lifted off its connectors, put back and pressed home; the test key, then two coins on the service key",
   "cell": 256,
   "cols": 8,
-  "rows": 4,
-  "unique": 26,
+  "rows": 3,
+  "unique": 21,
   "duration_ms": 6000,
   "kind": "system",
   "static": false,
-  "expected_poses": null,
+  "expected_poses": 21,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
-    14,
-    18,
-    158,
-    141
+    24,
+    43,
+    137,
+    121
   ],
   "frames": [
     {
       "tile": 0,
-      "ms": 844
+      "ms": 1000
     },
     {
       "tile": 1,
-      "ms": 94
+      "ms": 100
     },
     {
       "tile": 2,
-      "ms": 94
+      "ms": 70
     },
     {
       "tile": 3,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 4,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 5,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 6,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 7,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 8,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 9,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 10,
-      "ms": 94
+      "ms": 80
     },
     {
       "tile": 11,
-      "ms": 93
+      "ms": 70
     },
     {
       "tile": 12,
-      "ms": 94
+      "ms": 210
+    },
+    {
+      "tile": 9,
+      "ms": 280
+    },
+    {
+      "tile": 12,
+      "ms": 210
+    },
+    {
+      "tile": 11,
+      "ms": 80
+    },
+    {
+      "tile": 12,
+      "ms": 60
+    },
+    {
+      "tile": 8,
+      "ms": 60
     },
     {
       "tile": 13,
-      "ms": 1688
+      "ms": 60
     },
     {
       "tile": 14,
-      "ms": 93
+      "ms": 60
     },
     {
       "tile": 15,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 16,
-      "ms": 94
+      "ms": 60
+    },
+    {
+      "tile": 3,
+      "ms": 60
     },
     {
       "tile": 17,
-      "ms": 94
+      "ms": 170
+    },
+    {
+      "tile": 3,
+      "ms": 70
     },
     {
       "tile": 18,
-      "ms": 93
-    },
-    {
-      "tile": 19,
-      "ms": 94
-    },
-    {
-      "tile": 20,
-      "ms": 94
-    },
-    {
-      "tile": 21,
-      "ms": 94
-    },
-    {
-      "tile": 22,
-      "ms": 93
-    },
-    {
-      "tile": 23,
-      "ms": 94
-    },
-    {
-      "tile": 24,
-      "ms": 94
-    },
-    {
-      "tile": 25,
-      "ms": 94
+      "ms": 60
     },
     {
       "tile": 0,
-      "ms": 1218
+      "ms": 260
+    },
+    {
+      "tile": 19,
+      "ms": 150
+    },
+    {
+      "tile": 0,
+      "ms": 420
+    },
+    {
+      "tile": 20,
+      "ms": 120
+    },
+    {
+      "tile": 0,
+      "ms": 140
+    },
+    {
+      "tile": 20,
+      "ms": 120
+    },
+    {
+      "tile": 0,
+      "ms": 500
+    },
+    {
+      "tile": 20,
+      "ms": 120
+    },
+    {
+      "tile": 0,
+      "ms": 300
+    },
+    {
+      "tile": 20,
+      "ms": 120
+    },
+    {
+      "tile": 0,
+      "ms": 510
     }
   ],
-  "still_time_ms": 4300,
-  "decoded_atlas_bytes": 8388608,
+  "still_time_ms": 0,
+  "decoded_atlas_bytes": 6291456,
   "inputs": [
-    "source/NAOMI.png",
-    "source/AW-cartridge.png",
-    "source/NAOMI-rom-case.png"
+    "pixel/NAOMI/palette.txt",
+    "pixel/NAOMI/case.txt",
+    "pixel/NAOMI/scene.json",
+    "pixel/NAOMI/poses/deep.txt",
+    "pixel/NAOMI/poses/l1.txt",
+    "pixel/NAOMI/poses/l12.txt",
+    "pixel/NAOMI/poses/l13.txt",
+    "pixel/NAOMI/poses/l17.txt",
+    "pixel/NAOMI/poses/l18.txt",
+    "pixel/NAOMI/poses/l2.txt",
+    "pixel/NAOMI/poses/l22.txt",
+    "pixel/NAOMI/poses/l23.txt",
+    "pixel/NAOMI/poses/l27.txt",
+    "pixel/NAOMI/poses/l29.txt",
+    "pixel/NAOMI/poses/l3.txt",
+    "pixel/NAOMI/poses/l30.txt",
+    "pixel/NAOMI/poses/l31.txt",
+    "pixel/NAOMI/poses/l32.txt",
+    "pixel/NAOMI/poses/l4.txt",
+    "pixel/NAOMI/poses/l7.txt",
+    "pixel/NAOMI/poses/l8.txt",
+    "pixel/NAOMI/poses/seated.txt",
+    "pixel/NAOMI/poses/service.txt",
+    "pixel/NAOMI/poses/test.txt"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/arcade.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/NAOMI.png": "743623d1048c2462ac3fadc6c7162be1cd864d7647482b662c9fddef51e5a7ed",
-    "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-    "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+    "pixel/NAOMI/palette.txt": "aaeecb83e4d2a885989875de0ab9a41a0bcf054b6361d999f058b842a6cf81e8",
+    "pixel/NAOMI/case.txt": "24196df746bc8b44a46d877fa940881c6add8a5a63098067f665979ae197b208",
+    "pixel/NAOMI/scene.json": "8f3ca41b01e57b7ac7c57ea2e935b3e6c5b207c3522c878b0a1deec238d72711",
+    "pixel/NAOMI/poses/deep.txt": "940a77e0d3dbdb3b93677a3fa9fe9ef7d48a60191ed424c2a6afdc4712eb4e3c",
+    "pixel/NAOMI/poses/l1.txt": "5cd0c4e635f1725f66812db8906ca428236bb56793b872a18376d0482b898bdd",
+    "pixel/NAOMI/poses/l12.txt": "d8c9182441c0e9bb9b69bfbeb0c7f12750afc8eaa5dd29da5ab774cd115845ad",
+    "pixel/NAOMI/poses/l13.txt": "27ee87129ccf5ee00d92ba011402eca49b1a6eb9664667cec7ed1eacb6e4d87e",
+    "pixel/NAOMI/poses/l17.txt": "5e42528098bef3f25ee86f672c43a9748ef4ca0b02219bd3943207fdc13909f8",
+    "pixel/NAOMI/poses/l18.txt": "c1f97a974b101bc5bcb167fcb1fcf0ff64bd595715e9d5d42b49704830353e11",
+    "pixel/NAOMI/poses/l2.txt": "ef348f34418e5f66d155b5a931f7800124be827229396607a71e02e8e51ddcb7",
+    "pixel/NAOMI/poses/l22.txt": "60394eb0b6d937480af3bb0c4d825b53eb43d150e42db6909b71473aad581b83",
+    "pixel/NAOMI/poses/l23.txt": "13a7419315340d0614b6ac8375d9f18503658e7234f5a3f90a35767e3cf4750e",
+    "pixel/NAOMI/poses/l27.txt": "705a47f3bfba66f96b8c680bc2dc263bc9ea86e75e48124bae849d3a42ada8ac",
+    "pixel/NAOMI/poses/l29.txt": "08e257edddff1710a8556e6b58ba065aa28546adcd3c3bbb352bd8d38201d270",
+    "pixel/NAOMI/poses/l3.txt": "b1f5ac4eaa418da2987e0fcc61247ed385478c06ab5003f12889c64dab4450be",
+    "pixel/NAOMI/poses/l30.txt": "c67fa09666c8a584b7a34a0d6f4bcfb40cac54087a71cd15f1ba706a2b7bd739",
+    "pixel/NAOMI/poses/l31.txt": "04e09408bc0a1442b3b9fc9a2854d50e05b2403beacdead228de505b67360851",
+    "pixel/NAOMI/poses/l32.txt": "a8d1b0b66a93180f1393e75170a5f72c070d8598b540c47f19acf57ad3623673",
+    "pixel/NAOMI/poses/l4.txt": "cc9918f45308dc0af2610b6ac116de8c904a37670a18f1994833d0d8fd645246",
+    "pixel/NAOMI/poses/l7.txt": "c2d9747642d43bee937099d564bdf5cd5140fdc752bc5bf9578d6433682f212c",
+    "pixel/NAOMI/poses/l8.txt": "053d67ff95606e0ccd79c934ee3d146b78d2c9563bb1b70f8126a25e21c28845",
+    "pixel/NAOMI/poses/seated.txt": "22b37f42999dea4f0308389e31b7f1f5ae147692bb8cf24ed19ed86d377f7226",
+    "pixel/NAOMI/poses/service.txt": "7a22b0646a8f1f2e90fe8d8e7f9140c3f1fd76f5dfd1e848d18478da5759e6f0",
+    "pixel/NAOMI/poses/test.txt": "7c8e7ca63992b3c06f9288837eff6b2e99dc6d36166e2d68372e91620da0975c"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "NAOMI.png",
   "still": "NAOMI-still.png",
-  "atlas_sha256": "0fbb84e203fa294e7ca5df5368dc857f05bb3e7d041f5de3c46af299dc1e61f0",
-  "still_sha256": "0c61c8f983da4ec55e09f3bb7f0355e0ce71b651df4bb854c2af981fd85040d1"
+  "atlas_sha256": "07e0adde9ee3561f5e56686070776ba2c69dfc017c290b9218a6d504faa30da5",
+  "still_sha256": "2fb34f32e689aa8025a6939c12e557942543ef987d0d29c328c2894dedafdfcf"
 }

@@ -25,6 +25,9 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
 - a system turned off in Home Systems builds the shelves again, and the
   cursor stays on the second of two games of one file name, not on the other
   system's;
+- Down held in its List, and Right on its covers, goes to the card for no
+  game's video, whatever folders its games are of, and the game it stops on is
+  looked at once it is let go;
 - Right in its List jumps a letter, and the letter is over the rows as it
   lands and gone after letter-hold and fade-out.
 
@@ -209,6 +212,13 @@ ck(got is not None and got[0] == ALL - 1, f'...and off All Games ({got})')
 
 
 # In desk mode: the places follow the SNES's games as its shelf is sorted
+def kept(base, key):
+    """`key` in the device's database while the launcher runs, None for none"""
+    with closing(sqlite3.connect(f'file:{base / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5)) as dev:
+        row = dev.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+    return row[0] if row else None
+
+
 def walk(base, env, name):
     sock = SOCKS / f'{name}.sock'
     sock.unlink(missing_ok=True)
@@ -238,8 +248,10 @@ try:
     ck(w.step('menu', 'SNES'), f'MENU, the SNES\'s menu ({w.state()})')
     ck(w.to('down', 'Sort By', 'SNES'), 'Down to Sort By')
     for _ in range(3):              # Name -> Play Time -> Last Played -> Recently Added
+        # Kept as it is taken: two presses read in one late pass are one step
+        was = kept(base, 'sort.SFC')
         w.press('right')
-        dw.until(lambda: False, 0.3)
+        ck(dw.until(lambda: kept(base, 'sort.SFC') != was), f'Right: the next order ({kept(base, "sort.SFC")})')
     w.press('menu')
     ck(dw.until(lambda: w.at('games')), 'MENU closes the menu')
     ck(w.step('b', 'systems'), 'B to the home')
@@ -268,11 +280,12 @@ try:
     ck(w.up('systems') and w.step('a', 'games'), 'All Games open')
     ck(w.step('up', 'games', 'Tetris Attack'), f'Up from the first game to the last ({w.state()})')
     ck(w.state().get('cursor') == ALL - 1, '...the second Tetris Attack')
-    ck(w.step('b', 'systems') and w.step('menu'), 'MENU on the home')
+    ck(w.step('b', 'systems') and w.leaves('menu'), 'MENU on the home')
     ck(w.step('r1', 'Display'), 'its Display tab')
     ck(w.to('down', 'Home Systems', 'Display', 24) and w.step('a', 'Home Systems'), f'Home Systems ({w.state()})')
     ck(w.to('down', 'Neo Geo Pocket Color', 'Home Systems', 24), f'Down to the Neo Geo Pocket Color ({w.state()})')
     w.press('a')
+    ck(dw.until(lambda: 'NGPC' in (kept(base, 'home.hidden') or '')), 'A turns it off')
     ck(w.step('b', 'Display') and w.step('b', 'systems'), f'turned off, and back on the home ({w.state()})')
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev:
         off = dev.execute("SELECT value FROM settings WHERE key='home.hidden'").fetchone()
@@ -283,6 +296,45 @@ finally:
     if w.proc.poll() is None:
         w.proc.kill()
     w.proc.wait()
+
+# A direction held, Down in the List and Right on the covers, a game of
+# another folder on every step, and more folders than the shelf keeps the
+# names of (SNAP_NAMES_KEEP): none is read for a video until it is let go,
+# then the one it stopped on
+keep = int(re.search(r'#define SNAP_NAMES_KEEP (\d+)', (ROOT / 'src/shelf_draw.c').read_text()).group(1))
+MANY = {}
+EXT = {'A2600': 'a26', 'NES': 'nes', 'SMS': 'sms', 'GB': 'gb', 'MD': 'md', 'LYNX': 'lnx', 'GG': 'gg', 'SFC': 'sfc',
+       'GBC': 'gbc', 'NGPC': 'ngc', 'WS': 'ws', 'GBA': 'gba'}
+for line in (ROOT / 'config/systems.cfg').read_text().splitlines():
+    f = line.split('|')
+    if f[0] == 'sys' and f[4] in EXT:
+        MANY[f[4]] = (f[2], [])
+ck(len(MANY) == len(EXT) > keep, f'more folders than are kept ({len(MANY)} of {keep})')
+for i in range(120):
+    tag = list(MANY)[i % len(MANY)]
+    MANY[tag][1].append((f'Row {i:03}.{EXT[tag]}', 0))
+for view, way in (('list', 'down'), ('covers', 'right')):
+    base, env = card(f'held-{view}', {'home.all': 'on', 'view.ALL': view}, MANY)
+    run(env, '--set', 'startup_system=All Games')
+    w = walk(base, env, f'held-{view}')
+
+    def media_reads():
+        return dw.ask(w.sock, 'stats').get('media_reads')
+
+    try:
+        ck(w.up('systems') and w.step('a', 'games'), f'All Games of many folders open, {view} ({w.state()})')
+        dw.ask(w.sock, f'press {way}')
+        ck(dw.until(lambda: w.state().get('cursor') >= 3), f'{way} held goes along it ({w.state()})')
+        was, at = media_reads(), w.state().get('cursor')
+        ck(dw.until(lambda: w.state().get('cursor') >= at + 3 * keep), f'...over many folders ({w.state()})')
+        now = media_reads()
+        dw.ask(w.sock, f'release {way}')
+        ck(was is not None and now == was, f'and no frame of it goes to the card for a video ({was}, then {now})')
+        ck(dw.until(lambda: media_reads() > now), f'let go, the game it stopped on is looked at ({media_reads()})')
+    finally:
+        if w.proc.poll() is None:
+            w.proc.kill()
+        w.proc.wait()
 
 # The letter as a jump lands: Right in the List. Its slab is 176 square, over
 # the middle of the game's picture, (736, 424) (src/shelf_draw.c's

@@ -1,0 +1,156 @@
+# one dark gap where the front rim cuts the ROM case, and nothing of the board below it
+row 141 24 29 a
+row 142 29 46 a
+row 143 46 63 a
+row 144 55 63 A
+row 144 63 80 a
+row 145 73 80 A
+row 145 80 97 a
+row 146 97 114 a
+row 147 100 114 A
+row 147 114 119 a
+row 148 101 117 A
+# the two long connectors: gold contacts in a dark slot
+cell 81 78 a
+row 79 79 82 a
+cell 80 80 a
+row 85 152 155 a
+row 86 152 155 a
+row 87 152 154 a
+cell 87 88 a
+cell 88 88 L
+cell 86 89 a
+cell 87 89 0
+cell 85 90 a
+cell 86 90 L
+cell 84 91 a
+cell 85 91 0
+cell 83 92 a
+cell 84 92 L
+cell 82 93 a
+cell 83 93 0
+cell 82 94 a
+cell 83 94 L
+cell 80 95 a
+cell 81 95 0
+cell 80 96 a
+cell 81 96 L
+cell 78 97 a
+cell 79 97 0
+cell 77 98 a
+cell 78 98 L
+cell 77 99 a
+cell 78 99 0
+cell 75 100 a
+cell 76 100 L
+cell 74 101 a
+cell 75 101 0
+cell 73 102 a
+cell 74 102 L
+cell 72 103 a
+cell 73 103 0
+cell 72 104 a
+cell 73 104 L
+cell 70 105 a
+cell 71 105 0
+cell 70 106 a
+cell 71 106 L
+cell 61 118 a
+cell 62 118 L
+cell 60 119 a
+cell 61 119 0
+cell 59 120 a
+cell 60 120 L
+cell 58 121 a
+cell 59 121 0
+cell 57 122 a
+cell 58 122 L
+cell 56 123 a
+cell 57 123 0
+cell 55 124 a
+cell 56 124 L
+cell 55 125 a
+cell 56 125 0
+cell 54 126 a
+cell 55 126 L
+cell 52 127 a
+cell 53 127 0
+cell 51 129 a
+cell 52 129 0
+cell 50 130 a
+cell 51 130 L
+cell 49 131 a
+cell 50 131 0
+cell 48 132 a
+cell 49 132 L
+cell 48 133 a
+cell 49 133 0
+cell 46 134 a
+cell 47 134 L
+cell 45 135 a
+cell 46 135 0
+# the posts for the screws: brass, with a hole
+row 76 82 87 a
+cell 81 77 a
+cell 82 77 L
+row 77 83 85 F
+cell 85 77 K
+cell 86 77 L
+cell 87 77 a
+cell 80 78 a
+cell 81 78 L
+cell 82 78 F
+row 78 83 85 a
+row 78 85 87 K
+cell 87 78 L
+cell 88 78 a
+cell 80 79 a
+cell 81 79 L
+row 79 82 85 K
+row 79 85 88 L
+cell 88 79 a
+cell 81 80 a
+row 80 82 87 L
+cell 87 80 a
+cell 82 81 a
+row 81 83 85 h
+cell 85 81 g
+cell 86 81 a
+row 81 147 152 a
+row 82 83 85 h
+cell 85 82 g
+cell 146 82 a
+cell 147 82 L
+row 82 148 150 F
+cell 150 82 K
+cell 151 82 L
+cell 152 82 a
+row 83 83 85 h
+cell 85 83 g
+cell 145 83 a
+cell 146 83 L
+cell 147 83 F
+row 83 148 150 a
+row 83 150 152 K
+cell 152 83 L
+cell 153 83 a
+row 84 83 85 h
+cell 85 84 g
+cell 145 84 a
+cell 146 84 L
+row 84 147 150 K
+row 84 150 153 L
+cell 153 84 a
+cell 146 85 a
+row 85 147 152 L
+cell 152 85 a
+cell 147 86 a
+row 86 148 150 h
+cell 150 86 g
+cell 151 86 a
+row 87 148 150 h
+cell 150 87 g
+row 88 148 150 h
+cell 150 88 g
+row 89 148 150 h
+cell 150 89 g

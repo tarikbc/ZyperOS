@@ -10,6 +10,8 @@
   "kind": "card-folder",
   "static": true,
   "expected_poses": 1,
+  "pixel": true,
+  "grid": 256,
   "motion_bounds": [
     0,
     0,
@@ -22,26 +24,26 @@
       "ms": 1000
     }
   ],
-  "still_time_ms": 900,
+  "still_time_ms": 0,
   "decoded_atlas_bytes": 262144,
   "inputs": [
-    "source/BOOKS.png"
+    "pixel/BOOKS/palette.txt",
+    "pixel/BOOKS/case.txt",
+    "pixel/BOOKS/scene.json"
   ],
   "renderers": [
-    "animation.js",
-    "export.js",
-    "groups/card-folders.js"
+    "../../tools/systemart-pixel.py"
   ],
   "input_sha256": {
-    "source/BOOKS.png": "1e75f4caf5203ba9a272c91c6e8fbcaf8d88fdbcfd4e286db590b5b8c1bd492f"
+    "pixel/BOOKS/palette.txt": "119f4699ddbe5a41e93f705217bd08e5985a432da6b1fed18f01afbd9248952a",
+    "pixel/BOOKS/case.txt": "d699b2a922e7baf8de7ea9b756c06a231bb7b0e990642ad69e46e566db870ebe",
+    "pixel/BOOKS/scene.json": "a885ce51ba4e93c16ba3628c4f660f7f68d947f687003f7d425f9a000df12e85"
   },
   "renderer_sha256": {
-    "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-    "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-    "groups/card-folders.js": "2d88a4acd99659a1889af79b4080a40a3615792bd23c1ab43d67198152aab498"
+    "../../tools/systemart-pixel.py": "e85b6f914a17cae081ac74118d814db9e542465ac92cab6a335817b1c074657a"
   },
   "atlas": "BOOKS.png",
   "still": "BOOKS-still.png",
-  "atlas_sha256": "3c0faada60920562c52aee21881a3a0e526379cffdcf615232fd6a0922548bdb",
-  "still_sha256": "f968f67753a7714848172f84b344c220b43cf8161991bea3e3386d5981c62625"
+  "atlas_sha256": "b8d4b2516367b296e1cea0e0b45ea84797b0185f9f4159c41742a696aef83ef4",
+  "still_sha256": "b8d4b2516367b296e1cea0e0b45ea84797b0185f9f4159c41742a696aef83ef4"
 }
