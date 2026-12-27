@@ -19,17 +19,25 @@ the root it is installed in:
   Diatom refuses a game or its core; it stays up, and the file is gone;
 - diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
-  a kill), or "quit" (played until STOP comes, then as "crash");
+  a kill), "quit" (played until STOP comes, then as "crash"), "vulkan" (as
+  "crash", in the core's first Vulkan frame: only a game that was not sent
+  novulkan=1), or "held" (played until STOP comes, then EXIT reason=user, with
+  PAUSED to a PAUSE and RUNNING to a RESUME: a game whose menu a check opens);
 - diatom-plays: a shell command, run as each game is played, before it ends: a
   play that takes its time, or something done to the card meanwhile;
+- diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
+  as when the menu sound's file is missing or damaged;
+- diatom-leaves: while it is there, a Diatom says READY and is gone;
 - diatom-err.txt: what it says itself, a fault of its own among it.
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
 that is stopped leaves none behind."""
 import os
 import shutil
+import signal
 import socket
 import subprocess
+import struct
 import sys
 from pathlib import Path
 
@@ -51,6 +59,19 @@ def games(root):
         else:
             cur.append(line)
     return out
+
+
+def peer(c):
+    """The number of the process at the other end of the socket"""
+    if sys.platform == 'darwin':
+        return struct.unpack('i', c.getsockopt(0, 2, 4))[0]        # SOL_LOCAL, LOCAL_PEERPID
+    return struct.unpack('3i', c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+
+
+def held(root):
+    """Whether the games stay up until STOP, paused and gone on as asked"""
+    how = root / 'diatom-ends'
+    return how.exists() and how.read_text() == 'held'
 
 
 def main():
@@ -78,8 +99,19 @@ def main():
         except socket.timeout:
             return 0
         c.settimeout(20)
+        if (root / 'diatom-leaves').exists():
+            # The launcher stands still from before READY until the link is
+            # closed, or it would send a fast game into a link still open
+            who = peer(c)
+            os.kill(who, signal.SIGSTOP)
+            try:
+                c.sendall(b'READY\tproto=14\tstate=idle\n')
+                c.close()
+            finally:
+                os.kill(who, signal.SIGCONT)
+            return 0
         c.sendall(b'READY\tproto=14\tstate=idle\n')
-        buf, playing = b'', False
+        buf, playing, vulkan = b'', False, True
         while True:
             try:
                 got = c.recv(65536)
@@ -94,6 +126,8 @@ def main():
                 with open(root / 'diatom-lines.txt', 'a') as f:
                     f.write(line + '\n')
                 verb = line.split('\t')[0]
+                if verb == 'SETPOP' and (root / 'diatom-badpop').exists():
+                    c.sendall(b'ERROR\tcode=bad_pop\tmsg=move.wav\n')
                 if verb == 'RUN':
                     dies = root / 'diatom-dies'
                     left = int(dies.read_text()) if dies.exists() else 0
@@ -111,14 +145,23 @@ def main():
                             k, _, v = kv.partition('=')
                             f.write(f'--{k}\n{v}\n')
                         f.write('--\n')
-                    playing = True
+                    playing, vulkan = True, 'novulkan=1' not in line.split('\t')
                     c.sendall(b'RUNNING\n')
+                    if held(root):
+                        # Its menu open, the launcher says nothing for as long
+                        # as the check takes; its end ends the wait
+                        c.settimeout(None)
+                elif verb in ('PAUSE', 'RESUME') and playing and held(root):
+                    c.sendall(b'PAUSED\n' if verb == 'PAUSE' else b'RUNNING\n')
                 elif verb == 'SETIDLE' and playing or verb == 'STOP':
                     how = root / 'diatom-ends'
                     how = how.read_text() if how.exists() else ''
-                    if how == 'quit' and verb == 'SETIDLE':
+                    if how in ('quit', 'held') and verb == 'SETIDLE':
                         continue
-                    if how:
+                    if how == 'vulkan' and vulkan:
+                        c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\tdraw=vulkan\n')
+                        os._exit(139)
+                    if how and how not in ('vulkan', 'held'):
                         if how != 'gone':
                             c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
                         os._exit(139)

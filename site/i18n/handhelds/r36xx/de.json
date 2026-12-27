@@ -25,7 +25,7 @@
  "USB cable to a computer": "USB-Kabel zum Computer",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] Dateiübertragung und USB-Stick über das Kabel und das USB-Tethering eines Handys, mit den USB-Port-Einstellungen des R36S",
  "Install ZyperOS on the R36XX": "ZyperOS auf dem R36XX installieren",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Öffne ZyperOS Installer auf deinem Computer, mit einer microSD-Karte darin, wähl R36S, dann die Karte und dann Erase and install.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Öffne ZyperOS Installer auf deinem Computer oder auf deinem Android-Handy mit einem USB-Kartenleser, mit einer microSD-Karte darin, wähl R36S, dann die Karte und dann Erase and install.",
  "At the Board step, pick R36XX-V21 (on another R36XX board, R36XX-V21 too, or its panel by name).": "Wähl im Schritt Board R36XX-V21 (bei einem anderen R36XX-Board ebenfalls R36XX-V21, oder sein Panel mit Namen).",
  "Put the card in the TF1-OS slot, turn the R36XX on, and open MENU &gt; Wi-Fi.": "Steck die Karte in den Slot TF1-OS, schalte den R36XX ein und öffne MENU &gt; WLAN.",
  "By hand, on a card already written for the R36S: in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive, add the line <code>zy_board=r36xx</code>.": "Von Hand, auf einer Karte, die schon für den R36S geschrieben wurde: Ergänze in <code>r36s-boot.txt</code> auf dem Laufwerk <strong>R36SBOOT</strong> die Zeile <code>zy_board=r36xx</code>.",

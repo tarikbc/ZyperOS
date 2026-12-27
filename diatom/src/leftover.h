@@ -74,16 +74,31 @@ static inline int leftover_nth_name(char *out, size_t n, const char *name, int n
 	return leftover_kept_name(out, n, num, 1);
 }
 
+/* The number `file` takes of `name`'s kept names or (NULL) of the numbered
+ * form, marked in `taken` */
+static inline void leftover_mark(const char *file, const char *name, unsigned char *taken)
+{
+	char owner[NAME_MAX + 1], *end;
+	int nth = leftover_kept_nth(file, owner, sizeof owner);
+	long number;
+
+	if (!nth) return;
+	if (!name) {
+		number = strtol(owner, &end, 10);
+		if (nth != 1 || *end || number < 1 || number > LEFTOVER_KEPT_MAX) return;
+		nth = (int)number;
+	} else if (strcasecmp(owner, name)) return;
+	taken[nth / 8] |= (unsigned char)(1 << nth % 8);
+}
+
 /* The numbers the folder at `dir` has kept names for, of `name`'s or (NULL) of
  * the numbered form, one bit each in `taken`. One reading of the folder: each
  * name asked for on its own is a walk through a FAT folder. -1 (errno) when it
  * cannot be read */
 static inline int leftover_numbers(int dir, const char *name, unsigned char *taken)
 {
-	char owner[NAME_MAX + 1], *end;
 	struct dirent *e;
-	int fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), nth, err;
-	long number;
+	int fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), err;
 	DIR *d;
 
 	if (fd < 0) return -1;
@@ -93,15 +108,7 @@ static inline int leftover_numbers(int dir, const char *name, unsigned char *tak
 		errno = err;
 		return -1;
 	}
-	while ((errno = 0, e = readdir(d))) {
-		if (!(nth = leftover_kept_nth(e->d_name, owner, sizeof owner))) continue;
-		if (!name) {
-			number = strtol(owner, &end, 10);
-			if (nth != 1 || *end || number < 1 || number > LEFTOVER_KEPT_MAX) continue;
-			nth = (int)number;
-		} else if (strcasecmp(owner, name)) continue;
-		taken[nth / 8] |= (unsigned char)(1 << nth % 8);
-	}
+	while ((errno = 0, e = readdir(d))) leftover_mark(e->d_name, name, taken);
 	err = errno;
 	closedir(d);
 	errno = err;

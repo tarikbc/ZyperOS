@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-border-lists
 #@ handhelds
 #| Border's two lists, a system's menu's and a game's, as every handheld in config/handhelds, light

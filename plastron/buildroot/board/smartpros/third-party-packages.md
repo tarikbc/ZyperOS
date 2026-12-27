@@ -27,6 +27,8 @@ the boot loader and the closed parts.
 | exfatprogs | 1.2.9 | GPL-2.0+ | https://github.com/exfatprogs/exfatprogs/releases/download/1.2.9 |
 | expat | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | ffmpeg | 6.1.5 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
+| ffmpeg4-compat | 4.4.9 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
+| flac-compat | 1.3.4 | BSD-3-Clause | https://downloads.xiph.org/releases/flac |
 | fluidsynth | 2.4.7 | LGPL-2.1+ | https://github.com/FluidSynth/fluidsynth/archive/v2.4.7 |
 | fontconfig | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | freetype | 2.14.3 | FTL or GPL-2.0+ | https://download.savannah.gnu.org/releases/freetype |
@@ -63,6 +65,7 @@ the boot loader and the closed parts.
 | mpg123 | 1.33.4 | LGPL-2.1 | https://downloads.sourceforge.net/project/mpg123/mpg123/1.33.4 |
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | openal | 1.24.3 | LGPL-2.0+ | https://github.com/kcat/openal-soft/archive/1.24.3 |
+| opusfile-compat | 0.12 | BSD-3-Clause | https://downloads.xiph.org/releases/opus |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
@@ -81,6 +84,7 @@ the boot loader and the closed parts.
 | unzip | 6.0 | Info-ZIP | https://snapshot.debian.org/archive/debian/20250311T215724Z/pool/main/u/unzip |
 | usbrole | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
+| vulkan-headers | 1.4.317 | Apache-2.0, MIT | https://github.com/KhronosGroup/Vulkan-Headers/archive/v1.4.317 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |
 | xz | 5.8.3 | Public Domain, BSD-0-Clause, GPL-2.0+, GPL-3.0+, LGPL-2.1+ | https://github.com/tukaani-project/xz/releases/download/v5.8.3 |

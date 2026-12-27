@@ -3,6 +3,7 @@
  * different devices, the LEDs, the codec, the panel backlight, the battery,
  * and where things live on its card. Everything here is what makes a Brick a
  * Brick; the rest of ZyperOS reaches it through platform.h and device.h. */
+#include "portpad.h"
 #include "gadget.h"
 #include "charging.h"
 #include "charging_rule.h"
@@ -39,6 +40,7 @@
 #include "usbport.h"   /* plat_usb_port: the worn profile's port */
 #endif
 #include "usbdrive_pics.h"   /* plat_save_screen_hidden: usbdrive's pictures' size */
+#include "../safemove.h"
 
 /* The Brick's own hardware: a device build's alone (mk/cross.mk). The host
  * build (mk/native.mk, ZYPEROS_DESK) takes the host's half beside it on
@@ -198,7 +200,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -718,6 +720,13 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		 * there while the in-game menu over a port runs: the joypad is
+		 * the menu's then */
+		if (portpad_is_copy(fd)) {
+			close(fd);
+			continue;
+		}
 		memset(keys, 0, sizeof keys);
 		memset(sw, 0, sizeof sw);
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
@@ -2801,7 +2810,14 @@ bool plat_battery(int *pct, bool *charging)
 	}
 	return pct != NULL;
 #else
-	(void)pct;
-	return false;
+	/* The host has no gauge: the charging screen's test file is one */
+	{
+		ch_reading r;
+
+		if (!plat_charge_read(&r)) return false;
+		if (pct) *pct = r.pct;
+		if (charging) *charging = r.online;
+		return true;
+	}
 #endif
 }

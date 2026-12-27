@@ -167,7 +167,7 @@ int main(void)
 	t[214] = '\0';
 	CHECK(qr_encode(t, m) == 0, "past version 10: nothing");
 	CHECK(qr_encode(NULL, m) == 0, "no text");
-	if (zbar == 0) puts("  (no zbarimg here: the codes were not read back)");
+	if (zbar == 0) puts("  skipped: the codes read back, no zbarimg here");
 	else printf("  zbarimg read %d codes back, every version 1 to %d\n", read_back, QR_VERSION_MAX);
 	if (failures) { printf("qr: %d FAILED\n", failures); return 1; }
 	puts("qr: ok");

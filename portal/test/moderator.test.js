@@ -15,9 +15,8 @@ async function mod() {
 }
 
 describe("what a moderator may do", () => {
-  it("sees To review, closes, merges, hides, and asks a reporter", async () => {
+  it("closes, merges, hides, and asks a reporter", async () => {
     const [c] = await mod();
-    expect((await call("/board/inbox", { cookie: c })).status).toBe(200);
     const a = await request({ status: "new", title: "Spam" });
     await call(`/board/inbox/${a}/close`, { method: "POST", cookie: c, form: { reason: "Not planned: it does not fit ZyperOS" } });
     expect((await one("SELECT status FROM requests WHERE id = ?", a)).status).toBe("closed");
@@ -37,7 +36,9 @@ describe("what a moderator may do", () => {
     for (const [path, form] of [[`/board/inbox/${n}/accept`, {}], [`/board/inbox/${n}/block`, {}], [`/board/${n}/plan`, { planned_for: "1.1.3" }], [`/board/${n}/edit`, { title: "x" }]])
       expect((await call(path, { method: "POST", cookie: c, form })).status).toBe(404);
     expect((await one("SELECT status FROM requests WHERE id = ?", n)).status).toBe("new");
-    expect(await (await call("/board/inbox", { cookie: c })).text()).not.toContain(">Accept<");
+    // The Control Room is the maintainers', and a moderator has no page of the posts now (README.md)
+    expect((await call("/board/control-room", { cookie: c })).status).toBe(404);
+    expect(await (await call("/board", { cookie: c })).text()).not.toContain('class="places"');
   });
 });
 
@@ -65,7 +66,8 @@ describe("moderator limits", () => {
   it("a blocked moderator is no moderator", async () => {
     const [c, id] = await mod();
     await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(id).run();
-    expect((await call("/board/inbox", { cookie: c })).status).toBe(404);
+    const post = await request({ status: "new" });
+    expect((await call(`/board/inbox/${post}/hide`, { method: "POST", cookie: c })).status).toBe(404);
   });
   it("does not touch hidden items or drafts", async () => {
     const [c] = await mod();

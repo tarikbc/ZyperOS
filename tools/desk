@@ -60,7 +60,9 @@ without a window on the desktop of whoever is using the computer.
     tools/desk shot FILE.png window      the whole window, the drawn handheld too
     tools/desk wait-frames N
     tools/desk stats                     frames a second, the last presses' ms, the
-                                         pages the library database has read (lib_reads)
+                                         pages the library database has read (lib_reads),
+                                         and the times a frame went to the card for a
+                                         game's video (media_reads)
     tools/desk zoom N | frame 0|1 | hints 0|1 | help [0|1] | quit
     tools/desk power-clock 0|1           POWER's hold stands still at 0, goes on at 1
     tools/desk type TEXT                 TEXT as a keyboard plugged into the handheld

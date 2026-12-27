@@ -33,6 +33,72 @@ describe("quiet changes", () => {
   });
 });
 
+describe("changes that can move an item in public", () => {
+  const status = async id => (await one("SELECT status FROM requests WHERE id = ?", id)).status, told = async p => (await env.DB.prepare("SELECT text FROM updates WHERE person_id = ? ORDER BY id").bind(p).all()).results.map(u => u.text);
+  const lines = async id => (await env.DB.prepare("SELECT text FROM events WHERE request_id = ? AND text != 'Set by the test' ORDER BY id").bind(id).all()).results.map(e => e.text);
+  const approve = (m, d) => call(`/board/inbox/sessions/${d}`, { method: "POST", cookie: m, form: { action: "approve" } });
+  async function followed(o) {
+    const [, fan] = await signedIn("fan"), id = await request(o);
+    await env.DB.prepare("INSERT INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, fan).run();
+    return [id, fan];
+  }
+  it("an area of site or Discord waits: an item whose fix is merged is released with it", async () => {
+    const { m, tok, sid } = await maintTool(), [id, fan] = await followed({ status: "progress" });
+    await env.DB.prepare("INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at) VALUES (5, ?, 'fixes', 'merged', 'abc', 1)").bind(id).run();
+    const area = async () => (await one("SELECT area FROM requests WHERE id = ?", id)).area;
+    for (const [to, name] of [["discord", "Discord"], ["site", "Site"]]) {
+      const r = await tool(tok, sid, "set_area", { id, area: to });
+      expect(r.data).toMatchObject({ waiting: expect.stringContaining("/board/inbox/sessions"), summary: `Set the area of #${id} to ${to}` });
+      expect([await area(), await status(id), await lines(id), await told(fan)]).toEqual(["firmware", "progress", [], []]);
+      const page = await (await call("/board/inbox/sessions", { cookie: m })).text();
+      expect(page).toContain(`Set the area of #${id} to ${name}`);
+      expect(page).toContain(`Area: ${name}`);
+      if (to === "site") await approve(m, r.data.draft);
+    }
+    expect([await area(), await status(id)]).toEqual(["site", "released"]);
+    expect(await told(fan)).toEqual(["Released: it is live now."]);
+  });
+  it("an area of firmware runs at once: it moves nothing and tells nobody, a merged fix too", async () => {
+    const { tok, sid } = await maintTool(), [id, fan] = await followed({ status: "progress" });
+    await env.DB.batch([env.DB.prepare("UPDATE requests SET area = 'site' WHERE id = ?").bind(id), env.DB.prepare("INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at) VALUES (5, ?, 'fixes', 'merged', 'abc', 1)").bind(id)]);
+    expect((await tool(tok, sid, "set_area", { id, area: "firmware" })).data).toMatchObject({ done: true });
+    expect(await one("SELECT area, status FROM requests WHERE id = ?", id)).toEqual({ area: "firmware", status: "progress" });
+    expect([await lines(id), await told(fan)]).toEqual([["Area: Firmware"], []]);
+    expect((await one("SELECT COUNT(*) AS n FROM mcp_drafts")).n).toBe(0);
+    const bad = await tool(tok, sid, "set_area", { id, area: "kitchen" });
+    expect(bad.isError || bad.error).toBeTruthy();
+    expect((await one("SELECT area FROM requests WHERE id = ?", id)).area).toBe("firmware");
+  });
+  it("Needs design waits, says which way it turns, and starts the claim that waited for it only when approved", async () => {
+    const { m, mid, tok, sid } = await maintTool(), [id, fan] = await followed({ status: "accepted", needs_design: 1 });
+    await env.DB.batch([env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 0, 1, 1)").bind(id), env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, mid)]);
+    const design = async () => (await one("SELECT needs_design FROM requests WHERE id = ?", id)).needs_design;
+    const r = await tool(tok, sid, "needs_design", { id });
+    expect(r.data).toMatchObject({ waiting: expect.stringContaining("/board/inbox/sessions"), summary: `The design of #${id} is agreed` });
+    expect([await design(), await status(id), await lines(id), await told(fan)]).toEqual([1, "accepted", [], []]);
+    const page = await (await call("/board/inbox/sessions", { cookie: m })).text();
+    expect(page).toContain(`The design of #${id} is agreed: a claim that waits for it can start`);
+    expect(page).toContain("Needs design: off");
+    await approve(m, r.data.draft);
+    expect([await design(), await status(id)]).toEqual([0, "progress"]);
+    expect(await told(fan)).toEqual(["tarik is working on it."]);
+  });
+  it("a Needs design draft never turns the mark the other way, when somebody turned it meanwhile", async () => {
+    const { m, tok, sid } = await maintTool(), [id] = await followed({ status: "accepted" });
+    const r = await tool(tok, sid, "needs_design", { id });
+    expect(r.data.summary).toBe(`Needs design: turn it on for #${id}`);
+    await call(`/board/${id}/needs-design`, { method: "POST", cookie: m });
+    await approve(m, r.data.draft);
+    expect((await one("SELECT needs_design FROM requests WHERE id = ?", id)).needs_design).toBe(1);
+    expect(await one("SELECT status, result FROM mcp_drafts")).toEqual({ status: "waiting", result: `#${id} needs design already, so this no longer applies.` });
+  });
+  it("the tools say that they wait, and why", async () => {
+    const { DEFS, WRITES } = await import("../src/mcp/writes.js"), says = name => WRITES.find(t => t.name === name).description;
+    for (const name of ["set_area", "needs_design"]) { expect(says(name), name).toContain("OK as a draft"); expect(says(name), name).toContain("move the item in public"); }
+    expect(["firmware", "site", "discord"].map(area => DEFS.set_area.public({ area }))).toEqual([false, true, true]);
+  });
+});
+
 describe("public changes", () => {
   it("a maintainer's tool's comment becomes a draft and changes nothing yet", async () => {
     const { tok, sid } = await maintTool();

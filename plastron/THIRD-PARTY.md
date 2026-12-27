@@ -25,9 +25,9 @@ Diatom's.
 - **Buildroot** 2026.02.3 (GPL-2.0-or-later), https://buildroot.org: builds
   each system, its compiler and every package in it.
 - **The packages in each image**, with their versions, licenses and where
-  they come from: `buildroot/board/px2/third-party-packages.md` for the GKD
-  Pixel 2 and `buildroot/board/brick/third-party-packages.md` for the TrimUI
-  Brick, made from Buildroot's own manifest of a release build
+  they come from: `buildroot/board/<board>/third-party-packages.md`, one for
+  each handheld's image and on its card as `Licenses/plastron-packages.md`,
+  made from Buildroot's own manifest of a release build
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
   exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.

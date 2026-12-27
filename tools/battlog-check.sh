@@ -261,6 +261,8 @@ if command -v flock > /dev/null 2>&1; then
 	*) bad "  ...with flock: the lock $n after it, asked for: $(lock_asked) the line: $(last)" ;; esac
 	FLOCK_T=flock run off
 	case $(last) in *" a4=0xa4 a2=0xa2") ok "  ...and with it free, the registers read under it" ;; *) bad "  ...with flock free: $(last)" ;; esac
+else
+	echo "  skipped: the lock as the real flock takes it, no flock on this computer"
 fi
 
 # No card mounted: no line, and no folder made where it would be (every line

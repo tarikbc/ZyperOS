@@ -29,6 +29,8 @@ dec *dec_open(const char *path, double at, double speed, char *err, size_t errn)
  * how many, 0 at the end of the file, <0 on an error the file cannot recover
  * from. */
 int dec_read(dec *d, int16_t *buf, int max);
+/* Whether dec_read has given a sample since the file was opened */
+bool dec_gave(const dec *d);
 
 /* Where the output is, in the FILE's seconds - which is not the number of
  * seconds played once the speed is not 1. */

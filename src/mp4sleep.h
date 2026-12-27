@@ -14,7 +14,9 @@
  * does not. End of Song waits for the song that plays: it is due in the
  * song's last SLP_TAIL_S, so the next one is never heard, and a song
  * changed by hand (Next, another one played) is the song it waits for from
- * then on. Either is off once it is due, and is not kept across a restart.
+ * then on. Either is off once it is due, and is not kept across a restart;
+ * it does go with the music to the process that plays it on over a program
+ * of its own (slp_take).
  *
  * Pure, the clock and the song given: tools/mp4sleep-check.c holds it. */
 
@@ -39,5 +41,14 @@ void slp_set(slp_timer *s, slp_kind k, unsigned now_ms);
 bool slp_due(slp_timer *s, unsigned now_ms, bool playing, double at_s, double len_s);
 /* The whole minutes a timed one has left, rounded up; 0 for the others */
 int  slp_left_min(const slp_timer *s, unsigned now_ms);
+
+/* The timer from one process to the next, each with a clock of its own
+ * (src/mp4hand.h: MP4 over your PICO-8). The milliseconds a timed one has
+ * left, 0 for the others and for one past its time... */
+long long slp_left_ms(const slp_timer *s, unsigned now_ms);
+/* ...and the timer taken on: a timed one due `left_ms` from now. One past
+ * its time (it came due while no process had it) is due at the next look;
+ * none is due later than its kind's whole time. */
+void slp_take(slp_timer *s, slp_kind k, unsigned now_ms, long long left_ms);
 
 #endif

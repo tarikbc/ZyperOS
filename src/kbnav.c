@@ -242,3 +242,25 @@ int kp_digits(const char *seed, char *out, int n, int places)
 	out[len] = '\0';
 	return len;
 }
+
+/* A byte inside a letter, not its first */
+static bool kb_inside(char c)
+{
+	return ((unsigned char)c & 0xC0) == 0x80;
+}
+
+int kb_left(const char *s, int cur)
+{
+	if (cur <= 0) return 0;
+	cur--;
+	while (cur > 0 && kb_inside(s[cur])) cur--;
+	return cur;
+}
+
+int kb_right(const char *s, int cur)
+{
+	if (!s[cur]) return cur;
+	cur++;
+	while (kb_inside(s[cur])) cur++;
+	return cur;
+}

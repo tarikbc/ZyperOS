@@ -550,6 +550,11 @@ its own says why beside it.
 | **page-line-gap** | 48 | between the line's marks and words |
 | **page-line-gap-tight** | 24 | ...where they are wider than the page |
 | **foot-y** | 720 | every screen's keys: the last row's middle, 32 from the screen's foot to the glyph's (one foot since 1.0.6; pages had 704, Cover and Video 724) |
+| **empty-wait-zyper-y** | 300 | Zyper's middle |
+| **empty-wait-zyper-h** | 168 | ...his height |
+| **empty-wait-mid** | 450 | the line under him, where Storage's page of a card with nothing to measure has its |
+| **empty-wait-bar-y** | 506 | the bar's top: under the line, over the ones after it |
+| **empty-wait-sub-mid** | 552 | the first line after the bar |
 | **load-box-w** | 384 | a start's cover: the shelf's focused box it is fitted into |
 | **load-box-h** | 328 | ...its height |
 | **load-cover-y** | 376 | ...the box's middle, the shelf's, before the zoom's rise |
@@ -829,9 +834,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **slide-end** | 900 | - | ...and still at its far end before it slides back |
 | **letter-hold** | 700 | - | a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out |
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
-| **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back |
+| **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate, a second card read or checked before the home has a game, 11.19): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
-| **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it |
+| **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19) |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
 | **hold-scan** | 1000 | - | how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once) |
 | **rest-read** | 600 | - | both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle |
@@ -1671,6 +1676,10 @@ question with three answers or more stays as it is (11.18, 11.36).
   states, cover and video go too. This cannot be undone."), however long:
   it is never moved to the heading. A heading too wide for the panel is
   broken onto two lines, never slid.
+- **One answer alone** where there is nothing to choose (why a port closed,
+  11.33): one slab the panel's width with B's glyph, A and B both give it,
+  a direction only plays **edge**. There the heading is a name and the text a
+  sentence, not a question.
 - **The question wraps** to the answers' row: the panel's width
   (`menu_std_width`, at most `menu_most_w`'s 864, the 4:3 room on the Smart
   Pro's wide canvas too) and its pads, less confirm-inset (26) on each side,
@@ -2611,7 +2620,12 @@ FN."):
   as it is the one place that does: "R3 opens settings now." or "Holding
   SELECT opens settings now.", and "MENU > System > Hotkeys changes it."
   under it;
-- MENU's own key pressed takes the offer down and lands the lesson as ever.
+- MENU's own key pressed takes the offer down and lands the lesson as ever;
+- a unit known to have no such key (a clone board whose overlay says so,
+  11.61) asks for its stick's press from the start, "Press R3 for settings,
+  anywhere.", with "Or hold SELECT." as its note and both lit: no wait, no
+  question. R3 has the usual reward, as nothing changed; SELECT held says it
+  is the button now.
 
 `check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
 R3 and with SELECT held.
@@ -4230,6 +4244,34 @@ line is "Turn off SSH over USB first." The Brick's words are its own (a cable
 that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
 itself.
 
+**While a second card may still bring the games** (11.77) *(2026-12-24: on an
+R36S with 15,000 games, all on its second card, the home said "No games yet"
+for seconds at every start; my yes to this page the same day)*, nobody knows
+yet that there are none, so the page says what is done with that card
+instead (`eh_waits`). Under the same header and foot, Zyper, 168 tall, in the
+middle (y 300), breathing and blinking as in his pop-ups; under him, in
+**menu** (y 450), the words Storage has for the same: **Reading the second
+card** or **Checking the second card**. Then the loading picture's bar
+(11.73: 420 x 8, its **track** and **accent-ink**, its top at y 506), and
+under it in **meta** **text-soft** (y 552) what is known of how far it is:
+
+- *reading*: the games found so far, "1240 games found" as 11.79 counts them,
+  its digits tabular, never going back. The bar fills against the games the
+  last read of the same card found; with no such read, or once there are more
+  than that, a quarter of it crosses and comes back on **sweep**. It never
+  stands full, and never at a part nobody measured.
+- *checking* (a card the power went away on): Storage's two lines on why it
+  can take a while, and the bar on **sweep**: the check says nothing as it
+  goes.
+
+The bar and the count come only after **hold-load**, over **quick**, so a
+short read shows neither. A and Y do nothing here: no way to add games is on
+the page. The card read, its games make the home, or, with none on it, the
+two ways are back. With cardslot not running nothing is on its way, and the
+page is the two ways from the start. Host shots: `--ways
+card2-read[:FOUND/OF@MS]` and `card2-check[:0/0@MS]`: the games found, how
+many the last read found (0 for not known) and how long the page has waited.
+
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
 Spotlight, Gallery or Grid, and Zyper cheers once over it: the home fades toward
@@ -4556,9 +4598,20 @@ down cleanly *(2026-12-17: a second card a Mac had indexed, its records
 damaged, "failed to load alloc-bitmap"; the system card's own partition
 can be damaged the same way)*: datapart repairs it as it repairs a dirty
 one (fsck.exfat -p), says why in the card's check report, and mounts it
-again, once. What the repair could not mend stays unmounted, as before.
-ZyperOS cannot start without that partition and it is ZyperOS's own, so it
-is not asked, as a second card's repair is (11.32's Repair).
+again, once. What the repair could not mend stays unmounted (A damaged card,
+below). ZyperOS cannot start without that partition and it is ZyperOS's own,
+so it is not asked, as a second card's repair is (11.32's Repair).
+
+**A damaged card** *(2026-12-26: a card whose games partition a computer
+showed as RAW said "Setting up ZyperOS" for ever, the first start's line over
+a copy that had nowhere to go)*. A games partition that is there, will not
+mount and was not mended by its check ends the start (C4, zyperos.init's).
+From 5 s, where a slow start's two lines are and as they arrive: "This card is
+damaged" in **label** **text-soft** (baseline 80) and "Write it again with
+ZyperOS Installer." in **meta** **text-dim** (baseline 136), for as long as
+the screen is up, with no step at the foot, as none is under way. Nothing is
+formatted and nothing is written, there or on the boot partition: a computer
+may still read the saves off that card.
 
 `check-bootslow` holds all of it on the splash's own code and frames, and
 `check-genbootslow` the pictures; `check-cardcheck` the measuring and the
@@ -4774,7 +4827,9 @@ rules; a host shot: `--lowbatt MS [charging|off]`.
 The level a start reads is the battery gauge's. On the GKD Pixel 2 it is its
 kernel's (plastron's rk817 patches): after 30 minutes or more off, the
 battery's voltage at rest, with its current's drop taken out, unless the
-counter counts from a full charge and the voltage at rest is over 50%;
+counter counts from a full charge and the voltage at rest is over 50% (and
+under 20 points over the level kept: over that, an R36S was charged while off,
+and the voltage's level is taken, 9-px2-rk817-wear6-off-charge.patch);
 otherwise, after less time off and at a charger's start (over 300 mA into the
 battery, the charger's own end of a charge), the level kept before the
 power-off, or the counter when it rose over it (a charge while off). A sample
@@ -4838,6 +4893,9 @@ showing the charge; any button lights it again. POWER held for
 **hold-power**, one second, the same as Power Button's Hold (11.47; since
 1.0.6), starts ZyperOS: a start the charger made goes on, and a
 power-off on a charger starts afresh, back into a game as any start goes. The
+hold counts only once POWER has been up on this screen: a POWER still down
+from the power-off that brought it is that power-off's, however long it
+lasts, and fills no bar. The
 cable out: "Unplugged" for **hold-short**, the screen dims to the ground and
 the handheld turns off; the cable back while it dims, or in the 5 s after
 it, brings the screen back, and back later in the power-off, the handheld
@@ -4987,9 +5045,11 @@ The line-low colour is green on some R36S boards and blue on others
 tells which. So ZyperOS's R36S tree names both ("green", "blue"), and a
 board whose colour is known names its own (`zy_light=green` or `blue` in
 r36s-boot.txt, an overlay over the tree, which ZyperOS Installer writes for
-the board picked: blue for the R36S-V30 and V22 2534, whose makers' trees
-say so, green for the R36S-V21, mine). The choices' names are the tree's
-words by Theme's accent names (3.5): Green or Blue where the card says, and
+the board picked, where a unit has shown it: green for the R36S-V21, mine.
+A maker's tree is not enough: the R36S-V30's says blue, and a V30 of the
+same print is green, so its card and the V22 2534's name none). The
+choices' names are the tree's words by Theme's accent names (3.5): Green or
+Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
 colour is one. A clone board whose lights are not known names nothing:
@@ -5002,7 +5062,8 @@ dark, so their light can show nothing at rest, as the genuine R36S's cannot.
 Such a board's tree says so beside the colours (`led-goes-dark`), and Color
 has Off as its last choice. It ships with its low colour at rest: Blue on a
 board with both, then Red, then Off; Blue and Off where only the blue is
-sure; and Off, as its light always was, then Red, where there is red alone.
+sure; Green or Blue in Blue's place where a stock tree alone says blue and no
+unit has shown it (the K36, the EE clone Panel 4, the Y3506); and Off, as its light always was, then Red, where there is red alone.
 Left and Right go round them; A turns two over and opens the list of three
 (9). Off has no dot before it. With Off every part shows as it always does,
 in the colours it has with the low colour at rest, and the light is dark
@@ -5628,7 +5689,9 @@ given back.":
 
 - **Unused Art**: the covers and video snaps in a system's `.media` of no
   game on its shelf, by the name Delete Game uses for them, a fetch's
-  leftovers with them; a dotfile (a Mac's `._` twin) is not a cover.
+  leftovers with them; a dotfile (a Mac's `._` twin) is not a cover. A game
+  two of a system's folders have is on the shelf once, and the art beside
+  the other copy is a game's too, never unused while its file is there.
   "A fetch can bring them back."
 - **Old Save States**: the states of a game none of whose states was written
   in a year and that was not played in one, or is no longer on the card.
@@ -5980,6 +6043,19 @@ Update's page (11.17) with its own words, and its own art.
   with no more than a few lines after it in the log (a traceback it logged
   and went on from is none), or no display; and a start that left no log
   and ended within 20 s.
+- **A port that closed as it started** says why over the Ports shelf, when
+  its run left a sure cause in the log (`src/portwhy.c`; launch.sh's
+  `/tmp/zyperos_port_ran` says how long it ran and which it was,
+  `src/portclosed.c` picks the question). 11.3's panel with the port's name
+  for its heading and one sentence that says what happened. **Close** alone,
+  the panel's width, where no report can change it: a port around RetroArch,
+  no memory left, no PortMaster, files the card could not read. **Close** and
+  **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
+  repair: a library ZyperOS does not have, or one too old, on either side, or
+  one the port cannot use; a runtime the system cannot open; a program it
+  cannot run; a crash. Nothing after a port that ran longer than 20 s (the
+  memory's end apart, at any time), that was quit, or whose log has no sure
+  cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of
   the ones up to 256 KB checked, the ends of the bigger), and its settings
@@ -5988,6 +6064,19 @@ Update's page (11.17) with its own words, and its own art.
   `runtimes.json`. And launch.sh puts PortMaster's own `PortMaster.sh` back
   over the shelf's each start, as PortMaster's update replaces only the
   folder's copy on a system it has no layout for.
+- **A port's missing runtimes** come at its start, in PortMaster's windows and
+  its English, nothing of ours drawn over a port
+  (`res/portmaster/port-runtimes.py` has the words). In the patch window,
+  before the port's setup: "Downloading DotNet 8.0.12, 30 MB (1 of 2)", then
+  "DotNet 8.0.12: 12 of 30 MB" at each tenth. As a start script mounts one,
+  PortMaster's message: the same first words, with "The port starts when it is
+  done.", then how far at each quarter. What stops it is one text that names
+  every runtime still missing and what to do: no network ("This port needs
+  DotNet 8.0.12 and GMToolkit (151 MB). Connect to Wi-Fi and start it
+  again."), no room, or a download that did not finish. A setup that failed
+  says "The setup did not finish. Check that all of the game's files are
+  there, then start the port again.", unless the port has a text of its own
+  for it.
 
 Host shots: `--portmaster [running,nonet,nopython,installed,repair,failed,card]`,
 the page as the file ZYPEROS_PM_STATUS names says (`failed` with the log
@@ -6842,7 +6931,10 @@ turning View moves only the middle:
   Down go faster the longer they are held, as every list's (11.3), the
   plate and the window gliding as much quicker *(2026-12-13)*. Held faster
   than the first pace, the focused game's cover on the right is drawn if
-  it is in hand and none is asked, as its snap waits for the let-go: a
+  it is in hand and none is asked, as its snap waits for the let-go, and
+  so does the card's read for one (on All Games every row is another
+  folder's, and so on the cover row, whose play marks are then those of
+  the folders already read): a
   cover put on costs about 5 ms of a frame on the Pixel 2, and at two
   frames a row it cost every other frame, for a cover seen for two. The
   one the hold slows or stops on is asked at once, the newest first
@@ -6898,7 +6990,10 @@ library's rows, so the card still works in the other system.
   while that has a game, else the ES folder with the most games, the first
   listed on a tie. The others with a game are its siblings, after it in the
   `es` line's order (src/folderpick.h). The same file in two of them, in any
-  case, is one game: the shelf's own folder's, else the first sibling's.
+  case, is one game: the copy with a save state, or a synced save, of its
+  own, as those go by the folder's name; with none or with several, the
+  shelf's own folder's, else the first sibling's. So a game played once stays
+  the copy it was played from, whichever folder has the most games later.
   Deleted or renamed, the other takes its place, the card read again behind
   the shelf; a rename onto a name another of the folders has is refused as
   one its own folder has is.
@@ -7466,10 +7561,16 @@ under Zyper at rest with one line of what happens next ("This page joins
 by itself when a place is free.", "The game plays here again when the host
 starts Player 2.", "You can close this page."), read out as they change;
 connecting, and a link that dropped, keep the pad, dimmed, since they play
-again by themselves. A computer with a mouse shows its keys, in a line
-under the bar or, on its side, a column over the d-pad: the arrows, Z for
-B, X for A, Shift for
-SELECT, Enter for START, by the key printed on them on any layout. The
+again by themselves. A computer with a mouse shows its keys, each as a
+pixel-art keycap beside its own button, never nearer to another one: X by
+A, Z by B, Shift by SELECT, Enter by START, and the four arrows under the
+d-pad as they stand on a keyboard, by the key printed on them on any
+layout. A cap lights with its button, whatever holds it. The picture is as
+large as without them; in a window too small for all of them the arrows go
+first. While another window has the keyboard they are dim, and a line on
+the picture's lower edge says that a click brings it back. **Keys** in the
+bar takes them away and brings them back, and the browser keeps that. A
+phone has none; a tablet has them from the first key pressed on it. The
 status says "Connecting", "Player 2", "The game is full", "The host stopped
 Player 2" or "The game ended". "The host stopped Player 2" is the handheld
 stopping Player 2 while the game goes on: the page stays on it
@@ -10413,7 +10514,9 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   use, and no choice leaves a player with no MENU.
 - **A unit without the key its profile prints** (an R36S clone with no FN)
   is told by the tutorial, where its player answers Settings with another
-  button (11.10). Kept as `menubutton.nokey` in the device's database, it
+  button (11.10), or by the board's device tree (`zyperos,no-menu-key` at its
+  root, which a clone's overlay carries: the RX6H's), so MENU is R3 from the
+  first start. Kept as `menubutton.nokey` in the device's database, it
   makes every answer here that of a handheld that prints no MENU key: its own
   key is no choice, and MENU is drawn and named as the button chosen, which
   is always kept as its word, so portkeys and Diatom need not know. The key
@@ -10871,6 +10974,15 @@ starts changes at Reset or the next start, as one changed by hand does,
 which the question's second sentence says in the in-game menu's own word
 for Reset. *(`coreopts_own`, `coreopts_reset`, src/coreopts.h;
 check-coreopts, check-confirm, check-coreopts-x.)*
+
+**A PSP game whose Vulkan start crashed** *(1.1.3)* draws with OpenGL ES
+from then on, whatever the option says (src/vkstart.h). The option's row
+says so: OpenGL, for that game alone. Choosing Vulkan there is the way
+back: the note goes, and the game's next start is on Vulkan. If it crashes
+again, the same press starts it on OpenGL ES and the note is back. Reset
+Core Settings lets the note go too, and is live while there is one. OpenGL
+chosen by hand is a pick as any other, for every PSP game. *(`vkstart_shown`,
+`vkstart_picked`; check-vkstart, check-coreopts-vulkan, check-game-start.)*
 
 **With no game running** *(1.1.3, a player on the Board: a Dreamcast core
 setting made every game stop at its start, and the reset was only inside a
@@ -12232,7 +12344,23 @@ another kind adds its file and names it; nothing shared changes.
   `abs_{x,y,rx,ry}_{neg,pos}_tuning`, one gain for each way the input device
   reports, before the driver's invert. The measure writes 100 in all eight.
   Its own: the device tree's gains (Reset, below). The Pixel 2, on the same
-  kernel, has no sticks and its driver makes no files.
+  kernel, has no sticks and its driver makes no files. The driver reads the
+  sticks in millivolts, as Hardkernel's does (plastron's
+  9-px2-joypad-stick-millivolts), so the tree's gain of 200 takes a stick
+  to full scale halfway to the rail, as on the stock firmware; it read the
+  ADC's count before, 1024/1800 of that, and no R36S reached full scale on
+  every side. So a reach in millivolts has a key of its own
+  (`stick.mv.x.neg`), where the driver says that it reads millivolts (its file
+  `abs_unit`; an older system's driver has none, and there this launcher goes
+  on with the count's reaches), and
+  the count's reaches are converted into those once, at the first start, the
+  driver's dead zone taken into account: a calibration survives the update.
+  The old ones stay, so an older version, in the other slot too, still has
+  the calibration in the unit it knows. A stick calibrated or reset in that
+  version after a Roll Back is converted again at the next start here, as the
+  newer calibration counts (`stick.mv.first` keeps the count's reaches as they
+  were last converted); the other stick keeps its own. Reset deletes all of
+  them. The Brick Pro's brick-pad, on I2C, keeps the first unit.
 - **The Smart Pro** (`sppad_sticks.c`): no driver reads its controls; its
   pad program sppad does (`tools/sppad.c`), started before the launcher, and
   every program reads the gamepad sppad makes, -1800..1800 each way. sppad
@@ -12779,7 +12907,8 @@ by Auto Off in a game on TF2 started on the home)*: the start does not wait
 for the card. Its home comes as ever, and once the card is mounted that
 game's shelf is read first, alone, and the start goes back into the game, as
 it does into one on the system card, if the player is still on the home where
-the start put them; else the record waits for the next start. The rest of the
+the start put them (or on the empty home, which has nowhere to move to);
+else the record waits for the next start. The rest of the
 card's games join after the game ("Second card ready"). With the card not in, or
 its games not used, the record waits too; with its games read and the game
 not among them, the record is cleared.
@@ -12860,9 +12989,27 @@ the second card". Not Now, or B: "Not now: Storage can add it later". Asked
 once for each card; MENU or POWER leave it unanswered, to be asked again.
 
 **The start.** The home comes at its usual time with the system card's games:
-nothing waits for cardslot. While cardslot reads or checks the card, or its
-games are listed, the card's mark is in the status corner (11.12). When they
-join: "Second card ready: 9 games joined"; a card used before and put in
+nothing waits for cardslot. The second card's games come with it, or right
+after it, from the list the last start kept (`saved-library-card2`, beside the
+saved library on the system card, src/card2lib.h): the games, folders and
+sizes its last read found, with the card's serial and size, the ZyperOS
+version and the systems it was read for. Any of them different, or a list
+that is not whole, and it is not used: the card is read first, as with no
+list. With games on the system card, the first frame is theirs and the
+second card's join right after it. With none there, and the second card
+mounted already, its games are on the first frame. Either way the card is read
+again behind them, and what changed on it since joins then; the list is
+written again only when the card is not as it says, whole or not at all, on
+a thread of its own. A game that is gone from the card and started before that
+read is done is refused ("couldn't start it"), with no save and no play time written for it,
+and the card is read again. A card that is out, or being checked, brings
+nothing from the list until it is mounted. A system card with no room, or
+read only, keeps no list, and says so in zyperos.log alone. While there is no
+game on the home yet and the second card is on its way, the page is the empty
+home's own for it (11.19), never "No games yet"; MENU > Downloads says the
+same words, and takes the games as they join. While cardslot reads or checks
+the card, or its games are listed, the card's mark is in the status corner
+(11.12). When they join: "Second card ready: 9 games joined"; a card used before and put in
 later says "Second card back: its games are in". The listing runs on a thread
 of its own; the join is one step on the shelf's pass, every shelf built again
 from the games it already shows with nothing of the system card read again,
@@ -13828,7 +13975,8 @@ core keeps of its own in `Saves/` as they are (PSP's SAVEDATA is in
 "ZyperOS Cores.txt": a state loads only in its core.
 
 **Delete Game** (my pick: Only the Game). With Sync on its question says
-the saves and states stay, for the other devices, and they do.
+the saves and states stay, for the other devices, and they do; so do its
+cheats and which of them are on.
 
 **Motion and sound.** The pages are the Link Cable's panel and MENU's
 pages, opening and closing as every panel (8.2); the dots step every 300
@@ -14270,7 +14418,8 @@ One row is always open, so the list is as tall wherever the cursor is. As it
 moves, the row it leaves closes by what the next one opens, over **move**,
 and no other row moves. The two lines come in over **quick** as their row
 opens, never after it: the games round the cursor have theirs read ahead, one
-a frame, and kept. Held down, the list is names and covers. Two copies of a
+a frame, and kept. Held down, the list is names and covers, and no details are
+read until the frame that shows them. Two copies of a
 game on one system have what tells them apart in their names already.
 
 **The fill** goes a section past the margins, as the List's, by Highlight
@@ -14279,9 +14428,11 @@ the name and its details keep one edge.
 
 **The tile** (`src/covertile.h`): the whole cover, never cropped, on a
 square of its own colors, blurred and toned toward the **ground**. It is made
-once, at the panel's own pixels, as the picture lands; covers land as they
-come, a **raised** square in their place till then, and what the window has
-passed is not waited for. A game with **no art** has a tile in its system's
+once, at the panel's own pixels, by the art worker that read the picture, so
+a held direction costs the frame its upload and no more. The covers of the
+twelve rows ahead are asked for before their rows come; one not in yet is a
+**raised** square till then, and what the window has passed is not waited
+for, and is kept for a turn back. A game with **no art** has a tile in its system's
 color with its short tag in **chrome**, 4 clear of its edges: on two lines
 where one is too wide (NEO GEO), and SCD, SVM and BOR for the three whose
 first word alone would fill it.
@@ -14360,7 +14511,11 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   songs · 36 min"; where one line does not hold the three, how long it
   plays is on a line of its own under the others, never cut), and at the
   right its songs in the order they play, each
-  with its number and its length. All Songs and a playlist are the same page.
+  with its number and its length. All Songs and a playlist are the same page,
+  and so is what Search found: there the cover is the album of the song under
+  the cursor, the words under it the list's own. It is asked for where the
+  cursor rests, not for each row a held key passes; until it is in, the cover
+  before stays for **turn** at most, then an empty tile.
 - **Playlists** (`Music / Playlists`): the four ZyperOS keeps by itself,
   each a mark on a tile of **raised** (**Favorites** a heart, **Recently
   Added** a record, **Recently Played** a clock, **Most Played** a cup),
@@ -14477,7 +14632,10 @@ value is the minutes it has left. When it is due the music pauses, and is
 not stopped: the song is where it was, and Auto Off turns the handheld off
 from there as with any paused music. End of Song pauses in the song's last
 350 ms, so the next song is never heard, and waits through a song changed
-by hand. It is Off after a restart.
+by hand. It is Off after a restart. Over your PICO-8 it goes with the music
+from process to process (`src/mp4hand.h`): the launcher, the follower beside
+PICO-8 and the in-game menu each take the timer with the queue, due at the
+same moment.
 
 **Menu Music in the player** (Board 18): where the card's Menu Music folder
 has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
@@ -14494,13 +14652,32 @@ the queue names each song's own artist and album.
 **Playlists are files** (`src/playlist.h`): an .m3u8 in `Music/Playlists`,
 a song a line by its path from the file's folder, so a computer's player
 reads what the handheld writes and the handheld reads a computer's (an .m3u
-too, its notes passed over, its backslashes read). The favorites are one of
+too, its backslashes read). The favorites are one of
 them, `Favorites.m3u8`. A song that is no longer on the card is left out of
-the page and kept in the file. **Recently Added** is the fifty songs whose
+the page and kept in the file. So is every line that is no song here: a
+computer's notes (`#EXTINF`, `#PLAYLIST`) and a path from the computer's own
+disk stay in the file, in their place, when a song is added, moved or taken
+out; a song taken out takes its own notes with it. A file that was not read
+whole (past 8 MB, not text) is shown and never written. A playlist's name
+can change in its capitals alone. **Recently Added** is the fifty songs whose
 files are newest by the index; **Recently Played** and **Most Played** are
 the fifty last started and most started, from a record of what was played
 kept beside the index (`Music/.media/plays.tsv`, `src/mp4plays.h`), a song
 counted as it starts.
+
+**A song that moves keeps its place in them.** A song is known by its path,
+so whatever moves a song's file or folder says so once: "this path is now
+that path" (`src/pathmove.h`). The playlists, the favorites, the plays, the
+queue kept for the next start, the row of where MP4 was, a book's and a
+video's place and what Album Art remembers each listen and follow
+(`src/mp4moved.h`, `src/shelfbuild.c`). The system's own move, an album
+straight in `Music/` filed under its artist, goes through it whole: the
+move is written down, the lists change, then the folder is renamed, and a
+list that cannot be written or a card that refuses leaves all of it as it
+was; after a power cut the next start finishes it or takes it back, by
+where the folder is. File Transfer's Rename and Tidy names say their moves
+the same way. A card changed on a computer says nothing: its playlists keep
+the lines of songs they no longer find, as above.
 
 **Covers** on these pages are decoded on a thread of their own and made
 small there (`src/mp4thumb.h`): a row's box is **track** until its cover is

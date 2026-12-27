@@ -484,19 +484,22 @@ typedef struct {
 } sysrow;
 static sysrow  g_sys[ART_ROWS];
 
-/* The games of `r`'s folder that are not its (src/dlcard2.h): its folders
- * before it are the rows before it */
-static const dl_apart *row_apart(const sysrow *r)
-{
-	static dl_apart a;
-
-	snprintf(a.twin, sizeof a.twin, "%s", r->twin);
-	a.n = 0;
-	for (const sysrow *q = g_sys; q < r && a.n <= LIB_SIBS; q++)
-		if (q->away == r->away && !strcmp(q->key, r->key)) a.before[a.n++] = q->folder;
-	return &a;
-}
 static int     g_nsys;
+
+/* The games of `r`'s folder that are not its (src/dlcard2.h): its system's
+ * folders on its card are the rows of both */
+static const dl_apart *row_apart(const sysrow *r, dl_apart *a)
+{
+	snprintf(a->twin, sizeof a->twin, "%s", r->twin);
+	a->n = a->at = 0;
+	for (const sysrow *q = g_sys; q < g_sys + g_nsys && a->n <= LIB_SIBS; q++)
+		if (q->away == r->away && !strcmp(q->key, r->key)) {
+			if (q == r) a->at = a->n;
+			a->folder[a->n++] = q->folder;
+		}
+	return a;
+}
+
 static char    g_romdir[LIB_PATH];
 /* The second card asked for the next art_begin (art_card2), and the run's
  * own copy; its part left once `there` said no */
@@ -1685,6 +1688,7 @@ void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
 
 	art_cancel();
 	memset(&g_st, 0, sizeof g_st);
+	mf_notes_clear();
 	g_lr_good = g_lr_dead = false;
 	g_si = g_ri = 0;
 	g_nretry = g_qi = 0;
@@ -2121,7 +2125,7 @@ static int details_count(const sysrow *r, const char *dir)
 		lib_free(&l);
 		return 0;
 	}
-	dl_apart_drop(&l, row_apart(r), r->root, r->exts);
+	dl_apart_drop(&l, row_apart(r, &(dl_apart){ 0 }), r->root, r->exts);
 	have = cover_stems(dir, &nhave);
 	db_titles_load(db_lib(), folder, &titles);
 	db_ss_misses_load(db_lib(), folder, now - SS_MISS_DAYS * 86400LL, now + 86400, &miss);
@@ -2314,7 +2318,7 @@ int art_step(void)
 		if (g_ss_stop) { g_si = g_nsys; return 1; }
 		if (g_dcount[g_si] > 0 &&
 		    lib_scan(g_sys[g_si].root, g_sys[g_si].folder, g_sys[g_si].exts, &g_meta_games)) {
-			dl_apart_drop(&g_meta_games, row_apart(&g_sys[g_si]), g_sys[g_si].root,
+			dl_apart_drop(&g_meta_games, row_apart(&g_sys[g_si], &(dl_apart){ 0 }), g_sys[g_si].root,
 			              g_sys[g_si].exts);
 			misses_load(g_sys[g_si].folder);
 			g_phase = P_META;
@@ -2417,7 +2421,7 @@ int art_step(void)
 			g_rdir[0] = 0;
 			g_nroms = 1;
 		} else {
-			read_roms(dir, g_sys[g_si].exts, row_apart(&g_sys[g_si]));
+			read_roms(dir, g_sys[g_si].exts, row_apart(&g_sys[g_si], &(dl_apart){ 0 }));
 		}
 		if (g_nroms == 0) return next_system(NO_WHY);
 
@@ -2895,6 +2899,8 @@ void art_status(art_progress *out)
 	 * a run-level fact rather than a system-level one - the pass stops for
 	 * the whole run - so it cannot be written when it happens: the next
 	 * system's own report would overwrite it a moment later. */
+	if (mf_card_full() && !out->problem[0])
+		snprintf(out->problem, sizeof out->problem, "%s", T(S_GAMEMENU_SYSTEM_FULL));
 	if (g_ss_note != NO_WHY && !out->problem[0])
 		snprintf(out->problem, sizeof out->problem, "%s", T(g_ss_note));
 	if (g_sg_note != NO_WHY && !out->problem[0])

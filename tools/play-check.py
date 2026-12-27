@@ -432,12 +432,12 @@ def matches(fixture, frame, size, px):
     return False, f'{bad} of {W * H} pixels differ from fixture frame {(frame - 1) % FRAMES}'
 
 
-PARTS = ('#dpad', '#b', '#a', '#select', '#start', '.state', '#keys', '.switch')
+PARTS = ('#dpad', '#b', '#a', '#select', '#start', '.state', '#keysbtn', '.switch')
 
 
 def apart(tab):
     """The pad's parts on the screen and clear of each other: the d-pad, B,
-    A, SELECT and START, the status, the keys and Picture off, and the
+    A, SELECT and START, the status, the keys' button and Picture off, and the
     picture where it shows; [] or what is wrong"""
     return tab.js("""(() => {
         const parts = [...%s, '#screen'].map((s) => [s, document.querySelector(s).getBoundingClientRect()])
@@ -951,7 +951,7 @@ LAYOUT = """(() => {
         return { top: b.top, bottom: b.bottom, w: b.width, h: b.height, shown: e.getClientRects().length > 0 }; };
     const g = getComputedStyle(document.getElementById('game'));
     const art = document.getElementById('art'), ab = art.getBoundingClientRect();
-    return { pic: r('#screen'), view: r('#view'), bar: r('.bar'), keys: r('#keys'), dpr: devicePixelRatio,
+    return { pic: r('#screen'), view: r('#view'), bar: r('.bar'), keys: { shown: (L.caps || []).length > 0, caps: (L.caps || []).map((k) => k.cap) }, dpr: devicePixelRatio,
              art: [art.width, art.height, ab.width * devicePixelRatio, ab.height * devicePixelRatio],
              inner: innerHeight - parseFloat(g.paddingTop) - parseFloat(g.paddingBottom) }; })()"""
 
@@ -1026,8 +1026,75 @@ def sized(tab, name, got, keys, px):
           f"{name}: an NES pixel is {px} device pixels each way, whole: {each:.2f} "
           f"({pic['w']:.1f}x{pic['h']:.1f} at {got['dpr']}x)")
     check(got['keys']['shown'] == keys, f"{name}: the keys {'shown' if keys else 'not shown'}")
+    if keys:
+        check(sorted(got['keys']['caps']) == ['down', 'enter', 'left', 'right', 'shift', 'up', 'x', 'z'],
+              f"{name}: every key has its cap: {got['keys']['caps']}")
     bad = apart(tab)
     check(not bad, f'{name}: the picture and the pad clear of each other{": " + str(bad) if bad else ""}')
+
+
+CAP = """((id) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const k = (L.caps || []).find((q) => q.id === id);
+    if (!k) return done('none');
+    const art = document.getElementById('art'), g = document.getElementById('game').getBoundingClientRect(), a = art.getBoundingClientRect(), r = art.width / a.width;
+    const p = art.getContext('2d').getImageData((k.cx - k.w * .36 + g.left - a.left) * r, (k.cy + g.top - a.top) * r, 1, 1).data;
+    done(p[3] < 200 ? 'dim' : p[0] === 190 && p[1] === 242 ? 'lit' : 'on'); }))))"""
+
+
+def keys_guide(browser, rig, say):
+    """A computer's keys beside the buttons: each lights with its button,
+    whoever holds it; dim, with a word of how they come back, while another
+    window has the keyboard; their button in the bar takes them away and
+    brings them back, and the page keeps that; a tablet has them from the
+    first key pressed"""
+    cap = lambda button: t.js(f'{CAP}({json.dumps(button)})')
+    caps = 'L.caps ? L.caps.length : 0'
+    button = "document.getElementById('keysbtn')"
+    t = browser.tab(1280, 800, 1, phone=False)
+    try:
+        t.open(rig.origin + '/play/')
+        t.until("document.getElementById('screen').style.width !== ''")
+        # A third link, told the game is full: as a player's, with no more said
+        check(t.until("state === 'full'"), 'a third link is told the game is full')
+        t.js("if (ws) ws.onclose = ws.onmessage = null; clearTimeout(retry); reach = true; show('playing', 2); keysLamp()")
+        check(t.js(caps) == 8 and t.js(f"{button}.getClientRects().length > 0 && {button}.getAttribute('aria-pressed') === 'true'"),
+              f'a computer has the keys by the buttons and their button in the bar: {t.js(caps)}')
+        for key, which in (('x', 'a'), ('z', 'b'), ('Shift', 'select'), ('Enter', 'start'), ('ArrowUp', 'up'), ('ArrowLeft', 'left')):
+            t.js(f"document.dispatchEvent(new KeyboardEvent('keydown', {{ key: '{key}', code: 'k{key}', bubbles: true, cancelable: true }}))")
+            now = [cap(which), t.js(f'(mask & P2PAD.BIT.{which}) !== 0'), sum(cap(b) == 'lit' for b in ('a', 'b', 'select', 'start', 'up', 'left'))]
+            t.js(f"document.dispatchEvent(new KeyboardEvent('keyup', {{ key: '{key}', code: 'k{key}', bubbles: true, cancelable: true }}))")
+            check(now == ['lit', True, 1] and cap(which) == 'on', f'{key} lights its cap alone, with {which}: {now}, then {cap(which)}')
+        words = t.js("document.getElementById('keys').textContent")
+        check(all(w in words for w in (say['play.key.arrows'], 'X A', 'Z B', say['play.key.enter'])), f'a screen reader is told them: {words!r}')
+        # The keyboard in another window: the browser's own word for it
+        t.js("reach = null; Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false }); window.dispatchEvent(new Event('blur'))")
+        lamp = "document.getElementById('keyslamp')"
+        check(cap('a') == 'dim' and t.js(f'!{lamp}.hidden && {lamp}.textContent.trim()') == say['play.keys.off'],
+              f"another window has the keyboard: dim, and how they come back: {t.js(lamp + '.textContent')!r}")
+        t.js("Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => true }); window.dispatchEvent(new Event('focus'))")
+        check(cap('a') == 'on' and t.js(f'{lamp}.hidden'), 'back here: they play again, and nothing is said')
+        pic = "JSON.stringify([L.pic, L.a, L.b])"
+        was = t.js(pic)
+        t.js(f'{button}.click()')
+        check(t.js(caps) == 0 and t.js(f"{button}.getAttribute('aria-pressed')") == 'false' and t.js(pic) == was,
+              'their button takes them away, and the picture, B and A stay where they are')
+        t.open(rig.origin + '/play/?again')
+        t.until("document.getElementById('screen').style.width !== ''")
+        check(t.js(caps) == 0, 'the page opened again keeps that')
+        t.js(f'{button}.click()')
+        check(t.js(caps) == 8, 'and the button brings them back')
+    finally:
+        t.close()
+    t = browser.tab(1024, 768, 2)
+    try:
+        t.open(rig.origin + '/play/')
+        t.until("document.getElementById('screen').style.width !== ''")
+        t.js("Object.defineProperty(MOUSE, 'matches', { get: () => false }); keyboardHere()")
+        check(t.js(caps) == 0 and not t.js(f'{button}.getClientRects().length'), 'a tablet has no keys and no button for them')
+        t.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', bubbles: true, cancelable: true }))")
+        check(t.js(caps) == 8 and t.js(f'{button}.getClientRects().length > 0'), f'the first key pressed on it brings them: {t.js(caps)}')
+    finally:
+        t.close()
 
 
 def picture_off(tab, rig, fixture, say):
@@ -1673,13 +1740,19 @@ def main():
             run('draws_the_frames', draws_the_frames, tab, rig, fixture, say)
             run('no_pin_asked', no_pin_asked, tab, rig, fixture, say)
             run('keyboard_to_pad', keyboard_to_pad, tab, rig, fixture, say)
+            # The keys were pressed on a phone, which has them from there: a
+            # phone again, for what is held to be one
+            tab.js('typed1 = false; keyboardHere()')
             run('touch_to_pad', touch_to_pad, tab, rig, fixture, say)
             run('touch_areas', touch_areas, tab, rig, fixture, say)
             run('dpad_leans', dpad_leans, tab, rig, fixture, say)
             run('keys_press', keys_press, tab, rig, fixture, say)
             run('haptics', haptics, tab, rig, fixture, say)
             run('status_and_buttons', status_and_buttons, tab, rig, fixture, say)
+            tab.js('typed1 = false; keyboardHere()')
             run('picture_size', picture_size, tab, rig, fixture, say)
+            run('keys_guide', keys_guide, browser, rig, say)
+            tab.dt.call('Page.bringToFront')
             run('picture_off', picture_off, tab, rig, fixture, say)
             run('left_and_back', left_and_back, tab, rig, fixture, say)
             run('theme_from_handheld', theme_from_handheld, browser, rig.origin, tmp / 'web', say)

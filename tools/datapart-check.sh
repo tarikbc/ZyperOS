@@ -107,6 +107,50 @@ done
 	ok "px2: the repair's report on the card says why it ran" ||
 	bad "px2: the report: $(cat "$T/mnt/card-check.txt" 2> /dev/null)"
 
+# Then ZyperOS's own start (package/zyperos/zyperos.init) on such a card, the
+# init as it ships with its paths moved: the games partition that stayed
+# unmounted is no new card. It said "Setting up ZyperOS" for ever, over a copy
+# that had nowhere to go; it says the card is damaged (C4), copies nothing,
+# writes nothing where the card would be, and POWER works. A new card, mounted
+# and empty, gets its copy as ever.
+D=$T/init
+mkdir -p "$D/seed/ZyperOS" "$D/seed/Roms/GB" "$D/sbin"
+printf '#!/bin/sh\necho powerkey >> "%s/ran"\n' "$D" > "$D/sbin/powerkey"
+printf 'echo launch >> "%s/ran"\n' "$D" > "$D/seed/ZyperOS/launch.sh"
+echo launcher > "$D/seed/ZyperOS/zyperos.elf"
+echo systems > "$D/seed/ZyperOS/systems.cfg"
+chmod 755 "$D/sbin/powerkey"
+sed -e "s|/tmp/|$D/tmp/|g" -e "s|^CARD=.*|CARD=$D/card|" -e "s|^SEED=.*|SEED=$D/seed|" \
+	-e "s|/usr/lib/zyperos/|$D/none/|g" -e "s|> /dev/kmsg|>> $D/kmsg|g" -e "s|/usr/sbin/|$D/sbin/|g" \
+	-e "s|/etc/default/|$D/none/|g" -e "s|/run/|$D/tmp/|g" \
+	"$ROOT/plastron/buildroot/package/zyperos/zyperos.init" > "$D/zyperos.init"
+printf '#!/bin/sh\n' > "$T/bin/sync"
+chmod 755 "$T/bin/sync"
+# starts MOUNTED: what a start on an empty card folder leaves: the last step
+# said, whether the setup's line was asked for, the files on the card, what ran
+starts() {
+	rm -r "$D/card" "$D/tmp" "$D/ran" "$D/kmsg" 2> /dev/null
+	mkdir -p "$D/card" "$D/tmp"
+	echo "/dev/root / squashfs ro 0 0" > "$D/mounts"
+	# With no partition over it the folder is the root's, which is read-only
+	if [ "$1" = no ]; then chmod 555 "$D/card"; else echo "/dev/data $D/card exfat rw 0 0" >> "$D/mounts"; fi
+	(PATH=$T/bin:$PATH ZYPEROS_MOUNTS=$D/mounts SPLASH_STAGE=$D/tmp/stage KMSG=/dev/null
+	 export PATH ZYPEROS_MOUNTS SPLASH_STAGE KMSG
+	 sh "$D/zyperos.init" start 2> "$D/err")
+	n=0
+	while [ ! -s "$D/ran" ] && [ $n -lt 100 ]; do n=$((n + 1)); sleep 0.1; done
+	echo "stage=$(cat "$D/tmp/stage") setup=$([ -e "$D/tmp/splash-copy" ] && echo said || echo no)" \
+		"files=$(find "$D/card" -type f | wc -l | tr -d ' ') ran=$(tr '\n' ' ' < "$D/ran")"
+}
+got=$(starts no)
+[ "$got" = "stage=C4 setup=no files=0 ran=powerkey " ] &&
+	grep -q "games partition is not mounted" "$D/kmsg" &&
+	ok "a card that would not mount: said (C4), nothing copied, POWER works" ||
+	bad "a card that would not mount: $got"
+got=$(starts yes)
+[ "$got" = "stage=L1 setup=said files=3 ran=launch " ] && ok "a new card, mounted and empty: copied and started" ||
+	bad "a new card: $got; $(cat "$D/err")"
+
 # The memory's rate in the kernel's log (the RK3326's datapart): at the step
 # the driver has, left at the loader's by a driver that could not move it, and
 # with no driver at all; the start goes on in each

@@ -140,7 +140,7 @@ del os.environ["ZYPEROS_FLAG_DIR"]
 WANT = {4: ["https://discord.gg/Ust8sE22Tm"], 5: ["https://zyperos.com/tip/"]}
 zbar = shutil.which("zbarimg")
 if not zbar:
-    print("note: no zbarimg here, the last pages' codes are not read back")
+    print("skipped: the last pages' codes read back, no zbarimg here")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from handhelds import ids  # noqa: E402
 for device in ids():   # every handheld in config/handhelds

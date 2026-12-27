@@ -53,15 +53,34 @@ static char *words_of(jsv root, const char *name, size_t len)
 	return text;
 }
 
+/* The reply is all there: an object, closed after its last member. One cut
+ * short has some of its words, or none where it has them */
+static bool whole(jsv root)
+{
+	jsv it = { 0 }, key, val;
+	const char *p;
+
+	while (js_next_member(root, &it, &key, &val)) { }
+	if (!it.b) return false;
+	for (p = it.e; p < root.e && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n'); p++) { }
+	return p < root.e && *p == '}';
+}
+
 lf_kind lf_words(const char *json, size_t len, char **out)
 {
 	jsv root, v;
 
 	*out = NULL;
-	if (!json || !len) return LF_NONE;
+	if (!json || !len) return LF_BAD;
 	root = js_root(json, len);
+	if (!whole(root)) return LF_BAD;
 	if (js_member(root, "instrumental", &v) && js_is_true(v)) return LF_INSTRUMENTAL;
 	if ((*out = words_of(root, "syncedLyrics", len))) return LF_SYNCED;
 	if ((*out = words_of(root, "plainLyrics", len))) return LF_PLAIN;
+	/* With none of the three it is no reply of LRCLIB's (another service's,
+	 * a network's own). It was taken for "no words" before, and the
+	 * song was then not asked about for a month. */
+	if (!js_member(root, "instrumental", &v) && !js_member(root, "syncedLyrics", &v) && !js_member(root, "plainLyrics", &v))
+		return LF_BAD;
 	return LF_NONE;
 }

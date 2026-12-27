@@ -10,18 +10,25 @@ import { readsLogs } from "./media.js";
 import { unlimited } from "./limits.js";
 import { notFound } from "./pages/layout.js";
 import { tr, en, tk } from "./i18n.js";
+import { BOARD_GROUPS } from "./gen/boards.js";
 
 export const NEEDS = {
   logs: { ask: tk("your logs"), label: tk("Your logs"), how: tk("The Logs part of this page says how to get them.") },
   board: { ask: tk("your board"), label: tk("Your board"), how: tk("Printed on the board under the back cover, as ZyperOS Installer's Board step lists it. A picture of it helps too.") },
-  version: { ask: tk("your ZyperOS version"), label: tk("Your ZyperOS version"), how: tk("MENU > About ZyperOS shows it.") },
+  version: { ask: tk("your ZyperOS version"), label: tk("Your ZyperOS version"), how: tk("MENU > System > About ZyperOS shows it. 1.1.2: MENU > About ZyperOS.") },
   install: { ask: tk("how you installed it"), label: tk("How you installed it"), how: tk("ZyperOS Installer's Erase and install, its Update card, its Update over Flash Drive, or System Update on the handheld.") },
-  restart: { ask: tk("the Last Restart code"), label: tk("The Last Restart code"), how: tk("MENU > About ZyperOS > Last Restart, for example K1W · 0.6 s.") },
+  restart: { ask: tk("the Last Restart code"), label: tk("The Last Restart code"), how: tk("MENU > System > About ZyperOS > Last Restart, for example K1W · 0.6 s. 1.1.2: MENU > About ZyperOS.") },
   game: { ask: tk("the game or port"), label: tk("The game or port"), how: tk("Its system, and its file name with the file type, for example .gba or .zip.") },
   card: { ask: tk("your card"), label: tk("Your card"), how: tk("Its brand and size, and if other cards do the same.") },
   retry: { ask: tk("a try on the newest version"), label: tk("A try on the newest version"), how: tk("Try it again on the newest version and say if it still happens.") },
   picture: { ask: tk("a picture or video"), label: tk("A picture or video"), how: tk("Of the screen when it happens. Add a picture under Pictures, or a link to a video in a comment.") },
 };
+// With the logs of an R36S that is or may be a clone: only the first start's record
+// (plastron's setuplog) says which memory the board has, and it stays on the card's
+// boot partition, which the handheld's Download logs does not read
+const GENUINE = new Set(BOARD_GROUPS.filter(g => ["Most common", "Other boards"].includes(g.label)).flatMap(g => g.names));
+export const SETUP_FILE = tk("If your R36S is a clone, please also add zyperos-setup.txt: turn the handheld off, put its system card in a computer, open the small drive R36SBOOT, and attach the file from there. Download logs does not include it.");
+export const wantsSetupFile = (k, r) => k === "logs" && r.handheld === "R36S" && !GENUINE.has(r.board);
 const OPEN = r => r && !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
 const keys = s => String(s || "").split(",").filter(k => NEEDS[k]);
 // What a request still waits for, for its email (src/notify.js)
@@ -135,7 +142,7 @@ export async function askBlock(env, r, p) {
   const fresh = r.asked_at && r.asked_at > now() - 86400000;
   return html`<section class="ask${ks.length ? " waiting" : ""}" id="ask" aria-label="${tr("Questions")}">
 ${ks.length ? html`<p class="askhead"><b>${tr("Waiting for an answer")}</b>${asker ? html`<span>${mine ? tr("{name} asks you", { name: asker.name }) : tr("{name} asks the reporter", { name: asker.name })}</span>` : ""}</p>
-<ul class="needs">${ks.map(k => html`<li><b>${tr(NEEDS[k].label)}</b><span>${tr(NEEDS[k].how)}</span></li>`)}</ul>
+<ul class="needs">${ks.map(k => html`<li><b>${tr(NEEDS[k].label)}</b><span>${tr(NEEDS[k].how)}</span>${wantsSetupFile(k, r) ? html`<span>${tr(SETUP_FILE)}</span>` : ""}</li>`)}</ul>
 ${r.asked_note ? html`<p class="asknote">${r.asked_note}</p>` : ""}
 ${mine ? html`<p class="small">${ks.includes("logs") ? tr("Answer in a comment below, and add your logs under Logs. Your answer ends the wait.") : tr("Answer in a comment below. Your answer ends the wait.")}</p>` : ""}
 ${can ? html`<form method="post" action="${`/board/${r.id}/answered`}"><button class="btn quiet">${tr("Mark as answered")}</button></form>` : ""}` : ""}

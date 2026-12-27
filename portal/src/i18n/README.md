@@ -27,7 +27,7 @@ English (`src/translate.js`); a visitor's browser translates that if they want.
    the Board stores (an item's history, the bell), shown with `trStored()`;
    `T("English")` in `public/board/board.js`. A sentence with a link is one
    key with a `{link}` value, never pieces glued in English's order. A menu
-   or row of the handheld the Board names (MENU > About ZyperOS) is the
+   or row of the handheld the Board names (MENU > System > About ZyperOS) is the
    handheld's own string, `fw("sysmenu.about")` from `res/strings/`, so it
    reads the same on both.
 2. `node tools/gen-header.mjs`, then add the key to all nine files.
@@ -57,6 +57,7 @@ The handheld's own words where the Board shows the same thing
 | Sign in (sysmenu.sign_in) | 登录 | Iniciar sesión | Entrar | Se connecter | Anmelden | サインイン | Accedi | Đăng nhập | 로그인 |
 | System Update (updatepage.title) | 系统更新 | Actualización del sistema | Atualização do sistema | Mise à jour du système | Systemupdate | システムアップデート | Aggiornamento di sistema | Cập nhật hệ thống | 시스템 업데이트 |
 | About ZyperOS (sysmenu.about) | 关于 ZyperOS | Acerca de ZyperOS | Sobre o ZyperOS | À propos de ZyperOS | Über ZyperOS | ZyperOS について | Informazioni su ZyperOS | Giới thiệu ZyperOS | ZyperOS 정보 |
+| System (sysmenu.tab_system) | 系统 | Sistema | Sistema | Système | System | システム | Sistema | Hệ thống | 시스템 |
 | Language (menu.language) | 语言 | Idioma | Idioma | Langue | Sprache | 言語 | Lingua | Ngôn ngữ | 언어 |
 | Bug / Idea (a post's kind) | 问题 / 建议 | Error / Idea | Bug / Ideia | Bug / Idée | Fehler / Idee | 不具合 / アイデア | Bug / Idea | Lỗi / Ý tưởng | 버그 / 아이디어 |
 | request (a bug or an idea on the Board) | 反馈 | solicitud | pedido | demande | Eintrag | 投稿 | richiesta | yêu cầu | 요청 |

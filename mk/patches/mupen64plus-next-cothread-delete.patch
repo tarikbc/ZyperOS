@@ -1,0 +1,40 @@
+mupen64plus_next (libretro/mupen64plus-libretro-nx f275caf): retro_init makes
+the libco cothread the emulation runs on, with an 8 MiB stack from memalign
+(libco/aarch64.c), and nothing deletes it. RetroArch ends with its core, but
+Diatom stays up between games and closes this core after each one
+(one_game_per_load), so the pointer goes with the library and every
+Nintendo 64 game leaves 8 MiB of heap behind. On an R36S, ten starts of Super
+Mario 64 left ten chunks of 8,389,136 bytes, each a cothread's stack with its
+return addresses at the top.
+
+retro_deinit deletes it, after the emulation's last switch back. The threaded
+renderer makes its own cothread at the load, over the one retro_init made:
+that one goes first. The develop branch still leaks both.
+
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -744,6 +744,14 @@
+        }
+     }
+ 
++    /* The cothread retro_init made for the emulation: its 8 MiB stack is on
++     * the heap, and it is switched to no more. */
++    if (game_thread)
++    {
++       co_delete(game_thread);
++       game_thread = NULL;
++    }
++
+     CoreShutdown();
+     deinit_audio_libretro();
+ 
+@@ -1954,6 +1962,9 @@
+     {
+        initializing = true;
+        retro_thread = co_active();
++       /* retro_init made one for the unthreaded renderer, never switched to */
++       if (game_thread)
++          co_delete(game_thread);
+        game_thread = co_create(65536 * sizeof(void*) * 16, gln64_thr_gl_invoke_command_loop);
+     }
+ 

@@ -23,12 +23,23 @@
 # The result is checked before it is installed, as build-flycast2021.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Two patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Six patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
 # retro_unload_game never freed the ROM image, so every N64 game left its
-# ROM's size behind in Diatom (parallel-n64's master, 352e808c). The patches
+# ROM's size behind in Diatom (parallel-n64's master, 352e808c).
+# mk/patches/parallel-n64-glide-programs.patch: Glide64 deleted one of its
+# shader programs as a game ended, and left the rest in Diatom's GL driver.
+# mk/patches/parallel-n64-glide-tables.patch: nor did it free its table of
+# depth values, half a megabyte a game.
+# mk/patches/parallel-n64-crc32-armv8.patch: Glide64's CRC-32 of every
+# texture with the CPU's own CRC32 instructions, where a table took a tenth
+# of the emulation thread on the RK3326.
+# mk/patches/parallel-n64-glide64-joined-draws.patch: Glide64 drew every
+# polygon with a draw call of its own and set the whole GL state before each;
+# now the triangles are joined while the state stays, which takes an eighth
+# of a core off Diatom's main thread in F-Zero X on an RK3326. The patches
 # say more. mk/core-stamp.sh stamps the core with them, so a core built
 # without them is never put on a card.
 #
@@ -52,7 +63,7 @@ SRC=${1:-/tmp/zyperos-parallel-n64}
 PIN=334998e6129debe50f7ef9c5cd1e995460ae2da8   # libretro/parallel-n64, ROGUE OS's "2.0-rc2 334998e"
 TAR_SHA=8fa8b47f718c8f8d003108c22c67b906995c8315aa9dd385eb413bb70b68d7d7
 SOURCE_DATE_EPOCH=1794096000   # 2026-11-08T00:00:00Z; __DATE__ "Nov  8 2026"
-SHA=3c983b18f4ececc4f23a9661217f05327ff0437f1b15800c5a703ed006d256b6
+SHA=2132a18750cca533a77eb39d6a5a67bce9a399c6c9d3bcc46ce70a6060858fe3
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -67,7 +78,14 @@ rm -rf "$SRC/parallel-n64-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/parallel-n64-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-andimm64-genimm.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch")
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-free-rom-on-unload.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-programs.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-tables.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-crc32-armv8.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide64-joined-draws.patch")
+# What a game's shader programs leave in the GL driver: the source
+# before the glide-programs patch fails here
+sh "$ROOT/mk/n64-glide-programs-check.sh" "$SRC/parallel-n64-$PIN"
 sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/parallel-n64-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/parallel-n64-$PIN:/src" -w /src \
@@ -84,6 +102,8 @@ strip --strip-unneeded $so
        echo "!! undefined symbols - the core will not dlopen" >&2; exit 1; }
 '
 SO="$SRC/parallel-n64-$PIN/parallel_n64_libretro.so"
+# What each game leaves in Diatom, in memory and in the GL driver
+sh "$ROOT/mk/n64-start-check.sh" "$SO"
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! parallel_n64 sha256 $GOT, expected $SHA" >&2

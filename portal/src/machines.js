@@ -19,12 +19,19 @@ import { tr } from "./i18n.js";
 import { alarmsForReport } from "./control-room.js";
 import { answersWaiting } from "./decisions.js";
 import { saving } from "./reads.js";
+import { checkWorkers } from "./worker-machines.js";
 
 // A machine that sent nothing for this long is silent: its numbers leave the
 // stations, and the page says when it was last seen
 export const SILENT_MS = 5 * 60000;
-export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, session: 80, sessions: 60, title: 120, recap: 400, ask: 200, answers: 4, answer: 40, model: 60, app: 40, uses: 8, usage: 6, program: 40, cores: 1024, memMb: 1e8, bytes: 262144, machines: 5, slots: 64, count: 100000 };
-const KINDS = ["build", "train", "device", "other"];
+export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, names: 20, flaky: 5, session: 80, sessions: 60, title: 120, recap: 400, ask: 200, answers: 4, answer: 40, model: 60, app: 40, uses: 8, usage: 6, program: 40, cores: 1024, memMb: 1e8, bytes: 262144, machines: 5, slots: 64, count: 100000 };
+// "light" is places for small jobs beside the build slots: they count in no
+// number of the line. A machine sends a kind only after an answer named it
+// (lane_kinds, below), since a kind that is not here refuses the whole report
+export const KINDS = ["build", "train", "device", "other", "light"];
+// What a small job waits for: a free place, the checks that measure time, or a
+// merge train or a preflight, which may measure time at any moment
+export const LIGHT_WHY = ["places", "timing", "train"];
 // What a job says it is, and its class in the build queue: 1 a release build,
 // 2 a merge train, 3 work that goes first, 5 other declared work. A job that
 // declared nothing has no class and comes after them all
@@ -158,11 +165,55 @@ function trainEnd(r, t) {
   if (r.stage != null && r.stage !== "" && !TRAIN_STAGES.includes(r.stage)) return { error: `a row's "stage" is one of ${TRAIN_STAGES.join(", ")}` };
   if (r.eta != null && !(Number.isInteger(r.eta) && r.eta > 0 && r.eta < t + END_MAX)) return { error: 'a row\'s "eta" is a time in milliseconds, a week ahead at most' };
   if (r.late != null && typeof r.late !== "boolean") return { error: 'a row\'s "late" is true or false' };
-  return { end: { ...(r.stage ? { stage: r.stage } : {}), ...(r.eta ? { eta: r.eta } : {}), ...(r.late ? { late: true } : {}) } };
+  // It runs no gate of its own: it rests on an earlier one, with that one's numbers when they are known
+  if (r.rests != null && !isObj(r.rests)) return { error: 'a row\'s "rests" is an object' };
+  const rests = r.rests ? halvesOf(r.rests) : null;
+  if (rests && rests.error) return rests;
+  return { end: { ...(r.stage ? { stage: r.stage } : {}), ...(r.eta ? { eta: r.eta } : {}), ...(r.late ? { late: true } : {}), ...(rests ? { rests: rests.more } : {}) } };
+}
+// A light place's job: when its time is over, or what it waits for
+function light(r, t) {
+  if (r.until != null && !(Number.isInteger(r.until) && r.until > r.since && r.until < t + END_MAX)) return { error: 'a row\'s "until" is a time in milliseconds, after its "since" and a week ahead at most' };
+  if (r.why != null && r.why !== "" && !LIGHT_WHY.includes(r.why)) return { error: `a row's "why" is one of ${LIGHT_WHY.join(", ")}, or empty` };
+  return { light: { ...(r.until ? { until: r.until } : {}), ...(r.why ? { why: r.why } : {}) } };
+}
+
+// A train's gate. Its kind: both halves ran, none ran (the train rests on an
+// earlier gate, whose numbers it then has), or the Mac's half alone; an older
+// script says none. Of each half: the checks of the list, how many ran, how
+// many its command leaves out, and the names of those that ran and said they
+// skipped, and of those that never ran, with their number when it is more
+export const GATE_KINDS = ["full", "kept", "no-docker"], GATE_HALVES = ["macOS", "Ubuntu"];
+// How many checks of a half never ran, though they had to
+export const neverRan = h => h.listed - h.ran - h.left_out;
+function half(h) {
+  if (!isObj(h) || !["listed", "ran"].every(k => whole(h[k])) || h.ran > h.listed || (h.left_out != null && !whole(h.left_out))) return { error: `a gate's half has "listed" and "ran", whole numbers, "ran" the smaller, and "left_out", a count` };
+  for (const k of ["skipped", "missing"]) if (h[k] != null && !(Array.isArray(h[k]) && h[k].length <= LIMITS.names && h[k].every(text))) return { error: `a gate's "${k}" is at most ${LIMITS.names} names of ${LIMITS.text} characters` };
+  if (h.missing_n != null && !(whole(h.missing_n) && h.missing_n >= (h.missing || []).length)) return { error: 'a gate\'s "missing_n" is a count, not less than the names in "missing"' };
+  return { half: { listed: h.listed, ran: h.ran, left_out: h.left_out || 0, ...(h.skipped ? { skipped: h.skipped } : {}), ...(h.missing ? { missing: h.missing } : {}), ...(h.missing_n ? { missing_n: h.missing_n } : {}) } };
+}
+// The halves of a gate, or of the one that a train rests on: none is left out
+function halvesOf({ halves }) {
+  if (halves == null) return { more: {} };
+  if (!isObj(halves) || !Object.keys(halves).every(k => GATE_HALVES.includes(k))) return { error: `a gate's "halves" has ${GATE_HALVES.join(" and ")}` };
+  const out = {};
+  for (const k of GATE_HALVES) if (halves[k] === null) out[k] = null; else if (halves[k] !== undefined) { const c = half(halves[k]); if (c.error) return c; out[k] = c.half; }
+  return { more: Object.keys(out).length ? { halves: out } : {} };
+}
+function gate(g, t) {
+  if (!isObj(g) || !Number.isInteger(g.at) || g.at <= 0 || g.at > t + 60000 || typeof g.ok !== "boolean" || (g.prs != null && !whole(g.prs))) return { error: 'a gate is { "at": a time, "ok": true or false, "prs": a count }' };
+  if (g.kind != null && !GATE_KINDS.includes(g.kind)) return { error: `a gate's "kind" is one of ${GATE_KINDS.join(", ")}` };
+  const c = halvesOf(g);
+  if (c.error) return c;
+  // One that ran fewer checks than it had to did not pass, whatever its verdict
+  // says. A half that is null has numbers that cannot be read: whether a gate
+  // passed that says so is not known, and its ok is null
+  const said = Object.values(c.more.halves || {}), ok = g.ok && said.every(h => !h || neverRan(h) === 0) && (said.includes(null) ? null : true);
+  return { gate: { at: g.at, ok, prs: g.prs || 0, ...(g.kind ? { kind: g.kind } : {}), ...c.more } };
 }
 
 // One job: what runs, who it is for, since when, and (a train) its pull requests
-function row(r, t) {
+function row(r, t, kind) {
   if (!isObj(r)) return { error: "a row is an object" };
   if (!text(r.what) || !r.what.trim()) return { error: `a row's "what" is a text of 1 to ${LIMITS.text} characters` };
   if (r.who != null && !text(r.who)) return { error: `a row's "who" is a text of at most ${LIMITS.text} characters` };
@@ -172,16 +223,16 @@ function row(r, t) {
   if (r.prs != null && !(Array.isArray(r.prs) && r.prs.length <= LIMITS.prs && r.prs.every(n => whole(n) && n > 0))) return { error: `a row's "prs" is at most ${LIMITS.prs} pull request numbers` };
   if (r.lane != null && r.lane !== "" && r.lane !== "first") return { error: 'a row\'s "lane" is "first" or empty' };
   if (r.place != null && !(whole(r.place) && r.place >= 1)) return { error: `a row's "place" is 1 to ${LIMITS.count}` };
-  const o = owner(r, "a row's"), h = r.held_by != null ? holder(r.held_by, t) : {}, d = declared(r), e = trainEnd(r, t);
-  if (o.error || h.error || d.error || e.error) return { error: o.error || h.error || d.error || e.error };
+  const o = owner(r, "a row's"), h = r.held_by != null ? holder(r.held_by, t) : {}, d = declared(r), e = trainEnd(r, t), l = kind === "light" ? light(r, t) : {};
+  if (o.error || h.error || d.error || e.error || l.error) return { error: o.error || h.error || d.error || e.error || l.error };
   return { row: { what: r.what.trim(), who: (r.who || "").trim(), since: r.since, slots: r.slots || 1, ...o.owner, ...(r.lane ? { lane: r.lane } : {}), ...(r.place ? { place: r.place } : {}), ...d.said,
-    ...(r.prs && r.prs.length ? { prs: [...new Set(r.prs)] } : {}), ...(h.held ? { held_by: h.held } : {}), ...e.end } };
+    ...(r.prs && r.prs.length ? { prs: [...new Set(r.prs)] } : {}), ...(h.held ? { held_by: h.held } : {}), ...e.end, ...l.light } };
 }
-function rows(list, t) {
+function rows(list, t, kind) {
   if (list == null) return { rows: [] };
   if (!Array.isArray(list)) return { error: '"running" and "waiting" are lists' };
   const out = [];
-  for (const r of list) { const c = row(r, t); if (c.error) return c; out.push(c.row); }
+  for (const r of list) { const c = row(r, t, kind); if (c.error) return c; out.push(c.row); }
   return { rows: out };
 }
 
@@ -197,7 +248,7 @@ export function checkPayload(x, t = now()) {
     if (l.kind != null && !KINDS.includes(l.kind)) return { error: `a lane's "kind" is one of ${KINDS.join(", ")}` };
     for (const k of ["slots", "free"]) if (l[k] != null && !whole(l[k], LIMITS.slots)) return { error: `a lane's "${k}" is a whole number, ${LIMITS.slots} at most` };
     if (l.waiting_total != null && !whole(l.waiting_total)) return { error: `a lane's "waiting_total" is a whole number, ${LIMITS.count} at most` };
-    const run = rows(l.running, t), wait = rows(l.waiting, t);
+    const run = rows(l.running, t, l.kind), wait = rows(l.waiting, t, l.kind);
     if (run.error || wait.error) return { error: run.error || wait.error };
     if (run.rows.length + wait.rows.length > LIMITS.rows) return { error: `at most ${LIMITS.rows} rows a lane` };
     if (l.waiting_total != null && l.waiting_total < wait.rows.length) return { error: 'a lane\'s "waiting_total" is not less than its waiting rows' };
@@ -219,10 +270,7 @@ export function checkPayload(x, t = now()) {
   if (x.gates != null) {
     if (!Array.isArray(x.gates) || x.gates.length > LIMITS.gates) return { error: `"gates" is a list of at most ${LIMITS.gates}` };
     state.gates = [];
-    for (const g of x.gates) {
-      if (!isObj(g) || !Number.isInteger(g.at) || g.at <= 0 || g.at > t + 60000 || typeof g.ok !== "boolean" || (g.prs != null && !whole(g.prs))) return { error: 'a gate is { "at": a time, "ok": true or false, "prs": a count }' };
-      state.gates.push({ at: g.at, ok: g.ok, prs: g.prs || 0 });
-    }
+    for (const g of x.gates) { const c = gate(g, t); if (c.error) return c; state.gates.push(c.gate); }
     state.gates.sort((a, b) => a.at - b.at);
   }
   if (x.flaky != null) {
@@ -243,6 +291,11 @@ export function checkPayload(x, t = now()) {
     if (!Array.isArray(x.sessions) || x.sessions.length > LIMITS.sessions) return { error: `"sessions" is a list of at most ${LIMITS.sessions}` };
     state.sessions = [];
     for (const s of x.sessions) { const c = sessionRow(s, t); if (c.error) return c; state.sessions.push(c.row); }
+  }
+  if (x.workers != null) {
+    const c = checkWorkers(x.workers, t);
+    if (c.error) return c;
+    state.workers = c.workers;
   }
   if (x.coordinator != null) {
     const c = coordinator(x.coordinator, t);
@@ -325,7 +378,8 @@ export async function machineReport(req, env) {
   // and which decisions have an answer that waits for its session, so the
   // watcher can tell that session. Not the answer: its own tool reads it
   const answered = await answersWaiting(env, m.person_id).catch(e => { console.error("decisions", e && e.message || e); return null; });
-  return json({ ok: true, ...(alarms ? { alarms } : {}), ...(queue ? { queue } : {}), ...(answered ? { decisions: answered } : {}), ...(paused ? { paused: "The Board saves its database's reads until 00:00 UTC. Until then this answer has no alarms and no queue; the report is kept." } : {}) });
+  // and the kinds of lane it knows, so a newer script sends no other
+  return json({ ok: true, lane_kinds: KINDS, ...(alarms ? { alarms } : {}), ...(queue ? { queue } : {}), ...(answered ? { decisions: answered } : {}), ...(paused ? { paused: "The Board saves its database's reads until 00:00 UTC. Until then this answer has no alarms and no queue; the report is kept." } : {}) });
 }
 
 // Every maintainer's machine with its last report, oldest machine first

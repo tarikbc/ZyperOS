@@ -20,6 +20,7 @@
 #include "meshrule.h"
 #include "monoclock.h"
 #include "net.h"
+#include "safemove.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -458,7 +459,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
-		if (is_png(part) && rename(part, paths[i]) == 0) got++;
+		if (is_png(part) && safe_rename(part, paths[i]) == 0) got++;
 		else unlink(part);
 	}
 	return got;
@@ -764,7 +765,7 @@ int net_async_poll(void)
 	 * the parent knows the request succeeded. curl -f exits non-zero on an
 	 * HTTP error but has usually already written the error body. */
 	if (A->dest[0]) {
-		if (ok && rename(A->part, A->dest) != 0) ok = false;
+		if (ok && safe_rename(A->part, A->dest) != 0) ok = false;
 		if (!ok) unlink(A->part);
 		A->dest[0] = '\0';
 	}

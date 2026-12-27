@@ -25,6 +25,10 @@
  *     the Brick gone first, nothing holds; the save come with the Brick's
  *     change in it, nothing holds.
  *
+ *   - a start asked while the folders of the game before are scanned, each
+ *     scan slow: answered before they are all done, and the others asked
+ *     after.
+ *
  *   - a start that went on without the network (sync_before_game stops
  *     waiting for a Wi-Fi that does not join), a newer save on the Brick
  *     that this one had not heard of: the game's own save is untouched
@@ -161,6 +165,24 @@ static char state_of(long pid)
 	return out[0];
 }
 
+/* The event that Sync's last question for events begins after: a greater
+ * number says that it took the ones before */
+static long told_at;
+
+static long events_since(void)
+{
+	static char line[1 << 16];
+	static const char ASK[] = "GET /rest/events?since=";
+	FILE *f = fopen(logpath, "r");
+	long n = 0;
+
+	if (!f) return 0;
+	while (fgets(line, sizeof line, f))
+		if (!strncmp(line, ASK, sizeof ASK - 1)) n = atol(line + sizeof ASK - 1);
+	fclose(f);
+	return n;
+}
+
 /* The stand-in's world, replaced whole: it reads the file at every request
  * and every 20 ms while an events request waits, and a file truncated and
  * not written yet reads as no world at all (every device gone, then back) */
@@ -168,6 +190,7 @@ static void world(const char *json)
 {
 	FILE *o = atomic_open(worldpath, 0644);
 
+	told_at = events_since();
 	if (o) {
 		fputs(json, o);
 		atomic_commit(o, worldpath);
@@ -183,6 +206,32 @@ static void pass(int ms)
 		syncd_tick(&facts, plat_now_ms());
 		usleep(16000);
 	} while ((int)(plat_now_ms() - t0) < ms);
+}
+
+/* The same until Sync was told of the last change of the world: `ms` at
+ * least, 10 s at the most */
+static void told(int ms)
+{
+	unsigned t0 = plat_now_ms();
+
+	pass(ms);
+	while (events_since() <= told_at && plat_now_ms() - t0 < 10000) pass(30);
+}
+
+/* The launcher's passes until Sync has nothing more to ask: `ms` at least,
+ * then on until no request went for 500 ms, 10 s at the most. A slow
+ * computer has read what a start needs then, however long it took. */
+static void quiet(int ms)
+{
+	unsigned t0 = plat_now_ms();
+	int k = 0, had, now;
+
+	pass(ms);
+	for (had = requests(false); k < 5 && plat_now_ms() - t0 < 10000; had = now) {
+		pass(100);
+		now = requests(false);
+		k = now == had ? k + 1 : 0;
+	}
 }
 
 /* A start as src/sync_screen.c's sync_before_game makes it: asked, and
@@ -311,7 +360,7 @@ int main(int argc, char **argv)
 	for (i = 0; i < 300 && !(syncd_ready() && log_has("PUT /rest/config/folders")); i++) pass(20);
 	CHECK(syncd_ready(), "Syncthing up and its folders sent");
 	/* Sync's thread reads what a start needs once, then follows the events */
-	pass(1500);
+	quiet(1500);
 
 	s = start_game("nothing on its way");
 	CHECK(s.answer == 0, "nothing on its way: the game starts (answer %d, from \"%s\"): a connected device the folders "
@@ -331,7 +380,7 @@ int main(int argc, char **argv)
 	/* A newer save of the game on the Brick */
 	world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 	      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 7}}");
-	pass(300);
+	told(300);
 	s = start_game("a newer save on the Brick");
 	CHECK(s.answer == 1 && !strcmp(s.from, "Brick 0C11"), "a newer save on its way: the start holds for it, from the "
 	      "Brick (answer %d, from \"%s\")", s.answer, s.from);
@@ -339,7 +388,7 @@ int main(int argc, char **argv)
 	/* Its index in, the folder's summary not counting it yet */
 	world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 	      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 9, \"counted\": 8}}");
-	pass(300);
+	told(300);
 	s = start_game("an index in, not counted yet");
 	CHECK(s.answer == 1, "an index come in that the summary has not counted: the start asks, and holds (answer %d)",
 	      s.answer);
@@ -349,31 +398,59 @@ int main(int argc, char **argv)
 	 * believed (the next one, or Syncthing asked) */
 	world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 	      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 11, \"racy\": true}}");
-	pass(300);
+	told(300);
 	s = start_game("a summary begun before the index");
 	CHECK(s.answer == 1, "a summary begun before the index came, needing nothing: not believed, the start holds "
 	      "(answer %d)", s.answer);
 
 	/* The save came */
 	world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"]}");
-	pass(300);
+	told(300);
+	quiet(0);
 	s = start_game("the save came");
 	CHECK(s.answer == 0 && !s.unanswered && !s.asks, "the save came: at once again (answer %d, %u ms, %d requests)",
 	      s.answer, s.ms, s.asks);
 
 	/* The Brick goes, and connects again: its word on the folders not in */
 	world("{" PEER_WORLD "}");
-	pass(300);
+	told(300);
 	world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"cc_pending\": [\"" PEER "\"]}");
-	pass(300);
+	told(300);
 	s = start_game("the Brick just connected");
 	CHECK(s.answer == 2 && !strcmp(s.from, "Brick 0C11"),
 	      "just connected, its word not in: the start asks it (Checking Brick 0C11), answer %d from \"%s\"", s.answer,
 	      s.from);
 	world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"]}");
-	pass(300);
+	told(300);
+	quiet(0);
 	s = start_game("its word in");
 	CHECK(s.answer == 0 && !s.unanswered, "its word in: at once (answer %d, %u ms)", s.answer, s.ms);
+
+	/* A game ended and each of its folders' scans is slow (a card with many
+	 * files): a start asked in the middle of the first one is answered from
+	 * the game's own files, with the other scans still to come; none of them
+	 * is left out for it */
+	{
+		int scans = log_count("POST /rest/db/scan?folder="), k;
+
+		syncd_game_begin();
+		world("{" PEER_WORLD ", \"scan_ms\": 2500, \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\":"
+		      " \"zyperos-saves-genesis\", \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 12}}");
+		syncd_game_end("Genesis");
+		for (k = 0; k < 300 && log_count("POST /rest/db/scan?folder=") <= scans; k++) pass(30);
+		told(0);
+		s = start_game("asked in the middle of a slow scan");
+		CHECK(s.answer == 1 && !strcmp(s.from, "Brick 0C11"), "in the middle of a slow scan: the start holds for the "
+		      "Brick's save (answer %d)", s.answer);
+		CHECK(log_count("POST /rest/db/scan?folder=") < scans + 4, "answered while folders are scanned, not after "
+		      "all of them (%d of 4 begun)", log_count("POST /rest/db/scan?folder=") - scans);
+		for (k = 0; k < 300 && log_count("POST /rest/db/scan?folder=") < scans + 4; k++) pass(30);
+		CHECK(log_count("POST /rest/db/scan?folder=") >= scans + 4, "the scans left are asked after it (%d of 4)",
+		      log_count("POST /rest/db/scan?folder=") - scans);
+		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"]}");
+		told(300);
+		quiet(0);
+	}
 
 	/* The newer save waited for, then this one's own changed apart from it
 	 * (Syncthing kept this one's under the game's name): its conflict copy
@@ -385,7 +462,7 @@ int main(int argc, char **argv)
 
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 13}}");
-		pass(300);
+		told(300);
 		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1, "a newer save on the Brick: the start holds (answer %d)", answer);
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"kept\": {\"folder\": \"zyperos-saves-genesis\","
@@ -410,12 +487,12 @@ int main(int argc, char **argv)
 		 * come, so the start does not hold */
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 15}}");
-		pass(300);
+		told(300);
 		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1, "a newer save on the Brick again: the start holds (answer %d)", answer);
 		world("{" PEER_WORLD ", \"kept\": {\"folder\": \"zyperos-saves-genesis\", \"file\": \"" SAVE "\","
 		      " \"version\": [{\"id\": \"A\", \"value\": 3}]}}");
-		pass(300);
+		told(300);
 		answer = keep_asking(800, 0, from, sizeof from);
 		printf("synclaunch-check: %-38s answer %d\n", "made apart, the Brick gone", answer);
 		CHECK(answer == 0, "made apart, the Brick gone: nothing can come, the start goes on (answer %d)", answer);
@@ -425,7 +502,7 @@ int main(int argc, char **argv)
 		 * conflict, at once */
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"incoming\": {\"folder\": \"zyperos-saves-genesis\","
 		      " \"file\": \"" SAVE "\", \"from\": \"" PEER "\", \"seq\": 17}}");
-		pass(300);
+		told(300);
 		answer = keep_asking(400, 1, from, sizeof from);
 		CHECK(answer == 1, "a newer save on the Brick, a third time: the start holds (answer %d)", answer);
 		world("{" PEER_WORLD ", \"connected\": [\"" PEER "\"], \"kept\": {\"folder\": \"zyperos-saves-genesis\","
@@ -449,7 +526,7 @@ int main(int argc, char **argv)
 		snprintf(save, sizeof save, "%s/Saves/Genesis/%s", card, SAVE);
 		snprintf(copy, sizeof copy, "%s/Saves/Genesis/%s.sync-conflict-20261218-111857-BBBBBBB.srm", card, GAME);
 		world("{" PEER_WORLD "}");
-		pass(300);
+		told(300);
 		s = start_game("the network away");
 		CHECK(s.answer == 0, "the network away: the game starts with the save here (answer %d)", s.answer);
 		scans = log_count("POST /rest/db/scan?folder=zyperos-saves-genesis");

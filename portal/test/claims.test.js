@@ -159,7 +159,7 @@ describe("claims stay honest", () => {
 describe("when the design is agreed", () => {
   const DESIGN = id => env.DB.prepare("UPDATE requests SET needs_design = 1 WHERE id = ?").bind(id).run();
   const lines = async id => (await env.DB.prepare("SELECT text, step FROM events WHERE request_id = ? ORDER BY id").bind(id).all()).results.map(e => [e.text, e.step]);
-  const inbox = async cookie => (await call("/board/inbox", { cookie })).text();
+  const asks = async cookie => [...(await (await call("/board/control-room", { cookie })).text()).matchAll(/id="fy-(claim-\d+)"/g)].map(x => x[1]);
   let m, id;
   beforeEach(async () => { [m] = await signedIn("tarik", { github: "tarikbc", maint: true }); id = await request({ status: "accepted", title: "The <lamp>" }); await DESIGN(id); });
   it("a maintainer's own claim starts at once: approved, in progress, one line in the history, and followers hear it once", async () => {
@@ -173,7 +173,7 @@ describe("when the design is agreed", () => {
     expect(await one("SELECT approved FROM claims WHERE request_id = ?", id)).toEqual({ approved: 1 });
     expect((await lines(id)).slice(before)).toEqual([["Design is agreed. tarik works on it", "progress"]]);
     expect(await told(fan)).toEqual(["tarik is working on it."]);
-    expect(await inbox(m)).not.toContain("Asks to work on an item");
+    expect(await asks(m)).toEqual([]);
     expect(await (await call(`/board/${id}`, { headers: { "accept-language": "pt-BR" } })).text()).toContain("Design definido. tarik trabalha nisso");
   });
   it("it is the same whichever maintainer agreed the design, and that is one they hear of", async () => {
@@ -183,21 +183,19 @@ describe("when the design is agreed", () => {
     expect((await lines(id)).at(-1)[0]).toBe("Design is agreed. ana works on it");
     expect(await told(bid)).toEqual(["ana is working on it."]);
   });
-  it("another person's claim stays an ask, which To review lists until it is approved", async () => {
+  it("another person's claim stays an ask, a row of the Control Room until it is approved", async () => {
     const [d] = await signedIn("kai", { github: "kai-dev" });
     await act(id, "claim", d);
     // Before that it waits for the design, not for an OK
-    expect(await inbox(m)).not.toContain("Asks to work on an item");
+    expect(await asks(m)).toEqual([]);
     await act(id, "needs-design", m);
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
     expect(await one("SELECT approved FROM claims WHERE request_id = ?", id)).toEqual({ approved: 0 });
     expect((await lines(id)).at(-1)[0]).toBe("Design is agreed");
-    const t = await inbox(m), list = t.split("Asks to work on an item")[1].split("</section>")[0];
-    expect(list).toContain(`<a class="mini" href="/board/${id}"><span class="ti">The &lt;lamp&gt;</span><span class="minimeta">#${id} · kai asked to work on it · `);
-    expect(t).not.toContain("Nothing to review");
-    expect(await (await call(`/board/${id}`)).text()).toContain("Asked to work on it. It waits for a maintainer's OK.".replace("'", "&#39;"));
+    expect(await asks(m)).toEqual([`claim-${id}`]);
+    expect(await (await call(`/board/${id}`)).text()).toContain("Asked to work on it. It waits for a maintainer's OK.".replaceAll("'", "&#39;"));
     await act(id, "claim/approve", m);
-    expect(await inbox(m)).not.toContain("Asks to work on an item");
+    expect(await asks(m)).toEqual([]);
   });
   it("with no claim, or turned on, it is its own line and nothing starts", async () => {
     await act(id, "needs-design", m);
@@ -212,7 +210,7 @@ describe("when the design is agreed", () => {
     await env.DB.prepare("UPDATE claims SET created_at = ?").bind(Date.UTC(2026, 11, 22, 9)).run();
     const says = "Your request from 22 Dec waits for a maintainer's approval.";
     const r = await act(id, "claim", d);
-    expect([r.status, (await r.text()).includes(says.replace("'", "&#39;"))]).toEqual([409, true]);
+    expect([r.status, (await r.text()).includes(says.replaceAll("'", "&#39;"))]).toEqual([409, true]);
     const tok = await toolToken(d), s = await session(tok), a = await tool(tok, s.id, "claim", { id });
     expect(JSON.stringify(a)).toContain("Your request from 22 Dec waits for a maintainer");
     expect(JSON.stringify(a)).not.toContain("did not change anything");

@@ -4,7 +4,7 @@ summary: Install the official PortMaster from the Ports shelf with one press, ad
 crumb: PortMaster
 topic: guide
 published: 2026-11-07
-updated: 2026-12-21
+updated: 2026-12-27
 image: ports
 image_alt: The ZyperOS Ports shelf with PortMaster's entry, not installed yet, and A to install it
 related: zyperos-add-games, zyperos-nintendo-ds, best-custom-firmware-gkd-pixel-2
@@ -48,6 +48,9 @@ weight: 50
 <h2>32-bit ports and desktop OpenGL</h2>
 <p>Many ports are 32-bit Arm programs. From 1.1.2, the Pixel 2, the R36S and the handhelds on its card, and the BatleXP G350 have the 32-bit libraries those ports load, with their graphics and sound, so they start where they stopped with "required file not found". On the same handhelds, a port that asks for desktop OpenGL gets it from the GPU, where it got OpenGL ES before.</p>
 <p>The TrimUI handhelds (the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) run 64-bit ports only, as their GPU makers' closed drivers have no 32-bit build, and they draw with OpenGL ES alone: a port that needs desktop OpenGL starts there when it brings its own, as many PortMaster ports bring gl4es.</p>
+
+<h2>Will every port run?</h2>
+<p>Not every one. The TrimUI handhelds run 64-bit ports only, a few big ports need more memory than the handheld has, and nobody has tried the whole catalog on every handheld yet. If a port does not start, post it on <a href="https://zyperos.com/board">the Board</a> with its log, and we look into it.</p>
 
 <h2>What ZyperOS does when a port runs</h2>
 <ul>

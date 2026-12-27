@@ -87,7 +87,14 @@ tested() {
 
 check() {
 	T=$(mktemp -d)
-	trap 'rm -rf "$T"' EXIT
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	on_exit() {
+		exit_rc=$?
+		rm -rf "$T"
+		[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+		exit "$exit_rc"
+	}
+	trap on_exit EXIT
 	fails=0
 	fail() { echo "check-release-devices: FAIL $*" >&2; fails=$((fails + 1)); }
 	# pass WHAT NOTES-TEXT [FILE] / refuse WHAT NOTES-TEXT WORD [FILE]: the
@@ -242,3 +249,4 @@ tested) [ $# -ge 2 ] || die "usage: tools/release-devices.sh tested NOTES [FILE]
 check) check ;;
 *) echo "usage: tools/release-devices.sh list [FILE] | tested NOTES [FILE] | check" >&2; exit 2 ;;
 esac
+DONE=1

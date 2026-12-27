@@ -32,7 +32,7 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 static const char *const LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko" };
-#define NLANG 8
+#define NLANG (int)(sizeof LANGS / sizeof LANGS[0])
 
 static uint8_t *slurp(const char *path, size_t *n)
 {
@@ -145,6 +145,11 @@ static const handheld HANDHELDS[] = {
 	  0xff969998 },
 	{ "r36hpromax-light", "r36hpromax", PKG "r36s/1024x768/frames-light.bin", "1024x768", 0, 1, 0xffe6e4da,
 	  0xff3d403e, 0xff5a5d5a },
+	/* The R36 Ultra X's: the same panel size again, so the same folder */
+	{ "r36ultrax-dark", "r36ultrax", PKG "r36s/1024x768/frames.bin", "1024x768", 0, 0, 0xff111310, 0xffc3c3ba,
+	  0xff969998 },
+	{ "r36ultrax-light", "r36ultrax", PKG "r36s/1024x768/frames-light.bin", "1024x768", 0, 1, 0xffe6e4da,
+	  0xff3d403e, 0xff5a5d5a },
 	/* The TrimUI Brick Pro's, on the Brick's card: its panel is the Brick's
 	 * 1024x768, so the Brick's frames and lines, in both themes */
 	{ "brickpro", "brickpro", PKG "frames-brick.bin", "brick", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
@@ -205,10 +210,12 @@ static int clear_of(const slow_run *r, const uint32_t *px, const char *what)
 		const slow_line *l = &r->set.line[id];
 
 		/* The first line over Zyper, the help over Zyper and (a first
-		 * start's copy) in its line's place, the steps at the foot */
+		 * start's copy) in its line's place, a damaged card's two over
+		 * Zyper alone, the steps at the foot */
 		for (int k = 0; k < 3; k++) {
-			if ((id == SLOW_TOP) != (k == 0)) continue;
-			if (id != SLOW_STUCK && k == 2) continue;
+			if ((id == SLOW_TOP || id == SLOW_DAMAGED) != (k == 0)) continue;
+			if ((id != SLOW_STUCK && id != SLOW_DAMAGED_HELP) && k == 2) continue;
+			if (id == SLOW_DAMAGED_HELP && k != 2) continue;
 			int x = (int)r->W / 2 - (int)l->w / 2, y = slow_y(&r->set, r->H, Y[k]) - (int)l->ascent;
 
 			for (unsigned s = 0; s < l->nseg; s++) {
@@ -527,6 +534,25 @@ int main(int argc, char **argv)
 	      slow_stage_line("U1") == 4 && slow_stage_line("L1") == 5, "a step on another line");
 	CHECK(slow_stage_line("U2") < 0 && slow_stage_line("K1") < 0 && slow_stage_line("") < 0 &&
 	      slow_stage_line(NULL) < 0, "the copy or an unknown step has a line");
+	/* A damaged card (C4): its two lines over Zyper from 5 s, as long as the
+	 * screen is up, and no step at the foot */
+	{
+		static slow_run r;
+		int id[3], by[3], val[3][2], bar;
+		double frac;
+
+		r.set.scale_milli = 1000;
+		r.H = 768;
+		for (int i = 0; i < SLOW_LINES; i++) r.set.line[i].have = 1;
+		slow_want(&r, 4.99, "C4", id, by, val, &bar, &frac);
+		CHECK(id[0] < 0 && id[1] < 0 && id[2] < 0, "a damaged card said at 4.99 s");
+		for (double t = 5.0; t < 100; t += 47) {
+			slow_want(&r, t, "C4", id, by, val, &bar, &frac);
+			CHECK(id[0] == SLOW_DAMAGED && id[1] < 0 && id[2] == SLOW_DAMAGED_HELP && bar == SLOW_BAR_NONE,
+			      "a damaged card at %.0f s: lines %d %d %d", t, id[0], id[1], id[2]);
+			CHECK(by[0] == SLOW_TOP_Y && by[2] == SLOW_HELP_Y, "a damaged card's lines at %d and %d", by[0], by[2]);
+		}
+	}
 	/* The step's word, as the scripts write it */
 	slow_stage_word("C3\n", word);
 	CHECK(!strcmp(word, "C3"), "C3\\n read as %s", word);
@@ -698,6 +724,24 @@ int main(int argc, char **argv)
 						ppm(path, &r, buf);
 					}
 				}
+				/* A damaged card's two lines, in and gone to the pixel */
+				memcpy(buf, base, bytes);
+				lo = hi = 0;
+				slow_frame(&r, buf, 6.0, "C4", 0, kl, 3, "", &lo, &hi);
+				memcpy(prev, buf, bytes);
+				lo = hi = 0;
+				c = slow_frame(&r, buf, 6.0 + SLOW_QUICK_S, "C4", 0, kl, 3, "", &lo, &hi);
+				CHECK(c && r.id[0] == SLOW_DAMAGED && r.id[2] == SLOW_DAMAGED_HELP && memcmp(prev, buf, bytes) &&
+				      rows_cover(&r, prev, buf, lo, hi), "%s %s: a damaged card's lines, or their rows",
+				      hh->name, LANGS[li]);
+				if (shots && (h != 1 || li == 0)) {
+					snprintf(path, sizeof path, "%s/%s-%s-damaged.ppm", shots, hh->name, LANGS[li]);
+					ppm(path, &r, buf);
+				}
+				lo = hi = 0;
+				slow_frame(&r, buf, 7.0, "", 0, kl, 3, "", &lo, &hi);
+				CHECK(!memcmp(buf, base, bytes), "%s %s: a damaged card's lines left something behind",
+				      hh->name, LANGS[li]);
 				/* The card's check over the last frame */
 				check_screens(hh->name, LANGS[li], &r, base, bytes, shots && (h != 1 || li == 0) ? shots : NULL);
 				free(base);
@@ -715,6 +759,6 @@ int main(int argc, char **argv)
 	if (fails) { printf("bootslow-check: %d failed\n", fails); return 1; }
 	printf("bootslow-check: %d handheld and language sets: nothing before 5 s, the step from 5 s, the first line and the"
 	       " help from 20 s, each arriving in quick, clear of every frame, taken away to the pixel, the tester's view, the copy's help over its"
-	       " line only, the beat; the card's check's time, time left and bar, filling or sweeping, clear of every frame and gone\n", total);
+	       " line only, the beat; a damaged card's two lines; the card's check's time, time left and bar, filling or sweeping, clear of every frame and gone\n", total);
 	return 0;
 }

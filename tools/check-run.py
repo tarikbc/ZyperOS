@@ -179,11 +179,15 @@ not gone on from again, and a release's gate (CHECK_RELEASE_GATE set) never
 goes on: there the whole run is made again. The train holds the two logs
 together to the tree's list (tools/merge-train.py).
 
-A check that passed but said it skipped (a line with "skipped" in its log, as
-"check-gblink: skipped, no Gambatte built for this computer" or "skipped: no
-SDL2"; an "ok" line's own words aside) is named at the end, a "skip" line
-each with what it said: a skip is a pass that checked nothing, never a
-silent one.
+A check that leaves something out, all of itself or a part, says so on a line
+of its own: "skipped: WHAT, WHY" ("skipped: two joins at once, no flock on
+this computer"). A check that passed and said so is named at the end, one
+"skip" line each, with every part it left out in those same words: a skip is
+a pass that checked less, never a silent one. The older forms are read too
+("check-gblink: skipped, no Gambatte built for this computer", "skip: no
+flac"), an "ok" line's own words aside, and said in the one form.
+tools/check-run-check.py (check-checkrun) holds the checks to it: one that
+looks for a tool, a system or root and has no such line fails there.
 
 Two checks never share a file: each writes its own build-native/ folder or a
 temp path with its process id in it (Makefile, check-* rules), and Hare's
@@ -260,8 +264,12 @@ SAID = {'PYTHONUNBUFFERED': '1', 'PYTHONFAULTHANDLER': '1'}
 SAMPLES = 4
 
 # A line saying a check (or a part of it) skipped: not a test's own "ok ..."
-# line, nor a recipe echoed into the log
-SKIPPED = re.compile(r'^(?!\s*(?:ok|PASS|FAIL|pass|fail)\b)(?!.*\becho\b).*\bskipped\b.*$', re.M)
+# line, nor a recipe echoed into the log, nor a count of none ("0 skipped")
+SKIPPED = re.compile(r'^(?!\s*(?:ok|PASS|FAIL|pass|fail)\b)(?!.*\becho\b)(?!.*\b0 skipped\b)'
+                     r'(?:.*\bskipped\b|\s*\(?(?:[\w./-]+: )?skip\b(?!\s+check-)).*$', re.M)
+# Its parts: whose line it is, what was left out where that is said before the
+# word, and what comes after it
+SKIP_PARTS = re.compile(r'^(?:([\w./-]+): )?(.*?)\s*\bskip(?:ped)?\b[\s:,-]*(.*)$')
 # How a check is run (tools/check-run-check.py runs a stand-in)
 MAKE = ['make', '--no-print-directory']
 
@@ -912,19 +920,35 @@ def watch(p, log, t0, limit, silent=None):
         return p.returncode, why, now - t0
 
 
+def skip_words(log):
+    """What a check's log says it left out: every part, once each, in one form
+    ("skipped: WHAT, WHY; WHAT, WHY"), or '' for a check that ran whole"""
+    parts = []
+    for m in SKIPPED.finditer(log):
+        line = m.group(0).strip()
+        if line.startswith('(') and line.endswith(')'):
+            line = line[1:-1]
+        what, why = SKIP_PARTS.match(line).groups()[1:]
+        if why.startswith('(') and why.endswith(')'):
+            why = why[1:-1]
+        said = ', '.join(w for w in (what.rstrip(' :,;'), why.strip()) if w) or 'it does not say what'
+        if said not in parts:
+            parts.append(said)
+    return 'skipped: ' + '; '.join(parts) if parts else ''
+
+
 def skipped(checks, failed):
-    """Each check that passed and said it skipped, with the first line that
-    said so"""
+    """Each check that passed and said it skipped, with all that it left out"""
     got = []
     for c in checks:
         if c in failed:
             continue
         try:
-            m = SKIPPED.search((LOGS / f'{c}.log').read_text(errors='replace'))
+            said = skip_words((LOGS / f'{c}.log').read_text(errors='replace'))
         except OSError:
             continue
-        if m:
-            got.append((c, m.group(0).strip()))
+        if said:
+            got.append((c, said))
     return got
 
 
@@ -1065,9 +1089,9 @@ def main(argv=None):
             for c in before_ok:
                 with contextlib.suppress(OSError):
                     if (there / f'{c}.log').stat().st_mtime <= at:
-                        own[c] = SKIPPED.search((there / f'{c}.log').read_text(errors='replace'))
+                        own[c] = skip_words((there / f'{c}.log').read_text(errors='replace'))
             before_ok = set(own)
-            before_skips = {c: m.group(0).strip() for c, m in own.items() if m}
+            before_skips = {c: said for c, said in own.items() if said}
         mine['went_on'] = True
     print(THIS_RUN + json.dumps(mine, sort_keys=True), flush=True)
     if go_on:

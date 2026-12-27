@@ -38,7 +38,7 @@
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "다른 클론과 마찬가지로 상단 바에 이어폰 표시가 나오지 않고, 메모리는 333MHz로 돌아가요. 기본 제공 시스템보다 느려요.",
  "Install ZyperOS on a G80CA-MB": "G80CA-MB에 ZyperOS 설치하기",
  "Read the board's name under the back cover.": "뒷덮개 안쪽에서 보드 이름을 확인하세요.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "컴퓨터에서 microSD 카드를 꽂고 ZyperOS Installer를 열어 R36S를 고른 다음 카드를 고르고, Erase and install을 누르세요.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "컴퓨터나 USB 카드 리더를 연결한 Android 휴대폰에서 microSD 카드를 꽂고 ZyperOS Installer를 열어 R36S를 고른 다음 카드를 고르고, Erase and install을 누르세요.",
  "At the Board step, open Clone boards and pick G80C-MB or G80CA-MB · Panel 8.": "Board 단계에서 Clone boards를 열고 G80C-MB or G80CA-MB · Panel 8을 고르세요.",
  "Put the card in the TF1-OS slot and turn it on; if the screen stays black, write the card again with Panel 9.": "카드를 TF1-OS 슬롯에 꽂고 켜세요. 화면이 계속 검게 나오면 Panel 9로 카드를 다시 쓰세요.",
  "Every other clone board is on the <a href=\"/handhelds/r36s-clones/\">R36S clones page</a>.": "나머지 클론 보드는 모두 <a href=\"/handhelds/r36s-clones/\">R36S 클론 페이지</a>에 있어요.",

@@ -39,10 +39,20 @@ LDFLAGS += $(LZMA_LIBS)
 # Objects live under build/$(PORT)/ so host and cross builds cannot collide:
 # a leftover x86 main.o in a device link fails late and confusingly.
 BUILD := build/$(PORT)
+# REPLAY=1: a test build that writes a start's pad down and gives it again
+# (src/replay.c). Its own folder, so its objects are never linked into the
+# build that ships; nothing but this switch defines DIATOM_REPLAY.
+ifeq ($(REPLAY),1)
+BUILD := build/$(PORT)-replay
+CFLAGS += -DDIATOM_REPLAY
+endif
 SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c port/$(PORT).c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
+ifeq ($(REPLAY),1)
+SRC += src/replay.c
+endif
 OBJ    = $(SRC:%.c=$(BUILD)/%.o)
 BIN   := $(BUILD)/diatom
 CONFORM := $(BUILD)/diatom-conform
@@ -85,6 +95,10 @@ $(LZ4_OBJ): CFLAGS := -std=gnu11 -O3 -MMD -MP
 # port/$(PORT).mk: a new handheld's port brings its own, and nothing here
 # names one. A port on another's hardware includes that one's (port/r36s.mk).
 include port/$(PORT).mk
+# Vulkan cores (src/vkhw.c): none unless the port's .mk names it
+# (port/pixel2.mk), and the stand-in that says no in its place
+VKHW ?= src/vkhw_none.c
+SRC  += src/vkshare.c $(VKHW)
 # The stub's dlsym, in libdl on an older glibc
 ifeq ($(shell uname -s),Linux)
   STUB_LIBS := -ldl
@@ -134,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -221,6 +235,66 @@ $(CHORD_TEST): test/chord_test.c src/chord.c src/chord.h include/diatom_port.h
 # half a value, before), libretro's 128 values with their labels all arrive,
 # and a value SETOPT could not take back is not offered. Offline:
 # src/options.c alone.
+.PHONY: check-vkshare check-mailbox
+VKSHARE_TEST := $(BUILD)/vkshare-test
+
+# A Vulkan core's shared images (src/vkshare.h): the list it hands over
+# taken into the port's slots when whole, refused with the field that is
+# wrong when not. Offline.
+check-vkshare: $(VKSHARE_TEST)
+	@./$(VKSHARE_TEST)
+
+$(VKSHARE_TEST): test/vkshare_test.c src/vkshare.c src/vkshare.h src/diatom_vk.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g $(BOUNDS_SAN) \
+	      -Iinclude -Isrc -o $@ test/vkshare_test.c src/vkshare.c
+
+# A Vulkan start that fails (src/hw.c): the game put down before its device
+# goes, and OpenGL ES tried next. Offline.
+VKFALLBACK_TEST := $(BUILD)/vkfallback-test
+
+.PHONY: check-vkfallback
+check-vkfallback: $(VKFALLBACK_TEST)
+	@./$(VKFALLBACK_TEST)
+
+$(VKFALLBACK_TEST): test/vkfallback_test.c src/hw.c src/diatom.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Iinclude -Isrc -o $@ test/vkfallback_test.c src/hw.c
+
+# The line a crash leaves the launcher (src/crashline.h), draw=vulkan on it
+# where the core's Vulkan start was not proven yet. Offline.
+CRASHLINE_TEST := $(BUILD)/crashline-test
+.PHONY: check-crashline
+check-crashline: $(CRASHLINE_TEST)
+	@./$(CRASHLINE_TEST)
+
+$(CRASHLINE_TEST): test/crashline_test.c src/crashline.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Isrc -o $@ test/crashline_test.c
+
+# The launcher's STOP or QUIT seen among the lines waiting (src/proto.c,
+# diatom_proto_stop_waiting), which ends a slow boot. Offline.
+STOPWAITING_TEST := $(BUILD)/stopwaiting-test
+
+.PHONY: check-stopwaiting
+check-stopwaiting: $(STOPWAITING_TEST)
+	@./$(STOPWAITING_TEST)
+
+$(STOPWAITING_TEST): test/stopwaiting_test.c src/proto.c src/diatom.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Iinclude -Isrc -o $@ test/stopwaiting_test.c src/proto.c
+
+MAILBOX_TEST := $(BUILD)/mailbox-test
+
+# The slot a GPU core's next frame is drawn into (port/mailbox_pick.h), as
+# the OpenGL ES and the Vulkan paths both take it. Offline.
+check-mailbox: $(MAILBOX_TEST)
+	@./$(MAILBOX_TEST)
+
+$(MAILBOX_TEST): test/mailbox_test.c port/mailbox_pick.h port/vk_turn.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -o $@ test/mailbox_test.c
+
 OPTIONS_TEST := $(BUILD)/options-test
 
 check-options: $(OPTIONS_TEST)
@@ -331,6 +405,18 @@ $(PACE_TEST): test/pace_test.c src/pace.c src/pace.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Isrc -o $@ test/pace_test.c src/pace.c -lm
+
+# The log's line of what Diatom holds after a game (src/memline.h)
+MEMLINE_TEST := $(BUILD)/memline-test
+
+check: check-memline
+check-memline: $(MEMLINE_TEST)
+	@./$(MEMLINE_TEST)
+.PHONY: check-memline
+
+$(MEMLINE_TEST): test/memline_test.c src/memline.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -Isrc -o $@ test/memline_test.c
 
 # What a volume or brightness step in a game is felt and heard as (ZyperOS's
 # DESIGN.md 11.6, port/boost.h): src/levels.c and src/audio.c with the port
@@ -645,6 +731,17 @@ check-mic:
 	@python3 test/mic.py
 .PHONY: check-mic
 
+# The pad of a test start written down and given again (src/replay.c,
+# test/replay.py): REPLAY=1 is a test build of its own, in its own folder.
+# Two replays of one recorded start give the core the same pad in every
+# frame and the same sums of pictures and sound; the build that ships has
+# none of it. Built here where the desktop build is; skipped unbuilt.
+check-replay:
+	$(FRESH_IF_BUILT)
+	@if [ -e $(BIN) ]; then $(MAKE) --no-print-directory REPLAY=1 all stub; fi
+	@python3 test/replay.py
+.PHONY: check-replay
+
 # Auto Off in a game played with the sticks alone (test/idlesticks.py): a
 # stick off its dead middle, the left or the right, whatever the core does
 # with it, is somebody there, and IDLE comes only once they rest. Skipped
@@ -681,6 +778,32 @@ check-thname:
 	$(FRESH_IF_BUILT)
 	@python3 test/thname.py
 .PHONY: check-thname
+
+# How long the warmup goes on (src/warmup.h): three calls, and for a Vulkan
+# core until its boot has drawn a frame, five seconds at the most.
+WARMUP_TEST := $(BUILD)/warmup-test
+
+check-warmup: $(WARMUP_TEST)
+	@./$(WARMUP_TEST)
+
+$(WARMUP_TEST): test/warmup_test.c src/warmup.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -Isrc -o $@ test/warmup_test.c
+.PHONY: check-warmup
+
+# A large block a mapping of its own, game after game (src/heap.h,
+# diatom_heap_policy): an 8 MiB block freed, then a 4 MiB one asked for, on
+# glibc's own malloc, so with no sanitizer (they replace it). Skipped on a
+# libc that is not glibc.
+HEAPPOLICY_TEST := $(BUILD)/heappolicy-test
+
+check-heappolicy: $(HEAPPOLICY_TEST)
+	@./$(HEAPPOLICY_TEST)
+
+$(HEAPPOLICY_TEST): test/heappolicy_test.c src/heap.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Isrc -o $@ test/heappolicy_test.c
+.PHONY: check-heappolicy
 
 # A game's freed memory back to the system when it ends (test/heaptrim.py):
 # the stub takes 96 MB in small blocks and frees them; the resident set after

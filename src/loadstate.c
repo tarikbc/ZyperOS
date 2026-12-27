@@ -11,6 +11,7 @@
 #include "portload.h"
 #include "theme.h"
 #include "ui.h"
+#include "safemove.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -431,7 +432,7 @@ static bool buf_save(const char *path, const ls_buf *b)
 	if (!b->ok || !(o = fopen(tmp, "wb"))) return false;
 	ok = fwrite(b->p, 1, b->n, o) == b->n;
 	if (fclose(o) != 0) ok = false;
-	if (!ok || rename(tmp, path) != 0) {
+	if (!ok || safe_rename(tmp, path) != 0) {
 		unlink(tmp);
 		return false;
 	}

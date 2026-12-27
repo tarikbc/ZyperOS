@@ -3,7 +3,8 @@
 // phone, the time); a JPEG keeps only its turn, so it still shows upright.
 // Log archives go to developers' computers, so they may hold log files and a
 // board's device trees only. A device tree sent alone must read as one.
-import { tr } from "./i18n.js";
+import { tr, en, lang } from "./i18n.js";
+import { secretName, Look, lookRoom, LOOK_MB, SOON } from "./log-secrets.js";
 
 const be16 = (b, o) => b[o] << 8 | b[o + 1];
 const cat = parts => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
@@ -107,7 +108,8 @@ const badName = n => !n || /[\x00-\x1f\x7f]/.test(n) || /(^|[\\/])\.\.([\\/]|$)/
 // Names in a .zip, from its index. The files must follow each other from the
 // start to the index with no gap and none unlisted, and no entry may carry a
 // second name (a Unicode Path field) that unzip tools would use instead.
-function zipNames(b) {
+// entries: filled with where each file is, for secretIn
+function zipNames(b, entries = []) {
   // The central directory's end, within the last 64 KB
   let e = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 5 && b[i + 3] === 6) { e = i; break; }
@@ -133,6 +135,7 @@ function zipNames(b) {
     // A trailer after the data (flag bit 3): 12 bytes, or 16 with its own mark
     if (flags & 8) end += end + 4 <= b.length && r32(end) === 0x08074b50 ? 16 : 12;
     spans.push([at, end]);
+    entries.push({ name: names[i], method: r16(o + 10), locked: !!(flags & 1), from: at + 30 + ln + lx, size: csize, full: r32(o + 24) });
     o += 46 + nl + xl + cl;
   }
   if (o !== e) return null;
@@ -144,18 +147,21 @@ function zipNames(b) {
 }
 // Names in a .tar.gz, read as it unpacks: at most 64 MB unpacked, 5000 names.
 // Only files, folders and GNU long names: links, PAX records and devices refuse it.
-async function tarGzNames(b) {
+// look(name): what reads that file as it unpacks (push, end), or null. over(): stop here, it is too much
+async function tarGzNames(b, look = () => null, over = () => false) {
   const names = [], LIMIT = 64 * 1048576, LONG = 4096;
-  let buf = new Uint8Array(0), skip = 0, total = 0, longName = null, zeros = 0;
+  let buf = new Uint8Array(0), skip = 0, total = 0, longName = null, zeros = 0, eye = null, left = 0;
+  // A file's bytes go to its reader, the padding after them to nobody
+  const pass = x => { if (!eye) return; const t = Math.min(left, x.length); if (t) eye.push(x.subarray(0, t)); left -= t; if (!left) { eye.end(); eye = null; } };
   const reader = new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   try {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
       total += value.length;
-      if (total > LIMIT || names.length > 5000) return null;
+      if (total > LIMIT || names.length > 5000 || over()) return null;
       let chunk = value;
-      if (skip) { const s = Math.min(skip, chunk.length); skip -= s; chunk = chunk.subarray(s); }
+      if (skip) { const s = Math.min(skip, chunk.length); skip -= s; pass(chunk.subarray(0, s)); chunk = chunk.subarray(s); }
       buf = buf.length ? cat([buf, chunk]) : chunk;
       while (!skip && buf.length >= 512) {
         const h = buf.subarray(0, 512);
@@ -178,21 +184,70 @@ async function tarGzNames(b) {
         names.push(type === "5" && !full.endsWith("/") ? full + "/" : full);
         longName = null;
         buf = buf.subarray(512);
-        const s = Math.min(pad, buf.length); buf = buf.subarray(s); skip = pad - s;
+        eye = type !== "5" ? look(names[names.length - 1]) : null; left = size;
+        const s = Math.min(pad, buf.length); pass(buf.subarray(0, s)); buf = buf.subarray(s); skip = pad - s;
       }
     }
   } catch { return null; }
   return names;
 }
-// null when the archive holds only log files and device trees; else the refusal's words
-export async function archiveProblem(b, name) {
+// null when the archive holds only log files and device trees; else the refusal's words.
+// secrets: its texts are read for a sign-in too, in the same pass, for what a
+// person sends (checkLogs). The handheld's own reports have none, and one is never
+// lost over a word in it. soon: at most SOON of its texts are searched, and LATER is
+// the answer when they have more, so the caller has the rest searched. FILES: to open each one costs time too; a
+// handheld's own pack has fewer, with its folders (src/logpack.h)
+const FILES = 200;
+export const LATER = Symbol("search the rest later");
+export async function archiveProblem(b, name, { secrets = false, soon = false } = {}) {
   let names = null;
-  if (b[0] === 0x50 && b[1] === 0x4b) names = zipNames(b);
-  else if (b[0] === 0x1f && b[1] === 0x8b) names = await tarGzNames(b);
+  const unread = () => tr("That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.");
+  const entries = [], looks = [], room = lookRoom(soon ? SOON : undefined);
+  const look = n => { if (!secrets || !TEXT_IN.test(n)) return null; const l = new Look(room); looks.push([n, l]); return l; };
+  if (b[0] === 0x50 && b[1] === 0x4b) names = zipNames(b, entries);
+  else if (b[0] === 0x1f && b[1] === 0x8b) names = await tarGzNames(b, look, () => !soon && room.left < 0);
   else return null;
-  if (!names) return tr("That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.");
+  if (!names) return unread();
+  if (names.some(secretName)) return tr("This archive has the handheld's settings or a Wi-Fi file in it, which can hold your passwords. Take that file out and send the rest.");
   if (names.some(badName)) return tr("An archive of logs can hold only log files (.log, .txt) and device trees (.dtb, .dtbo): this one has something else, a link or a path outside its folder. Send the Download logs file as it came, or a .zip of the logs folder.");
-  return null;
+  if (!secrets) return null;
+  if (names.length > FILES) return unread();
+  // How much text there is: a .zip's index says it, and secretIn finds one that lies;
+  // a .tar.gz's was counted as it unpacked
+  const texts = entries.filter(e => TEXT_IN.test(e.name));
+  if (texts.some(e => e.locked || ![0, 8].includes(e.method))) return unread();
+  const much = entries.length ? texts.reduce((n, e) => n + e.full, 0) : soon ? SOON - room.left : 0;
+  if (much > LOOK_MB * 1048576) return unread();
+  return secretIn(b, texts, looks, look, room, () => soon ? LATER : unread());
+}
+
+// The words when a text file in an archive holds a sign-in or is a database;
+// else null. An archive cannot be changed here as a text log is, so it is refused
+// with the file's name. It is refused with unread's words when it has more text than
+// lookRoom, and when a text cannot be read here (locked with a password, packed in
+// another way, damaged): nobody could say what is in it. entries: a .zip's files,
+// still packed; a .tar.gz's texts were read with its names, and are in looks
+const TEXT_IN = /\.(?:log|txt)(?:\.\d{1,3})?$/i;
+async function secretIn(b, texts, looks, look, room, over) {
+  const unread = () => tr("That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.");
+  for (const e of texts) {
+    const l = look(e.name), data = b.subarray(e.from, e.from + e.size);
+    if (!e.method) l.push(data);
+    else try {
+      for await (const x of new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))) {
+        l.push(x);
+        if (l.found || room.left < 0) break;
+      }
+    } catch { return unread(); }
+    if (l.end() || room.left < 0) break;
+  }
+  const hit = looks.find(([, l]) => l.end());
+  if (!hit) return room.left < 0 ? over() : null;
+  if (hit[1].found === "database") return tr("This archive has the handheld's settings or a Wi-Fi file in it, which can hold your passwords. Take that file out and send the rest.");
+  const file = hit[0].split(/[\\/]/).pop();
+  // In English it can also be a kept notice (searchLog), read in each person's language: en() marks its key
+  return lang() === "en" ? en("{file} in this archive has a password in it. Take the password out, or leave that file out, and send the archive again.", { file })
+    : tr("{file} in this archive has a password in it. Take the password out, or leave that file out, and send the archive again.", { file });
 }
 
 // ---- Device trees: a board's .dtb or .dtbo, as its card has it ----

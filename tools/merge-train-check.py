@@ -72,6 +72,18 @@ GitHub, no network):
   and the two logs held together: the log named by its sum, a taken check
   with its "ok" line there, no FAIL line there and no line here, on the
   list, none in neither log, the count of what was left
+- the short second run of a gate that was red in a check's own test script
+  (--second-run DIR --cause FILE): the repaired check runs in both halves,
+  the others stand on the first gate's logs, the report names the repair and
+  the file with the cause; refused: nothing repaired, a change in src/, the
+  Makefile or mk/, a script two checks load, a new file, a repair in a check
+  that was not red, changes not committed, a file that names the script
+  unless the cause file says it only names it, a cause file that is empty,
+  missing or does not name the red check, another red with no repair, a
+  check with no line in the first gate, a red from a time limit, a first
+  gate that went on, whose devices job failed, whose look at the listed
+  files had no end or that does not say its tree, another head, another
+  main, a release's gate; a red in it fails it, and there is no third run
 - the language pictures shared between the two halves: the real list's two
   parts, asked of the tree before the gate; a gate played with stand-ins for
   make and Docker gives each half its own part, through make and the runner
@@ -1603,6 +1615,280 @@ def went_on(tree, here):
         check(not ok and word in said, f'goes on, judged red: {what} ({said})')
 
 
+# A tree for the short second run: check-own with a test script of its own
+# (red as it is), check-a with one too, a script both name, a note that
+# only names check-own's, and a file of the firmware
+SECOND = {
+    'Makefile': 'CHECKS_SKIP ?=\nCHECKS =\npreflight check-prep:\n\t@true\n'
+                'check:\n\t@python3 tools/check-run.py $(filter-out $(CHECKS_SKIP),$(CHECKS))\n'
+                'check-mac:\n\t@true\ninclude $(wildcard mk/checks/*.mk)\n',
+    'mk/checks/check-a.mk': 'CHECKS += check-a\n#| a: tools/a-check.sh with tools/shared.sh\n'
+                            'check-a:\n\t@cat portal/a.js > /dev/null && sh tools/a-check.sh\n',
+    'mk/checks/check-own.mk': 'CHECKS += check-own\n#| own: tools/own-check.sh with tools/shared.sh and '
+                              'tools/own_lib.py\n'
+                              'check-own:\n\t@sh tools/own-check.sh\n',
+    'tools/own_lib.py': 'X = 1\n', 'tools/other.py': 'import calm, own_lib\n',
+    'mk/checks/check-mac.mk': 'CHECKS += check-mac\n#| mac\n',
+    'mk/checks/check-ruled.mk': 'CHECKS += check-ruled\n#| ruled: tools/ruled-check.sh\n'
+                                'check-ruled:\n\t@sh tools/ruled-check.sh\n',
+    'tools/ruled-check.sh': 'exit 0\n', '.github/workflows/check.yml': '# tools/ruled-check.sh\n',
+    'portal/a.js': 'a\n', 'src/a.c': 'int a;\n',
+    'tools/a-check.sh': 'exit 0\n', 'tools/own-check.sh': 'exit 1\n', 'tools/shared.sh': 'true\n',
+    'notes.txt': 'tools/own-check.sh is check-own\'s\n', '.gitignore': 'build-native/\n__pycache__/\n',
+    'tools/named.py': '# tools/own-check.sh is run by make\n',
+    'tools/handed.py': 'import os\nos.environ["LIB"] = "tools/handed-check.sh"\n',
+    'mk/checks/check-handed.mk': 'CHECKS += check-handed\n#| handed: tools/handed-check.sh\n'
+                                 'check-handed:\n\t@sh tools/handed-check.sh\n',
+    'tools/handed-check.sh': 'exit 0\n',
+}
+
+
+def second(tmp):
+    """The short second run of a gate that was red in a check's own test
+    script, with a stand-in for Docker and the real runner: what it runs and
+    what it stands on, and each of its conditions and nevers, planted"""
+    here = tmp / 'second'
+    tree, bins = here / 'tree', here / 'bin'
+    for path, text in SECOND.items():
+        (tree / path).parent.mkdir(parents=True, exist_ok=True)
+        (tree / path).write_text(text)
+    bins.mkdir()
+    (bins / 'docker').write_text(DOCKER)
+    (bins / 'docker').chmod(0o755)
+    for f in ('check-run.py', 'calm.py', 'checkdeps.py'):
+        shutil.copy(ROOT / 'tools' / f, tree / 'tools' / f)
+    beside = mt.reading(ROOT, {'tools/merge-train-check.py': 'check-mergetrain'})
+    try:
+        mt.reading(ROOT, {'tools/no-such-file.py': 'check-mergetrain'})
+        unseen = None
+    except mt.Stop as e:
+        unseen = str(e)
+    check('check-mergetrain' in beside and set(mt.readers()) | set(mt.EVERY_SCRIPT) <= set(beside) and
+          unseen and 'cannot be told' in unseen,
+          f'second run: the checks that read a file, by what make says of each, with the ones that look at the whole '
+          f'tree and at every script; make naming no reader of a repaired file is no answer ({beside}, {unseen})')
+    git = ('git', '-c', 'user.name=train', '-c', 'user.email=train@localhost')
+
+    def commit(what, files=None):
+        for path, text in (files or {}).items():
+            (tree / path).write_text(text)
+        sh(tree, 'git', 'add', '-A')
+        # As old as a gate's tree is when its Linux half unpacks it (counted has why)
+        sh(tree, 'env', 'GIT_AUTHOR_DATE=2026-01-01T00:00:00Z', 'GIT_COMMITTER_DATE=2026-01-01T00:00:00Z',
+           *git, 'commit', '-qm', what)
+        return sh(tree, 'git', 'rev-parse', 'HEAD')
+
+    sh(tree, 'git', 'init', '-q')
+    red = commit('one')
+    stand_ins = {'take_slot': lambda *a: None, 'give_slot': lambda *a: None,
+                 'gblink_core': lambda *a: ('Gambatte', True, 0.0, None),
+                 'ubuntu_image': lambda *a: 'ubuntu', 'seccomp_profile': lambda *a: 'none',
+                 'ci_commands': lambda tree: [('check-linux', 'make check CHECKS_SKIP="check-mac"'),
+                                              ('devices', 'make preflight')],
+                 'LINUX_TIMES': here / 'times', 'RECHECKED': {'portal/': ('check-a',)},
+                 'shots_plan': lambda tree: {'Linux': 'x', 'macOS': 'x'}, 'shots_said': lambda log: 'x',
+                 'SAY': mt.calm.Calm('a test', silent=True),
+                 # Every screen in English, shot first: this tree has no language pictures. Every other call is
+                 # run_checks itself
+                 'run_checks': lambda tree, tmp, checks, where, prep=True, english=False, real=mt.run_checks: (
+                     ({c: False for c in checks}, None) if english else real(tree, tmp, checks, where, prep))}
+    old, env = {k: getattr(mt, k) for k in stand_ins}, dict(os.environ)
+    for k, v in stand_ins.items():
+        setattr(mt, k, v)
+    for k in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'CI', 'CHECK_JOBS', 'CHECK_GO_ON', 'CHECK_RELEASE_GATE'):
+        os.environ.pop(k, None)
+    os.environ.update(HERE=str(here), PATH='%s:%s' % (bins, env['PATH']), CHECK_HEAVY_DIR=str(here / 'slots'),
+                      CHECK_TIMES_FILE=str(here / 'times.tsv'), CHECK_RUN_COMPUTER='a test')
+    train = ('b' * 40, {'7': 'h' * 40})
+    cause = here / 'cause.txt'
+    cause.write_text('check-own: red with the wait taken out, green with it back\nonly names it: notes.txt\n'
+                     'only names it: tools/other.py\nonly names it: .github/workflows/check.yml\n'
+                     'only names it: tools/named.py\nonly names it: tools/handed.py\n')
+    n, last = [0], []
+
+    def first(edit=lambda name, text: text):
+        """A copy of the first gate's folder, its logs changed by edit"""
+        n[0] += 1
+        d = here / ('first-%d' % n[0])
+        d.mkdir()
+        for f in ('make-check.log', 'linux.log', mt.SHOTS_KEPT, mt.TRAIN_SAID):
+            (d / f).write_text(edit(f, (here / 'f' / f).read_text()))
+        return d
+
+    def run(of=None, why=None, same=train, docker=True, **more):
+        """Its parts' words, whether it passed, and why it stopped"""
+        n[0] += 1
+        (here / ('s-%d' % n[0])).mkdir()
+        os.environ.update(more)
+        parts, stop = [], None
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                parts = mt.second_run(tree, here / ('s-%d' % n[0]), 'train-second', docker, of or first(),
+                                      why or cause, same)
+        except mt.Stop as e:
+            stop = str(e)
+        finally:
+            for k in more:
+                os.environ.pop(k, None)
+        last[:] = parts
+        return [str(p[0]) for p in parts], bool(parts) and all(p[1] for p in parts), stop
+
+    def refused(what, word, *a, **kw):
+        got, ok, stop = run(*a, **kw)
+        check(not ok and not got and stop and word in stop, f'second run, refused: {what} ({stop})')
+
+    try:
+        (here / 'f').mkdir()
+        with contextlib.redirect_stdout(io.StringIO()):
+            parts = mt.gate(tree, here / 'f', 'train-second', True)
+        (here / 'f' / mt.TRAIN_SAID).write_text(json.dumps({'base': train[0], 'heads': train[1]}))
+        bad = [str(p[0]) for p in parts if not p[1]]
+        check(len(bad) == 2 and bad[0].startswith('make check (macOS)') and bad[1].startswith('check-linux in Ubuntu'),
+              f'second run: the first gate is red in check-own, in both halves, and whole in the rest ({bad})')
+        refused('the gated tree itself, nothing repaired', 'nothing is repaired')
+        good = commit('repair', {'tools/own-check.sh': 'exit 0\n'})
+        one = first()
+        got, ok, stop = run(one)
+        kept2 = list(last)
+        check(ok and stop is None and
+              'every check on the list ran (macOS): 5 of 5; 2 of them in the second run, the others green in the '
+              'first gate\'s log' in got and
+              'every check on the list ran (Ubuntu): 4 of 4; 2 of them in the second run, the others green in the '
+              'first gate\'s log' in got and any('tools/own-check.sh (check-own) repaired' in g and 'cause.txt (sha256 ' in g
+                                                 for g in got) and
+              'the second run (macOS): check-a check-own' in got and
+              'the second run (Ubuntu): check-a check-own' in got,
+              f'second run: the repaired check runs in both halves, with the one that looks at the whole tree '
+              f'(RECHECKED), the others stand on the first gate\'s logs, and '
+              f'the report names the repair and the file with the cause ({got}, {stop})')
+        check(got and not mt.proved(kept2) and not any(str(w).startswith(mt.PROOF) for w, _, _, _ in kept2),
+              'second run: it does not say RECHECKED held, so it is no kept gate and a main that moves stops the merges')
+        refused('a second run was made from the gate already: no third', 'no other run rests on it', one)
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                mt.gate(tree, here / 'after', 'train-second', True, before=one)
+                went = None
+            except mt.Stop as e:
+                went = str(e)
+        check(went and 'short second run' in went, f'second run: no gate goes on from one a second run was made of ({went})')
+
+        # Its conditions, each planted on the repaired tree and taken away again
+        for what, word, files in (
+                ('a change in src/ too', 'src/a.c is no test script of one check (a repair is under tools/', {'src/a.c': 'int b;\n'}),
+                ('a change in the Makefile too', 'Makefile is no test script of one check',
+                 {'Makefile': SECOND['Makefile'] + '\n'}),
+                ('a change in the check\'s own file in mk/checks too', 'mk/checks/check-own.mk is no test script',
+                 {'mk/checks/check-own.mk': SECOND['mk/checks/check-own.mk'].replace('#| own', '#| own, other words')}),
+                ('a script two checks load', 'tools/shared.sh is named by check-a, check-own',
+                 {'tools/shared.sh': 'true # more\n'}),
+                ('a new file', 'tools/new.sh is new, not changed in place', {'tools/new.sh': 'true\n'}),
+                ('a module another program imports, whatever the cause file says of it',
+                 'tools/own_lib.py is loaded by tools/other.py', {'tools/own_lib.py': 'X = 2\n'}),
+                ('a script that a file of the rules names, whatever the cause file says of it',
+                 'tools/ruled-check.sh is named by .github/workflows/check.yml, which says how the checks are made',
+                 {'tools/ruled-check.sh': 'exit 0 # more\n'}),
+                ('a script a program names on a line that is no comment, whatever the cause file says of it',
+                 'tools/handed-check.sh is loaded by tools/handed.py', {'tools/handed-check.sh': 'exit 0 # more\n'}),
+                ('a repair in a check that was not red', "tools/a-check.sh is check-a's, which was not red",
+                 {'tools/a-check.sh': 'exit 0 # more\n'})):
+            commit(what, files)
+            refused(what, word)
+            sh(tree, 'git', 'reset', '-q', '--hard', good)
+        sh(tree, 'git', 'reset', '-q', '--hard', red)
+        os.chmod(tree / 'tools/own-check.sh', 0o755)
+        commit('the red script, its mode changed')
+        refused('a script with its mode changed and nothing else', 'its mode alone changed')
+        sh(tree, 'git', 'reset', '-q', '--hard', good)
+        (tree / 'tools/own-check.sh').write_text('exit 0 # not committed\n')
+        refused('a tree with changes that are not committed', 'not committed')
+        sh(tree, 'git', 'reset', '-q', '--hard', good)
+
+        bare = here / 'bare.txt'
+        bare.write_text('check-own: red with the wait taken out, green with it back\n')
+        refused('a file that names the script, and the cause file does not say it only names it',
+                'tools/own-check.sh is named by notes.txt, tools/named.py too', why=bare)
+        bare.write_text('the test was wrong\nonly names it: notes.txt\n')
+        refused('a cause file that does not name the red check', 'does not name check-own', why=bare)
+        bare.write_text('\n')
+        refused('an empty cause file', 'is empty', why=bare)
+        refused('no cause file', "the file with the proof of each red's cause", why=here / 'none.txt')
+
+        def lines(change):
+            return lambda name, text: ''.join(change(l) + '\n' for l in text.splitlines()) if name.endswith('.log') else text
+
+        both = here / 'both.txt'
+        both.write_text(cause.read_text() + 'check-a: red with its file gone, green with it back\n')
+        refused('another check red in the first gate, with no repair', 'nothing of its own is repaired in this tree: check-a',
+                first(lines(lambda l: l.replace('ok   check-a ', 'FAIL check-a ') if l.startswith('ok   check-a ') else l)), why=both)
+        refused('a check with no line in the first gate', 'A check without a line did not run',
+                first(lambda name, text: ''.join(l + '\n' for l in text.splitlines() if not l.startswith('ok   check-mac '))
+                      if name == 'make-check.log' else text))
+        refused('a red from a time limit: a condition, not a cause', 'a condition and not a cause',
+                first(lines(lambda l: 'FAIL check-own 9.0 s  (timed out after 9 s, nothing written for 9 s past its limit)'
+                            if l.startswith('FAIL check-own ') else l)))
+        refused('a first gate that went on from another', 'went on from another',
+                first(lambda name, text: 'check-run: going on from /x (sha256 %s): 1 of 3 checks passed there; 2 run now\n'
+                      % ('0' * 64) + text if name == 'make-check.log' else text))
+        refused('a first gate whose devices job failed', 'the devices job failed in the first gate',
+                first(lines(lambda l: l.replace('devices ended with 0', 'devices ended with 2'))))
+        refused('a first gate that does not say its devices job ended', 'does not say that the devices job ended with 0',
+                first(lines(lambda l: '' if 'devices ended with' in l else l)))
+        gone_on = first()
+        (gone_on / mt.WENT_ON_MADE).write_text('2026-12-26 07:00 /x\n')
+        refused('a first gate that another went on from', 'a gate went on from this one', gone_on)
+        refused('no Linux half, and the first gate had one', 'this run has none (--no-docker)', docker=False)
+        refused('a first gate with no end to its look at who reads the listed files', 'RECHECKED lists was not whole',
+                first(lambda name, text: text.replace(mt.READS_END + '\n', '') if name == 'linux.log' else text))
+        refused('a first gate that does not say its tree', 'does not say which tree',
+                first(lambda name, text: ''.join(l + '\n' for l in text.splitlines() if not l.startswith(mt.RUN_SAID))
+                      if name == 'make-check.log' else text))
+        # The run's line holds the computer's name as a sum, so the word is found by its key
+        elsewhere = first(lambda name, text: re.sub(r'"computer": "[^"]*"', '"computer": "another"', text)
+                          if name == 'make-check.log' else text)
+        check(mt.run_said(elsewhere / 'make-check.log').get('computer') == 'another',
+              'second run: the played first gate of another computer says so')
+        got, ok, stop = run(elsewhere)
+        check(not ok and stop is None and any("not the first gate's computer" in g for g in got),
+              f'second run: a first gate made on another computer fails it ({got}, {stop}; the first gate says '
+              f'{mt.run_said(elsewhere / "make-check.log").get("computer")!r}, this run '
+              f'{[mt.run_said(p[3]).get("computer") for p in last if len(p) > 3 and p[3]]})')
+        refused('a pull request at another head', "not at the first gate's head, or not in this train: #7",
+                same=(train[0], {'7': 'i' * 40}))
+        refused('another main', 'main is cccccccccccc', same=('c' * 40, train[1]))
+        refused("a release's gate", "a release's gate has no short second run", CHECK_RELEASE_GATE='1')
+        left = first()
+        refused("a release's gate, nothing written", "a release's gate", left, CHECK_RELEASE_GATE='1')
+        check(not (left / mt.SECOND_MADE).exists(), 'second run: a refused one leaves the first gate\'s folder as it was')
+
+        # A repaired check that skips where its file does not say it may
+        commit('skips', {'tools/own-check.sh': 'echo "skipped: no SDL"\n'})
+        got, ok, stop = run()
+        check(not ok and stop is None and any('skipped, and no "#@ skips"' in g and 'check-own' in g for g in got),
+              f'second run: a repaired check that skips, its file not saying it may, fails it ({got}, {stop})')
+        sh(tree, 'git', 'reset', '-q', '--hard', good)
+        # A red in the second run: no third
+        commit('no repair', {'tools/own-check.sh': 'exit 1 # still\n'})
+        one = first()
+        got, ok, stop = run(one)
+        check(not ok and stop is None and any('failed in the second run: check-own' in g for g in got),
+              f'second run: a red in it fails it ({got}, {stop})')
+        kept, mt.FAILURES = mt.FAILURES, here / 'failures.tsv'
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                mt.register('train-second', last, when='2026-12-26T07:00Z')
+            rows = [r.split('\t')[:4] for r in mt.FAILURES.read_text().splitlines() if r.startswith('check-own\t')]
+        finally:
+            mt.FAILURES = kept
+        check(sorted(r[3] for r in rows) == ['Linux', 'macOS'],
+              f'second run: a check red in it is in the register of failures, for each half ({rows})')
+        refused('a third run, after a red second one', 'no other run rests on it', one)
+    finally:
+        os.environ.clear()
+        os.environ.update(env)
+        for k, v in old.items():
+            setattr(mt, k, v)
+
+
 def jobs_order():
     """The Linux half's jobs: the devices job first, both whichever the workflow names first"""
     old = mt.ci_commands
@@ -1617,12 +1903,27 @@ def jobs_order():
         mt.ci_commands = old
 
 
+def draws():
+    """A gate takes no kept pass of the language pictures: the train says so
+    to its own checks and to each container it starts"""
+    text = Path(mt.__file__).read_text()
+    runs = text.count('"docker", "run"')
+    check(mt.SHOTS_KEPT_OFF == 'ZYPEROS_SHOTS_CACHE=0' and runs and text.count('"-e", SHOTS_KEPT_OFF') == runs,
+          f'kept pictures: every container a gate starts is told to draw ({runs} docker runs)')
+    check('os.environ.update([SHOTS_KEPT_OFF.split("=")])' in text.split('\ndef main():\n')[1][:400],
+          'kept pictures: the train tells its own checks to draw, before anything else')
+    release = (ROOT / 'tools' / 'release.sh').read_text()
+    check('\nexport ZYPEROS_SHOTS_CACHE=0\n' in release, "kept pictures: a release's script says it too")
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mergetrain-'))
     try:
+        draws()
         jobs_order()
         said(tmp)
         counted(tmp)
+        second(tmp)
         flakes(tmp)
         listed(tmp)
         shared(tmp)

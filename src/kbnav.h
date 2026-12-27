@@ -162,4 +162,10 @@ bool kp_done_ok(int len, int places);
  * them (0: as many as fit): what the pad opens on. Its length. */
 int kp_digits(const char *seed, char *out, int n, int places);
 
+/* The cursor in a text a letter to the left or to the right of byte `cur`,
+ * for its bytes: a letter of another script is two to four of them, and a
+ * delete or a step that took one left a name that is no text. The ends stay. */
+int kb_left(const char *s, int cur);
+int kb_right(const char *s, int cur);
+
 #endif

@@ -12,4 +12,7 @@ CHECKS += check-gauge-run
 #| whenever the red is not; on the trees whose light can go dark, `one=off` (Color on Off) dark at
 #| rest at once and from the start with each part as ever, on a tree that names blue alone each part
 #| on the blue too, on one that names red alone dark as it ships, and on the genuine R36S's green
-#| whatever the card says; and dark at rest where the node names one colour only; Linux only
+#| whatever the card says; and dark at rest where the node names one colour only; a charge's status
+#| is the kernel driver's own word (`rk817_external_status`, out of its patch), and a Y3506's, with no `dc-charger`, comes from
+#| the RK817's own input; Not charging on the cable is a hold only with a charge limit set, not at a
+#| current of 0 nor before a charge starts; and both inputs in at once, as on a clone; Linux only

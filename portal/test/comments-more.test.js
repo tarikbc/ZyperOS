@@ -143,7 +143,7 @@ describe("logs in comments", () => {
   it("its writer follows the item from then on, once, and hears nothing of it", async () => {
     const [rc, rp] = await signedIn("reporter"), [a, aid] = await signedIn("tester"), id = await request({ status: "accepted", kind: "idea", person_id: rp });
     await comment(id, a, "Only words");
-    expect(await follows(id)).toEqual([]);
+    expect(await follows(id)).toEqual([aid]);
     await comment(id, a, "And a log", [log()]);
     await comment(id, a, "And one more", [log(), log(new TextEncoder().encode("boot ok"), "boot.txt")]);
     expect(await follows(id)).toEqual([aid]);
@@ -222,7 +222,7 @@ describe("logs in comments", () => {
     const [a] = await signedIn("tester"), id = await request({ status: "accepted" });
     const r = await comment(id, a, "Here", [log()], { MEDIA: { put: async () => { throw new Error("R2"); } } });
     expect(r.headers.get("set-cookie")).toContain("zb_ok=commented-no-logs");
-    expect([await n("comments"), await n("media"), await n("follows")]).toEqual([1, 0, 0]);
+    expect([await n("comments"), await n("media"), await n("follows")]).toEqual([1, 0, 1]);
     expect(await (await call("/board/board.js")).text()).toContain('"commented-no-logs": T(');
   });
 });

@@ -3,6 +3,7 @@
 #include "desk.h"
 #include "inmodel.h"   /* the buttons' words */
 
+#include "../covertile.h"  /* cover_tile_made: `state`'s tiles */
 #include "../device.h"
 #include "../db.h"         /* db_reads: `stats`' lib_reads */
 #include "../texload.h"    /* texload_idle: `state`'s art */
@@ -448,6 +449,7 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 
 	float want = 0;
 
+	cover_tile_watch();
 	g_pw = p->screen.turn % 180 ? p->screen.panel_h : p->screen.panel_w;
 	g_ph = p->screen.turn % 180 ? p->screen.panel_w : p->screen.panel_h;
 	/* The zoom asked for: the display's pixels a panel pixel */
@@ -1063,6 +1065,11 @@ static bool g_ram_slow, g_ram_slow_pressed;
 
 void desk_note_ram(bool slow) { g_ram_slow = slow; }
 
+/* MP4's looks on the card for a cover, so far */
+static unsigned g_cover_looks;
+
+void desk_note_cover_looks(unsigned n) { g_cover_looks = n; }
+
 /* Zyper's song pop-up, up or not, as the shelf last drew it */
 static bool g_songpop_up;
 
@@ -1167,6 +1174,10 @@ static void json_copy(char *out, size_t cap, const char *in)
 static int g_trail[TRAIL_MAX], g_ntrail;
 static bool g_trail_lost;
 
+static unsigned g_media_reads;
+
+void desk_media_read(void) { g_media_reads++; }
+
 void desk_note_focus(const char *screen, int cursor, const char *name)
 {
 	char was[sizeof g_focus_screen];
@@ -1232,14 +1243,16 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		 * songpop first: until then the screen still changes by itself;
 		 * every: the time to Up's and to Down's next repeat at their last
 		 * one (src/keyrepeat.h: a list's sooner the longer it is held,
-		 * the one pace's REPEAT_RATE_MS), 0 from a press to its first */
+		 * the one pace's REPEAT_RATE_MS), 0 from a press to its first;
+		 * tiles: a list's covers scaled on the frame, and by the art
+		 * workers (src/covertile.h) */
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
 		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
-		          "\"every\":[%u,%u]}",
+		          "\"every\":[%u,%u],\"tiles\":[%u,%u],\"cover_looks\":%u}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
@@ -1247,7 +1260,8 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
-		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN]);
+		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN],
+		      cover_tile_made(true), cover_tile_made(false), g_cover_looks);
 	} else if (!strcmp(verb, "type")) {
 		/* The rest of the line as typed on a keyboard, spaces and all */
 		const char *text = line + strlen(verb);
@@ -1303,8 +1317,9 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		for (unsigned i = 0; i < n; i++)
 			text_addf(lat, sizeof lat, &used, "%s%.1f", i ? "," : "",
 			          g_lat[(g_nlat - n + i) % 16]);
-		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld}",
-		      fps_last_second(), g_presents, lat, db_reads(db_lib()));
+		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld,"
+		          "\"media_reads\":%u}",
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads);
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);

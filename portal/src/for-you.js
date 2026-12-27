@@ -18,9 +18,14 @@
 //   is given at once is no row. What it posted as a decision does not wait.
 // - draft: the Board changes of this maintainer's tools that wait for an OK,
 //   one row for each item, the boxes of /board/inbox/sessions.
-// - posts: the new posts that ZyperBot left for a maintainer, one row with
-//   their count. A post with a step that waits as a draft is that draft's row.
+// - post: a new post that is ready for a maintainer, one row for each, with
+//   every answer to it. A draft on it is in its row, not a row of its own.
 // - close: a reporter's ask to close an item that others share.
+// - claim: somebody's ask to work on an item whose design is agreed.
+// - prlink: a contributor's pull request with no Board item.
+// - report: a test report without logs of its build, which a maintainer checks.
+// - publish: the posts moved from Discord and GitHub that are not published
+//   yet (src/imports.js), one row with their count.
 // - alarm: an alarm that is on, whose last note asks this maintainer by name.
 //
 // A maintainer can have a coordinator: one long-running session that runs
@@ -34,14 +39,14 @@
 // - a row that waited longer than UP_MS, with up: true.
 // With no coordinator on duty every row is the maintainer's.
 //
-// A new post whose reporter was asked something waits for the reporter, so it
-// is in neither list until the answer, or for the days that ZyperBot gives a
-// reporter. A draft on it is a step that waits for an OK now, so it is a row.
+// A new post whose reporter was asked something waits for the reporter
+// (statesOf in src/zyperbot-queue.js), so it is in neither list until the
+// answer, or for the days that a reporter has. A draft on it is a step that
+// waits for an OK now, so that is a row meanwhile.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
 import { lapsed } from "./pull-holds.js";
 import { waitsFor, ALARM } from "./control-room.js";
-import { REPORTER_DAYS } from "./zyperbot-queue.js";
 
 // Who waits, the first thing the order goes by: a contributor, then what
 // holds the line, then the rest. Inside each the oldest is first.
@@ -51,15 +56,12 @@ export const RANKS = Object.keys(RANK);
 // page calls a line that is held. The others are red or amber beside a line
 // that moves
 const HOLDS = ["queue", "held", "gates"];
-// A waiting draft of one of these decides a new post, so To review has no
-// second question about it
-const DECIDES = ["accept", "merge", "close", "ask_reporter"];
 // A coordinator is on duty for this long after its last beat, so a restart of
 // the machine or of its watch moves no row
 export const DUTY_MS = 90 * 60000;
 // A row waits with the coordinator for this long at most
 export const UP_MS = 24 * 3600000;
-const ROUTINE = ["draft", "posts", "close", "pull", "session"];
+const ROUTINE = ["draft", "post", "close", "pull", "session", "claim", "prlink", "report", "publish"];
 // What a session waits for that nobody can answer from another session
 const IN_PERSON = ["permission", "form"];
 
@@ -70,17 +72,18 @@ export function dutyOf(me, machines, t) {
   const until = c ? Date.parse(c.beat) + DUTY_MS : 0;
   return until >= t ? { session: c.session, host: c.host, until } : null;
 }
-const asksReporter = (it, t) => !!it.asked && it.askedAt + REPORTER_DAYS * 24 * 3600000 > t;
 
 // +r.status: found by the few asks (requests_close_ask), not by every open item
 export async function forYouSources(env, person, t) {
-  const [drafts, closes, decisions] = await Promise.all([
+  const [drafts, closes, decisions, links] = await Promise.all([
     waitingDrafts(env.DB, person.id),
     env.DB.prepare(`SELECT r.id, r.kind, r.title, r.close_ask, r.close_ask_note, r.close_ask_at, COALESCE(p.name, r.origin_name) AS name FROM requests r LEFT JOIN people p ON p.id = r.person_id
       WHERE r.close_ask IS NOT NULL AND +r.status IN ('new', 'accepted', 'progress')`).all(),
     decisionsOf(env, person, t),
+    // A few rows, and no count of changes tells of them (migrations/0043)
+    env.DB.prepare("SELECT number, title, url, author_login, state, created_at FROM unlinked_prs WHERE dismissed = 0 ORDER BY created_at, number").all(),
   ]);
-  return { drafts, closes: closes.results, decisions };
+  return { drafts, closes: closes.results, decisions, links: links.results };
 }
 
 // What a note asks of this person: "needs <their first name>: the decision",
@@ -97,10 +100,15 @@ export function asksFor(note, person) {
   return "";
 }
 
+// The rows that wait for the maintainer now, and not with their coordinator: the
+// lane's count, and the bar's
+export const waitsForYou = rows => rows.filter(r => r.with === "you" && !r.quiet);
+
 // The rows of one snapshot, in the lane's order. All of it is what line() in
 // src/control-room.js has already: theirs (what contributors wait for), the
 // alarms with their notes, the sessions, the trains that wait, the open pull
-// requests, the posts that are ready for review ({ id, at }), the open items,
+// requests, the open items, the posts that are ready for review
+// ({ id, at, kind, title, hh, silent }),
 // the coordinator on duty (dutyOf), and everyone's holds (src/pull-holds.js)
 export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs, alarms, notes, sessions, trains, prs, machines }) {
   const rows = [];
@@ -135,10 +143,13 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   // Rank: the rest. A draft, a post and a close ask are about an item, and
   // the Board does not know that a contributor or a train waits for one
   const boxes = boxesOf(sources.drafts);
-  for (const b of boxes) rows.push({ id: b.id ? `item-${b.id}` : `draft-${b.drafts[0].id}`, kind: "draft", rank: RANK.rest, since: Math.min(...b.drafts.map(d => d.created_at)), box: b });
-  const withReporter = new Set(items.filter(it => asksReporter(it, t)).map(it => it.id));
-  const decided = new Set(sources.drafts.filter(d => DECIDES.includes(d.tool)).map(d => d.request_id)), left = posts.filter(p => !decided.has(p.id) && !withReporter.has(p.id));
-  if (left.length) rows.push({ id: "posts", kind: "posts", rank: RANK.rest, since: Math.min(...left.map(p => p.at)), n: left.length });
+  for (const p of posts) rows.push({ id: `post-${p.id}`, kind: "post", rank: RANK.rest, since: p.at, post: p, box: boxes.find(b => b.id === p.id) || null });
+  for (const b of boxes) if (!posts.some(p => p.id === b.id)) rows.push({ id: b.id ? `item-${b.id}` : `draft-${b.drafts[0].id}`, kind: "draft", rank: RANK.rest, since: Math.min(...b.drafts.map(d => d.created_at)), box: b });
+  // Rank: a contributor waits, to start or to have their work seen
+  for (const it of items) if (it.ask) rows.push({ id: `claim-${it.id}`, kind: "claim", rank: RANK.contributor, since: it.ask.at, claim: { id: it.id, title: it.title, names: it.ask.names } });
+  for (const u of sources.links) rows.push({ id: `prlink-${u.number}`, kind: "prlink", rank: RANK.contributor, since: u.created_at, link: u });
+  for (const x of sources.reports) rows.push({ id: `report-${x.id}`, kind: "report", rank: RANK.rest, since: x.sent_at, report: x });
+  if (sources.imports.n) rows.push({ id: "publish", kind: "publish", rank: RANK.rest, since: sources.imports.since, n: sources.imports.n });
   for (const c of sources.closes) rows.push({ id: `close-${c.id}`, kind: "close", rank: RANK.rest, since: c.close_ask_at, ask: c });
   // Rank: by the alarm. "contributors" is a contributor who waits, one with
   // a red lamp's own limit holds the line, any other is the rest

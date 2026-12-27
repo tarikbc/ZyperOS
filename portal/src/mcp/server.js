@@ -3,6 +3,7 @@
 // token before a request reaches it: ctx.props holds { personId, client },
 // ctx.auth the granted scopes. Every call loads the person again, so a block
 // or a lost role counts at once.
+import { givenName } from "./drafts.js";
 import { now, dbRefused } from "../db.js";
 import { withContext } from "../ctx.js";
 import { currentPerson } from "../auth/session.js";
@@ -88,7 +89,7 @@ export const mcp = {
     const person = await personFor(env, personId);
     if (!person || person.blocked) return fail(msg.id, -32001, "This account cannot use the Board's tools.", 403);
     const p = msg.params || {};
-    const name = String(client || "a tool").slice(0, 60);
+    const name = givenName(client);
     // Every call counts toward the minute's limit; changes also toward the
     // hour's. A maintainer's tools have neither: their public changes wait as
     // drafts for their own OK
@@ -112,7 +113,7 @@ export const mcp = {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "zyperos-board", title: "ZyperOS Board", version: "1.0.0" },
           instructions: `The ZyperOS Board at ${env.ORIGIN}/board. You act as ${person.name}, with their rights on the website. ${NOTE}`
-            + (person.roles.has("maint") ? " Public changes (comments, posts, accept, close, merge, questions) become drafts that wait for this maintainer's OK." : ""),
+            + (person.roles.has("maint") ? " Public changes (comments, posts, accept, close, merge, questions, an area of site or Discord, Needs design) become drafts that wait for this maintainer's OK." : ""),
         }, { headers: { "mcp-session-id": id } });
       }
       case "ping": return reply(msg.id, {});
@@ -167,7 +168,7 @@ async function modern(req, env, ctx, msg, p, meta, person, scope, name) {
     case "server/discover":
       return done({ supportedVersions: [...MODERN, ...VERSIONS], capabilities: { tools: { listChanged: false }, extensions: { [EVENTS_EXT]: {} } },
         instructions: `The ZyperOS Board at ${env.ORIGIN}/board. You act as ${person.name}, with their rights on the website. ${NOTE}`
-          + (person.roles.has("maint") ? " Public changes (comments, posts, accept, close, merge, questions) become drafts that wait for this maintainer's OK." : "")
+          + (person.roles.has("maint") ? " Public changes (comments, posts, accept, close, merge, questions, an area of site or Discord, Needs design) become drafts that wait for this maintainer's OK." : "")
           + " The event board.activity tells what others did on your items.",
         ttlMs: 3600000, cacheScope: "private" });
     case "ping": return done({});

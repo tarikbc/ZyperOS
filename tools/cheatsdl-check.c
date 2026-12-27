@@ -74,22 +74,6 @@ const char *lib_folder_home(const char *folder, char *out, size_t n)
 	return out;
 }
 
-int lib_drop_doubles(game_list *more, const game_list *const *before, int n)
-{
-	int keep = 0, was = more->count;
-
-	for (int i = 0; i < was; i++) {
-		bool had = false;
-
-		for (int b = 0; b < n; b++)
-			for (int k = 0; k < before[b]->count; k++)
-				had = had || !strcasecmp(before[b]->items[k].file, more->items[i].file);
-		if (!had) more->items[keep++] = more->items[i];
-	}
-	more->count = keep;
-	return was - keep;
-}
-
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts, game_list *out)
 {
 	const game_list *from = g_listing;
@@ -115,6 +99,28 @@ bool lib_scan_listing(const char *roms_root, const char *folder, const char *ext
 static bool g_card2_in = true;
 static bool card2_there(void) { return g_card2_in; }
 void lib_free(game_list *l) { free(l->items); l->items = NULL; l->count = 0; }
+
+/* The games a folder before this one has too, by the order alone: the copy
+ * with a save is tools/esmedia-check.c's */
+void lib_folder_apart(game_list *l, const char *root, const char *const *folders, int n, int at, const char *exts)
+{
+	(void)n;
+	for (int b = 0; b < at; b++) {
+		game_list had;
+		int keep = 0;
+
+		if (!lib_scan_listing(root, folders[b], exts, &had)) continue;
+		for (int i = 0; i < l->count; i++) {
+			bool twice = false;
+
+			for (int k = 0; k < had.count; k++)
+				twice = twice || !strcasecmp(had.items[k].file, l->items[i].file);
+			if (!twice) l->items[keep++] = l->items[i];
+		}
+		l->count = keep;
+		lib_free(&had);
+	}
+}
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s, const char *header)
 {
 	(void)url; (void)path; (void)timeout_s; (void)header;

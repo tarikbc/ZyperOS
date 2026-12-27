@@ -21,17 +21,20 @@ fails=0
 fail() { echo "  FAIL $*"; fails=$((fails + 1)); }
 
 rm -rf "$D"
-mkdir -p "$D/bin" "$D/tmp" "$D/lib" || exit 1
+mkdir -p "$D/bin" "$D/tmp" "$D/lib" "$D/gone" || exit 1
 cp "$ROOT/update/apply.sh" "$D/lib/update-apply.sh"
 printf 'device pixel2\nversion 1.1.3\n' > "$D/system"
-export ZYPEROS_UPDATE_SYSTEM="$D/system" ZYPEROS_UPDATE_CMDLINE=/dev/null
+echo "/dev/data $CARD exfat rw 0 0" > "$D/mounts"
+export ZYPEROS_UPDATE_SYSTEM="$D/system" ZYPEROS_UPDATE_CMDLINE=/dev/null ZYPEROS_MOUNTS="$D/mounts"
 export FULL_CARD="$CARD" FULL_SIZE="$D/size" FULL_SAYS="$D/says" REAL_PATH="$PATH"
 
 # The card's end: $D/size in KB; $D/says, when there, is what df says is free
 cat > "$D/bin/df" <<'S'
 #!/bin/sh
-if [ -f "$FULL_SAYS" ]; then free=$(cat "$FULL_SAYS"); else
-	free=$(($(cat "$FULL_SIZE") - $(PATH=$REAL_PATH du -sk "$FULL_CARD" | awk '{ print $1 }')))
+if [ -s "$FULL_SAYS" ]; then read -r free < "$FULL_SAYS"; else
+	read -r size < "$FULL_SIZE"
+	set -- $(PATH=$REAL_PATH du -sk "$FULL_CARD")
+	free=$((size - $1))
 	[ $free -ge 0 ] || free=0
 fi
 echo "Filesystem 1K-blocks Used Available Use% Mounted on"
@@ -43,7 +46,9 @@ PATH=$REAL_PATH
 cp "$@" || exit 1
 for to; do :; done
 case $to in "$FULL_CARD"*) ;; *) exit 0 ;; esac
-[ "$(du -sk "$FULL_CARD" | awk '{ print $1 }')" -gt "$(cat "$FULL_SIZE")" ] || exit 0
+read -r size < "$FULL_SIZE"
+set -- $(du -sk "$FULL_CARD")
+[ "$1" -gt "$size" ] || exit 0
 echo "cp: $to: No space left on device" >&2
 [ -f "$to" ] && : > "$to"
 exit 1
@@ -74,20 +79,32 @@ sed -e "s|/tmp/|$D/tmp/|g" -e "s|^CARD=.*|CARD=$CARD|" -e "s|^SEED=.*|SEED=$SEED
 	-e "s|/usr/sbin/|$D/none/|g" -e "s|/etc/default/|$D/none/|g" -e "s|/run/|$D/tmp/|g" \
 	"$INIT" > "$D/init"
 
+# What a case or a start leaves is put away, and removed once, at the end:
+# with a removal for each of them, a computer whose rm asks somebody first
+# took two minutes for this check
+gone=0
+away() {
+	[ -e "$1" ] || return 0
+	gone=$((gone + 1))
+	mv "$1" "$D/gone/$gone"
+}
 # card VERSION: a card with that version and a game, at its full size
 card() {
-	rm -rf "$CARD" "$D/says" "$D/size"
+	away "$CARD"; : > "$D/says"
 	mkdir -p "$CARD/Roms/GB"
 	echo "a game" > "$CARD/Roms/GB/game.gb"
 	version "$CARD/ZyperOS" "$1" 600 1000
 }
-size() { echo $(($(du -sk "$CARD" | awk '{ print $1 }') + $1)) > "$D/size"; }  # KB left free
+size() { # KB left free
+	set -- "$1" $(du -sk "$CARD")
+	echo $(($2 + $1)) > "$D/size"
+}
 start() {
-	rm -rf "$D/ran" "$D/kmsg" "$D/tmp"
-	mkdir -p "$D/tmp"
+	: > "$D/ran"; : > "$D/kmsg"
+	away "$D/tmp"; mkdir -p "$D/tmp"
 	PATH="$D/bin:$PATH" sh "$D/init" start 2> "$D/err"
-	for i in 1 2 3 4 5 6 7 8 9 10; do [ -f "$D/ran" ] && break; sleep 0.1; done
-	ran=$(cat "$D/ran" 2> /dev/null)
+	for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$D/ran" ] && break; sleep 0.1; done
+	ran=$(cat "$D/ran")
 }
 sums() { (cd "$CARD/$1" && find . -type f ! -name '.*' -exec cksum {} + | sort -k 3); }
 # Each case said as it ends: these are many starts, and on a busy computer a
@@ -174,7 +191,7 @@ card 1.1.2; size 900; echo 5700 > "$D/says"; start
 [ -f "$CARD/ZyperOS/launch.sh" ] || fail "a copy that failed half way: launch.sh is gone"
 [ "$(cat "$CARD/ZyperOS/VERSION")" = 1.1.2 ] || fail "a copy that failed half way: VERSION says it is done"
 [ -s "$CARD/ZyperOS/zyperos.elf" ] && [ -s "$CARD/ZyperOS/cores/a.so" ] || fail "a copy that failed half way: a file was cut short"
-rm -f "$D/says"; size 5700; start
+: > "$D/says"; size 5700; start
 started "the start after it" 1.1.3; as_image "the start after it"
 
 # The power cut while a file was being written: its half is not in the way of
@@ -186,21 +203,22 @@ card 1.1.2; size 20000; echo half > "$CARD/ZyperOS/.seed-new"; start
 [ ! -e "$CARD/ZyperOS.prev/.seed-new" ] || fail "half a file went into the version kept for Roll Back"
 
 for f in systems.cfg zyperos.elf; do
-	card 1.1.2; rm -rf "$CARD/ZyperOS"; cp -R "$SEED/ZyperOS" "$CARD/ZyperOS"
+	card 1.1.2; away "$CARD/ZyperOS"; cp -R "$SEED/ZyperOS" "$CARD/ZyperOS"
 	rm "$CARD/ZyperOS/$f"; size 800; start
 	started "$f missing, room for it" 1.1.3; as_image "$f missing, room for it"
 done
 version "$CARD/ZyperOS.prev" 1.1.2 600 1000; rm "$CARD/ZyperOS/zyperos.elf"; size 0; start
 started "zyperos.elf missing, no room but for the version before" 1.1.3
-rm -rf "$CARD/ZyperOS.prev"; rm "$CARD/ZyperOS/zyperos.elf"; size 0; was=$(sums ZyperOS); start
+away "$CARD/ZyperOS.prev"; rm "$CARD/ZyperOS/zyperos.elf"; size 0; was=$(sums ZyperOS); start
 [ -z "$ran" ] || fail "zyperos.elf missing, no room at all: started '$ran'"
 [ "$(sums ZyperOS)" = "$was" ] || fail "zyperos.elf missing, no room at all: the card's ZyperOS changed"
 size 800; start; started "and once there is room" 1.1.3
 
-rm -rf "$CARD"; mkdir -p "$CARD"; size 20000; start
+away "$CARD"; mkdir -p "$CARD"; size 20000; start
 [ "$ran" = "launch 1.1.3, launcher 1.1.3, systems 1.1.3" ] || fail "a new card: '$ran'"
 start; [ "$ran" = "launch 1.1.3, launcher 1.1.3, systems 1.1.3" ] || fail "a new card, its second start: '$ran'"
 echo "  a new card, both starts: ${ran:-nothing started}"
 
+rm -rf "$D/gone"
 [ $fails = 0 ] || { echo "check-full-card: $fails failed"; exit 1; }
 echo "ok: a card with no room for the image's ZyperOS keeps its own and starts it, and one with room gets the image's"

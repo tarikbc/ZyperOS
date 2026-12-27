@@ -8,7 +8,7 @@ import { page } from "./pages/layout.js";
 import { now } from "./db.js";
 import { mailOn, sendMail } from "./mail.js";
 import { letter, split } from "./letter.js";
-import { NEEDS, waitingFor, isAsk, isReminder } from "./asks.js";
+import { NEEDS, SETUP_FILE, wantsSetupFile, waitingFor, isAsk, isReminder } from "./asks.js";
 import { tr, tk, en, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
@@ -38,11 +38,7 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   // follow it or stop these, only for the steps that pass origin (Accepted,
   // Closed, Merged, Ready to test, Released, an ask: the maintainers' and the
   // releases' own words, never another person's name)
-  if (origin) {
-    // In the language they wrote it in, as the translation found it
-    const o = await db.prepare("SELECT origin_id, lang FROM requests WHERE id = ? AND person_id IS NULL AND origin_provider = 'discord'").bind(requestId).first();
-    if (o) ctx.waitUntil(toOrigin(env, o.origin_id, o.lang, code => `${plain(trStored(text, code))}\n${env.ORIGIN}/board/${requestId}`).catch(() => {}));
-  }
+  if (origin) await originHears(env, ctx, requestId, text);
   if (!ids.size) return [];
   const t = now(), add = join ? Math.max(1, join.add || 1) : 1, fresh = [];
   for (const id of ids) {
@@ -63,6 +59,11 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   return [...ids];
 }
 
+async function originHears(env, ctx, id, text) {
+  // In the language they wrote it in, as the translation found it
+  const o = await env.DB.prepare("SELECT origin_id, lang FROM requests WHERE id = ? AND person_id IS NULL AND origin_provider = 'discord'").bind(id).first();
+  if (o) ctx.waitUntil(toOrigin(env, o.origin_id, o.lang, code => `${plain(trStored(text, code))}\n${env.ORIGIN}/board/${id}`).catch(() => {}));
+}
 async function toOrigin(env, did, lang, says) {
   if (!/^\d{15,25}$/.test(String(did)) || !env.DISCORD_TOKEN) return;
   const code = lang && lang !== "?" ? negotiate(lang) : "en";
@@ -74,10 +75,18 @@ async function toOrigin(env, did, lang, says) {
 // email waits (sent = -1) until all have moved, and lists them.
 const RELEASE = "release:", ofRelease = u => (u.join_key || "").startsWith(RELEASE);
 export const releaseSays = (v, pre) => (pre ? en("Ready to test in {v}. Install it, then tell us if it works.", { v }) : en("Released in {v}.", { v }));
-// The followers' lines, for a post that is still in one of the steps of from
-export const heldNotice = (db, id, v, text, from, t) => db.prepare(`INSERT INTO updates (person_id, request_id, text, created_at, join_key, sent)
-  SELECT p.id, r.id, ?, ?, ?, -1 FROM requests r JOIN follows f ON f.request_id = r.id JOIN people p ON p.id = f.person_id
-  WHERE r.id = ? AND p.deleted_at IS NULL AND r.status IN (${from.map(() => "?").join(",")})`).bind(text, t, RELEASE + v, id, ...from);
+// The followers' lines of a post's move, for the move's own transaction: while
+// it is still in one of the steps of from. v: the release that they wait for
+export const moveNotice = (db, id, { text, v = null }, from, t) => db.prepare(`INSERT INTO updates (person_id, request_id, text, created_at, join_key, sent)
+  SELECT p.id, r.id, ?, ?, ?, ? FROM requests r JOIN follows f ON f.request_id = r.id JOIN people p ON p.id = f.person_id
+  WHERE r.id = ? AND p.deleted_at IS NULL AND r.status IN (${from.map(() => "?").join(",")})`).bind(text, t, v && RELEASE + v, v ? -1 : 0, id, ...from);
+// Those of one that waits for no release go now. moved: false when a request that was cut short
+// moved it: a reporter with no account may have their message already, so it is not sent again
+export async function tellMoved(env, ctx, id, text, moved) {
+  const ids = (await env.DB.prepare("SELECT DISTINCT person_id AS id FROM updates WHERE request_id = ? AND sent = 0").bind(id).all()).results.map(r => r.id);
+  if (ids.length) ctx.waitUntil(deliver(env, ids).catch(() => {}));
+  if (moved) await originHears(env, ctx, id, text);
+}
 export const heldPeople = async (db, v) => (await db.prepare("SELECT DISTINCT person_id AS id FROM updates WHERE sent = -1 AND join_key = ? ORDER BY person_id").bind(RELEASE + v).all()).results.map(r => r.id);
 // One person's message goes now, or their lines wait for the email. What they
 // saw on the bell meanwhile is left out
@@ -120,9 +129,11 @@ export async function deliver(env, personIds) {
   for (const pid of personIds) {
     const p = await personToTell(db, pid);
     if (p && !p.discord && p.email && mailOn(env)) continue;
-    const rows = (await db.prepare("SELECT u.id, u.text, u.request_id, u.join_key, r.title, r.status FROM updates u LEFT JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = 0 ORDER BY u.id").bind(pid).all()).results;
-    if (!rows.length) continue;
-    await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND id IN (${rows.map(() => "?").join(",")})`).bind(pid, ...rows.map(r => r.id)).run();
+    const wait = (await db.prepare("SELECT u.id, u.text, u.request_id, u.join_key, r.title, r.status FROM updates u LEFT JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = 0 ORDER BY u.id").bind(pid).all()).results;
+    if (!wait.length) continue;
+    // Of two that run at once, each sends what it took
+    const taken = new Set((await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND sent = 0 AND id IN (${wait.map(() => "?").join(",")}) RETURNING id`).bind(pid, ...wait.map(r => r.id)).all()).results.map(r => r.id));
+    const rows = wait.filter(r => taken.has(r.id));
     if (!p || !p.discord) continue;
     // A message for each, but one for all that a release moved
     const messages = [];
@@ -144,8 +155,9 @@ export async function deliver(env, personIds) {
 
 // Who a message may go to: none for one who left, is blocked or turned them
 // off. A maintainer has the bell only: Zyper tells the maintainers one thing,
-// what ZyperBot cannot decide, in the staff channel (discord.js tellPending)
-const MAINT = `EXISTS (SELECT 1 FROM identities m JOIN role_cache rc ON rc.github_id = m.provider_id WHERE m.person_id = p.id AND m.provider = 'github' AND rc.role = 'maint')`;
+// what ZyperBot cannot decide, in the staff channel (discord.js tellPending).
+// SQL on people p
+export const MAINT = `EXISTS (SELECT 1 FROM identities m JOIN role_cache rc ON rc.github_id = m.provider_id WHERE m.person_id = p.id AND m.provider = 'github' AND rc.role = 'maint')`;
 const personToTell = (db, pid) => db.prepare(`SELECT p.email, p.lang,
     (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
   FROM people p WHERE p.id = ? AND p.deleted_at IS NULL AND p.notify = 1 AND p.blocked = 0 AND NOT ${MAINT}`).bind(pid).first();
@@ -173,7 +185,7 @@ export async function mailUpdates(env, at = now()) {
     // Taken before it goes, so two ticks never send it twice
     const taken = new Set((await db.prepare("UPDATE updates SET sent = ? WHERE person_id = ? AND sent = 0 RETURNING id").bind(mine ? at : 1, pid).all()).results.map(r => r.id));
     if (!mine || !taken.size) continue;
-    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, u.join_key, r.title, r.status, r.ready_in, r.released_in, r.asked, r.asked_note,
+    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, u.join_key, r.title, r.status, r.ready_in, r.released_in, r.handheld, r.board, r.asked, r.asked_note,
       (SELECT name FROM people WHERE id = r.asked_by) AS asker FROM updates u
       JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = ? AND r.status != 'hidden' ORDER BY u.id DESC`).bind(pid, at).all()).results
       // A question answered meanwhile asks no more
@@ -242,7 +254,7 @@ function askWords(u, code) {
   return {
     lead: isReminder(u) ? trIn(code, "{name} still waits for your answer.", { name }) : trIn(code, "{name} needs your answer to go on.", { name }),
     note: u.asked_note || "",
-    needs: ks.map(k => ({ label: trIn(code, NEEDS[k].label), how: k === "logs" ? trIn(code, "The Logs part of the page says how to get them.") : trIn(code, NEEDS[k].how) })),
+    needs: ks.map(k => ({ label: trIn(code, NEEDS[k].label), how: (k === "logs" ? trIn(code, "The Logs part of the page says how to get them.") : trIn(code, NEEDS[k].how)) + (wantsSetupFile(k, u) ? " " + trIn(code, SETUP_FILE) : "") })),
     where: ks.includes("logs") ? trIn(code, "Answer in a comment on the page, and add your logs under Logs.") : trIn(code, "Answer in a comment on the page."),
   };
 }

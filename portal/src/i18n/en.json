@@ -79,10 +79,6 @@
   "one": "1 shout-out waits (one a day for each person).",
   "other": "{n} shout-outs wait (one a day for each person)."
  },
- "{n} posts wait for ZyperBot (the oldest has waited {age}).": {
-  "one": "1 post waits for ZyperBot (the oldest has waited {age}).",
-  "other": "{n} posts wait for ZyperBot (the oldest has waited {age})."
- },
  "No answer after {n} days.": {
   "one": "No answer after 1 day.",
   "other": "No answer after {n} days."
@@ -203,10 +199,6 @@
   "one": "{n} session stopped at work",
   "other": "{n} sessions stopped at work"
  },
- "{n} new posts": {
-  "one": "{n} new post",
-  "other": "{n} new posts"
- },
  "load, on {n} cores": {
   "one": "load, on {n} core",
   "other": "load, on {n} cores"
@@ -242,5 +234,9 @@
  "Its last step failed {n} times.": {
   "one": "Its last step failed once.",
   "other": "Its last step failed {n} times."
+ },
+ "{n} checks never ran": {
+  "one": "1 check never ran",
+  "other": "{n} checks never ran"
  }
 }

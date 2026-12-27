@@ -267,6 +267,8 @@ if [ "$(id -u)" != 0 ]; then
 	chmod 555 "$T/ro"
 	run save "$T/ro" "$T/log" 2> "$T/err" && [ ! -s "$T/err" ] && ok "a read-only card: no failure, nothing said" ||
 		bad "a read-only card: $(cat "$T/err")"
+else
+	echo "  skipped: a read-only card, a folder's mode does not stop root"
 fi
 
 # setuplog runs it before the copy's loop, only where a system has it

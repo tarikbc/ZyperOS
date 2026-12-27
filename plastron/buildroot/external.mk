@@ -17,6 +17,12 @@ ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX),y)
 LINUX_FIRMWARE_FILES += rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin
 endif
 
+# OpenAL with the C++ library linked in (its own option), for the same reason
+# as Mesa's driver (package/mesa3d-px2): a port that brings an old
+# libstdc++.so.6 could not load it (it asks for GLIBCXX_3.4.29). Its
+# functions are C, so nothing of C++ passes between it and a port.
+OPENAL_CONF_OPTS += -DALSOFT_STATIC_STDCXX=ON
+
 # The other USB Wi-Fi firmware files that no Buildroot option installs alone,
 # for the drivers board/px2/linux-px2.config builds (each named there,
 # beside its driver), in an image whose kernel is that config and that
@@ -234,6 +240,18 @@ endif
 # GL/gl.h, which libglvnd installs (Mesa's own, -Dopengl=true, without it).
 ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
+endif
+
+# The Vulkan headers' registry (vk.xml and the scripts that write headers from
+# it) installs into the system with them: 13.6 MiB, 1.3 of the packed root,
+# that nothing on a handheld reads. The loader and Diatom look in
+# /usr/share/vulkan/icd.d and the layers' folders, which stay. Out at the end
+# of every build, so an output folder that has it already loses it too.
+ifeq ($(BR2_PACKAGE_VULKAN_HEADERS),y)
+define PLASTRON_NO_VULKAN_REGISTRY
+	rm -rf $(TARGET_DIR)/usr/share/vulkan/registry
+endef
+TARGET_FINALIZE_HOOKS += PLASTRON_NO_VULKAN_REGISTRY
 endif
 
 # The 32-bit ARM (armhf) libraries of an aarch64 system (configs/

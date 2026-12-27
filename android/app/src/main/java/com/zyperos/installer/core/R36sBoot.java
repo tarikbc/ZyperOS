@@ -148,6 +148,16 @@ public final class R36sBoot {
         return withLine(text, new String[]{"zy_light"}, "zy_light", light);
     }
 
+    /**
+     * r36s-boot.txt naming the board the card is made for by its {@code id}, or none: its own
+     * zy_board_id= lines taken out, and with one, its line put after the commented-out example
+     * (#zy_board_id=), or at its end. The boot script reads it (the R36S-V30's id lays the overlay
+     * that powers its Wi-Fi chip), and so does Report a Bug, as a panel fits several boards.
+     */
+    public static String withBoardId(String text, String id) {
+        return withLine(text, new String[]{"zy_board_id"}, "zy_board_id", id);
+    }
+
     /** The overlay of a light's colour on the boot partition */
     public static String lightOverlay(String light) {
         return "overlays/light-" + light + ".dtbo";
@@ -168,8 +178,8 @@ public final class R36sBoot {
 
     /**
      * The whole file for {@code board}: its panel's or clone board's line (none for Not sure, which
-     * keeps the card's own), the handheld it names or none, and its own parts or none, a motor its
-     * owner added included
+     * keeps the card's own), the handheld it names or none, its own parts or none, a motor its
+     * owner added included, and its id (none for Not sure)
      */
     public static String forBoard(InstallerData.R36s r, String text, InstallerData.Board board) {
         return forBoard(r, text, board, null);
@@ -181,10 +191,11 @@ public final class R36sBoot {
      */
     public static String forBoard(InstallerData.R36s r, String text, InstallerData.Board board, String light) {
         String picked = board.value() == null ? text : withBoard(r, text, board.value());
-        return withLight(withParts(withHandheld(picked, board.handheld), board.parts), light);
+        String lines = withLight(withParts(withHandheld(picked, board.handheld), board.parts), light);
+        return withBoardId(lines, board.writtenId());
     }
 
-    /** The board's id r36s-boot.txt names (a newer desktop installer writes it for a bug report): its last zy_board_id= line, or null */
+    /** The board r36s-boot.txt names by its id, which both installers write: its last zy_board_id= line, or null */
     public static String boardIdIn(String text) {
         return valueIn(text, "zy_board_id");
     }
@@ -273,7 +284,7 @@ public final class R36sBoot {
         if (lines.handheld != null) out = withHandheld(out, lines.handheld);
         if (lines.parts != null) out = withParts(out, lines.parts);
         if (lines.light != null) out = withLight(out, lines.light);
-        if (lines.boardId != null) out = withLine(out, new String[]{"zy_board_id"}, "zy_board_id", lines.boardId);
+        if (lines.boardId != null) out = withBoardId(out, lines.boardId);
         return out;
     }
 }

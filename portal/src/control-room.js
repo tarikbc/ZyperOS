@@ -14,15 +14,17 @@
 import { wrongIn } from "./kept.js";
 import { READS, dayKey, readsNow } from "./reads.js";
 import { now, getSetting, putSetting, inMain } from "./db.js";
-import { reviewRows, statesOf, conf, isOn } from "./zyperbot-queue.js";
+import { reviewRows, statesOf, didSteps, conf, isOn, REPORTER_DAYS, DID_DAYS, EARLY, earlyOf } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
-import { githubState, githubMark, CHANGED } from "./github.js";
+import { githubState, githubMark, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
-import { forYou, forYouSources, dutyOf } from "./for-you.js";
+import { forYou, forYouSources, dutyOf, waitsForYou } from "./for-you.js";
 import { zone, dayStart, byDay } from "./zone.js";
+import { maintainersOf } from "./claims.js";
 import { newestOf, lapsed, allHolds } from "./pull-holds.js";
 import { releaseNow, stoppedSince, releaseRows, isReleaseRow } from "./release.js";
+import { waitingReports } from "./runs.js";
 
 const MIN = 60000, DAY = 86400000;
 export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slots", "train", "main", "tests", "testers", "release"];
@@ -49,8 +51,9 @@ export const SPEC = {
 // (contributorHours, approveHours: the wait of a contributor, and of a run that
 // needs our approval, that turns their alarm red; labels: jobs of one session; askMin, askRedMin:
 // how long a session waits for a person; lostHours: how long one that is gone
-// is said; partsMin: how long the parts of a release that is out stand still)
-export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, rowMin: 1, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12, partsMin: 60 };
+// is said; partsMin: how long the parts of a release that is out stand still;
+// eventMin: how long an event of GitHub's may be in work)
+export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, rowMin: 1, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12, partsMin: 60, eventMin: 10 };
 export const STAGES = ["none", "claimed", "draft", "review", "train", "merged", "ready"];
 
 // Where an item is on its way. The local train is the gate here, so an open
@@ -125,6 +128,24 @@ export function atOnce(l, t) {
 // When a train should end, as its machine last said. A time that went by since
 // is no time any more: the train is later than usual
 export const endOf = (r, t) => (r.eta && r.eta > t ? { eta: r.eta, ...(r.late ? { late: true } : {}) } : r.late || r.eta ? { late: true } : {});
+// What a train's gate counts for: a red one is "bad", a green one "ok", and ""
+// says nothing of its own: a kept one ran no gate, one without its Linux half,
+// though green, is no whole gate, and of one whose ok is null nobody knows
+export const gateMark = g => (g.kind === "kept" || g.ok === null ? "" : !g.ok ? "bad" : g.kind === "no-docker" ? "" : "ok");
+// The light places of the machines that report, null when none has them: small
+// jobs beside the build slots, with a queue of their own. They are in no
+// number, lamp or alarm of the line. A job is stopped at its end, so one that
+// its machine still reported LIGHT_LATE after it is late: the machine's last
+// report says it, not the time now, which can be a minute more
+const LIGHT_LATE = MIN;
+export function lightOf(live) {
+  const all = live.flatMap(m => m.state.lanes.filter(l => l.kind === "light").map(l => ({ m, l })));
+  if (!all.length) return null;
+  const said = j => ({ who: j.who || j.folder || "", session: j.session || "", what: j.what, since: j.since });
+  const running = all.flatMap(({ m, l }) => l.running.map(j => ({ ...said(j), until: j.until || null, late: !!j.until && m.seen_at - j.until >= LIGHT_LATE })));
+  const waiting = all.flatMap(({ l }) => l.waiting.map(j => ({ ...said(j), why: j.why || "" })));
+  return { slots: all.reduce((a, { l }) => a + (l.slots || 0), 0), running, waiting, waits: all.reduce((a, { l }) => a + (l.waiting_total ?? l.waiting.length), 0) };
+}
 // The build queue's classes, in its order; 0 is a job that declared nothing
 const CLASSES = [1, 2, 3, 5, 0];
 // A report of the older script has no class; its priority lane was for trains
@@ -175,8 +196,8 @@ export function line(snap, zone = "UTC") {
   const byTrain = trains.length && !trainPrs.size ? (railsRun ? "run" : "wait") : "";
   const oldJob = oldest(waiting, "since"), oldTrain = oldest(trains.filter(r => r.state === "waiting"), "since");
   const gates = live.flatMap(m => m.state.gates || []).sort((a, b) => a.at - b.at).slice(-14);
-  let failRun = 0;
-  for (let i = gates.length - 1; i >= 0 && !gates[i].ok; i--) failRun++;
+  // Red ones since the last green one; whole: the gates of both halves whose end is known
+  const marks = gates.map(gateMark), failRun = marks.slice(marks.lastIndexOf("ok") + 1).filter(m => m === "bad").length, whole = gates.filter(g => (!g.kind || g.kind === "full") && g.ok !== null);
   const flakyBy = new Map();
   for (const m of live) for (const f of m.state.flaky || []) flakyBy.set(f.check, (flakyBy.get(f.check) || 0) + f.n);
   const flaky = [...flakyBy].map(([check, n]) => ({ check, n })).sort((a, b) => b.n - a.n);
@@ -223,6 +244,7 @@ export function line(snap, zone = "UTC") {
   const finalRel = gh && snap.final ? gh.releases.find(r => r.tag === "v" + snap.final) : null, finalAt = finalRel ? finalRel.at : null;
   const paceDays = finalAt && relDone && rel.length > relDone ? Math.round((rel.length - relDone) / (relDone / Math.max(1, (t - finalAt) / DAY))) : null;
 
+  const undone = snap.unfinished || [];
   // ---- the stations, in the order work flows
   // out: a release that is out, while the Board still does its work in parts, or with items for a person
   // (src/release.js). While it goes on, the station is of it, not of the next one. The parts wait while the
@@ -248,7 +270,7 @@ export function line(snap, zone = "UTC") {
     slots: build.length ? { n: waitN, lamp: waitN >= ALARM.queue ? "bad" : waitN >= ALARM.queueWarn ? "warn" : "ok",
       f: { busy, total: slotsTotal, oldJob, all: waiting.filter(j => j.slots > 1).length, late: waiting.filter(j => (t - j.since) / MIN >= 120).length, noname: waiting.filter(j => !j.who && !j.folder).length, disk } } : { n: null, lamp: "off", f: {} },
     train: rails.length ? { n: byTrain ? railsRun || trains.length : trainPrs.size, lamp: mins > ALARM.trainMin || failRun >= ALARM.gates ? "bad" : "ok", lvl: mins / SPEC.train.limit,
-      f: { trains: trains.length, byTrain, held: oldTrain, failRun, pass: gates.filter(g => g.ok).length, gates: gates.length, flaky: flaky[0] || null,
+      f: { trains: trains.length, byTrain, held: oldTrain, failRun, pass: whole.filter(g => g.ok).length, gates: whole.length, flaky: flaky[0] || null,
  } } : { n: null, lamp: "off", f: {} },
     main: gh ? { n: mergesNow, lamp: red * 2 > prs.length ? "warn" : "ok",
       f: { avg: avg3(merges), trend: merges.slice(-5).map(d => d.n), red, open: prs.length, cycleH, running: gh.runs ? gh.runs.running : null } } : { n: null, lamp: "off", f: {} },
@@ -266,7 +288,7 @@ export function line(snap, zone = "UTC") {
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });
   const by = Object.fromEntries(stations.map(s => [s.id, s]));
 
-  // ---- the alarms: twenty fixed tiles, each on at its own line. machine is
+  // ---- the alarms: twenty-one fixed tiles, each on at its own line. machine is
   // the one whose report lights it; the Board's and GitHub's have none
   const from = f => (live.find(f) || {}).id ?? null;
   const waits = m => m.state.lanes.filter(l => l.kind === "build").reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0), most1 = Math.max(0, ...live.map(waits));
@@ -274,8 +296,16 @@ export function line(snap, zone = "UTC") {
   // check. Counted in the build lanes only: a train's job is in both
   const wrong = live.flatMap(m => { const n = new Map(); for (const l of m.state.lanes) if (l.kind === "build") for (const j of [...l.running, ...l.waiting]) if (j.kind_refused && j.session) n.set(j.session, (n.get(j.session) || 0) + 1);
     return [...n].map(([session, n]) => ({ machine: m.id, session, n })); }).sort((a, b) => b.n - a.n)[0] || { n: 0 };
-  // Work with no version is in no release's count and on no version's page
-  const unplanned = work.filter(it => !it.plan).sort((a, b) => a.id - b.id);
+  // Work with no version is in no release's count and on no version's page. The
+  // alarm has only what a maintainer can plan now. Left out, and counted
+  // beside it: an item whose reporter has a question to answer (for
+  // REPORTER_DAYS, then it is back), a volunteer's, and what is planned for a
+  // version after the next one
+  const noPlan = work.filter(it => !it.plan), volunteers = new Set(snap.volunteers || []);
+  const waitsReporter = it => it.asked && !!it.askedAt && it.askedAt + REPORTER_DAYS * DAY > t;
+  const unplanned = noPlan.filter(it => !waitsReporter(it) && !volunteers.has(it.id)).sort((a, b) => a.id - b.id);
+  const left = { reporter: noPlan.filter(waitsReporter).length, volunteers: noPlan.filter(it => !waitsReporter(it) && volunteers.has(it.id)).length,
+    later: version ? work.filter(it => it.plan && cmpVersion(it.plan, version) > 0).length : 0 };
   // The sessions that wait for a person, and those that stopped at work with no end said
   const sessions = sessionRows(live, prs, t), named = s => ({ title: s.title || s.folder || s.branch, since: s.since });
   const asking = sessions.filter(s => waitsFor(s, t, ALARM.askMin));
@@ -286,18 +316,18 @@ export function line(snap, zone = "UTC") {
   const tiles = [
     { key: "queue", on: waitN >= ALARM.queue, level: "bad", st: "slots", f: { n: waitN }, machine: from(m => waits(m) === most1) },
     { key: "held", on: mins > ALARM.trainMin, level: "bad", st: "train", f: { since: oldTrain }, machine: from(m => m.state.lanes.some(l => l.kind === "train" && l.waiting.some(r => r.since === oldTrain))) },
-    { key: "gates", on: failRun >= ALARM.gates, level: "bad", st: "train", f: { n: failRun }, machine: from(m => (m.state.gates || []).some(g => g === gates.at(-1))) },
+    { key: "gates", on: failRun >= ALARM.gates, level: "bad", st: "train", f: { n: failRun }, machine: from(m => (m.state.gates || []).some(g => g === gates[marks.lastIndexOf("bad")])) },
     { key: "checks", on: !!gh && red * 2 > prs.length, level: "warn", st: "main", f: { red, open: prs.length } },
     { key: "conflicts", on: conflict.length >= ALARM.conflicts, level: "warn", st: "prs", f: { n: conflict.length } },
     { key: "contributors", on: undecided.length >= ALARM.contributors, level: theirsLate ? "bad" : "warn", st: "prs", f: { runs: theirN("run"), reviews: theirN("review"), answers: theirN("answer"), since: undecided.length ? undecided[0].since : null } },
     { key: "review", on: ready + snap.drafts >= ALARM.review, level: "warn", st: "triage", f: { ready, drafts: snap.drafts } },
     { key: "flaky", on: !!flaky[0] && flaky[0].n >= ALARM.flaky, level: "warn", st: "train", f: flaky[0] || {}, machine: from(m => (m.state.flaky || []).some(f => f.check === flaky[0].check)) },
-    { key: "bot", on: bot.stopped || bot.day >= bot.cap, level: "bad", st: "triage", f: {} },
+    { key: "bot", on: bot.stopped || bot.day >= bot.cap, level: "bad", st: "triage", f: bot.why ? { why: bot.why } : {} },
     { key: "reporter", on: !!oldAsk && (t - oldAsk) / DAY >= ALARM.askDays, level: "warn", st: "testers", f: { since: oldAsk } },
     { key: "disk", on: disk != null && disk < ALARM.diskGb, level: "bad", st: "slots", f: { gb: disk }, machine: from(m => (m.state.gauges || {}).disk_free_gb === disk) },
     { key: "machine", on: silent.length > 0, level: "bad", st: "slots", f: silent.length ? { name: silent[0].name, seen: silent[0].seen_at } : {}, machine: silent.length ? silent[0].id : null },
     { key: "label", on: wrong.n >= ALARM.labels, level: "warn", st: "slots", f: { n: wrong.n, session: wrong.session }, machine: wrong.machine },
-    { key: "unplanned", on: unplanned.length > 0, level: "warn", st: "work", f: { n: unplanned.length, ids: unplanned.slice(0, 50).map(it => it.id) } },
+    { key: "unplanned", on: unplanned.length > 0, level: "warn", st: "work", f: { n: unplanned.length, ids: unplanned.slice(0, 50).map(it => it.id), left } },
     { key: "asks", on: asking.length > 0, level: asking.length && t - asking[0].since >= ALARM.askRedMin * MIN ? "bad" : "warn", st: "work", f: { n: asking.length, since: asking.length ? asking[0].since : null, sessions: asking.map(s => ({ ...named(s), kind: s.state === "waits" ? "asks" : "refused" })) }, machine: (asking[0] || {}).machine },
     { key: "lost", on: lost.length > 0, level: "warn", st: "work", f: { n: lost.length, sessions: lost.map(named) }, machine: (lost[0] || {}).machine },
     { key: "device", on: shared.length > 0, level: "warn", st: "slots", f: { n: shared.length, name: shared.length ? shared[0].name : null, sessions: shared.length ? shared[0].uses.map(u => ({ title: nameOf(names, u) || u.folder, since: Date.parse(u.last) })) : [] }, machine: (shared[0] || {}).machine },
@@ -307,15 +337,22 @@ export function line(snap, zone = "UTC") {
     { key: "reads", on: !!reads && reads.rows >= READS.warn * READS.careful, level: reads && reads.mode ? "bad" : "warn", st: "reports", f: { rows: reads ? reads.rows : 0 } },
     // A release that is out stands still in the middle of its work (src/release.js)
     { key: "parts", on: still, level: "bad", st: "release", f: going ? { v: out.v, done: out.done, total: out.total, since: out.went } : {} },
+    // An event of a pull request that did not end: a close may be a merge that nobody counted (src/github.js)
+    { key: "events", on: undone.length > 0, level: undone.some(e => e.action === "closed") ? "bad" : "warn", st: "prs", f: { list: undone } },
   ];
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
   const alarms = tiles.map(a => { const k = a.on && kept.get(a.key);
     return { ...a, machine: a.on ? a.machine ?? null : null, since: k ? k.on_since : null, taken_by: (k && k.taken_name) || null, taken_client: (k && k.taken_client) || null, note: (k && k.note) || null, note_at: (k && k.note_at) || null }; });
 
+  // ---- what the open Triage station lists: ZyperBot's own steps, and the posts
+  // that wait for it and for their reporter, the longest wait first
+  const where = (what, key) => fresh.filter(it => state(it) === what).map(it => ({ id: it.id, title: it.title, asker: snap.states.get(it.id).asker, since: snap.states.get(it.id)[key] })).sort((a, b) => a.since - b.since);
+  const triage = { did: snap.did || [], bot: where("bot", "since"), reporter: where("reporter", "askedAt") };
+
   // ---- what waits for the viewer (src/for-you.js); with none (the timer, a
   // machine's report) there is no lane. A post waits since it was ready
-  const posted = fresh.filter(it => state(it) === "review").map(it => ({ id: it.id, at: Math.min(t, (snap.states.get(it.id) || {}).at || it.created) }));
+  const posted = fresh.filter(it => state(it) === "review").map(it => { const s = snap.states.get(it.id) || {}; return { id: it.id, at: Math.min(t, s.at || it.created), kind: it.kind, title: it.title, hh: it.hh, silent: !!s.silent }; });
   const duty = me.id ? dutyOf(me, snap.machines, t) : null;
   const lane = me.id && snap.forYou ? forYou({ now: t, me, duty, sources: snap.forYou, holds: holdsNow, items: open, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines }) : [];
 
@@ -350,7 +387,7 @@ export function line(snap, zone = "UTC") {
       ...conflict.filter(p => !theirPrs.has(p.n) && !others.includes(p)).slice(0, 2).map(p => ({ pr: p.n, title: p.title, conflict: true }))],
     slots: [...running.map(r => ({ ...whose(r), ...serves(r), what: r.what, slots: r.slots || 1, since: r.since })), ...together(waiting).slice(0, 4)],
     train: [...trains.slice(0, 12).map(r => ({ what: r.what, prs: r.prs || [], pulls: (r.prs || []).map(n => ({ n, title: titles.get(n) || "" })), since: r.since, state: r.state, session: r.session || "", lane: r.lane || "", held: r.held_by || null,
-      ...(r.stage ? { stage: r.stage } : {}), ...endOf(r, t) })), ...flaky.slice(0, 3).map(f => ({ check: f.check, n: f.n }))],
+      ...(r.stage ? { stage: r.stage } : {}), ...(r.rests ? { rests: r.rests } : {}), ...endOf(r, t) })), ...flaky.slice(0, 3).map(f => ({ check: f.check, n: f.n }))],
     main: gh ? gh.merged.slice(0, 5).map(p => ({ pr: p.n, title: p.title, at: p.merged })) : [],
     tests: cardList.slice(0, 5).map(c => ({ card: c.name, at: c.at })),
     testers: asked.slice().sort((a, b) => (a.askedAt || 0) - (b.askedAt || 0)).slice(0, 5).map(it => pick(it, { at: it.askedAt })),
@@ -360,8 +397,8 @@ export function line(snap, zone = "UTC") {
   // ---- the log: the Board's last steps and the last merges, newest first
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
-  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane, duty,
-    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
+  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane, duty, triage,
+    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, light: lightOf(live), unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, reads, release: out, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
 }
@@ -387,17 +424,19 @@ const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NU
 // see (New posts, Urgent), so this file is the only one that reads it, and
 // each way in is a maintainer's: the page and its stamp, the MCP's tool, and
 // the timer's and a report's own answer.
-const BOARD = "control_room_board", BOARD_FORM = 4;
+const BOARD = "control_room_board", BOARD_FORM = 6;
 const ITEM = "r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at, r.votes_n";
 async function readBoard(env, t) {
   const db = env.DB, all = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results,
     // The last seven days of any zone begin after this
     from = t - 8 * DAY;
-  const [reqs, claims, links, made, tickets, reviews, tries, sent, fresh, reports, events, planned] = await Promise.all([
+  const [reqs, claims, links, made, tickets, reviews, tries, sent, fresh, did, reports, imports, events, planned] = await Promise.all([
     // The released ones by their own index, which is empty but for a release's day
     all(`SELECT ${ITEM} FROM requests r WHERE r.status IN ${OPEN} UNION ALL SELECT ${ITEM} FROM requests r INDEXED BY requests_out
       WHERE r.status = 'released' AND r.planned_for IS NOT NULL AND r.released_in IS NULL`),
-    all("SELECT cp.request_id, cp.person_id, c.last_activity FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id"),
+    // asked: when it was claimed, while no maintainer approved it
+    all(`SELECT cp.request_id, cp.person_id, c.last_activity, c.approved, CASE WHEN c.approved = 0 THEN c.created_at END AS asked, CASE WHEN c.approved = 0 THEN (SELECT name FROM people WHERE id = cp.person_id) END AS name
+      FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id`),
     // All of them, once: fewer rows than the open items' own, found item by item
     all("SELECT number, request_id, rel, state FROM prs ORDER BY number, request_id"),
     all(`SELECT r.id, r.created_at AS at, r.kind, r.handheld FROM requests r WHERE r.created_at >= ? AND ${POSTED}`, from),
@@ -407,17 +446,27 @@ async function readBoard(env, t) {
     all("SELECT created_at AS at FROM bot_tries WHERE created_at > ?", from),
     db.prepare("SELECT COUNT(*) AS n FROM bot_sent").first(),
     reviewRows(env),
-    db.prepare("SELECT COUNT(*) AS n FROM reports WHERE sent_at IS NOT NULL AND logs_ok = 0 AND checked = 0").first(),
+    didSteps(db, from),
+    waitingReports(db),
+    db.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS since FROM requests WHERE status = 'draft'").first(),
     all("SELECT e.created_at AS t, e.request_id AS id, e.text FROM events e JOIN requests r ON r.id = e.request_id WHERE r.status NOT IN ('hidden', 'draft', 'new') ORDER BY e.created_at DESC, e.id DESC LIMIT 10"),
     plannedVersions(db),
   ]);
+  // The items in progress with no version that a volunteer works on: claimed, approved, and
+  // no maintainer among the claimers. A role that changes moves changes too, so this is kept
+  // with the rest. A value kept before there was this has none, until the next change
+  const noPlan = new Set(reqs.filter(r => r.status === "progress" && !r.planned_for).map(r => r.id)), held = claims.filter(c => c.approved && noPlan.has(c.request_id));
+  const maints = new Set(await maintainersOf(db, [...new Set(held.map(c => c.person_id))])), ours = new Set(held.filter(c => maints.has(c.person_id)).map(c => c.request_id));
+  const volunteers = [...new Set(held.map(c => c.request_id))].filter(id => !ours.has(id));
   const who = new Map(), prs = new Map(), asked = new Set(tickets.map(x => x.id)), posts = made.map(({ id, ...p }) => ({ ...p, ticket: asked.has(id) }));
-  for (const c of claims) { const x = who.get(c.request_id) || { who: [], act: c.last_activity }; x.who.push(c.person_id); who.set(c.request_id, x); }
+  for (const c of claims) { const x = who.get(c.request_id) || { who: [], act: c.last_activity, asked: c.asked, names: [] }; x.who.push(c.person_id); if (c.name) x.names.push(c.name); who.set(c.request_id, x); }
   for (const p of links) { const x = prs.get(p.request_id) || []; x.push({ n: p.number, rel: p.rel, state: p.state }); prs.set(p.request_id, x); }
   const items = reqs.map(r => { const c = who.get(r.id) || { who: [], act: null };
     return { id: r.id, kind: r.kind, title: r.title, status: r.status, hh: r.handheld || "Every handheld", plan: r.planned_for || null, asked: !!r.asked, askedAt: r.asked_at || null,
-      design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: r.votes_n, who: c.who, act: c.act, prs: prs.get(r.id) || [] }; });
-  return { items, linked: [...new Set(links.filter(p => p.state === "open" || p.state === "draft").map(p => p.number))], posts, reviews, tries: tries.map(x => x.at), sent: sent.n, fresh, reports: reports.n, events, planned };
+      design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: r.votes_n, who: c.who, act: c.act, prs: prs.get(r.id) || [],
+      // Somebody asks to work on it, and that waits for a maintainer's OK and for nothing else: its design is agreed
+      ...(c.asked && r.status === "accepted" && !r.needs_design ? { ask: { at: c.asked, names: c.names.join(", ") } } : {}) }; });
+  return { items, volunteers, linked: [...new Set(links.filter(p => p.state === "open" || p.state === "draft").map(p => p.number))], posts, reviews, tries: tries.map(x => x.at), sent: sent.n, fresh, did, reports, imports, events, planned };
 }
 // old: how old it may be when a table changed since, for a caller that looks
 // each few minutes anyway
@@ -437,12 +486,13 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   const db = env.DB;
   const [board, sets, drafts, final, gh, machines, alarms, notes, waiting, holds] = await Promise.all([
     keptBoard(env, t, old),
-    db.prepare(`SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person', 'kept_checked', 'shouts_cut', ?) OR ${releaseRows}`).bind(dayKey(t)).all(),
+    db.prepare(`SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person', 'kept_checked', 'shouts_cut', ?, ?) OR ${releaseRows} UNION ALL ${begunRows}`).bind(dayKey(t), EARLY).all(),
     // With no viewer (the timer, a machine's report): the most that wait for
-    // one maintainer, so an alarm that any of them sees is on
+    // one maintainer, so an alarm that any of them sees is on. CROSS JOIN: the roles
+    // first, so only a maintainer's account is looked up, not everyone's
     person ? null
       : db.prepare(`SELECT COALESCE(MAX(n), 0) AS n FROM (SELECT (SELECT COUNT(*) FROM mcp_drafts d WHERE d.person_id = i.person_id AND d.status = 'waiting') AS n
-          FROM role_cache rc JOIN identities i ON i.provider = 'github' AND i.provider_id = rc.github_id WHERE rc.role = 'maint')`).first(),
+          FROM role_cache rc CROSS JOIN identities i ON i.provider = 'github' AND i.provider_id = rc.github_id WHERE rc.role = 'maint')`).first(),
     newestFinal(env),
     githubState(env, t, asKept),
     machinesNow(env, t),
@@ -453,15 +503,25 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
     // Not in the kept part: a few rows, and with no viewer too, for the alarm
     allHolds(db),
   ]);
+  // An event that GitHub cannot send again ends when the Board has what it would have
+  // given: over, whose rows the timer takes away (recordAlarms). Nearly always there is none
+  const undone = [], over = [];
+  for (const e of unfinished(sets.results, t, ALARM.eventMin * MIN)) {
+    const missing = e.byHand ? await missingOf(db, e, gh && !gh.failed ? gh.releases : null) : "all";
+    (missing ? undone : over).push({ ...e, bones: missing === "bones" });
+  }
   const set = Object.fromEntries(sets.results.map(x => [x.key, x.value])), { daily, max } = conf(env), key = await isOn(env);
   const after = (list, ms) => list.filter(x => (x.at ?? x) > t - ms), week = after(board.reviews, 7 * DAY);
   const used = after(board.reviews, DAY).length + after(board.tries, DAY).length + board.sent, stopped = !!set.zyperbot_stopped || !key;
-  const states = statesOf(board.fresh, { on: !stopped && used < daily, bot: Number(set.zyperbot_person) || 0, max, t });
+  // What the API said when it refused the key or the model (src/zyperbot.js)
+  let why = null;
+  try { why = JSON.parse(set.zyperbot_stopped).why; } catch {}
+  const states = statesOf(board.fresh, { on: !stopped && used < daily, bot: Number(set.zyperbot_person) || 0, max, early: earlyOf(set[EARLY]), t });
   const lastDay = after(board.posts, DAY), sum = k => week.reduce((a, x) => a + (x[k] ? 1 : 0), 0);
-  return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items: board.items, states, linked: new Set(board.linked),
-    bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone") },
-    drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting, reports: board.reports, posts: board.posts, lastDay: { bugs: lastDay.filter(x => x.kind === "bug").length, ideas: lastDay.filter(x => x.kind === "idea").length, tickets: lastDay.filter(x => x.ticket).length },
-    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
+  return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items: board.items, volunteers: board.volunteers, states, did: after(board.did.map(x => ({ ...x, at: x.acted_at })), DID_DAYS * DAY), linked: new Set(board.linked),
+    bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone"), why },
+    drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting && { ...waiting, reports: board.reports, imports: board.imports }, reports: board.reports.length, posts: board.posts, lastDay: { bugs: lastDay.filter(x => x.kind === "bug").length, ideas: lastDay.filter(x => x.kind === "idea").length, tickets: lastDay.filter(x => x.ticket).length },
+    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), unfinished: undone, over: over.map(e => e.key), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
 }
 
 // A short string that changes when what the page shows can have changed. An
@@ -484,6 +544,32 @@ export const wholeStamp = async (env, person, t = now(), board = stamp(env, pers
 
 export const controlRoomData = async (env, person, t = now(), asKept = false, zone = "UTC") => line(await snapshot(env, person, t, 0, asKept), zone);
 
+// How many rows wait for a maintainer, for the bar of every page but the
+// Control Room, which has its lane and counts that. The line is read for it, so
+// it is kept at Cloudflare for a minute, as the tips' list is (src/tips.js): it
+// costs no row and no write there. One for each person, under their id, at an
+// address that no route answers. The Control Room's page leaves its own count
+// here, and a maintainer's change drops the copy nearest to it (src/index.js);
+// one elsewhere ends by itself. Where no page is kept it is counted each time
+const waitsAt = (env, person) => (Number(env.PAGE_CACHE_SECONDS) > 0 ? new Request(`${env.ORIGIN || "https://zyperos.com"}/board/control-room/waits?person=${Number(person.id)}`) : null);
+export async function keepWaits(env, person, n, t = now()) {
+  const at = waitsAt(env, person);
+  // A copy that is not kept or not dropped fails no page and no step
+  try { if (at) await caches.default.put(at, Response.json({ n, t }, { headers: { "cache-control": `max-age=${MIN / 1000}` } })); } catch (e) { console.error("the bar's count", e.message); }
+  return n;
+}
+export async function dropWaits(env, person) {
+  const at = waitsAt(env, person);
+  try { if (at) await caches.default.delete(at); } catch (e) { console.error("the bar's count", e.message); }
+}
+// The kept one, or null when it is older than a minute or there is none
+export async function keptWaits(env, person, t = now()) {
+  const at = waitsAt(env, person), hit = at && await caches.default.match(at), kept = hit ? await hit.json() : null;
+  return kept && Math.abs(t - kept.t) < MIN ? kept.n : null;
+}
+export const waitsNow = async (env, person, t = now()) => await keptWaits(env, person, t)
+  ?? keepWaits(env, person, waitsForYou((await controlRoomData(env, person, t, true)).forYou).length, t);
+
 const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN, KEPT_LEAST_MS = MIN;
 // The alarms as they are now, with no viewer, and what changed written down;
 // and the work that goes first, from the same read of the line. The answer,
@@ -492,13 +578,14 @@ const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN, KEPT_LEAST_MS = MIN;
 export async function recordAlarms(env, t = now(), old = 0) {
   const snap = await snapshot(env, null, t, old), room = line(snap);
   await writeAlarms(env.DB, room.alarms, snap.alarms, t);
+  if (snap.over.length) await env.DB.batch(snap.over.map(key => env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(key)));
   const open = await openAlarms(env.DB);
   const alarms = room.alarms.map(a => { const k = open.get(a.key); return { key: a.key, level: a.level, on: !!k, since: k ? k.on_since : null, taken_client: (k && k.taken_client) || null }; });
   const answer = { at: t, alarms, queue: { first: room.first } };
   await putSetting(env.DB, KEPT, JSON.stringify(answer));
   return answer;
 }
-// The alarms and the work that goes first, for a machine's report. A report
+// The alarms and the work that goes first, for a machine's report and the timer. A report
 // comes each minute from each machine, day and night, and the line asks
 // GitHub when its read is old. So reports read it once in 5 minutes for the
 // whole Board, and get the kept answer in between. The first report after that moves the time in one statement, so of two that come

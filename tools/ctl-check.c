@@ -482,7 +482,7 @@ static void check_deaf(const char *tool)
 	      rc < 0 ? " (it never gave up)" : "", said);
 #else
 	(void)full;
-	printf("    (the full queue: on Linux only)\n");
+	printf("    skipped: a launcher whose queue is full, only Linux waits there\n");
 #endif
 }
 

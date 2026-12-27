@@ -3,7 +3,7 @@
 // the person back, and what it may do; the form is bound to this browser
 // and works once (the library's consent transaction). The person's page
 // lists every tool they allowed, each with Cancel.
-import { toolName } from "../mcp/drafts.js";
+import { givenName } from "../mcp/drafts.js";
 import { html, redirect, done } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { dbRefused } from "../db.js";
@@ -44,7 +44,7 @@ const hostOf = u => { try { return new URL(u).host; } catch { return ""; } };
 // who you are signed in as), what it may do, approving as its own switch
 // (off), the maintainer notice, then Allow. No script: the switch is a checkbox.
 export function consentBody(d, p, maint, handle) {
-  const name = d.clientName ? toolName(d.clientName) : tr("This tool");
+  const name = d.clientName ? givenName(d.clientName) : tr("This tool");
   return html`<form method="post" action="/board/oauth/authorize" class="cs2"><input type="hidden" name="handle" value="${handle}">
 <section class="idcard"><div class="idtop"><span class="tooltile">${px("term")}</span><div><h1>${name}</h1><p>${tr("wants to use the Board as you")}</p></div></div>
 <p class="hostline"><span class="hostb">${d.redirectHost}</span><span>${d.redirectIsLoopback ? tr("A program on this computer. After Allow, you go back there.") : tr("A website. After Allow, you go back there.")}</span></p>
@@ -73,7 +73,7 @@ export async function consentAnswer(req, env) {
     const scope = ["board:read", "board:write", ...(f.get("approve") === "1" || now ? ["board:approve"] : []), ...(now ? ["board:approve_now"] : [])];
     const ok = await env.OAUTH_PROVIDER.approveConsent(req, handle, { scope });
     const client = await env.OAUTH_PROVIDER.lookupClient(ok.request.clientId);
-    const name = toolName(client && client.clientName);
+    const name = givenName(client && client.clientName);
     const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({ request: ok.request, userId: String(p.id), scope,
       metadata: { client: name }, props: { personId: p.id, client: name } });
     // The grant's id is in the code sent back (userId:grantId:secret): kept
@@ -114,7 +114,7 @@ export async function connectedTools(env, personId) {
   let listed = [];
   try { ({ items: listed } = await api.listUserGrants(String(personId))); } catch { if (!kept.length) return html`<div class="box"><h3>${tr("Connected tools")}</h3><p class="small">${tr("The list is not available now. Try again later.")}</p></div>`; }
   const items = [...kept, ...listed.filter(g => !kept.some(k => k.id === g.id))];
-  return html`<div class="box"><h3>${tr("Connected tools")}</h3>${items.length ? html`<ul class="tools">${items.map(g => html`<li><span><b>${(g.metadata && g.metadata.client) || tr("A tool")}</b>
+  return html`<div class="box"><h3>${tr("Connected tools")}</h3>${items.length ? html`<ul class="tools">${items.map(g => html`<li><span><b>${g.metadata && g.metadata.client ? givenName(g.metadata.client) : tr("A tool")}</b>
 <small>${g.scope.map(s => SHORT[s] ? tr(SHORT[s]) : s).join(", ")} · ${tr("since {date}", { date: day(g.createdAt) })}</small></span>
 <form method="post" action="/board/me/tools/cancel"><input type="hidden" name="grant" value="${g.id}"><button class="btn small quiet">${tr("Cancel")}</button></form></li>`)}</ul>`
   : html`<p class="small">${tr("None. A coding tool connects at {url}.", { url: `${env.ORIGIN}/board/mcp` })}</p>`}</div>`;

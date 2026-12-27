@@ -303,7 +303,7 @@ int main(void)
 
 	scrub();
 	if (!db_init(DEV, LIB, NULL)) {
-		printf("  (no sqlite here, so storage is not checked)\n");
+		printf("  skipped: the storage, no sqlite here\n");
 		printf("\nok: ScreenScraper reports what it can do\n");
 		return fails ? 1 : 0;
 	}
@@ -317,7 +317,7 @@ int main(void)
 	have_account = env_value("SS_USER", user, sizeof user) &&
 	               env_value("SS_PASS", pass, sizeof pass);
 	if (!ss_have_dev() || !have_account) {
-		printf("the live sign-in:\n  skipped - %s\n",
+		printf("the live sign-in:\n  skipped: the live sign-in, %s\n",
 		       !ss_have_dev() ? "this build has no developer pair"
 		                      : "no SS_USER and SS_PASS in .screenscraper.env");
 		db_shutdown();

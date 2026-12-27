@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -132,6 +133,10 @@ static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
 	snprintf(part, sizeof part, "%s.part", out);
 	f = fopen(part, "wb");
 	rc = f && fwrite(jp->data, 1, (size_t)jp->size, f) == (size_t)jp->size ? 1 : -1;
+	/* On the card before it takes the cover's name: a power cut after the
+	 * rename left the name with a file of no bytes, which was then the
+	 * album's cover for good */
+	if (f && rc > 0 && (fflush(f) != 0 || fsync(fileno(f)) != 0)) rc = -1;
 	if (f && fclose(f) != 0) rc = -1;
 	if (rc < 0 || rename(part, out) != 0) {
 		remove(part);
@@ -189,6 +194,8 @@ int cover_extract(const char *path, const char *base, char *out, size_t n)
 	f = fopen(part, "wb");
 	ok = f && fwrite(st->attached_pic.data, 1, (size_t)st->attached_pic.size, f)
 	          == (size_t)st->attached_pic.size;
+	/* On the card before it takes the cover's name (as the frame's above) */
+	if (f && ok && (fflush(f) != 0 || fsync(fileno(f)) != 0)) ok = 0;
 	if (f && fclose(f) != 0) ok = 0;
 	avformat_close_input(&fmt);
 	if (!ok || rename(part, out) != 0) {

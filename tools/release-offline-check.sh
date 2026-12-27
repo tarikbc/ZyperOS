@@ -13,7 +13,14 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 T=$(mktemp -d "${TMPDIR:-/tmp}/zyperos-release-offline.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$T"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 trap 'exit 1' HUP INT TERM
 bad=0
 
@@ -63,3 +70,4 @@ row "a release that is published stops without one, before the build" "$T/not-th
 
 [ $bad = 0 ] || exit 1
 echo "ok: tools/release.sh asks GitHub only when it publishes"
+DONE=1

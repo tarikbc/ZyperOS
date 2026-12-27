@@ -19,7 +19,12 @@
  *
  * A song that already has its .lrc file when its turn comes is passed over
  * with no request: the file is looked for then and not before, so a run
- * over thousands of songs starts at once. */
+ * over thousands of songs starts at once.
+ *
+ * A run holds its songs by their paths, and makes one song's job (its names,
+ * its length, where its words go: 2 KB) when that song's turn comes. A run
+ * over ten thousand songs was ten thousand jobs before, 21 MB, made and then
+ * copied on the thread that draws. */
 
 #define LR_GAP_MS  400
 #define LR_BUSY_MS 60000
@@ -42,9 +47,21 @@ typedef struct {
 	char problem[96];                 /* why it stopped early, or "" */
 } lyrrun_status;
 
-/* Start a run over `jobs` (copied). `reply` is where a reply is kept while
- * it is read; `base` LRCLIB's address (LF_BASE; a check's own). */
-bool lyrrun_begin(const lyrrun_job *jobs, int n, const char *reply, const char *base,
+/* A run's songs, in the order they are asked about: each its path from the
+ * card. Begin one with { 0 }. */
+typedef struct { char **song; int n, cap; } lyrrun_list;
+bool lyrrun_list_add(lyrrun_list *l, const char *song);
+void lyrrun_list_free(lyrrun_list *l);
+
+/* The job of `song`, asked for when its turn comes. False: it is no song to
+ * ask about any more (gone from the library since the run was listed), and
+ * the run passes it over. */
+typedef bool (*lyrrun_job_fn)(const char *song, lyrrun_job *out);
+
+/* Start a run over `l`, which is the run's from here: `l` is left empty,
+ * whether the run began or not. `reply` is where a reply is kept while it
+ * is read; `base` LRCLIB's address (LF_BASE; a check's own). */
+bool lyrrun_begin(lyrrun_list *l, lyrrun_job_fn job, const char *reply, const char *base,
                   const char *no_network, const char *busy);
 /* One step; 0 when the run is over */
 int  lyrrun_step(unsigned now);

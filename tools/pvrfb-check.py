@@ -196,8 +196,8 @@ def sdl2_flags():
 def run_harness(name, fn, size, display):
     flags = sdl2_flags()
     if flags is None:
-        print("  skip: no SDL 2 here (sdl2-config or pkg-config sdl2): the driver's functions "
-              "themselves are not run")
+        print("  skipped: the driver's functions themselves, no SDL 2 here "
+              "(sdl2-config or pkg-config sdl2)")
         return
     cc = os.environ.get("CC", "cc")
     cut = "/* cut out of %s */\n" % os.path.relpath(PATCH, ROOT)

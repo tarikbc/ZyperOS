@@ -1651,7 +1651,7 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	words(r, UI_F_META, tour_line(t), words_at, LINE_Y, 0, th->text_soft, 1.0f);
 	/* Settings' offer of another button comes in where a note is, in text:
 	 * it is the way on for a unit with no MENU key */
-	if (tour_other_up(t, now)) {
+	if (tour_other_up(t, now) && !t->other_known) {
 		g_op = tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE);
 		lesson_note(r, t, now, tour_note(t, now), words_at, th->text);
 	} else {

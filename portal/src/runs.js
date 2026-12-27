@@ -11,7 +11,7 @@ import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
 import { TICKET, takeHeld, askTicket } from "./tickets.js";
-import { handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
+import { handhelds, cutTitle, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
 import { award, release, giveToy, takeBack } from "./bones.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
@@ -407,7 +407,7 @@ export async function checkReport(req, env, ctx, v, id, ok) {
   if (!r) return notFound();
   if (ok) await release(env, ctx, "answer", `report:${id}:%`);
   else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, en("Not a real test"), ctx);
-  return done("/board/inbox", "saved");
+  return done("/board/control-room", "saved");
 }
 export async function reportLogs(req, env, id) {
   const p = await currentPerson(req, env);
@@ -417,8 +417,9 @@ export async function reportLogs(req, env, id) {
   if (!o) return notFound();
   return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="zyperos-logs.tar.gz"', "cache-control": "private, no-store", "x-content-type-options": "nosniff" } });
 }
-// For the inbox: sent reports with no logs, waiting for a check
+// Sent reports with no logs that name their build, which wait for a check: rows
+// of the Control Room's For you lane, the oldest first
 export async function waitingReports(db) {
-  return (await db.prepare(`SELECT r.id, r.version, r.handheld, r.board, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id
-    WHERE r.sent_at IS NOT NULL AND r.logs_ok = 0 AND r.checked = 0 AND pe.blocked = 0 ORDER BY r.sent_at LIMIT 50`).all()).results;
+  return (await db.prepare(`SELECT r.id, r.version, r.handheld, r.board, r.sent_at, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id
+    WHERE r.sent_at IS NOT NULL AND r.logs_ok = 0 AND r.checked = 0 AND pe.blocked = 0 ORDER BY r.sent_at`).all()).results;
 }

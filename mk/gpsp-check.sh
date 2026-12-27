@@ -22,9 +22,17 @@ docker image inspect $IMAGE >/dev/null 2>&1 ||
 	docker build --platform linux/arm64 -q -f "$ROOT/mk/flycast2021.Dockerfile" -t $IMAGE "$ROOT/mk" >/dev/null
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/gpsp-check.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 cp "$SO" "$W/core.so"
 docker run --rm --platform linux/arm64 -v "$ROOT:/src:ro" -v "$W:/w" $IMAGE sh -c '
 gcc -std=gnu11 -O1 -Wall -Wextra -Werror -I/src/diatom/src \
 	-o /w/check /src/tools/gpsp-check.c -ldl &&
 /w/check /w/core.so /w'
+DONE=1

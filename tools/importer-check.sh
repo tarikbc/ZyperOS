@@ -15,7 +15,7 @@ if [ ! -x "$BIN" ]; then
 		echo "FAIL no $BIN: make native first" >&2
 		exit 1
 	fi
-	echo "skip: no SDL2 for the host build"
+	echo "skipped: no SDL2 for the host build"
 	exit 0
 fi
 

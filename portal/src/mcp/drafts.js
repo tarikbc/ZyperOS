@@ -5,15 +5,20 @@ import { html, done, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { page, notFound } from "../pages/layout.js";
 import { runCall, DEFS, clean, maxOf } from "./writes.js";
+import { isBotName } from "../zyperbot-queue.js";
 import { px } from "../pages/pixel.js";
 import { STATUS } from "../pages/parts.js";
 import { now } from "../db.js";
 import { tr, tk } from "../i18n.js";
 
-const TEXT = { comment: ["body"], ask_reporter: ["note"], post: ["title", "body"], done_item: ["add"] };
+const TEXT = { comment: ["body"], ask_reporter: ["note"], post: ["title", "body"], edit_post: ["title", "body"], done_item: ["add"] };
 
 // A tool's name on one line, short: it comes from the tool itself
 export const toolName = s => String(s || "a tool").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, 60) || "a tool";
+
+// The name that a tool gives itself, where it comes in from its registration or
+// its grant. ZyperBot's is the Board's own, and a tool that takes it has none
+export const givenName = s => (isBotName(s) ? "a tool" : toolName(s));
 
 // The whole change, every word that will run (a summary can be cut short)
 // Anything that shows as nothing (controls, format and direction marks,
@@ -21,6 +26,7 @@ export const toolName = s => String(s || "a tool").replace(/[\u0000-\u001f\u007f
 // fillers) is shown as its code, never acted on; line breaks and tabs stay
 const HIDDEN = /(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034f\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
 const VISIBLE = s => s.replace(HIDDEN, c => { const n = c.codePointAt(0); return n > 0xffff ? `\\u{${n.toString(16)}}` : "\\u" + n.toString(16).padStart(4, "0"); });
+const AREA = { firmware: "Firmware", site: "Site", discord: "Discord" };
 // Each value that will run: [label, text, long]. Long ones show as a quoted block
 function changeFields(tool, raw) {
   const a = clean(tool, raw);
@@ -31,10 +37,21 @@ function changeFields(tool, raw) {
   if (a.rel) f.push([tk("How"), a.rel === "part" ? "Part of" : "Fixes"]);
   for (const [k, label, long] of [["kind", tk("Kind")], ["handheld", tk("Handheld")], ["title", tk("Title"), 1], ["body", tk("Text"), 1], ["reason", tk("Reason"), 1], ["other", tk("Reason"), 1], ["note", tk("Note"), 1], ["version", tk("Version")]])
     if (typeof a[k] === "string" && a[k] !== "") f.push([label, a[k], long]);
+  if (a.area) f.push([tk("Area"), AREA[a.area]]);
+  if (a.on !== undefined) f.push([tk("Needs design"), a.on ? "on" : "off"]);
   if (a.add) f.push([tk("Done means line"), a.add, 1]);
   if (Number.isInteger(a.tick)) f.push([tk("Ticks line"), String(a.tick)]);
   if (Array.isArray(a.needs) && a.needs.length) f.push([tk("Asks for"), a.needs.join(", ")]);
+  if (tool === "edit_post") f.push([tk("Replaces what the post has now"), [a.title && tr("Title"), a.body && tr("Text")].filter(Boolean).join(", ")]);
   return { a, f };
+}
+// The whole draft for the tool that reads it: every field that will run, as it
+// will run, under the name the change has it. exact, when a text has a character
+// that does not show: the same with each such one as its code, as the approve
+// page has it
+export function draftContent(d) {
+  const { a, f } = changeFields(d.tool, JSON.parse(d.args));
+  return { tool: d.tool, content: a, ...(f.some(([, v]) => VISIBLE(v) !== v) ? { exact: exactChange(d.tool, a) } : {}) };
 }
 export function exactChange(tool, raw) {
   // Numbers as numbers; every text value quoted, so a line break inside it shows as \n
@@ -46,7 +63,8 @@ export function exactChange(tool, raw) {
 // The change card: what it does as the title, the item (or both, for a
 // merge) with its status, then every word that will run, marks made visible
 const ACT = { comment: a => tr("Comment on #{id}", { id: a.id }), merge: a => tr("Merge #{id} into #{into}", { id: a.id, into: a.into }), close: a => tr("Close #{id}", { id: a.id }), ask_reporter: a => tr("Ask the reporter of #{id}", { id: a.id }),
-  accept: a => tr("Accept #{id}", { id: a.id }), link_pr: a => tr("Link pull request #{n} to #{id}", { n: a.number, id: a.id }), unlink_pr: a => tr("Remove the link of pull request #{n} to #{id}", { n: a.number, id: a.id }), works: a => tr("Works for me on #{id}", { id: a.id }), still_broken: a => tr("Still broken on #{id}", { id: a.id }), done_item: a => tr("Add a Done means line to #{id}", { id: a.id }),
+  accept: a => tr("Accept #{id}", { id: a.id }), link_pr: a => tr("Link pull request #{n} to #{id}", { n: a.number, id: a.id }), unlink_pr: a => tr("Remove the link of pull request #{n} to #{id}", { n: a.number, id: a.id }), edit_post: a => tr("Edit #{id}", { id: a.id }), set_area: a => tr("Set the area of #{id} to {what}", { id: a.id, what: tr(AREA[a.area]) }),
+  needs_design: a => (a.on ? tr("Needs design: turn it on for #{id}", { id: a.id }) : tr("The design of #{id} is agreed: a claim that waits for it can start", { id: a.id })), works: a => tr("Works for me on #{id}", { id: a.id }), still_broken: a => tr("Still broken on #{id}", { id: a.id }), done_item: a => tr("Add a Done means line to #{id}", { id: a.id }),
   post: a => {
     const bug = a.kind === "bug", site = a.for && (a.for.provider === "github" ? "GitHub" : "Discord");
     return !a.for ? (bug ? tr("Post a bug") : tr("Post an idea")) : bug ? tr("Post a bug for {name} ({site} {id})", { name: a.for.name, site, id: a.for.id }) : tr("Post an idea for {name} ({site} {id})", { name: a.for.name, site, id: a.for.id });
@@ -75,7 +93,9 @@ export async function runDraft(env, ctx, person, draftId, edited = {}, shown = n
   const back = async error => { await env.DB.prepare("UPDATE mcp_drafts SET status = 'waiting', result = ? WHERE id = ?").bind(error, d.id).run(); return { ok: false, error }; };
   if (shown !== null && d.args !== shown) return back("The draft changed after the confirmation was shown.");
   const args = clean(d.tool, JSON.parse(d.args));
-  for (const k of TEXT[d.tool] || []) if (typeof edited[k] === "string" && edited[k].trim()) args[k] = edited[k].slice(0, maxOf(d.tool, k));
+  // An edit's words go on whole: an empty or too long one is refused (editOf), never left out or cut
+  if (d.tool === "edit_post") { for (const k of TEXT.edit_post) if (args[k] !== undefined && typeof edited[k] === "string") args[k] = edited[k]; }
+  else for (const k of TEXT[d.tool] || []) if (typeof edited[k] === "string" && edited[k].trim()) args[k] = edited[k].slice(0, maxOf(d.tool, k));
   let out;
   try { out = await runCall(env, ctx, person, d.client, d.tool, args); } catch { return back("That did not work."); }
   if (out.error) return back(out.error);
@@ -88,7 +108,7 @@ export async function runDraft(env, ctx, person, draftId, edited = {}, shown = n
 // what it does; its words show once, in their edit box, and words that
 // cannot be edited (a close's reason) as a quote. Two or more: Approve all.
 const EDIT = { body: tk("Text"), note: tk("Note"), add: tk("Done means line"), title: tk("Title") };
-const ROW = { link_pr: ACT.link_pr, unlink_pr: ACT.unlink_pr, merge: a => tr("Merge into #{into}", { into: a.into }), done_item: () => tr("Add a Done means line") };
+const ROW = { link_pr: ACT.link_pr, unlink_pr: ACT.unlink_pr, edit_post: ACT.edit_post, set_area: ACT.set_area, needs_design: ACT.needs_design, merge: a => tr("Merge into #{into}", { into: a.into }), done_item: () => tr("Add a Done means line") };
 const rowAct = (d, a) => !d.request_id ? (ACT[d.tool] || ACT.post)(a) : ROW[d.tool] ? ROW[d.tool](a) : tr((DEFS[d.tool] && DEFS[d.tool].title) || "Post");
 function draftRow(d, many) {
   const a = JSON.parse(d.args), { f } = changeFields(d.tool, a);
@@ -127,7 +147,7 @@ export async function draftsPage(req, env) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=%2Fboard%2Finbox%2Fsessions");
   const rows = await waitingDrafts(env.DB, p.id);
-  return page({ title: tr("From your sessions"), person: p, crumb: tr("From your sessions"), body: html`<a class="back" href="/board/inbox">${tr("‹ To review")}</a><h1>${tr("From your sessions")}</h1>
+  return page({ title: tr("From your sessions"), person: p, crumb: tr("From your sessions"), body: html`<a class="back" href="/board/control-room">‹ ${tr("Control Room")}</a><h1>${tr("From your sessions")}</h1>
 <p class="sub">${tr("{n} changes wait for your OK. Approve runs it now, with every check; you can edit the words first.", { n: rows.length })}</p>
 <div class="stack">${boxesOf(rows).map(b => draftBox(b))}</div>` });
 }
@@ -139,9 +159,9 @@ export async function draftsAnswer(req, env, ctx) {
   const p = await currentPerson(req, env);
   if (!p) return notFound();
   const f = await req.formData();
-  // From a card in To review (ZyperBot's step as its main button), or from
-  // the Control Room's For you lane: back there
-  const to = { inbox: "/board/inbox", "control-room": "/board/control-room" }[f.get("back")] || "/board/inbox/sessions";
+  // From the Control Room's For you lane (ZyperBot's step on a post's row
+  // too): back there
+  const to = f.get("back") === "control-room" ? "/board/control-room" : "/board/inbox/sessions";
   const [what, list] = String(f.get("action") || "").split(":");
   const ids = String(list || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0).sort((x, y) => x - y);
   if (!ids.length || ids.length > 50 || !["approve", "drop", "all"].includes(what) || (what !== "all" && ids.length > 1)) return done(to, "not-done");

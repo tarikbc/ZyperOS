@@ -36,7 +36,7 @@
  "USB cable to a computer": "Cáp USB nối máy tính",
  "[yes] USB File Transfer over the cable": "[yes] Truyền tệp qua USB bằng cáp",
  "Install ZyperOS on the Smart Pro S": "Cài ZyperOS lên Smart Pro S",
- "Open ZyperOS Installer on your computer with a microSD card in it, and pick TrimUI Smart Pro S, then the card.": "Cắm thẻ microSD vào máy tính, mở ZyperOS Installer, chọn TrimUI Smart Pro S, rồi chọn thẻ.",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick TrimUI Smart Pro S, then the card.": "Mở ZyperOS Installer trên máy tính, hoặc trên điện thoại Android có đầu đọc thẻ USB, với thẻ microSD cắm vào, chọn TrimUI Smart Pro S, rồi chọn thẻ.",
  "Choose Erase and install. The installer writes the Smart Pro S's image and adds ARM's graphics library to the card.": "Chọn Erase and install. Trình cài đặt ghi bản ảnh của Smart Pro S và thêm thư viện đồ họa của ARM vào thẻ.",
  "Put the card in the Smart Pro S and turn it on.": "Cắm thẻ vào Smart Pro S rồi bật máy.",
  "Follow the first start's setup: pick your language, and the tutorial shows you each button.": "Làm theo phần thiết lập ở lần khởi động đầu: chọn ngôn ngữ, và phần hướng dẫn sẽ chỉ từng nút.",

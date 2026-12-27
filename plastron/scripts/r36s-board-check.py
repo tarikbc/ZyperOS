@@ -57,8 +57,9 @@ led-low-color "green", "blue"; overlays/light-ID.dtbo names one, which
 r36s-boot.txt's zy_light=ID picks, laid after the board's overlay:
 
   green  my R36S-V21, seen green.
-  blue   R36S-V22 2534 and R36S-V30 2603, whose makers' trees say so
-         (led-high-color "red", led-low-color "blue" on their gpio_leds).
+  blue   for a player who sees blue. The makers' trees of R36S-V22 2534 and
+         R36S-V30 2603 say it (led-low-color "blue" on their gpio_leds), and
+         a V30 2603 is green: no board's card gets it from the installers.
 
   r36s-board-check.py
       Each overlay: its .dtbo is dtc's build of its .dts; it holds the
@@ -513,7 +514,7 @@ def check_wiring():
           'boot-slots.cmd: zyperos.board= names the board for Report a Bug (its id, else the clone or the panel)')
     txt = read('plastron/buildroot/board/r36s/r36s-boot.txt')
     check(not re.search(r'^\s*zy_board=', txt, re.M) and all('\n#zy_board=%s\n' % i in txt for i in BOARDS if i not in own)
-          and all('zy_board_id=%s' % i in txt for i in own),
+          and all('(its id is %s)' % i in txt for i in own),
           'r36s-boot.txt: each board\'s line there, commented out (a card as built picks none)')
     # The light's colours: every overlay on the card, laid after the
     # board's, never on a clone's tree, each line commented out

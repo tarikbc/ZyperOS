@@ -9,7 +9,10 @@
 #    joined, or at once when the signal moves by JUMP dB. With it, the packets
 #    sent, received and failed since the line before: a radio that stopped
 #    working while it stays joined (an RG35XX SP's, after a game) sends and
-#    receives nothing, and its signal looks as good as ever. When the link drops,
+#    receives nothing, and its signal looks as good as ever. And how often the
+#    controller that the radio hangs on interrupted the processor since then: a
+#    driver that leaves the radio's interrupt standing shows as thousands of
+#    them a second with next to no packets. When the link drops,
 #    a line with the last look and how old it was: a log then says whether the
 #    adapter was on a weak signal when it lost the network. No network name in
 #    any of it (File Transfer's Download logs masks the names the supplicant
@@ -31,12 +34,13 @@
 #
 # Settings for tools/wifi-watch-check.sh, which runs this on a computer
 # against a stand-in wpa_cli and log: WIFI_LOG, WPA_CLI, WIFI_IFACE,
-# WIFI_FIFO, WIFI_NET, LOOK, EVERY, JUMP.
+# WIFI_FIFO, WIFI_NET, WIFI_IRQS, LOOK, EVERY, JUMP.
 LOG=${WIFI_LOG:-${USERDATA_PATH:-/mnt/SDCARD/.userdata/pixel2}/logs/wifi.log}
 CLI=${WPA_CLI:-wpa_cli}
 IFACE=${WIFI_IFACE:-wlan0}
 FIFO=${WIFI_FIFO:-/var/run/wifi-watch.fifo}
 NET=${WIFI_NET:-/sys/class/net}
+IRQS=${WIFI_IRQS:-/proc/interrupts}
 LOOK=${LOOK:-10}
 EVERY=${EVERY:-60}
 JUMP=${JUMP:-8}
@@ -49,6 +53,7 @@ seen_at=0         # when it last answered, and what it said
 rssi="" speed="" freq=""
 said_at=0 said_rssi=""   # the last signal line written
 sent0="" got0="" bad0="" # the packets at that line, "" for none since the join
+irq0="" bus0=""          # and the interrupts, and of which controller
 
 now() { date +%s; }
 
@@ -65,6 +70,31 @@ due() {
 	[ "$d" -ge "$JUMP" ]
 }
 
+# The interrupts so far of the controller that the radio hangs on, a card's or
+# a USB one, into $irq, and its place in /sys into $bus. The RG35XX SP's chip
+# has three card controllers of one name in /proc/interrupts, so it is looked for
+# by its number in the device tree: a shared one (first cell 0), which the
+# processor's interrupt chip counts from 32
+bus_irqs() {
+	irq="" bus=$(readlink -f "$NET/$IFACE/device" 2> /dev/null)
+	case "$bus" in
+	*/mmc_host/*) bus=${bus%%/mmc_host/*} ;;
+	*/usb[0-9]*/*) bus=${bus%%/usb[0-9]*} ;;
+	*) return ;;
+	esac
+	# A controller that a driver made has its node one or two places up
+	while [ -n "$bus" ] && [ ! -e "$bus/of_node/interrupts" ]; do bus=${bus%/*}; done
+	[ -n "$bus" ] || return
+	# shellcheck disable=SC2046
+	set -- $(od -An -tu1 -N12 "$bus/of_node/interrupts" 2> /dev/null)
+	[ $# -eq 12 ] && [ "$4" -eq 0 ] || return
+	irq=$(awk -v n=$(($7 * 256 + $8)) '{
+		s = 0
+		for (i = 2; i <= NF && $i ~ /^[0-9]+$/; i++) s += $i
+		if ($i ~ /^GIC/ && $(i + 1) == n + 32) { printf "%.0f", s; exit }
+	}' "$IRQS" 2> /dev/null)
+}
+
 # The packets since the last line, as the end of this one, into $moved: ""
 # for the first line after a join, for counts that began again (the adapter
 # out and in) and for a driver that has none. Sent and received are the
@@ -78,14 +108,18 @@ packets() {
 		read -r got < "$NET/$IFACE/statistics/rx_packets"
 	} 2> /dev/null
 	bad=$(cli pktcnt_poll | sed -n 's/^TXBAD=\([0-9][0-9]*\)$/\1/p')
+	bus_irqs
 	if [ -n "$sent" ] && [ -n "$got" ] && [ -n "$sent0" ] && [ -n "$got0" ] &&
 		[ "$sent" -ge "$sent0" ] && [ "$got" -ge "$got0" ]; then
 		moved="; since the last line $((sent - sent0)) packets sent, $((got - got0)) received"
 		if [ -n "$bad" ] && [ -n "$bad0" ] && [ "$bad" -ge "$bad0" ]; then
 			moved="$moved, $((bad - bad0)) failed"
 		fi
+		if [ -n "$irq" ] && [ -n "$irq0" ] && [ "$bus" = "$bus0" ] && [ "$irq" -ge "$irq0" ]; then
+			moved="$moved, $((irq - irq0)) bus interrupts"
+		fi
 	fi
-	sent0=$sent got0=$got bad0=$bad
+	sent0=$sent got0=$got bad0=$bad irq0=$irq bus0=$bus
 }
 
 look() {

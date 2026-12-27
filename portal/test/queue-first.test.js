@@ -150,7 +150,7 @@ describe("the work that goes first", () => {
     clock.mockReturnValue(t0 + 5 * MIN);
     const r = await (await send(token, { lanes: [] })).json();
     expect(r.queue).toEqual({ first: [{ pr: 77, item: id, why: "urgent" }] });
-    expect(r.alarms).toHaveLength(20);
+    expect(r.alarms).toHaveLength(21);
     expect(lines()).toBe(2);
     // Never the reason: a machine needs the order only
     expect(JSON.stringify(r)).not.toContain(WHY);
@@ -258,6 +258,54 @@ describe("the alarm for work with no version", () => {
     expect(tile(going(5))).toMatchObject({ on: true, level: "warn", st: "work", machine: null, f: { n: 1, ids: [5] } });
     // Planned for any version, one that is out too, or not in progress: none of these
     expect(tile(going(5, { plan: "1.1.3" }), going(6, { plan: "2.0.0" }), going(7, { plan: "1.0.0" }), ...["new", "accepted", "ready", "released"].map((status, i) => item(20 + i, { status }))).on).toBe(false);
+  });
+  const LEFT = { reporter: 0, volunteers: 0, later: 0 };
+  it("counts work of ours with no version, claimed or not", () => {
+    expect(tile(going(5), going(6, { who: [1] })).f).toEqual({ n: 2, ids: [5, 6], left: LEFT });
+  });
+  it("leaves out an item with a question to its reporter until 7 days are over, then has it again", () => {
+    const asked = at => going(5, { asked: true, askedAt: at });
+    expect(tile(asked(T - 7 * DAY + 1))).toMatchObject({ on: false, f: { n: 0, left: { ...LEFT, reporter: 1 } } });
+    expect(tile(asked(T - 7 * DAY))).toMatchObject({ on: true, f: { n: 1, ids: [5], left: LEFT } });
+    // An answered question keeps its date and is open no more
+    expect(tile(going(5, { asked: false, askedAt: T - DAY }))).toMatchObject({ on: true, f: { left: LEFT } });
+  });
+  it("leaves out a volunteer's item, and counts one that waits for its reporter too once only", () => {
+    const at = (...items) => line(snap({ items, volunteers: [5, 6] })).alarms.find(a => a.key === "unplanned");
+    expect(at(going(5, { who: [2] }))).toMatchObject({ on: false, f: { n: 0, left: { ...LEFT, volunteers: 1 } } });
+    expect(at(going(5, { who: [2] }), going(6, { who: [3], asked: true, askedAt: T - DAY }), going(7, { who: [1] })).f).toEqual({ n: 1, ids: [7], left: { reporter: 1, volunteers: 1, later: 0 } });
+  });
+  it("says how many are planned for a version after the next one", () => {
+    const at = (...items) => line(snap({ items, planned: ["1.1.3", "1.2.0"] })).alarms.find(a => a.key === "unplanned");
+    expect(at(going(5, { plan: "1.2.0" }), going(6, { plan: "1.1.3" }), going(7, { plan: "1.1.2" }))).toMatchObject({ on: false, f: { n: 0, left: { ...LEFT, later: 1 } } });
+  });
+  it("knows a volunteer's claim from a maintainer's, and says what it leaves out on the page and to a tool", async () => {
+    const [c, me] = await maint(), [, ana] = await signedIn("ana", { github: "ana" });
+    const claim = async (title, people, approved = 1) => {
+      const id = await request({ status: "progress", kind: "bug", title });
+      await run("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, ?, 1, 1)", id, approved);
+      for (const p of people) await run("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)", id, p);
+      return id;
+    };
+    const hers = await claim("Hers", [ana]);
+    const page = async () => (await (await call("/board/control-room?open=work", { cookie: c })).text());
+    const said = n => `Not counted. Waits for its reporter: ${n}. With a volunteer: 1. For a later version: 0.`;
+    // Off, and it still says what it left out
+    let t = await page();
+    expect(t).toMatch(/class="al"[^>]*data-st="work"><b>Work has no version<\/b><span>Fine<\/span><span class="since">Not counted\./);
+    expect(t).toContain(said(0));
+    expect(t).not.toContain("In progress with no version");
+    const mine = await claim("Mine", [me]), both = await claim("Both of us", [me, ana]), asks = await claim("She asks for it", [ana], 0);
+    const waits = await request({ status: "progress", kind: "bug", title: "Waits" });
+    await run("UPDATE requests SET asked = 'logs', asked_by = ?, asked_at = ? WHERE id = ?", me, Date.now() - DAY, waits);
+    t = await page();
+    expect(t).toContain(said(1));
+    const tok = await toolToken(c), s = await session(tok), a = (await tool(tok, s.id, "control_room")).data.alarms.find(x => x.key === "unplanned");
+    expect(a).toMatchObject({ on: true, detail: "3 items in progress", not_counted: { waits_for_reporter: 1, with_a_volunteer: 1, for_a_later_version: 0 } });
+    expect(a.items.map(x => x.id)).toEqual([mine, both, asks]);
+    // She is a maintainer now: her item is ours
+    await run("UPDATE role_cache SET role = 'maint' WHERE github_id = (SELECT provider_id FROM identities WHERE person_id = ? AND provider = 'github')", ana);
+    expect((await tool(tok, s.id, "control_room")).data.alarms.find(x => x.key === "unplanned").items.map(x => x.id)).toEqual([hers, mine, both, asks]);
   });
   it("never turns red, and names 50 at most, the lowest first, with the count of all", () => {
     const a = tile(...Array.from({ length: 60 }, (_, i) => going(60 - i)));

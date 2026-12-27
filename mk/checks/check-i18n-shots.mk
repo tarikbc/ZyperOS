@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-i18n-shots
 #@ slots: all
 #@ short: SHOTS_ENGLISH

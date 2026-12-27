@@ -210,16 +210,15 @@ static void ctl_open_now(app *a, const ctl_target *t, bool fresh)
 	core_loan loan;
 
 	core_lend(a, t->sys, t->core, &loan);
-	g_ctl_fresh = fresh;
 	memset(&a->in, 0, sizeof a->in);
 	g_pick.shelf = t->sys;
 	g_pick.game = t->game;
 	g_pick.hold_ms = 0;
+	g_pick.fresh = fresh;
 	/* The core is the target's: named, the game's own or the shelf's */
 	g_launch_core_named = true;
 	pick_launch(a);
 	g_launch_core_named = false;
-	g_ctl_fresh = false;
 	core_return(a, &loan);
 }
 

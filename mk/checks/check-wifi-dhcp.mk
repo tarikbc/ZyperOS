@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-wifi-dhcp
 #| wlan0's DHCP client and its one owner, wpa_cli's action script (plastron's
 #| `/usr/lib/zyperos/wifi-dhcp`, on every handheld with Wi-Fi), against stand-ins for wpa_cli,

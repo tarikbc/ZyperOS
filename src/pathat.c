@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include "pathat.h"
+#include "safemove.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -198,7 +199,8 @@ int at_unlink(int root_fd, const char *rel, int flags)
 	return r;
 }
 
-int at_rename(int root_fd, const char *from, const char *to)
+static int rename_in(int root_fd, const char *from, const char *to,
+                     int (*move)(int, const char *, int, const char *))
 {
 	const char *lf, *lt;
 	int df = at_parent(root_fd, from, false, &lf), dt, r, err;
@@ -211,12 +213,22 @@ int at_rename(int root_fd, const char *from, const char *to)
 		errno = err;
 		return -1;
 	}
-	r = renameat(df, lf, dt, lt);
+	r = move(df, lf, dt, lt);
 	err = errno;
 	close(df);
 	close(dt);
 	errno = err;
 	return r;
+}
+
+int at_rename(int root_fd, const char *from, const char *to)
+{
+	return rename_in(root_fd, from, to, safemove_at);
+}
+
+int at_rename_new(int root_fd, const char *from, const char *to)
+{
+	return rename_in(root_fd, from, to, safemove_new_at);
 }
 
 bool at_inside(const char *root, const char *rel)

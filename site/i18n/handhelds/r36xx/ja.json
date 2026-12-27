@@ -25,7 +25,7 @@
  "USB cable to a computer": "パソコンへの USB ケーブル",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] ケーブル経由のファイル転送と USB メモリ、スマホの USB テザリング。R36S の USB ポートの設定のままです",
  "Install ZyperOS on the R36XX": "R36XX に ZyperOS をインストールする",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "パソコンで ZyperOS Installer を開き、microSD カードを入れて、R36S、続けてカードを選び、Erase and install を選びます。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "パソコン、または USB カードリーダーをつないだ Android スマホで ZyperOS Installer を開き、microSD カードを入れて、R36S、続けてカードを選び、Erase and install を選びます。",
  "At the Board step, pick R36XX-V21 (on another R36XX board, R36XX-V21 too, or its panel by name).": "Board ステップで R36XX-V21 を選びます（ほかの R36XX ボードでも R36XX-V21、またはパネルの名前で選びます）。",
  "Put the card in the TF1-OS slot, turn the R36XX on, and open MENU &gt; Wi-Fi.": "カードを TF1-OS スロットに入れて、R36XX の電源を入れ、MENU &gt; Wi-Fi を開きます。",
  "By hand, on a card already written for the R36S: in <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive, add the line <code>zy_board=r36xx</code>.": "手作業の場合（すでに R36S 用に書き込んだカード）：<strong>R36SBOOT</strong> ドライブの <code>r36s-boot.txt</code> に、<code>zy_board=r36xx</code> の行を追加します。",

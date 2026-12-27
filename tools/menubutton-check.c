@@ -692,6 +692,8 @@ int main(void)
 			{ "r46h", "r3 l3 select" },
 			/* The R36H Pro Max: the R36S's keys, FN on the top edge */
 			{ "r36hpromax", "menu r3 l3 select" },
+			/* The R36 Ultra X: the R36S's keys, FN a pill */
+			{ "r36ultrax", "menu r3 l3 select" },
 			/* The Powkiddy RGB20S: the R36S's keys, FN a pill */
 			{ "rgb20s", "menu r3 l3 select" },
 			{ "g350", "menu r3 l3 select" },

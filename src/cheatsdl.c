@@ -9,6 +9,7 @@
 #include "net.h"
 #include "platform.h"
 #include "rmtree.h"
+#include "safemove.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -598,7 +599,7 @@ static int entry_take(const entry *e, const unsigned char *b, size_t n)
 		snprintf(part, sizeof part, "%s.zyperos-new", p);
 		ok = (f = fopen(part, "wb")) && fwrite(out, 1, e->usize, f) == e->usize;
 		if (f) ok = fclose(f) == 0 && ok;
-		ok = ok && rename(part, p) == 0;
+		ok = ok && safe_rename(part, p) == 0;
 		if (!ok) remove(part);
 		else g.got += cheats_in(out, e->usize);
 	}

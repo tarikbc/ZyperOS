@@ -58,11 +58,12 @@ const STEP = 1 / 60, GROUND = 188, GAMES = 64;
  * with the play page's pad to hand over, and a canvas that keeps nothing */
 function page(observed = null) {
 	const el = (more = {}) => Object.assign({ dataset: {}, style: {}, hidden: false, addEventListener() {}, setAttribute() {}, removeAttribute() {},
-		replaceChildren() {}, append() {}, focus() {}, querySelector: () => el(), querySelectorAll: () => [], contains: () => false, closest: () => null, textContent: '' }, more);
+		replaceChildren() {}, append() {}, focus() {}, querySelector: () => el(), querySelectorAll: () => [], contains: () => false, closest: () => null, textContent: '',
+		classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, get parentElement() { return el(); } }, more);
 	const canvas = el({ width: 0, height: 0, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) });
 	const demo = { open: true, sent: 0, sky: null, frame(idx, w, h, rgb) { this.sent++; if (rgb) this.sky = rgb.slice(0, 96).join(); return true; } };
 	const blurs = [], dark = { matches: false, addEventListener() {} };
-	const inner = { gone: 0, mute: false, blurs: [], Event: class { constructor(kind) { this.type = kind; } }, dispatchEvent(e) { if (e.type !== 'blur') return; inner.gone++; if (!inner.mute) demo.onpad(0); for (const fn of inner.blurs) fn(e); } };
+	const inner = { gone: 0, mute: false, blurs: [], Event: class { constructor(kind) { this.type = kind; } }, CustomEvent: class { constructor(kind, o) { this.type = kind; this.detail = o.detail; } }, dispatchEvent(e) { if (e.type !== 'blur') return; inner.gone++; if (!inner.mute) demo.onpad(0); for (const fn of inner.blurs) fn(e); } };
 	const phonePage = el({ dataset: { p2Langs: 'en' }, contentWindow: Object.assign(inner, { P2DEMO: demo, document: el({ getElementById: () => null, hasFocus: () => true }), addEventListener(kind, fn) { if (kind === 'blur') inner.blurs.push(fn); } }) });
 	phonePage.addEventListener = (kind, fn) => { if (kind === 'load') setTimeout(fn, 0); };
 	const parts = { '[data-p2-page]': phonePage, '[data-p2-screen="handheld"]': canvas };

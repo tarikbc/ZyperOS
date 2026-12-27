@@ -38,6 +38,33 @@ describe("a comment", () => {
     expect(await heard(dev)).toEqual([`Leo commented on #${id}.`]);
     expect(await heard(fan)).toEqual([]);
   });
+  it("makes its writer follow the item, so they hear a developer's answer, until they stop it", async () => {
+    const { id, dc } = await setUp(), [oc, leo] = await signedIn("Leo"), [xc, mia] = await signedIn("Mia");
+    const button = async cookie => (await (await call(`/board/${id}`, { cookie })).text()).match(new RegExp(`action="/board/${id}/follow"><button[^>]*>([^<]+)`))[1];
+    expect(await button(oc)).toBe("Follow");
+    // The page that comes back says so, on the button and in its message, once
+    expect((await say(id, oc, "Which file is it?")).headers.get("set-cookie")).toContain("zb_ok=commented-follows;");
+    expect(await button(oc)).toBe("Following");
+    expect((await say(id, oc, "The first one?")).headers.get("set-cookie")).toContain("zb_ok=commented;");
+    expect(await all("SELECT person_id FROM follows WHERE request_id = ? AND person_id = ?", id, leo)).toHaveLength(1);
+    await say(id, xc, "Mine is fine."); // another person's comment is no news to who only follows
+    expect(await heard(leo)).toEqual([]);
+    await say(id, dc, "The one on the card.");
+    expect(await heard(leo)).toEqual([`kai commented on #${id}.`]);
+    expect(await heard(mia)).toEqual([`kai commented on #${id}.`]);
+    await call(`/board/${id}/follow`, { method: "POST", cookie: oc, form: {} });
+    await env.DB.prepare("UPDATE updates SET seen = 1").run();
+    await say(id, dc, "And restart it.");
+    expect(await heard(leo)).toEqual([`kai commented on #${id}.`]);
+    expect(await heard(mia)).toHaveLength(2);
+  });
+  it("leaves the reporter's and a developer's Follow as it is, and one that is refused follows nothing", async () => {
+    const { id, rc, dc } = await setUp(), [oc] = await signedIn("Leo"), before = await all("SELECT person_id FROM follows ORDER BY person_id");
+    await say(id, rc, "Still so."); await say(id, dc, "I look.");
+    await env.DB.prepare("UPDATE requests SET status = 'closed' WHERE id = ?").bind(id).run();
+    expect((await say(id, oc, "Too late.")).status).toBe(400);
+    expect(await all("SELECT person_id FROM follows ORDER BY person_id")).toEqual(before);
+  });
   it("after another one is the same line, until it is seen", async () => {
     const { id, rep, dc } = await setUp();
     await say(id, dc, "First."); await say(id, dc, "Second."); await say(id, dc, "Third.");

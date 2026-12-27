@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, person } from "./helpers.js";
 import { discordPost } from "../src/discordpost.js";
+import zyper from "../../discord/worker/src/index.js";
 
 beforeEach(wipe);
 afterEach(() => vi.restoreAllMocks());
@@ -58,5 +59,36 @@ describe("a post from Discord", () => {
     await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('discord', ?, ?)").bind(OLD, p).run();
     expect((await discordPost(E(), form())).error).toBeTruthy();
     expect((await discordPost(E(), form({ title: "  ", user: { id: NEW + "1", name: "x" } }))).error).toBeTruthy();
+  });
+});
+
+describe("Zyper's form", () => {
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+  const zyperAt = async () => {
+    const k = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]), sent = [];
+    const e = { PUBLIC_KEY: hex(await crypto.subtle.exportKey("raw", k.publicKey)), BOARD: { post: async x => { sent.push(x); return { id: 7, url: "https://zyperos.com/board/7" }; } } };
+    const ask = async it => {
+      const body = JSON.stringify(it), sig = hex(await crypto.subtle.sign("Ed25519", k.privateKey, new TextEncoder().encode("1" + body)));
+      return (await zyper.fetch(new Request("https://zyper.example/", { method: "POST", body, headers: { "X-Signature-Ed25519": sig, "X-Signature-Timestamp": "1" } }), e)).json();
+    };
+    return { ask, sent };
+  };
+  const submit = (custom_id, more = []) => ({ type: 5, user: { id: OLD, username: "ben" }, data: { custom_id, components: [{ type: 1, components: [{ type: 4, custom_id: "title", value: "Stream the screen" }] }, ...more] } });
+  it("says before it is sent that anyone with the link can read the post, and tells the Board that it said so", async () => {
+    const { ask, sent } = await zyperAt();
+    for (const name of ["bug", "idea"]) {
+      const f = await ask({ type: 2, data: { name } });
+      expect(f.type).toBe(9);
+      expect(f.data.components.length).toBeLessThanOrEqual(5);
+      expect(f.data.components.at(-1)).toEqual({ type: 10, content: "As soon as you send it, anyone with the link can read its title and text." });
+      expect((await ask(submit(f.data.custom_id, [{ type: 10, id: 9 }]))).data.content).toContain("https://zyperos.com/board/7");
+      expect(sent.at(-1)).toMatchObject({ kind: name, title: "Stream the screen", told: true });
+    }
+  });
+  it("a form from before says nothing, and the Board hears that", async () => {
+    const { ask, sent } = await zyperAt();
+    await ask(submit("post:bug"));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: "bug", told: false });
   });
 });

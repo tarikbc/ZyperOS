@@ -29,4 +29,8 @@ CHECKS += check-start-soc
 #| DC port, the RK817's charger off, over its design's 4.1 V with under 500 mA going in, on the
 #| third 8 s update in a row (where the R36S's own OCV table reads 100% at rest); never mid-charge
 #| (4.05 V, 740 mA), under 4.1 V, with the battery giving, on the RK817's own charger (a Pixel 2, a
-#| clone), or for a clone's cable pulled near its end
+#| clone), or for a clone's cable pulled near its end; and the battery's status on that charger
+#| (`9-px2-rk817-wear6-external-status.patch`'s `rk817_external_status`): Charging with current
+#| going in, Discharging with the battery giving, never Not charging under 100% on either, and Full
+#| at 100% while the current stays under 100 mA either way, the launcher's own limit
+#| (`CH_MA_OVER`)

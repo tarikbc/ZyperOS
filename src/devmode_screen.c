@@ -16,6 +16,9 @@
 #include "platform.h"
 #include "usbport.h"
 #include "zyperdraw.h"
+#ifdef ZYPEROS_DESK
+#include "device/deskcable.h"
+#endif
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -161,6 +164,19 @@ static void dev_image_name(unsigned now)
 	g_dimg.started = now ? now : 1;
 }
 
+/* Whether usb0 has the handheld's own address, which the launcher's network
+ * thread gives it. Desk mode's stand-in cable is no interface of the
+ * computer's: its folder says so. */
+static bool dev_cable_has_addr(void)
+{
+	char has[64];
+
+#ifdef ZYPEROS_DESK
+	if (deskcable_on()) return deskcable_own_addr();
+#endif
+	return sshlink_if_addr("usb0", has, sizeof has) && !strcmp(has, plat_cable_addr());
+}
+
 void dev_ssh_tick(void)
 {
 	unsigned now = plat_now_ms();
@@ -220,6 +236,9 @@ void dev_ssh_tick(void)
 	wip[0] = '\0';
 	f.radio = g_dv.radio = sshlink_radio(ifn, sizeof ifn, wip, f.over_wifi ? sizeof wip : 0);
 	f.cable_spent = false;                   /* sshlink_step's to say */
+	/* Looked at only while the cable's SSH waits to start */
+	f.cable_no_addr = false;
+	if (f.cable && !g_dv.run && !g_dv.spent && !f.radio) f.cable_no_addr = !dev_cable_has_addr();
 	/* The Link Cable's network is the game's alone: SSH over Wi-Fi and its
 	 * name end while the link holds the radio, and come back after */
 	f.link = link_holds_radio();

@@ -12,6 +12,7 @@
 
 #include "atomic.h"
 #include "resumesave.h"
+#include "safemove.h"
 #include "syncconfl.h"
 #include "syncolder.h"
 
@@ -380,23 +381,37 @@ int syncconfl_versions(const char *dir, const char *file, syncconfl_file *out, i
 	return n;
 }
 
+#define PUT_BACK_MAX 5    /* saves that come while one is put back, before it is given up */
+
 bool syncconfl_put_back(const char *dir, const char *file, const char *version)
 {
 	char vdir[1200], from[1800], to[1200], name[SYNCCONFL_NAME];
 	syncconfl_file cur;
 	struct stat st;
+	int d, vd, k, r = SAFEMOVE_NOT;
 
 	if (snprintf(vdir, sizeof vdir, "%s/.stversions", dir) >= (int)sizeof vdir ||
 	    snprintf(from, sizeof from, "%s/%s", vdir, version) >= (int)sizeof from || stat(from, &st))
 		return false;
 	/* Back under the name the save has on the card */
 	card_name(dir, file, file, name, sizeof name);
+	if (snprintf(to, sizeof to, "%s/%s", dir, name) >= (int)sizeof to) return false;
+	d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	vd = open(vdir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	/* The save now goes into the older copies first: never over this one,
-	 * nor over another of them (src/syncolder.h) */
-	if (fill(dir, file, &cur) && !syncolder_aside(dir, file, vdir, file)) return false;
-	if (snprintf(to, sizeof to, "%s/%s", dir, name) >= (int)sizeof to || rename(from, to)) return false;
+	 * nor over another of them (src/syncolder.h). The one put back takes
+	 * only a free name: a save that Sync brings between the two is there
+	 * then, and goes into the older copies as well */
+	for (k = 0; k < PUT_BACK_MAX && d >= 0 && vd >= 0 && r == SAFEMOVE_NOT; k++) {
+		if (fill(dir, file, &cur) && !syncolder_aside(dir, file, vdir, file)) break;
+		r = safemove_new_at(vd, version, d, name);
+		if (r == SAFEMOVE_NOT && errno != EEXIST) break;
+	}
+	safemove_close(vd);
+	safemove_close(d);
+	if (r == SAFEMOVE_NOT) return false;
 	/* Put back now: its time says so, and Syncthing sends it on as this
 	 * handheld's newest change */
 	utimes(to, NULL);
-	return true;
+	return r == SAFEMOVE_DONE;
 }

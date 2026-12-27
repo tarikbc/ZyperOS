@@ -18,7 +18,7 @@ describe("drafts", () => {
   it("publish as released in a version: on the board as Released, its reporter credited when they sign in", async () => {
     await post("/board/admin/import", [DRAFT]);
     const id = (await one("SELECT id FROM requests")).id;
-    expect(await (await call("/board/inbox?drafts=1", { cookie: m, envOver: { VERSIONS: "1.1.2" } })).text()).toContain('value="1.1.2"');
+    expect(await (await call("/board/control-room/drafts", { cookie: m, envOver: { VERSIONS: "1.1.2" } })).text()).toContain('value="1.1.2"');
     await call(`/board/inbox/${id}/draft`, { method: "POST", cookie: m, form: { title: DRAFT.title, body: DRAFT.body, action: "released", version: "1.1.2" } });
     expect(await one("SELECT status, released_in FROM requests WHERE id = ?", id)).toEqual({ status: "released", released_in: "1.1.2" });
   });

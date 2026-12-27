@@ -466,6 +466,18 @@ int main(void)
 		ck(kb_layer_typed(2, &first, '#') == 2 && first, "a symbol keeps the symbols and the wait");
 	}
 
+	/* A letter is one step and one delete, whatever its bytes */
+	{
+		const char *s = "a\xc3\xa9\xe3\x83\x89\xf0\x9f\x98\x80" "b";   /* 1, 2, 3, 4 and 1 bytes */
+		static const int at[] = { 0, 1, 3, 6, 10, 11 };
+
+		for (int i = 0; i < 5; i++) {
+			ck(kb_right(s, at[i]) == at[i + 1], "right goes over a whole letter");
+			ck(kb_left(s, at[i + 1]) == at[i], "left goes over a whole letter");
+		}
+		ck(kb_left(s, 0) == 0 && kb_right(s, 11) == 11, "the ends stay");
+	}
+
 	check_pop();
 	check_pad();
 	if (fails) { printf("kbnav: %d FAILED\n", fails); return 1; }

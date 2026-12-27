@@ -70,7 +70,7 @@ other() { cmp -s "$D/$2.png" "$D/$3.png" && fail "$1 ($D/$2.png is $D/$3.png)"; 
 # passes as PYIMG; without it, said and not judged.
 edge() {
 	if [ -z "${PYIMG:-}" ]; then
-		echo "  (no Python with Pillow: $1 not judged)"
+		echo "  skipped: $1, no Python with Pillow"
 		return
 	fi
 	"$PYIMG" -c 'import sys
@@ -244,7 +244,7 @@ if command -v sqlite3 >/dev/null; then
 	grep -q "^fit: drawn: Full Screen$" "$F/one.log" &&
 		fail "over a favorite, Display says Favorites' Full Screen (stretch) ($F/gm-fav.png)"
 else
-	echo "  (no sqlite3: the Display row over a favorite not judged)"
+	echo "  skipped: the Display row over a favorite, no sqlite3"
 fi
 
 echo "the Controls tab: its rows beside the handheld, in both themes, still"
@@ -292,7 +292,7 @@ for th in light dark; do
 	other "$th: the Brick's L1 is not its R2" "ctltab-l1-brick-$th" "ctltab-r2-brick-$th"
 	lit=$(lime "ctltab-stick-$th")
 	if [ "$lit" = -1 ]; then
-		echo "  (no Python with Pillow: the handhelds' lit keys not judged)"
+		echo "  skipped: the handhelds' lit keys, no Python with Pillow"
 	else
 		[ "$lit" -gt 50 ] || fail "$th: the host's Controls tab lights the handheld's d-pad ($lit lime pixels)"
 		for row in stick l1 r2; do

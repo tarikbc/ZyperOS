@@ -52,7 +52,7 @@ ${plans.length ? html`<label><span class="sr">${tr("Planned for")}</span><select
 <label><span class="sr">${tr("Sort")}</span><select name="sort">${opt("top", tr("Most votes"), sort)}${opt("newest", tr("Newest"), sort)}</select></label>
 <button class="btn" type="submit">${tr("Find")}</button></form>
 <nav class="chips" aria-label="${tr("Show")}">${tabs.map(([k, t]) => html`<a href="${keep(k)}"${k === tab ? html` aria-current="page"` : ""}>${tr(t)}</a>`)}</nav>
-${tab === "new" ? html`<p class="small">${tr("New requests wait for a maintainer. Only signed-in people see them.")}</p>` : ""}
+${tab === "new" ? html`<p class="small">${tr("New requests wait for a maintainer. Only signed-in people see this list.")}</p>` : ""}
 ${tab === "picked" ? html`<p class="small">${tr("What you saved. Others see you are interested in these; claim one when you start.")}</p>` : ""}
 ${narrowed ? html`<p class="found small">${q ? tr("{n} requests for \"{q}\"", { n: rows.length, q }) : tr("{n} requests", { n: rows.length })}${v ? html` · <a href="${`/board/v/${v}`}">${tr("All of {v}", { v })}</a>` : ""} · <a href="${clear}">${tr("Clear")}</a></p>` : ""}
 <ol class="rows">${rows.length ? rows.map(r => row(r, { dev })) : html`<li class="empty">${zyper("", "small")}<span>${narrowed ? tr("Nothing matches. Is it new? {post}.", { post: html`<a href="/board/new">${tr("Post it")}</a>` }) : tab === "open" ? tr("No requests here yet. Be the first: {post}.", { post: html`<a href="/board/new">${tr("post a bug or an idea")}</a>` }) : tr("Nothing here right now.")}</span></li>`}</ol>` });

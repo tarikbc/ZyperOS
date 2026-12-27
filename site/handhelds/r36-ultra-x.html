@@ -1,0 +1,64 @@
+title: R36 Ultra X Custom Firmware: ZyperOS on the GRC802-MB
+description: ZyperOS 1.1.3 runs on the R36 Ultra X, board GRC802-MB: its 4.5 in 1024x768 screen, its own Wi-Fi, how to install it, and what works.
+summary: The R36 Ultra X on the R36S's card: its 4.5 in screen and its own Wi-Fi.
+device: r36ultrax
+crumb: R36 Ultra X
+weight: 25
+family: R36S
+since: 1.1.3
+version: 1.1.3
+published: 2026-12-26
+updated: 2026-12-26
+image: R36S
+guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
+---
+<p>The R36 Ultra X is an R36S clone with a 4.5 in 1024x768 screen, two grips on its back, an FN key and a Wi-Fi chip of its own, Rockchip's RK915. From 1.1.3 the R36S's card runs it as a handheld of its own: About ZyperOS says R36 Ultra X, the tutorial and the Controls tab draw it, and FN is MENU. In ZyperOS Installer pick R36S, then <strong>R36 Ultra X</strong> in the Clone boards list.</p>
+
+<div class="table-wrap">
+<table>
+  <tbody>
+    <tr><th scope="row">First release</th><td>ZyperOS 1.1.3</td></tr>
+    <tr><th scope="row">Board</th><td>GRC802-MB V1.1-20260305, with Rockchip's RK3326, as the R36S, and 1 GB of memory</td></tr>
+    <tr><th scope="row">Screen</th><td>4.5 in, 1024x768</td></tr>
+    <tr><th scope="row">Install</th><td>ZyperOS Installer: R36S, then Board &gt; Clone boards &gt; R36 Ultra X</td></tr>
+    <tr><th scope="row">MENU</th><td>FN</td></tr>
+    <tr><th scope="row">Closed files</th><td>None</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>What works on the R36 Ultra X</h2>
+<p>An owner tried the first test on a real R36 Ultra X, with ZyperOS 1.1.2 and this board's file added. What the table marks as working worked on that one unit.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.3</th></tr></thead>
+  <tbody>
+    <tr data-feature="-"><th scope="row">Screen</th><td>[yes] The whole picture at 1024x768, and sharp</td></tr>
+    <tr data-feature="-"><th scope="row">Buttons and sticks</th><td>[yes] Both sticks and every button but FN</td></tr>
+    <tr data-feature="-"><th scope="row">FN for MENU</th><td>[unk] The first test had no line for it. 1.1.3 does, and nobody has pressed it there yet</td></tr>
+    <tr data-feature="wi-fi"><th scope="row">Wi-Fi</th><td>[yes: Built in] Its own chip finds a network and joins it</td></tr>
+    <tr data-feature="speakers"><th scope="row">Speakers and headphones</th><td>[yes] Both play</td></tr>
+    <tr data-feature="-"><th scope="row">Speakers off with headphones in</th><td>[unk] In the first test the speakers played on. 1.1.3 turns them off, and nobody has heard it there yet</td></tr>
+    <tr data-feature="-"><th scope="row">Charging</th><td>[yes] It charges with the handheld on, up to 4.2 V, as its battery's label asks</td></tr>
+    <tr data-feature="second-card-slot"><th scope="row">Second card slot</th><td>[no] It has one card slot</td></tr>
+    <tr data-feature="rumble"><th scope="row">Rumble</th><td>[no] Not yet: its board has a line for a motor, and ZyperOS does not drive it</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The memory runs at 333 MHz, slower than its stock system runs it, and some PSP, Nintendo 64 and DS games ran below full speed in that test.</p>
+
+<h2>Install ZyperOS on the R36 Ultra X</h2>
+<ol class="steps">
+  <li>Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.</li>
+  <li>At the Board step, open Clone boards and pick R36 Ultra X.</li>
+  <li>Put the card in the slot on its right side, turn the R36 Ultra X on, and follow the tutorial.</li>
+</ol>
+<p class="note"><strong>Erase and install erases the card you pick.</strong> Use a card of your own and keep the one the R36 Ultra X came with: putting it back brings its own system back.</p>
+
+<h2 id="questions">Questions</h2>
+<h3>Does ZyperOS run on the R36 Ultra X?</h3>
+<p>Yes, from ZyperOS 1.1.3, on the R36S's card, with the R36 Ultra X row in ZyperOS Installer.</p>
+<h3>Can I pick the R36 Ultra's row for it?</h3>
+<p>No. The <a href="/handhelds/r36-ultra/">R36 Ultra</a> has a square 720x720 screen, and other parts of its board are on other lines too. Pick the R36 Ultra X's own row.</p>
+<h3>Does the R36 Ultra X have Wi-Fi?</h3>
+<p>Yes, built in, so it needs no USB adapter. ZyperOS turns its chip on with the R36 Ultra X row.</p>

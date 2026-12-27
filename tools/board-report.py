@@ -35,6 +35,13 @@ Setup, once:
         "queue": "~/locks/heavy.lock.queue",
         "wrapper": "heavy-lock\\\\.sh"
       },
+      "light": {
+        "name": "Light places",
+        "locks": ["~/Library/Caches/ZyperOS/light/light.lock", "~/Library/Caches/ZyperOS/light/light.lock.2"],
+        "queue": "~/Library/Caches/ZyperOS/light/light.lock.queue",
+        "wrapper": "light-lock\\\\.sh"
+      },
+      "workers": [{"name": "Laptop", "state": "~/Library/Caches/ZyperOS/laptop/state.json"}],
       "trains": {
         "name": "Merge trains",
         "match": "merge-train\\\\.py|train-[\\\\w-]+\\\\.sh",
@@ -78,6 +85,41 @@ reported. What each part reads:
            of ticket, place, class and that time (ISO, or empty) with a tab
            between. With no answer in 5 seconds, or a wrong one, a place
            is the ticket's by its name, and no hold is said.
+  light    Places for small jobs beside the slots, with a queue of their own.
+           They count in none of the slots' numbers. A place and a ticket are
+           folders like a slot and its ticket, with the files "pid", "what",
+           "host", "who" and "cwd". A ticket is named <time>.<pid>; any other name in the queue folder
+           is left alone. A place's "limit" is the seconds that its job may
+           run, 1 to 600, counted from the time of its file "pid"; with none,
+           or another text, the job has no end. A ticket's "why" is what the
+           job waits for: "places" (they are taken, or others are ahead),
+           "timing" (checks that measure time run) or "train" (a merge train
+           or a preflight may measure time at any moment). Any other file is
+           not read. The lane is sent only to a Board that said, in its answer
+           to the last report, that it knows this kind (see below).
+  workers  Other computers that work for this one, 4 at most. This script never
+           opens a connection to one: the program that hands jobs to it writes
+           what it knows in "state", a JSON file, and "name" is what the Board
+           calls it (the name in the file is not read). The file has "v" 1;
+           times in milliseconds: "looked_at" (the last look), "answered_at"
+           (when it last answered) and each job's "since"; "answers" (true or
+           false, at that look); "places" ("main" and "small", how many of
+           each); "running", its jobs with "size", "place", "what", "for" and
+           "session"; "waiting" and "held", two counts. Of "what" only the
+           words check-linux, devices, preflight, checks and own are sent
+           (another one is "own"), of "for" only plain letters, digits and
+           a few signs, never a path. Any other field is not sent. With no
+           file, or one that is not whole, the computer is not reported.
+           With "lane" and "locks" in place of "state" this script finds the
+           same by itself, on this machine only: "lane" is the folder of the
+           program that hands the jobs over (order.tsv, asks.d, fed, feed.hold,
+           fed-away-since, runs.jsonl), "locks" the path that each place's lock
+           begins with (then "-1" and on), and "places" how many of each size;
+           the small ones' locks come after the main ones'. launchd's agent
+           may not read a folder like ~/Documents. What it cannot read there
+           it leaves out (the two counts, the last ends), and takes from
+           "times", the list of the lane's ended jobs, and from "state", if
+           they are given and there.
   trains   The jobs above whose command matches "match" are merge trains.
            Their pull requests are the numbers that merge-train.py gets: in
            the job's command, else, for a train that runs, in the process
@@ -97,7 +139,8 @@ reported. What each part reads:
            Each train also gets the time it should end. The usual length
            of a stage (the preflight, make check, the Linux half) is the
            middle one of the last 3 green trains in "records" (the gates'
-           folder when it is not there). The stage of the train that runs,
+           folder when it is not there), those of a gate without its Linux
+           half (--no-docker) for themselves. The stage of the train that runs,
            and since when, is read from merge-train.py's own folder in
            "temp" (this user's temporary folder when it is not there), by
            the logs it began. Its end is the rest of the stage's usual
@@ -110,7 +153,10 @@ reported. What each part reads:
            and so is every train behind it. A train that waits starts as
            the one before it ends (or its hold does) and takes the usual
            length of all stages, once for each part of a train that --small
-           cuts. Only trains are counted, not other jobs before them. With no
+           cuts. A train whose own folder has a file "rests-on" runs no gate:
+           the file names the record of the gate it rests on. It is said to
+           rest, with that record's numbers while it is there, and has no end;
+           what waits behind it starts now. Only trains are counted, not other jobs before them. With no
            green train on record nothing is said. On 13 green trains of
            2026-12-14 to 23, each asked of the ones before it, the end said at
            the start was 12 minutes off on average (50 at worst, of about two
@@ -125,7 +171,25 @@ reported. What each part reads:
            changes are read at most each half hour, a few folders a run, so
            the count shows once every folder was read.
   gates    The merge train's records (<name>.json with "verdict" and
-           "heads") and its failure register (check, time, train, ...). A
+           "heads"). "kind" says which gate it was: "full" (both halves ran),
+           "kept" (none ran: the train rests on the gate whose record
+           "kept_from" names, without .json) or "no-docker" (the Mac's half
+           alone). A record with no "kind" is an old one, counted as a full
+           gate; one of another kind is not read. A half's numbers are on the
+           part with "half" (macOS or Ubuntu): "listed", the checks of the
+           tree's list, "ran", those that ran, and the names (20 at most) of
+           those that the half's command leaves out ("left_out"), that ran and
+           said they skipped ("skipped") and that never ran ("missing"). Beside
+           each list may be the number of them all ("left_out_n", "skipped_n",
+           "missing_n"); with none, the names are counted. It ran
+           all it had to when what ran and what is left out make the list. Of
+           what is left out only the number is sent, the other names of the
+           newest 5 gates. With no such part the numbers are not known; a
+           half with a number that cannot be is sent as null, and the Board
+           counts such a gate as no pass. A gate's time is its "when": a train that
+           rests on it later notes "merged" in the same record. A kept
+           gate has those of the one it rests on, while that record is there.
+           And the train's failure register (check, time, train, ...). A
            check that one gate failed on macOS and on Linux counts once. A
            failure from before its check's last fix reached main is not
            counted: a fix is a commit on "main" (origin/main when it is not
@@ -218,10 +282,17 @@ release). A field with nothing in it is empty:
     <tab>398<tab>urgent
 
 It is replaced whole in the same way, and is empty when nothing goes first.
+
+The kinds of lane that the Board knows ("lane_kinds" in its answer) are kept
+beside it too, in lane-kinds.json. An older Board refuses a whole report for one
+kind it does not know, so the light places are sent only while they are in that
+list. It is empty after an answer that names none, and after a report that was
+refused (400): the next one goes without them, and its answer says again.
 --print leaves all of them alone.
 """
 import argparse
 import ast
+import calendar
 import contextlib
 import datetime
 import fcntl
@@ -252,6 +323,19 @@ CLASSES = ("1", "2", "3", "5")
 # A pull request's or an item's number, inside the Board's limit
 NUMBER = re.compile(r"[1-9]\d{0,4}$")
 WHY = ("contributor", "urgent", "release")
+# A ticket's name in the build queue, and in the light places' one
+TICKET, LIGHT_TICKET = re.compile(r"(\d+)\.(?:(\d+)\.)?(\d+)"), re.compile(r"(\d+)\.(\d+)")
+# What only the light places have: their lane's kind, the file with the seconds
+# that a job may run and the most it may say, the file that says why a job
+# waits and its words
+LIGHT, LIGHT_LIMIT, LIGHT_MOST = "light", "limit", 600
+LIGHT_WHY, LIGHT_WHYS = "why", ("places", "timing", "train")
+# The computers that work for this one: how many, the places of each, and the
+# words that say what a job there is
+MAX_WORKERS, MAX_PLACES, MAX_WORKER_NAME, PLACE_SIZES = 4, 16, 40, ("main", "small")
+WORKER_JOBS = ("check-linux", "devices", "preflight", "checks", "own")
+# The kinds of lane that the Board said it knows, in a file beside the cache
+LANE_KINDS = "lane-kinds.json"
 # A work folder's changes are read again after this long. Its status is a
 # read of its whole tree and there can be two hundred folders, so a run reads
 # only a few, the oldest first, for this many seconds: the report never waits
@@ -411,8 +495,15 @@ MAKE_FLAGS = {"-k", "-s", "-B", "-i", "-n", "-j", "-l", "--no-print-directory", 
 SCRIPT = re.compile(r"[\w.+-]+\.(sh|py|mjs|js|ts|rb|pl)$")
 PLAIN = re.compile(r"[A-Za-z0-9][\w.+-]{0,39}$")
 BREAKS = {";", "&&", "||", "|", "&", "(", ")", "{", "}", ";;"}
-WRAPPER_FLAGS = re.compile(r"--say$|--all$|--slots=\d+$")
-WRAPPER_VALUED = ("--slots", "--give-up")
+# A wrapper's own options, before its command: those with no value, and those
+# with one (the next word, or after a "="). "--" ends them. The build slots'
+# script, then the light places' one; an option that is not here leaves the
+# job with no name
+SLOT_OPTIONS = ("--all", "--say"), ("--slots", "--kind", "--pr", "--item", "--give-up")
+LIGHT_OPTIONS = (), ("--minutes", "--give-up")
+# The light script's own job: one small check, named by --check with no command
+# after it. Its name is a check's name, with or without "check-" in front
+LIGHT_CHECK = "--check", re.compile(r"(?:check-)?([a-z0-9][a-z0-9-]*)$")
 
 
 def keylike(v):
@@ -558,17 +649,32 @@ def name_of(commands, make_vars=MAKE_VARS, depth=0):
     return ((job or named or ["job"])[0])[:90]
 
 
-def short_args(args, wrapper=None, make_vars=MAKE_VARS):
+def short_args(args, wrapper=None, make_vars=MAKE_VARS, options=SLOT_OPTIONS):
     """A job's short name from its process's own arguments, past the wrapper
     and its options"""
     if wrapper:
         at = next((i for i, a in enumerate(args) if re.search(wrapper, os.path.basename(a))), None)
         if at is None:
             return None
-        args = args[at + 1:]
-        while args and (WRAPPER_FLAGS.match(args[0]) or args[0] in WRAPPER_VALUED):
-            args = args[2:] if args[0] in WRAPPER_VALUED else args[1:]
+        args, (flags, valued) = args[at + 1:], options
+        while args and (args[0] in flags or args[0].split("=")[0] in valued):
+            args = args[2:] if args[0] in valued else args[1:]
+        if args and args[0] == "--":
+            args = args[1:]
     return name_of([args], make_vars)
+
+
+def check_name(args, wrapper):
+    """The name of the light script's own check, from its process's arguments
+    (--check NAME, past the options that may stand before it), or None"""
+    at = next((i for i, a in enumerate(args) if re.search(wrapper, os.path.basename(a))), None) if wrapper else None
+    if at is None:
+        return None
+    args, (flags, valued) = args[at + 1:], LIGHT_OPTIONS
+    while args and (args[0] in flags or args[0] in valued):
+        args = args[2:] if args[0] in valued else args[1:]
+    m = LIGHT_CHECK[1].match(args[1]) if len(args) > 1 and args[0] == LIGHT_CHECK[0] else None
+    return "check-" + m.group(1) if m else None
 
 
 def short_command(cmd, wrapper=None, make_vars=MAKE_VARS):
@@ -576,7 +682,8 @@ def short_command(cmd, wrapper=None, make_vars=MAKE_VARS):
     a process whose arguments the system does not give"""
     c = cmd.strip()
     if wrapper:
-        c = re.sub(r"^(\S+\s+)?\S*(?:%s)\s+((--say|--all|--slots[= ]\d+|--give-up \d+)\s+)*" % wrapper, "", c)
+        flags, valued = SLOT_OPTIONS
+        c = re.sub(r"^(\S+\s+)?\S*(?:%s)\s+((%s|(%s)[= ](\d+|%s))\s+)*(--\s+)?" % (wrapper, "|".join(flags), "|".join(valued), "|".join(KINDS)), "", c)
     m = re.match(r"(\S+)\s+-c\s+(.*)$", c, re.S)
     if m and os.path.basename(m.group(1)) in SHELLS:
         c = m.group(2).strip()
@@ -585,13 +692,24 @@ def short_command(cmd, wrapper=None, make_vars=MAKE_VARS):
     return name_of(statements(c), make_vars)
 
 
+def text_name(text):
+    """A light job's name from its "what", for a process whose arguments the
+    system does not give. The words are written there with a space between, so
+    where each argument ended is lost. Only a word that is sure is said: the
+    program itself, or a script's file name. Any mark of a shell, or code given
+    in an option, leaves the name "job"."""
+    name, first = short_command(text).split()[0], os.path.basename((text.split() or [""])[0])
+    doubt = re.search(r"[\n'\"`$\\;&|<>(){}]|\s-\w*[ce](\s|$)", text)
+    return name if not doubt and (name == first or SCRIPT.match(name)) else "job"
+
+
 def plain_name(v):
     """A name from a file on this machine, as a few plain words"""
     return re.sub(r"[^\w .+-]", "", v)[:60].strip()
 
 
 # merge-train.py's options that take a value: the word after one is no pull request
-TRAIN_VALUED = ("--name", "--base", "--small", "--slot-wait")
+TRAIN_VALUED = ("--name", "--base", "--small", "--slot-wait", "--go-on")
 
 
 def train_args(tokens):
@@ -637,6 +755,25 @@ def train_below(pid):
 # begins, how its parts begin in the train's record)
 STAGES = (("preflight", "preflight.log", ("make preflight",)), ("check", "make-check.log", ("make check",)),
           ("linux", "linux.log", ("check-linux", "devices")))
+# What a gate's record says of itself, as merge-train.py writes it. Its kind:
+# both halves ran, none ran (the train rests on an earlier gate and names its
+# record's file, without .json), or the Mac's half alone. A record with no kind
+# is an old one: which it was is not known. And a part of its own for each half
+# that ran, found by the field that names the half: how many checks are on the
+# list, how many ran, and the names of those that its command leaves out, of
+# those that ran and said they skipped, and of those that never ran. A list of
+# names is cut, so beside it can be the number of them all, with this ending
+GATE_FULL, GATE_KEPT, GATE_HALF = GATE_KINDS = ("full", "kept", "no-docker")
+GATE_KIND, GATE_FROM = "kind", "kept_from"
+HALF, HALVES, HALF_LISTED, HALF_RAN = "half", ("macOS", "Ubuntu"), "listed", "ran"
+HALF_LEFT, HALF_NAMES, HALF_COUNT = "left_out", ("skipped", "missing"), "_n"
+# The names are sent of the newest gates only, so a report stays inside its size
+MAX_NAMES, GATES_NAMED = 20, 5
+# In a running train's own folder: the record of the gate it rests on, as
+# "kept_from" names it, while it runs none of its own. A record's file is named
+# by the main and the pull requests
+RESTS_ON, RECORD_NAME = "rests-on", re.compile(r"(?=.{1,250}$)[0-9a-f]{12}(-\d{1,6})+(-no-docker)?")
+CHECK_NAME = re.compile(r"[\w.-]{1,80}$")
 SMALL = 4  # merge-train.py's own: pull requests a train at most, with --merge
 
 
@@ -659,31 +796,78 @@ def own_temp():
     return tempfile.gettempdir()
 
 
+def halves_of(r):
+    """What a gate's record says of its halves, {half: its numbers}: None for one
+    whose part has a number that cannot be, and nothing for one with no part"""
+    out = {}
+    for p in r.get("parts") or []:
+        if not isinstance(p, dict) or p.get(HALF) not in HALVES:
+            continue
+        out[p[HALF]] = None
+        listed, ran = p.get(HALF_LISTED), p.get(HALF_RAN)
+        lists = {k: p[k] if isinstance(p.get(k), list) else [] for k in (HALF_LEFT,) + HALF_NAMES}
+        count = {k: p.get(k + HALF_COUNT, len(names)) for k, names in lists.items()}
+        if type(listed) is int and type(ran) is int and 0 <= ran <= listed < 100000 and all(type(n) is int and len(lists[k]) <= n <= listed for k, n in count.items()):
+            half = {"listed": listed, "ran": ran, "left_out": count[HALF_LEFT], **{k: [n for n in lists[k] if isinstance(n, str) and CHECK_NAME.match(n)][:MAX_NAMES] for k in HALF_NAMES}}
+            out[p[HALF]] = dict(half, missing_n=count["missing"]) if count["missing"] > len(half["missing"]) else half
+    return out
+
+
+def ran_whole(r):
+    """Whether no half of a gate ran fewer checks than it had to, or has numbers that cannot be"""
+    return all(h and h["ran"] + h["left_out"] == h["listed"] for h in halves_of(r).values())
+
+
+def gate_time(r, written):
+    """When a gate's record says that it was made. The file can be written again
+    later: a train that rests on the gate notes there what it merged"""
+    try:
+        return min(written, time.mktime(time.strptime(r["when"], "%Y-%m-%d %H:%M")))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return written
+
+
+def rests_on(r, by_name):
+    """The record of the gate that a kept one rests on, through other kept
+    ones; an empty one when its file is gone"""
+    seen = set()
+    while r.get(GATE_KIND) == GATE_KEPT:
+        name = str(r.get(GATE_FROM))
+        r = {} if name in seen else by_name.get(name, {})
+        seen.add(name)
+    return r
+
+
 def records_of(d):
-    """The train records of a folder, the oldest first: (when written, record)"""
+    """The train records of a folder, the oldest first: (when written, record),
+    each with its file's name in "file". One of a kind that is not known here is
+    left out: what it counts for is not known"""
     out = []
     for f in os.listdir(d) if d and os.path.isdir(d) else []:
         if f.endswith(".json"):
             try:
                 with open(os.path.join(d, f), encoding="utf-8") as h:
                     r = json.load(h)
-                if isinstance(r, dict):
-                    out.append((os.path.getmtime(os.path.join(d, f)), r))
+                if isinstance(r, dict) and r.get(GATE_KIND, GATE_FULL) in GATE_KINDS:
+                    out.append((os.path.getmtime(os.path.join(d, f)), dict(r, file=f[:-5])))
             except (OSError, ValueError):
                 pass
     return sorted(out, key=lambda x: (str(x[1].get("when")), x[0]))
 
 
-def usual_stages(records):
-    """Each stage's usual length in seconds, from the last 3 green trains that
-    ran it; None when a stage has none. A part kept from an earlier gate did
-    not run, and is no length"""
+def usual_stages(records, kind=GATE_FULL):
+    """Each stage's usual length in seconds, from the last 3 green gates of this
+    kind; None when a stage has none. A gate without its Linux half has no
+    third stage, and shoots every picture on the Mac: its lengths are its own.
+    One that ran fewer checks than it had to is no length. An old record counts
+    as a full gate's, without the parts it kept from an earlier one"""
     out = []
-    for _, _, begins in STAGES:
+    green = [r for _, r in records if r.get(GATE_KIND, GATE_FULL) == kind and r.get("verdict") == "pass" and ran_whole(r)]
+    for _, _, begins in STAGES[:2] if kind == GATE_HALF else STAGES:
         took = []
-        for _, r in records:
+        for r in green:
             parts = [p for p in r.get("parts") or [] if isinstance(p, dict) and str(p.get("what", "")).startswith(begins) and "(kept from " not in str(p.get("what"))]
-            if r.get("verdict") == "pass" and parts and all(isinstance(p.get("s"), (int, float)) for p in parts):
+            if parts and all(isinstance(p.get("s"), (int, float)) for p in parts):
                 took.append(sum(p["s"] for p in parts))
         if not took:
             return None
@@ -691,19 +875,33 @@ def usual_stages(records):
     return out
 
 
-def stage_of(temp, records, since):
-    """Where the train is that a job runs since then: (stage, when each stage
-    began). From the newest train folder made since the job started; a record
-    written after that folder was made is this train's, so its gate is over"""
+def train_folder(temp, since):
+    """The folder of the train that a job runs since then: (when it was made,
+    its path), the newest one made since the job started, or None"""
     made = []
     for f in os.listdir(temp) if os.path.isdir(temp) else []:
         if f.startswith("zyperos-train-"):
             at = born(os.path.join(temp, f))
             if at and at >= since - 5:
                 made.append((at, os.path.join(temp, f)))
-    if not made:
+    return max(made) if made else None
+
+
+def rested(temp, since):
+    """The name of the record that a running train rests on, or "": it says none, or no record's name"""
+    found = train_folder(temp, since)
+    name = read(os.path.join(found[1], RESTS_ON)) if found else ""
+    return name if RECORD_NAME.fullmatch(name) else ""
+
+
+def stage_of(temp, records, since):
+    """Where the train is that a job runs since then: (stage, when each stage
+    began). A record written after its folder was made is this train's, so its
+    gate is over"""
+    found = train_folder(temp, since)
+    if not found:
         return "", []
-    at, d = max(made)
+    at, d = found
     began = []
     for _, log, _ in STAGES:
         b = born(os.path.join(d, log))
@@ -740,30 +938,51 @@ def with_ends(running, waiting, conf, now):
     words, the nearest first); waiting: (row, its script's words), in the queue's order"""
     folder = path(conf["records"]) if conf.get("records") else ""
     records = records_of(folder)
-    usual = usual_stages(records)
-    if not usual:
+    temp = path(conf["temp"]) if conf.get("temp") else own_temp()
+    by_name = {r["file"]: r for _, r in records}
+    for row, _ in running:
+        name = rested(temp, row["since"] / 1000)
+        if name:
+            # It runs no gate: its numbers are those of the gate it rests on
+            halves = halves_of(rests_on(by_name.get(name, {}), by_name))
+            row["rests"] = {"halves": {h: n and {k: v for k, v in n.items() if k not in HALF_NAMES} for h, n in halves.items()}} if halves else {}
+    lengths = {k: usual_stages(records, k) for k in (GATE_FULL, GATE_HALF)}
+    if not any(lengths.values()):
         return
-    free, known = now, True
+    usual_of = lambda words: lengths[GATE_HALF if "--no-docker" in words else GATE_FULL]
+    # known: no train before looks for its cause. said: each one before has an end
+    free, known, said = now, True, True
     for row, below in running:
-        stage, began = stage_of(path(conf["temp"]) if conf.get("temp") else own_temp(), records, row["since"] / 1000)
+        stage, began = stage_of(temp, records, row["since"] / 1000)
+        if "rests" in row and stage != "merge":
+            stage = ""
         if stage:
             row["stage"] = stage
         if stage == "cause":
             row["late"], known = True, False
             continue
-        end, late = (now, False) if stage == "merge" else end_of(usual, began, now)
+        usual = usual_of(below[-1] if below else [])
+        if not usual:
+            # The first of its kind: nobody knows how long it takes
+            said = False
+            continue
+        end, late = (now, False) if stage == "merge" or "rests" in row else end_of(usual, began[:len(usual)], now)
         # The last one started is the one at work: it has the pull requests still to do
         more = gates_in(below[-1], len(train_args(below[-1]))) - 1 if below else 0
         if more:
             end = (end or now) + more * sum(usual)
         if late:
             row["late"] = True
-        if end and end > now:
+        if end and end > now and "rests" not in row:
             row["eta"] = int(end * 1000)
         free = max(free, end or now)
     for row, words in waiting:
         if not known:
             row["late"] = True
+            continue
+        usual = usual_of(words)
+        said = said and bool(usual)
+        if not said:
             continue
         if row.get("held_until"):
             free = max(free, datetime.datetime.strptime(row["held_until"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp())
@@ -780,8 +999,8 @@ def train_of(cmd, conf, pid=None):
     numbers are not guessed at."""
     if not conf or not conf.get("match") or not re.search(conf["match"], cmd):
         return None
-    m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b", cmd)
-    name = m.group(1) if m else ""
+    m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b|/(?:train-?|gate)(\d\w*)/gate", cmd)     # .../train7b/gate7.sh, .../gate10/gate10.sh: a gate in halves, without merge-train.py
+    name = (m.group(1) or m.group(2)) if m else ""
     script = re.search(r"[^\s'\"]*train-[\w-]+\.sh\b", cmd)
     script, refused = path(script.group(0)) if script else "", []
     prs = train_args(cmd.split()) or (train_below(pid) if pid else [])
@@ -877,38 +1096,100 @@ def places(helper, queue):
     return out if r.returncode == 0 and out else None
 
 
-def collect_slots(conf, trains_conf, unnamed, now):
-    """The build slots' lane and, from the same jobs, the trains' lane"""
-    wrapper, make_vars = conf.get("wrapper"), tuple(conf.get("make_vars", MAKE_VARS))
+def written(p, now):
+    """When a file or a folder was last written; now when it is not there"""
+    try:
+        return os.path.getmtime(p)
+    except OSError:
+        return now
+
+
+def holders(locks, now):
+    """The live jobs that hold these lock folders: {pid: the job}, with the
+    folders it holds counted. "at" is the first of them"""
     held = {}
-    locks = [path(p) for p in conf.get("locks", [])]
     for d in locks:
         pid = read(os.path.join(d, "pid"))
         if not pid.isdigit() or not alive(pid):
             continue
-        j = held.setdefault(pid, {"what": read(os.path.join(d, "what")), "slots": 0, "since": now, **owner_of(d)})
+        j = held.setdefault(pid, {"at": d, "what": read(os.path.join(d, "what")), "slots": 0, "since": now, **owner_of(d)})
         j["slots"] += 1
-        try:
-            j["since"] = min(j["since"], os.path.getmtime(os.path.join(d, "pid")))
-        except OSError:
-            pass
+        j["since"] = min(j["since"], written(os.path.join(d, "pid"), now))
+    return held
+
+
+def tickets_in(queue, form, held):
+    """The tickets of the live jobs that wait in a queue folder: (the name's
+    match, the pid, the ticket's folder). The pid is the last number of form.
+    A job that has its place already (held) waits no more."""
+    for t in os.listdir(queue) if queue and os.path.isdir(queue) else []:
+        m = form.fullmatch(t)
+        pid = m.group(m.lastindex) if m else ""
+        if m and alive(pid) and pid not in held:
+            yield m, pid, os.path.join(queue, t)
+
+
+def processes_of(jobs, wrapper):
+    """What the system says of jobs ({pid: the job}): each one's arguments,
+    its command and its folder where the job says none. A slot or a ticket is
+    its wrapper's own process. A pid that is some other program now (the number
+    was given again after the job ended) is not that job, and its command is
+    nobody's to report: it is in none of the three."""
+    args = {p: argv_of(p) for p in jobs}
+    cmds = commands([p for p in jobs if not args[p]])
+    cmds.update({p: " ".join(a) for p, a in args.items() if a})
+    if wrapper:
+        args = {p: a for p, a in args.items() if re.search(wrapper, cmds.get(p, ""))}
+        cmds = {p: c for p, c in cmds.items() if p in args}
+    return args, cmds, folders([p for p in args if not jobs[p]["cwd"]])
+
+
+def row_of(what, job, cwd, unnamed):
+    """The part of a job's row that every lane has"""
+    who = job_name(job["cwd"] or cwd, unnamed)
+    return {"what": what, "who": who, "since": int(job["since"] * 1000), "session": job["session"], "folder": who}
+
+
+def collect_light(conf, unnamed, now):
+    """The light places' lane, or none when their folder is not there"""
+    locks, q = [path(p) for p in conf.get("locks", [])], path(conf["queue"]) if conf.get("queue") else ""
+    if not any(os.path.isdir(os.path.dirname(d)) for d in locks):
+        return []
+    held = holders(locks, now)
+    tickets = {pid: {"order": (int(m.group(1)), int(pid)), "at": d, "what": read(os.path.join(d, "what")), "since": written(os.path.join(d, "pid"), now), **owner_of(d)}
+               for m, pid, d in tickets_in(q, LIGHT_TICKET, held)}
+    jobs = {**held, **tickets}
+    mine, _, cwds = processes_of(jobs, conf.get("wrapper"))
+    make_vars = tuple(conf.get("make_vars", MAKE_VARS))
+
+    def row(pid):
+        name = (check_name(mine[pid], conf.get("wrapper")) or short_args(mine[pid], conf.get("wrapper"), make_vars, LIGHT_OPTIONS)) if mine[pid] else None
+        return row_of(name or text_name(jobs[pid]["what"]), jobs[pid], cwds.get(pid, ""), unnamed)
+    running, waiting = [], []
+    for pid in (p for p in held if p in mine):
+        r, limit = row(pid), read(os.path.join(held[pid]["at"], LIGHT_LIMIT))
+        if NUMBER.match(limit) and int(limit) <= LIGHT_MOST:
+            r["until"] = r["since"] + int(limit) * 1000
+        running.append(r)
+    for pid in sorted((p for p in tickets if p in mine), key=lambda p: tickets[p]["order"]):
+        why = read(os.path.join(tickets[pid]["at"], LIGHT_WHY))
+        waiting.append({**row(pid), "place": len(waiting) + 1, **({"why": why} if why in LIGHT_WHYS else {})})
+    return [cut({"name": conf.get("name", "Light places"), "kind": LIGHT, "slots": len(locks), "free": max(0, len(locks) - len(running)), "running": running, "waiting": waiting})]
+
+
+def collect_slots(conf, trains_conf, unnamed, now):
+    """The build slots' lane and, from the same jobs, the trains' lane"""
+    wrapper, make_vars = conf.get("wrapper"), tuple(conf.get("make_vars", MAKE_VARS))
+    locks = [path(p) for p in conf.get("locks", [])]
+    held = holders(locks, now)
     tickets = []
     q = path(conf["queue"]) if conf.get("queue") else ""
-    if q and os.path.isdir(q):
-        for t in os.listdir(q):
-            m = re.match(r"(\d+)\.(?:(\d+)\.)?(\d+)$", t)
-            pid = m.group(3) if m else ""
-            if not m or not alive(pid) or pid in held:
-                continue
-            n = read(os.path.join(q, t, "n"))
-            try:
-                since = os.path.getmtime(os.path.join(q, t))
-            except OSError:
-                since = now
-            # The queue's own order: the first number, then the second
-            tickets.append({"pid": pid, "ticket": t, "order": (int(m.group(1)), int(m.group(2) or pid), t), "lane": "first" if m.group(1) == "2" else "", "what": read(os.path.join(q, t, "what")),
-                            "slots": int(n) if n.isdigit() and int(n) > 0 else 1, "since": since, **owner_of(os.path.join(q, t))})
-            tickets[-1]["said"] = class_of(os.path.join(q, t), tickets[-1]["said"])
+    for m, pid, d in tickets_in(q, TICKET, held):
+        t, n = m.group(0), read(os.path.join(d, "n"))
+        # The queue's own order: the first number, then the second
+        tickets.append({"pid": pid, "ticket": t, "order": (int(m.group(1)), int(m.group(2) or pid), t), "lane": "first" if m.group(1) == "2" else "", "what": read(os.path.join(d, "what")),
+                        "slots": int(n) if n.isdigit() and int(n) > 0 else 1, "since": written(d, now), **owner_of(d)})
+        tickets[-1]["said"] = class_of(d, tickets[-1]["said"])
     tickets.sort(key=lambda t: t["order"])
     listed = places(conf["order"], q) if conf.get("order") and tickets else None
     if listed:
@@ -922,32 +1203,21 @@ def collect_slots(conf, trains_conf, unnamed, now):
             if hold:
                 t["said"] = dict(t["said"], held_until=hold)
         tickets.sort(key=lambda t: t["place"])
-    pids = list(held) + [t["pid"] for t in tickets]
-    args = {p: argv_of(p) for p in pids}
-    cmds = commands([p for p in pids if not args[p]])
-    cmds.update({p: " ".join(a) for p, a in args.items() if a})
-    if wrapper:
-        # A slot or a ticket is its wrapper's own process. A pid that is some
-        # other program now (the number was given again after the job ended)
-        # is not that job, and its command is nobody's to report
-        mine = {p for p in pids if re.search(wrapper, cmds.get(p, ""))}
-        held = {p: j for p, j in held.items() if p in mine}
-        tickets = [t for t in tickets if t["pid"] in mine]
-        pids = [p for p in pids if p in mine]
     jobs = {**held, **{t["pid"]: t for t in tickets}}
-    cwds = folders([p for p in pids if not jobs[p]["cwd"]])
+    args, cmds, cwds = processes_of(jobs, wrapper)
+    held = {p: j for p, j in held.items() if p in args}
+    tickets = [t for t in tickets if t["pid"] in args]
     running, waiting, rails_run, rails_wait, below, words_of = [], [], [], [], [], []
 
-    def row(pid, what, slots, since, into, rails, more):
+    def row(pid, what, into, rails, more):
         full = cmds.get(pid, what)
-        who = job_name(jobs[pid]["cwd"] or cwds.get(pid, ""), unnamed)
         runs = pid if into is running else None
         tr = train_of(full, trains_conf, runs) or train_of(what, trains_conf, runs)
         name = short_args(args[pid], wrapper, make_vars) if args.get(pid) else None
-        r = {"what": name or short_command(what, wrapper, make_vars), "who": who, "since": int(since * 1000), "slots": min(64, slots), "session": jobs[pid]["session"], "folder": who, **more}
+        r = {**row_of(name or short_command(what, wrapper, make_vars), jobs[pid], cwds.get(pid, ""), unnamed), "slots": min(64, jobs[pid]["slots"]), **more}
         if tr:
             r["what"] = ("merge train " + tr["name"]).strip()
-            rails.append({"what": ("Train " + tr["name"]).strip(), "who": who, "since": r["since"], "prs": tr["prs"], "slots": r["slots"], "session": r["session"], "folder": who, **more})
+            rails.append({"what": ("Train " + tr["name"]).strip(), "who": r["who"], "since": r["since"], "prs": tr["prs"], "slots": r["slots"], "session": r["session"], "folder": r["folder"], **more})
             # What holds a train that waits is the head of the queue, when that is another job:
             # the first that may start. A train on hold itself waits for that
             head = next((w for w in waiting if "held_until" not in w), None)
@@ -960,9 +1230,9 @@ def collect_slots(conf, trains_conf, unnamed, now):
         into.append(r)
 
     for pid, j in held.items():
-        row(pid, j["what"] or cmds.get(pid, ""), j["slots"], j["since"], running, rails_run, {"lane": "", **j["said"]})
+        row(pid, j["what"] or cmds.get(pid, ""), running, rails_run, {"lane": "", **j["said"]})
     for i, t in enumerate(tickets):
-        row(t["pid"], cmds.get(t["pid"], "") or t["what"], t["slots"], t["since"], waiting, rails_wait, {"lane": t["lane"], "place": t.get("place", i + 1), **t["said"]})
+        row(t["pid"], cmds.get(t["pid"], "") or t["what"], waiting, rails_wait, {"lane": t["lane"], "place": t.get("place", i + 1), **t["said"]})
     if trains_conf:
         with_ends(list(zip(rails_run, below)), list(zip(rails_wait, words_of)), trains_conf, now)
     busy = sum(r["slots"] for r in running)
@@ -1120,15 +1390,14 @@ def collect_gates(conf, now, cache):
     gates, flaky = [], []
     d = path(conf["records"]) if conf.get("records") else ""
     if d and os.path.isdir(d):
-        recs = sorted((os.path.join(d, f) for f in os.listdir(d) if f.endswith(".json")), key=os.path.getmtime)[-MAX_GATES:]
-        for f in recs:
-            try:
-                with open(f, encoding="utf-8") as h:
-                    r = json.load(h)
-            except (OSError, ValueError):
-                continue
-            if isinstance(r, dict) and "verdict" in r:
-                gates.append({"at": int(os.path.getmtime(f) * 1000), "ok": str(r["verdict"]).lower() in PASSED, "prs": len(r.get("heads") or {})})
+        # Two of one minute stay in the order of their files' times
+        records = sorted(sorted(((at, r) for at, r in records_of(d) if "verdict" in r), key=lambda x: x[0]), key=lambda x: gate_time(x[1], x[0]))
+        by_name = {r["file"]: r for _, r in records}
+        for i, (at, r) in enumerate(records[-MAX_GATES:]):
+            halves = halves_of(rests_on(r, by_name))
+            if i < len(records[-MAX_GATES:]) - GATES_NAMED:
+                halves = {h: n and {k: v for k, v in n.items() if k not in HALF_NAMES} for h, n in halves.items()}
+            gates.append({"at": int(gate_time(r, at) * 1000), "ok": str(r["verdict"]).lower() in PASSED, "prs": len(r.get("heads") or {}), **({"kind": r[GATE_KIND]} if GATE_KIND in r else {}), **({"halves": halves} if halves else {})})
     reg = path(conf["failures"]) if conf.get("failures") else ""
     if reg and os.path.isfile(reg):
         start = now - 86400 * int(conf.get("days", 7))
@@ -1344,6 +1613,159 @@ def collect_sessions(conf, unnamed, now):
     return out[:MAX_SESSIONS]
 
 
+def collect_workers(conf, now):
+    """The computers that work for this one, as the program that hands them
+    their jobs wrote it. One whose file is not there or not whole is left out"""
+    out = []
+    for w in conf[:MAX_WORKERS]:
+        try:
+            if w.get("lane"):
+                got = lane_state(w, now)
+                got = got and worker_of(got, now)
+            else:
+                with open(path(w["state"]), encoding="utf-8") as h:
+                    got = worker_of(json.load(h), now)
+        except Exception as e:      # whatever is wrong with it, the machine's own report goes on
+            if not isinstance(e, FileNotFoundError):
+                print("board-report: a computer that works for this one is left out: %s" % type(e).__name__, file=sys.stderr)
+            continue
+        name = plain_name(str(w.get("name") or ""))[:MAX_WORKER_NAME].strip()
+        if got and name:
+            out.append(dict({"name": name}, **got))
+    return out
+
+
+# A job of the lane gives up when the other computer says nothing for this long
+LANE_GONE = 300
+
+
+def lane_jobs(w, places):
+    """What runs in the lane: each process of laptop-lane.py that has a place's
+    lock open. The lock is only looked at: taking it, even for a moment, could
+    turn a job away that starts just then"""
+    every = sh(["ps", "-axww", "-o", "pid=,command="], 5)
+    pids = [m.group(1) for m in re.finditer(r"^\s*(\d+)\s.*laptop-lane\.py\s", every, re.M)]
+    files = sh(["lsof", "-w", "-b", "-a", "-d", "0-99", "-Fpn", "-p", ",".join(pids)], 5) if pids else ""
+    # A busy machine may give no answer in time. That is not a lane where nothing runs
+    if not every or (pids and not files and any(alive(p) for p in pids)):
+        raise TimeoutError("no answer from ps or lsof")
+    locks, pid, held = os.path.realpath(path(w["locks"])) + "-", "", {}
+    for line in files.splitlines():
+        if line[:1] == "p":
+            pid = line[1:]
+        elif line.startswith("n" + locks) and line[1 + len(locks):].isdigit():
+            held[int(line[1 + len(locks):])] = pid
+    ages, words, out = programs(list(held.values())), commands(list(held.values())), []
+    for n, pid in sorted(held.items()):
+        if pid not in ages or pid not in words:
+            continue
+        said = words[pid].split()
+        at = next((i for i, t in enumerate(said) if t in WORKER_JOBS), None)
+        # Its result's folder has the job's name; the one inside it is named for the computer
+        folder = said[at + 1].rstrip("/") if at is not None and at + 1 < len(said) else ""
+        name = os.path.basename(os.path.dirname(folder) if os.path.basename(folder) == "laptop" else folder)
+        out.append({"size": "main" if n <= places["main"] else "small", "place": n if n <= places["main"] else n - places["main"],
+                    "what": said[at] if at is not None else "own", "for": name, "age": ages[pid][0]})
+    return out
+
+
+def lane_rows(lane):
+    """How many jobs wait there: (those that may start, those on hold). An
+    OSError where its files may not be read: macOS says so only at the read"""
+    asks = {f[:-4] for f in os.listdir(os.path.join(lane, "asks.d")) if f.endswith(".tsv")} if os.path.isdir(os.path.join(lane, "asks.d")) else set()
+    gone, free, held = lambda n: os.path.exists(os.path.join(lane, "fed", n)), set(), set()
+    with open(os.path.join(lane, "order.tsv"), encoding="utf-8") as h:
+        for line in h:
+            name = line.lstrip("#+").split("\t")[0].strip()
+            # A line of words is a remark and no job
+            if name and not gone(name) and (name in asks or line.count("\t") >= 5):
+                (held if line[0] == "#" else free).add(name)
+    free |= {n for n in asks - free - held if not gone(n)}
+    return (0, len(free | held)) if os.path.exists(os.path.join(lane, "feed.hold")) else (len(free), len(held - free))
+
+
+def lane_state(w, now):
+    """The state of a lane as its files and processes on this machine say it, in
+    the form of a "state" file. Whether the other computer answers is what its
+    own programs last found; no connection is opened here"""
+    now, lane, places = int(now), path(w["lane"]), {k: w["places"].get(k, 0) for k in PLACE_SIZES}
+    jobs = lane_jobs(w, places)
+    # A job looks at the other computer all the time, so while it goes on there was an answer
+    yes, no = max((now - min(j["age"], LANE_GONE) for j in jobs), default=0), 0
+    try:
+        with open(os.path.join(lane, "runs.jsonl"), "rb") as h:
+            h.seek(max(0, os.path.getsize(h.name) - 65536))
+            ends = h.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        ends = []
+    for line in ends:
+        try:
+            e = json.loads(line)
+            t = calendar.timegm(time.strptime(e["ended"], "%Y-%m-%d %H:%M:%SZ"))
+        except (ValueError, TypeError, KeyError):
+            continue        # the first line may be a part of one
+        if t <= now and e.get("end") in (0, 1):
+            yes = max(yes, t)
+        elif t <= now and e.get("end") == 69:
+            no = max(no, t)
+    try:
+        # A line for each job that ended, with its exit code last: the file's time is the last one's
+        with open(path(w["times"]), encoding="utf-8") as h:
+            rc, t = h.read().splitlines()[-1].split("\t")[-1], int(os.fstat(h.fileno()).st_mtime)
+        yes, no = max(yes, t if rc in ("0", "1") else 0), max(no, t if rc == "69" else 0)
+    except (OSError, KeyError, IndexError):
+        pass
+    try:
+        with open(path(w["state"]), encoding="utf-8") as h:
+            told = worker_of(json.load(h), now) or {}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        told = {}
+    if told:
+        yes, no = max(yes, (told["answered_at"] or 0) // 1000), max(no, 0 if told["answers"] else told["looked_at"] // 1000)
+    away = os.path.join(lane, "fed-away-since")
+    if os.path.exists(away):
+        # It stands there for as long as each look finds nothing, and a hold ends the looks
+        hold = os.path.join(lane, "feed.hold")
+        no = max(no, int(os.path.getmtime(hold if os.path.exists(hold) else away)) if os.path.exists(hold) or not lane_fed(lane) else now)
+    yes, no = min(yes, now), min(no, now)       # a job may have ended since this run began
+    if not yes and not no:
+        return None
+    try:
+        free, held = lane_rows(lane)
+    except OSError:
+        free, held = told.get("waiting"), told.get("held")
+    return {"v": 1, "looked_at": min(now, max(yes, no)) * 1000, "answers": yes >= no, "answered_at": yes * 1000 or None, "places": places,
+            "running": [dict(j, since=(now - j["age"]) * 1000) for j in jobs], "waiting": free, "held": held}
+
+
+def lane_fed(lane):
+    """Whether the program that hands the jobs over is up"""
+    return any(re.search(re.escape(os.path.join(lane, "feed.py")) + r"\s+--keep\s*$", x) for x in sh(["ps", "-axww", "-o", "command="]).splitlines())
+
+
+def worker_of(s, now):
+    """What a worker's state file says, only the fields that are sent, or None"""
+    count = lambda v, most: type(v) is int and 0 <= v <= most
+    moment = lambda v: type(v) is int and 0 < v <= (now + 60) * 1000
+    places = {k: s["places"].get(k, 0) for k in PLACE_SIZES}
+    if s.get("v") != 1 or type(s.get("answers")) is not bool or not moment(s.get("looked_at")) or not all(count(n, MAX_PLACES) for n in places.values()):
+        return None
+    last = s.get("answered_at")
+    out = dict({"looked_at": s["looked_at"], "answers": s["answers"], "answered_at": last if moment(last) and last <= s["looked_at"] else None}, **places)
+    out["running"], taken = [], set()
+    for r in s.get("running") or []:
+        at = (r.get("size"), r.get("place"))
+        if at[0] not in PLACE_SIZES or not count(at[1], places[at[0]]) or not at[1] or at in taken or not moment(r.get("since")):
+            continue
+        taken.add(at)
+        who, session = r.get("for"), r.get("session")
+        out["running"].append({"size": at[0], "place": at[1], "what": r["what"] if r.get("what") in WORKER_JOBS else "own",
+                               "for": plain_name(who) if isinstance(who, str) and not re.search(r"[/\\@:]", who) else "", "since": r["since"],
+                               "session": session if isinstance(session, str) and SESSION.match(session) else ""})
+    out.update({k: s[k] for k in ("waiting", "held") if count(s.get(k), 100000)})
+    return out
+
+
 def collect_coordinator(conf, now):
     """The session that has the coordinator's duty now, or None: no file, one
     that is not whole, or a beat that is old or not yet"""
@@ -1535,7 +1957,12 @@ def report(conf, now=None):
         trains = conf.get("trains")
         out["lanes"] += collect_slots(conf["slots"], trains and dict({"records": (conf.get("gates") or {}).get("records")}, **trains), unnamed, now)
     out["lanes"] += with_locks(collect_devices(conf["devices"], now) if conf.get("devices") else [], collect_locks(conf.get("locks", []), now))
-    out["lanes"] = out["lanes"][:MAX_LANES]
+    # After the build slots. A Board that does not know the kind refuses the whole report
+    if conf.get("light") and LIGHT in lane_kinds(conf):
+        out["lanes"][1:1] = collect_light(conf["light"], unnamed, now)
+    if len(out["lanes"]) > MAX_LANES:
+        print("board-report: the Board takes %d lanes, these are not sent: %s" % (MAX_LANES, ", ".join(l["name"] for l in out["lanes"][MAX_LANES:])), file=sys.stderr)
+        out["lanes"] = out["lanes"][:MAX_LANES]
     if conf.get("gauges"):
         out["gauges"] = collect_gauges(conf["gauges"], cache, now)
     if conf.get("gates"):
@@ -1546,6 +1973,9 @@ def report(conf, now=None):
     sessions = collect_sessions(conf.get("sessions") or {}, unnamed, now)
     if sessions is not None:
         out["sessions"] = sessions
+    # An older Board does not read them, and refuses nothing for them
+    if conf.get("workers"):
+        out["workers"] = collect_workers(conf["workers"], now)
     coordinator = collect_coordinator(conf["coordinator"], now) if (conf.get("coordinator") or {}).get("duty") else None
     if coordinator:
         out["coordinator"] = coordinator
@@ -1581,16 +2011,35 @@ def send(conf, body):
             why = json.load(e).get("error", "")
         except ValueError:
             why = ""
+        if e.code == 400:
+            # The Board can be an older one than the one that said its kinds:
+            # they are not known again until it takes a report
+            with contextlib.suppress(OSError):
+                keep(conf, LANE_KINDS, "[]")
         sys.exit("board-report: the Board answered %d%s" % (e.code, ": " + why if why else ""))
     except (urllib.error.URLError, OSError, ValueError) as e:
         sys.exit("board-report: not sent: %s" % e)
 
 
+def beside(conf, name):
+    """The place of a file beside the cache"""
+    return os.path.join(os.path.dirname(path(conf.get("cache", CACHE))), name)
+
+
 def keep(conf, name, text):
     """A file beside the cache, whole: a reader never finds a part of it"""
-    d = os.path.dirname(path(conf.get("cache", CACHE)))
-    os.makedirs(d, exist_ok=True)
-    put_whole(os.path.join(d, name), text)
+    file = beside(conf, name)
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    put_whole(file, text)
+
+
+def lane_kinds(conf):
+    """The kinds of lane that the Board named in its last answer; none when it named none"""
+    try:
+        kinds = json.loads(read(beside(conf, LANE_KINDS)))
+    except ValueError:
+        return []
+    return kinds if isinstance(kinds, list) else []
 
 
 def put_whole(file, text, more=lambda: ""):
@@ -1611,7 +2060,9 @@ def keep_answer(conf, answer):
     """What the Board's answer to an accepted report says: its alarms, the
     decisions whose answer waits for its session, and the work that goes first
     in the build queue. A part the answer does not have
-    leaves its file as it was."""
+    leaves its file as it was, but for the kinds of lane that the Board knows:
+    one that names none is an older Board, and knows only the first ones."""
+    keep(conf, LANE_KINDS, json.dumps(answer.get("lane_kinds") or []))
     if isinstance(answer.get("alarms"), list):
         keep(conf, "alarms.json", json.dumps(answer["alarms"], indent=1))
     if isinstance(answer.get("decisions"), list):
@@ -1743,6 +2194,353 @@ REDACTED = (
     "PR #1134 and item #412 at 5f07115e and c435792eab12", "me/app-reader-17a8c8 and fix/lamp-colors-r36s and codex/board-91-r45hv22",
     "~/src/ZyperOS/tools/board-report.py and portal/test/queue-first.test.js", "https://github.com/tarikbc/ZyperOS/pull/1134 at 2026-12-22T20:00:00Z",
     "ZyperOS-v1.1.3-rc.1-gkd-pixel2.img.xz", "The key is ready, and the token too. A secret place.", "monkey: yes, keyboard: no"))
+
+
+def worker_cases(d, conf):
+    """The computers that work for this one: what is read of their files"""
+    os.makedirs(d)
+    now = int(time.time())
+    ms, file = now * 1000, os.path.join(d, "state.json")
+    job = {"size": "main", "place": 1, "what": "check-linux", "for": "train 7", "since": ms - 9000, "session": "local_1"}
+    whole = {"v": 1, "name": "toms-pc", "looked_at": ms - 5000, "answers": True, "answered_at": ms - 5000, "places": {"main": 2, "small": 0}, "running": [job], "waiting": 3, "held": 40, "address": "192.168.1.7"}
+    sent = {"name": "Laptop", "looked_at": ms - 5000, "answers": True, "answered_at": ms - 5000, "main": 2, "small": 0, "running": [job], "waiting": 3, "held": 40}
+
+    def of(state, name="Laptop"):
+        with open(file, "w") as h:
+            h.write(state if isinstance(state, str) else json.dumps(state))
+        return report(dict(conf, cache=os.path.join(d, "cache.json"), workers=[{"name": name, "state": file}]), now)["workers"]
+    jobs = lambda *rows: [(r["place"], r["what"], r["for"], r["session"]) for r in of(dict(whole, running=list(rows)))[0]["running"]]
+    ok = [
+        ("a worker has the config's name and only the fields that the Board knows", of(whole) == [sent]),
+        ("a job's word that is not in the list is \"own\", and a path, an address or a session that is none is not sent",
+         jobs(dict(job, what="rm -rf"), dict(job, place=2, **{"for": "/Users/x/y", "session": "a b"})) == [(1, "own", "train 7", "local_1"), (2, "check-linux", "", "")]
+         and jobs(dict(job, **{"for": "build@192.168.1.7"})) == [(1, "check-linux", "", "local_1")]),
+        ("a job on a place that is not there, twice on one, or with no time is left out", jobs(job, job, dict(job, place=3), dict(job, place=0), dict(job, size="small"), dict(job, place=2, since="now")) == [(1, "check-linux", "train 7", "local_1")]),
+        ("a computer that never answered has no time for it, and a count that is none is left out", {k: v for k, v in of(dict(whole, answers=False, answered_at=None, held=-1, running=[]))[0].items() if k in ("answers", "answered_at", "held")} == {"answers": False, "answered_at": None}),
+        ("a file that is not whole, or of another form, says nothing", [of(x) for x in ("{", "[]", "7", dict(whole, v=2), dict(whole, answers=1), dict(whole, looked_at=ms + 90000), dict(whole, places=None), dict(whole, places={"main": 99}), dict(whole, running=[1]))] == [[]] * 9),
+        ("one with no name is not reported", of(whole, "") == []),
+    ]
+    os.unlink(file)
+    ok.append(("with no file there is no worker, and with no config no such part", report(dict(conf, cache=os.path.join(d, "cache.json"), workers=[{"name": "Laptop", "state": file}]), now)["workers"] == [] and "workers" not in report(dict(conf, cache=os.path.join(d, "cache.json")), now)))
+    return ok
+
+
+def lane_cases(d, conf):
+    """A lane read from its own files and processes"""
+    now, lane, locks = int(time.time()), os.path.join(d, "lane"), os.path.join(d, "lane.lock")
+    for f in ("asks.d", "fed/done"):
+        os.makedirs(os.path.join(lane, f))
+
+    def put(name, text):
+        with open(os.path.join(lane, name), "w") as h:
+            h.write(text)
+    row = lambda name: "\t".join((name, "-", "part", "tree", "0" * 40, "checks")) + "\n"
+    put("order.tsv", "# the order\tsince noon\n" + row("done") + row("next") + "+" + row("quick") + "#" + row("later") + "asked\nno-ask\n")
+    for n in ("asked", "own-ask", "done"):
+        put("asks.d/%s.tsv" % n, row(n))
+    put("asks.d/asked.why", "no")
+    more = {}
+    at = lambda s: time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(now - s))
+    end = lambda s, rc: json.dumps({"ended": at(s), "end": rc, "why": "", "out": "/Users/x"}) + "\n"
+    said = lambda: report(dict(conf, cache=os.path.join(d, "cache.json"), workers=[dict({"name": "Laptop", "lane": lane, "locks": locks, "places": {"main": 2, "small": 3}}, **more)]))["workers"]     # the time as a run takes it
+    ago = lambda w, k: round((now * 1000 - w[k]) / 1000)
+    ok = [("a lane that nobody looked at yet is not reported", said() == [])]
+    put("runs.jsonl", 'a part"}\n' + end(900, 69) + end(600, 0) + end(60, 75) + end(400, 1))
+    w = said()[0]
+    ok.append(("a lane answers by its last end with a result, and its rows count without remarks, ended rows and a name with no ask",
+               (w["answers"], ago(w, "looked_at"), ago(w, "answered_at"), w["running"], w["waiting"], w["held"], w["main"], w["small"]) == (True, 400, 400, [], 4, 1, 2, 3)))
+    put("runs.jsonl", end(900, 0) + end(100, 69))
+    w = said()[0]
+    ok.append(("a job that lost it says that it does not answer, and when it did", (w["answers"], ago(w, "looked_at"), ago(w, "answered_at")) == (False, 100, 900)))
+    put("feed.hold", "why")
+    ok.append(("a hold holds every row", [said()[0][k] for k in ("waiting", "held")] == [0, 5]))
+    os.unlink(os.path.join(lane, "feed.hold"))
+    # Two jobs, a main one and a small one, and one that has no place yet
+    prog = os.path.join(d, "laptop-lane.py")
+    with open(prog, "w") as h:
+        h.write("import sys, time\nh = open(sys.argv[-1], 'w') if sys.argv[-1] != '-' else None\ntime.sleep(60)\n")
+    jobs = [subprocess.Popen([sys.executable, prog, "/Users/x/tree", job, out, lock]) for job, out, lock in
+            (("preflight", "/Users/x/fed/train13-join/laptop", locks + "-2"), ("own", "/Users/x/by-hand", locks + "-5"), ("checks", "/Users/x/waits", "-"))]
+    try:
+        for _ in range(50):
+            w = said()[0]
+            if len(w["running"]) == 2:
+                break
+            time.sleep(0.1)
+        ok.append(("what runs there is each process that has a place, by its size, its job and the name of its folder, and never a path",
+                   [(r["size"], r["place"], r["what"], r["for"]) for r in w["running"]] == [("main", 2, "preflight", "train13-join"), ("small", 3, "own", "by-hand")]
+                   and all(0 <= time.time() * 1000 - r["since"] < 60000 for r in w["running"]) and "/Users/" not in json.dumps(w)))
+        ok.append(("while a job goes on it answers, whatever ended before", w["answers"] is True and w["looked_at"] >= (now - 60) * 1000))
+    finally:
+        for p in jobs:
+            p.kill()
+            p.wait()
+    # As launchd's agent has it: the lane's folder may not be read
+    for f in ("order.tsv", "runs.jsonl"):
+        os.chmod(os.path.join(lane, f), 0)
+    more["times"], more["state"] = os.path.join(d, "times.tsv"), os.path.join(d, "told.json")
+    ok.append(("a lane that may not be read, with nothing else known, is not reported", said() == []))
+    with open(more["times"], "w") as h:
+        h.write("checks\tsh laptop.sh\t9\t0\nchecks\tsh laptop.sh\t9\t69\n")
+    os.utime(more["times"], (now - 50, now - 50))
+    w = said()[0]
+    ok.append(("its last end is then told by the list of times, and no count is made up", (w["answers"], ago(w, "looked_at"), w["answered_at"], "waiting" in w, "held" in w) == (False, 50, None, False, False)))
+    with open(more["times"], "w") as h:
+        h.write("checks\tsh laptop.sh\t9\t0\n")
+    os.utime(more["times"], (now + 30, now + 30))
+    w = said()[0]
+    ok.append(("an end just after the run began counts as now", w["answers"] is True and w["answered_at"] == w["looked_at"]))
+    os.utime(more["times"], (now - 50, now - 50))
+    with open(more["state"], "w") as h:
+        json.dump({"v": 1, "looked_at": now * 1000 - 9000, "answers": True, "answered_at": now * 1000 - 9000, "places": {"main": 2, "small": 3}, "waiting": 7, "held": 8}, h)
+    w = said()[0]
+    ok.append(("and the counts and a newer answer by the state file", (w["answers"], ago(w, "looked_at"), w["waiting"], w["held"]) == (True, 9, 7, 8)))
+    return ok
+
+
+def light_cases(d, conf, work, gone, host, own):
+    """The light places: what is read of them, and to which Board it is sent"""
+    os.makedirs(d)
+    wrapper = os.path.join(d, "light-lock.sh")
+    with open(wrapper, "w") as h:
+        h.write("#!/bin/sh\nsleep 60\n")
+    # A light job's process has the script's options before the command
+    own_words = lambda i: ["python3", "look.py", "--say", "it is hunter2 now"] if i == 1 else ["node", "build.mjs"]
+    jobs = [subprocess.Popen(["/bin/sh", wrapper, "--minutes", "3"] + own_words(i), cwd=work) for i in range(6)] + [subprocess.Popen(["/bin/sleep", "60"])]
+    pids, now = [str(p.pid) for p in jobs], int(time.time())
+    base, q = os.path.join(d, "light.lock"), os.path.join(d, "light.lock.queue")
+
+    def put(folder, pid, ago, **files):
+        os.makedirs(folder)
+        for f, v in dict({"pid": pid, "what": "node build.mjs", "who": own, "host": "", "cwd": work, "kind": "light", "born": "Thu", "job": "1 Thu"}, **files).items():
+            with open(os.path.join(folder, f), "w") as h:
+                h.write(v + "\n")
+        os.utime(os.path.join(folder, "pid"), (now - ago, now - ago))
+    put(base, pids[0], 240, limit="180", host=host)
+    put(base + ".2", pids[1], 60, limit="600", what="python3 look.py --say it is hunter2 now")
+    # The time in a ticket's name is the order; its "pid" says since when
+    for name, pid, ago, files in (("1797900300", pids[2], 10, {"why": "timing"}), ("1797900100", pids[3], 30, {"why": "places"}), ("1797900200", pids[4], 20, {"why": "train", "n": "3", "pr": "7", "class": "1"}),
+                                  ("1797900400", pids[5], 5, {}), ("1797900000", gone, 90, {"why": "places"}), ("1797900050", pids[6], 90, {"why": "places"}), ("2.1797900500", pids[5], 5, {})):
+        put(os.path.join(q, name + "." + pid), pid, ago, **files)
+    put(os.path.join(q, ".new." + pids[5]), pids[5], 5)
+    with open(os.path.join(q, "1797900100.%s.why" % pids[3]), "w") as h:
+        h.write("places\n")
+    conf = dict(conf, cache=os.path.join(d, "cache.json"), board="http://board.test", token_file=os.path.join(d, "token"))
+    light = {"locks": [base, base + ".2"], "queue": q, "wrapper": r"light-lock\.sh"}
+    with_light, file = dict(conf, light=light), os.path.join(d, "lane-kinds.json")
+    knows = {"ok": True, "lane_kinds": ["build", "train", "device", "other", "light"]}
+    of = lambda c: next((l for l in report(c)["lanes"] if l["kind"] == LIGHT), None)
+    without = report(conf)["lanes"]
+    unasked = report(with_light)["lanes"]
+    keep_answer(conf, knows)
+    lanes = report(with_light)["lanes"]
+    lane = lanes[1]
+    run, wait = lane["running"], lane["waiting"]
+    global argv_of
+    argv_of, whole = (lambda pid: None), argv_of
+    bare = of(with_light)
+    argv_of = whole
+    ms = lambda ago: (now - ago) * 1000
+    ok = [
+        ("a Board that did not say that it knows the light places gets none", unasked == without),
+        ("one that did gets them right after the build slots, and every other lane as without them", lane["kind"] == LIGHT and lanes[:1] + lanes[2:] == without and report(conf)["lanes"] == without),
+        ("a light job has its session, its folder, since when and its end", run[0] == {"what": "build.mjs", "who": "my-fix", "folder": "my-fix", "session": host, "since": ms(240), "until": ms(60)}),
+        ("one past its limit is still there, with its end", run[0]["until"] < now * 1000 < run[1]["until"] == ms(-540)),
+        ("its name is the command's, not the script's options, with only the safe words", [r["what"] for r in run] == ["build.mjs", "look.py"] and "hunter2" not in json.dumps(lane)),
+        ("so are the names where the system does not give the arguments", [r["what"] for r in bare["running"]] == ["build.mjs", "look.py"] and "hunter2" not in json.dumps(bare)),
+        ("a light job's name is past the script's options", [short_args(["python3", "-I", "light-lock.py", "/x/light-lock.sh"] + a, light["wrapper"], MAKE_VARS, LIGHT_OPTIONS) for a in
+                                                             (["--minutes", "3", "node", "build.mjs"], ["--minutes", "0.5", "--give-up", "20", "--", "node", "build.mjs"], ["node", "build.mjs", "--minutes", "3"])] == ["build.mjs"] * 3),
+        ("and the build slots' script has its own options only", short_args(["heavy-lock.sh", "--minutes", "3", "make"], r"heavy-lock\.sh") == "job"),
+        ("the light script's own check has the check's name, with one check- in front", [check_name(["python3", "-I", "light-lock.py", "/x/light-lock.sh"] + a, light["wrapper"]) for a in
+                                                                                         (["--check", "sync"], ["--check", "check-sync"], ["--give-up", "5", "--check", "design-files"])] == ["check-sync", "check-sync", "check-design-files"]),
+        ("and no other word after --check is a name", [check_name(["/x/light-lock.sh"] + a, light["wrapper"]) for a in (["--check", "a b"], ["--check", "$(x)"], ["--check"], ["--check", "-x"], ["node", "--check", "sync"])] == [None] * 5),
+        ("both places are taken", (lane["name"], lane["slots"], lane["free"]) == ("Light places", 2, 0)),
+        ("those that wait are in the order of their names, each with its place, since when and why", [(w["place"], w["since"], w.get("why")) for w in wait] == [(1, ms(30), "places"), (2, ms(20), "train"), (3, ms(10), "timing"), (4, ms(5), None)]),
+        ("a light ticket declares nothing", all(set(w) <= {"what", "who", "folder", "session", "since", "place", "why"} for w in wait)),
+    ]
+    for text, want in (("node look.mjs --say \"my ghp_abc123 b\"", "job"), ("node look.mjs --say my ghp_abc123 b", "look.mjs"), ("make the hunter2 word", "make"), ("git hunter now", "git"), ("env hunter2 x", "job"),
+                       ("python3 my hunter2.py", "job"), ("sh -c make hunter2", "job"), ("node -e run(hunter2)", "job"), ("bash -lc x.sh hunter2", "job"), ("tool $(cat x)", "job"), ("", "job"), ("curl https://h.example/hunter2", "curl")):
+        ok.append(("of a text only a word that is sure is a name: " + text, text_name(text) == want))
+    shutil.rmtree(base)
+    for limit in ("", "0", "601", "ten", "-5", "1e2"):
+        with open(os.path.join(base + ".2", LIGHT_LIMIT), "w") as h:
+            h.write(limit)
+        ok.append(("a limit that is not 1 to 600 gives no end: " + repr(limit), "until" not in of(with_light)["running"][0]))
+    ok.append(("a place that was given back is free", of(with_light)["free"] == 1))
+    with open(os.path.join(base + ".2", "pid"), "w") as h:
+        h.write(gone)
+    with open(os.path.join(q, "1797900300." + pids[2], LIGHT_WHY), "w") as h:
+        h.write("lunch\n")
+    now_free = of(with_light)
+    ok += [("a place whose job ended is free, and the pid of another program is no job", now_free["running"] == [] and now_free["free"] == 2 and len(now_free["waiting"]) == 4),
+           ("a reason that is not known is not sent", "why" not in now_free["waiting"][2]),
+           ("a folder that is not there reports nothing", of(dict(conf, light=dict(light, locks=[os.path.join(d, "none", "light.lock")]))) is None)]
+    many = dict(with_light, locks=conf["locks"] * 5)
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        cut_to = report(many)["lanes"]
+    ok.append(("the lanes past the Board's limit are not sent, and the log names them", len(cut_to) == MAX_LANES and cut_to[1]["kind"] == LIGHT and "these are not sent: " in err.getvalue() and err.getvalue().count(conf["locks"][0]["name"]) + err.getvalue().count(conf["locks"][1]["name"]) == 13 - MAX_LANES))
+    # The script as it runs, with a stand-in for the Board: an older one, then a newer one, then the older one again
+    for f, v in (("token", "zbm_x"), ("conf.json", json.dumps(with_light))):
+        with open(os.path.join(d, f), "w") as h:
+            h.write(v)
+    os.unlink(file)
+    sent, real, argv = [], urllib.request.urlopen, sys.argv
+
+    def board(knows_light):
+        def answer(req, timeout=None):
+            kinds = [l["kind"] for l in json.loads(req.data)["lanes"]]
+            sent.append(LIGHT in kinds)
+            if LIGHT in kinds and not knows_light:
+                raise urllib.error.HTTPError(req.full_url, 400, "no", {}, io.BytesIO(b'{"error": "a kind"}'))
+            return io.BytesIO(json.dumps(knows if knows_light else {"ok": True}).encode())
+        return answer
+
+    def once(knows_light, *more):
+        with open(os.path.join(d, "cache.lock"), "w") as h:
+            h.write("0\n")
+        urllib.request.urlopen, sys.argv = board(knows_light), ["board-report.py", "--config", os.path.join(d, "conf.json")] + list(more)
+        try:
+            return main()
+        except SystemExit as e:
+            return str(e.code)
+        finally:
+            urllib.request.urlopen, sys.argv = real, argv
+    said = [once(False), once(True), once(True, "--kick"), once(False), once(False), once(True), once(True)]
+    ok += [("an older Board never gets them; a newer one from the report after its first answer, a kick too", sent[:3] == [False, False, True] and said[:3] == [0, 0, 0]),
+           ("a Board that went back to the older one refuses one report, not tried again, and the next goes without them", sent[3:] == [True, False, False, True] and "answered 400" in str(said[3]) and said[4:] == [0, 0, 0])]
+    keep_answer(conf, {"ok": True})
+    ok.append(("an answer that names no kinds is an older Board's", lane_kinds(conf) == []))
+    with open(file, "w") as h:
+        h.write("{")
+    ok.append(("a list that cannot be read is none", lane_kinds(conf) == []))
+    for p in jobs:
+        p.kill()
+        p.wait()
+    return ok
+
+
+def gate_cases(d, now):
+    """The three kinds of gate, how many checks each half ran, and each kind's own usual length"""
+    os.makedirs(d)
+    n = [0]
+
+    def put(name, kind=None, verdict="pass", took=(10, 60, 50), halves=(), kept="", **more):
+        n[0] += 1
+        at = now - 6000 + 60 * n[0]
+        whats = ["make preflight (macOS)", "make check (macOS): 472 checks", "check-linux in Ubuntu 24.04: make check"][:len(took)]
+        parts = [{"what": w + kept, "ok": True, "s": t * 60} for w, t in zip(whats, took)] + [dict({"what": "every check on the list ran (", "ok": True, "s": 0}, **h) for h in halves]
+        with open(os.path.join(d, name + ".json"), "w", encoding="utf-8") as h:
+            json.dump(dict({"base": "b", "heads": {"1": "a"}, "name": name, "tree": "t", "verdict": verdict, "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(at)), "parts": parts, "merged": []}, **dict({"kind": kind} if kind else {}, **more)), h)
+        os.utime(os.path.join(d, name + ".json"), (at, at))
+    half = lambda where, listed, ran, left=(), missing=(), skipped=(): {"half": where, "listed": listed, "ran": ran, "left_out": list(left), "skipped": list(skipped), "missing": list(missing)}
+    said = lambda listed, ran, left=0, missing=(), skipped=(): {"listed": listed, "ran": ran, "left_out": left, "missing": list(missing), "skipped": list(skipped)}
+    last = lambda: collect_gates({"records": d}, now, {})[0][-1]
+    put("old")
+    old = last()
+    put("old-kept", kept=" (kept from 2026-12-01 10:00)")
+    ok = [("an old record is sent as before: no kind and no numbers", set(old) == set(last()) == {"at", "ok", "prs"})]
+    put("full", "full", halves=(half("macOS", 477, 477, skipped=["check-cli"]), half("Ubuntu", 477, 475, ["check-a", "check-b"])))
+    whole = last()
+    ok.append(("each half says how many of its checks ran, and how many its command leaves out", whole["kind"] == "full" and whole["halves"] == {"macOS": said(477, 477, skipped=["check-cli"]), "Ubuntu": said(477, 475, 2)}))
+    put("short", "full", halves=(half("macOS", 477, 476, missing=["check-c"]), half("Ubuntu", 477, 475, ["check-a", "check-b"])))
+    ok.append(("one that never ran is named", last()["halves"]["macOS"] == said(477, 476, missing=["check-c"])))
+    by = {r["file"]: r for _, r in records_of(d)}
+    ok.append(("a gate ran all it had to when what ran and what is left out make the list", (ran_whole(by["full"]), ran_whole(by["short"]), ran_whole(by["old"])) == (True, False, True)))
+    put("kept", "kept", kept=" (kept from 2026-12-03 10:00)", kept_from="full")
+    ok.append(("a kept gate has the numbers of the one it rests on", (last()["kind"], last()["halves"]) == ("kept", whole["halves"])))
+    put("again", "kept", kept_from="kept")
+    ok.append(("through another kept one too", last()["halves"] == whole["halves"]))
+    for name, why in (("gone", "is gone"), ("itself", "is itself")):
+        put("itself", "kept", kept_from=name)
+        ok.append(("and none when that record " + why, last()["kind"] == "kept" and "halves" not in last()))
+    put("mac", "no-docker", took=(10, 100), halves=(half("macOS", 477, 477),))
+    ok.append(("a gate without its Linux half has the Mac's numbers alone", last()["kind"] == "no-docker" and last()["halves"] == {"macOS": said(477, 477)}))
+    count = len(collect_gates({"records": d}, now, {})[0])
+    put("quarter", "quarter")
+    ok.append(("a kind that is not known here is not read", len(collect_gates({"records": d}, now, {})[0]) == count))
+    left = ["check-%d" % i for i in range(20)]
+    put("many", "full", halves=(dict(half("Ubuntu", 477, 452, left), left_out_n=25, skipped_n=0, missing_n=0),))
+    ok.append(("more checks left out than there are names: their number counts", last()["halves"]["Ubuntu"] == said(477, 452, 25) and ran_whole(records_of(d)[-1][1])))
+    put("never", "full", halves=(dict(half("macOS", 477, 470, missing=left[:3]), missing_n=7),))
+    ok.append(("more that never ran than there are names: their number is sent too", last()["halves"]["macOS"] == dict(said(477, 470, missing=left[:3]), missing_n=7)))
+    for bad in ("25", -1, 19, 2.5, True, None):
+        put("many", "full", halves=(dict(half("Ubuntu", 477, 452, left), left_out_n=bad),))
+        ok.append(("a number that is none, or smaller than its names, is not known: %r" % (bad,), last()["halves"] == {"Ubuntu": None} and not ran_whole(records_of(d)[-1][1])))
+    os.unlink(os.path.join(d, "many.json"))
+    # A train that rests on a gate later writes what it merged in that gate's record
+    before = collect_gates({"records": d}, now, {})[0]
+    f = os.path.join(d, "full.json")
+    with open(f, encoding="utf-8") as h:
+        noted = dict(json.load(h), merged=["#1 merged"])
+    with open(f, "w", encoding="utf-8") as h:
+        json.dump(noted, h)
+    ok.append(("a gate that a later train merged on is the same one gate, in its place", collect_gates({"records": d}, now, {})[0] == before))
+    put("half-no-docker", "no-docker", took=(10, 100), halves=(half("macOS", 5, 5),))
+    put("on-half", "kept", kept_from="half-no-docker")
+    ok.append(("a record's file may have -no-docker in its name, and a kept gate may name it", last()["halves"] == {"macOS": said(5, 5)}))
+    os.unlink(os.path.join(d, "half-no-docker.json"))
+    put("red", "full", "FAIL", took=(10,))
+    ok.append(("a gate that its preflight stopped has no numbers", last()["kind"] == "full" and not last()["ok"] and "halves" not in last()))
+    for i in range(GATES_NAMED):
+        put("later-%d" % i, "full", took=(12, 70, 40), halves=(half("macOS", 3, 3),))
+    gates = collect_gates({"records": d}, now, {})[0]
+    mac = next(g for g in gates if g.get("kind") == "no-docker")["halves"]["macOS"]
+    ok.append(("the names are of the newest gates only", "missing" not in mac and mac["ran"] == 477 and all("missing" in g["halves"]["macOS"] for g in gates[-GATES_NAMED:])))
+    for why, part in (("no whole number", {"listed": "3", "ran": 3}), ("more than there are", {"listed": 3, "ran": 4}), ("true for a number", {"listed": True, "ran": True}), ("one of the two", {"listed": 3}), ("a half that is none", {"half": "Windows", "listed": 3, "ran": 3})):
+        put("odd", "full", halves=(dict({"half": "macOS"}, **part),))
+        ok.append(("numbers that cannot be are not known: " + why, last().get("halves") == ({"macOS": None} if part.get("half") != "Windows" else None)))
+    put("odd", "full", halves=(half("macOS", 30, 5, missing=["check-%d" % i for i in range(25)] + ["x y"], skipped=["a b", 7, "check-s"]),))
+    ok.append(("20 names at most, each a check's", len(last()["halves"]["macOS"]["missing"]) == MAX_NAMES and last()["halves"]["macOS"]["skipped"] == ["check-s"]))
+    records = records_of(d)
+    ok.append(("each kind has its own usual length: no kept gate's, and none that ran fewer than it had to", usual_stages(records) == [12 * 60, 70 * 60, 40 * 60] and usual_stages(records, GATE_HALF) == [600, 100 * 60]))
+    rail = lambda: {"since": int(now * 1000), "prs": [1]}
+    full, part = "merge-train.py --merge 1".split(), "merge-train.py --merge --no-docker 1".split()
+
+    def ends(*words):
+        rows = [(rail(), w) for w in words]
+        with_ends([], rows, {"records": d}, now)
+        return [round(r["eta"] / 60000 - now / 60) if "eta" in r else None for r, _ in rows]
+    ok.append(("so a train without its Linux half ends after its own", ends(part, full) == [110, 232]))
+    empty = os.path.join(d, "none")
+    os.makedirs(empty)
+    run = [(rail(), [part])]
+    with_ends(run, [], {"records": d, "temp": empty}, now)
+    ok.append(("one that runs too", round(run[0][0]["eta"] / 60000 - now / 60) == 110))
+    if born(d) is not None:
+        # A train of now that rests on an earlier gate, on a system that says when a file was made
+        temp = os.path.join(d, "temp")
+        own = os.path.join(temp, "zyperos-train-x")
+        os.makedirs(own)
+        began, name = time.time(), "0123456789ab-1101-1102"
+        put(name, "full", took=(12, 70, 40), halves=(half("macOS", 9, 9), half("Ubuntu", 9, 7, ["check-a", "check-b"])))
+        os.utime(os.path.join(d, name + ".json"), (began - 3600, began - 3600))
+
+        def rail_of(line):
+            """The row of a train whose folder has this line, and when the one behind it ends"""
+            mark = os.path.join(own, RESTS_ON)
+            if line is None:
+                with contextlib.suppress(OSError):
+                    os.unlink(mark)
+            else:
+                with open(mark, "w") as h:
+                    h.write(line)
+            row, behind = {"since": int(began * 1000), "prs": [1]}, {"since": int(began * 1000), "prs": [1]}
+            with_ends([(row, [full])], [(behind, full)], {"records": d, "temp": temp}, began)
+            return row, round((behind["eta"] / 1000 - began) / 60)
+        plain = rail_of(None)
+        ok.append(("a train with no such file begins a gate of its own, as before", round((plain[0]["eta"] / 1000 - began) / 60) == 122 and "rests" not in plain[0] and plain[1] == 244))
+        row, behind = rail_of(name + "\n")
+        ok.append(("one that rests on an earlier gate says so with its numbers, and has no end; what waits behind it starts now",
+                   row["rests"] == {"halves": {"macOS": {"listed": 9, "ran": 9, "left_out": 0}, "Ubuntu": {"listed": 9, "ran": 7, "left_out": 2}}} and not {"eta", "late", "stage"} & set(row) and behind == 122))
+        ok.append(("with none when the record is gone", rail_of("ffffffffffff-7-no-docker")[0].get("rests") == {}))
+        ok.append(("the file gone again is a gate of its own", rail_of(None) == plain))
+        for line in ("", "x", "../" + name, name + ".json", name + "\n" + name, "0123456789ab", name + "-1" * 200, name + " $(x)"):
+            ok.append(("a line that is no record's name is as no file: %r" % line[:40], rail_of(line) == plain))
+        shutil.rmtree(temp)
+        os.unlink(os.path.join(d, name + ".json"))
+    os.unlink(os.path.join(d, "mac.json"))
+    ok.append(("with none of its kind on record it has no end, and nor has what waits behind it", ends(full, part, full) == [122, None, None]))
+    return ok
 
 
 def self_test():
@@ -1894,6 +2692,8 @@ def self_test():
             ("not from an option's number", train_of("python3 -u tools/merge-train.py --merge --small 8 $(cat \"$1/train-g.prs\") sh /x/release-112/y", conf["trains"]) == {"name": "g", "prs": [1101, 1102]}),
             ("or from its own list", train_of("sh /x/train-g.sh", conf["trains"]) == {"name": "g", "prs": [1101, 1102]}),
             ("or from its name", train_of("bash /x/train-1009-1005-run.sh", conf["trains"]) == {"name": "1009-1005", "prs": [1009, 1005]}),
+            ("a gate in halves is a train by its folder's number, in each way that such a folder is named",
+             [(train_of("bash /x/%s/gate.sh mac" % f, {"match": r"/gate\.sh mac"}) or {}).get("name") for f in ("train7b", "train-11", "gate10", "gates", "investigate10")] == ["7b", "11", "10", "", ""]),
             ("and none when nothing says", train_of("sh /x/train-e.sh", conf["trains"]) == {"name": "e", "prs": []}),
             ("a train's numbers come after its options too", train_of("python3 tools/merge-train.py --merge --no-bisect --small 14 --name train-113-x 1220 995", conf["trains"])["prs"] == [1220, 995]),
             ("or from its script, where it writes them out", train_of("bash %s/own/train-s1.sh" % d, conf["trains"]) == {"name": "s1", "prs": [1134, 1094]}),
@@ -1933,6 +2733,9 @@ def self_test():
             ("a train on hold says its hold, and nothing else holds it", held[1]["waiting"][0].get("held_until") == "2026-12-23T02:00:00Z" and "held_by" not in held[1]["waiting"][0]),
             ("an order that is late, failed, empty, not whole or not there leaves the places of the names", all(o == plain for o in broken) and [w["place"] for w in plain[0]["waiting"]] == [1, 2, 3]),
         ]
+        ok += light_cases(os.path.join(d, "light"), conf, work, gone, host, own)
+        ok += worker_cases(os.path.join(d, "workers"), conf)
+        ok += lane_cases(os.path.join(d, "lanes"), conf)
         # One report at a time, and a kick only 10 seconds after the last one
         first = turn(conf, False, 1000)
         ok.append(("while a report is sent, no other is, of either kind", first is not None and turn(conf, False, 1100) is None and turn(conf, True, 1100) is None))
@@ -1980,6 +2783,10 @@ def self_test():
         mine = argv_of(os.getpid())
         ok.append(("this process's arguments are read whole from the system", mine is not None and mine[-1] == "--self-test" and os.path.basename(mine[-2]) == "board-report.py"))
         ok.append(("a job is named from its arguments, past the wrapper", short_args(["/bin/sh", "/x/heavy-lock.sh", "--slots", "2", "--say", "sh", "-c", "echo \"started $(date +%T)\"; make preflight X='a b' check"], r"heavy-lock\.sh") == "make preflight"))
+        for before in ("", "--kind checks --pr 5", "--kind=checks --pr=5 --item=7 --slots=2", "--slots 2", "--all", "--say", "--give-up 30", "--item 7", "--kind preflight --", "--all --say --give-up 30 --kind build --pr 5 --item 7 --"):
+            ok.append(("a job is named past the options of the build slots' script: " + before, short_args(["/bin/sh", "/x/heavy-lock.sh"] + before.split() + ["make", "check-x"], r"heavy-lock\.sh") == "make check-x"
+                       and short_command(" ".join(["/bin/sh /x/heavy-lock.sh", before, "make check-x"]), r"heavy-lock\.sh") == "make check-x"))
+        ok.append(("an option that is not the script's gives no name, and its value is not said", [f(["heavy-lock.sh", "--kind", "checks", "--token", "Ab3dEf6hIj9kLmNoPq2sTuVw", "make"]) for f in (lambda a: short_args(a, r"heavy-lock\.sh"), lambda a: short_command(" ".join(a), r"heavy-lock\.sh"))] == ["job", "job"]))
         ok.append(("an argument with a space is one word, so it is no target", short_args(["make", "release", "NOTE=my secret", "check"]) == "make release"))
         ok.append(("a process that is not the wrapper's has no name", short_args(["python3", "x.py"], r"heavy-lock\.sh") is None))
         for said, args, want in (
@@ -2308,6 +3115,7 @@ def self_test():
             gate("now", "2026-12-06 10:00", "pass", 10, 60, 50, 0)
             merges = ends([({"since": int(begun * 1000), "prs": [1]}, [])], [(rail(), [])], time.time())
             ok += [("after a green gate it merges, and the next one starts", merges[0].get("stage") == "merge" and "eta" not in merges[0] and minutes(merges[1]) in range(118, 123))]
+        ok += gate_cases(os.path.join(d, "gate-kinds"), now)
         big = cut({"running": [{"what": "r"}], "waiting": [{"what": str(i)} for i in range(150)]})
         ok.append(("a long queue is cut to the oldest rows, with the count of all", len(big["waiting"]) == 99 and big["waiting_total"] == 150 and big["waiting"][0]["what"] == "0"))
         ok.append(("no path of this machine is in the report", "/Users/" not in json.dumps(out) and d not in json.dumps(out)))
@@ -2343,6 +3151,8 @@ def main():
         sys.exit("board-report: %s is not JSON: %s" % (config_file, e))
     if a.show:
         print(json.dumps(report(conf), indent=1))
+        if conf.get("light") and LIGHT not in lane_kinds(conf):
+            print("board-report: the light places are not in it: the Board did not say yet that it knows them", file=sys.stderr)
         return 0
     held = turn(conf, a.kick)
     if not held:

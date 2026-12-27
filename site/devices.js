@@ -57,6 +57,7 @@
     b.append(s); li.append(b); return li;
   }
   const cardOf = slug => document.querySelector(`.dv-card a[href$="/handhelds/${slug}/"]`)?.parentNode;
+  const pageOf = slug => [...document.querySelectorAll('.dv a[href*="/handhelds/"]')].find(a => a.pathname.endsWith('/handhelds/' + slug + '/'));
   function answer(e, typed) {
     // One in work with a page of its own: the page's words, and the way to it
     const f = make(e.k === 'work' && e.s ? 'paged' : e.k);
@@ -64,10 +65,11 @@
     const said = [...e.a, ...(e.p || [])].filter(n => key(typed).startsWith(key(n)) && key(n) !== 'r36s' && /\d/.test(n) && /[a-z]/i.test(n)).sort((a, b) => key(a).length - key(b).length)[0];
     for (const n of f.querySelectorAll('[data-n]')) n.textContent = whole(e.k === 'runs' && e.b.length && said ? said : e.n);
     const w = f.querySelector('[data-w]'); if (w) w.textContent = e.w || '';
-    const item = f.querySelector('[data-item]'); if (item) item.href = 'https://zyperos.com/board/' + e.i;
-    // Its page in the visitor's language: the address the page's own link to it has
-    const link = f.querySelector('[data-page]');
-    if (link) link.href = document.querySelector(`.dv a[href$="/handhelds/${e.s}/"]`)?.getAttribute('href') || '/handhelds/' + e.s + '/';
+    // Its item by a whole number, and its page by the page's own link to it, which is in the visitor's language.
+    // With neither there is nothing to go to, and the button goes
+    const item = f.querySelector('[data-item]'), page = f.querySelector('[data-page]'), own = page && pageOf(e.s);
+    if (item && Number.isInteger(e.i)) item.href = 'https://zyperos.com/board/' + Number(e.i); else if (item) item.parentNode.remove();
+    if (own) page.href = own.pathname; else if (page) page.parentNode.remove();
     const stage = document.createElement('div'); stage.className = 'dv-stage';
     if (e.k !== 'runs') return f;
     // The handheld beside its answer, so an owner sees it is theirs; a board shows its print

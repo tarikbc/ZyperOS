@@ -152,6 +152,9 @@ typedef struct {
 	bool cable_spent;   /* the cable's SSH already ran for this plug: a
 	                     * lockout, or a radio that ended it, holds until
 	                     * the cable comes out */
+	bool cable_no_addr; /* usb0 does not have the address yet, which the
+	                     * launcher's network thread puts there: the cable's
+	                     * SSH waits for it */
 	bool link;          /* the Game Boy's Link Cable holds the radio for its
 	                     * own network (src/link.h's link_holds_radio): no
 	                     * SSH over Wi-Fi there, as if there were no radio.
@@ -259,5 +262,11 @@ void sshlink_feed(sshlink_count *c, const char *line);
 /* /etc/shadow's text with root's password field set to `hash`, into `out`.
  * False if it does not fit, or there is no root line to set. */
 bool sshlink_shadow(const char *shadow, const char *hash, char *out, size_t n);
+
+/* Whether a line of /proc/PID/mountinfo is SSH's own shadow over
+ * /etc/shadow, which only dropbear's namespace has (sshlink.c's spawn): what
+ * tells a session's process from one whose namespace got the same number
+ * after dropbear's was gone. */
+bool sshlink_own_mount(const char *line);
 
 #endif

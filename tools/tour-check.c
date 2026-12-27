@@ -1418,6 +1418,24 @@ static void other_way(void)
 	   "and lands it as ever, nothing else chosen");
 	ck(!strcmp(tour_line(&t), "Press FN for settings, anywhere.") && !tour_note(&t, up + 30) &&
 	   tour_reward_ms(&t) == DS_MS_TOUR_REWARD, "with its own line, and the reward every lesson has");
+	/* A unit known to have none, its MENU the stick's press */
+	tour_menu_word("R3");
+	for (i = 0; i < 2; i++) {
+		tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
+		tour_set_other(&t, true, IN_R3);
+		tour_set_known(&t);
+		ck(tour_other_up(&t, T0) && !strcmp(tour_line(&t), "Press R3 for settings, anywhere.") &&
+		   !strcmp(tour_note(&t, T0), "Or hold SELECT."), "known to have none: R3 or SELECT from the first, no question");
+		ck(tour_press(&t, i ? TK_MENU : TK_R3, T0 + 100) == TOUR_QUIET && !t.done, "deaf at first, as every lesson");
+		ck(tour_press(&t, TK_A, T0 + 900) == DS_SOUND_DENY && !strcmp(t.hint, "That's A. Try R3."), "A is told to try R3");
+		ck(tour_press(&t, i ? TK_MENU : TK_R3, T0 + 1000) == DS_SOUND_REWARD && tour_other(&t) == (i ? IN_SELECT : IN_R3),
+		   i ? "SELECT held lands it" : "R3 lands it");
+		ck(!strcmp(tour_line(&t), i ? "Holding SELECT opens settings now." : "Press R3 for settings, anywhere.") &&
+		   !strcmp(tour_note(&t, T0 + 1010), i ? "MENU > System > Hotkeys changes it." : "Or hold SELECT.") &&
+		   tour_reward_ms(&t) == (i ? DS_MS_TOUR_TOLD : DS_MS_TOUR_REWARD),
+		   i ? "and is said to be the button now" : "with nothing new to say");
+	}
+	tour_menu_word("FN");
 	for (s = 0; s < TOUR_STEPS; s++) {
 		if (s == TOUR_MENU) continue;
 		tour_pose(&t, (tour_step)s, T0, 0, -1, DEV(true));

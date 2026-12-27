@@ -17,7 +17,8 @@ The list has every video in that same order of channels, a channel's own by view
 plays on YouTube only (embed false) is a plain link and opens no popup.
 
 A video starts five seconds before its quote, in the popup and in its link; the words and
-site/videos.json have the quote's own second. A link is a real one, to YouTube: it works with no
+site/videos.json have the quote's own second. In the list, a video with a start (where its part
+about ZyperOS begins) plays from that second, and any other from its beginning. A link is a real one, to YouTube: it works with no
 script, in a new tab, and when the popup cannot load. Nothing of YouTube is asked for before a
 press: no script, no picture, no connection. videos.js and videos.css load when a pointer, a
 finger or the focus first comes to the section.
@@ -89,6 +90,8 @@ def load(path=DATA):
             fail(f"{i}: say {v['language']} in SPOKEN and TEXTS (mk/site_videos.py) and in site/i18n/videos/")
         if v["quote"] and not 0 <= v["quote"]["second"] < v["seconds"]:
             fail(f"{i}: its quote is past its end")
+        if not 0 <= v.get("start", 0) < v["seconds"]:
+            fail(f"{i}: its start is past its end")
         for L in blog_i18n.LANGS if v["quote"] else ():
             if L["code"] != v["language"] and not v["quote"]["translations"].get(L["code"]):
                 fail(f"{i}: its quote has no {L['code']} translation")
@@ -156,9 +159,9 @@ class Page:
         return "/" + self.version(c["picture"] or "pixel/icons/youtube.png")
 
     def link(self, v, said=0):
-        """The link's address, LEAD seconds before what is said at that second, and for the popup: the
-        video, its start, its creator, a line and a picture"""
-        c, start = self.channels[v["channel"]], max(0, said - LEAD)
+        """The link's address, LEAD seconds before what is said at that second (or, with none, at the
+        video's own start), and for the popup: the video, its start, its creator, a line and a picture"""
+        c, start = self.channels[v["channel"]], max(0, said - LEAD) if said else v.get("start", 0)
         address = f'href="https://www.youtube.com/watch?v={v["id"]}' + (f"&amp;t={start}s" if start else "") + '"'
         if not v["embed"]:
             return address

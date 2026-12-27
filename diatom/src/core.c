@@ -326,6 +326,16 @@ bool diatom_core_failure(const char *path, corefail *out)
 	return is;
 }
 
+int diatom_cores_open(void)
+{
+	int i, n = 0;
+
+	pthread_mutex_lock(&g_resident_lock);
+	for (i = 0; i < g_nresident; i++) n += g_resident[i].handle != NULL;
+	pthread_mutex_unlock(&g_resident_lock);
+	return n;
+}
+
 diatom_core *diatom_core_resident(const char *path)
 {
 	diatom_core *c;
@@ -611,19 +621,17 @@ static void unstage(diatom_core *c)
 }
 
 /* A core that asked for the GPU gets its context once the game has loaded
- * (hw.c). Without one it cannot draw a frame, so the game is put down again
+ * (hw.c). Without one it cannot draw a frame, so hw.c puts the game down again
  * and the load fails, rather than start a game nobody can see. */
 static bool start_gpu(diatom_core *c)
 {
 	if (diatom_hw_start(c)) return true;
-	c->unload_game();
-	diatom_hw_unload();
 	c->game_loaded = false;
 	unstage(c);
 	return false;
 }
 
-bool diatom_core_start(diatom_core *c, const char *rom_path)
+static bool core_start_once(diatom_core *c, const char *rom_path)
 {
 	struct retro_system_info si;
 	struct retro_game_info gi;
@@ -870,7 +878,7 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
  * cores ZyperOS ships were each read and measured to stay open; a core nobody
  * here has read starts clean, as under RetroArch, and costs a dlopen and a
  * retro_init a game. See core_is_shipped. */
-static bool one_game_per_load(diatom_core *c)
+static bool one_game_per_load(const diatom_core *c)
 {
 	struct retro_system_info si;
 
@@ -884,6 +892,23 @@ static bool one_game_per_load(diatom_core *c)
 	                           !strcmp(si.library_name, "PrBoom") ||
 	                           !strcmp(si.library_name, "blueMSX") ||
 	                           !strcmp(si.library_name, "Flycast"));
+}
+
+/* A game whose core could not get its frames shown on Vulkan is loaded once
+ * more. The core asks whether Vulkan works here as it loads, hears no
+ * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again
+ * in between, as between two games on the GPU (diatom_core_stop). Not for a
+ * core that must also be unloaded: only the registry opens a core again. */
+bool diatom_core_start(diatom_core *c, const char *rom_path)
+{
+	if (core_start_once(c, rom_path)) return true;
+	if (!diatom_hw_vulkan_failed() || one_game_per_load(c)) return false;
+	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
+	if (c->initialized) {
+		c->deinit();
+		c->initialized = false;
+	}
+	return core_start_once(c, rom_path);
 }
 
 /* Stops the GAME, not the core. The core stays initialized and stays mapped -
@@ -913,6 +938,9 @@ void diatom_core_stop(diatom_core *c)
 			c->deinit();
 			c->initialized = false;
 		}
+		/* Its context last: a core may delete its GL objects only as it
+		 * ends, and both N64 cores do (hw.c) */
+		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
 		 * unloaded; the registry opens it again for its next game. Its
 		 * option table goes first: it borrows the library's strings. */

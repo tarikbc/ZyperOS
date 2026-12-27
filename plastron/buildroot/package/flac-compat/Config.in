@@ -1,0 +1,19 @@
+config BR2_PACKAGE_FLAC_COMPAT
+	bool "flac-compat"
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_LIBOGG
+	help
+	  libFLAC.so.8, from FLAC 1.3, the last series with that soname
+	  (1.4 made it libFLAC.so.12, and Buildroot's flac is newer
+	  still). For the programs built against a Debian or Ubuntu that
+	  still has it: some of PortMaster's ports (Hatchwell, Sheepo,
+	  A7Xpg) take it from the system.
+
+	  The library alone goes into the image: no header, no flac
+	  program, nothing in staging, so no package built here finds
+	  it.
+
+	  https://xiph.org/flac
+
+comment "flac-compat needs a toolchain w/ dynamic library"
+	depends on BR2_STATIC_LIBS

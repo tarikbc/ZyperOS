@@ -259,7 +259,7 @@ if [ "$(uname -s)" = Darwin ] && command -v ssh-keygen > /dev/null; then
 		ok "start with PX2_KEY and no .pub beside it: the public half read from the key"
 	else bad "start with PX2_KEY: $(cat "$T/out")"; fi
 else
-	echo "  skip start's key (not macOS, or no ssh-keygen)"
+	echo "  skipped: start and its key, not macOS or no ssh-keygen"
 fi
 
 echo

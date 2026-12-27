@@ -33,4 +33,6 @@ CHECKS += check-checkrun
 #| a slow run is not taken for one that hangs; and a run that goes on from one that stopped
 #| (`CHECK_GO_ON=LOG`): only the checks with no verdict there run; another tree or one with changes not
 #| committed, another computer, image or runner, a run that went on already, a check that failed there of
-#| itself and a release's gate refused before anything runs; a last line cut in half is no verdict
+#| itself and a release's gate refused before anything runs; a last line cut in half is no verdict; and what a
+#| check leaves out, all of it or a part: every part named at the end in one form, `skipped: WHAT, WHY`,
+#| and every check's file that looks for a tool, a system or root says it so

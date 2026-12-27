@@ -1,0 +1,479 @@
+ZyperOS: a save is on the card before the game hears that it is done.
+
+Save hands over the files it wrote, and the dialog's own thread (SaveIO)
+then has each of them on the card with one fsync, and after them the folder
+that names them, and the folder above for a new save. Only then is the
+save finished.
+
+The game does not stand still for the card. A save that shows nothing
+is waited for until its files are written, since the thread reads the
+game's memory until then. From there on it reads only its own list, and
+the dialog stays "running": the game asks again next frame, as on a PSP. A
+game that closes the dialog instead, or asks for nothing but its status,
+gets the end once the files are on the card. The dialogs a player sees say "Saving" until
+the files are on the card.
+
+The game's own copy of the request is read again only while the thread
+does not use it, and what the action answered stays, but for the words that
+the game itself changed. Writing a
+save state in between does not begin the action again.
+
+A file that cannot be synced is a line in the log and no error for the
+game: its bytes were written, and some cards answer no flush at all.
+
+diff --git a/Core/Dialog/PSPSaveDialog.cpp b/Core/Dialog/PSPSaveDialog.cpp
+index 07ed87172b..dc570d8ad3 100755
+--- a/Core/Dialog/PSPSaveDialog.cpp
++++ b/Core/Dialog/PSPSaveDialog.cpp
+@@ -124,6 +124,7 @@ int PSPSaveDialog::Init(int paramAddr) {
+ 	}
+ 
+ 	ioThreadStatus = SAVEIO_NONE;
++	saveHeld = false;
+ 
+ 	requestAddr = paramAddr;
+ 	int size = Memory::Read_U32(requestAddr);
+@@ -644,6 +645,48 @@ void PSPSaveDialog::DisplayMessage(std::string_view text, bool hasYesNo)
+ 	PPGeDrawRect(202.0f, ey, 466.0f, ey + 1.0f, CalcFadedColor(0xFFFFFFFF));
+ }
+ 
++void PSPSaveDialog::ReloadRequest(bool actionDone) {
++	// The struct may have been updated by the game.  This happens in "Where Is My Heart?"
++	// Check if it has changed, reload it.
++	// TODO: Cut down on preloading?  This rebuilds the list from scratch.
++	int size = std::min((u32)sizeof(originalRequest), Memory::Read_U32(requestAddr));
++	const u8 *updatedRequest = Memory::GetPointerRange(requestAddr, size);
++	if (updatedRequest && memcmp(updatedRequest, &originalRequest, size) != 0) {
++		if (actionDone) {
++			// The action has written its answers (result, sizes, times) into the
++			// request, and on a PSP both write the one struct: a word that the
++			// game changed is the game's, every other one stays the action's.
++			const s32 result = request.common.result;
++			for (int i = 0; i < size; i += 4) {
++				const int n = std::min(4, size - i);
++				if (memcmp(updatedRequest + i, (const u8 *)&originalRequest + i, n) != 0)
++					memcpy((u8 *)&request + i, updatedRequest + i, n);
++			}
++			request.common.result = result;
++		} else {
++			memset(&request, 0, sizeof(request));
++			Memory::Memcpy(&request, requestAddr, size);
++		}
++		Memory::Memcpy(&originalRequest, requestAddr, size);
++		std::lock_guard<std::mutex> guard(paramLock);
++		param.SetPspParam(&request);
++	}
++}
++
++void PSPSaveDialog::FinishHeldSave(bool wait) {
++	if (!saveHeld || (!wait && ioThreadStatus != SAVEIO_DONE))
++		return;
++	if (ioThread.joinable()) {
++		ioThread.join();
++	}
++	saveHeld = false;
++	ReloadRequest(true);
++	ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
++	// The size is the game's word, and the game may have changed it by now
++	Memory::Memcpy(requestAddr, &request, std::min((u32)sizeof(request), (u32)request.common.size), "SaveDialogParam");
++	param.ClearSFOCache();
++}
++
+ int PSPSaveDialog::Update(int animSpeed)
+ {
+ 	if (GetStatus() != SCE_UTILITY_STATUS_RUNNING)
+@@ -659,17 +702,22 @@ int PSPSaveDialog::Update(int animSpeed)
+ 		return 0;
+ 	}
+ 
+-	// The struct may have been updated by the game.  This happens in "Where Is My Heart?"
+-	// Check if it has changed, reload it.
+-	// TODO: Cut down on preloading?  This rebuilds the list from scratch.
+-	int size = std::min((u32)sizeof(originalRequest), Memory::Read_U32(requestAddr));
+-	const u8 *updatedRequest = Memory::GetPointerRange(requestAddr, size);
+-	if (updatedRequest && memcmp(updatedRequest, &originalRequest, size) != 0) {
+-		memset(&request, 0, sizeof(request));
+-		Memory::Memcpy(&request, requestAddr, size);
+-		Memory::Memcpy(&originalRequest, requestAddr, size);
+-		std::lock_guard<std::mutex> guard(paramLock);
+-		param.SetPspParam(&request);
++	// An action that shows nothing, and has begun: the thread reads the request
++	// until its files are written, so that is waited for before anything else.
++	const bool silentIO = display == DS_NONE && ioThreadStatus != SAVEIO_NONE;
++	if (silentIO && !(g_Config.iIOTimingMethod == IOTIMING_HOST && ioThreadStatus == SAVEIO_PENDING)) {
++		WaitForIO();
++		if (ioThreadStatus == SAVEIO_SYNCING) {
++			// The card may take long, and the game does not stand still for it:
++			// the save goes on "running", and the game asks again next frame.
++			saveHeld = true;
++			return 0;
++		}
++	}
++
++	// Not while the thread reads it: a change waits for the next call then
++	if (ioThreadStatus != SAVEIO_PENDING) {
++		ReloadRequest(silentIO);
+ 	}
+ 
+ 	param.ClearSFOCache();
+@@ -753,7 +801,7 @@ int PSPSaveDialog::Update(int animSpeed)
+ 			EndDraw();
+ 		break;
+ 		case DS_SAVE_SAVING:
+-			if (ioThreadStatus != SAVEIO_PENDING) {
++			if (ioThreadStatus == SAVEIO_DONE) {
+ 				if (ioThread.joinable()) {
+ 					ioThread.join();
+ 				}
+@@ -1075,6 +1123,9 @@ int PSPSaveDialog::Update(int animSpeed)
+ 			case SAVEIO_NONE:
+ 				StartIOThread();
+ 				break;
++			case SAVEIO_SYNCING:
++				saveHeld = true;
++				break;
+ 			case SAVEIO_PENDING:
+ 			case SAVEIO_DONE:
+ 				// To make sure there aren't any timing variations, we sync the next frame.
+@@ -1085,6 +1136,7 @@ int PSPSaveDialog::Update(int animSpeed)
+ 				if (ioThread.joinable()) {
+ 					ioThread.join();
+ 				}
++				saveHeld = false;
+ 				ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
+ 				break;
+ 			}
+@@ -1106,33 +1158,34 @@ int PSPSaveDialog::Update(int animSpeed)
+ void PSPSaveDialog::ExecuteIOAction() {
+ 	param.ClearSFOCache();
+ 	auto &result = param.GetPspParam()->common.result;
+-	std::lock_guard<std::mutex> guard(paramLock);
++	DisplayState next = display;
++	std::unique_lock<std::mutex> guard(paramLock);
+ 	switch (display) {
+ 	case DS_LOAD_LOADING:
+ 		result = param.Load(param.GetPspParam(), GetSelectedSaveDirName(), currentSelectedSave);
+ 		if (result == 0) {
+-			display = DS_LOAD_DONE;
++			next = DS_LOAD_DONE;
+ 			g_lastSaveTime = time_now_d();
+ 		} else {
+-			display = DS_LOAD_FAILED;
++			next = DS_LOAD_FAILED;
+ 		}
+ 		break;
+ 	case DS_SAVE_SAVING:
+ 		SaveState::NotifySaveData();
+ 		if (param.Save(param.GetPspParam(), GetSelectedSaveDirName()) == 0) {
+-			display = DS_SAVE_DONE;
++			next = DS_SAVE_DONE;
+ 			g_lastSaveTime = time_now_d();
+ 		} else {
+-			display = DS_SAVE_FAILED;
++			next = DS_SAVE_FAILED;
+ 		}
+ 		break;
+ 	case DS_DELETE_DELETING:
+ 		if (param.Delete(param.GetPspParam(), currentSelectedSave)) {
+ 			result = 0;
+-			display = DS_DELETE_DONE;
++			next = DS_DELETE_DONE;
+ 		} else {
+ 			//result = SCE_UTILITY_SAVEDATA_ERROR_DELETE_NO_DATA;// What the result should be?
+-			display = DS_DELETE_FAILED;
++			next = DS_DELETE_FAILED;
+ 		}
+ 		break;
+ 	case DS_NONE:
+@@ -1144,8 +1197,30 @@ void PSPSaveDialog::ExecuteIOAction() {
+ 		break;
+ 	}
+ 
+-	ioThreadStatus = SAVEIO_DONE;
++	const std::vector<Path> written = param.TakeWritten();
+ 	param.ClearSFOCache();
++	guard.unlock();
++
++	if (!written.empty()) {
++		SetIOStatus(SAVEIO_SYNCING);
++		SavedataParam::SyncToCard(written);
++	}
++	display = next;
++	SetIOStatus(SAVEIO_DONE);
++}
++
++void PSPSaveDialog::SetIOStatus(int status) {
++	{
++		std::lock_guard<std::mutex> guard(ioStatusLock);
++		ioThreadStatus = status;
++	}
++	ioStatusChanged.notify_all();
++}
++
++// Until the thread is done with the request: its files are read or written
++void PSPSaveDialog::WaitForIO() {
++	std::unique_lock<std::mutex> guard(ioStatusLock);
++	ioStatusChanged.wait(guard, [this] { return ioThreadStatus != SAVEIO_PENDING; });
+ }
+ 
+ void PSPSaveDialog::ExecuteNotVisibleIOAction() {
+@@ -1259,6 +1334,7 @@ void PSPSaveDialog::StartIOThread() {
+ 		ShowSaveLoadIndicator(save);
+ 	}
+ 
++	saveHeld = false;
+ 	ioThreadStatus = SAVEIO_PENDING;
+ 	ioThread = std::thread([this]() {
+ 		SetCurrentThreadName("SaveIO");
+@@ -1269,6 +1345,10 @@ void PSPSaveDialog::StartIOThread() {
+ }
+ 
+ int PSPSaveDialog::Shutdown(bool force) {
++	// A game that asks a fixed number of times and then closes the dialog
++	if (!force)
++		FinishHeldSave(true);
++
+ 	if (GetStatus() != SCE_UTILITY_STATUS_FINISHED && !force)
+ 		return SCE_ERROR_UTILITY_INVALID_STATUS;
+ 
+@@ -1276,6 +1356,7 @@ int PSPSaveDialog::Shutdown(bool force) {
+ 		ioThread.join();
+ 	}
+ 	ioThreadStatus = SAVEIO_NONE;
++	saveHeld = false;
+ 
+ 	PSPDialog::Shutdown(force);
+ 	if (!force) {
+@@ -1310,10 +1391,11 @@ void PSPSaveDialog::DoState(PointerWrap &p) {
+ 	Do(p, requestAddr);
+ 	Do(p, currentSelectedSave);
+ 	Do(p, yesnoChoice);
+-	if (s > 2) {
+-		Do(p, ioThreadStatus);
+-	} else {
++	// Not kept in a state, so a loaded one begins its action again. Measuring
++	// or writing one leaves the action that has just ended as it is.
++	if (p.mode == p.MODE_READ) {
+ 		ioThreadStatus = SAVEIO_NONE;
++		saveHeld = false;
+ 	}
+ }
+ 
+diff --git a/Core/Dialog/PSPSaveDialog.h b/Core/Dialog/PSPSaveDialog.h
+index 8fe2b2d23e..71f7636576 100644
+--- a/Core/Dialog/PSPSaveDialog.h
++++ b/Core/Dialog/PSPSaveDialog.h
+@@ -17,6 +17,8 @@
+ 
+ #pragma once
+ 
++#include <atomic>
++#include <condition_variable>
+ #include <thread>
+ #include <mutex>
+ 
+@@ -36,6 +38,10 @@ class PSPSaveDialog : public PSPDialog {
+ 
+ 	void ExecuteIOAction();
+ 
++	// A save whose end the game was not told yet (Update, saveHeld): told now
++	// if it is on the card, or, with wait, as soon as it is.
++	void FinishHeldSave(bool wait);
++
+ protected:
+ 	bool UseAutoStatus() override {
+ 		return false;
+@@ -51,6 +57,9 @@ class PSPSaveDialog : public PSPDialog {
+ 	std::string GetSelectedSaveDirName() const;
+ 
+ 	void StartIOThread();
++	void SetIOStatus(int status);
++	void WaitForIO();
++	void ReloadRequest(bool actionDone);
+ 	void ExecuteNotVisibleIOAction();
+ 
+ 	enum DisplayState {
+@@ -98,12 +107,19 @@ class PSPSaveDialog : public PSPDialog {
+ 	enum SaveIOStatus {
+ 		SAVEIO_NONE,
+ 		SAVEIO_PENDING,
++		// A save is written and on its way to the card: the thread uses only
++		// its own list of files, no parameters, no lock and no PSP memory
++		SAVEIO_SYNCING,
+ 		SAVEIO_DONE,
+ 	};
+ 
+ 	std::thread ioThread;
+ 	std::mutex paramLock;
+-	volatile SaveIOStatus ioThreadStatus = SAVEIO_NONE;
++	std::mutex ioStatusLock;
++	std::condition_variable ioStatusChanged;
++	std::atomic<int> ioThreadStatus{SAVEIO_NONE};
++	// An Update found the save written and not yet on the card
++	bool saveHeld = false;
+ };
+ 
+ void ResetSecondsSinceLastGameSave();
+diff --git a/Core/Dialog/SavedataParam.cpp b/Core/Dialog/SavedataParam.cpp
+index 209e2382eb..9804c8f00b 100644
+--- a/Core/Dialog/SavedataParam.cpp
++++ b/Core/Dialog/SavedataParam.cpp
+@@ -16,7 +16,13 @@
+ // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
+ 
+ #include <algorithm>
++#include <cerrno>
++#include <cstring>
+ #include <memory>
++#ifndef _WIN32
++#include <fcntl.h>
++#include <unistd.h>
++#endif
+ #include "Common/Log.h"
+ #include "Common/Data/Text/I18n.h"
+ #include "Common/Serialize/Serializer.h"
+@@ -35,6 +41,7 @@
+ #include "Core/HLE/sceChnnlsv.h"
+ #include "Core/ELF/ParamSFO.h"
+ #include "Core/HW/MemoryStick.h"
++#include "Core/Util/PathUtil.h"
+ #include "Core/Util/PPGeDraw.h"
+ 
+ static const std::string ICON0_FILENAME = "ICON0.PNG";
+@@ -439,8 +446,12 @@ int SavedataParam::Save(SceUtilitySavedataParam* param, const std::string &saveD
+ 	}
+ 
+ 	std::string dirPath = GetSaveFilePath(param, GetSaveDir(param, saveDirName));
++	const bool newDir = !pspFileSystem.GetFileInfo(dirPath).exists;
++	const Path savedataDir = GetSysDirectory(DIRECTORY_SAVEDATA);
++	const Path hostDir = savedataDir / dirPath.substr(std::min(savePath.size(), dirPath.size()));
++	std::vector<Path> written;
+ 
+-	if (!pspFileSystem.GetFileInfo(dirPath).exists) {
++	if (newDir) {
+ 		if (!pspFileSystem.MkDir(dirPath)) {
+ 			auto err = GetI18NCategory(I18NCat::ERRORS);
+ 			g_OSD.Show(OSDType::MESSAGE_ERROR, err->T("Unable to write savedata, disk may be full"));
+@@ -550,6 +561,7 @@ int SavedataParam::Save(SceUtilitySavedataParam* param, const std::string &saveD
+ 
+ 	ClearSFOCache();
+ 	WritePSPFile(sfopath, sfoData, (SceSize)sfoSize);
++	written.push_back(hostDir / SFO_FILENAME);
+ 	delete[] sfoData;
+ 	sfoData = nullptr;
+ 
+@@ -584,6 +596,7 @@ int SavedataParam::Save(SceUtilitySavedataParam* param, const std::string &saveD
+ 				delete[] cryptedData;
+ 				return SCE_UTILITY_SAVEDATA_ERROR_SAVE_MS_NOSPACE;
+ 			}
++			written.push_back(hostDir / fileName);
+ 		}	
+ 		delete[] cryptedData;
+ 	}
+@@ -592,29 +605,56 @@ int SavedataParam::Save(SceUtilitySavedataParam* param, const std::string &saveD
+ 	if (param->icon0FileData.buf.IsValid()) {
+ 		std::string icon0path = dirPath + "/" + ICON0_FILENAME;
+ 		WritePSPFile(icon0path, param->icon0FileData.buf, param->icon0FileData.size);
++		written.push_back(hostDir / ICON0_FILENAME);
+ 	}
+ 	// SAVE ICON1
+ 	if (param->icon1FileData.buf.IsValid()) {
+ 		std::string icon1path = dirPath + "/" + ICON1_FILENAME;
+ 		if (param->icon1FileData.size > 0) {
+ 			WritePSPFile(icon1path, param->icon1FileData.buf, param->icon1FileData.size);
++			written.push_back(hostDir / ICON1_FILENAME);
+ 		}
+ 	}
+ 	// SAVE PIC1
+ 	if (param->pic1FileData.buf.IsValid()) {
+ 		std::string pic1path = dirPath + "/" + PIC1_FILENAME;
+ 		WritePSPFile(pic1path, param->pic1FileData.buf, param->pic1FileData.size);
++		written.push_back(hostDir / PIC1_FILENAME);
+ 	}
+ 	// Save SND
+ 	if (param->snd0FileData.buf.IsValid()) {
+ 		std::string snd0path = dirPath + "/" + SND0_FILENAME;
+ 		if (param->snd0FileData.size > 0) {
+ 			WritePSPFile(snd0path, param->snd0FileData.buf, param->snd0FileData.size);
++			written.push_back(hostDir / SND0_FILENAME);
+ 		}
+ 	}
++	// The folder that names the files, and the one above for a new save's name
++	written.push_back(hostDir);
++	if (newDir)
++		written.push_back(savedataDir);
++	written_ = std::move(written);
+ 	return 0;
+ }
+ 
++std::vector<Path> SavedataParam::TakeWritten() {
++	std::vector<Path> paths;
++	paths.swap(written_);
++	return paths;
++}
++
++void SavedataParam::SyncToCard(const std::vector<Path> &paths) {
++#ifndef _WIN32
++	for (const Path &path : paths) {
++		int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
++		if (fd < 0 || fsync(fd) != 0)
++			ERROR_LOG(Log::sceUtility, "%s: not known to be on the card: %s", path.c_str(), strerror(errno));
++		if (fd >= 0)
++			close(fd);
++	}
++#endif
++}
++
+ int SavedataParam::Load(SceUtilitySavedataParam *param, const std::string &saveDirName, int saveId, bool secureMode) {
+ 	if (!param) {
+ 		return SCE_UTILITY_SAVEDATA_ERROR_LOAD_NO_DATA;
+diff --git a/Core/Dialog/SavedataParam.h b/Core/Dialog/SavedataParam.h
+index 98daeb7046..a24d9bb27e 100644
+--- a/Core/Dialog/SavedataParam.h
++++ b/Core/Dialog/SavedataParam.h
+@@ -21,9 +21,11 @@
+ #include <mutex>
+ #include <set>
+ #include <unordered_map>
++#include <vector>
+ #include <cstdint>
+ 
+ #include "Common/CommonTypes.h"
++#include "Common/File/Path.h"
+ #include "Core/ELF/ParamSFO.h"
+ #include "Core/MemMap.h"
+ #include "Core/HLE/sceRtc.h"
+@@ -359,6 +361,12 @@ class SavedataParam
+ 
+ 	void ClearSFOCache();
+ 
++	// The files of the last Save that ended well, then their folders; empty
++	// after that. SyncToCard has them on the card when it returns, and needs
++	// neither the dialog's parameters nor the PSP's memory.
++	std::vector<Path> TakeWritten();
++	static void SyncToCard(const std::vector<Path> &paths);
++
+ 	void DoState(PointerWrap &p);
+ 
+ private:
+@@ -395,6 +403,7 @@ class SavedataParam
+ 	int saveDataListCount = 0;
+ 	int saveNameListDataCount = 0;
+ 	bool ignoreTextures_ = false;
++	std::vector<Path> written_;
+ 
+ 	// Cleared before returning to PSP, no need to save state.
+ 	std::mutex cacheLock_;
+diff --git a/Core/HLE/sceUtility.cpp b/Core/HLE/sceUtility.cpp
+index 881828be1c..32fcd5c917 100644
+--- a/Core/HLE/sceUtility.cpp
++++ b/Core/HLE/sceUtility.cpp
+@@ -549,6 +549,8 @@ static int sceUtilitySavedataGetStatus() {
+ 		return hleLogDebug(Log::sceUtility, SCE_ERROR_UTILITY_WRONG_TYPE, "wrong dialog type");
+ 	}
+ 
++	// For a game that asks this alone once it has called Update
++	saveDialog->FinishHeldSave(false);
+ 	const PSPDialog::DialogStatus status = saveDialog->GetStatus();
+ 	hleEatCycles(200);
+ 	CleanupDialogThreads();

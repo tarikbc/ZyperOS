@@ -30,7 +30,7 @@
  "[yes] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[yes] 通过线缆使用文件传输和 U 盘，也可用手机的 USB 网络共享，沿用 R36S 的 USB 口设置",
  "Install ZyperOS on the R36H": "在 R36H 上安装 ZyperOS",
  "Read the board's name under the back cover: HL-R36H-V20 or HL-R36H-V21.": "看一下后盖下面主板上的名字：HL-R36H-V20 或 HL-R36H-V21。",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "在电脑上打开 ZyperOS Installer，插入一张 microSD 卡，选择 R36S，再选择这张卡，然后选择 Erase and install。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "在电脑上打开 ZyperOS Installer，或者在 Android 手机上配合 USB 读卡器打开，插入一张 microSD 卡，选择 R36S，再选择这张卡，然后选择 Erase and install。",
  "At the Board step, pick HL-R36H-V21 or HL-R36H-V20. It writes the R36H's two lines on the card.": "在 Board 步骤选择 HL-R36H-V21 或 HL-R36H-V20。它会把 R36H 的两行设置写进卡里。",
  "Put the card in the TF1-OS slot, turn the R36H on, and follow the tutorial: it shows R3 as MENU.": "把卡放进 TF1-OS 卡槽，打开 R36H，跟着教程操作：它会把 R3 显示为 MENU。",
  "A card written for 1.1.1 has no MENU on an R36H, so no System Update: write it again with ZyperOS Installer, or choose <strong>Update card</strong> there.": "为 1.1.1 写的卡在 R36H 上没有 MENU，也就没有系统更新：用 ZyperOS Installer 重新写一遍，或者在那里选择 <strong>Update card</strong>。",

@@ -205,3 +205,14 @@ describe("asking the reporter", () => {
     expect(all[1].text).toBe(`Still waiting for your answer on #${id}: your logs.`);
   });
 });
+
+describe("the logs of an R36S", () => {
+  it("with them, the first start's record is asked for, unless its board is known and no clone", async () => {
+    const [m] = await signedIn("Tarik C", { github: "tarikbc", maint: true }), add = "If your R36S is a clone, please also add zyperos-setup.txt";
+    const about = async (o, need = "logs") => { const id = await request({ kind: "bug", status: "accepted", ...o }); await call(`/board/${id}/ask`, { method: "POST", cookie: m, form: { need } }); return (await text(call(`/board/${id}`))).includes(add); };
+    for (const board of [null, "K36 · Panel 4", "R36S-V12 EE clone · Panel 1", "Panel 4"]) expect(await about({ handheld: "R36S", board }), String(board)).toBe(true);
+    for (const board of ["R36S-V21", "R36S-V12 · panel 4", "R36S-Y02"]) expect(await about({ handheld: "R36S", board }), board).toBe(false);
+    expect(await about({ handheld: "R36S" }, "board")).toBe(false);
+    expect(await about({ handheld: "GKD Pixel 2" })).toBe(false);
+  });
+});

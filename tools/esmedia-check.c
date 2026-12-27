@@ -323,6 +323,178 @@ static void many_folders(void)
 	sib_lists_free(&sibs);
 }
 
+/* What the shelf's folder `at` gives a run that reads it alone
+ * (src/dlcard2.h): whether `file` is one of its games there */
+static bool apart(const char *const *folders, int n, int at, const char *file)
+{
+	game_list l = { 0 };
+	bool found;
+
+	lib_scan_listing(roms, folders[at], ARC_EXTS, &l);
+	lib_folder_apart(&l, roms, folders, n, at, ARC_EXTS);
+	found = game_of(&l, file) != NULL;
+	lib_free(&l);
+	return found;
+}
+
+/* The next made-up card, a folder of its own: its Roms/ in `roms`, and its
+ * states and saves where the rule looks for them */
+static void card_new(const char *name)
+{
+	char states[400], saves[400];
+
+	snprintf(roms, sizeof roms, "%s/%s/Roms", root, name);
+	snprintf(states, sizeof states, "%s/%s/shared/.zyperos", root, name);
+	snprintf(saves, sizeof saves, "%s/%s/Saves", root, name);
+	lib_saves_at(states, saves);
+}
+
+static void shelf_free(game_list *l, sib_lists *sibs)
+{
+	lib_free(l);
+	sib_lists_free(sibs);
+}
+
+/* Three folders with the same three games among them, cps3 with the most:
+ * its own ffight, and cps1's and cps2's strider and sf2 */
+static void three_boards(const char *card)
+{
+	static const char *const GAMES[] = {
+		"cps1/ffight.zip", "cps1/sf2.zip", "cps1/old/strider.zip",
+		"cps2/ssf2t.zip", "cps2/SF2.zip", "cps2/ffight.zip", "cps2/old/strider.zip",
+		"cps3/ffight.zip", "cps3/jojo.zip", "cps3/redearth.zip", "cps3/sfiii3.zip", "cps3/warzard.zip",
+	};
+	char rel[300];
+
+	card_new(card);
+	for (size_t i = 0; i < sizeof GAMES / sizeof GAMES[0]; i++) {
+		snprintf(rel, sizeof rel, "%s/Roms/%s", card, GAMES[i]);
+		put(rel, "x");
+	}
+}
+
+/* A game two folders of one shelf have under the same launch path: the copy
+ * with the player's state or save is the one listed */
+static void the_copy_with_the_save(void)
+{
+	static const char *const F[] = { "cps3", "cps1", "cps2" };     /* as the shelf has them */
+	char own[LIB_NAME], was_roms[sizeof roms];
+	game_list l = { 0 };
+	sib_lists sibs = { 0 };
+	const game_list *cps1, *cps2;
+	uint64_t was;
+
+	printf("a game in two folders of one shelf: the copy with its save:\n");
+	snprintf(was_roms, sizeof was_roms, "%s", roms);
+
+	/* No save anywhere: the order alone, the folder with the most games
+	 * and then the es line's */
+	three_boards("two1");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "cps3") && l.count == 5 && sibs.n == 2);
+	if (sibs.n != 2) return;
+	cps1 = &sibs.of[0].list;
+	cps2 = &sibs.of[1].list;
+	CHECK(cps1->count == 2 && cps2->count == 1);
+	CHECK(game_of(&l, "ffight.zip") && game_of(cps1, "sf2.zip") && game_of(cps1, "old/strider.zip"));
+	was = shelf_digest(own, &l, &sibs);
+	shelf_free(&l, &sibs);
+
+	/* What is no state of it changes nothing: its picture alone, another
+	 * game's, another system's folder's, the flat save both copies share
+	 * and a clock with no save */
+	put("two1/shared/.zyperos/cps2/SF2.zip.auto.bmp", "x");
+	put("two1/shared/.zyperos/cps2/sf2ce.zip.auto.state", "x");
+	put("two1/shared/.zyperos/NES/sf2.zip.auto.state", "x");
+	put("two1/Saves/sf2.srm", "x");
+	put("two1/Saves/cps2/sf2.rtc", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(sibs.n == 2 && shelf_digest(own, &l, &sibs) == was);
+	shelf_free(&l, &sibs);
+
+	/* A state of cps2's copy, a slot's of the one in a folder of games, and
+	 * a battery save where Sync keeps it: cps2's are listed, over the
+	 * folder before it and over the shelf's own */
+	put("two1/shared/.zyperos/cps2/SF2.zip.auto.state", "x");
+	put("two1/shared/.zyperos/cps2/strider.zip.3.state", "x");
+	put("two1/Saves/cps2/ffight.srm", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "cps3") && sibs.n == 2);
+	if (sibs.n != 2) return;
+	cps1 = &sibs.of[0].list;
+	cps2 = &sibs.of[1].list;
+	CHECK(l.count == 4 && !game_of(&l, "ffight.zip"));
+	CHECK(cps1->count == 0);
+	CHECK(cps2->count == 4 && game_of(cps2, "SF2.zip") && game_of(cps2, "old/strider.zip") &&
+	      game_of(cps2, "ffight.zip") && game_of(cps2, "ssf2t.zip"));
+	CHECK(game_of(cps2, "SF2.zip") && game_of(cps2, "SF2.zip")->sib == 5);
+	/* a run that reads one folder agrees with the shelf on each */
+	for (int at = 0; at < 3; at++) {
+		CHECK(apart(F, 3, at, "sf2.zip") == false);
+		CHECK(apart(F, 3, at, "SF2.zip") == (at == 2));
+		CHECK(apart(F, 3, at, "old/strider.zip") == (at == 2));
+		CHECK(apart(F, 3, at, "ffight.zip") == (at == 2));
+	}
+	CHECK(apart(F, 3, 0, "jojo.zip") && apart(F, 3, 2, "ssf2t.zip"));
+	shelf_free(&l, &sibs);
+
+	/* Both with a state: the order again */
+	put("two1/shared/.zyperos/cps1/sf2.zip.1.state", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(sibs.n == 2 && game_of(&sibs.of[0].list, "sf2.zip") && !game_of(&sibs.of[1].list, "SF2.zip"));
+	CHECK(apart(F, 3, 1, "sf2.zip") && !apart(F, 3, 2, "SF2.zip"));
+	shelf_free(&l, &sibs);
+
+	/* A game played from cps1, then more games copied into cps2, which is
+	 * the shelf's own now: the game is still cps1's */
+	three_boards("two2");
+	put("two2/shared/.zyperos/cps1/sf2.zip.auto.state", "x");
+	put("two2/Roms/cps2/avsp.zip", "x");
+	put("two2/Roms/cps2/mshvsf.zip", "x");
+	put("two2/Roms/cps2/xmcota.zip", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "cps2") && !game_of(&l, "SF2.zip"));
+	CHECK(sibs.n == 2 && !strcmp(sibs.of[0].folder, "cps1") && game_of(&sibs.of[0].list, "sf2.zip"));
+	shelf_free(&l, &sibs);
+
+	/* The shelf's own folder with nothing but a copy of a game played from
+	 * another: the shelf keeps every game, and its saved listing is taken
+	 * back as it was */
+	card_new("two3");
+	put("two3/Roms/Arcade/sf2.zip", "x");
+	put("two3/Roms/cps1/sf2.zip", "x");
+	put("two3/Roms/cps1/ffight.zip", "x");
+	put("two3/shared/.zyperos/cps1/sf2.zip.auto.state", "x");
+	arcade_read("Arcade", own, sizeof own, &l, &sibs);
+	CHECK(!strcmp(own, "Arcade") && l.count == 0 && sibs.n == 1);
+	if (sibs.n == 1) {
+		char path[400];
+		game_list back = { 0 };
+		sib_lists back_sibs = { 0 };
+		savedlib_row rows[2] = {
+			{ .folder = own, .exts = ARC_EXTS, .list = &l },
+			{ .folder = "cps1", .exts = ARC_EXTS, .list = &sibs.of[0].list, .sib = sibs.of[0].sib },
+		};
+		saved_lib s;
+
+		CHECK(sibs.of[0].list.count == 2);
+		snprintf(path, sizeof path, "%s/two3/saved", root);
+		was = shelf_digest(own, &l, &sibs);
+		CHECK(savedlib_write(path, "v1", rows, 2) && savedlib_load(path, "v1", &s));
+		CHECK(savedlib_take(&s, own, ARC_EXTS, &back));
+		lib_sibs_saved(&s, ARC_ES, ARC_EXTS, own, &back_sibs);
+		CHECK(back_sibs.n == 1 && savedlib_untaken(&s) == 0 && shelf_digest(own, &back, &back_sibs) == was);
+		CHECK(back_sibs.n == 1 && lib_list_join(&back, &back_sibs.of[0].list) && back.count == 2 &&
+		      game_of(&back, "sf2.zip") && game_of(&back, "sf2.zip")->sib == 4);
+		lib_free(&back);
+		sib_lists_free(&back_sibs);
+		savedlib_free(&s);
+	}
+	shelf_free(&l, &sibs);
+	lib_saves_at(NULL, NULL);
+	snprintf(roms, sizeof roms, "%s", was_roms);
+}
+
 int main(void)
 {
 	char out[ES_PATH], dev[400], lib[400];
@@ -806,6 +978,7 @@ int main(void)
 		CHECK(!strcmp(lib_folder_home("nds", f, sizeof f), "nds"));
 	}
 	many_folders();
+	the_copy_with_the_save();
 
 	es_forget();
 	CHECK(!es_ready(roms, "nds"));

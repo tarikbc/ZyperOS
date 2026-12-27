@@ -41,7 +41,8 @@ zyperos.com/board/123" when the pull request does the whole item, "Part of
 zyperos.com/board/123" when it does a part. The item then shows the pull
 request, and it moves on its own when the pull request merges and ships. A
 check (Board item) waits for that line on pull requests from outside the
-project.
+project. On any pull request it says when the description names an item with
+no "Fixes" or "Part of" before the address: the Board leaves that item out.
 
 The template asks for the root cause, why the fix is the proper one, and
 whether any part is a workaround. A check (`.github/workflows/pr-body.yml`)

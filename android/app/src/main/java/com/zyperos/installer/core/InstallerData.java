@@ -114,6 +114,11 @@ public final class InstallerData {
             light = b.light;
         }
 
+        /** The id its zy_board_id= line names: its own, or null for Not sure, which names no board */
+        public String writtenId() {
+            return value() == null ? null : id;
+        }
+
         /**
          * Whether it can take a motor its owner added (r36s.rs's motor_fits): a genuine board on the
          * R36S's own tree with no zy_board= line of its own and no handheld named, Not sure included

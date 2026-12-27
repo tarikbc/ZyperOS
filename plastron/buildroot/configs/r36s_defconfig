@@ -27,6 +27,9 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/r36s/post-image.sh"
+# The board whose package list board/px2/post-build.sh puts in the card's
+# Licenses folder
+BR2_ROOTFS_POST_SCRIPT_ARGS="r36s"
 
 # Kernel: the Pixel 2's, kernel.org 7.1.2 with ROCKNIX's patches and config
 # from their 20260901 release, with the R36S's changes (board/r36s/
@@ -68,6 +71,9 @@ BR2_PACKAGE_LIBDRM=y
 # libglvnd's libraries in front of Mesa, with libOpenGL.so.0 for the ports
 # that ask SDL for desktop OpenGL (package/mesa3d-px2/mesa3d-px2.mk)
 BR2_PACKAGE_MESA3D_PX2=y
+# PanVK, Mesa's Vulkan, with the Vulkan loader: the PSP's core draws with
+# Vulkan in Diatom, which sets PanVK's opt-in for that core's device alone
+BR2_PACKAGE_MESA3D_PX2_PANVK=y
 BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
@@ -79,6 +85,9 @@ BR2_PACKAGE_JACKSWITCH=y
 # ZyperOS's equalizer for ports: a LADSPA plugin alsa-lib's ladspa PCM runs
 # (launch.sh, while the equalizer is on)
 BR2_PACKAGE_ZYPEROS_EQ=y
+# PortMaster's Westonpack ports, drawn with Mesa (portmaster.txt's
+# CRUSTY_LIBUDEV)
+BR2_PACKAGE_CRUSTY_MESA=y
 # The USB port a host for a USB-C DAC, a device for a computer, by the ID pin
 BR2_PACKAGE_USBROLE=y
 BR2_PACKAGE_USBDRIVE=y

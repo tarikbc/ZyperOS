@@ -32,7 +32,7 @@
  "[no] None": "[no] 没有",
  "Install ZyperOS on the Brick Pro": "在 Brick Pro 上安装 ZyperOS",
  "Check the label on the back says TG4040.": "确认背面的标签写的是 TG4040。",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick TrimUI Brick Pro, then the card.": "在电脑上打开 ZyperOS Installer，插入一张 microSD 卡，选择 TrimUI Brick Pro，再选择这张卡。",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick TrimUI Brick Pro, then the card.": "在电脑上打开 ZyperOS Installer，或者在 Android 手机上配合 USB 读卡器打开，插入一张 microSD 卡，选择 TrimUI Brick Pro，再选择这张卡。",
  "Choose Erase and install. The installer writes the Brick's card, the Brick Pro's line on it, and the closed files.": "选择 Erase and install。安装器会写入 Brick 的卡、卡上 Brick Pro 的那一行，以及闭源文件。",
  "Put the card in the Brick Pro and turn it on.": "把卡放进 Brick Pro，再打开。",
  "Questions": "常见问题",

@@ -148,7 +148,7 @@ int main(void)
 		if (probe) {   /* root writes anyway: nothing to see here */
 			fclose(probe);
 			remove(p);
-			printf("  (skipped: the folder is writable to this user whatever its mode)\n");
+			printf("  skipped: a pack that cannot be written, a file's mode does not stop root\n");
 		} else {
 			r = rp_pack(g_set, more, 5, &took);
 			report(r == -1 && took == 0 && loose("1004"), "a_pack_not_written_deletes_nothing");

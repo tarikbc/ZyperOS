@@ -14,6 +14,7 @@
 static xfer_root g_roots[9];
 static str_id    g_label[9];        /* each root's label, as a string's ID */
 static int       g_nroots;
+static char      g_card_dir[XFER_PATH_MAX];   /* the system card's top */
 
 /* The second card (xfer_set_card2, xfer_card2_set) */
 static char       g_card2_mount[XFER_PATH_MAX];
@@ -42,6 +43,7 @@ void xfer_init(const char *roms_dir, const char *card_dir,
                const char *shared_dir)
 {
 	g_nroots = 0;
+	snprintf(g_card_dir, sizeof g_card_dir, "%s", card_dir);
 	/* cores/ is deliberately not among these. A .so uploaded there
 	 * is dlopen'd into the launcher's own address space on the next launch,
 	 * which makes an upload form a way to run code as root and a way to break
@@ -89,6 +91,11 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 }
 
 int xfer_root_count(void) { return g_nroots; }
+
+const char *xfer_card_top(const xfer_root *rt)
+{
+	return rt->card2 ? g_card2_mount : g_card_dir;
+}
 
 void xfer_set_card2(const char *mount, bool (*known)(const char *folder))
 {

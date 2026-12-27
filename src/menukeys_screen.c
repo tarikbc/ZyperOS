@@ -29,6 +29,7 @@
 #include "ui.h"
 #include "uisound.h"
 #include "zyperdraw.h"
+#include "safemove.h"
 
 #include <SDL_image.h>
 #include <errno.h>
@@ -55,6 +56,8 @@ static int g_caught = -1;
 static unsigned g_unlocks, g_tour_locks, g_tour_shots, g_own_menus;
 /* This unit has no MENU key (mb_no_key), as kept in MB_NO_KEY_DB */
 static bool g_no_key;
+/* The board's device tree says so too (MB_NO_KEY_TREE) */
+static bool g_tree_no_key;
 
 /* src/hotkeys.h's keys as the handheld's buttons, its one table */
 int mk_key_of(in_button b) { return hk_key_of(b); }
@@ -135,6 +138,7 @@ static void no_key_put(bool none)
 	g_no_key = none;
 	mb_no_key(none);
 	if (none) db_set_int(db_dev(), MB_NO_KEY_DB, 1);
+	else if (g_tree_no_key) db_set_int(db_dev(), MB_NO_KEY_DB, 0);   /* the tree's word no more */
 	else db_del(db_dev(), MB_NO_KEY_DB);
 }
 
@@ -145,6 +149,8 @@ void mk_no_menu_key(mb_choice c)
 	fprintf(stderr, "menubutton: this unit has no MENU key\n");
 	mk_set_menu_button(c);
 }
+
+bool mk_no_key(void) { return g_no_key; }
 
 unsigned mk_own_menus(void) { return g_own_menus; }
 
@@ -220,7 +226,7 @@ static int shot_write(void *arg)
 	bool ok;
 
 	snprintf(tmp, sizeof tmp, "%s.part", j->path);
-	ok = IMG_SavePNG(j->s, tmp) == 0 && rename(tmp, j->path) == 0;
+	ok = IMG_SavePNG(j->s, tmp) == 0 && safe_rename(tmp, j->path) == 0;
 	if (!ok) {
 		fprintf(stderr, "screenshot: %s not written: %s\n", j->path, SDL_GetError());
 		unlink(tmp);
@@ -895,11 +901,15 @@ void mk_init(app *a)
 	/* The MENU Button: a word this handheld does not offer (a card moved
 	 * from one with sticks) is its first choice */
 	db_get_str(db_dev(), MB_DB_KEY, s, sizeof s, "");
-	g_no_key = db_get_int(db_dev(), MB_NO_KEY_DB, 0) != 0;
+	g_tree_no_key = !access(plat_flag(MB_NO_KEY_TREE), F_OK);
+	g_no_key = db_get_int(db_dev(), MB_NO_KEY_DB, g_tree_no_key) != 0;
 	mb_no_key(g_no_key);
 	g_mb = mb_parse(plat_profile(), s);
 	plat_in_own_menu(own_menu);
-	menu_button_apply();
+	/* Known by the tree alone: kept, its button too, as when the player
+	 * says it, for a port and a game, which read the database's word */
+	if (g_no_key && db_get_int(db_dev(), MB_NO_KEY_DB, 0) == 0) mk_no_menu_key(g_mb);
+	else menu_button_apply();
 	/* START+SELECT held while no launcher ran (CTL_MENU_FLAG) */
 	if (!unlink(plat_flag(CTL_MENU_FLAG)) && mb_offered(plat_profile(), MB_SELECT)) mk_no_menu_key(MB_SELECT);
 	/* POWER while music plays: a click locks, a hold turns off */

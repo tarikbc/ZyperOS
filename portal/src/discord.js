@@ -8,6 +8,7 @@ import { reviewStates, ownCheck } from "./zyperbot-queue.js";
 import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 import { tr } from "./i18n.js";
+import { MAINT, notify } from "./notify.js";
 
 const DAY = 86400000;
 // The ranks that get a role (Pup and Barker stay off the member list)
@@ -106,7 +107,9 @@ export async function queueShout(env, ctx, personId, kind, ref, text) {
 }
 
 // Send what waits: one a day for one person; never for someone who said no
-// or is blocked (those are dropped: sent_at -1). A release's thank-you is
+// or is blocked, nor for a maintainer, whose items and ranks are no news to
+// #general (those are dropped: sent_at -1). An item that a maintainer posted
+// for somebody else is that person's. A release's thank-you is
 // nobody's own, and goes before those that may wait for days.
 // shouts.sent_at: NULL waits, a time is when it went, -1 is dropped, and below
 // that it is on its way since then (0: since an unknown time). Discord does not
@@ -140,8 +143,8 @@ export async function deliverShouts(env, limit = 20) {
     if (!(await db.prepare("UPDATE shouts SET sent_at = ? WHERE id = ? AND sent_at IS NULL RETURNING id").bind(-now(), s.id).first())) continue;
     let content, users;
     if (s.person_id) {
-      const p = await db.prepare("SELECT name, blocked, deleted_at, shoutouts, seasoned_at FROM people WHERE id = ?").bind(s.person_id).first();
-      if (!p || p.blocked || p.deleted_at || !p.shoutouts) { await db.prepare("UPDATE shouts SET sent_at = -1 WHERE id = ?").bind(s.id).run(); continue; }
+      const p = await db.prepare(`SELECT p.name, p.blocked, p.deleted_at, p.shoutouts, p.seasoned_at, ${MAINT} AS maint FROM people p WHERE p.id = ?`).bind(s.person_id).first();
+      if (!p || p.blocked || p.deleted_at || !p.shoutouts || p.maint) { await db.prepare("UPDATE shouts SET sent_at = -1 WHERE id = ?").bind(s.id).run(); continue; }
       // A young account's moment waits until its bones count
       if (p.seasoned_at === null || p.seasoned_at > now()) { await back(s.id); continue; }
       const today = await db.prepare("SELECT 1 FROM shouts WHERE person_id = ? AND id != ? AND (sent_at > ? OR sent_at < ?)").bind(s.person_id, s.id, now() - DAY, DAY - now()).first();
@@ -268,27 +271,38 @@ export async function welcomeRoute(req, env) {
 // (DISCORD_REVIEW_ID, #mod-log) with why, no pings, once each, on the tick
 // that finds it. The staff hear of nothing else there: not of a post ZyperBot
 // sorted or waits on, and not that one has been open for a while. Quiet
-// without a channel, and for what a moderator saw on the review page already.
+// without a channel, and for what was in the Control Room when a maintainer
+// opened it. Each post's line leads to its row there.
 const KINDS = { bug: "bug", idea: "idea" };
-export async function tellPending(env) {
-  if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
+// A maintainer's own post that may be on the Board already goes to their bell
+// alone: nothing of a maintainer's item is posted on Discord.
+export async function tellPending(env, ctx = { waitUntil() {} }) {
   const db = env.DB, t = now();
+  const own = (await db.prepare(`SELECT r.id, r.person_id, b.why FROM requests r JOIN bot_reviews b ON b.request_id = r.id
+    WHERE ${ownCheck(t)} AND b.action = 'flag' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 5`).all()).results;
+  for (const r of own) {
+    if (!(await db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ? AND review_told_at IS NULL RETURNING id").bind(t, r.id).first())) continue;
+    await notify(env, ctx, r.id, `ZyperBot: ${r.why || "this may be on the Board already."}`, { to: r.person_id });
+  }
+  if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
   const seen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'inbox_seen_at'").first() || {}).value || 0);
   const states = await reviewStates(env);
   const posts = (await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, b.why FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id
     WHERE r.status = 'new' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 200`).all()).results
     .filter(r => { const s = states.get(r.id); return s && s.undecided && s.at <= t && s.at > seen; }).slice(0, 10);
-  // A maintainer's own post that may be on the Board already
-  posts.push(...(await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, b.why FROM requests r JOIN bot_reviews b ON b.request_id = r.id
-    WHERE ${ownCheck(t)} AND b.action = 'flag' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 5`).all()).results.map(r => ({ ...r, own: true })));
   if (!posts.length) return;
-  const lines = [`ZyperBot needs a maintainer for ${posts.length === 1 ? "1 post" : `${posts.length} posts`}:`,
-    ...posts.map(r => `- ${KINDS[r.kind] || "post"} #${r.id}: **${safe(r.title).slice(0, 90)}** (${safe(r.handheld || "Every handheld")})${r.why ? `\n  ${safe(r.why).slice(0, 220)}` : ""}${r.own ? `\n  ${env.ORIGIN || "https://zyperos.com"}/board/${r.id}` : ""}`),
-    `${env.ORIGIN || "https://zyperos.com"}/board/inbox`];
-  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content: lines.join("\n").slice(0, 1990), allowed_mentions: { parse: [] }, flags: 4 });
-  await db.batch(posts.map(r => db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ?").bind(t, r.id)));
+  // As many whole lines as one message holds; the next tick tells the rest
+  const at = r => `${env.ORIGIN || "https://zyperos.com"}/board/control-room?row=post-${r.id}`, lines = [], told = [];
+  let size = 60;
+  for (const r of posts) {
+    const l = `- ${KINDS[r.kind] || "post"} #${r.id}: **${safe(r.title).slice(0, 90)}** (${safe(r.handheld || "Every handheld")})${r.why ? `\n  ${safe(r.why).slice(0, 220)}` : ""}\n  ${at(r)}`;
+    if ((size += l.length + 1) > 1990) break;
+    lines.push(l); told.push(r);
+  }
+  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content: [`ZyperBot needs a maintainer for ${told.length === 1 ? "1 post" : `${told.length} posts`}:`, ...lines].join("\n"), allowed_mentions: { parse: [] }, flags: 4 });
+  await db.batch(told.map(r => db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ?").bind(t, r.id)));
 }
-// A moderator opened the review page: what came in before is checked
+// A maintainer opened the Control Room: what came in before is seen
 export async function inboxSeen(env) {
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('inbox_seen_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(now())).run();
 }

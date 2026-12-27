@@ -1,0 +1,20 @@
+parallel_n64 (libretro/parallel-n64 334998e), Glide64: it makes a table of the
+depth values as a game starts (ZLUT_init, 512 KiB) and frees it in
+glide64CloseDLL, with the list of the textures it knows. Nothing calls
+glide64CloseDLL. RetroArch's process ends soon after; Diatom stays, opens the
+core again for the next game, and the core makes another one: half a megabyte
+a start.
+
+Both go where the plugin's other memory goes as the game ends.
+
+--- a/glide2gl/src/Glide64/glidemain.c
++++ b/glide2gl/src/Glide64/glidemain.c
+@@ -288,6 +288,8 @@
+ 
+    grSstWinClose (0);
+ 
++   ZLUT_release();
++   ClearCache ();
+    rdp_free();
+ }
+ 
