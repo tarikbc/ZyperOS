@@ -724,7 +724,7 @@ static int charging_run(app *a)
  * it - the charging screen's own Hold POWER after a power-off on a charger,
  * a crash, a deploy - is not a start the charger made (seen on a Pixel 2,
  * 2026-11-06). */
-static bool charge_boot(void)
+bool charge_boot(void)
 {
 	char cmd[1024] = "";
 	bool pending;

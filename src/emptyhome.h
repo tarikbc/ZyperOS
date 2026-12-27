@@ -25,7 +25,13 @@
 
 typedef enum { EH_USB, EH_WIFI, EH_WAYS } eh_way;
 
+/* A second card that may still bring the games (src/card2_shelf.h's
+ * card2_shelf_coming): what is done with it now */
+typedef enum { EH_CARD2_NONE, EH_CARD2_READING, EH_CARD2_CHECKING } eh_card2;
+
 typedef struct {
+	/* The home waits for the second card (eh_waits), and says that */
+	eh_card2 card2;
 	/* Whether the way can start now: USB File Transfer has its link (on the
 	 * Pixel 2, the port is not the Wi-Fi adapter's), Wi-Fi File Transfer a
 	 * radio and a network to show its address on, or a hotspot to make */
@@ -68,6 +74,29 @@ typedef struct {
 /* `s`'s words for `w`. `buf` holds the one step with an address in it. */
 void eh_words(const eh_state *s, eh_way w, eh_text *out, char *buf, size_t n);
 
+/* True while the second card may still bring the games: the empty home then
+ * says what is done with it, `line` and `sub` (NULL for none), in the words
+ * Storage's page has for the same, and never "No games yet", which nobody
+ * knows yet; no way to add games is on it, so A and Y do nothing. */
+bool eh_waits(const eh_state *s, const char **line, const char **sub);
+
+/* How far that wait has come: `ms` since the page began to wait, `found` the
+ * games the read has found so far (0 while there is nothing to count: the
+ * card being mounted, or checked, whose check says nothing as it goes), and
+ * `of` how many an earlier read of the same card found, 0 for none known. */
+typedef struct {
+	unsigned ms;
+	int found, of;
+} eh_wait;
+
+/* Its bar's lit part, `from` to `to` of the track, 0 to 1, at `alpha`: none
+ * before the wait has lasted DS_MS_HOLD_LOAD, so a short one shows no bar;
+ * filled as far as `found` has come of `of`; and otherwise a quarter of it
+ * crossing and back on DS_MS_SWEEP, as every bar whose end is not known. A
+ * count that reaches `of` and goes on sweeps: the bar never stands full. */
+typedef struct { float from, to, alpha; } eh_bar;
+eh_bar eh_wait_bar(const eh_wait *w);
+
 /* The way a button starts (-1 for none) */
 int eh_way_of_key(char key);
 
@@ -75,12 +104,15 @@ int eh_way_of_key(char key);
  * tall, his shadow under him on Beard */
 typedef void (*eh_zyper_fn)(SDL_Renderer *r, float cx, float cy, float h);
 
-/* The empty home under the home's own header and over its ground: Zyper
+/* The empty home under the home's own header and over its ground: while the
+ * second card may still bring the games (eh_waits), Zyper in the middle,
+ * what is done with it under him, and how far that is (`w`): the bar, and
+ * under it the games found, or why the check can take a while; else Zyper
  * and "No games yet", the two ways as cards (**raised**, **radius.card**)
  * with their marks, buttons and steps, the line about BIOS files, and the
- * footer's MENU and SELECT. Nothing on it moves by itself, so a still home
- * draws nothing until something changes. */
-void eh_draw(SDL_Renderer *r, const eh_state *s, eh_zyper_fn zyper);
+ * footer's MENU and SELECT. Nothing on this second page moves by itself, so
+ * a still home draws nothing until something changes. */
+void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn zyper);
 
 /* The cheer when the first games arrive (My pick): over the home as it
  * comes in, faded toward the ground, Zyper hops, a lime check pops and his
@@ -105,5 +137,14 @@ void eh_cheer_draw(SDL_Renderer *r, int games, unsigned t, eh_pose_fn zyper, voi
 #define EH_CARD_X1  (canvas_w - DS_INSET - EH_CARD_W)
 #define EH_PAD_X    28
 #define EH_BIOS_CY  660
+/* Waiting for the second card (the empty-wait-* tokens, design/tools/
+ * designdef.py), all lower by half of what a taller canvas has more */
+#define EH_WAIT_ZYPER_H DS_EMPTY_WAIT_ZYPER_H
+#define EH_WAIT_ZYPER_Y DS_EMPTY_WAIT_ZYPER_Y
+#define EH_WAIT_Y       DS_EMPTY_WAIT_MID
+#define EH_WAIT_BAR_W   DS_LOAD_BAR_W
+#define EH_WAIT_BAR_Y   DS_EMPTY_WAIT_BAR_Y
+#define EH_WAIT_SUB_Y   DS_EMPTY_WAIT_SUB_MID
+#define EH_WAIT_LINE    44
 
 #endif

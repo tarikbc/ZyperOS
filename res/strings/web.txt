@@ -932,6 +932,64 @@ it = Invia i %d che ci stanno
 vi = Gửi %d tệp vừa đủ chỗ
 ko = 공간에 맞는 파일 %d개 보내기
 
+[web.replace.head]
+note = The heading of the question when files being uploaded have names that are in their folder already; %d is how many
+en.one = %d file is already on the card
+en.other = %d files are already on the card
+zh-Hans = %d 个文件已存在
+es.one = %d archivo ya existe
+es.other = %d archivos ya existen
+pt-BR.one = %d arquivo já existe
+pt-BR.other = %d arquivos já existem
+fr.one = %d fichier existe déjà
+fr.other = %d fichiers existent déjà
+de.one = %d Datei ist schon vorhanden
+de.other = %d Dateien sind schon vorhanden
+ja = %d 個のファイルは既に存在します
+it.one = %d file esiste già
+it.other = %d file esistono già
+vi = Đã có %d tệp
+ko = 파일 %d개가 이미 있습니다
+
+[web.replace.more]
+note = The last line under that question's heading, after five file names, when there are more; %d is how many more
+en = and %d more
+zh-Hans = 另外还有 %d 个
+es = y %d más
+pt-BR = e mais %d
+fr = et %d autres
+de = und %d weitere
+ja = ほか %d 個
+it = e altri %d
+vi = và %d tệp khác
+ko = 외 %d개
+
+[web.act.replace]
+note = The question's button: upload over the files that are there
+en = Replace
+zh-Hans = 替换
+es = Reemplazar
+pt-BR = Substituir
+fr = Remplacer
+de = Ersetzen
+ja = 置き換え
+it = Sostituisci
+vi = Thay thế
+ko = 교체
+
+[web.act.skip]
+note = The question's button: leave those files out and upload the rest
+en = Skip
+zh-Hans = 跳过
+es = Omitir
+pt-BR = Pular
+fr = Passer
+de = Überspringen
+ja = スキップ
+it = Salta
+vi = Bỏ qua
+ko = 건너뛰기
+
 [web.card.room]
 note = Settings, The card: free, the whole card, and what the handheld keeps
 en = %s free of %s. The handheld keeps %s more for saves.

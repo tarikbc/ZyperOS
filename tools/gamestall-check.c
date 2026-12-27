@@ -355,6 +355,8 @@ int main(void)
 	the_signs();
 #ifdef __linux__
 	a_real_one();
+#else
+	printf("  skipped: a real process as the kernel shows it, its /proc is Linux's\n");
 #endif
 
 	{

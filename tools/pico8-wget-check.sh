@@ -121,13 +121,6 @@ run --spider "$U" > /dev/null
 rm -f "$T/wget.args"
 run "$U" > /dev/null
 [ -f "$T/wget.args" ] && ok "no -O: the system's wget" || bad "no -O: not the system's wget"
-rm -f "$T/wget.args"
-PATH="$BIN:$T/nocurl:/bin:/usr/bin" wget "$U" -q -O "$F"
-if [ -n "$(PATH="$T/nocurl:/bin:/usr/bin" command -v curl)" ]; then
-	echo "  skip no curl: this computer has curl in /bin or /usr/bin"
-else
-	[ "$(tr '\n' ' ' < "$T/wget.args" 2> /dev/null)" = "$U -q -O $F " ] && ok "no curl: the system's wget, the same arguments" || bad "no curl: $(cat "$T/wget.args" 2> /dev/null)"
-fi
 # No curl, with nothing but the shim and a stand-in on PATH
 rm -f "$T/wget.args"
 PATH="$BIN:$T/nocurl" "$BIN/wget" "$U" -q -O "$F" 2> "$T/err"

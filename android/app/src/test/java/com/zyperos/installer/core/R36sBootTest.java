@@ -93,7 +93,7 @@ public class R36sBootTest {
         assertEquals("zy_handheld=r36h", l.get(at + 1));
         List<String> without = new ArrayList<>(l);
         without.remove(at + 1);
-        assertEquals(lines(R36sBoot.withBoard(r, cards, "4v22")), without);
+        assertEquals(lines(R36sBoot.withBoardId(R36sBoot.withBoard(r, cards, "4v22"), "hl-r36h-v21")), without);
         // A card made again for another board names no handheld: an R36S, a clone, a panel, the Plus
         for (String other : new String[]{"v21", "v2p1", "panel-4", "plus-v20"}) {
             String again = R36sBoot.forBoard(r, text, r.board(other));
@@ -135,11 +135,12 @@ public class R36sBootTest {
         assertEquals("r45hv22", R36sBoot.panelIn(text));
         assertEquals("r36hpromax", R36sBoot.handheldIn(text));
         assertEquals("r45hv22", R36sBoot.partsIn(text));
-        assertNull(R36sBoot.boardIdIn(text)); // Android selection does not write a desktop board id.
+        assertEquals("hl-r45h-v22", R36sBoot.boardIdIn(text));
         String other = R36sBoot.forBoard(r, text, r.board("v12-panel4"));
         assertEquals("4", R36sBoot.panelIn(other));
         assertNull(R36sBoot.handheldIn(other));
         assertNull(R36sBoot.partsIn(other));
+        assertEquals("v12-panel4", R36sBoot.boardIdIn(other));
     }
 
     @Test

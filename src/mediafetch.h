@@ -134,6 +134,14 @@ bool mf_before_path(const char *roms, const char *folder, const char *stem,
 bool mf_file_use(const char *roms, const char *folder, const char *stem, const char *from,
                  const art_source *as, char *dest, int destn);
 bool mf_file_put_back(const char *roms, const char *folder, const char *stem);
+/* What a false or -1 from here did not say, since mf_notes_clear (each of the
+ * two above calls it first). mf_card_full: a cover was refused because the
+ * system card, with the renames' list, is full (card2io_list_full).
+ * mf_in_place: the last of the two did change the cover, and the card has not
+ * written it out yet */
+bool mf_card_full(void);
+bool mf_in_place(void);
+void mf_notes_clear(void);
 /* What a power cut in the middle of a change left, put right, before the page
  * reads the two: a cover that Put Back left with the name between goes where
  * there is none, on the shelf or in .before, and the two records go with the

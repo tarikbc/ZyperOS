@@ -32,7 +32,7 @@ def read(path):
     with open(path, encoding="utf-8") as f:
         for line in f:
             key, eq, value = line.rstrip("\n").partition("=")
-            if eq and re.fullmatch(r"[A-Z_]+", key):
+            if eq and re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
                 facts[key] = value
     return facts
 

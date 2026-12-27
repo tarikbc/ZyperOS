@@ -736,6 +736,43 @@ pub(crate) mod tests {
         })).collect::<Vec<_>>()).unwrap());
     }
 
+    /// What each pick on the Board step puts in r36s-boot.txt, a row per board
+    /// and one more with the motor where it fits, is testdata/r36s/lines.txt,
+    /// which the Android app's tests hold it to as well (BootLinesTest's
+    /// everyPickWritesTheLinesTheDesktopWrites): the two write the same card.
+    /// After a change of BOARDS or of into_boot, ZYPEROS_WRITE_LINES=1 cargo
+    /// test writes the file again
+    #[test]
+    fn every_pick_writes_the_lines_the_android_app_writes() {
+        let mut table = String::from(
+            "# The lines each pick on the Board step puts in an R36S card's r36s-boot.txt.\n\
+             # Both installers' tests hold it; r36s.rs's writes it (ZYPEROS_WRITE_LINES=1 cargo test).\n",
+        );
+        let picks = BOARDS.iter().flat_map(|b| {
+            std::iter::once(b.id.to_string()).chain(motor_fits(b).then(|| format!("{}{WITH_MOTOR}", b.id)))
+        });
+        for pick in picks {
+            table += &pick;
+            // Not sure alone writes nothing: the card keeps the image's file
+            if writes(&pick) {
+                let text = boot_txt(&into_boot(r36s_boot_lit(&PANELS, &CLONES, &LIGHTS), &pick).unwrap()).unwrap();
+                for key in KEPT {
+                    if let Some(v) = value_in(&text, key) {
+                        table += &format!(" {key}={v}");
+                    }
+                }
+            }
+            table.push('\n');
+        }
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/r36s/lines.txt");
+        if std::env::var_os("ZYPEROS_WRITE_LINES").is_some() {
+            std::fs::write(&path, &table).unwrap();
+        }
+        // Line by line: a Windows checkout ends its lines with CRLF
+        let held = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(held.lines().collect::<Vec<_>>(), table.lines().collect::<Vec<_>>());
+    }
+
     #[test]
     fn each_board_has_a_panel_the_card_has() {
         let mut ids = std::collections::HashSet::new();

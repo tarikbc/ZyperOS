@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Diatom transport: the launcher's side of the socket to the resident
  * emulator. Nothing in it knows which device it runs on. */
+#include "startparent.h"
 #include "diatompid.h"
 #include "gamestall.h"
 #include "device.h"
@@ -245,7 +246,7 @@ static pid_t diatom_pid(unsigned *age_ms)
 	if (!f) return -1;
 	if (fscanf(f, "%ld", &v) != 1) v = 0;
 	fclose(f);
-	return diatom_pid_is("/proc", v, getppid(), age_ms) ? (pid_t)v : -1;
+	return diatom_pid_is("/proc", v, start_parent(), age_ms) ? (pid_t)v : -1;
 }
 
 static char d_audio_dev[128];

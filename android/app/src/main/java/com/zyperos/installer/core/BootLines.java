@@ -20,8 +20,8 @@ public final class BootLines {
     /**
      * r36s-boot.txt for {@code board} (one that writes: a panel or a clone board, the handheld it
      * names or none, and its own parts or none; or Not sure with a motor its owner added, whose card
-     * keeps its own panel and gets the motor's line alone), refused when the image has no overlay
-     * for it or no r36s-boot.txt
+     * keeps its own panel and gets the motor's line alone), and the board's id, refused when the
+     * image has no overlay for it or no r36s-boot.txt
      */
     public static void board(BootFat fat, InstallerData.R36s r, InstallerData.Board board) throws IOException {
         String value = board.value();
@@ -63,8 +63,11 @@ public final class BootLines {
         boolean sameParts = board.parts == null ? parts == null : board.parts.equals(parts);
         String lit = text == null ? null : R36sBoot.lightIn(text), want = light(fat, board);
         boolean sameLight = want == null ? lit == null : want.equals(lit);
+        boolean sameId = text != null && java.util.Objects.equals(board.writtenId(), R36sBoot.boardIdIn(text));
         boolean samePick = value == null ? text != null : value.equals(picked);
-        if (!samePick || !sameHandheld || !sameParts || !sameLight) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+        if (!samePick || !sameHandheld || !sameParts || !sameLight || !sameId) {
+            throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+        }
     }
 
     /**

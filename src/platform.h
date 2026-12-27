@@ -128,9 +128,25 @@ typedef struct {
 	bool   power_tap;
 } in_state;
 
-bool plat_video_init(void);   /* required */
+bool plat_video_init(void);
+/* The display started on another thread than the one that draws (startearly.h) */
+void plat_video_hand_over(void);   /* required */
 void plat_video_quit(void);   /* required */
 SDL_Renderer *plat_renderer(void);   /* required */
+/* The first picture without the graphics: a renderer that draws with the
+ * processor (the one every shot is drawn with), whose one plat_present goes
+ * straight to the panel, while plat_video_init runs on its own thread. NULL
+ * where a device has none. After plat_soft_end the renderer is the
+ * graphics' again; the picture stays on the panel until theirs replaces it. */
+SDL_Renderer *plat_soft_begin(void);
+void plat_soft_end(void);
+/* The start's first program has the logo on the panel (startearly.h): a
+ * renderer for the first home, which plat_present puts over it. NULL where
+ * there is no such picture. plat_soft_end ends it too. */
+SDL_Renderer *plat_first_begin(void);
+/* The board that this panel is (plat_profile_panel), for an early start
+ * before its display's thread begins */
+void plat_first_panel(void);
 unsigned plat_now_ms(void);   /* shared: platform.c */
 
 /* The screen, as ZyperOS draws it: always ZYPEROS_SCREEN_W x ZYPEROS_SCREEN_H,

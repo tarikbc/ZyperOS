@@ -34,12 +34,17 @@ SRC := $(I18N_TABLES) $(filter-out $(I18N_TABLES),$(wildcard src/*.c)) $(wildcar
 CC ?= aarch64-linux-gnu-gcc
 
 VERSION ?= 0.0
-CFLAGS := -DZYPEROS_VERSION='"$(VERSION)"' -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
+CFLAGS := -DZYPEROS_VERSION='"$(VERSION)"' -O2 -ffunction-sections -fdata-sections $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
           -I$(SYSROOT)/usr/include/SDL2 -D_GNU_SOURCE
 # No undefined symbols allowed, in this code or in the libraries it links:
 # SYSROOT has SDL and everything SDL needs, so the link checks that ZyperOS uses
 # no function the system's libraries lack, and that those libraries resolve.
 LDFLAGS := -L$(SYSROOT)/usr/lib -Wl,-rpath-link,$(SYSROOT)/usr/lib
+# The functions a start asks for, together at the file's front, where the
+# handheld has them measured (binutils 2.43 on takes the list)
+ifneq ($(wildcard mk/start-order-$(DEVICE).ld),)
+LDFLAGS += -Wl,--section-ordering-file=mk/start-order-$(DEVICE).ld
+endif
 # liblzma for a CHD's LZMA hunks (src/chd.c): the system's, which FFmpeg
 # already needs, so it costs the image nothing
 LDLIBS := -lSDL2 -lSDL2_image -lSDL2_ttf -lsqlite3 -lz -llzma -lasound -lpthread -lm
@@ -141,8 +146,10 @@ $(OBJ)/%.o: src/%.c $(OBJ)/flags src/i18n_ids.h | $(I18N_TABLES) $(CREDS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD)/zyperos.elf: $(OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)
+# The build's own number, in the program's first page: the start's first
+# program tells the card's launcher from the image's by that page
+$(BUILD)/zyperos.elf: $(OBJS) $(wildcard mk/start-order-$(DEVICE).ld)
+	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,--build-id=sha1 -o $@ $(OBJS) $(LDLIBS)
 
 -include $(OBJS:.o=.d)
 

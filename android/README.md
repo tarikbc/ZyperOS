@@ -136,7 +136,9 @@ and the desktop installer's tables. `make check-installer-data` fails when it
 is not what the script writes, and the desktop installer's cargo tests hold
 the same file to their tables, so a change on one side and not the other
 fails. Run `make installer-data` after a handheld, a board or a closed-file
-rule changes. The colors are the same, and so are the sizes and the motion's
+rule changes. What each board picked puts on an R36S's card is one list too,
+`installer/src-tauri/testdata/r36s/lines.txt`, which both installers' tests
+hold. The colors are the same, and so are the sizes and the motion's
 times and curves (`design/tools/designdef.py`'s INSTALLER table, also the desktop
 page's `generated:installer` block): `make design` writes them,
 `make check-design` holds them. The font, the lockups and Zyper are not copied

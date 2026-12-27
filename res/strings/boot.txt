@@ -325,3 +325,33 @@ ja = カードがいっぱいだと数分かかることがあります
 it = Con la scheda piena può volerci qualche minuto
 vi = Có thể mất vài phút nếu thẻ nhớ đầy
 ko = 카드가 가득 차면 몇 분 걸릴 수 있습니다
+
+# A damaged card (C4): its games partition would not open and the check did not
+# mend it, so the start ends here. From 5 s, over Zyper, what it is (label)
+# and what to do (meta).
+
+[boot.damaged]
+note = Over Zyper at the top of the boot screen, where a start ends whose card cannot be opened nor repaired. A fact, no full stop. At most 896 units at label size (55).
+en = This card is damaged
+zh-Hans = 这张存储卡已损坏
+es = Esta tarjeta está dañada
+pt-BR = Este cartão está danificado
+fr = Cette carte est endommagée
+de = Diese Karte ist beschädigt
+ja = このカードは壊れています
+it = Questa scheda è danneggiata
+vi = Thẻ nhớ này đã bị hỏng
+ko = 이 카드는 손상되었습니다
+
+[boot.damaged_help]
+note = Under it: what to do. The computer's program writes the card anew. ZyperOS Installer is a name. At most 896 units at meta size (37).
+en = Write it again with ZyperOS Installer.
+zh-Hans = 用 ZyperOS Installer 重新写入。
+es = Vuelve a grabarla con ZyperOS Installer.
+pt-BR = Grave-o de novo com o ZyperOS Installer.
+fr = Réécrivez-la avec ZyperOS Installer.
+de = Schreib sie mit ZyperOS Installer neu.
+ja = ZyperOS Installer で書き込み直してください。
+it = Riscrivila con ZyperOS Installer.
+vi = Hãy ghi lại thẻ bằng ZyperOS Installer.
+ko = ZyperOS Installer로 다시 써 주세요.

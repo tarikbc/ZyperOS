@@ -43,34 +43,61 @@
 	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-/* The keys, only where there is a mouse to say there is a keyboard: a line
- * under the bar on a page held upright, a column under SELECT on its side */
+/* A computer's keys (play.js's guide): the caps are on the pad's canvas, and
+ * their words here for a screen reader only */
 .keys {
-	display: none;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 4px 18px;
+	width: 1px;
+	height: 1px;
 	margin: 0;
-	padding: 0 0 4px;
-	color: var(--text-dim);
-	font-size: var(--fs-meta);
-	z-index: 3;
-	pointer-events: none;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
-@media (hover: hover) and (pointer: fine) {
-	.keys { display: flex; }
-}
-.game.side .keys { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; }
-.keys > span { white-space: nowrap; }
-kbd {
-	font: inherit;
+.game:not(.guide) .keys { display: none; }
+/* Their own button in the bar, where there is a keyboard: it takes the caps
+ * away and brings them back */
+.keysbtn {
+	display: none;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	margin: 0 6px 0 auto;
+	padding: 0 4px;
+	border: 0;
+	background: none;
 	color: var(--text);
-	background: var(--surface);
-	border: 1px solid var(--edge);
-	border-radius: calc(var(--radius-chip) * var(--corner));
-	padding: 0 7px;
-	margin-right: 3px;
+	font: inherit;
+	font-size: 15px;
+	white-space: nowrap;
+	cursor: pointer;
+	pointer-events: auto;
 }
+.game.keyboard .keysbtn { display: flex; }
+.keysbtn[aria-pressed="false"] { color: var(--text-dim); }
+.keysbtn i { width: 32px; height: 18px; flex: none; }
+/* In a small window the sign alone */
+@media (max-width: 520px), (max-height: 640px) { .keysbtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Another window has the keyboard: said on the picture's lower edge, and the
+ * caps go dim */
+.lamp {
+	position: absolute;
+	left: 50%;
+	bottom: 6%;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	max-width: 92%;
+	margin: 0;
+	padding: 6px 12px;
+	border-radius: calc(var(--radius-chip) * var(--corner));
+	background: var(--surface);
+	color: var(--text);
+	font-size: var(--fs-meta);
+	line-height: 1.35;
+}
+.lamp[hidden] { display: none; }
+.lamp i { width: 9px; height: 9px; flex: none; background: var(--text-dim); }
 
 /* The picture in its room, in a dark frame with the panel's lift: play.js
  * sizes the canvas (pad.js's whole-pixel rule) */

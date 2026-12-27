@@ -76,6 +76,7 @@ function show(s, player) {
 	if (line) FRAME.fullPage(text, line);
 	else FRAME.clearPage();
 	document.title = s === 'playing' ? text : t('play.name');
+	keysLamp();
 }
 
 /* ---- the picture --------------------------------------------------------- */
@@ -182,34 +183,30 @@ async function take(sock, b, n) {
 /* ---- the pad ------------------------------------------------------------ */
 
 /* Every RetroPad button the page can draw: its libretro bit (the mask's, the
- * one p2d puts in the share), its label, and its keys by KeyboardEvent.key,
- * so Z is the key printed Z on any layout. `dpad` is an arm of the d-pad;
+ * one p2d puts in the share) and its label; a computer's keys for them are
+ * pad.js's (KEYS). `dpad` is an arm of the d-pad;
  * `face` B and A, the right half's; `more` a game's other round buttons, in
  * a row over them; `mid` the pills. A game draws, reads and sends only the
  * buttons in its mask (`has`): the NES's until the status names others.
  * Where each is, and which a finger holds, is pad.js's. */
 const PAD = [
-	{ bit: 4, dir: 'up', place: 'dpad', keys: ['arrowup'] },
-	{ bit: 5, dir: 'down', place: 'dpad', keys: ['arrowdown'] },
-	{ bit: 6, dir: 'left', place: 'dpad', keys: ['arrowleft'] },
-	{ bit: 7, dir: 'right', place: 'dpad', keys: ['arrowright'] },
-	{ bit: 10, id: 'l', label: 'L', place: 'more', keys: ['q'] },
-	{ bit: 1, id: 'y', label: 'Y', place: 'more', keys: ['a'] },
-	{ bit: 0, id: 'b', label: 'B', place: 'face', keys: ['z'] },
-	{ bit: 9, id: 'x', label: 'X', place: 'more', keys: ['s'] },
-	{ bit: 8, id: 'a', label: 'A', place: 'face', keys: ['x'] },
-	{ bit: 11, id: 'r', label: 'R', place: 'more', keys: ['w'] },
-	{ bit: 2, id: 'select', label: 'SELECT', place: 'mid', keys: ['shift'], cap: t('play.key.shift') },
-	{ bit: 3, id: 'start', label: 'START', place: 'mid', keys: ['enter'], cap: t('play.key.enter') },
+	{ bit: 4, dir: 'up', place: 'dpad' },
+	{ bit: 5, dir: 'down', place: 'dpad' },
+	{ bit: 6, dir: 'left', place: 'dpad' },
+	{ bit: 7, dir: 'right', place: 'dpad' },
+	{ bit: 10, id: 'l', label: 'L', place: 'more' },
+	{ bit: 1, id: 'y', label: 'Y', place: 'more' },
+	{ bit: 0, id: 'b', label: 'B', place: 'face' },
+	{ bit: 9, id: 'x', label: 'X', place: 'more' },
+	{ bit: 8, id: 'a', label: 'A', place: 'face' },
+	{ bit: 11, id: 'r', label: 'R', place: 'more' },
+	{ bit: 2, id: 'select', label: 'SELECT', place: 'mid' },
+	{ bit: 3, id: 'start', label: 'START', place: 'mid' },
 ];
 const NES = P2PAD.NES;          /* B SELECT START UP DOWN LEFT RIGHT A */
 const ALL = PAD.reduce((m, b) => m | 1 << b.bit, 0);
 const ARM = {};                 /* a d-pad direction: its bit */
-const BY_KEY = {};              /* a key's name: its button's bit */
-for (const b of PAD) {
-	if (b.dir) ARM[b.dir] = 1 << b.bit;
-	for (const k of b.keys) BY_KEY[k] = 1 << b.bit;
-}
+for (const b of PAD) if (b.dir) ARM[b.dir] = 1 << b.bit;
 const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 
 /* The pad is pixel art (art.js, written by design/tools/genpad.py from
@@ -301,23 +298,13 @@ function place() {
 	if (g.width <= 0 || g.height <= 0) return;
 	const o = { inset: safeArea(), dpr: window.devicePixelRatio || 1,
 		picture: { w: canvas.width, h: canvas.height }, has };
-	const line = $('keys'), shown = getComputedStyle(line).display !== 'none';
-	L = P2PAD.layout(g.width, g.height, o);
+	/* A computer's keys beside the buttons, and the arrows under the d-pad;
+	 * a page that shows them itself (the site's demo) has no button for them */
+	guided = keyboard() && $('keysbtn').getAttribute('aria-pressed') === 'true';
+	o.arrows = getComputedStyle($('keysbtn')).display !== 'none';
+	L = guided ? P2PAD.guide(g.width, g.height, o) : P2PAD.layout(g.width, g.height, o);
 	game.classList.toggle('side', L.side);
-	if (shown && !L.side) {
-		/* A computer's keys in a line under the bar: its height first, then
-		 * everything under it */
-		box(line, L.bar.x + L.gut, L.bar.y + L.bar.h, L.bar.w - 2 * L.gut, 0);
-		line.style.height = '';
-		o.under = line.offsetHeight;
-		L = P2PAD.layout(g.width, g.height, o);
-		line.style.top = L.bar.y + L.bar.h - o.under + 'px';
-	} else if (shown) {
-		box(line, L.dpad.cx - L.room / 2, L.select.y + L.select.h + 8, L.room - 8, 0);
-		line.style.height = '';
-	}
-	/* A window too short for the keys' column over the d-pad goes without it */
-	line.style.visibility = shown && L.side && L.select.y + L.select.h + 8 + line.offsetHeight > L.dpad.cy - L.dpad.d * 0.58 ? 'hidden' : '';
+	game.classList.toggle('guide', guided);
 	document.documentElement.style.setProperty('--gut', L.gut + 'px');
 	box(document.querySelector('.bar'), L.bar.x, L.bar.y, L.bar.w, L.bar.h);
 	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
@@ -561,12 +548,24 @@ function light() {
 			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
 		}
 	}
+	/* The keys' caps, on cells of their own, each with its button */
+	if (guided) {
+		g.globalAlpha = reaches() ? 1 : 0.45;
+		for (const q of L.caps) blit(mask & q.bit ? 'cap-' + q.cap + '-held' : set + '-cap-' + q.cap, q.cx, q.cy, Math.max(1, Math.round(L.capCell * k)));
+		g.globalAlpha = 1;
+	}
 	const mid = (e) => {
 		const r = e.getBoundingClientRect();
 		return [r.left + r.width / 2 - gr.left, r.top + r.height / 2 - gr.top];
 	};
 	let at = mid(document.querySelector('.switch i'));
 	blit($('picoff').checked ? 'switch-on' : 'switch-off', at[0], at[1], cb);
+	if (keyboard()) {
+		at = mid($('keysbtn').querySelector('i'));
+		g.globalAlpha = guided ? 1 : 0.45;
+		if (at[0] + gr.left > 0) blit(set + '-board', at[0], at[1], cb);
+		g.globalAlpha = 1;
+	}
 	at = mid(document.querySelector('.state i'));
 	blit(state === 'playing' ? 'dot-on' : 'dot-off', at[0], at[1], cb);
 }
@@ -626,7 +625,50 @@ function move(e) {
 	if ((f.bits & ~was & has) && e.pointerType !== 'mouse') buzz();
 }
 
-/* The game's buttons: drawn, in the keys line, and the only ones read or
+/* A computer's keys. There is a keyboard where there is a mouse, and
+ * anywhere else (a tablet) from the first key that is one of the pad's. The
+ * caps by the buttons say which key is which, and light with them; dim, the
+ * keys do not reach the game now, as another window has the keyboard. Only
+ * a page round this one (the site's demo) knows that better: it says so with
+ * the event keyslamp, true or false. */
+const MOUSE = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
+const KEYS_OFF = 'zyperos.p2.keys';
+const KEY_NAMES = { shift: t('play.key.shift'), enter: t('play.key.enter') };
+let typed1 = false;             /* a key was pressed here */
+let reach = null;               /* what the page round this one says */
+let guided = false;             /* the caps show */
+const keyboard = () => MOUSE.matches || typed1;
+const reaches = () => reach === null ? document.hasFocus() : reach;
+
+function keyName(bit) {
+	const cap = P2PAD.KEYS.find((k) => P2PAD.BIT[k.id] === bit).cap;
+	return KEY_NAMES[cap] || cap.toUpperCase();
+}
+
+function keysLamp() {
+	$('keyslamp').hidden = !(guided && reach === null && state === 'playing' && !reaches());
+	if (L) light();
+}
+
+/* The caps shown, or not, from the bar: kept for the next game */
+function keysShow(on) {
+	$('keysbtn').setAttribute('aria-pressed', on);
+	try {
+		if (on) localStorage.removeItem(KEYS_OFF);
+		else localStorage.setItem(KEYS_OFF, '1');
+	} catch (e) { /* a browser that keeps nothing */ }
+	place();
+	keysLamp();
+}
+
+function keyboardHere() {
+	if (keyboard() === game.classList.contains('keyboard')) return;
+	game.classList.toggle('keyboard', keyboard());
+	place();
+	keysLamp();
+}
+
+/* The game's buttons: drawn, named with their keys, and the only ones read or
  * sent. Any held that it has not got go at once. */
 function setButtons(m) {
 	has = m & ALL;
@@ -636,13 +678,8 @@ function setButtons(m) {
 	const line = [];
 	if (has & DPAD) line.push([t('play.key.arrows'), t('play.dpad')]);
 	for (const b of PAD)
-		if (b.place !== 'dpad' && has & 1 << b.bit) line.push([b.cap || b.keys[0].toUpperCase(), b.label]);
-	$('keys').replaceChildren(...line.map(([cap, what]) => {
-		const item = document.createElement('span'), kbd = document.createElement('kbd');
-		kbd.textContent = cap;
-		item.append(kbd, ' ' + what);
-		return item;
-	}));
+		if (b.place !== 'dpad' && has & 1 << b.bit) line.push([keyName(1 << b.bit), b.label]);
+	$('keys').textContent = line.map(([key, what]) => key + ' ' + what).join(', ');
 	place();
 	update();
 }
@@ -889,8 +926,12 @@ function play() {
 			return;
 		}
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
-		const bit = BY_KEY[(e.key || '').toLowerCase()];
-		if (bit === undefined || !(has & bit)) return;
+		const bit = P2PAD.keyBit(e);
+		if (!(has & bit)) return;
+		if (!typed1) {
+			typed1 = true;
+			keyboardHere();
+		}
 		e.preventDefault();
 		if (keys.get(e.code) === bit) return;
 		keys.set(e.code, bit);
@@ -901,7 +942,14 @@ function play() {
 		e.preventDefault();
 		update();
 	});
-	window.addEventListener('blur', letGo);
+	window.addEventListener('blur', () => { letGo(); keysLamp(); });
+	window.addEventListener('focus', keysLamp);
+	window.addEventListener('keyslamp', (e) => {
+		reach = e.detail;
+		keysLamp();
+	});
+	if (MOUSE.addEventListener) MOUSE.addEventListener('change', keyboardHere);
+	$('keysbtn').addEventListener('click', () => keysShow(!guided));
 	document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); else resume(); });
 	window.addEventListener('pagehide', leave);
 	window.addEventListener('pageshow', back);
@@ -923,6 +971,10 @@ function play() {
 
 	FRAME.gate({ onPin: typed });
 	pinLoad();
+	try {
+		if (localStorage.getItem(KEYS_OFF)) $('keysbtn').setAttribute('aria-pressed', 'false');
+	} catch (e) { /* a browser that keeps nothing */ }
+	game.classList.toggle('keyboard', keyboard());
 	setButtons(NES);
 	show('connecting');
 	connect();

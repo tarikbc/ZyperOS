@@ -450,10 +450,13 @@ int stats_recent(stats_recent_row *out, int max)
 	return r.n;
 }
 
+static bool g_held, g_held_done;   /* stats_hold; the rows are the ones it asked for */
+
 int stats_summarize(stats_window w, bool by_system, long now)
 {
 	fold_ctx f;
 
+	g_held_done = false;            /* another question's rows from here on */
 	f.cutoff = stats_window_start(w, now);
 	f.by_system = by_system;
 	g_nrows = 0;
@@ -463,6 +466,23 @@ int stats_summarize(stats_window w, bool by_system, long now)
 	db_each_prefix(db_lib(), "sess.", fold, &f);
 	qsort(g_rows, g_nrows, sizeof g_rows[0], by_seconds);
 	return g_nrows;
+}
+
+void stats_hold(bool on)
+{
+	/* Held on already: what it has stays (the start's own thread, main.c) */
+	if (!on || !g_held) g_held_done = false;
+	g_held = on;
+}
+
+int stats_summarize_once(stats_window w, bool by_system, long now)
+{
+	int n;
+
+	if (g_held && g_held_done) return g_nrows;
+	n = stats_summarize(w, by_system, now);
+	g_held_done = g_held;
+	return n;
 }
 
 bool stats_at(int i, const char **tag, const char **file,

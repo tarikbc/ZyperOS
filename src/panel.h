@@ -723,6 +723,7 @@ void ds_resume_record(const char *st, const char *lang, const struct stat *befor
                       bool had);
 bool two_screens(const system_cfg *s);
 void prime_home(app *a);
+void draw_home_ahead(app *a);
 void pause_preview_path(char *out, size_t n);
 void quick_bind(app *a, int s, const game_entry *g);
 void persist_dir_ensure(app *a, int s, const game_entry *g);

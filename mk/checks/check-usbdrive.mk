@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-usbdrive
 #| plastron's usbdrive (src/drive.c), the card as a USB drive: never exported while mounted or
 #| held; an export ends on the computer's eject, the cable out for 1.5 s, POWER, or no computer in

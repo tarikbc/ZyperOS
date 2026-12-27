@@ -1,0 +1,75 @@
+# The lines each pick on the Board step puts in an R36S card's r36s-boot.txt.
+# Both installers' tests hold it; r36s.rs's writes it (ZYPEROS_WRITE_LINES=1 cargo test).
+not-sure
+not-sure+motor zy_board=motor
+v12-panel4 zy_panel=4 zy_board_id=v12-panel4
+v12-panel4+motor zy_panel=4 zy_board=motor zy_board_id=v12-panel4
+v12-panel0 zy_panel=0 zy_board_id=v12-panel0
+v12-panel0+motor zy_panel=0 zy_board=motor zy_board_id=v12-panel0
+v21 zy_panel=4v22 zy_light=green zy_board_id=v21
+v21+motor zy_panel=4v22 zy_board=motor zy_light=green zy_board_id=v21
+v21-2537 zy_panel=4 zy_board_id=v21-2537
+v21-2537+motor zy_panel=4 zy_board=motor zy_board_id=v21-2537
+v22 zy_panel=4v22 zy_board_id=v22
+v22+motor zy_panel=4v22 zy_board=motor zy_board_id=v22
+v22-2534 zy_panel=4v22 zy_board_id=v22-2534
+v22-2534+motor zy_panel=4v22 zy_board=motor zy_board_id=v22-2534
+v30 zy_panel=4v22 zy_board_id=v30
+v30+motor zy_panel=4v22 zy_board=motor zy_board_id=v30
+plus-v20 zy_panel=plus zy_board_id=plus-v20
+plus-v20+motor zy_panel=plus zy_board=motor zy_board_id=plus-v20
+rgb20s zy_panel=rgb20s zy_board=rgb20s zy_board_id=rgb20s
+hl-r36h-v20 zy_panel=4 zy_handheld=r36h zy_board_id=hl-r36h-v20
+hl-r36h-v21 zy_panel=4v22 zy_handheld=r36h zy_board_id=hl-r36h-v21
+hl-r45h-v22 zy_panel=r45hv22 zy_handheld=r36hpromax zy_board=r45hv22 zy_board_id=hl-r45h-v22
+hl-r46h-v20 zy_panel=r46h zy_handheld=r46h zy_board=r46h zy_board_id=hl-r46h-v20
+hl-r46h-v22 zy_panel=r46hv22 zy_handheld=r46h zy_board=r46hv22 zy_board_id=hl-r46h-v22
+y02 zy_panel=0 zy_board_id=y02
+y02+motor zy_panel=0 zy_board=motor zy_board_id=y02
+r36xx-v21 zy_panel=4v22 zy_board=r36xx zy_board_id=r36xx-v21
+rk3326-d3 zy_panel=4 zy_board_id=rk3326-d3
+rk3326-d3+motor zy_panel=4 zy_board=motor zy_board_id=rk3326-d3
+v1p3a zy_clone=v1p3a zy_board_id=v1p3a
+v1p8a zy_clone=v1p8a zy_board_id=v1p8a
+v2p1 zy_clone=v2p1 zy_board_id=v2p1
+v2p1a zy_clone=v2p1a zy_board_id=v2p1a
+v3p3 zy_clone=v3p3 zy_board_id=v3p3
+v3pa zy_clone=v3pa zy_board_id=v3pa
+g80p8 zy_clone=g80p8 zy_board_id=g80p8
+g80p9 zy_clone=g80p9 zy_board_id=g80p9
+eep1 zy_clone=eep1 zy_board_id=eep1
+k36p1 zy_clone=k36p1 zy_board_id=k36p1
+eep4 zy_clone=eep4 zy_board_id=eep4
+k36p4 zy_clone=k36p4 zy_board_id=k36p4
+r36prop4 zy_clone=r36prop4 zy_board_id=r36prop4
+rx6h zy_clone=rx6h zy_board_id=rx6h
+ultrav1 zy_clone=ultrav1 zy_board_id=ultrav1
+ultrav2 zy_clone=ultrav2 zy_board_id=ultrav2
+ultrax zy_clone=ultrax zy_board_id=ultrax
+ss2551 zy_clone=ss2551 zy_board_id=ss2551
+ss2601 zy_clone=ss2601 zy_board_id=ss2601
+ssp1 zy_clone=ssp1 zy_board_id=ssp1
+ssp2 zy_clone=ssp2 zy_board_id=ssp2
+ssp4 zy_clone=ssp4 zy_board_id=ssp4
+ss2548 zy_clone=ss2548 zy_board_id=ss2548
+ssv06 zy_clone=ssv06 zy_board_id=ssv06
+panel-0 zy_panel=0 zy_board_id=panel-0
+panel-0+motor zy_panel=0 zy_board=motor zy_board_id=panel-0
+panel-1 zy_panel=1 zy_board_id=panel-1
+panel-1+motor zy_panel=1 zy_board=motor zy_board_id=panel-1
+panel-2 zy_panel=2 zy_board_id=panel-2
+panel-2+motor zy_panel=2 zy_board=motor zy_board_id=panel-2
+panel-3 zy_panel=3 zy_board_id=panel-3
+panel-3+motor zy_panel=3 zy_board=motor zy_board_id=panel-3
+panel-4 zy_panel=4 zy_board_id=panel-4
+panel-4+motor zy_panel=4 zy_board=motor zy_board_id=panel-4
+panel-4v22 zy_panel=4v22 zy_board_id=panel-4v22
+panel-4v22+motor zy_panel=4v22 zy_board=motor zy_board_id=panel-4v22
+panel-plus zy_panel=plus zy_board_id=panel-plus
+panel-plus+motor zy_panel=plus zy_board=motor zy_board_id=panel-plus
+panel-r45hv22 zy_panel=r45hv22 zy_board_id=panel-r45hv22
+panel-r45hv22+motor zy_panel=r45hv22 zy_board=motor zy_board_id=panel-r45hv22
+panel-r46h zy_panel=r46h zy_board_id=panel-r46h
+panel-r46h+motor zy_panel=r46h zy_board=motor zy_board_id=panel-r46h
+panel-r46hv22 zy_panel=r46hv22 zy_board_id=panel-r46hv22
+panel-r46hv22+motor zy_panel=r46hv22 zy_board=motor zy_board_id=panel-r46hv22

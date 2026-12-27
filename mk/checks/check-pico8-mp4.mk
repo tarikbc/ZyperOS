@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-pico8-mp4
 #@ slots: 1
 #| MP4 over your PICO-8 as over a Diatom game (src/mp4hand.h): the queue's file

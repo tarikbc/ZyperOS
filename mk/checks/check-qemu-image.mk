@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-qemu-image
 #| a release's QEMU image on its way to a developer, offline: `tools/qemu-run.sh fetch` from a
 #| stand-in release folder (a release without the image says so; the image goes into image/ with

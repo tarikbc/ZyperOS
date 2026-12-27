@@ -85,6 +85,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | LED Lights | All 6 parts | All 6 parts | All 6 parts | 4 of 6 parts | No (hardware) | No (hardware) | All 6 parts | 4 of 6 parts | Not tried yet (4 of 6 parts) | 4 of 6 parts | All 6 parts | Not tried yet (4 of 6 parts) | Not tried yet (4 of 6 parts) |
 | LED Lights' Color | No (hardware) | No zones | Yes, 3 zones | One light, two colors | No (hardware) | No (hardware) | Yes, 3 zones | One light, two colors | Not tried yet (One light, two colors) | One light, two colors | Yes, 4 zones | Not tried yet (One light, two colors) | Not tried yet (One light, two colors) |
 | Hardware watchdog | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| A kernel that starts sooner | Yes | Yes | Yes | Yes | Yes | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet |
+| The last home first at a start | Not built yet | Not built yet | Not built yet | Yes | Not built yet | Not built yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | How long POWER is held to turn it on | 0.1 to 0.5 s | Not tried yet (0.1 to 2.0 s) | Not tried yet (0.1 to 2.0 s) | 0.1 to 0.5 s | Not tried yet (0.1 to 2.0 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 2.0 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 2.0 s) | 0.1 to 0.5 s | Not tried yet (0.1 to 0.5 s) |
 | Safe power off from a freeze | Not built yet | Not tried yet (Held 6 s) | Not tried yet (Held 6 s) | Not built yet | Not built yet | Not built yet | Not tried yet (Held 6 s) | Not built yet | Not built yet | Not built yet | Not tried yet (Held 6 s) | Not built yet | Not built yet |
 | Temperature | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -139,7 +141,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Clock screensaver | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Russian language | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MP4 shows | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| A kernel that starts sooner | Yes | Not built yet | Not built yet | Tried | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | App store | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
 | Files, with its text editor | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
 | Book reader | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
@@ -175,10 +176,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 - **Clock screensaver** joins Display. (branch `clock-scenes`) ([Board #57](https://zyperos.com/board/57)) ([Board #403](https://zyperos.com/board/403))
 - **Russian language** joins Display. ([pull request #1209](https://github.com/tarikbc/ZyperOS/pull/1209)) ([pull request #1066](https://github.com/tarikbc/ZyperOS/pull/1066)) ([Board #235](https://zyperos.com/board/235))
 - **MP4 shows** joins Sound. (branch `mp4-shows`)
-- **A kernel that starts sooner** joins Power and lights. (branch `r36s-lz4-kernel`) ([Board #353](https://zyperos.com/board/353))
-  - GKD Pixel 2 (Yes): Packed this way already.
-  - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): this work is for the R36S's and the G350's images.
-  - R36S (Tried): its kernel started 0.19 s sooner on one. ([Board #353](https://zyperos.com/board/353))
 - **App store** joins Games and ports. (branch `apps-113`) ([Board #124](https://zyperos.com/board/124)) ([pull request #1221](https://github.com/tarikbc/ZyperOS/pull/1221))
   - Anbernic RG35XX SP (Not built yet): its image cannot start apps yet.
 - **Files, with its text editor** joins Games and ports. (branch `tarikbc/app-files-551081`) ([Board #22](https://zyperos.com/board/22))
@@ -810,6 +807,36 @@ Every handheld has it.
 <details><summary>How the table knows</summary>
 
 Yes where its image carries hwdog.
+
+</details>
+
+### A kernel that starts sooner
+
+- **BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X** (Not tried yet): it is in its image, and nobody has started one with it yet. ([Board #353](https://zyperos.com/board/353))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image carries the kernel compressed, about half as large: U-Boot reads it from the card in less time.
+
+- BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: the R36S's kernel and the same U-Boot
+
+</details>
+
+### The last home first at a start
+
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it.
+- **R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X** (Not tried yet): it is in the R36S's image, which it runs, and nobody has tried it on one yet.
+
+<details><summary>How the table knows</summary>
+
+Yes where its image carries zystart: after a normal power-off, the home as it was last is on the screen while the system still starts.
+
+- GKD Pixel 2: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/px2_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`) sets `BR2_PACKAGE_ZYSTART`
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYSTART`
+- TrimUI Smart Pro: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYSTART`
+- Anbernic RG35XX SP: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYSTART`
+- BatleXP G350: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYSTART`
+- TrimUI Smart Pro S: its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYSTART`
 
 </details>
 

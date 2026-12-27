@@ -222,7 +222,10 @@ can carry the armhf libraries PortMaster's 32-bit ports need, as the
 RK3326 images do: `zyperos/ports-lib32.config` among the flavor's
 `FRAGMENTS` and `lib/ld-linux-armhf.so.3` in its `IMAGE_NEEDS`.
 `configs/lib32_defconfig` builds them (`make -C plastron lib32` alone), and
-`board/zyperos/ports-libs-armhf.txt` lists them.
+`board/zyperos/ports-libs-armhf.txt` lists them. A port may bring an old C++
+library, which then holds for everything in its process, so the image's
+graphics driver must not need the system's: plastron's Mesa has its own
+inside, and `scripts/ports-own-cxx.py` holds each built image to it.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
@@ -998,7 +1001,7 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-kernel-config` | the Pixel 2's kernel config, the RK3326 boards' too, is what its sources make |
 | `check-splash-panel`, `check-splashbright` | the splash's pictures for each panel the image runs, and its first backlight |
 | `check-rgb-lights` | an RGB handheld's frame, levels and zones on its board |
-| `check-third-party-rows` | its package list has a row for each package its defconfig turns on that another board's list names |
+| `check-third-party-rows` | its package list has a row for each package its config turns on that another board's list names or that is plastron's own |
 | `check-pklayer` | the overlay over a port on a display engine's own layer (the A133 handhelds) |
 | `check-tour-shots`, `check-tour-chords` | the tutorial on it, its handheld inside its kept box (`--handheld-box tour`) |
 | `check-shaderdemo` | the Shader list's pictures for its panel, and its payload carrying them |
@@ -1065,6 +1068,8 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **LED Lights.** Add the profile's `side_lights`; plastron's `gauge` in its image, and its board's gauge file. Check: `make check-sidelights`, `make check-gauge`.
 - **LED Lights' Color.** Add `rgb_lights` and `light_zones`, or `one_light`; `FRAME_LEVELS` and `FRAME_ZONES` in its board's gauge file. Check: `make check-rgb-lights`, `make check-devices`.
 - **Hardware watchdog.** Add `hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node (step 4). Check: `make check-hwdog-devices`.
+- **A kernel that starts sooner.** Add the kernel's `Image.lz4` in its image and its flavor, with a U-Boot that unpacks it at speed (`docs/updates.md`, The kernel's form). Check: `make check-plastron-flavors`.
+- **The last home first at a start.** Add `zystart` in its board's own config, with a header of its power chip's and panel's facts (`package/zystart/src/r36s.h`). Check: `make check-zystart`.
 - **How long POWER is held to turn it on.** Add the profile's `pwron`, its power chip from `src/device/pwron_chips.h`. Check: `make check-pwron`, `make check-power-walk`.
 - **Safe power off from a freeze.** Add `-p` on hwdog's two inittab lines, under the time its power chip cuts the power at. Check: `make check-hwdog`.
 - **Temperature.** Add the profile's `thermal_zones`, by its device tree's names. Check: `make check-devices`.

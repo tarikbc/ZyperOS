@@ -254,9 +254,7 @@ static void backups_add(gd_plan *p, const char *dir, const char *const *names, i
  * EBOOT.PBP (persist_base in main.c) */
 static const char *state_base(const char *file, const char *name, bool hooked)
 {
-	const char *base = base_of(file);
-
-	return base != file && (hooked || !strcasecmp(base, "EBOOT.PBP")) ? name : base;
+	return lib_state_base(file, name, hooked);
 }
 
 const char *gd_state_base(const char *file, const char *name, bool hooked)
@@ -506,6 +504,12 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		return false;
 	}
 	snprintf(romdir, sizeof romdir, "%s/%s", card->roms, g->folder);
+	{
+		const char *slash = strrchr(card->roms, '/');
+
+		snprintf(p->top, sizeof p->top, "%.*s", slash ? (int)(slash - card->roms) : 1,
+		         slash ? card->roms : ".");
+	}
 	/* A port is a script at the top of its shelf (lib_shelf_scripts: a
 	 * port's folder is its data, never a game of its own) */
 	if (!strcmp(core, "port"))
@@ -735,8 +739,9 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	/* 6. Its cheats (src/cheats.h, DESIGN.md 11.66): the player's file by
 	 * the stem and by the file's own name (NextUI's), and libretro's folder
 	 * for it, in Cheats/<console>/; the stem's stay while a game of the same
-	 * stem is on the shelf */
-	if (card->cheats) {
+	 * stem is on the shelf. Sync on: they stay, since Cheats/ is one of its
+	 * folders and the other devices would lose theirs */
+	if (card->cheats && !card->keep_saves) {
 		if (shares_stem_in(others, nothers, g->folder, stem)) {
 			p->kept++;
 		} else {
@@ -859,7 +864,7 @@ static int apart(const char *path)
 }
 
 /* One path: GD_WENT, GD_NOT_THERE, or GD_STAYED when it would not go */
-static int run_one(const char *path, gd_kind kind, gd_done *d)
+static int run_one(const char *path, gd_kind kind, const char *top, gd_done *d)
 {
 	struct stat st;
 	int r;
@@ -867,7 +872,9 @@ static int run_one(const char *path, gd_kind kind, gd_done *d)
 	if (card2io_lstat(path, &st) != 0) return errno == ENOENT ? GD_NOT_THERE : GD_STAYED;
 	switch (kind) {
 	case GD_TREE:
-		return S_ISDIR(st.st_mode) && tree_delete(path, 0, d) ? GD_WENT : GD_STAYED;
+		/* Its kept files leave it first (src/leftover.h) */
+		return S_ISDIR(st.st_mode) && !card2io_lift(path, top) && tree_delete(path, 0, d)
+		       ? GD_WENT : GD_STAYED;
 	case GD_EMPTY_DIR:
 		/* One with something left in it stays, as it should */
 		if (S_ISDIR(st.st_mode) && card2io_rmdir(path) == 0) { d->folders++; return GD_WENT; }
@@ -907,22 +914,22 @@ void gd_plan_run(const gd_plan *p, gd_done *out)
 	if (p->why != GD_OK || p->n <= 0) return;
 	/* The game first; its other files from the plan's next entries that are
 	 * still in its console's folder (a sheet's tracks, the set's CHD) */
-	out->went[0] = (unsigned char)run_one(p->path[0], (gd_kind)p->kind[0], out);
+	out->went[0] = (unsigned char)run_one(p->path[0], (gd_kind)p->kind[0], p->top, out);
 	out->game_gone = out->went[0] != GD_STAYED;
 	if (!out->game_gone) { out->failed = 1; return; }
 	for (i = 1; i < p->n; i++) {
 		out->went[i] = beside_stayed(p, out, i) ? GD_STAYED
-		                                        : (unsigned char)run_one(p->path[i], (gd_kind)p->kind[i], out);
+		                                        : (unsigned char)run_one(p->path[i], (gd_kind)p->kind[i], p->top, out);
 		if (out->went[i] == GD_STAYED) out->failed++;
 	}
 }
 
 int gd_forget(const char *folder, const char *tag, const char *file)
 {
-	return gd_forget_with(folder, tag, file, false);
+	return gd_forget_with(folder, tag, file, false, false);
 }
 
-int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play)
+int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play, bool keep_cheats)
 {
 	char key[LIB_PATH * 2 + 64];
 	int n = 0;
@@ -945,7 +952,7 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	/* And its cheats' switches, the first cheat's question and the crash
 	 * question (src/cheats.h, DESIGN.md 11.66) */
 	snprintf(key, sizeof key, "cheats.%s.%s", tag, file);
-	if (db_del(db_lib(), key)) n++;
+	if (!keep_cheats && db_del(db_lib(), key)) n++;
 	snprintf(key, sizeof key, "cheats-asked.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
 	snprintf(key, sizeof key, "cheats-crash.%s.%s", tag, file);

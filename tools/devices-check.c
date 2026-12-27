@@ -1519,6 +1519,8 @@ static void throttle_trips(void)
 		ck(thermal_trip_set(px, 1, 90000, root, &w) == -1 && w == 1, "a zone that refuses it: -1, the other written");
 		ck(trip_read(root, 0, 1) == 90000 && trip_read(root, 1, 1) == 85000, "the other zone takes it all the same");
 		chmod(path, 0644);
+	} else {
+		printf("  skipped: a zone that refuses the write, a file's mode does not stop root\n");
 	}
 
 	while (nmade > 0) remove(made[--nmade]);

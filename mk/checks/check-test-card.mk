@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-test-card
 #| a test card's own pre-release (`tools/test-card.sh`, docs/releases/README.md, "Test cards"),
 #| against a git remote in a temporary folder and a stand-in gh on PATH: a dry run changes nothing;

@@ -2,4 +2,6 @@
 # ZyperOS's boot screen. Started from /etc/inittab as the very first thing, not
 # by rcS, so it doesn't wait for the rest of system setup. It stays running:
 # the picture lasts only as long as its framebuffer does.
-[ "$1" = start ] && /usr/lib/zyperos/splash > /dev/null 2>&1 &
+# None where the start's first program has the logo there (package/zystart): it
+# starts this same program itself when the home does not come.
+[ "$1" = start ] && [ ! -e /dev/early.logo ] && /usr/lib/zyperos/splash > /dev/null 2>&1 &

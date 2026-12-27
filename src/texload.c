@@ -5,6 +5,7 @@
 #include <string.h>
 #include <SDL.h>
 #include <SDL_image.h>
+#include "startearly.h"
 #include "texload.h"
 #include "cartlabel.h"
 
@@ -285,7 +286,7 @@ bool texload_start(void)
 	for (k = 0; k < NWORKERS; k++) {
 		char name[24];
 		snprintf(name, sizeof name, "zyperos-texload%d", k);
-		g_thread[k] = SDL_CreateThread(worker, name, (void *)(intptr_t)k);
+		g_thread[k] = start_early_thread(worker, name, (void *)(intptr_t)k);
 	}
 	if (!g_thread[0]) {
 		/* None at all: fall back to decoding on the frame, as before. */

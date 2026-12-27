@@ -4,7 +4,11 @@
  * scales each direction by a gain of its own (plastron's kernel patch
  * 8-px2-joypad-stick-tuning, the files abs_{x,y,rx,ry}_{neg,pos}_tuning,
  * percent, 1 to 1000), before its clamp at full scale and its invert, so
- * every program reading the pad gets what the driver gives; the Brick Pro's
+ * every program reading the pad gets what the driver gives. It reads the
+ * sticks in millivolts (plastron's kernel patch
+ * 9-px2-joypad-stick-millivolts), where it read the ADC's count before, so
+ * a reach kept from then is in other units and converted once, where the
+ * driver says that it reads millivolts (unit and mv_of_count, below); the Brick Pro's
  * brick-pad (plastron's Brick kernel patch 0057) has the same files, the
  * same device tree properties and the same rule. A device with this file in
  * its build (src/device/build.h, `sticks`) has these sticks; the folder is
@@ -174,6 +178,51 @@ int rocknix_sticks_own(const char *dir)
 	return rocknix_sticks_write(dir, g);
 }
 
+/* What a read at the measure counts in, as the driver says it (abs_unit,
+ * plastron's 9-px2-joypad-stick-millivolts): "mv" for one that reads its
+ * sticks in millivolts. NULL, the first unit, for one with no such file:
+ * rocknix-singleadc-joypad on an older system, which reads the ADC's count,
+ * 1024/1800 of the millivolts, and brick-pad, whose converters on I2C count
+ * as they always did. Never from the device tree, which is the same on the
+ * older system: this launcher runs on it too, a card's folder being newer
+ * than its image. */
+static const char *unit_of_dir(const char *dir)
+{
+	char path[320], text[8];
+	int fd;
+	ssize_t k;
+
+	if (!*dir) return NULL;
+	snprintf(path, sizeof path, "%s/abs_unit", dir);
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return NULL;
+	k = read(fd, text, sizeof text - 1);
+	close(fd);
+	if (k <= 0) return NULL;
+	text[k] = '\0';
+	return !strcmp(text, "mv\n") ? "mv" : NULL;
+}
+
+/* A reach measured at gain 100 when the joypad read the ADC's count, as the
+ * same push reads in millivolts. The driver takes its dead zone off before
+ * the gain and stretches the rest to full scale: a push of p reads
+ * FULL * (p - dead) / (FULL - dead). So the push is worked back from the
+ * reach, made millivolts (1800 to the count's 1024), and read again; no
+ * reach passes full scale. */
+static int mv_of_count(const char *dir, int reach)
+{
+	const double full = STICKCAL_FULL;
+	char node[320];
+	double dead, push, mv;
+
+	if (!*dir || reach <= 0) return 0;
+	snprintf(node, sizeof node, "%s/of_node", dir);
+	dead = tree_u32(node, "button-adc-deadzone", 0);
+	if (dead < 0 || dead >= full) return 0;
+	push = reach * (full - dead) / full + dead;
+	mv = full * (push * 1800 / 1024 - dead) / (full - dead);
+	return mv < full ? (int)(mv + 0.5) : STICKCAL_FULL;
+}
+
 /* ---- the reader -------------------------------------------------------- */
 
 static bool here(void)                            { return *rocknix_sticks_dir() != '\0'; }
@@ -181,9 +230,12 @@ static int  measure(void)                         { return rocknix_sticks_measur
 static bool read_gains(int g[STICKCAL_DIRS])      { return rocknix_sticks_read(rocknix_sticks_dir(), g); }
 static int  write_gains(const int g[STICKCAL_DIRS]) { return rocknix_sticks_write(rocknix_sticks_dir(), g); }
 static int  own(void)                             { return rocknix_sticks_own(rocknix_sticks_dir()); }
+static const char *unit(void)                     { return unit_of_dir(rocknix_sticks_dir()); }
+static int  from_first(int reach)                 { return mv_of_count(rocknix_sticks_dir(), reach); }
 
 static const stickcal_gains reader = {
-	.here = here, .measure = measure, .read = read_gains, .write = write_gains, .own = own,
+	.here = here, .measure = measure, .read = read_gains, .write = write_gains, .own = own, .unit = unit,
+	.from_first = from_first,
 };
 
 const stickcal_gains *plat_stick_gains(void)

@@ -12,6 +12,7 @@
 
 &{/} {
 	model = "R36S clone: RX6H";
+	zyperos,jack-proven;
 	zyperos,no-menu-key;	/* its case has no FN */
 };
 

@@ -9,6 +9,7 @@
 #include "texload.h"
 #include "systemart_data.h"
 #include "platform.h"
+#include "startword.h"
 #include <SDL_image.h>
 #include <assert.h>
 #include <math.h>
@@ -369,6 +370,57 @@ int main(void)
     assert(!h.atlas.tex);
     assert(home_draw(&h,r,HOME_GALLERY,&missing,1,0,"No games","Open games",0,true)==UINT32_MAX);
     assert(home_draw(&h,r,HOME_GALLERY,NULL,0,0,"","",0,true)==UINT32_MAX);
+    /* A first picture waits for its icons or is not drawn: one still on its
+     * way counts as missing, one with no file does not (it never comes) */
+    home_free(&h); home_reset(&h,0,1,0);
+    assert(home_stills_in(&h));
+    assert(texload_start());
+    home_stills_only=home_stills_keep=true;
+    home_prepare(&h,r,"design/systems",items,5,0,0);
+    assert(!home_stills_in(&h));
+    until=SDL_GetTicks()+5000;
+    while(SDL_GetTicks()<until && !home_stills_in(&h)) {
+        texload_got got;
+        while(texload_take(&got)) {
+            assert(home_accept(&h,r,got.sys,got.idx,&got.surf));
+            if(got.surf) SDL_FreeSurface(got.surf);
+        }
+        SDL_Delay(1);
+    }
+    assert(home_stills_in(&h));
+    texload_stop();
+    home_stills_keep=false;
+    home_free(&h); home_reset(&h,0,1,0);
+    home_prepare(&h,r,"design/systems",items,5,0,0);     /* the kept ones are given back */
+    home_free(&h); home_reset(&h,0,1,0);
+    home_prepare(&h,r,"/no/such/home-art",items,1,0,0);
+    assert(home_stills_in(&h));
+    /* The icons' pixels in an image's empty room, as its first plain start
+     * makes them: open and empty, made, and then every one of them without a
+     * file; one that is not among them is said to be missed */
+    {
+        char room[]="/tmp/home-room-XXXXXX";
+        int fd=mkstemp(room), ids[4];
+        struct room_icons head;
+
+        assert(fd>=0 && !unlink(room) && !ftruncate(fd,(off_t)ROOM_AT(ROOM_ICONS(2))));
+        for(int i=0;i<4;i++) ids[i]=home_asset(items[i].key);
+        assert(!home_pack_open(dup(fd)));
+        assert(home_pack_make("design/systems",ids,4));
+        assert(pread(fd,&head,sizeof head,(off_t)ROOM_AT(ROOM_ICONS(0)))==(ssize_t)sizeof head);
+        assert(head.magic==ICONS_MAGIC && head.n==4 && head.turn==1);
+        assert(home_pack_open(fd));
+        assert(!home_pack_make("design/systems",ids,4));  /* the same ones: nothing is written */
+        home_stills_keep=home_pack_only=true; home_pack_missed=false;
+        home_free(&h); home_reset(&h,0,4,0);
+        home_prepare(&h,r,"/no/such/home-art",items,4,0,0);
+        assert(!home_pack_missed && home_stills_in(&h) && h.atlas.tex);
+        for(int i=0;i<4;i++) assert(h.still[i].tex);
+        home_free(&h); home_reset(&h,0,5,0);
+        home_prepare(&h,r,"/no/such/home-art",items,5,0,0);
+        assert(home_pack_missed && !home_stills_in(&h));
+        home_stills_only=home_stills_keep=home_pack_only=home_pack_missed=false;
+    }
     /* The Brick's screen is the window (src/device/brick.c, the file this
      * host build runs): no frame of the home is drawn over the last one's
      * picture there, as a swap leaves an older page of fb0 under it, so the
@@ -376,6 +428,6 @@ int main(void)
      * flickering menu, 2026-11-21). Only desk mode's screen texture keeps it. */
     assert(!plat_screen_kept());
     home_free(&h); page_fonts_quit(); ui_quit(); SDL_DestroyRenderer(r); SDL_FreeSurface(surface); IMG_Quit(); SDL_Quit();
-    puts("ok: home choice, labels, motion, cached music, renderer state, bounded assets, worker isolation, missing art, and no focus frame on a screen that is not kept");
+    puts("ok: home choice, labels, motion, cached music, renderer state, bounded assets, worker isolation, missing art, a first picture with all its icons or none, their pixels made in an empty room, and no focus frame on a screen that is not kept");
     return 0;
 }

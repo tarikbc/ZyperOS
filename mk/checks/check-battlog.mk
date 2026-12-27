@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-battlog
 #| the battery's log on the TrimUI Brick, the Brick Pro and the Smart Pro (plastron's
 #| `/usr/lib/zyperos/battlog`, the board's `/etc/default/battlog`) on a stand-in board: the

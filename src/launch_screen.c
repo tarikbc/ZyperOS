@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "startparent.h"
+#include "usbport.h"
 #include "launch_screen.h"
 #include "shelf_draw.h"
 #include "meshd.h"
@@ -411,9 +413,6 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_ACCEPT);
 	bgm_hold(BGM_HOLD_GAME, true);              /* faded under the loading screen */
 	fprintf(stderr, "port: %s\n", path);
-	/* What px2-open's status says while no launcher runs to say it, with
-	 * launch.sh's process for its quit (src/ctl.h) */
-	ctl_port_write(ctl_dir(), (int)getppid(), (long)time(NULL), path);
 	/* Its play time, which launch.sh closes as it ends (stats.h, "a program
 	 * of its own"): the game on Recents, its time on Played. Not PortMaster
 	 * itself, which installs games and is none; Splore is where its carts
@@ -444,6 +443,11 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	port_quiet_hand(port_keeps_mp4(core));
 	anim_launch(a);
 	port_loading_screen(a, s);
+	/* What px2-open's status says while no launcher runs to say it, with
+	 * launch.sh's process for its quit (src/ctl.h) */
+	start_parent_wait();
+	usbport_keep_again();
+	ctl_port_write(ctl_dir(), (int)start_parent(), (long)time(NULL), path);
 	/* "Getting hot" for portkeys to show over the port, which this process
 	 * is not there to render then (src/portmenu.h), in either theme, as Auto
 	 * can turn it while the port runs */

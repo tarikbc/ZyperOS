@@ -216,13 +216,16 @@ BOARDS = {
     # use-ext-amplifier, the sound card's spk-con-gpio). It has no FN key,
     # though its stock trees list the line (gpio3 PB2). Its lights are the
     # K36's two. That unit on v3p3:
-    # a picture, no sticks (their enable is another line) and no speaker
+    # a picture, no sticks (their enable is another line) and no speaker.
+    # On this overlay the unit had its picture, both sticks, its speaker and
+    # its headphones, and its jack's line moved with each plug
     'rx6h': dict(stock='RX6H/Stock V1', name='RX6H', also=['RX6H/Stock V2'], vendor=True,
                  file='rf3700kg3sa_boe.dtb', sticks_tree='rx6h/rk3326-rx6h-linux.dtb', inverts=RIGHT,
                  blue=P('gpio0 PA0'),
                  reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                  amp=P('gpio3 PA7'), card=AMPLIFIED, mah=3145, init=151,
-                 mode='30000 640,46,2,44 480,16,2,14', no_menu_key=True),
+                 mode='30000 640,46,2,44 480,16,2,14', no_menu_key=True,
+                 jack_proof='its owner\'s logs, 2026-12-26: low at nine starts, high with each plug, low again after'),
     # The R36 Ultra: its two stock trees, the same 720x720 panel at 50 and
     # 45 MHz; its sdio is its RK915 Wi-Fi's, no second slot: both trees'
     # wireless-wlan, wifi_chip_type "rk915", its enable on gpio0 PA2

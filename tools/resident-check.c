@@ -1050,6 +1050,8 @@ int main(int argc, char **argv)
 	check_pid_is();
 #ifdef __linux__
 	check_one_diatom();
+#else
+	printf("  skipped: launch.sh's own Diatom in the process list, its /proc is Linux's\n");
 #endif
 
 	if (failures) { printf("%d resident check(s) failed\n", failures); return 1; }

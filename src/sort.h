@@ -215,7 +215,7 @@ static inline void sort_apply(game_entry *v, int n, int order, const char *tag)
 	if (order < 0 || order >= SORT_COUNT) order = 0;
 
 	if (sort_needs_stats(order)) {
-		stats_summarize(STATS_ALL, false, (long)time(NULL));
+		stats_summarize_once(STATS_ALL, false, (long)time(NULL));
 		for (i = 0; i < n; i++) {
 			v[i].play_secs = 0;
 			v[i].last_played = 0;
@@ -300,7 +300,7 @@ static inline bool sort_apply_owned(game_entry *v, int *owner, int n, int order,
 	if (order < 0 || order >= SORT_COUNT) order = 0;
 
 	if (sort_needs_stats(order)) {
-		stats_summarize(STATS_ALL, false, (long)time(NULL));
+		stats_summarize_once(STATS_ALL, false, (long)time(NULL));
 		for (i = 0; i < n; i++) {
 			v[i].play_secs = 0;
 			v[i].last_played = 0;
@@ -377,7 +377,7 @@ static inline bool sort_apply_places(game_entry **g, int *owner, int n, int orde
 	if (!g || !owner || n <= 0) return true;
 	if (order < 0 || order >= SORT_COUNT) order = 0;
 	if (sort_needs_stats(order)) {
-		stats_summarize(STATS_ALL, false, (long)time(NULL));
+		stats_summarize_once(STATS_ALL, false, (long)time(NULL));
 		for (i = 0; i < n; i++) {
 			g[i]->play_secs = 0;
 			g[i]->last_played = 0;

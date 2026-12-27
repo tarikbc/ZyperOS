@@ -20,6 +20,7 @@ config BR2_PLASTRON_LIB32_WORLD
 	  for its GBM backend there, where package/lib32 puts them.
 
 source "$BR2_EXTERNAL_PX2_PATH/package/splash/Config.in"
+source "$BR2_EXTERNAL_PX2_PATH/package/zystart/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/mesa3d-px2/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/powerkey/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/jackswitch/Config.in"

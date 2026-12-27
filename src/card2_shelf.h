@@ -8,7 +8,9 @@
  *   - The home comes at its usual time with the system card's games; the
  *     second card's are listed on a thread of their own once cardslot has it
  *     mounted, and join the shelves in one step on the shelf's pass, each
- *     shelf's cursor on the game it was on. While cardslot reads or checks
+ *     shelf's cursor on the game it was on. The listing is kept on the
+ *     system card, so the next start has them at once and reads the card
+ *     again behind them. While cardslot reads or checks
  *     it, or its games are listed, the card's mark pulses in the status
  *     corner (card2_shelf_busy).
  *   - A card the launcher has not seen asks once (by its serial) whether
@@ -29,9 +31,34 @@
 
 #include <stdbool.h>
 
+/* Once at the start, before the first frame, with the system card's games
+ * and the place on the shelves: where that card has no game, and the second
+ * card is mounted, used, and the one whose listing the last start kept
+ * (src/card2lib.h), its games are on the first frame. Nothing here waits for
+ * the card: neither its mount nor its check, and nothing is read from it. In
+ * every other case the first frame is the system card's, as it always was. */
+void card2_shelf_first(app *a);
 /* A pass of the shelf's loop, after its first frame: the card's state
  * followed, a listing that is done joined, the question asked */
 void card2_shelf_step(app *a);
+/* The same without the question, for a page over the shelf that says what
+ * the card is doing (MENU > Downloads with no games) */
+void card2_shelf_step_quiet(app *a);
+
+/* While no second card's games are in the library: whether they may still
+ * come, and what is done with the card until then. What says "No games yet"
+ * asks this first, since only the card's end of it says whether that is so:
+ * NONE once it is read, and with no card in, one not used, or one that
+ * cannot be read. */
+typedef enum { CARD2_COMING_NONE, CARD2_COMING_READING, CARD2_COMING_CHECKING } card2_coming;
+card2_coming card2_shelf_coming(void);
+/* The games the read under way has found so far (0 with none, or before its
+ * first), and how many an earlier read of the same card found into `of`, 0
+ * when that is not known */
+int card2_shelf_found(int *of);
+/* Goes up each time the shelves are built with other games of the second
+ * card: what counts them counts again */
+unsigned card2_shelf_joins(void);
 
 /* Whether `g` is a second card's game while its card is out: drawn grey,
  * and A on it refused */

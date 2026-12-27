@@ -1218,7 +1218,8 @@ bool es_list_rename(const char *roms, const char *folder, const char *file, cons
 		}
 	snprintf(p, sizeof p, "%s/%s/gamelist.xml", roms, folder);
 	snprintf(tmp, sizeof tmp, "%s.part", p);
-	if ((f = card2io_fopen(tmp, "wb"))) {
+	/* A part a power cut left may be the list's own data (src/leftover.h) */
+	if (!card2io_drop(tmp, p) && (f = card2io_fopen(tmp, "wb"))) {
 		const char *at = buf;
 		bool w = true;
 

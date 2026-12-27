@@ -342,6 +342,7 @@ def alsa_try(tmp):
     if sys.platform != 'linux':
         r = subprocess.run([str(BINARY), '--alsa-try'], capture_output=True, text=True)
         check(r.returncode == 2 and 'no ALSA' in r.stderr, 'no ALSA in this build: it says so (exit 2)')
+        print('skipped: a chain that opens and one that does not, no ALSA on this computer')
         return
     base = '/usr/share/alsa/alsa.conf'
     if not os.path.exists(base):

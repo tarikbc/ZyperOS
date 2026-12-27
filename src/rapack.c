@@ -252,6 +252,11 @@ static int pack_locked(const char *set_path, const char (*names)[RP_NAME], int n
 
 	/* Written beside it */
 	snprintf(tmp, sizeof tmp, "%s.new", pack);
+	/* One a power cut left may be the pack's own data (src/leftover.h) */
+	if (card2io_drop(tmp, pack)) {
+		if (of) fclose(of);
+		return -1;
+	}
 	at = RP_HEAD + (uint32_t)nitems * RP_ENTRY;
 	for (i = 0; i < nitems; i++) {
 		items[i].off = at;

@@ -269,7 +269,7 @@
         </div>
 
         <figure class="p2-friend">
-          <div class="p2-phone" role="group" aria-label="Player 2 game and touch controls" aria-describedby="p2-demo-note p2-keyboard-help">
+          <div class="p2-phone" role="group" aria-label="Player 2 game and touch controls" aria-describedby="p2-demo-note p2-keys-said">
             <i class="p2-phone-side p2-phone-action" aria-hidden="true"></i><i class="p2-phone-side p2-phone-volume" aria-hidden="true"></i><i class="p2-phone-side p2-phone-power" aria-hidden="true"></i>
             <div class="p2-phone-glass">
               <div class="p2-ios-status" aria-hidden="true"><span>9:41</span><i class="p2-island"></i><span class="p2-ios-icons"><i class="p2-signal"></i><i class="p2-wifi"></i><i class="p2-battery"></i></span></div>
@@ -284,12 +284,21 @@
           </div>
           <figcaption><span class="p2-player-dot p2-player-two"></span><strong>Player 2</strong><span>You control this one</span></figcaption>
           <p class="p2-phone-help">A jumps. Hold A to fly. B barks.</p>
+          <div class="p2-keys" data-p2-keys hidden>
+            <p class="p2-keys-lamp" aria-hidden="true" data-own-words><i></i><span data-p2-lamp></span></p>
+            <ul aria-hidden="true">
+              <li><span class="p2-arrows"><canvas data-p2-cap="up"></canvas><canvas data-p2-cap="left"></canvas><canvas data-p2-cap="down"></canvas><canvas data-p2-cap="right"></canvas></span><span>Move</span></li>
+              <li><canvas data-p2-cap="a"></canvas><span>Jump. Hold to fly.</span></li>
+              <li><canvas data-p2-cap="b"></canvas><span>Bark</span></li>
+            </ul>
+            <p class="p2-keys-esc" aria-hidden="true"><canvas data-p2-cap="esc"></canvas><span>Pause and scroll</span></p>
+            <p class="visually-hidden" id="p2-keys-said">On a keyboard, the arrow keys move Zyper, X jumps and flies, Z barks, and Escape pauses, so the arrows scroll the page again.</p>
+          </div>
         </figure>
       </div>
 
       <div class="p2-demo-note" id="p2-demo-note">
         <p>The phone shows the real Player 2 page. The game is an original one for this demo. It does not use NES emulation or connect to a device.</p>
-        <p id="p2-keyboard-help" hidden>Click the phone to use a keyboard: the arrow keys, X for A, Z for B, Enter for START.</p>
       </div>
       <div class="p2-details">
         <p><strong>Open. Scan. Play.</strong>Open Player 2 from the NES game menu. Your friend scans the code and plays in their browser.</p>

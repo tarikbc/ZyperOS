@@ -16,12 +16,14 @@ done
 grep -q '^device_late() { :; }' sd/zyperos/launch.sh; ck $? 0 "launch.sh has device_late's default, nothing"
 # Where the loop uses them: the home asked right after the launcher ended; the word of the script only on the way
 # of a launcher that ended on its own, after the ways of a power-off, a restart, USB Drive and a port
-n_run=$(grep -n '^	\./zyperos\.elf >> "\$LOG" 2>&1$' sd/zyperos/launch.sh | cut -d: -f1)
+n_run=$(grep -n '^		\./zyperos\.elf >> "\$LOG" 2>&1$' sd/zyperos/launch.sh | cut -d: -f1)
 n_home=$(grep -n '^	if late_home; then DREW=1; else DREW=0; fi$' sd/zyperos/launch.sh | cut -d: -f1)
 n_port=$(grep -n '^		run_port "\$PORT"' sd/zyperos/launch.sh | cut -d: -f1)
 n_word=$(grep -n '^	\[ "\$DREW" = 1 \] || late_no_home$' sd/zyperos/launch.sh | cut -d: -f1)
 n_end=$(grep -n '^	now_s; END=\$NOW$' sd/zyperos/launch.sh | cut -d: -f1)
-ck "$((n_home - n_run))" 1 "the loop asks for the home's mark right after the launcher ended"
+n_first=$(grep -n '^		early_wait$' sd/zyperos/launch.sh | cut -d: -f1)
+# The launcher that was there first is waited for in the other half of the same if
+ck "$((n_home - n_run)) $((n_run - n_first))" "2 3" "the loop asks for the home's mark right after the launcher ended"
 [ "${n_port:-0}" -lt "${n_word:-0}" ] && [ "${n_word:-0}" -lt "${n_end:-0}" ]; ck $? 0 "the script's word is only on the way of a launcher that ended on its own"
 ck "$(grep -c 'late_no_home$' sd/zyperos/launch.sh)" 1 "and nowhere else"
 
@@ -31,7 +33,7 @@ settle() { i=0; while [ "$(ran "$1")" -lt "$2" ] && [ $i -lt 50 ]; do sleep 0.1;
 quick() { "$@" & q=$!; i=0; while kill -0 $q 2> /dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
 	if kill -0 $q 2> /dev/null; then kill $q 2> /dev/null; return 1; fi; }
 # A boot in folder $1: the lines of launch.sh on it
-boot() { D=$1; mkdir -p "$D"; LATE=$D/late; LOG=$D/log; : >> "$LOG"; eval "$LINES"
+boot() { D=$1; mkdir -p "$D"; LATE=$D/late; LOG=$D/log; EARLY=; : >> "$LOG"; eval "$LINES"
 	device_late() { echo "the device's late work ran"; echo ran >> "$D/ran"; }; }
 
 # 1. The launcher's word
@@ -50,6 +52,11 @@ late_home; ck $? 0 "2: the launcher that ended had drawn its home"
 late_home; ck $? 1 "2: the next launcher drew none"
 quick late_no_home; ck $? 0 "2: the script's word after the launcher's does not wait"
 sleep 0.5; ck "$(ran "$D")" 1 "2: a launcher that dies after the word does not run device_late twice"
+# 2b. A launcher there before the script: its home's mark is this start's, and stays
+boot "$T/2b"; EARLY=1; : > "$LATE.home"; late_wait
+late_home; ck $? 0 "2b: the home of the launcher that was there first counts"
+echo 1 1<> "$LATE"; settle "$D" 1
+
 # 3. This script run again in the same boot (after USB Drive)
 late_wait; sleep 0.5
 [ -e "$LATE" ]; ck $? 1 "3: the script run again in the same boot makes no FIFO"

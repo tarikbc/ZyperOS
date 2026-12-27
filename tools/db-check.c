@@ -766,6 +766,114 @@ static void one_connection_two_threads(void)
 	db_close(d);
 }
 
+/* The settings read whole at a start's open (db_init_beside): the same answers
+ * as the table's, one by one and by every walk, and the table's again from the
+ * first write on */
+struct walk { char text[4096]; size_t n; int rows; };
+static bool walked(const char *k, const char *v, void *ctx)
+{
+	struct walk *w = ctx;
+	int n = snprintf(w->text + w->n, sizeof w->text - w->n, "%s=%s\n", k, v);
+
+	if (n < 0 || (size_t)n >= sizeof w->text - w->n) return false;
+	w->n += (size_t)n;
+	w->rows++;
+	return true;
+}
+struct beside { pthread_t t; int (*fn)(void *); void *ctx; };
+static void *beside_run(void *u) { struct beside *b = u; b->fn(b->ctx); return NULL; }
+static struct beside g_beside;
+static void *beside_begin(int (*fn)(void *), void *ctx)
+{
+	g_beside.fn = fn;
+	g_beside.ctx = ctx;
+	return pthread_create(&g_beside.t, NULL, beside_run, &g_beside) ? NULL : &g_beside;
+}
+static void *beside_none(int (*fn)(void *), void *ctx) { (void)fn; (void)ctx; return NULL; }
+static void beside_join(void *t) { pthread_join(((struct beside *)t)->t, NULL); }
+
+static void a_start_reads_the_settings_whole(void)
+{
+	static const char *const keys[] = { "volume", "fav.GBA\tA [b] (c).zip", "fav.GBA", "fav.", "fav.GBA\tzz", "empty", "\xc3\xa9", "none", "", "zzz" };
+	static const char *const globs[] = { "fav.*", "*.MUSE*", "*", "none*", "fav.GBA\t*" };
+	static struct walk a, b;
+	char x[128], y[128];
+	unsigned i, turn;
+	db *plain;
+
+	printf("a start's settings, read whole, answer as the table does:\n");
+	db_shutdown();
+	scrub();
+	plain = db_open(DEV, DB_DEVICE);
+	db_set_str(plain, "fav.GBA\tA [b] (c).zip", "1");
+	db_set_str(plain, "fav.GBA\tB.zip", "a value with = and \xc3\xa9");
+	db_set_str(plain, "fav.SFC\tB.zip", "2");
+	db_set_str(plain, "sort.MUSE", "3");
+	db_set_str(plain, "empty", "");
+	db_set_str(plain, "\xc3\xa9", "high");
+	db_set_int(plain, "volume", 13);
+	for (turn = 0; turn < 2; turn++) {
+		ck(db_init_beside(DEV, LIB, BOOT, turn ? beside_none : beside_begin, beside_join), "both open");
+		ck(db_lib() && db_dev(), "both are there");
+		for (i = 0; i < sizeof keys / sizeof *keys; i++) {
+			bool g = db_get_str(plain, keys[i], x, sizeof x, "no"), h = db_get_str(db_dev(), keys[i], y, sizeof y, "no");
+
+			ck(g == h && !strcmp(x, y), "the same value");
+			ck(db_has(plain, keys[i]) == db_has(db_dev(), keys[i]), "the same has");
+		}
+		for (i = 0; i < sizeof globs / sizeof *globs; i++) {
+			ck(db_any_glob(plain, globs[i]) == db_any_glob(db_dev(), globs[i]), "the same any");
+		}
+		memset(&a, 0, sizeof a);
+		memset(&b, 0, sizeof b);
+		db_each_prefix(plain, "fav.GBA", walked, &a);
+		db_each_prefix(db_dev(), "fav.GBA", walked, &b);
+		ck(a.rows == 2 && b.rows == 2 && !strcmp(a.text, b.text), "the same walk by a prefix");
+		db_set_str(plain, "volume", "14");
+		ck(db_get_int(db_dev(), "volume", 0) == 13, "another handle's write is not seen while they are kept");
+		ck(db_in_memory(db_dev()) && !db_in_memory(plain), "one is in memory, the other is not");
+		if (turn) db_kept_end();
+		else db_set_str(db_dev(), "own", "1");
+		ck(!db_in_memory(db_dev()), "and it ends with a write");
+		ck(db_get_int(db_dev(), "volume", 0) == 14, "from the first write, or db_kept_end, the table answers");
+		ck(turn || db_get_int(db_dev(), "own", 0) == 1, "and has the write");
+		db_set_int(plain, "volume", 13);
+		db_shutdown();
+	}
+	ck(db_init(DEV, LIB, BOOT), "a plain open");
+	db_get_int(db_dev(), "volume", 0);
+	db_set_int(plain, "volume", 15);
+	ck(db_get_int(db_dev(), "volume", 0) == 15, "a plain open always asks the table");
+	db_shutdown();
+	db_close(plain);
+	scrub();
+}
+
+static void the_first_home_has_its_settings(void)
+{
+	char rows[8192], v[64];
+	size_t n;
+
+	printf("the first home's settings, kept and asked before the databases:\n");
+	db_shutdown();
+	scrub();
+	ck(db_init(DEV, LIB, BOOT), "both open");
+	db_set_str(db_dev(), "look.accent", "lime");
+	db_set_str(db_lib(), "timezone", "America/Sao_Paulo");
+	n = db_first_rows(rows, sizeof rows);
+	db_shutdown();
+	ck(n > 0 && db_first_begin(rows, n), "they stand in for the databases");
+	ck(db_get_str(db_dev(), "look.accent", v, sizeof v, "") && !strcmp(v, "lime"), "a handheld's setting");
+	ck(db_get_str(db_lib(), "timezone", v, sizeof v, "") && !strcmp(v, "America/Sao_Paulo"), "a card's setting");
+	ck(!db_get_str(db_dev(), "night.until", v, sizeof v, "x") && !strcmp(v, "x"), "one that was never set has its default");
+	ck(db_first_end() == 0, "and each key asked for is one that is kept");
+	ck(db_first_begin(rows, n), "again");
+	db_get_str(db_dev(), "a.new.setting", v, sizeof v, "");
+	db_get_str(db_dev(), "a.new.setting", v, sizeof v, "");
+	ck(db_first_end() == 1, "a key that is not kept is counted, once");
+	scrub();
+}
+
 int main(void)
 {
 	if (!mkdtemp(test_dir)) { perror("mkdtemp"); return 1; }
@@ -789,6 +897,8 @@ int main(void)
 	every_default_is_readable();
 	a_dump_hides_credentials();
 	one_connection_two_threads();
+	a_start_reads_the_settings_whole();
+	the_first_home_has_its_settings();
 	cleanup();
 
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }

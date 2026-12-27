@@ -395,6 +395,8 @@ static void speed_read(void)
 	   m.out, m.rtt_us, m.packet, m.packets);
 	OK(meshspeed_read(c, &m) && m.in == sizeof buf, "in %llu", m.in);
 	close(s), close(c), close(l);
+#else
+	printf("  skipped: the numbers of a real connection, they are Linux's (TCP_INFO)\n");
 #endif
 	{
 		meshspeed none;

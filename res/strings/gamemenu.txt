@@ -290,6 +290,19 @@ it = Non è stato rinominato nulla. Controlla la scheda e riprova.
 vi = Chưa đổi tên gì. Hãy kiểm tra thẻ nhớ và thử lại.
 ko = 이름을 바꾸지 못했습니다. 카드를 확인하고 다시 시도하세요.
 
+[gamemenu.system_full]
+note = A rename refused because the system card has no room left, on the handheld (Rename Game) and on the File Transfer page (rename, move). Deleting frees room and always works.
+en = The system card is full. Delete something and try again.
+zh-Hans = 系统存储卡已满。请删除一些内容后重试。
+es = La tarjeta del sistema está llena. Borra algo e inténtalo de nuevo.
+pt-BR = O cartão do sistema está cheio. Apague algo e tente de novo.
+fr = La carte système est pleine. Supprimez quelque chose et réessayez.
+de = Die Systemkarte ist voll. Lösche etwas und versuche es erneut.
+ja = システムカードがいっぱいです。何か削除してから、もう一度お試しください。
+it = La scheda di sistema è piena. Elimina qualcosa e riprova.
+vi = Thẻ hệ thống đã đầy. Hãy xóa bớt rồi thử lại.
+ko = 시스템 카드가 가득 찼습니다. 파일을 삭제하고 다시 시도하세요.
+
 [gamemenu.rename_partly]
 note = The message when the game took its new name but some of its other files (saves, states, cover) would not.
 en = Renamed, but some of its files kept the old name.

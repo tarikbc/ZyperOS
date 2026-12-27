@@ -45,6 +45,13 @@
  * claimed it was going to send. Without it a browser tab left open on a dead
  * network holds a slot until the screen is closed. */
 #define IDLE_MS      20000
+/* What a connection has to begin to speak before it can make room for another
+ * one: its first words come after it was taken, later still over a poor
+ * Wi-Fi, where a lost packet is sent again after 200 ms and more */
+#define SPEAK_MS      1000
+/* ...and what it has from there to the end of its request's head. One that
+ * sends a letter now and then is never silent, and is not at work either */
+#define HEAD_MS       5000
 
 typedef enum {
 	C_FREE, C_HEAD, C_BODY, C_RESP, C_FILE, C_DRAIN
@@ -104,6 +111,7 @@ typedef struct {
 	char        buf[HEAD_MAX + 1];
 	size_t      used;
 	unsigned    last_ms;
+	unsigned    head_ms;        /* C_HEAD with words in it: when the first of them came */
 	unsigned    since_ms;
 	bool        close_after;
 	char        peer[48];        /* the client's address, as text */
@@ -152,6 +160,7 @@ static const char *status_text(int s)
 	case 405: return "Method Not Allowed";
 	case 409: return "Conflict";
 	case 410: return "Gone";
+	case 412: return "Precondition Failed";
 	case 413: return "Payload Too Large";
 	case 429: return "Too Many Requests";
 	case 500: return "Internal Server Error";
@@ -891,8 +900,9 @@ static bool pump_read(conn *c, httpd_handler fn, void *ctx, int *did)
 		*did = 1;
 		g_in += (unsigned long)got;
 		budget -= (size_t)got;
-		c->used += (size_t)got;
 		c->last_ms = now_ms32();
+		if (!c->used) c->head_ms = c->last_ms;
+		c->used += (size_t)got;
 	}
 }
 
@@ -962,6 +972,7 @@ static bool pump_write(conn *c, httpd_end end, void *ctx, int *did)
 			 * and httpd_poll consumes it without waiting for POLLIN. */
 			req_reset(r);
 			c->st = C_HEAD;
+			c->head_ms = now_ms32();
 			return true;
 		}
 
@@ -1127,6 +1138,40 @@ int httpd_conn_count(void)
 	return n;
 }
 
+/* The connection that makes room for a new one when all are in use: the one
+ * silent the longest of those with no whole request yet (a browser's spare,
+ * kept open for a next request that may never come, or half a request and
+ * then silence). One that sends its body or gets its answer is never dropped
+ * for this, and a socket handed over (a 101) is not here at all.
+ *
+ * NOBODY: every one is at work, and the new one is turned away. LATER: one is
+ * silent, and may be about to speak or has spoken and was not read: it had
+ * less than SPEAK_MS, or its words are there, and its head is not older than
+ * HEAD_MS. The new one waits where it is,
+ * for a later call. A browser does not ask again on another connection when a
+ * fresh one is closed on it, so a request on its way would be lost for good.
+ * So a burst is served in turns, none pushes out another that has asked, and
+ * one call never takes more than MAX_CONN. */
+enum { NOBODY = -1, LATER = -2 };
+static int idle_conn(unsigned now)
+{
+	int k, oldest = NOBODY;
+
+	for (k = 0; k < MAX_CONN; k++) {
+		const conn *c = &g_conn[k];
+		char one;
+
+		if (c->st != C_HEAD) continue;
+		if (!(c->used && now - c->head_ms >= HEAD_MS) &&
+		    (now - c->last_ms < SPEAK_MS || recv(c->fd, &one, 1, MSG_PEEK) > 0)) {
+			if (oldest == NOBODY) oldest = LATER;
+			continue;
+		}
+		if (oldest < 0 || now - c->last_ms > now - g_conn[oldest].last_ms) oldest = k;
+	}
+	return oldest;
+}
+
 int httpd_poll(httpd_handler fn, httpd_end end, void *ctx)
 {
 	int i, did = 0;
@@ -1141,13 +1186,18 @@ int httpd_poll(httpd_handler fn, httpd_end end, void *ctx)
 	for (;;) {
 		struct sockaddr_storage from;
 		socklen_t fl = sizeof from;
-		int fd = accept(g_listen, (struct sockaddr *)&from, &fl);
-		int slot, on = 1;
+		int fd, slot, on = 1;
 
-		if (fd < 0) break;
 		for (slot = 0; slot < MAX_CONN; slot++)
 			if (g_conn[slot].fd < 0) break;
-		if (slot == MAX_CONN) { close(fd); break; }
+		/* All in use: an idle connection makes room for a new one */
+		if (slot == MAX_CONN && (slot = idle_conn(now)) == LATER) break;
+		if ((fd = accept(g_listen, (struct sockaddr *)&from, &fl)) < 0) break;
+		if (slot == NOBODY) { close(fd); break; }
+		if (g_conn[slot].fd >= 0) {
+			end_request(&g_conn[slot], false, end, ctx);
+			conn_close(&g_conn[slot]);
+		}
 		set_nonblock(fd);
 		/* Nagle off. These replies are small and followed by silence, which
 		 * is the exact case where waiting to coalesce adds a visible pause. */

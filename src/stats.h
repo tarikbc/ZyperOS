@@ -149,6 +149,9 @@ long stats_window_start(stats_window w, long now);
  * Returns the number of rows. Cheap enough to call on every view change: it
  * is one pass over the session rows, and there are hundreds, not millions. */
 int  stats_summarize(stats_window w, bool by_system, long now);
+/* The same, once while stats_hold is on: sort_all asks for every shelf */
+int  stats_summarize_once(stats_window w, bool by_system, long now);
+void stats_hold(bool on);
 
 /* tag is the system, and file is the ROM - empty when the rows were folded
  * by system, because a system is not one file. */

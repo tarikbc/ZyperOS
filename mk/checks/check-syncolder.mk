@@ -8,8 +8,9 @@ CHECKS += check-syncolder
 check-syncolder: build-native/syncolder-check
 	@./build-native/syncolder-check
 
-SYNCOLDER_CHECK_SRC := src/syncolder.c src/syncconfl.c src/atomic.c src/resumesave.c
+# tools/syncolder-check.c takes in src/syncconfl.c itself
+SYNCOLDER_CHECK_SRC := src/syncolder.c src/atomic.c src/resumesave.c
 
-build-native/syncolder-check: tools/syncolder-check.c $(SYNCOLDER_CHECK_SRC) src/syncolder.h src/syncconfl.h src/safemove.h src/syncfolders.h tools/syncthin.h FORCE
+build-native/syncolder-check: tools/syncolder-check.c $(SYNCOLDER_CHECK_SRC) src/syncconfl.c src/syncolder.h src/syncconfl.h src/safemove.h src/syncfolders.h tools/syncthin.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -o $@ tools/syncolder-check.c $(SYNCOLDER_CHECK_SRC)

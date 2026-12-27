@@ -57,7 +57,9 @@ check_h_min) at label; 10 and 11 the time left (boot.check_left_s,
 check_left_min) and 12 and 13 its notes (boot.check_almost, check_long) at
 meta, a template's words as pictures and its numbers as slots; 14 to 23 the
 digits 0 to 9 at label and 24 to 33 at meta, in the language's face, each
-as wide as its widest, so a time that ticks keeps its line still.
+as wide as its widest, so a time that ticks keeps its line still. And a
+damaged card's two (C4): 34 what it is (boot.damaged) at label, 35 what to
+do (boot.damaged_help) at meta.
 
 Beside them, each handheld's glyphs.bin: the tester's view's ASCII letters
 (design/tools/genclosed.py's format), TESTER units tall, drawn at the handheld's own
@@ -106,6 +108,8 @@ TEMPLATES = ((7, LABEL, "boot.check_s"), (8, LABEL, "boot.check_min_s"), (9, LAB
              (10, META, "boot.check_left_s"), (11, META, "boot.check_left_min"))
 NOTES = ((12, "boot.check_almost"), (13, "boot.check_long"))
 DIGITS = ((14, LABEL), (24, META))
+# A damaged card's lines, where the start ends (C4): (id, size, string)
+DAMAGED = ((34, LABEL, "boot.damaged"), (35, META, "boot.damaged_help"))
 # The most digits each template's numbers have (slowline.h's slow_check_view:
 # 59 s; 59 min 59 s; 99 h 59 min; 40 s; 999 min), for the width they reach
 WIDEST = {7: (2, 0), 8: (2, 2), 9: (2, 2), 10: (2, 0), 11: (3, 0)}
@@ -162,6 +166,8 @@ def lines(code):
     for first, size in DIGITS:
         for d in range(10):
             out.append((first + d, size, [(0, str(d), code, 0)], True))
+    for lid, size, sid in DAMAGED:
+        out.append((lid, size, [(0, s(sid), code, 0)], False))
     return out
 
 

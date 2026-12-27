@@ -136,12 +136,12 @@ want "$F" "in use now: zy_panel=0 zy_board_id=v21" "and the one in use now"
 want "$F" "memory: 988 MB" "the memory's line kept with no setup log"
 [ "$(grep -c '^memory: ' "$F")" = 1 ] && ok "once" || bad "the memory's line is there twice"
 
-# What U-Boot makes of the lines (env import -t): spaces before a name are
+# What U-Boot makes of the lines (env import -t -r): spaces before a name are
 # passed over, the last of two wins, an empty one is none, a Windows line end
-# stays in the value, which then names no file
+# is a line's end too
 printf 'zy_panel=1\n \tzy_panel=3\nzy_clone=\nzy_board=motor\r\nzy_handheld=r36h\nzy_dtb=rk3326-x.dtb\nzy_overlay=overlays/secretB.dtbo\n' > "$T/boot/r36s-boot.txt"
 run save "$T/boot"
-want "$F" "in use now: zy_panel=3 zy_board=motor+CR zy_handheld=r36h zy_dtb=rk3326-x.dtb zy_overlay=(a file)" \
+want "$F" "in use now: zy_panel=3 zy_board=motor zy_handheld=r36h zy_dtb=rk3326-x.dtb zy_overlay=(a file)" \
 	"the lines as U-Boot takes them, a file of the owner's not named"
 printf 'zy_dtb=secretC.dtb\n' > "$T/boot/r36s-boot.txt"
 run save "$T/boot"
@@ -267,6 +267,8 @@ if [ "$(id -u)" != 0 ]; then
 	chmod 555 "$T/ro"
 	run save "$T/ro" "$T/log" 2> "$T/err" && [ ! -s "$T/err" ] && ok "a read-only card: no failure, nothing said" ||
 		bad "a read-only card: $(cat "$T/err")"
+else
+	echo "  skipped: a read-only card, a folder's mode does not stop root"
 fi
 
 # setuplog runs it before the copy's loop, only where a system has it

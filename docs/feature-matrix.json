@@ -409,6 +409,23 @@
    "how": []
   },
   {
+   "id": "a-kernel-that-starts-sooner",
+   "group": "Power and lights",
+   "name": "A kernel that starts sooner",
+   "rule": "Yes where its image carries the kernel compressed, about half as large: U-Boot reads it from the card in less time",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","smartpros","brickpro"],"state": "works"},{"on": ["g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "untried","why": "it is in its image, and nobody has started one with it yet","links": ["board/353"]}],
+   "how": [{"on": ["g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"text": "the R36S's kernel and the same U-Boot"}]
+  },
+  {
+   "id": "the-last-home-first-at-a-start",
+   "group": "Power and lights",
+   "name": "The last home first at a start",
+   "rule": "Yes where its image carries zystart: after a normal power-off, the home as it was last is on the screen while the system still starts",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","rg35xxsp","g350","smartpros","brickpro"],"state": "unbuilt","why": "its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it"},{"on": ["r36s"],"state": "works"},{"on": ["r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "untried","why": "it is in the R36S's image, which it runs, and nobody has tried it on one yet"}],
+   "how": [{"on": ["pixel2"],"text": "its image does not carry zystart: no file of its config (`plastron/buildroot/configs/px2_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`) sets `BR2_PACKAGE_ZYSTART`"},{"on": ["brick","brickpro"],"text": "its image does not carry zystart: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYSTART`"},{"on": ["smartpro"],"text": "its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYSTART`"},{"on": ["rg35xxsp"],"text": "its image does not carry zystart: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYSTART`"},{"on": ["g350"],"text": "its image does not carry zystart: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYSTART`"},{"on": ["smartpros"],"text": "its image does not carry zystart: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYSTART`"}]
+  },
+  {
    "id": "how-long-power-is-held-to-turn-it-on",
    "group": "Power and lights",
    "name": "How long POWER is held to turn it on",
@@ -680,15 +697,6 @@
    "rule": "In work, and not in main yet. It joins Sound with a rule of its own when it is in main (`config/feature-coming`)",
    "coming": true,
    "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/mp4-shows"]}],
-   "how": []
-  },
-  {
-   "id": "a-kernel-that-starts-sooner",
-   "group": "Coming in 1.1.3",
-   "name": "A kernel that starts sooner",
-   "rule": "In work, and not in main yet. It joins Power and lights with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2"],"state": "works","text": "Packed this way already"},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "this work is for the R36S's and the G350's images"},{"on": ["r36s"],"state": "tried","why": "its kernel started 0.19 s sooner on one","links": ["board/353","branch/r36s-lz4-kernel"]},{"on": ["g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/r36s-lz4-kernel","board/353"]}],
    "how": []
   },
   {

@@ -99,6 +99,14 @@ void usbport_hand_over(void);
 void usbport_keep(bool on);
 /* Whether the port is kept for SSH over USB now */
 bool usbport_kept(void);
+
+/* usbport_keep(true) as the launcher starts: the request at once, its answer
+ * (the role "device") waited for and said by a thread, so the home does not
+ * wait for usbrole, which init may start after the launcher */
+void usbport_keep_start(void);
+/* The kept port in launch.sh's name, by a launcher that was there before it
+ * (startparent.h): once launch.sh has it, and before it leaves for a port */
+void usbport_keep_again(void);
 /* At the launcher's start, before usbport_reset: the hold launch.sh's id
  * has on the port (SSH over USB, kept by a launcher before this one) taken
  * as this launcher's own, so a restart does not make the port a host for a

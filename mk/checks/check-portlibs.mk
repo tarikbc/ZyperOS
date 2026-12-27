@@ -53,4 +53,7 @@ CHECKS += check-portlibs
 #| makes from PortMaster's own files before each release) with a word of what is done about it that is
 #| true of ports-libs.txt: one nobody has decided about fails and names its ports, and an image that
 #| lost one the system has for itself (SDL2_mixer) fails; and on aarch64 that post-build tries the
-#| image's ash (`check-ashwait`) and stops when it fails (no image built)
+#| image's ash (`check-ashwait`) and stops when it fails; and `scripts/ports-own-cxx.py`, which the release
+#| runs over every built image, over made-up ones: the graphics driver and OpenAL ask for no libstdc++.so.6 (a port
+#| that brings an old one had no OpenGL on 1.1.2) and offer none of its names, and OpenGL ES offers the three
+#| names of GL_OES_mapbuffer, with 1.1.2's image failing on each of those (no image built)

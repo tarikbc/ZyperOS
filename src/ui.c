@@ -19,6 +19,7 @@
 
 #include <SDL_image.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -168,11 +169,10 @@ struct text_entry {
 static struct text_entry cache[TEXT_CACHE];
 static unsigned cache_clock;
 
-static SDL_Texture *make_glow(SDL_Renderer *r)
+static SDL_Surface *glow_pixels(void)
 {
 	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, GLOW_SIZE, GLOW_SIZE, 32,
 	                                                SDL_PIXELFORMAT_ARGB8888);
-	SDL_Texture *t;
 	int x, y;
 	if (!s) return NULL;
 	for (y = 0; y < GLOW_SIZE; y++) {
@@ -187,11 +187,47 @@ static SDL_Texture *make_glow(SDL_Renderer *r)
 			row[x] = SDL_MapRGBA(s->format, 255, 255, 255, (Uint8)(a * 255.0f));
 		}
 	}
-	t = SDL_CreateTextureFromSurface(r, s);
-	SDL_FreeSurface(s);
-	return t;
+	return s;
 }
 
+/* What ui_open made before there was a renderer: the pixels of the glow, the
+ * shadows and the halos, taken once by the textures made of them */
+static bool aheading;                  /* drawn before the graphics are there (ui_texts_ahead) */
+static SDL_Surface *ready_glow;
+static bool opened;
+static SDL_Texture *take_pixels(SDL_Renderer *r, SDL_Surface **ready, SDL_Surface *s)
+{
+	SDL_Texture *t;
+
+	if (*ready) { s = *ready; *ready = NULL; }
+	if (!s) return NULL;
+	t = SDL_CreateTextureFromSurface(r, s);
+	/* The first picture's renderer: the graphics' own takes the same pixels after it */
+	if (aheading) *ready = s;
+	else SDL_FreeSurface(s);
+	return t;
+}
+static void pixels_make(void);
+/* The same on a thread of its own, while the settings are read: nothing of
+ * it depends on them */
+static pthread_t pixels_thread;
+static bool pixels_on;
+static void *pixels_run(void *u)
+{
+	(void)u;
+	ready_glow = glow_pixels();
+	pixels_make();
+	return NULL;
+}
+void ui_pixels_begin(void)
+{
+	if (!pixels_on) pixels_on = pthread_create(&pixels_thread, NULL, pixels_run, NULL) == 0;
+}
+static void pixels_join(void)
+{
+	if (pixels_on) pthread_join(pixels_thread, NULL);
+	pixels_on = false;
+}
 
 /* A role's size, in pixels at the 1024x768 the launcher draws at. */
 static int role_pt(int role)
@@ -299,17 +335,17 @@ void ui_frame_rest(Uint32 ms)
 	if (!vsync_on) SDL_Delay(ms);
 }
 
-bool ui_init(SDL_Renderer *r, const char *font_path)
+/* The half of ui_init that needs no renderer: the faces opened, and the
+ * pixels of the glow, the shadows and the halos made. A start does it while
+ * the graphics come up; ui_init does it itself when nobody did */
+bool ui_open(const char *font_path)
 {
-	SDL_RendererInfo ri;
 	int i;
 
 	/* The thread that draws, and the only one the memo answers */
 	memo_thread = SDL_ThreadID();
 	memo_thread_set = true;
 	memo_clear();
-	/* Granted, not asked for: a driver may decline PRESENTVSYNC in silence */
-	vsync_on = SDL_GetRendererInfo(r, &ri) == 0 && (ri.flags & SDL_RENDERER_PRESENTVSYNC);
 	if (!face_lock) face_lock = SDL_CreateMutex();
 	for (i = 0; i < AWAY_SETS; i++)
 		if (!away_lock[i]) away_lock[i] = SDL_CreateMutex();
@@ -343,7 +379,21 @@ bool ui_init(SDL_Renderer *r, const char *font_path)
 		if (!fonts[i])
 			fprintf(stderr, "font %s @%d: %s\n", path, pt, TTF_GetError());
 	}
-	glow_tex = make_glow(r);
+	if (!pixels_on) { ready_glow = glow_pixels(); pixels_make(); }
+	opened = true;
+	return true;
+}
+
+bool ui_init(SDL_Renderer *r, const char *font_path)
+{
+	SDL_RendererInfo ri;
+
+	if (!opened && !ui_open(font_path)) return false;
+	opened = false;
+	pixels_join();
+	/* Granted, not asked for: a driver may decline PRESENTVSYNC in silence */
+	vsync_on = SDL_GetRendererInfo(r, &ri) == 0 && (ri.flags & SDL_RENDERER_PRESENTVSYNC);
+	glow_tex = take_pixels(r, &ready_glow, ready_glow ? NULL : glow_pixels());
 	shadows_make(r);
 	/* ui_init after ui_quit, a fallback game's, in 简体中文 or 日本語: its
 	 * faces again */
@@ -432,6 +482,19 @@ static void kin_free(void);
 static void button_fonts_free(void);
 static void bakes_free(void);
 static void hands_free(void);
+
+void ui_pictures_free(bool again)
+{
+	ds_glyphs_free();
+	digits_free();
+	bakes_free();
+	shadows_free();
+	for (int i = 0; i < TEXT_CACHE; i++)
+		if (cache[i].tex) { SDL_DestroyTexture(cache[i].tex); cache[i].tex = NULL; }
+	if (glow_tex) { SDL_DestroyTexture(glow_tex); glow_tex = NULL; }
+	opened = true;                  /* the faces stay: ui_init makes the pictures again and opens none */
+	if (again) ui_pixels_begin();
+}
 
 void ui_quit(void)
 {
@@ -1828,6 +1891,30 @@ void ui_fit_value(const char *s) { (void)s; }
 void ui_fit_mark(const SDL_Rect *q) { (void)q; }
 #endif
 
+/* Texts drawn before the graphics are there (ui_texts_ahead): their pixels
+ * kept, each taken by the first text_get of the real renderer that asks for
+ * it, so the first frame only uploads them */
+#define AHEAD 64
+static struct { TTF_Font *f; unsigned rgb; char str[96]; SDL_Surface *s; } ahead[AHEAD];
+static int  n_ahead;
+
+void ui_texts_ahead(bool on)
+{
+	aheading = on;
+}
+
+static SDL_Surface *ahead_take(TTF_Font *f, const char *s, unsigned rgb)
+{
+	for (int i = 0; i < n_ahead; i++)
+		if (ahead[i].s && ahead[i].f == f && ahead[i].rgb == rgb && !strcmp(ahead[i].str, s)) {
+			SDL_Surface *p = ahead[i].s;
+
+			ahead[i].s = NULL;
+			return p;
+		}
+	return NULL;
+}
+
 static struct text_entry *text_get(SDL_Renderer *r, TTF_Font *f, const char *s,
                                   SDL_Color col)
 {
@@ -1852,8 +1939,9 @@ fill:
 		 * holds RGB only; baking the first fade frame's alpha here would
 		 * leave every later frame dim, even at full texture modulation. */
 		col.a = 255;
-		SDL_Surface *surf = ui_text_surface(f, s, col);
+		SDL_Surface *surf = aheading || !n_ahead ? NULL : ahead_take(f, s, rgb);
 		TTF_Font *g = face_for(f, s);
+		if (!surf) surf = ui_text_surface(f, s, col);
 		if (!surf) return NULL;
 		if (g != f)
 			cache[oldest].dy = (TTF_FontAscent(f) - TTF_FontAscent(g)) +
@@ -1862,7 +1950,14 @@ fill:
 		cache[oldest].tex = SDL_CreateTextureFromSurface(r, surf);
 		cache[oldest].w = surf->w;
 		cache[oldest].h = surf->h;
-		SDL_FreeSurface(surf);
+		if (aheading && n_ahead < AHEAD && strlen(s) < sizeof ahead[0].str) {
+			ahead[n_ahead].f = f;
+			ahead[n_ahead].rgb = rgb;
+			strcpy(ahead[n_ahead].str, s);
+			ahead[n_ahead++].s = surf;
+		} else {
+			SDL_FreeSurface(surf);
+		}
 	}
 	if (!cache[oldest].tex) return NULL;
 	cache[oldest].font = f;
@@ -2648,7 +2743,8 @@ static void shadows_free(void)
  * close to a Gaussian of half the blur, which is what CSS draws a box-shadow
  * of the same numbers with: the mock in design/mock is CSS, and the
  * shelf should look like it. */
-static bool shadow_make(SDL_Renderer *r, int kind)
+static SDL_Surface *ready_shadow[UI_LIFT_KINDS];
+static SDL_Surface *shadow_pixels(int kind)
 {
 	const blur_kind *bk = &BLUR_KIND[lift[kind].shadow];
 	const blur_shadow size = blur_shadow_size(bk->blur, bk->radius, BLUR_UNIT);
@@ -2672,16 +2768,21 @@ static bool shadow_make(SDL_Renderer *r, int kind)
 			row[x] = (Uint32)(v * 255.0f + 0.5f) << 24 | 0x00FFFFFFu;
 		}
 	}
-	shadow[kind].tex = SDL_CreateTextureFromSurface(r, s);
+out:
+	free(line);
+	free(a);
+	return s;
+}
+static bool shadow_make(SDL_Renderer *r, int kind)
+{
+	const blur_kind *bk = &BLUR_KIND[lift[kind].shadow];
+
+	shadow[kind].tex = take_pixels(r, &ready_shadow[kind], ready_shadow[kind] ? NULL : shadow_pixels(kind));
 	if (shadow[kind].tex) {
 		SDL_SetTextureBlendMode(shadow[kind].tex, SDL_BLENDMODE_BLEND);
 		SDL_SetTextureScaleMode(shadow[kind].tex, SDL_ScaleModeLinear);
-		shadow[kind].size = size;
+		shadow[kind].size = blur_shadow_size(bk->blur, bk->radius, BLUR_UNIT);
 	}
-out:
-	if (s) SDL_FreeSurface(s);
-	free(line);
-	free(a);
 	return shadow[kind].tex != NULL;
 }
 
@@ -3569,47 +3670,58 @@ static void halos_free(void)
 	}
 }
 
+static SDL_Surface *ready_halo[HALOS];
+static SDL_Surface *halo_pixels(int i)
+{
+	const blur_shadow size = blur_shadow_size(BUTTON_HALO_BLUR, halo_radius[i], BLUR_UNIT);
+	const int n = size.n;
+	float *a = malloc((size_t)n * n * sizeof *a), *line = malloc((size_t)n * sizeof *line);
+	SDL_Surface *s = NULL;
+	int x, y;
+
+	if (a && line) {
+		blur_shadow_fill(a, &size, halo_radius[i], line);
+		s = SDL_CreateRGBSurfaceWithFormat(0, n, n, 32, SDL_PIXELFORMAT_ARGB8888);
+	}
+	for (y = 0; s && y < n; y++) {
+		Uint32 *row = (Uint32 *)((Uint8 *)s->pixels + (size_t)y * s->pitch);
+
+		for (x = 0; x < n; x++) {
+			float v = a[(size_t)y * n + x];
+
+			v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+			row[x] = (Uint32)(v * 255.0f + 0.5f) << 24 | 0x00FFFFFFu;
+		}
+	}
+	free(line);
+	free(a);
+	return s;
+}
 static void halos_make(SDL_Renderer *r)
 {
-	int i, x, y;
+	int i;
 
 	for (i = 0; i < HALOS; i++) {
-		const blur_shadow size = blur_shadow_size(BUTTON_HALO_BLUR, halo_radius[i], BLUR_UNIT);
-		const int n = size.n;
-		float *a, *line;
-		SDL_Surface *s = NULL;
-
 		if (halo[i].tex) continue;
-		a = malloc((size_t)n * n * sizeof *a);
-		line = malloc((size_t)n * sizeof *line);
-		if (a && line) {
-			blur_shadow_fill(a, &size, halo_radius[i], line);
-			s = SDL_CreateRGBSurfaceWithFormat(0, n, n, 32, SDL_PIXELFORMAT_ARGB8888);
-		}
-		if (s) {
-			for (y = 0; y < n; y++) {
-				Uint32 *row = (Uint32 *)((Uint8 *)s->pixels + (size_t)y * s->pitch);
-
-				for (x = 0; x < n; x++) {
-					float v = a[(size_t)y * n + x];
-
-					v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-					row[x] = (Uint32)(v * 255.0f + 0.5f) << 24 | 0x00FFFFFFu;
-				}
-			}
-			halo[i].tex = SDL_CreateTextureFromSurface(r, s);
-			SDL_FreeSurface(s);
-		}
+		halo[i].tex = take_pixels(r, &ready_halo[i], ready_halo[i] ? NULL : halo_pixels(i));
 		if (halo[i].tex) {
 			SDL_SetTextureBlendMode(halo[i].tex, SDL_BLENDMODE_BLEND);
 			SDL_SetTextureScaleMode(halo[i].tex, SDL_ScaleModeLinear);
-			halo[i].size = size;
+			halo[i].size = blur_shadow_size(BUTTON_HALO_BLUR, halo_radius[i], BLUR_UNIT);
 		} else {
 			fprintf(stderr, "ui: no halo %d for a pressed glyph; drawn without\n", i);
 		}
-		free(line);
-		free(a);
 	}
+}
+/* Before there is a renderer (ui_open) */
+static void pixels_make(void)
+{
+	int i;
+
+	for (i = 0; i < HALOS; i++)
+		if (!halo[i].tex && !ready_halo[i]) ready_halo[i] = halo_pixels(i);
+	for (i = 0; i < UI_LIFT_KINDS; i++)
+		if (lift[i].shadow >= 0 && !shadow[i].tex && !ready_shadow[i]) ready_shadow[i] = shadow_pixels(i);
 }
 
 /* The halo round a shape at (x, y), w x h units, `press` of the way on. */

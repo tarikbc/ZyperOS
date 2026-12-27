@@ -31,15 +31,19 @@
 <main id="game" class="page game" data-state="connecting" data-dot="wait">
   <header class="bar">
     <p class="state"><i aria-hidden="true"></i><span id="state" role="status"></span></p>
+    <!-- Whether the pad shows a computer's keys (play.js) -->
+    <button id="keysbtn" class="keysbtn" type="button" aria-pressed="true"><i aria-hidden="true"></i><span data-t="play.keys.show"></span></button>
     <label class="switch"><input id="picoff" type="checkbox"><i aria-hidden="true"></i><span data-t="play.picture_off"></span></label>
   </header>
-  <!-- A computer's keys for the game's buttons (play.js), where there is a
-       mouse to say there is a keyboard -->
+  <!-- A computer's keys for the game's buttons, in words for a screen
+       reader: what is seen is a cap beside each button, on the pad's canvas -->
   <p id="keys" class="keys"></p>
   <div id="view" class="view"><div class="screen">
     <canvas id="screen" width="256" height="240"></canvas>
     <canvas id="nap" class="nap" width="256" height="240" aria-hidden="true"></canvas>
     <p class="napname" data-t="play.picture_off" aria-hidden="true"></p>
+    <!-- Another window has the keyboard: how the keys come back -->
+    <p id="keyslamp" class="lamp" hidden><i aria-hidden="true"></i><span data-t="play.keys.off"></span></p>
   </div></div>
   <!-- The pad. A touch is not asked to hit a drawing (pad.js): the left
        half steers, the right half is B and A, the nearest one, and between

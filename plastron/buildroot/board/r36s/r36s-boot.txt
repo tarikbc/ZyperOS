@@ -137,6 +137,12 @@
 # speaker stays silent with nothing in the jack: try HP.
 #zy_audio=SPK
 #
+# THE FAST START: after a clean power-off the home comes before the rest of
+# the system has started. A black screen, wrong colours or a start that hangs,
+# and only then? Take the # off this line: every start is a plain one, a
+# little slower and as in ZyperOS 1.1.2. Put the # back for the fast start.
+#zy_start=plain
+#
 # The device tree: ZyperOS's (the boot card first among the SD cards), or
 # ROCKNIX's own, unchanged (its card is then mmcblk1, and the system will
 # not find its root).

@@ -186,6 +186,26 @@ bool home_accept(home *h, SDL_Renderer *r, int shelf, int asset, SDL_Surface **s
  * back, the stills only */
 void home_focus_preview(home *h, SDL_Renderer *r, const home_item *items, SDL_Rect box, int focus);
 void home_free(home *h);
+extern bool home_stills_only;
+extern bool home_stills_keep;
+void home_stills_first(home_layout layout);   /* how many of them this layout shows */
+/* None of the stills asked for is still on its way: a home drawn now has no
+ * dash for one that is only late */
+bool home_stills_in(const home *h);
+/* Every shelf's icon as finished pixels in the room behind the image (`fd`,
+ * home.c's from then on). With home_pack_only an icon that is not there is not
+ * asked of the card, and home_pack_missed says so. home_pack_make, on a thread
+ * long after the picture, brings it up to date for the shelves' designs. */
+extern bool home_pack_only, home_pack_missed;
+bool home_pack_open(int fd);
+/* The icons `ids` of an early start's first home, unpacked beside the main
+ * thread; the end waits for the threads and gives back what was not used */
+void home_pack_ahead(const Sint32 *ids, int n);
+void home_pack_ahead_end(void);
+bool home_pack_make(const char *root, const int *ids, int n);
+int home_asset(const char *key);
+/* An early start's: the foot's words made ready */
+void home_texts_ahead(SDL_Renderer *r, home_layout layout);
 /* Spotlight's focused sprite alone, for a frame where nothing else on the
  * home has changed (main.c, focus frames): whether that is so - Spotlight,
  * the row still - the part of its square any of its frames can touch, which

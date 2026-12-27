@@ -12,14 +12,17 @@ compares the set with tools/firstframe-calls.txt.
 A name the list lacks fails the check: move the work behind late_work_may()
 (src/latework.h) if it can wait, or add the name to the list with a word on why it
 must run before the first frame. A name the list has and main() no longer calls
-fails too, so the list stays what the code does. One level only: what those
-functions call themselves is theirs to answer for.
+fails too, so the list stays what the code does. One level only, and
+the parts of main() that have a name (PARTS): what the other functions call themselves
+is theirs to answer for.
 """
 import re, sys, os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "src", "main.c")
 LIST = os.path.join(ROOT, "tools", "firstframe-calls.txt")
+# Parts of main() with a name of their own: what they call is on its path as well
+PARTS = ("screen_start", "after_picture")
 NOT_CALLS = {"if", "for", "while", "switch", "return", "sizeof", "defined", "main"}
 
 
@@ -49,6 +52,9 @@ def calls():
     first = next(i for i, l in enumerate(lines) if re.match(r"int main\(int argc, char \*argv\[\]\)", l))
     last = next(i for i, l in enumerate(lines) if 't_mark("first frame")' in l and i > first)
     body = "\n".join(lines[first:last + 1])
+    for part in PARTS:
+        at = next(i for i, l in enumerate(lines) if re.match(r"static \w+ %s\(" % part, l))
+        body += "\n" + "\n".join(lines[at + 1:lines.index("}", at)])
     body = code_only(body)
     names = set(re.findall(r"(?<![\w.>])([A-Za-z_]\w*)\s*\(", body))
     return sorted(n for n in names if n not in NOT_CALLS), last - first + 1

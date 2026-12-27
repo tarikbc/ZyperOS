@@ -11,6 +11,7 @@
  * Wi-Fi, Bluetooth audio and play time - each one row in one menu, and none of
  * it in the way of starting a game.
  */
+#include "startearly.h"
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
 #include "jumppop.h"
@@ -74,6 +75,8 @@
 #include "hare.h"
 #include "xfer.h"
 #include "home.h"
+#include <sys/resource.h>
+#include <sys/syscall.h>
 #include "hotkeys_screen.h"
 #include "homesys_screen.h"
 #include "games.h"
@@ -1823,6 +1826,7 @@ void sort_all(app *a)
 
 	/* All Games' places follow once, after every system's order */
 	allgames_hold(true);
+	stats_hold(true);
 	for (i = 0; i < a->sys.count; i++) {
 		sysview *v = &a->view[i];
 
@@ -1836,6 +1840,7 @@ void sort_all(app *a)
 		}
 		if (!v->ref) sort_shelf(a, i);
 	}
+	stats_hold(false);
 	allgames_hold(false);
 	allgames_follow(a);
 	/* ...and it opens on its first game, as every shelf just built does: the
@@ -2598,11 +2603,7 @@ static const char *slot_name(int slot)
  * PSP game's, a PlayStation classic's), whose states would all be one. */
 static const char *persist_base(app *a, int s, const game_entry *g)
 {
-	const char *base = strrchr(g->file, '/');
-
-	if (base && (lib_shelf_hooked(a->sys.systems[s].exts) || !strcasecmp(base + 1, "EBOOT.PBP")))
-		return g->name;
-	return base ? base + 1 : g->file;
+	return lib_state_base(g->file, g->name, lib_shelf_hooked(a->sys.systems[s].exts));
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
@@ -4723,7 +4724,6 @@ bool status_clock(time_t t, char *out, size_t n)
  * Returns how long until it changes by itself, in ms, and tells the shelf's
  * loop the same. */
 static topbar_drawn g_topbar;
-
 unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 {
 	topbar t = { .theme = theme, .soft = soft };
@@ -5557,7 +5557,7 @@ static void up_channel_load(bool shot)
 	db_get_str(db_dev(), "update_channel", v, sizeof v, "stable");
 	g_up_test = !strcmp(v, "test");
 	if (g_up_test) fprintf(stderr, "update: channel test\n");
-	if (!shot && up_have()) up_channel_copy();
+	(void)shot;   /* its copy for the updater: late_work_first_frame */
 }
 
 /* A change looks again at once on the new channel: what the last look
@@ -5788,6 +5788,9 @@ static void lastboot_watch(void)
 		const char *run_path = getenv("ZYPEROS_LASTBOOT_RUN");
 		lastboot run, kept;
 
+		/* A home that came before the start's scripts: crashlog, which
+		 * writes the summary, says when it has ended */
+		if (start_early_was() && access("/run/crashlog.done", F_OK) != 0) return;
 		g_lb_state = 2;
 		if (!lastboot_read(run_path && *run_path ? run_path : LASTBOOT_RUN, &run)) {
 			/* No restart of the handheld: a crash of ZyperOS itself, if
@@ -7312,8 +7315,28 @@ const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 /* The start's scan off the main thread (main says why): from the saved
  * library when there is one (src/savedlib.h), except for a shot, which shows
  * the card it is given */
+static SDL_Thread *g_sums;             /* the play times, closed and summed beside the start */
+static SDL_sem *g_sums_closed;
+static int sums_thread(void *ctx)
+{
+	(void)ctx;
+	if (stats_handed_back(plat_flag(STATS_PORT_NOTE), stats_mono_ms()))
+		fprintf(stderr, "port: its play time kept at the launcher's start\n");
+	stats_recover();
+	SDL_SemPost(g_sums_closed);
+	stats_hold(true);
+	stats_summarize_once(STATS_ALL, false, (long)time(NULL));
+	return 0;
+}
+
+/* The card's database is opened beside the handheld's (db_init_beside) */
+static void *db_beside(int (*fn)(void *), void *ctx) { return start_early_thread(fn, "zyperos-db", ctx); }
+static void db_beside_end(void *t) { SDL_WaitThread(t, NULL); }
+
 static int scan_thread(void *ctx)
 {
+	/* Recents is built from closed sessions */
+	if (g_sums_closed) SDL_SemWait(g_sums_closed);
 	scan_all_start(ctx, !shot_path);
 	t_mark("library scan");
 	return 0;
@@ -7771,6 +7794,369 @@ static bool restart_said_keys(app *a)
 	return false;
 }
 
+/* The home drawn once with the processor and shown, while the graphics come
+ * up on their thread (plat_soft_begin). Everything it made is given back
+ * after: the graphics' renderer makes its own, as after a game. */
+static void first_picture(app *a)
+{
+	SDL_Renderer *r = plat_soft_begin();
+	unsigned t0 = plat_now_ms();
+
+	if (!r) return;
+	a->r = r;
+	start_early_mark("soft-begin");
+	ds_keys_set(plat_profile()->buttons, plat_profile()->n_buttons);
+	if (!ui_init(r, P_FONT)) fprintf(stderr, "font init failed\n");
+	home_stills_only = true;
+	prime_home(a);
+	start_early_mark("soft-ui");
+	/* The icons of the first screen, asked for just now: a moment for them */
+	while (!texload_idle() && plat_now_ms() - t0 < 120) { if (texload_ready()) texload_drain(a); SDL_Delay(1); }
+	texload_drain(a);
+	start_early_mark("soft-icons");
+	render(a);
+	home_stills_only = false;
+	free_all_textures(a);
+	ui_pictures_free(true);
+	plat_soft_end();
+	a->r = NULL;
+	start_early_mark("soft-over");
+}
+
+/* The home itself over the kept picture, drawn with the processor while the
+ * graphics come up on their thread: as it is now, from the library and the
+ * settings as they are now. Its texts, icons and shadows are kept for the
+ * graphics' renderer, which draws the same home over it. */
+static SDL_Renderer *g_soft;        /* begun while the shelves were still being read (soft_ahead) */
+
+static int g_saved_cursor = -1;    /* the last home is on the screen, the cursor there */
+static bool g_pixels_on;           /* the glow and the shadows are being made */
+static bool g_first_on;            /* ...drawn before the card was there: the faces are open */
+static bool g_card_there;          /* main is past the databases */
+#define FIRST_FONT "/usr/share/zyperos/card/ZyperOS/menu.ttf"
+
+/* What of it needs no shelves, done while they are read: the canvas, the
+ * faces, the shadows, the top bar's and the foot's words */
+static void soft_ahead(app *a)
+{
+	if (!(g_soft = plat_first_begin())) return;
+	ds_keys_set(plat_profile()->buttons, plat_profile()->n_buttons);
+	ui_texts_ahead(true);
+	if (!ui_init(g_soft, P_FONT)) fprintf(stderr, "font init failed\n");
+	draw_topbar(g_soft, theme_index(), UI_TEXT_SOFT, true);
+	home_texts_ahead(g_soft, a->home_layout);
+	start_early_mark("soft-ahead");
+}
+
+/* No home on it after all */
+static void soft_drop(app *a)
+{
+	if (!g_soft) return;
+	if (g_saved_cursor >= 0) home_saved_over(a, -1);
+	ui_texts_ahead(false);
+	a->r = g_soft;
+	free_all_textures(a);
+	ui_pictures_free(false);
+	plat_soft_end();
+	a->r = NULL;
+	g_soft = NULL;
+}
+
+/* The icons, then the home, on the canvas and the screen. false: one of them
+ * is still on its way from the card, and nothing is drawn: no home with
+ * holes, the picture before stays until the graphics draw it */
+static bool soft_draw(app *a, const char *icons)
+{
+	unsigned t0 = plat_now_ms();
+	bool whole;
+
+	home_stills_first(a->home_layout);
+	home_stills_only = home_stills_keep = true;
+	do {
+		prime_home(a);
+		if (texload_ready()) texload_drain(a);
+		/* Eight a pass: a Grid of more has the rest in the next ones */
+		if (texload_idle() && home_stills_in(&a->home)) break;
+		SDL_Delay(1);
+	} while (plat_now_ms() - t0 < 60);
+	texload_drain(a);
+	start_early_mark(icons);
+	if ((whole = home_stills_in(&a->home))) render(a);
+	else fprintf(stderr, "home: an icon is not there in time, no first picture of it\n");
+	home_stills_only = home_stills_keep = false;
+	return whole;
+}
+
+/* An app of its own with the last home, drawn over the first picture */
+static void soft_show(app *s, home_layout layout)
+{
+	bool drawn = true;
+
+	s->r = g_soft;
+	s->home_layout = layout;
+	home_reset(&s->home, s->sys_cursor, s->sys.count, plat_now_ms());
+	/* Before the card is there a still that is not among the kept ones
+	 * cannot come: no home with holes, the library's comes soon */
+	home_stills_first(layout);
+	if (!g_card_there) {
+		home_stills_only = home_stills_keep = home_pack_only = true;
+		home_pack_missed = false;
+		do prime_home(s); while (!home_pack_missed && !home_stills_in(&s->home));
+		home_stills_only = home_stills_keep = home_pack_only = false;
+		drawn = !home_pack_missed;
+	}
+	if (!drawn || !soft_draw(s, "saved-icons")) {
+		home_saved_over(s, -1);
+		home_free(&s->home);
+		free(s);
+		return;
+	}
+	g_saved_cursor = s->sys_cursor;
+	home_free(&s->home);
+	free(s);
+	start_early_mark("saved-shown");
+}
+
+/* The home as it was last, while the library is still being read: only for
+ * a plain start to the home */
+static void soft_saved(home_layout layout)
+{
+	char p[CFG_STR * 2], last[64] = "", startup[CFG_STR];
+	FILE *f;
+	app *s;
+
+	if (!g_soft || tour_wanted(db_dev()) || playing_left()) return;
+	snprintf(p, sizeof p, "%s/.last", P_ROOT);
+	if ((f = fopen(p, "r"))) {
+		if (fgets(last, sizeof last, f)) last[strcspn(last, "\r\n")] = 0;
+		fclose(f);
+	}
+	db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
+	if (!(s = home_saved_read(last, startup))) return;
+	soft_show(s, layout);
+}
+
+/* The last home before the card is there, from the record in the system's
+ * partition: the settings it is drawn with, its shelves, its icons' pixels,
+ * and the image's own faces. All of it is asked again of the card and drawn
+ * again if it says another thing (soft_home). */
+static void soft_first(void)
+{
+	const char *rows, *text;
+	size_t n;
+	int cursor;
+	char v[64];
+	home_layout layout;
+	app *s;
+
+	if (access("/dev/early.pic", F_OK) != 0 || access(FIRST_FONT, R_OK) != 0 ||
+	    !home_first_read(&rows, &n, &text, &cursor) || !home_pack_open(start_state_open()) ||
+	    !db_first_begin(rows, n)) return;
+	start_early_mark("first-read");
+	home_pack_ahead(home_first_icons(), 8);
+	db_get_str(db_lib(), "timezone", v, sizeof v, "America/New_York");
+	plat_clock_zone(v);
+	db_get_str(db_dev(), "language", v, sizeof v, "en");
+	i18n_set(lang_parse(v));
+	look_load();
+	db_get_str(db_dev(), "appearance", v, sizeof v, appearance_id(APPEAR_LIGHT));
+	theme_init(appearance_parse(v));
+	clock24_load();
+	batt_icon_load();
+	ui_pixels_begin();
+	g_pixels_on = true;
+	db_get_str(db_dev(), "home", v, sizeof v, "spotlight");
+	layout = home_parse(v);
+	if ((s = home_saved_app(text, cursor, NULL, NULL)) && ui_open(FIRST_FONT)) {
+		ui_fonts_for(i18n_lang());
+		page_fonts_init(FIRST_FONT);
+		start_early_mark("first-faces");
+		if ((g_soft = plat_first_begin())) {
+			ds_keys_set(plat_profile()->buttons, plat_profile()->n_buttons);
+			ui_texts_ahead(true);
+			if (!ui_init(g_soft, FIRST_FONT)) fprintf(stderr, "font init failed\n");
+			g_first_on = true;
+			start_early_mark("first-ui");
+			soft_show(s, layout);
+			s = NULL;
+		}
+	}
+	free(s);
+	home_pack_ahead_end();
+	db_first_end();
+}
+
+static void soft_home(app *a)
+{
+	SDL_Renderer *r = g_soft;
+
+	if (!r) {
+		soft_drop(a);
+		return;
+	}
+	a->r = r;
+	start_early_mark("soft-begin");
+	if (g_saved_cursor >= 0 && home_saved_over(a, g_saved_cursor)) {
+		start_early_mark("saved-same");
+	} else {
+		start_early_mark("soft-ui");
+		soft_draw(a, "soft-icons");
+	}
+	ui_texts_ahead(false);
+	free_all_textures(a);
+	ui_pictures_free(false);
+	plat_soft_end();
+	a->r = NULL;
+	g_soft = NULL;
+	start_early_mark("soft-over");
+}
+
+/* What the first picture did not need, in the order it has without one */
+static void sounds_start(void)
+{
+	char dir[CFG_STR * 2], builtin[CFG_STR * 2];
+
+	if (getenv("ZYPEROS_HEADLESS")) return;
+	snprintf(dir, sizeof dir, "%s/res/sounds", P_ROOT);
+	uisound_init(dir);
+	bgm_dirs(dir, builtin, sizeof dir);
+	bgm_init(dir, builtin);
+}
+
+/* The icons' pixels for the next start, a few seconds after this one */
+static int icons_kept_run(void *u)
+{
+	int *ids = u;
+
+#ifdef __linux__
+	setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 19);
+#endif
+	SDL_Delay(4000);
+	/* A plain start makes them for its image's first fast one. It drew
+	 * nothing from them, so they are opened only here */
+	if (start_early_was()) home_pack_make(P_ROOT, ids + 1, ids[0]);
+	else if (start_word_due()) {
+		home_pack_open(start_state_open());
+		home_pack_make(P_ROOT, ids + 1, ids[0]);
+	}
+	start_icons_over();
+	free(ids);
+	return 0;
+}
+static void icons_kept_begin(const app *a)
+{
+	int *ids = malloc(sizeof *ids * (size_t)(a->sys.count + 1)), n = 0;
+	SDL_Thread *t;
+
+	if (!ids) {
+		start_icons_over();
+		return;
+	}
+	for (int i = 0; i < a->sys.count; i++) {
+		const char *key = home_art_key(a->sys.systems[i].tag);
+
+		ids[1 + n++] = home_asset(key ? key : a->sys.systems[i].tag);
+	}
+	ids[0] = n;
+	if ((t = SDL_CreateThread(icons_kept_run, "zyperos-icons", ids))) SDL_DetachThread(t);
+	else {
+		start_icons_over();
+		free(ids);
+	}
+}
+
+static void after_picture(app *a, bool bar)
+{
+	start_early_threads_end();
+	logcap_start();
+	if (bar) {
+		p8_take_now();
+		core_load(a);
+	}
+	usblink_sync(db_dev(), P_USERDATA);
+	usblink_release_dev(devmode_unlocked(db_dev()));
+	usblink_port_start(devmode_usb(db_dev()));
+	power_button_load();
+	if (!on_charger()) remove(CHG_FULL_ONCE);
+	charge_limit_apply();
+	plat_resident_ready();
+	plat_settings_init();
+	levels_init();
+	/* Behind the volume: the shelf has let the menu music go by now, so it is
+	 * heard as soon as its player is open, at the level the codec has */
+	sounds_start();
+	stickcal_apply(db_dev());
+	if (bar) {
+		home_saved_write(a);
+		icons_kept_begin(a);
+	}
+}
+
+/* The display, the renderer, the input and what is made for them. An early
+ * start (startearly.h) has its display's thread to wait for here, its faces
+ * already, and its settings after the home (after_picture). `no_menu_key`
+ * and `menu_button` are a shot's */
+static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_button)
+{
+	bool early_ok = false;
+	if (!(start_early_video(&early_ok) ? early_ok : plat_video_init())) {
+		fprintf(stderr, "video init failed\n");
+		return false;
+	}
+	t_mark("video");
+	/* After the screen, which picks the profile's panel_twin
+	 * (plat_profile_panel) and so its default */
+	g_throttle_c = throttle_load();
+	throttle_apply();
+	a->r = plat_renderer();
+	tour_hint_draw_set(keyhints_width, tour_hint);
+	t_mark("renderer");
+	/* The replug message, over every screen (DESIGN.md 11.36), and a
+	 * screenshot's notice (src/menukeys.h) */
+	plat_set_overlay(every_overlay);
+	plat_input_init();
+	/* MENU's chords on every screen: a screenshot, the lock */
+	mk_init(a);
+	if (no_menu_key) mb_no_key(true);
+	if (menu_button || no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), menu_button));
+	t_mark("input");
+	if (!early) {
+		/* Nothing is handed in any more. The two-tier lookup this replaces - a
+		 * shipped default and the player's saved level - is one key each in the
+		 * database, seeded once and overwritten by a nudge. That is also the end
+		 * of a bug it kept reintroducing: reapplying the config afterwards put
+		 * the shipped default ahead of the level the player last chose. */
+		plat_settings_init();
+		levels_init();   /* the boosts past the top kept from before (src/levels.c) */
+		/* The sticks' gains from their calibration, before any game or port
+		 * reads them (src/stickcal.h): nothing where none was kept, or on a
+		 * handheld whose sticks take none */
+		stickcal_apply(db_dev());
+		t_mark("settings");
+	}
+	/* Before ui_init, which is where the sizes are decided; it persists across
+	 * the ui_quit/ui_init pair the standalone-emulator fallback goes through. */
+	/* The size the player chose beats the shipped default, the same way a
+	 * saved brightness does. Read before ui_init, which is when the scale is
+	 * applied. */
+	/* The buttons as this handheld prints them, before anything is drawn */
+	ds_keys_set(plat_profile()->buttons, plat_profile()->n_buttons);
+	if (!ui_init(a->r, P_FONT)) fprintf(stderr, "font init failed\n");
+	/* The GL renderer and version, for the log pack's hardware report
+	 * (src/hwreport.h): read once, while the renderer's context is current */
+	hw_note_gl();
+	if (!early) {
+		/* The language's faces: Lexend's, opened above, or 简体中文's, opened now */
+		ui_fonts_for(i18n_lang());
+		page_fonts_init(P_FONT);
+	}
+	/* ui_init on its own, between "settings" and here: the fonts, the glow
+	 * and Beard's three shadow textures, every one made before the first
+	 * frame (src/ui.c says why), and made again after every fallback game. */
+	t_mark("ui");
+	return true;
+}
+
 int main(int argc, char *argv[])
 {
 	app a = { 0 };
@@ -7796,6 +8182,11 @@ int main(int argc, char *argv[])
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
 	if (argc > 1 && !strcmp(argv[1], STATS_PORT_PLAYED_ARG)) return port_played_main();
 	if (argc > 1 && !strcmp(argv[1], ALSA_TRY_ARG)) return alsa_try_main(argc, argv);
+	if (argc == 1) start_early(soft_first);
+	/* A start of the handheld: the first picture before all that it does not
+	 * need, which follows it (after_first) */
+	const bool early = start_early_on();
+	if (early && !g_pixels_on) ui_pixels_begin();
 	/* The launcher before this one crashed: its record made a report, as a
 	 * kernel panic's is, by plastron's crashlog (the Pixel 2's) */
 	if (crashrec_waiting(crashrec_path())) {
@@ -8079,7 +8470,11 @@ int main(int argc, char *argv[])
 		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
 		 * built in) with ",brick", a host_demand port with ",demand", and USB
 		 * Accessories (host mode) on with ",host"; the shot draws them as the
-		 * device would */
+		 * device would.
+		 * card2-read or card2-check: a second card being read or checked,
+		 * which may still bring the games; then ":FOUND/OF@MS", the games
+		 * found, how many an earlier read found (0 for not known), and how
+		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -8098,7 +8493,11 @@ int main(int argc, char *argv[])
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
-			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
+			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI)
+			          : !strncmp(w, "card2-read", 10) ? 64 : !strncmp(w, "card2-check", 11) ? 128 : 0;
+			if (g_eh_shot & (64 | 128) && strchr(w, ':'))
+				sscanf(strchr(w, ':'), ":%d/%d@%u", &g_eh_wait_shot.found, &g_eh_wait_shot.of,
+				       &g_eh_wait_shot.ms);
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
@@ -9363,11 +9762,21 @@ int main(int argc, char *argv[])
 		 * defaults with no favorites, no turbo and no core options. Worse
 		 * than working, far better than off - and it says so where anyone
 		 * looking at the log will find it. */
-		if (!db_init(dev, lib, env)) {
+		if (!(early ? db_init_beside(dev, lib, env, db_beside, db_beside_end) : db_init(dev, lib, env))) {
 			fprintf(stderr, "settings: cannot open the database at %s\n", dev);
 			fprintf(stderr, "settings: continuing on the shipped defaults - "
 			                "favorites, turbo and core options will be absent, "
 			                "and nothing set here will be remembered\n");
+		}
+		start_early_mark("db-open");
+		if (early && (g_sums_closed = SDL_CreateSemaphore(0))) {
+			g_sums = start_early_thread(sums_thread, "zyperos-sums", NULL);
+			if (!g_sums) sums_thread(NULL);
+		}
+		if (early) IMG_Init(IMG_INIT_PNG);
+		if (early && !g_first_on && access("/dev/early.pic", F_OK) == 0) {
+			/* Not drawn before the card was there */
+			home_pack_open(start_state_open());
 		}
 		/* MP4's settings under its own name, from the "muse." a handheld
 		 * kept them under before 1.1.0 (src/mp4keys.h): before anything
@@ -9382,19 +9791,26 @@ int main(int argc, char *argv[])
 			int moved = mp4keys_tag_migrate(db_dev()) + mp4keys_tag_migrate(db_lib());
 
 			snprintf(last, sizeof last, "%s/.last", P_ROOT);
-			if (mp4keys_last_migrate(last)) moved++;
+			/* An early start asks below, right before the place is read:
+			 * the file is on its way from the card still */
+			if (!early && mp4keys_last_migrate(last)) moved++;
 			if (moved) fprintf(stderr, "mp4: %d setting(s) moved from the tag MUSE to MP4, once\n", moved);
 		}
 		/* Rewritten at every boot, not only on change: it is derived, so a
 		 * card that lost it or never had one gets a correct one for free. */
+		start_early_mark("db-moved");
 		db_write_boot_env();
+		start_early_mark("db-bootenv");
 		/* Developer Mode's file for plastron's S40usbgadget, the same way */
+		if (!early) {
 		if (!shot_path) usblink_sync(db_dev(), P_USERDATA);
 		if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
 		/* A port that is a host by default a host again, whatever a launcher
 		 * before this one (a crash) left held for a computer (usblink.h) */
 		/* ...or kept for a computer, SSH over USB on (devmode.h) */
 		if (!shot_path) usblink_port_start(devmode_usb(db_dev()));
+		}
+		start_early_mark("db-usb");
 	}
 	/* Local time is the card's chosen zone, in this process, from here on,
 	 * and Diatom's with each game (resident.c's RUN). The system itself stays
@@ -9426,7 +9842,15 @@ int main(int argc, char *argv[])
 	system_order_apply(&a.sys);
 	/* Before the scan, which titles each game by it */
 	game_names_load();
-	power_button_load();
+	/* ...and lists the copy of a game that has its save (src/library.h) */
+	{
+		char states[512], saves[512];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
+		lib_saves_at(states, saves);
+	}
+	if (!early) power_button_load();
 	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
 	 * the first start (launch.sh copied it), never in a shot */
@@ -9441,12 +9865,12 @@ int main(int argc, char *argv[])
 	 * launch.sh closes as it ends (--port-played): closed here, now, before
 	 * stats_recover would call it lost and Recents is built. A shot reads
 	 * the card as it is. */
-	if (!shot_path && stats_handed_back(plat_flag(STATS_PORT_NOTE), stats_mono_ms()))
+	if (!early && !shot_path && stats_handed_back(plat_flag(STATS_PORT_NOTE), stats_mono_ms()))
 		fprintf(stderr, "port: its play time kept at the launcher's start\n");
 	/* Close any session the device never saw end - a power cut, a flat
 	 * battery - at its last checkpoint, before anything reads a total. See
 	 * stats.h: short by up to the checkpoint interval beats lost entirely. */
-	stats_recover();
+	if (!early) stats_recover();
 
 	{	char cp[CFG_STR * 2];
 		chv_earned_load();
@@ -9480,8 +9904,7 @@ int main(int argc, char *argv[])
 		g_saver_s = saver_load();
 		g_charge_limit = charge_limit_load();
 		/* A full charge asked for ends with the cable out, here too */
-		if (!on_charger()) remove(CHG_FULL_ONCE);
-		charge_limit_apply();
+		if (!early) { if (!on_charger()) remove(CHG_FULL_ONCE); charge_limit_apply(); }
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 
@@ -9587,7 +10010,16 @@ int main(int argc, char *argv[])
 	/* The second card's mount, before any thread that opens a game's
 	 * files: every open there goes through src/pathat.h (src/card2io.h) */
 	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
-	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
+	/* A change of capitals a power cut stopped half way, finished before the
+	 * cards are read (src/card2io.h) */
+	{
+		char p[CFG_STR * 2];
+
+		snprintf(p, sizeof p, "%s/recase", P_SHARED);
+		card2io_recase_list(p);
+		card2io_recase_run();
+	}
+	SDL_Thread *scanner = start_early_thread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);
 
@@ -9616,7 +10048,7 @@ int main(int argc, char *argv[])
 	art_es_media(es_art_cover, es_art_video);
 	if (!shot_path) texload_start();
 	/* This boot's zyperos.log held to about 2 MB (src/logcap.h) */
-	if (!shot_path) logcap_start();
+	if (!shot_path && !early) logcap_start();
 
 	/* The interface sounds, which read their files on a thread of their own,
 	 * so the first frame waits for none of them. Not for --shot, which
@@ -9629,7 +10061,7 @@ int main(int argc, char *argv[])
 		           uisound_setting_id(DS_VOICE_DEFAULT));
 		uisound_set(uisound_setting_parse(v));
 		snprintf(dir, sizeof dir, "%s/res/sounds", P_ROOT);
-		if (!shot_path && !getenv("ZYPEROS_HEADLESS")) uisound_init(dir);
+		if (!shot_path && !early && !getenv("ZYPEROS_HEADLESS")) uisound_init(dir);
 	}
 	/* Menu music, the same way: settings now, the folder read on its own
 	 * thread, and nothing heard until the shelf's first pass (src/bgm.h) */
@@ -9650,8 +10082,8 @@ int main(int argc, char *argv[])
 		/* The card's own folder, there to be filled from a computer or File
 		 * Transfer's page, on a card older than it too (mk/payload.sh makes
 		 * it on a new one) */
-		if (!shot_path) mkdir(dir, 0755);
-		if (!shot_path && !getenv("ZYPEROS_HEADLESS")) bgm_init(dir, builtin);
+		if (!shot_path && !early) mkdir(dir, 0755);   /* early: once the home is there */
+		if (!shot_path && !early && !getenv("ZYPEROS_HEADLESS")) bgm_init(dir, builtin);
 	}
 
 	/* BEFORE the first frame this process ever draws: if a previous launcher
@@ -9663,66 +10095,75 @@ int main(int argc, char *argv[])
 	 * the time video comes up, only one presenter exists. The check at launch
 	 * time was too late by definition: this process draws long before the
 	 * player launches anything. */
-	plat_resident_ready();
+	if (!early) plat_resident_ready();
 	t_mark("diatom connect");
-
-	if (!plat_video_init()) {
-		fprintf(stderr, "video init failed\n");
+	/* The display, the input and the faces while the scan is at work. In an
+	 * early start the graphics come up on a thread of their own instead
+	 * (startearly.h), so everything that needs no renderer is done before the
+	 * wait for it: the faces and their shadows' pixels, the library put in
+	 * its order and the place restored. */
+	if (!early && !screen_start(&a, false, shot_no_menu_key, shot_menu_button)) {
 		if (scanner) SDL_WaitThread(scanner, NULL);
 		return 1;
 	}
-	t_mark("video");
-	/* After the screen, which picks the profile's panel_twin
-	 * (plat_profile_panel) and so its default */
-	g_throttle_c = throttle_load();
-	throttle_apply();
-	a.r = plat_renderer();
-	tour_hint_draw_set(keyhints_width, tour_hint);
-	t_mark("renderer");
-	/* The replug message, over every screen (DESIGN.md 11.36), and a
-	 * screenshot's notice (src/menukeys.h) */
-	plat_set_overlay(every_overlay);
-	plat_input_init();
-	/* MENU's chords on every screen: a screenshot, the lock */
-	mk_init(&a);
-	if (shot_no_menu_key) mb_no_key(true);
-	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
-	t_mark("input");
-	/* Nothing is handed in any more. The two-tier lookup this replaces - a
-	 * shipped default and the player's saved level - is one key each in the
-	 * database, seeded once and overwritten by a nudge. That is also the end
-	 * of a bug it kept reintroducing: reapplying the config afterwards put
-	 * the shipped default ahead of the level the player last chose. */
-	plat_settings_init();
-	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
-	/* The sticks' gains from their calibration, before any game or port
-	 * reads them (src/stickcal.h): nothing where none was kept, or on a
-	 * handheld whose sticks take none */
-	stickcal_apply(db_dev());
-	t_mark("settings");
-
-	/* Before ui_init, which is where the sizes are decided; it persists across
-	 * the ui_quit/ui_init pair the standalone-emulator fallback goes through. */
-	/* The size the player chose beats the shipped default, the same way a
-	 * saved brightness does. Read before ui_init, which is when the scale is
-	 * applied. */
-	/* The buttons as this handheld prints them, before anything is drawn */
-	ds_keys_set(plat_profile()->buttons, plat_profile()->n_buttons);
-	if (!ui_init(a.r, P_FONT)) fprintf(stderr, "font init failed\n");
-	/* The GL renderer and version, for the log pack's hardware report
-	 * (src/hwreport.h): read once, while the renderer's context is current */
-	hw_note_gl();
-	/* The language's faces: Lexend's, opened above, or 简体中文's, opened now */
-	ui_fonts_for(i18n_lang());
-	page_fonts_init(P_FONT);
-	/* ui_init on its own, between "settings" and here: the fonts, the glow
-	 * and Beard's three shadow textures, every one made before the first
-	 * frame (src/ui.c says why), and made again after every fallback game. */
-	t_mark("ui");
-
+	if (early && !g_first_on) {
+		if (!ui_open(P_FONT)) fprintf(stderr, "font init failed\n");
+		ui_fonts_for(i18n_lang());
+		page_fonts_init(P_FONT);
+	}
+	t_mark("faces");
+	bool bar = false;
+	if (early) {
+		/* A picture of the last place is on the screen: the home comes over
+		 * it as soon as its shelves are there (soft_home) */
+		bar = access("/dev/early.pic", F_OK) == 0;
+		if (bar) {
+			clock24_load();
+			batt_icon_load();
+			g_card_there = true;
+			if (!g_first_on) soft_ahead(&a);
+			if (g_saved_cursor < 0) soft_saved(a.home_layout);
+		}
+	}
 	/* The library, read meanwhile (scan_thread): what follows needs it */
 	if (scanner) SDL_WaitThread(scanner, NULL);
+	scanner = NULL;
 	t_mark("scan joined");
+	if (early) {
+		char last[512];
+
+		snprintf(last, sizeof last, "%s/.last", P_ROOT);
+		if (mp4keys_last_migrate(last)) fprintf(stderr, "mp4: the last place moved from the tag MUSE to MP4, once\n");
+		/* The first picture before the graphics are there: only a plain
+		 * start to the home, nothing else that wants the screen first. The
+		 * place is read here for it and once more below, when the shelves
+		 * are in their order. */
+		clock24_load();
+		batt_icon_load();
+		db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
+		for (int i = 0; startup[0] && i < a.sys.count; i++)
+			if (strcasecmp(a.sys.systems[i].name, startup) == 0) { a.sys_cursor = i; break; }
+		restore_place(&a);
+		home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
+		a.tint = a.sys.systems[a.sys_cursor].accent;
+		/* A start back into its game: said here, since what follows
+		 * takes longer than the first program waits for a home */
+		const bool game = playing_restore(&a);
+		if (game) start_early_mark("a-game");
+		/* And no home before it: what follows the home comes here, the
+		 * game's volume, screen and sticks among it */
+		if (game && bar) {
+			soft_drop(&a);
+			bar = false;
+		}
+		if (!bar && !game && a.screen == SCREEN_SYSTEMS && access(plat_flag(PORT_RETURN), F_OK) != 0 &&
+		    !tour_wanted(db_dev()) && !charge_boot() && access(plat_flag(MP4HAND_PATH), F_OK) != 0)
+			first_picture(&a);
+		t_mark("first picture");
+		/* What it did not need, in the order it has without one */
+		if (!bar) after_picture(&a, false);
+		t_mark("after it");
+	}
 	/* After the scan, because it indexes by system, and before anything can
 	 * launch, because the mode has to reach Diatom with the first RUN. */
 	display_load(&a);
@@ -9737,10 +10178,12 @@ int main(int argc, char *argv[])
 	}
 	/* A PICO-8 zip the player copied into Bios/PICO-8, before the cores are
 	 * chosen: once taken, your PICO-8 plays the carts from this start on */
-	p8_take_now();
+	if (!bar) p8_take_now();
 	core_load(&a);
 	sort_load(&a);
 	view_load(&a);
+	if (g_sums) SDL_WaitThread(g_sums, NULL);
+	g_sums = NULL;
 	sort_all(&a);
 	t_mark("scan");
 
@@ -9767,6 +10210,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A second card alone with games, read by an earlier start: its games on
+	 * the first frame (src/card2_shelf.h). After both records, which can name
+	 * a game or a shelf of that card and are looked for again among them */
+	if (!shot_path) card2_shelf_first(&a);
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));
@@ -9792,6 +10239,10 @@ int main(int argc, char *argv[])
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
+
+	if (bar && a.screen == SCREEN_SYSTEMS) soft_home(&a);
+	else if (early) soft_drop(&a);
+	if (early && !screen_start(&a, true, shot_no_menu_key, shot_menu_button)) return 1;
 
 	/* Home art decodes on texload's workers. Finished art wakes the loop. */
 	prime_window(&a, a.sys_cursor);
@@ -10264,7 +10715,7 @@ int main(int argc, char *argv[])
 		 * button. After idle_due above, which is why it can never keep the
 		 * device on past Auto Off; after px2-open's commands, which a
 		 * screensaver must not hold up. */
-		if (saver_pass(&a)) continue;
+		if (last_render && saver_pass(&a)) continue;
 		g_ctl_shelf_pass = true;
 		tick_theme(&a);
 		g_ctl_shelf_pass = false;
@@ -10342,6 +10793,7 @@ int main(int argc, char *argv[])
 			     * keep the last frame's picture to draw over (the Brick) */
 			    (focus_due && !(focus_ok(&a) && plat_screen_kept()))) {
 				tick_tint(&a);
+				if (!last_render) start_early_mark("draw");
 				render(&a);
 				/* With the first frame up, Diatom maps the home's cores now
 				 * (its PREMAP, src/premap.h). Mapped the moment it listened,
@@ -10352,7 +10804,10 @@ int main(int argc, char *argv[])
 				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
+					if (bar) after_picture(&a, true);
+					else if (!shot_path) icons_kept_begin(&a);
 					late_work_first_frame();
+					if (!shot_path && up_have()) up_channel_copy();
 					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();
@@ -10381,6 +10836,20 @@ int main(int argc, char *argv[])
 			 * Systems, a core chosen) or Diatom is a new one: one compare a
 			 * pass when neither (src/premap_home.c) */
 			if (last_render) premap_home_say(&a);
+			/* An early start's first home first, then the music's folder */
+			if (early) {
+				static unsigned first;
+				static bool made;
+
+				if (last_render && !first) first = last_render;
+				if (first && !made && plat_now_ms() - first > 300 && texload_idle()) {
+					char d[CFG_STR * 2], b[CFG_STR * 2];
+
+					bgm_dirs(d, b, sizeof d);
+					mkdir(d, 0755);
+					made = true;
+				}
+			}
 
 			/* The memory down to its slower clock once nothing has been
 			 * pressed and no art decoded for RAM_IDLE_MS, and back at full as

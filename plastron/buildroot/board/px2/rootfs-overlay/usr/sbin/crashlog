@@ -78,6 +78,12 @@ BOOT_LABEL=PX2BOOT
 CRASH_DIR=${CRASH_DIR:-/mnt/SDCARD/.plastron/crash}
 CRASH_KEEP=${CRASH_KEEP:-10}
 ZYSTART=${ZYSTART:-/mnt/SDCARD/.plastron/starting.txt}
+# A start whose home comes before the scripts (package/zystart): the marker of
+# the start before as it was at the card's mount, since the launcher has
+# removed it by now, and the home's own word, after which this start needs no
+# marker
+EARLY_WAS=${EARLY_WAS:-/dev/early.starting}
+EARLY_HOME=${EARLY_HOME:-/dev/early.shown}
 SESSION=${SESSION:-}
 CMDLINE=${CMDLINE:-/proc/cmdline}
 PMIC_REG=${PMIC_REG:-}
@@ -91,6 +97,10 @@ esac
 BOOT=${BOOT:-${PART}1}
 MNT=/run/crashlog
 BOOT_LOCK=${BOOT_LOCK:-/run/zyperos-boot.lock}
+# The end of this, whichever way: a launcher that was there first reads
+# LASTBOOT's summary after it (ZyperOS's lastboot_watch)
+CRASHLOG_DONE=${CRASHLOG_DONE:-/run/crashlog.done}
+trap ': > "$CRASHLOG_DONE"' EXIT
 
 # A report, kept: on the card beside the reports before it, the newest
 # CRASH_KEEP of them, and on PX2BOOT, the newest only. With "lastboot", a
@@ -277,10 +287,12 @@ fi
 was_start=
 was_stage=
 was_at=
-if [ -f "$ZYSTART" ]; then
+was_file=$ZYSTART
+[ -f "$EARLY_WAS" ] && was_file=$EARLY_WAS
+if [ -f "$was_file" ]; then
 	was_start=1
-	was_stage=$(sed -n 's/^stage=\([A-Z][0-9]\)$/\1/p' "$ZYSTART" 2> /dev/null | tail -n 1)
-	was_at=$(sed -n 's/^start=\(.*\)$/\1/p' "$ZYSTART" 2> /dev/null | head -n 1)
+	was_stage=$(sed -n 's/^stage=\([A-Z][0-9]\)$/\1/p' "$was_file" 2> /dev/null | tail -n 1)
+	was_at=$(sed -n 's/^start=\(.*\)$/\1/p' "$was_file" 2> /dev/null | head -n 1)
 	[ -n "$was_stage" ] || was_stage=C1
 fi
 # A clean stop since the start before: ZyperOS's init writes STOPPED at every
@@ -302,6 +314,9 @@ fi
 if mkdir -p "${ZYSTART%/*}" 2> /dev/null &&
    printf 'start=%s\nstage=C1\n' "$(date '+%Y-%m-%d %H:%M:%S')" > "$ZYSTART" 2> /dev/null; then
 	[ -n "$SESSION" ] && head -n 1 "$ZYSTART" 2> /dev/null > "$SESSION"
+	# The home is there already: the launcher has removed what it found, and
+	# nothing would remove this one
+	[ ! -e "$EARLY_HOME" ] || rm -f "$ZYSTART"
 	# Only while it is there: dd would make it again, empty, after the
 	# launcher removed it. Its pid for a check that waits (ZYSTART_SYNC_PID).
 	( [ -f "$ZYSTART" ] && dd if=/dev/null of="$ZYSTART" conv=notrunc,fsync 2> /dev/null

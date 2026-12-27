@@ -188,8 +188,47 @@ fi
 # 2 MB by the launcher (src/logcap.h): its start, a "... N lines dropped ..."
 # line and its newest lines, so everything here appends (>>), never writes.
 LOG=$LOGS_PATH/zyperos.log
-[ -f "$LOG" ] && mv -f "$LOG" "$LOG.prev"
-: > "$LOG"
+# On a system whose first program starts the launcher itself after a start
+# that ended well (plastron's package/zystart), the launcher may be there
+# already, with its home on the panel: EARLY is its number then, and the loop
+# below waits for it in place of starting one. On every other handheld, and
+# in every other start, there is no /dev/early.own, and nothing here runs.
+# That program makes early.own before it has mounted the card, so it is there
+# by now or never; early.over is made when the launcher's number is written.
+# Not in 2 s: this script makes it, and that program ends its own launcher.
+# Once a power-on (early.done): this script run again after USB Drive starts
+# its own launcher, whatever the first one's number is by then.
+EARLY=
+GONE=
+TURNED=
+if [ -d /dev/early.own ] && [ ! -e /dev/early.done ]; then
+	n=0
+	while [ ! -d /dev/early.over ] && [ $n -lt 200 ]; do
+		usleep 10000
+		n=$((n + 1))
+	done
+	# One that has ended by now counts as well: what it asked for (a
+	# power-off, a port) is served below, as after any launcher
+	mkdir /dev/early.over 2> /dev/null || read -r EARLY < /dev/early.pid
+	[ -z "$EARLY" ] || kill -0 "$EARLY" 2> /dev/null || GONE=1
+	# That program gave the log its turn, before its launcher wrote there
+	[ -e /dev/early.turn ] && TURNED=1
+	echo $$ > /dev/early.done      # and whose it is now (src/startparent.h)
+fi
+if [ -z "$TURNED" ]; then
+	[ -f "$LOG" ] && mv -f "$LOG" "$LOG.prev"
+	: > "$LOG"
+fi
+# What may wait for the home of a launcher that is there already: it has the
+# card and the processor for itself until then, 3 s at most
+early_home() {
+	local n=0
+	[ -n "$EARLY" ] || return 0
+	while [ ! -e /dev/early.shown ] && [ $n -lt 100 ] && kill -0 "$EARLY" 2> /dev/null; do
+		usleep 30000
+		n=$((n + 1))
+	done
+}
 (
 	i=9
 	while [ $i -gt 1 ]; do
@@ -214,7 +253,9 @@ device_log
 LATE=/run/zyperos-late
 late_wait() {
 	[ -e "$LATE.done" ] && return 0
-	rm -f "$LATE" "$LATE.home"
+	# The home of a launcher that is there already may be the mark's
+	rm -f "$LATE"
+	[ -n "$EARLY" ] || rm -f "$LATE.home"
 	mkfifo "$LATE" 2> /dev/null || return 0
 	{ read -r _ < "$LATE"; : > "$LATE.done"; rm -f "$LATE"; device_late; } >> "$LOG" 2>&1 &
 }
@@ -240,7 +281,11 @@ late_wait
 # round the kernel's ring before they were read. One of this script's
 # jobs: USB Drive's kill and the power-off's end it before the card goes,
 # and nothing else does: no zyperos.elf is ended by its name in this script.
-"$ZYPEROS_DIR/zyperos.elf" --kernel-follow >> "$LOG" 2>&1 &
+if [ -n "$EARLY" ]; then
+	( early_home; exec "$ZYPEROS_DIR/zyperos.elf" --kernel-follow ) >> "$LOG" 2>&1 &
+else
+	"$ZYPEROS_DIR/zyperos.elf" --kernel-follow >> "$LOG" 2>&1 &
+fi
 
 # What ZyperOS Installer left in the image's boot partition for a fresh
 # install's first start, as a card that never started has no games partition
@@ -919,10 +964,64 @@ now_s() {
 	NOW=${up%%.*}
 }
 
+# Until the launcher that was there first (EARLY) ends. One that does nothing
+# for 10 s before its first picture (/dev/early.shown) is stuck: it is ended,
+# and the loop below starts one as ever. A slow card is not that: a thread
+# that waits for the card (state D), processor time or a page read since the
+# last look is work, and starts the 10 s again. 120 s in all, the launcher's
+# own watchdog's time (src/wdog.h). /dev/early.end has a word when it ends;
+# each wait there is timed, so nobody waits for a program that is gone.
+early_works() {	# the threads' states and the process's faults and times, against the last look's
+	local f l now=
+	for f in /proc/$EARLY/task/*/stat; do
+		read -r l < $f || continue
+		set -- ${l##*) }
+		[ "$1" = D ] && now="$now D$NOW"
+		now="$now $1 ${10} ${12} ${13}"
+	done 2> /dev/null
+	[ "$now" != "$WORKED" ] && WORKED=$now
+}
+early_wait() {
+	local t end why=
+	now_s
+	t=$((NOW + 10)) end=$((NOW + 120)) WORKED=
+	# Held open: a word that comes between two reads waits here
+	exec 9<> /dev/early.end
+	while kill -0 "$EARLY" 2> /dev/null; do
+		if [ -e /dev/early.shown ] && [ -z "$why" ]; then
+			read -t 60 -r _ <&9
+			continue
+		fi
+		read -t 1 -r _ <&9
+		now_s
+		if [ -n "$why" ]; then
+			[ $NOW -ge $t ] || continue
+			echo "launch: the first launcher ($EARLY) is still there 5 s after its KILL: another one starts, and two may hold library.db" >> "$LOG"
+			break
+		fi
+		early_works && t=$((NOW + 10))
+		[ $NOW -ge $end ] && why="no picture in 120 s"
+		[ $NOW -ge $t ] && why="no picture and no work for 10 s"
+		if [ -n "$why" ] && [ ! -e /dev/early.shown ]; then
+			echo "launch: the first launcher ($EARLY) is ended: $why" >> "$LOG"
+			kill -KILL "$EARLY" 2> /dev/null
+			t=$((NOW + 5))
+		else
+			why=
+		fi
+	done
+	exec 9<&-
+}
+
+early_home
 device_resident
 start_resident
-[ -e /tmp/zyperos_poweroff ] && rm -f /tmp/zyperos_poweroff
-[ -e /tmp/zyperos_reboot ] && rm -f /tmp/zyperos_reboot
+# A launcher that is there already may have been asked for one by now, and
+# /tmp was empty when it began
+if [ -z "$EARLY" ]; then
+	[ -e /tmp/zyperos_poweroff ] && rm -f /tmp/zyperos_poweroff
+	[ -e /tmp/zyperos_reboot ] && rm -f /tmp/zyperos_reboot
+fi
 
 # The radios (device.sh's): each handheld's own way of bringing them up
 device_radios &
@@ -1043,7 +1142,12 @@ while : ; do
 	# the next pass needs it back on
 	[ -n "$BACKLIGHT" ] && [ -x "$BACKLIGHT" ] && "$BACKLIGHT" on
 	now_s; START=$NOW
-	./zyperos.elf >> "$LOG" 2>&1
+	if [ -n "$EARLY" ]; then
+		early_wait
+		EARLY=
+	else
+		./zyperos.elf >> "$LOG" 2>&1
+	fi
 	if late_home; then DREW=1; else DREW=0; fi
 	# Its heartbeat for the system's watchdog petter (src/wdog.h, plastron's
 	# hwdog) goes only now that it has ended: a launcher stuck on its way
@@ -1126,6 +1230,12 @@ while : ; do
 		cd "$ZYPEROS_DIR"
 		FAILS=0
 		start_resident
+		continue
+	fi
+	# The first program's, ended before this script was there, and nothing
+	# asked for: the next one at once, and that one's end is counted
+	if [ -n "$GONE" ]; then
+		GONE=
 		continue
 	fi
 	# It ended on its own (not for a power-off, a restart, USB Drive or a

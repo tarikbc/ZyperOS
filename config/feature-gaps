@@ -185,6 +185,26 @@ g350 | A full battery turns it off | untried | nobody has seen one turn off afte
 r46h | A full battery turns it off | untried | nobody has seen one turn off after a full charge yet // docs/devices/r36s.md says not tried on a unit
 * | A full battery turns it off | choice | its power chip charges the battery, so it does not need this // `plat_charge_over` is for a charger beside that chip (`src/device/pixel2.c`)
 r36ultrax | A full battery turns it off | untried | nobody has seen one turn off after a full charge yet | board/272
+g350 | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+r36splus | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+r36h | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+rgb20s | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+r36hpromax | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+r36ultrax | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+r46h | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
+pixel2 | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+brick | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+brickpro | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+smartpro | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+smartpros | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+rg35xxsp | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+g350 | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+r36splus | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
+r36h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
+rgb20s | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
+r36hpromax | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
+r36ultrax | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
+r46h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 * | Saves before the battery cuts out | waiting | the battery's level alone turns it off until somebody measures how low its battery really goes // the voltage where it cuts out under load
 * | LED Lights | none | it has no lights that ZyperOS can set
 r36s | LED Lights | part | its one light shows charging, low battery and files moving, and cannot show levels

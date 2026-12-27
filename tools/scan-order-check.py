@@ -7,7 +7,8 @@ started first could name a shelf "Recents" in every language."""
 import re
 import sys
 
-START = "SDL_CreateThread(scan_thread"
+# Its thread is one of an early start's, made before (src/startearly.h)
+START = "start_early_thread(scan_thread"
 JOIN = "SDL_WaitThread(scanner"
 SETS = ("i18n_set", "look_load", "look_set", "theme_init", "theme_show")
 NEEDED = ("i18n_set", "look_load", "theme_init")
@@ -36,6 +37,13 @@ for name in NEEDED:
         bad.append("%s is not called before the scan's thread starts (line %d)" % (name, line(start)))
 for m in re.finditer(r"\b(%s)\s*\(" % "|".join(SETS), text[start:last]):
     bad.append("%s at line %d, while the scan's thread runs" % (m[1], line(start + m.start())))
+# The parts of main() with a name of their own that it calls meanwhile
+for part in ("screen_start", "after_picture"):
+    at = re.search(r"\nstatic \w+ %s\([^;{]*\{" % part, text)
+    if not at:
+        sys.exit("FAIL: %s is not in %s as this check knows it" % (part, path))
+    for m in re.finditer(r"\b(%s)\s*\(" % "|".join(SETS), text[at.end():text.index("\n}", at.end())]):
+        bad.append("%s in %s, line %d, while the scan's thread runs" % (m[1], part, line(at.end() + m.start())))
 for b in bad:
     print("FAIL: " + b)
 if bad:

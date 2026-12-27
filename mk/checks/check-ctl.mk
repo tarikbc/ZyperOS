@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-ctl
 #| the launcher's command channel, the one `px2-open` talks to: the command lines, good and bad; a
 #| game's path split into its system's folder and the file, and anything else turned away (outside

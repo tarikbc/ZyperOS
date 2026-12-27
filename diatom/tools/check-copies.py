@@ -56,7 +56,7 @@ COPIES = (
 )
 
 if not SRC.is_dir():
-    print("skip: no ../src beside diatom/, so nothing to compare the copies with")
+    print("skipped: no ../src beside diatom/, so nothing to compare the copies with")
     sys.exit(0)
 
 

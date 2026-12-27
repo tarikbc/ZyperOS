@@ -92,12 +92,13 @@ static inline bool dl_card2_has_twin(const char *twin, const char *file)
 /* The games of a folder's listing that are another folder's on the shelf,
  * and so none of a run's or a count's there: on the second card, one the
  * system card has too (`twin`, a dl_card2_twin_dir; "" on the system card);
- * on either, one a folder of the same system before it has (`before`, `n` of
- * them under the same root: src/library.h, "The folders of one shelf") */
+ * on either, one another folder of the same system is listed with (`folder`,
+ * all `n` of the shelf's under the same root, this one `at`: src/library.h,
+ * "The folders of one shelf" and "Which copy") */
 typedef struct dl_apart {
 	char twin[LIB_PATH];
-	const char *before[LIB_SIBS + 1];
-	int n;
+	const char *folder[LIB_SIBS + 1];
+	int n, at;
 } dl_apart;
 
 /* For system `s`'s `k`th folder, on the second card with `c`, else on the
@@ -108,10 +109,11 @@ static inline bool dl_apart_of(dl_apart *a, const system_cfg *s, const dl_card2 
 
 	a->twin[0] = '\0';
 	a->n = 0;
+	a->at = k;
 	if (c && !dl_card2_twin_dir(c, s->folder, a->twin, sizeof a->twin)) return false;
-	while (a->n < k && a->n <= LIB_SIBS &&
+	while (a->n <= LIB_SIBS &&
 	       (f = c ? dl_card2_folder(c, s->tag, a->n) : lib_shelf_folder(s->home, s->folder, a->n, NULL)))
-		a->before[a->n++] = f;
+		a->folder[a->n++] = f;
 	return true;
 }
 
@@ -128,15 +130,7 @@ static inline void dl_apart_drop(game_list *l, const dl_apart *a, const char *ro
 		keep++;
 	}
 	if (a->twin[0]) l->count = keep;
-	for (int k = 0; k < a->n && l->count > 0; k++) {
-		game_list b;
-		const game_list *had = &b;
-
-		memset(&b, 0, sizeof b);
-		lib_scan_listing(root, a->before[k], exts, &b);
-		lib_drop_doubles(l, &had, 1);
-		lib_free(&b);
-	}
+	lib_folder_apart(l, root, a->folder, a->n, a->at, exts);
 }
 
 #endif

@@ -221,12 +221,14 @@ start() {
 			return 1
 		}
 		new=1
-	else
+	# Mounted already, by the start's first program (package/zystart), which
+	# takes a clean one only
+	elif [ ! -e /dev/early.card ]; then
 		repair
 	fi
 	mkdir -p $MOUNT
 	stage C1
-	mount_data || return 1
+	[ -e /dev/early.card ] || mount_data || return 1
 	report
 	# The kernel's random numbers ready at once: last boot's seed from the
 	# card, and a fresh one written for the next. The read-only root can't
@@ -239,8 +241,11 @@ start() {
 	# In the background: seedrng credits the seed at once, then writes the
 	# next and forces it onto the card, which on an SD card can take a few
 	# hundred milliseconds, and ZyperOS needn't wait for that
-	mkdir -p $MOUNT/.plastron/seedrng
-	seedrng -d $MOUNT/.plastron/seedrng > /dev/null 2>&1 &
+	# (early.seed: that program has given the seed, and writes the next)
+	if [ ! -e /dev/early.seed ]; then
+		mkdir -p $MOUNT/.plastron/seedrng
+		seedrng -d $MOUNT/.plastron/seedrng > /dev/null 2>&1 &
+	fi
 	# Keeps a Mac from building a Spotlight index of the whole card
 	if [ -n "$new" ]; then
 		touch $MOUNT/.metadata_never_index

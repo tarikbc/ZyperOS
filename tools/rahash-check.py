@@ -127,7 +127,7 @@ def disc_fixtures(rac):
     built = asan_build(asan)
     binary = asan if built else BIN
     if not built:
-        print("  note: no AddressSanitizer here; the crafted images run unsanitized")
+        print("  skipped: the crafted images under AddressSanitizer, none here (they run without it)")
     out = subprocess.run([binary, "PS1", good, crafted, short],
                          capture_output=True, text=True)
     got = dict(reversed(l.split("\t", 1)) for l in out.stdout.splitlines())
@@ -557,7 +557,7 @@ def main():
     roms = sys.argv[1] if len(sys.argv) > 1 else \
         os.path.join(ROOT, "ZyperOS-Test-Set", "Roms")
     if not os.path.isdir(roms):
-        print(f"  skip: no ROM library at {roms}")
+        print(f"  skipped: the games of a real library, none at {os.path.relpath(roms, ROOT)}")
         return 0
 
     systems = rac.systems_from_cfg(os.path.join(ROOT, "config", "systems.cfg"))

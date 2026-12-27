@@ -14,6 +14,10 @@ takes one built already (--site), serves it from this process and plays it:
   the handheld's, pixel for pixel
 - the pad plays: the keyboard on a laptop, touches on a phone, each through
   the play page's own code; a touch on the picture scrolls the site's page
+- the keyboard's guide: X starts the game with no click, each key that is shown
+  lights its cap and its button and does what its word says, a finger on the
+  pad lights the cap too, an AZERTY's Z is Z, the arrows scroll until the game
+  runs, and a phone has no guide until a key is pressed
 - a mouse and a keyboard, the focus wherever a real click left it: after a
   click on the pad, on Start or on the picture the arrows steer Zyper and
   do not scroll the site's page; before the game runs they scroll it
@@ -383,6 +387,114 @@ def keyboard(tab, base):
     check(tab.until('window.p2fetch.state.running && window.p2fetch.state.score === 0', 5), 'a button plays again, from nothing')
 
 
+def guide(tab, base):
+    """The keyboard's guide under the phone: what it shows is what the keys do"""
+    print('guide: a visitor with a keyboard, no click at all', flush=True)
+    tab.open(base + '/index.html')
+    to_section(tab)
+    shown = f"getComputedStyle({SECTION}.querySelector('[data-p2-keys]')).display !== 'none'"
+    lamp = lambda: tab.js(f"{SECTION}.querySelector('[data-p2-lamp]').textContent")
+    # Lit: the cap in the guide, its own middle in the accent, and the button on the phone's pad
+    lit = lambda button: tab.js(f"""new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {{
+        const cap = {SECTION}.querySelector('[data-p2-cap="{button}"]'), at = {INSIDE}, bit = at.P2PAD.BIT[{json.dumps(button)}];
+        const p = cap.getContext('2d').getImageData(cap.width * .2, cap.height * .5, 1, 1).data;
+        done([cap.dataset.held === 'yes' && p[0] === 190 && p[1] === 242, (at.P2DEMO.mask & bit) !== 0].join()); }})))""")
+    # And the cap beside the button in the phone, drawn by the play page
+    beside = lambda button: tab.js(f"""new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {{
+        const at = {INSIDE}, L = at.eval('L'), k = (L.caps || []).find(q => q.id === {json.dumps(button)});
+        if (!k) return done('no cap');
+        const art = at.document.getElementById('art'), g = at.document.getElementById('game').getBoundingClientRect(), a = art.getBoundingClientRect(), r = art.width / a.width;
+        const p = art.getContext('2d').getImageData((k.cx - k.w * .36 + g.left - a.left) * r, (k.cy + g.top - a.top) * r, 1, 1).data;
+        done(p[3] < 200 ? 'dim' : p[0] === 190 && p[1] === 242 ? 'lit' : 'on'); }})))""")
+    check(tab.js(shown), 'with a mouse the guide is there')
+    now = [beside(b) for b in ('a', 'b', 'select', 'start')]
+    check(now == ['dim'] * 4, f'the phone has X, Z, Shift and Enter beside their buttons, dim until the keys play {now}')
+    check(tab.js(f"[...{SECTION}.querySelectorAll('[data-p2-cap]')].every(c => c.width > 20 && c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255)"), 'every cap is drawn')
+    at = tab.js(f"['up', 'left', 'down', 'right'].map(b => {{ const r = {SECTION}.querySelector(`[data-p2-cap=\"${{b}}\"]`).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }})")
+    check(at[0][0] == at[2][0] and at[0][1] < at[2][1] and at[1][1] == at[2][1] == at[3][1] and at[1][0] < at[2][0] < at[3][0], f'the arrows stand as on a keyboard, Up over Down {at}')
+    small = tab.js(f"Math.min(...[...{SECTION}.querySelectorAll('.p2-keys span')].filter(e => e.offsetWidth && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
+    check(small >= 13, f'its words are not smaller than the names under the pictures ({small} px)')
+    tab.shot('guide-off', clip_of(tab, '.p2-friend', 12))
+    tall = f"Math.round({SECTION}.querySelector('[data-p2-keys]').getBoundingClientRect().height)"
+    was = tab.js(tall)
+    before = lamp()
+    top = tab.js('Math.round(scrollY)')
+    tab.key('ArrowDown', True)
+    tab.key('ArrowDown', False)
+    check(tab.until(f'Math.round(scrollY) > {top}', 3) and game(tab)['running'] is False, 'an arrow scrolls the page and starts nothing')
+    tab.js('scrollTo({ top: 0, behavior: "instant" })')
+    time.sleep(0.2)
+    tab.key('x', True)
+    tab.key('x', False)
+    time.sleep(0.2)
+    check(game(tab)['running'] is False, 'with the phone out of view X starts nothing')
+    to_section(tab)
+    tab.key('x', True)
+    check(tab.until('window.p2fetch.state.running', 5), 'X starts the game, with no click')
+    check(lamp() != before and tab.js(f"{SECTION}.querySelector('[data-p2-keys]').classList.contains('on')"), f'the lamp is lit and says so ({before} / {lamp()})')
+    check(tab.until("window.p2fetch.state.players[1].mode !== 'ground'", 5), 'X, "Jump": he jumps')
+    check(tab.until("window.p2fetch.state.players[1].mode === 'fly'", 5), 'and held, "Hold to fly": he flies')
+    now = lit('a')
+    check(now == 'true,true', f'the cap X and the button A are lit together ({now})')
+    now = [beside('a'), beside('b')]
+    check(now == ['lit', 'on'], f"and the X beside A in the phone with them, Z's not {now}")
+    tab.shot('guide-on', clip_of(tab, '.p2-friend', 12))
+    check(tab.js(tall) == was, f'the guide is as tall as while it waited: nothing under it moves ({was} px)')
+    tab.key('x', False)
+    now = lit('a')
+    check(now == 'false,false', f'and let go together ({now})')
+    tab.until("window.p2fetch.state.players[1].mode === 'ground'", 10)
+    for button, key, sign in (('right', 'ArrowRight', 1), ('left', 'ArrowLeft', -1)):
+        x = game(tab)['players'][1]['x']
+        tab.key(key, True)
+        check(tab.until(f'(window.p2fetch.state.players[1].x - {x}) * {sign} > 6', 5) and lit(button) == 'true,true', f'{key}, "Move": he walks, the cap and the pad lit')
+        tab.key(key, False)
+    for button, key in (('up', 'ArrowUp'), ('down', 'ArrowDown')):
+        tab.key(key, True)
+        check(lit(button) == 'true,true', f'{key}: the cap and the pad lit')
+        tab.key(key, False)
+    tab.key('z', True)
+    check(tab.until("window.p2fetch.state.players[1].pose === 'bark'", 3) and lit('b') == 'true,true', 'Z, "Bark": he barks, the cap and B lit')
+    tab.key('z', False)
+    # An AZERTY keyboard's key that says Z, where a US one has W
+    pressed = lambda kind: tab.js(f"document.body.dispatchEvent(new KeyboardEvent('{kind}', {{ key: 'z', code: 'KeyW', bubbles: true, cancelable: true }}))")
+    pressed('keydown')
+    check(lit('b') == 'true,true', 'on an AZERTY the key that says Z is Z')
+    pressed('keyup')
+    x, y, _, _ = in_phone(tab, '#a')
+    tab.dt.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+    tab.dt.call('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', buttons=1, clickCount=1)
+    check(lit('a') == 'true,true', 'a press on A in the phone lights the cap X')
+    tab.dt.call('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button='left', clickCount=1)
+    tab.key('Escape', True)
+    tab.key('Escape', False)
+    check(tab.until("!window.p2fetch.state.running && window.p2fetch.state.started", 3) and lamp() == before, 'Esc, "Pause and scroll": it waits, and the lamp says how to go on')
+    check(beside('a') == 'dim', 'and the caps in the phone are dim again')
+    top = tab.js('Math.round(scrollY)')
+    tab.key('ArrowDown', True)
+    tab.key('ArrowDown', False)
+    check(tab.until(f'Math.round(scrollY) > {top}', 3) and game(tab)['running'] is False, 'and an arrow scrolls the page again')
+
+
+def no_guide(tab, base):
+    print('no guide: a phone, until a keyboard is used', flush=True)
+    tab.open(base + '/index.html')
+    to_section(tab)
+    seen = lambda part: tab.js(f"getComputedStyle({SECTION}.querySelector('{part}')).display !== 'none'")
+    # Chrome's one flag for the pointer is this check's mouse, so a phone's
+    # answer is put in the sheet: the rule of the media query is taken out
+    tab.js("""[...document.styleSheets].forEach(s => { try { for (let i = s.cssRules.length - 1; i >= 0; i--)
+        if (s.cssRules[i].media && /pointer: *fine/.test(s.cssRules[i].media.mediaText) && /p2-keys/.test(s.cssRules[i].cssText)) s.deleteRule(i); } catch (e) {} })""")
+    check(not seen('.p2-keys') and seen('.p2-phone-help'), 'a touch phone has the line of the buttons and no guide')
+    caps = f"({INSIDE}.eval('L').caps || []).length"
+    tab.js(f"(() => {{ const at = {INSIDE}; at.eval('Object.defineProperty(MOUSE, \"matches\", {{ get: () => false }}); keyboardHere()'); }})()")
+    check(tab.js(caps) == 0, 'and its pad no caps')
+    tab.key('x', True)
+    tab.key('x', False)
+    check(tab.until('window.p2fetch.state.running', 5) and seen('.p2-keys') and not seen('.p2-phone-help'), 'a key pressed on it brings the guide, in the line\'s place')
+    check(tab.until(f'{caps} === 4', 3), 'and the caps on its pad')
+
+
 def clicks(tab, base):
     """The focus is never given by script here: it is wherever a real click
     left it. A click on the pad does not move it (the pad keeps a press from
@@ -524,6 +636,7 @@ def dark(tab, base):
     check(tab.js(f"getComputedStyle({INSIDE}.document.documentElement).backgroundColor") != 'rgb(230, 228, 218)',
           'the phone\'s page is the dark one')
     tab.shot('dark', clip_of(tab, '.p2-stage', 10))
+    tab.shot('guide-dark', clip_of(tab, '.p2-friend', 12))
     tab.media('light')
     check(tab.until(f"""(() => {{ const c = {SECTION}.querySelector('[data-p2-screen="handheld"]');
         return c.getContext('2d').getImageData(150, 3, 1, 1).data[2] > 200; }})()""", 5), 'a light page turns it to day at once')
@@ -540,6 +653,21 @@ def languages(tab, base):
         lang = tab.js(f"{INSIDE}.document.documentElement.lang") if ok else None
         said = tab.js(f"{INSIDE}.document.getElementById('state').textContent") if ok else None
         check(ok and lang == code and said, f'{code}: the phone\'s page is in {code} ("{said}")')
+        # The keyboard's guide, waiting and then played: every name inside the page and the guide's own box
+        fits = f"""(() => {{ const g = {SECTION}.querySelector('[data-p2-keys]'), f = g.getBoundingClientRect();
+            return [g.classList.contains('on'), [...g.querySelectorAll('span:not(:has(*)), canvas')].map(e => [e, e.getBoundingClientRect()])
+                .filter(([e, r]) => r.width && !e.closest('.visually-hidden') && (r.left < f.left - 0.5 || r.right > f.right + 0.5)).map(([e]) => e.textContent.trim() || 'a cap')]; }})()"""
+        off = tab.js(fits) if ok else [None, ['no page']]
+        if ok:
+            tab.key('x', True)
+            tab.key('x', False)
+            tab.until(f"{SECTION}.querySelector('[data-p2-keys]').classList.contains('on')", 3)
+            if code in ('de', 'fr', 'ja'):
+                tab.shot('guide-' + code, clip_of(tab, '.p2-friend', 12))
+        on = tab.js(fits) if ok else [None, ['no page']]
+        out = off[1] + on[1]
+        check(off[0] is False and on[0] is True, f'{code}: the guide was seen waiting and played')
+        check(not out, f'{code}: the keyboard guide fits' + (f' ({out})' if out else ''))
 
 
 def sizes(tab, base):
@@ -568,7 +696,7 @@ def sizes(tab, base):
         tab.shot('size-' + name.replace(' ', '-'), clip_of(tab, '.p2-stage', 8))
 
 
-CASES = [('lazy', lazy, 'laptop'), ('page', page_is_real, 'laptop'), ('keyboard', keyboard, 'laptop'), ('clicks', clicks, 'laptop'), ('pause', pause, 'laptop'),
+CASES = [('lazy', lazy, 'laptop'), ('page', page_is_real, 'laptop'), ('keyboard', keyboard, 'laptop'), ('guide', guide, 'laptop'), ('noguide', no_guide, 'phone'), ('clicks', clicks, 'laptop'), ('pause', pause, 'laptop'),
          ('touch', touches, 'phone'), ('still', still, 'laptop'), ('dark', dark, 'laptop'), ('languages', languages, 'laptop'), ('sizes', sizes, 'phone')]
 
 

@@ -54,8 +54,15 @@ static inline unsigned ui_rgb(ds_rgb c)
  * it became src/osdbar.c's pill.) */
 #define UI_BAR_H DS_BAR   /* src/design.h: 8, on the grid */
 
+bool ui_open(const char *font_path);   /* ui_init's half without a renderer, before it */
 bool ui_init(SDL_Renderer *r, const char *font_path);
 void ui_quit(void);
+/* Every picture made for the renderer given back, the faces kept: ui_init
+ * with another renderer makes them again */
+void ui_pictures_free(bool again);
+void ui_texts_ahead(bool on);
+/* The shadows' and glows' pixels begun on a thread; ui_init waits for it */
+void ui_pixels_begin(void);
 
 /* TTF_OpenFont and TTF_CloseFont, one thread at a time. SDL_ttf opens every
  * face in one FreeType library, and FreeType's rule for a library shared by

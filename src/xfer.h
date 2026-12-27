@@ -67,6 +67,9 @@ typedef struct {
 void xfer_init(const char *roms_dir, const char *card_dir,
                const char *shared_dir);
 
+/* The top folder of the card a root is on */
+const char      *xfer_card_top(const xfer_root *rt);
+
 int              xfer_root_count(void);
 const xfer_root *xfer_root_at(int i);
 

@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "startearly.h"
+#include "startword.h"
+#include "atomic.h"
 #include "ds/hover.h"
 #include "link_screen.h"
 #include "mesh_screen.h"
@@ -140,14 +143,33 @@ void theme_changed(app *a)
  * running, asked from every screen's loop through tick_theme below. */
 static bool g_off_trial;   /* the word is given: this version stays */
 
+/* The start before this one went down in the kernel before a home could have
+ * proved itself: crashlog's summary (src/lastboot.h). Not RESET pressed */
+static bool start_before_died(void)
+{
+	lastboot lb;
+
+	return lastboot_read(LASTBOOT_RUN, &lb) && strchr("WPTX", lb.reason) && lb.kernel_time >= 0.0 && lb.kernel_time < 10.0;
+}
+
 static void tick_update_trial(void)
 {
-	static bool done;
+	static bool done, word;
+	static int died = -1;
 	char p[512], cmd[1024] = "";
 	FILE *f;
 
-	if (done || plat_now_ms() - t_boot0 < 10000) return;
+	if ((done && word) || plat_now_ms() - t_boot0 < 10000) return;
+	/* A launcher that the first program started proves the home alone; the
+	 * system has started once its scripts have it too */
+	if (!start_scripts_have()) return;
+	/* The fast start's word can come later than the rest: it waits for the
+	 * icons' pixels (startearly.h) */
+	if (died < 0) died = start_before_died();
+	if (!word) word = start_word_give(died);
+	if (done) return;
 	done = true;
+	usbport_keep_again();
 	if ((f = fopen("/proc/cmdline", "r"))) {
 		if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0;
 		fclose(f);
@@ -398,11 +420,14 @@ void draw_background(app *a)
 static bool g_home_live;
 int g_home_phase = -1;
 
-static void draw_systems(app *a)
+#include "place.h"
+#include "tour.h"
+#include <unistd.h>
+bool no_games(const app *a);
+typedef struct { char line[128], open[96]; } home_words;   /* a shelf's count and A's hint */
+static void home_words_of(app *a, int at, home_words *o)
 {
-
-	const system_cfg *s = &a->sys.systems[a->sys_cursor];
-	char line[128];
+	const system_cfg *s = &a->sys.systems[at];
 
 	if (is_mp4(s)) {
 		/* MP4 has albums, books and videos rather than games, each counted,
@@ -415,23 +440,261 @@ static void draw_systems(app *a)
 		if (albums) snprintf(al, sizeof al, TN(S_SHELF_ALBUMS, albums), albums);
 		if (books)  snprintf(bk, sizeof bk, TN(S_SHELF_BOOKS, books), books);
 		if (videos) snprintf(vd, sizeof vd, TN(S_SHELF_VIDEOS, videos), videos);
-		snprintf(line, sizeof line, "%s%s%s%s%s", al, al[0] && bk[0] ? sep : "", bk,
+		snprintf(o->line, sizeof o->line, "%s%s%s%s%s", al, al[0] && bk[0] ? sep : "", bk,
 		         (al[0] || bk[0]) && vd[0] ? sep : "", vd);
 	} else {
 		/* Collections' entries are its collections: its games are counted
 		 * apart, each once (src/collect.h) */
-		int gc = a->sys_cursor == shelf_coll_at(a) ? shelf_coll_games()
-		       : sys_games(&a->view[a->sys_cursor])->count;
+		int gc = at == shelf_coll_at(a) ? shelf_coll_games()
+		       : sys_games(&a->view[at])->count;
 
 		/* A shelf of one read "1 games". Favorites hits it first because it
 		 * starts empty and grows one at a time, but any system with a single
 		 * ROM has always said it. Screenshots counts its pictures. */
-		if (shots_shelf(a, a->sys_cursor))
-			snprintf(line, sizeof line, TN(S_SHELF_SCREENSHOTS, gc), gc);
+		if (shots_shelf(a, at))
+			snprintf(o->line, sizeof o->line, TN(S_SHELF_SCREENSHOTS, gc), gc);
 		else if (gc > 0)
-			snprintf(line, sizeof line, TN(S_SHELF_GAMES, gc), gc);
-		else snprintf(line, sizeof line, "%s", T(S_SHELF_NO_GAMES));
+			snprintf(o->line, sizeof o->line, TN(S_SHELF_GAMES, gc), gc);
+		else snprintf(o->line, sizeof o->line, "%s", T(S_SHELF_NO_GAMES));
 	}
+	snprintf(o->open, sizeof o->open, "%s", is_mp4(s) ? T(S_SHELF_OPEN_MP4)
+	         : shots_shelf(a, at) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES));
+}
+
+/* The home as it was last, for a start's first picture: its shelves, their
+ * colors and their words, one shelf a line. Drawn while the library is still
+ * being read, and drawn again from the library when that says another thing
+ * (soft_home). NULL: from the library, as ever. */
+static const home_words *g_saved_words;
+static bool g_saved_mp4;
+static char *g_saved_text;             /* the file as read or written last */
+
+/* False when a home cannot be kept so: none, or a name with a tab in it */
+static char *home_text(app *a)
+{
+	size_t cap = 256 + (size_t)a->sys.count * (2 * CFG_STR + sizeof(home_words)), n;
+	char *t = a->sys.count > 0 && !no_games(a) ? malloc(cap) : NULL;
+
+	if (!t) return NULL;
+	n = (size_t)snprintf(t, cap, "ZyperOS home 1\t%s\t%d\t%d\t%d\n", ZYPEROS_VERSION, (int)i18n_lang(),
+	                     g_mp4.ntracks > 0, a->sys.count);
+	for (int i = 0; i < a->sys.count; i++) {
+		const system_cfg *s = &a->sys.systems[i];
+		home_words w;
+
+		home_words_of(a, i, &w);
+		if (strpbrk(s->tag, "\t\n") || strpbrk(s->name, "\t\n") || strpbrk(w.line, "\t\n") || strpbrk(w.open, "\t\n")) {
+			free(t);
+			return NULL;
+		}
+		n += (size_t)snprintf(t + n, cap - n, "%s\t%s\t%x\t%s\t%s\n", s->tag, s->name, s->accent, w.line, w.open);
+	}
+	return t;
+}
+
+static void home_text_path(char *p, size_t n) { snprintf(p, n, "%s/home-last", P_USERDATA); }
+
+/* The next start's first home whole: the settings it is drawn with,
+ * the shelf it stands on, the shelves. `plain`: the start goes to the home,
+ * no game to go back into and no tour. Written when it is another one. */
+#define FIRST_AT ((off_t)ROOM_AT(ROOM_HOME))
+#define FIRST_SIZE HOME_SIZE
+typedef struct room_home first_head;
+static union { first_head h; char b[FIRST_SIZE]; } g_first;
+
+static uint32_t first_sum(const char *b)
+{
+	uint32_t t = 2166136261u;
+	const first_head *h = (const first_head *)b;
+
+	for (size_t i = 8, n = sizeof *h + h->rows + h->text; i < n; i++) t = (t ^ (uint8_t)b[i]) * 16777619u;
+	return t;
+}
+
+/* false: this image keeps no room for one */
+static bool first_write(app *a, const char *t)
+{
+	static union { first_head h; char b[FIRST_SIZE]; } now;
+	size_t l = strlen(t) + 1, n;
+	int fd = start_state_open();
+
+	if (fd < 0) return false;
+	memset(&now.h, 0, sizeof now.h);
+	now.h.magic = HOME_MAGIC;
+	now.h.plain = !playing_left() && !tour_wanted(db_dev());
+	now.h.cursor = a->sys_cursor;
+	/* As home_prepare asks: the nearest first */
+	for (int k = 0; k < 8; k++) {
+		int step = (k + 1) / 2 * (k % 2 ? 1 : -1), c = a->sys.count, i = ((a->sys_cursor + step) % c + c) % c;
+		const char *key = home_art_key(a->sys.systems[i].tag);
+
+		now.h.icons[k] = home_asset(key ? key : a->sys.systems[i].tag);
+	}
+	snprintf(now.h.version, sizeof now.h.version, "%s", ZYPEROS_VERSION);
+	now.h.rows = (uint32_t)db_first_rows(now.b + sizeof now.h, 8192);
+	if (now.h.rows && sizeof now.h + now.h.rows + l <= sizeof now) {
+		memcpy(now.b + sizeof now.h + now.h.rows, t, l);
+		now.h.text = (uint32_t)l;
+		now.h.sum = first_sum(now.b);
+		n = sizeof now.h + now.h.rows + l;
+		if (memcmp(now.b, g_first.b, n)) {
+			if (pwrite(fd, now.b, n, FIRST_AT) == (ssize_t)n && fsync(fd) == 0) memcpy(g_first.b, now.b, n);
+			else fprintf(stderr, "first home: not kept\n");
+		}
+	}
+	close(fd);
+	return true;
+}
+
+/* The record there, whole and this version's: its settings, its shelves and
+ * the cursor; false for a start that is not a plain one */
+bool home_first_read(const char **rows, size_t *n, const char **text, int *cursor)
+{
+	int fd = start_state_open();
+	ssize_t got;
+	first_head *h = &g_first.h;
+
+	if (fd < 0) return false;
+	got = pread(fd, g_first.b, sizeof g_first, FIRST_AT);
+	close(fd);
+	if (got != (ssize_t)sizeof g_first || h->magic != HOME_MAGIC || h->rows > 8192 || !h->rows ||
+	    !h->text || h->text > sizeof g_first - sizeof *h - h->rows || h->sum != first_sum(g_first.b) ||
+	    strncmp(h->version, ZYPEROS_VERSION, sizeof h->version) || g_first.b[sizeof *h + h->rows + h->text - 1]) {
+		memset(h, 0, sizeof *h);
+		return false;
+	}
+	*rows = g_first.b + sizeof *h;
+	*n = h->rows;
+	*text = *rows + h->rows;
+	*cursor = h->cursor;
+	return h->plain != 0;
+}
+const int32_t *home_first_icons(void) { return g_first.h.icons; }
+
+/* The settings the first home was drawn with are the databases' */
+static bool first_rows_same(void)
+{
+	char now[8192];
+	size_t n = db_first_rows(now, sizeof now);
+
+	return !g_first.h.rows || (n == g_first.h.rows && !memcmp(now, g_first.b + sizeof g_first.h, n));
+}
+
+void home_saved_write(app *a)
+{
+	char p[CFG_STR * 2], *t = home_text(a);
+	FILE *f;
+
+	if (!t) return;
+	/* Only a start of such an image reads the text either */
+	if (!first_write(a, t) || (g_saved_text && !strcmp(t, g_saved_text))) { free(t); return; }
+	home_text_path(p, sizeof p);
+	if ((f = atomic_open(p, 0644))) {
+		fputs(t, f);
+		atomic_commit(f, p);
+	}
+	free(g_saved_text);
+	g_saved_text = t;
+}
+
+static char *field(char **at)
+{
+	char *s = *at, *e = s ? s + strcspn(s, "\t\n") : NULL;
+
+	if (!s) return "";
+	*at = *e ? e + 1 : NULL;
+	*e = 0;
+	return s;
+}
+
+/* An app of its own with that home on it, the cursor where the start will
+ * put it: `last` the place's shelf, `startup` the shelf to start on. NULL
+ * when there is none to trust: another version, another language, a place
+ * that is not on it. */
+app *home_saved_app(const char *text, int cursor, const char *last, const char *startup)
+{
+	static home_words words[CFG_MAX_SYSTEMS];
+	char *t, *at, *line;
+	app *s = NULL;
+	bool found = !last || !last[0];
+	size_t n = strlen(text);
+	int count;
+
+	t = strdup(text);
+	if (!t || !n || t[n - 1] != '\n') { free(t); return NULL; }
+	free(g_saved_text);
+	g_saved_text = strdup(t);
+	at = t;
+	line = field(&at);
+	if (strcmp(line, "ZyperOS home 1") || strcmp(field(&at), ZYPEROS_VERSION) ||
+	    atoi(field(&at)) != (int)i18n_lang()) goto none;
+	g_saved_mp4 = atoi(field(&at)) != 0;
+	count = atoi(field(&at));
+	if (count < 1 || count > CFG_MAX_SYSTEMS || !(s = calloc(1, sizeof *s))) goto none;
+	for (int i = 0; i < count; i++) {
+		system_cfg *c = &s->sys.systems[i];
+
+		if (!at || !*at) goto none;
+		snprintf(c->tag, sizeof c->tag, "%s", field(&at));
+		snprintf(c->name, sizeof c->name, "%s", field(&at));
+		c->accent = (unsigned)strtoul(field(&at), NULL, 16);
+		snprintf(words[i].line, sizeof words[i].line, "%s", field(&at));
+		snprintf(words[i].open, sizeof words[i].open, "%s", field(&at));
+	}
+	for (int i = 0; !found && i < count; i++)
+		if (!strcmp(s->sys.systems[i].tag, last)) { s->sys_cursor = i; found = true; }
+	if (cursor >= 0) {
+		if (cursor >= count) goto none;
+		s->sys_cursor = cursor;
+	} else if (!last || !last[0])
+		for (int i = 0; startup[0] && i < count; i++)
+			if (!strcasecmp(s->sys.systems[i].name, startup)) { s->sys_cursor = i; break; }
+	if (!found) goto none;
+	s->sys.count = count;
+	s->screen = SCREEN_SYSTEMS;
+	s->tint = s->sys.systems[s->sys_cursor].accent;
+	g_saved_words = words;
+	free(t);
+	return s;
+none:
+	free(s);
+	free(t);
+	return NULL;
+}
+
+app *home_saved_read(const char *last, const char *startup)
+{
+	char p[CFG_STR * 2], *t;
+	size_t n = 0;
+	app *s;
+	FILE *f;
+
+	home_text_path(p, sizeof p);
+	if (!(f = fopen(p, "r"))) return NULL;
+	if ((t = malloc(65536))) { n = fread(t, 1, 65535, f); t[n] = 0; }
+	fclose(f);
+	s = t ? home_saved_app(t, -1, last, startup) : NULL;
+	free(t);
+	return s;
+}
+
+/* The saved home is drawn no more: whether the library's is the same */
+bool home_saved_over(app *a, int cursor)
+{
+	char *t = home_text(a);
+	bool same = t && g_saved_text && cursor == a->sys_cursor && !strcmp(t, g_saved_text) && first_rows_same();
+
+	g_saved_words = NULL;
+	free(t);
+	return same;
+}
+
+static void draw_systems(app *a)
+{
+	home_words w;
+
+	if (g_saved_words) w = g_saved_words[a->sys_cursor];
+	else home_words_of(a, a->sys_cursor, &w);
 	home_item items[CFG_MAX_SYSTEMS];
 	home_items(a, items);
 	/* A menu over the home: the Grid holds a glide to a new shape until the
@@ -439,12 +702,10 @@ static void draw_systems(app *a)
 	a->home.covered = mm_depth() > 0;
 	/* SELECT in the foot only when it opens MP4, the empty home's rule
 	 * (eh_state.music): on a card with nothing to play mp4_open only denies */
-	a->home.mp4 = g_mp4.ntracks > 0;
+	a->home.mp4 = g_saved_words ? g_saved_mp4 : g_mp4.ntracks > 0;
 	uint32_t now = g_home_phase >= 0 ? a->home.animation + (uint32_t)g_home_phase : anim_now();
 	uint32_t wait = home_draw(&a->home, a->r, a->home_layout, items,
-	                          a->sys.count, a->sys_cursor, line,
-	                          is_mp4(s) ? T(S_SHELF_OPEN_MP4)
-	                          : shots_shelf(a, a->sys_cursor) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES), now,
+	                          a->sys.count, a->sys_cursor, w.line, w.open, now,
 	                          g_home_live || g_home_phase >= 0);
 	/* The sprite's next frame alone is a focus frame's, not a whole one */
 	if (g_home_live && wait != UINT32_MAX) {
@@ -1643,10 +1904,23 @@ bool no_games(const app *a)
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
  * 4 for a Brick-like device (no shared port, Wi-Fi built in), 8 for a
- * host_demand port, 16 for USB Accessories (host mode) on, and 32 for a
- * port SSH over USB keeps. */
+ * host_demand port, 16 for USB Accessories (host mode) on, 32 for a port
+ * SSH over USB keeps, and 64 or 128 for a second card being read or
+ * checked. */
 static eh_state g_eh;
 int g_eh_shot = -1;
+
+/* What is done with a second card that may still bring the games */
+static eh_card2 eh_card2_now(void)
+{
+	if (g_eh_shot >= 0) return g_eh_shot & 64 ? EH_CARD2_READING : g_eh_shot & 128 ? EH_CARD2_CHECKING : EH_CARD2_NONE;
+	switch (card2_shelf_coming()) {
+	case CARD2_COMING_READING:  return EH_CARD2_READING;
+	case CARD2_COMING_CHECKING: return EH_CARD2_CHECKING;
+	default:                    return EH_CARD2_NONE;
+	}
+}
+
 static void eh_poll(bool force)
 {
 	static unsigned at, wifi_at;
@@ -1655,10 +1929,12 @@ static void eh_poll(bool force)
 	unsigned now = plat_now_ms();
 	eh_state s;
 	char addr[32] = "";
+	eh_card2 card2 = eh_card2_now();
 
-	if (!force && g_eh.cable_addr[0] && now - at < 500u) return;
+	if (!force && g_eh.card2 == card2 && g_eh.cable_addr[0] && now - at < 500u) return;
 	at = now;
 	memset(&s, 0, sizeof s);
+	s.card2 = card2;
 	s.music = g_mp4.ntracks > 0;
 	if (g_eh_shot >= 0) {
 		s.ok[EH_USB] = g_eh_shot & (1 << EH_USB);
@@ -1791,6 +2067,7 @@ void empty_keys(app *a)
 
 	if (w < 0) return;
 	eh_poll(true);
+	if (eh_waits(&g_eh, NULL, NULL)) return;   /* neither way is on the screen */
 	if (!g_eh.ok[w]) {
 		uisound_play(DS_SOUND_DENY);
 		return;
@@ -1855,10 +2132,44 @@ static void empty_zyper(SDL_Renderer *r, float cx, float cy, float h)
 	draw_zyper(r, cx, cy, h, ZYPER_TILT_DEG, 1.0f, 0.0f, 255);
 }
 
+/* While the page waits for the second card he breathes and blinks, as in the
+ * ZyperOS menu (src/zyperrig.h): a check can take minutes, and the corner's
+ * card stops its pulse after the first. 30 frames a second are enough for a
+ * breath, beside a card being read. */
+static cheer_ctx g_wait;
+eh_wait g_eh_wait_shot;             /* --ways's stand-in for the wait */
+static void wait_zyper(SDL_Renderer *r, float cx, float cy, float h)
+{
+	cheer_zyper(r, cx, cy, h, 1.0f, &g_wait);
+}
+
 static void draw_no_games(app *a)
 {
+	static bool waited;
+	static unsigned since, joins;
+	eh_wait w = g_eh_wait_shot;
+	bool waits;
+
 	eh_poll(false);
-	eh_draw(a->r, &g_eh, empty_zyper);
+	waits = eh_waits(&g_eh, NULL, NULL);
+	if (waits) {
+		g_wait.now = anim_now();
+		/* another card's wait is its own: the last one ended with games
+		 * on the home, where nothing here is drawn */
+		if (!waited || joins != card2_shelf_joins()) {
+			zr_init(&g_wait.z, g_wait.now, g_wait.now);
+			since = plat_now_ms();
+			joins = card2_shelf_joins();
+		}
+		if (g_eh_shot < 0) {
+			w.ms = plat_now_ms() - since;
+			w.found = card2_shelf_found(&w.of);
+		}
+		zr_tick(&g_wait.z, g_wait.now);
+		redraw_at(plat_now_ms() + 33);
+	}
+	waited = waits;
+	eh_draw(a->r, &g_eh, &w, waits ? wait_zyper : empty_zyper);
 }
 
 /* While MENU > Storage's page is up, the shelf's place under every panel it
@@ -1866,6 +2177,14 @@ static void draw_no_games(app *a)
  * question is asked over what it is about (storage_screen) */
 void (*g_base_page)(app *, void *);
 void *g_base_ctx;
+
+/* The home's texts and measures made with `a->r`, whatever it is, and
+ * nothing else asked for: before the graphics are there */
+void draw_home_ahead(app *a)
+{
+	draw_systems(a);
+	draw_status(a);
+}
 
 void draw_shelf(app *a)
 {
@@ -1889,7 +2208,7 @@ void draw_shelf(app *a)
 	prime_home(a);
 	draw_background(a);
 	g_video_playing = false;           /* the Video view's, below, says otherwise */
-	if (no_games(a)) { snap_off(); draw_no_games(a); }
+	if (!g_saved_words && no_games(a)) { snap_off(); draw_no_games(a); }
 	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
 	else draw_games(a);
 	draw_status(a);

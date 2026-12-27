@@ -96,6 +96,8 @@ JACK_PROVEN = {
                                'a plug, on a card whose jack was still active low (a tester\'s logs, 2026-12-23)',
     'R36 Ultra X': 'its line low at eight starts with nothing in it and the speakers playing, high with a plug, '
                    'low again after (a tester\'s log on 1.1.2, 2026-12-24)',
+    'RX6H': 'its line low at nine starts and the speaker playing with nothing in it, high with each plug, '
+            'low again after (its owner\'s logs on 1.1.2, 2026-12-26)',
 }
 
 # Boards whose stock tree writes the jack active low, though its line reads

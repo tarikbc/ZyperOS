@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-mesh
 #@ quiet
 #@ handhelds

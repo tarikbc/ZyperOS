@@ -35,6 +35,10 @@
 #      come up at boot: the log says so, and after that what the Wi-Fi
 #      script (a stand-in for /etc/init.d/wpa_supplicant) said on its
 #      standard error, its why, and nothing of its standard output.
+#  10. a launcher that the image's first program started (package/zystart) is
+#      there already: launch.sh starts none beside it, leaves its own number
+#      for it (src/startparent.h), and goes on as soon as it has ended, home
+#      shown or not.
 D=${TMPDIR:-/tmp}/zyperos-launch-check.$$
 trap 'rm -rf "$D"' EXIT
 fails=0
@@ -49,12 +53,13 @@ fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 edit() {
 	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
 	    -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
+	    -e "s#/dev/early#$D/early/early#g" \
 	    -e "s#/etc/init.d/wpa_supplicant#$D/wpa_supplicant#g" \
 	    -e "s#/etc/zyperos/system#$D/system#g" "$1"
 }
 prepare() {
 	rm -rf "$D"
-	mkdir -p "$D/card/ZyperOS" "$D/card/.userdata/$dev" "$D/seed/ZyperOS" "$D/bin" "$D/tmp"
+	mkdir -p "$D/card/ZyperOS" "$D/card/.userdata/$dev" "$D/seed/ZyperOS" "$D/bin" "$D/tmp" "$D/early"
 	printf 'version 1.0.6\ndevice %s\n' "$dev" > "$D/system"
 	for p in '/mnt/SDCARD' '/usr/share/zyperos/card' '( sleep 8$' '/dev/kmsg' \
 	         '^device_radios &$' '/etc/init.d/wpa_supplicant start'; do
@@ -84,7 +89,7 @@ prepare() {
 # power-off asked for)
 launcher() {
 	if [ "$1" = off ]; then
-		printf '#!/bin/sh\n[ "$1" = --kernel-follow ] && exit 0\n: > "%s/tmp/zyperos_poweroff"\nexit 0\n' "$D" > "$D/card/ZyperOS/zyperos.elf"
+		printf '#!/bin/sh\n[ "$1" = --kernel-follow ] && exit 0\necho "the launcher runs"\n: > "%s/tmp/zyperos_poweroff"\nexit 0\n' "$D" > "$D/card/ZyperOS/zyperos.elf"
 	else
 		printf '#!/bin/sh\n[ "$1" = --kernel-follow ] && exit 0\necho "the launcher stops"\nexit 1\n' > "$D/card/ZyperOS/zyperos.elf"
 	fi
@@ -246,5 +251,58 @@ EOF
 			echo "ok $dev: Wi-Fi not up at boot: the log says so, then the script's why" ||
 			fail "Wi-Fi not up at boot: the log's wifi lines '$(grep -i 'wifi\|kernel\|insmod\|Success' "$LOG" 2> /dev/null)'"
 	fi
+
+	# The times below: launch.sh's own wait for a word is 60 s, and a busy
+	# computer took 29 s for what takes 2
+	# A launcher there before launch.sh: a second in, it asks for a power-off
+	# and ends, and the program that started it says so in early.end
+	for shown in 1 0; do
+		prepare || continue 2
+		launcher stop
+		E=$D/early/early
+		mkdir "$E.own"
+		mkfifo "$E.end"
+		[ $shown = 0 ] || : > "$E.shown"
+		(
+			sh -c 'sleep 1; : > "$1"' early "$D/tmp/zyperos_poweroff" &
+			echo $! > "$E.pid"
+			mkdir "$E.over"
+			wait
+			echo 1 <> "$E.end" 1>&0
+		) &
+		t=$(date +%s)
+		rm -f "$D/calls"
+		PATH="$D/bin:$PATH" sh -c 'echo $$ > "$1"; exec sh "$2"' run "$D/number" "$D/card/ZyperOS/launch.sh" < /dev/null > "$D/out" 2>&1
+		t=$(($(date +%s) - t))
+		LOG=$D/card/.userdata/$dev/logs/zyperos.log
+		wait
+		! grep -q 'the launcher stops' "$LOG" || fail "a second launcher beside the first program's (home shown: $shown)"
+		[ "$(cat "$E.done" 2> /dev/null)" = "$(cat "$D/number")" ] || fail "launch.sh left '$(cat "$E.done" 2> /dev/null)' as its number, not $(cat "$D/number")"
+		grep -q poweroff "$D/calls" 2> /dev/null || fail "no power-off after the first program's launcher (home shown: $shown)"
+		[ $t -le 45 ] || fail "launch.sh went on $t s after a launcher that ended in 1 s (home shown: $shown)"
+	done
+	# One that has ended before launch.sh comes to it: what it asked for is
+	# served, and with nothing asked the next launcher starts at once
+	for asked in poweroff nothing; do
+		prepare || continue 2
+		launcher off
+		E=$D/early/early
+		mkdir "$E.own" "$E.over"
+		mkfifo "$E.end"
+		sh -c 'exit 0' &
+		echo $! > "$E.pid"
+		wait
+		[ $asked = nothing ] || : > "$D/tmp/zyperos_poweroff"
+		t=$(date +%s)
+		run
+		t=$(($(date +%s) - t))
+		LOG=$D/card/.userdata/$dev/logs/zyperos.log
+		n=$(grep -c 'the launcher runs' "$LOG")
+		[ $asked = nothing ] && want=1 || want=0
+		[ "$n" = $want ] || fail "after a launcher that had ended by then ($asked asked): $n started, not $want"
+		grep -q poweroff "$D/calls" 2> /dev/null || fail "after a launcher that had ended by then ($asked asked): no power-off"
+		[ $t -le 45 ] || fail "after a launcher that had ended by then ($asked asked): $t s"
+	done
+	[ "$fails" = 0 ] && echo "ok $dev: a launcher that was there first is waited for, and only that long"
 done
 [ "$fails" = 0 ] || exit 1

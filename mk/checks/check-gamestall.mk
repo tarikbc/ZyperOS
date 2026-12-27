@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-gamestall
 #| a game whose emulator stopped, recorded where it stopped (src/gamestall.h): Diatom's loop not come
 #| round for 10 s, no thread but the sound's using the CPU and the card not read, said once, and once

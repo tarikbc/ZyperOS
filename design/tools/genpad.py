@@ -28,6 +28,11 @@ letters and every sprite's rows, the outline already round each part at
 rest. The accent's two letters (l and L) stay letters there, and the page
 gives them the player's own accent.
 
+A computer plays with its keys, and the page and the site's demo show them as
+keycaps in the pad's own look: the same faces, the same light from the top
+left, the cap's front under it, and held it is the accent, down on its front.
+`cap-x-held` is a held one, in both sets the same, as a held button is.
+
 The d-pad's held arms are sprites of their own, laid over the d-pad at rest,
 so a diagonal is two of them; and the d-pad leaning to a held side is drawn
 again on the cells for each of the eight directions, half way and all the
@@ -92,6 +97,35 @@ SMALL = {
     "T": ["###", ".#.", ".#.", ".#.", ".#."], "A": ["###", "#.#", "###", "#.#", "#.#"],
     "R": ["##.", "#.#", "##.", "#.#", "#.#"],
 }
+
+
+# A computer's keys: a cap's top, its light, its right and lower edge, and its
+# front's two rows; the letter's or the mark's color is the pad's ink
+CAPS = {
+    "beard": dict(face="w", hi="W", shade="g", front="g", foot="d", ink="d"),
+    "ink":   dict(face="d", hi="g", shade="k", front="k", foot="s", ink="w"),
+}
+CAP_W, CAP_H, CAP_FRONT = 16, 17, 3             # a letter's key
+CAP_LOW_H, CAP_LOW_FRONT = 11, 2                # an arrow's and Esc's: a laptop's low keys
+CAP_WIDE_W, CAP_WIDE_H = 20, 13                 # Shift's and Enter's: wide ones
+MARKS = {
+    "x": ["##....##", "##....##", ".##..##.", "..####..", "...##...", "..####..", ".##..##.", "##....##", "##....##"],
+    "z": ["########", "########", ".....##.", "....##..", "...##...", "..##....", ".##.....", "########", "########"],
+    "a": [".######.", "########", "##....##", "##....##", "########", "########", "##....##", "##....##", "##....##"],
+    "s": [".#######", "########", "##......", "#######.", ".#######", "......##", "......##", "########", "#######."],
+    "q": [".######.", "########", "##....##", "##....##", "##....##", "##.##.##", "##..####", "#######.", ".####.##"],
+    "w": ["##....##", "##....##", "##....##", "##....##", "##.##.##", "##.##.##", "########", "###..###", "##....##"],
+    "enter": ["..........##", "..........##", "..##......##", ".###......##", "############", "############", ".###........", "..##........"],
+    "shift": [".....##.....", "....####....", "...##..##...", "..##....##..", ".####..####.", "...##..##...", "...##..##...", "...######..."],
+    "up": ["...#...", "..###..", ".#####.", "#######"], "down": ["#######", ".#####.", "..###..", "...#..."],
+    "left": ["...#", "..##", ".###", "####", ".###", "..##", "...#"], "right": ["#...", "##..", "###.", "####", "###.", "##..", "#..."],
+    "esc": ["####.####.####", "#....#....#...", "###..####.#...", "#.......#.#...", "####.####.####"],
+}
+LOW = ("up", "down", "left", "right", "esc")
+WIDE = ("shift", "enter")
+
+# The sign of the keys' own button in the bar: a keyboard, in a cap's colors
+BOARD = ["..............", ".#.#.#.#.#.##.", "..............", ".#.#.#.#.#.##.", "..............", ".##.######.##.", ".............."]
 
 
 def grid(w, h):
@@ -305,6 +339,37 @@ def pill(c, word, held=False):
     return g
 
 
+def keycap(name, c, held=False):
+    """A key of a computer: its top and, under it, its front. Held, it is the
+    accent and down on its front, the front's last row left"""
+    low = name in LOW
+    mark = MARKS[name]
+    w, h, front = (CAP_W, CAP_LOW_H, CAP_LOW_FRONT) if low else (CAP_WIDE_W, CAP_WIDE_H, CAP_FRONT) if name in WIDE else (CAP_W, CAP_H, CAP_FRONT)
+    # an arrow's mark is an odd number of cells wide or high, and is in the middle
+    w = max(w, len(mark[0]) + 4)
+    w += (len(mark[0]) - w) % 2
+    down = front - 1 if held else 0
+    top = h - front                             # the top's height, held or not
+    g = grid(w, h)
+    corner = lambda x, y, t, b: (x in (0, w - 1)) and y in (t, b)
+    for y in range(down, h):
+        for x in range(w):
+            if corner(x, y, down, h - 1):
+                continue
+            g[y][x] = HELD["shade"] if held else c["foot"] if y == h - 1 or front > 2 and y >= down + top + 1 else c["front"]
+    for y in range(down, down + top):
+        for x in range(w):
+            if corner(x, y, down, down + top - 1):
+                continue
+            v = HELD["face"] if held else c["face"]
+            if not held:
+                if y == down or x == 0: v = c["hi"]
+                elif x == w - 1 or y == down + top - 1: v = c["shade"]
+            g[y][x] = v
+    letter(g, mark, (w - len(mark[0])) // 2, down + (top - len(mark) + 1) // 2, HELD["ink"] if held else c["ink"])
+    return g
+
+
 def well(c, side):
     g = grid(side, side)
     lit(g, disk(side), dict(face=c["well"], hi=c["rim"], shade=c["well"], sunk=False))
@@ -473,6 +538,12 @@ def files():
             out[f"{ch}-press-{step}"] = pressed_key(ch.upper(), step)
     out["select-held"], out["start-held"] = pill(SETS["beard"], "SELECT", True), pill(SETS["beard"], "START", True)
     out["switch-off"], out["switch-on"], out["dot-off"], out["dot-on"] = switch(False), switch(True), dot(False), dot(True)
+    for s in CAPS:
+        out[f"{s}-board"] = [[CAPS[s]["ink" if c == "#" else "face"] for c in row] for row in BOARD]
+    for name in MARKS:
+        out[f"cap-{name}-held"] = keycap(name, None, True)
+        for s, c in CAPS.items():
+            out[f"{s}-cap-{name}"] = keycap(name, c)
     for s, c in SETS.items():
         out[f"{s}-dpad"] = dpad(c)
         out[f"{s}-a"], out[f"{s}-b"] = round_key(c, "A"), round_key(c, "B")

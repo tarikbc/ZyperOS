@@ -95,10 +95,10 @@ parts() {
 }
 
 # The pick in use: r36s-boot.txt's lines that choose a board's parts, as
-# U-Boot's env import -t takes them (spaces before a name passed over, the last
-# of two wins, an empty one is none; a Windows line end stays in the value,
-# which then names no file: "+CR"). A file the owner names is not named here: an
-# overlay, and a tree without the name ZyperOS's own have.
+# U-Boot's env import -t -r takes them (spaces before a name passed over, the
+# last of two wins, an empty one is none; a Windows line end is a line's end
+# too). A file the owner names is not named here: an overlay, and a tree
+# without the name ZyperOS's own have.
 picks() {
 	local v
 	v=$(LC_ALL=C awk '
@@ -108,11 +108,10 @@ picks() {
 		(i = index($0, "=")) {
 			name = substr($0, 1, i - 1)
 			x = substr($0, i + 1)
-			cr = sub(/\r$/, "", x) ? "+CR" : ""
 			gsub(/[^A-Za-z0-9._-]/, "", x)
 			x = substr(x, 1, 48)
 			if (name == "zy_overlay" && x != "" || name == "zy_dtb" && x != "" && x !~ /^rk3326-[a-z0-9-]+\.dtb$/) x = "(a file)"
-			val[name] = x == "" && cr == "" ? "" : x cr
+			val[name] = x
 		}
 		END { for (i = 1; i <= n; i++) if (val[k[i]] != "") printf "%s%s=%s", c++ ? " " : "", k[i], val[k[i]] }
 	' "$1/r36s-boot.txt")

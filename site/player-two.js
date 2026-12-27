@@ -23,6 +23,7 @@
   const section = document.querySelector('.player-two');
   if (!section) return;
   const phone = section.querySelector('.p2-phone');
+  const guide = section.querySelector('[data-p2-keys]'), lamp = section.querySelector('[data-p2-lamp]');
   const page = section.querySelector('[data-p2-page]');
   const scrollPane = section.querySelector('.p2-phone-scroll');
   const play = section.querySelector('[data-p2-play]');
@@ -92,6 +93,7 @@
     t('Shurastey fetches the last toy.'),
   ];
   function showControls(message) {
+    showKeys();
     play.replaceChildren(document.createTextNode(complete ? t('Play again') : running ? t('Pause demo') : started ? t('Resume demo') : t('Start demo')));
     const symbol = document.createElement('span');
     symbol.setAttribute('aria-hidden', 'true'); symbol.textContent = running ? 'Ⅱ' : '▷'; play.append(symbol);
@@ -641,11 +643,60 @@
   function onPad(mask) {
     const pressed = mask & ~down;
     down = mask;
+    if (down !== capsHeld) drawCaps();
     if (!loaded) return;
     if (pressed & SELECT) { fresh(); return; }
     if (!running) { if (pressed) { start(); if (running) hit = pressed & (A | B); } return; }
     pad = mask & ~START; hit |= pressed & ~START;
     if (pressed & START) toggle();
+  }
+  /* ---- the keyboard's guide ----
+   * Its caps are the play page's: which key is which button from its table
+   * (pad.js, KEYS), the drawing from its pixel art (art.js). So a key that is
+   * shown is the key the phone's page takes. A cap lights with its button,
+   * whatever holds it, a key here or a finger on the pad. */
+  const CAP_CELL = 2;
+  const caps = section.querySelectorAll('[data-p2-cap]');
+  let capsHeld = -1;
+  function drawCaps(all) {
+    const inside = page.contentWindow, art = inside && inside.P2ART, table = inside && inside.P2PAD;
+    if (!art || !table || !table.KEYS) return;
+    const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1)), set = night.matches ? 'ink' : 'beard';
+    for (const cap of caps) {
+      const key = table.KEYS.find(k => k.id === cap.dataset.p2Cap), bit = key ? table.BIT[key.id] : 0;
+      const held = (down & bit) !== 0;
+      if (!all && held === ((capsHeld & bit) !== 0)) continue;
+      const name = key ? key.cap : cap.dataset.p2Cap;
+      const rows = (art.s[held ? `cap-${name}-held` : `${set}-cap-${name}`] || []).map(r => r.replace(/(\D)(\d+)/g, (m, c, n) => c.repeat(+n)));
+      if (!rows.length) continue;
+      cap.dataset.held = held ? 'yes' : 'no';
+      const cell = CAP_CELL * ratio, g = cap.getContext('2d');
+      cap.width = rows[0].length * cell; cap.height = rows.length * cell;
+      cap.style.width = `${rows[0].length * CAP_CELL}px`; cap.style.height = `${rows.length * CAP_CELL}px`;
+      rows.forEach((row, y) => [...row].forEach((c, x) => {
+        if (c === '.') return;
+        g.fillStyle = c === 'X' ? art.pal.s : art.pal[c];
+        g.fillRect(x * cell, y * cell, cell, cell);
+      }));
+    }
+    capsHeld = down;
+  }
+  function showKeys() {
+    if (!guide) return;
+    guide.classList.toggle('on', running);
+    lamp.textContent = running ? t('Playing with your keyboard') : t('Press X to play with your keyboard');
+    lamp.parentElement.style.visibility = motionBlocked ? 'hidden' : '';
+    // The caps on the phone's pad with it
+    const inside = page.contentWindow;
+    if (demo && inside) inside.dispatchEvent(new inside.CustomEvent('keyslamp', { detail: running }));
+  }
+
+  // Esc: the game waits, and the keyboard is the site's page's again. With the
+  // focus left on the phone, after a click on its pad, the arrows were the
+  // pad's still and scrolled nothing
+  function giveBack() {
+    if (running) stop(t('Paused. Resume when you are ready.'));
+    if (phone.contains(document.activeElement)) { document.activeElement.blur(); window.focus(); }
   }
   function pageReady() {
     const inside = page.contentWindow;
@@ -672,8 +723,14 @@
     inside.document.addEventListener('pointerdown', () => setTimeout(() => {
       if (!inside.document.hasFocus() && document.activeElement !== phone) phone.focus({ preventScroll: true });
     }, 0));
-    inside.document.addEventListener('keydown', event => { if (event.code === 'Escape' && running) stop(t('Paused. Resume when you are ready.')); });
+    inside.document.addEventListener('keydown', event => {
+      if (event.code === 'Escape') giveBack();
+      // A keyboard is there after all, on a tablet: its guide with it
+      if (guide && inside.P2PAD.keyBit(event)) guide.classList.add('used');
+    });
     section.dataset.p2Demo = 'ready';
+    drawCaps(true);
+    showKeys();
     if (demo.open) demo.onopen();
   }
   function left() {
@@ -697,13 +754,21 @@
   // let go always goes on, so none stays held in the phone's page.
   const field = el => Boolean(el && el.closest && el.closest('input, textarea, select, [contenteditable]'));
   const control = el => Boolean(el && el.closest && el.closest('a[href], button, summary'));
+  // With the phone in view, X, Z and Enter start the game with no click
+  // first: they do nothing else on this page. The arrows and Space scroll it
+  // until the game runs, and Shift is half of other keys.
+  const inView = () => { const r = phone.getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > r.height / 2; };
+  const starts = event => {
+    const pads = page.contentWindow && page.contentWindow.P2PAD;
+    return Boolean(pads && pads.keyBit) && !event.repeat && !event.shiftKey && (pads.keyBit(event) & (A | B | START)) !== 0 && inView();
+  };
   for (const kind of ['keydown', 'keyup']) document.addEventListener(kind, event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target !== phone && kind === 'keydown') {
-      if (!running || field(event.target)) return;
+      if (field(event.target) || !(running || starts(event))) return;
       if (control(event.target) && (event.code === 'Enter' || event.code === 'Space')) return;
     }
-    if (kind === 'keydown' && event.code === 'Escape') { event.preventDefault(); if (running) stop(t('Paused. Resume when you are ready.')); return; }
+    if (kind === 'keydown' && event.code === 'Escape') { event.preventDefault(); giveBack(); return; }
     const inside = page.contentWindow;
     if (!demo || !inside) return;
     const copy = new inside.KeyboardEvent(kind, { key: event.key, code: event.code, repeat: event.repeat, bubbles: true, cancelable: true });
@@ -737,7 +802,7 @@
     motionBlocked = document.documentElement.classList.contains('motion-paused') && !reduce.matches;
     if (loaded) stop(t('Motion settings changed. Select Start to play.'));
   });
-  night.addEventListener('change', () => { if (loaded) { setColors(); draw(); } });
+  night.addEventListener('change', () => { drawCaps(true); if (loaded) { setColors(); draw(); } });
 
   /* ---- the load: when the section comes near ---- */
   function script(src) {
@@ -762,7 +827,7 @@
     loaded = true;
     phone.tabIndex = 0;
     section.querySelector('.p2-demo-actions').hidden = false;
-    section.querySelector('#p2-keyboard-help').hidden = false;
+    if (guide) guide.hidden = false;
     section.querySelectorAll('.p2-game-fallback').forEach(fallback => { fallback.hidden = true; });
     handheldScreen.hidden = false;
     fresh();

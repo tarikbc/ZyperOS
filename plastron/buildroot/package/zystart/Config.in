@@ -1,0 +1,17 @@
+config BR2_PACKAGE_ZYSTART
+	bool "zystart"
+	depends on BR2_PACKAGE_BUSYBOX
+	help
+	  The start's first program, in /sbin/init's place. After a start
+	  that ended well it reads the launcher's files with every core,
+	  mounts the card and starts the launcher at once, which draws the
+	  last home from what the start before kept behind the system image
+	  (ZyperOS's src/startword.h). busybox's init follows when the home
+	  is there, or after 3 s whatever happened. Any doubt (src/gate.h)
+	  is a start as without it: busybox's init at once.
+
+config BR2_PACKAGE_ZYSTART_DEVICE
+	string "handheld"
+	depends on BR2_PACKAGE_ZYSTART
+	help
+	  Which header of src/ says the handheld's facts: r36s.

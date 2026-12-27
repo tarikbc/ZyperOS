@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-eqplugin
 #| the ports' equalizer plugin (plastron's zyperos-eq) built for this computer and loaded as
 #| alsa-lib's ladspa PCM loads it: no file and flat untouched, Voice +3 dB at 1 kHz, the launcher's

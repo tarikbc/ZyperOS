@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Each handheld's package list (plastron/buildroot/board/<board>/
-third-party-packages.md) has a row for every package its defconfig turns on
-that any board's list names:
+third-party-packages.md) has a row for every package its config turns on
+that any board's list names, or that is plastron's own (its package/
+folder):
 
     make check-third-party-rows
 
@@ -10,8 +11,10 @@ scripts/third-party.py), and release.sh refuses a list that no longer
 matches - at the very end of a release (the Smart Pro's lacked dav1d,
 usbdrive and zyperos-eq on 2026-11-24). This finds that gap offline: a
 package another board's list credits and this board's defconfig enables is
-one this board's list must credit too. A package no list names yet is the
-release build's to find.
+one this board's list must credit too. A board's config is its defconfig and
+the changes to it for ZyperOS's image (board/<board>/<board>.config, which
+build.sh merges after it), where the R36S's first program is turned on. A
+package from elsewhere that no list names yet is the release build's to find.
 
 The rows stand in the order of their names, each name once, as third-party.py
 writes them: release.sh compares the list whole, so a row in another place
@@ -54,9 +57,44 @@ def misplaced(names):
     return next(((a, b) for a, b in zip(names, names[1:]) if a >= b), None)
 
 
+def configs(board):
+    """The defconfig, then the board's own changes to it, where it has some"""
+    own = os.path.join("board", board, board + ".config")
+    return [os.path.join("configs", BOARDS[board] + "_defconfig")] + [own] * os.path.exists(os.path.join(BR, own))
+
+
+def turned_on(text, on):
+    """What is on after these lines: a later one counts over an earlier"""
+    for m in re.finditer(r"^(# )?BR2_PACKAGE_([A-Z0-9_]+)(=y| is not set|=n)$", text, re.M):
+        (on.add if m.group(3) == "=y" else on.discard)(norm(m.group(2)))
+    return on
+
+
 def enabled(board):
-    with open(os.path.join(BR, "configs", board + "_defconfig"), encoding="utf-8") as f:
-        return {norm(m.group(1)) for m in re.finditer(r"^BR2_PACKAGE_([A-Z0-9_]+)=y", f.read(), re.M)}
+    on = set()
+    for c in configs(board):
+        with open(os.path.join(BR, c), encoding="utf-8") as f:
+            turned_on(f.read(), on)
+    return on
+
+
+def own():
+    """plastron's own packages: no list has to name one first"""
+    p = os.path.join(BR, "package")
+    return {norm(d) for d in os.listdir(p) if os.path.exists(os.path.join(p, d, d + ".mk"))}
+
+
+def gaps(on, known, credited):
+    return sorted((on & known) - credited)
+
+
+def self_test():
+    """A package only the board's own config turns on, with no row, is found;
+    with its row, or turned off there, it is not"""
+    on = turned_on("# a comment\nBR2_PACKAGE_ZYSTART=y\nBR2_PACKAGE_ZYSTART_DEVICE=\"r36s\"\n", {"splash"})
+    off = turned_on("# BR2_PACKAGE_SPLASH is not set\n", {"splash"})
+    return (gaps(on, {"splash", "zystart"}, {"splash"}) == ["zystart"] and
+            gaps(on, {"splash", "zystart"}, {"splash", "zystart"}) == [] and off == set())
 
 
 def own_packages():
@@ -107,14 +145,16 @@ def dropped(text, needs, brings):
 
 def main():
     lists = {b: rows(b) for b in BOARDS}
-    known = set().union(*lists.values())
+    known = set().union(*lists.values()) | own()
+    if not self_test():
+        print("  FAIL: the check no longer finds a package that only a board's own config turns on")
+        return 1
     bad = 0
     for b in BOARDS:
-        missing = sorted((enabled(BOARDS[b]) & known) - lists[b])
-        for name in missing:
+        for name in gaps(enabled(b), known, lists[b]):
             bad += 1
             print(f"  FAIL: board/{b}/third-party-packages.md has no row for {name}, "
-                  f"which configs/{b}_defconfig turns on")
+                  f"which {' or '.join(configs(b))} turns on")
     needs, brings = own_packages()
     lost = 0
     for name in sorted(os.listdir(os.path.join(BR, "configs"))):

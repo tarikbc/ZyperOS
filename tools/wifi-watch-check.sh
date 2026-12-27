@@ -100,6 +100,33 @@ packets() {
 	echo "$2" > "$STATS/rx_packets"
 	printf 'TXGOOD=%s\nTXBAD=%s\nRXGOOD=%s\n' "$1" "$3" "$(($2 + 100000 + $1))" > "$T/pktcnt"
 }
+# The controller that the radio hangs on: $1 the device under $T/sys, $2 the
+# controller's own interrupt as the device tree has it (three cells)
+MMC=soc/4021000.mmc USB=ff300000.usb
+hangs_on() {
+	rm -f "$T/net/wlan0/device"
+	mkdir -p "$T/sys/$1"
+	ln -s "$T/sys/$1" "$T/net/wlan0/device"
+}
+# $1 the node's folder, $2 the interrupt's number there: no private one, level high
+node() {
+	mkdir -p "$T/sys/$1/of_node"
+	printf "\\000\\000\\000\\000\\000\\000\\000\\$(printf %03o "$2")\\000\\000\\000\\004" > "$T/sys/$1/of_node/interrupts"
+}
+# /proc/interrupts, $1 so far of the radio's controller on the second processor.
+# Its name is no help: this chip has three of them
+irqs() {
+	cat > "$T/interrupts.new" << EOF
+           CPU0       CPU1
+ 25:       9000          0     GICv2  67 Level     sunxi-mmc
+ 26:        100 $1     GICv2  68 Level     sunxi-mmc
+ 27:       7000          0     GICv2  70 Level     sunxi-mmc
+ 28:         50          0  sunxi_pio_edge  68 Edge      a button
+ 29:       $1          5     GICv2  94 Level     ff300000.usb, dwc2_hsotg:usb1
+Err:          0
+EOF
+	mv "$T/interrupts.new" "$T/interrupts"
+}
 say() { printf '%s.000000: wlan0: %s\n' "$(date +%s)" "$1" >> "$T/wifi.log"; }
 
 # Wait for $1 lines matching $2 in the log
@@ -116,8 +143,13 @@ calls() { grep -c -- "$1" "$T/cli.log"; }
 
 signal -60
 packets 1000 2000 5
+irqs 400
+# On a card's controller, whose radio has a wake line of its own in the tree
+node $MMC 36
+node $MMC/mmc_host/mmc1/mmc1:0001/mmc1:0001:1 35
+hangs_on $MMC/mmc_host/mmc1/mmc1:0001/mmc1:0001:1
 # shellcheck disable=SC2086
-WIFI_LOG="$T/wifi.log" WPA_CLI="$T/wpa_cli" WIFI_FIFO="$T/fifo" WIFI_NET="$T/net" LOOK=1 EVERY=4 JUMP=8 \
+WIFI_LOG="$T/wifi.log" WPA_CLI="$T/wpa_cli" WIFI_FIFO="$T/fifo" WIFI_NET="$T/net" WIFI_IRQS="$T/interrupts" LOOK=1 EVERY=4 JUMP=8 \
 	PATH="$T/bin:$PATH" $WSH "$WATCH" < /dev/null > "$T/out" 2>&1 &
 pid=$!
 
@@ -134,11 +166,12 @@ wait_lines 1 'zyperos: signal -60 dBm, 72 Mbps, 2442 MHz' \
 [ "$(lines 'MHz$')" -eq 1 ] && ok "the first one after a join counts no packets" || bad "packets counted from before the join"
 
 packets 1040 2035 7
+irqs 90400
 signal -75
 tick 1
 wait_lines 1 'zyperos: signal -75 dBm' && ok "a jump of 15 dB is told at once" || bad "the jump was not told"
-[ "$(lines 'signal -75 dBm, 72 Mbps, 2442 MHz; since the last line 40 packets sent, 35 received, 2 failed$')" -eq 1 ] \
-	&& ok "with the packets since the last line" || bad "not the packets since the last line"
+[ "$(lines 'signal -75 dBm, 72 Mbps, 2442 MHz; since the last line 40 packets sent, 35 received, 2 failed, 90000 bus interrupts$')" -eq 1 ] \
+	&& ok "with the packets and the bus's interrupts since the last line" || bad "not the packets and interrupts since the last line"
 packets 1052 2035 7
 
 # Two looks are over once the third asks, and the fourth is EVERY after the line
@@ -149,7 +182,7 @@ tick 1
 [ "$(lines 'zyperos: signal -77')" -eq 0 ] && ok "2 dB is not a jump" || bad "a 2 dB move was told before EVERY"
 tick 1
 wait_lines 1 "^$clock.000000: zyperos: signal -77 dBm" && ok "a line again after EVERY" || bad "no line after EVERY"
-[ "$(lines 'signal -77 dBm, .*; since the last line 12 packets sent, 0 received, 0 failed$')" -eq 1 ] \
+[ "$(lines 'signal -77 dBm, .*; since the last line 12 packets sent, 0 received, 0 failed, 0 bus interrupts$')" -eq 1 ] \
 	&& ok "a link that hears the router and gets no answer: 0 received" || bad "a link with no answer was not told"
 
 say "CTRL-EVENT-DISCONNECTED bssid=aa:bb:cc:dd:ee:ff reason=0"
@@ -195,10 +228,33 @@ tick 1
 wait_lines 1 'signal -50 dBm, 72 Mbps, 2442 MHz$' && ok "counts begun again: none told" || bad "counts begun again were told"
 packets 10 6 0
 echo FAIL > "$T/pktcnt"
+irqs 90450
 signal -60
 tick 1
-wait_lines 1 'signal -60 dBm, .*; since the last line 7 packets sent, 4 received$' \
+wait_lines 1 'signal -60 dBm, .*; since the last line 7 packets sent, 4 received, 50 bus interrupts$' \
 	&& ok "no count of the failed ones: the other two" || bad "no line without the failed ones"
+
+# On USB, then where the tree names no interrupt
+node $USB 62
+hangs_on $USB/usb1/1-1/1-1:1.0
+packets 20 10 0
+irqs 90460
+signal -50
+tick 1
+wait_lines 1 'since the last line 10 packets sent, 4 received$' \
+	&& ok "another controller than at the last line: no interrupts told" || bad "two controllers' counts compared"
+signal -60
+packets 21 11 0
+irqs 90500
+tick 1
+wait_lines 1 'since the last line 1 packets sent, 1 received, 0 failed, 40 bus interrupts$' \
+	&& ok "an adapter on USB: its controller's" || bad "not the USB controller's interrupts"
+signal -70
+rm "$T/sys/$USB/of_node/interrupts"
+packets 23 13 0
+tick 1
+wait_lines 1 'since the last line 2 packets sent, 2 received, 0 failed$' \
+	&& ok "no interrupt in the tree: the packets alone" || bad "no line without an interrupt"
 rm -r "$T/net"
 signal -50
 tick 1

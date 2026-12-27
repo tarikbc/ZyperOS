@@ -8,11 +8,15 @@ that end in "&&". Commands: setenv, setexpr (a register read gives what the
 check says that address holds; & | + - on numbers, kept in hex without 0x,
 as U-Boot keeps them), itest (== and != on numbers), test (-n, -z, =, !=),
 load and size (true when the card has the file; load keeps what went to each
-address), env import -t (the KEY=VALUE lines of the file last loaded at that
-address, only the names given when there are any, a name given but not in the
-file removed, as U-Boot's himport_r does), and unlz4. Any other command (mw.l,
-fdt, booti, zypmicrst) changes nothing here. A condition with a command this
-does not know raises, so a check never passes on a line it could not run.
+address), mw.b (one byte in or right behind such a file), env import -t (the
+KEY=VALUE lines of the file last loaded at that address, as many bytes as the
+line says, only the names given when there are any, a name given but not in
+the file removed, as U-Boot's himport_r does; -r after it takes Windows' line
+ends too, whose mark else stays in the value, and leaves as many old bytes
+behind the text, which a last line without its line end gets), and unlz4. Any
+other command (mw.l, fdt, booti, zypmicrst) changes nothing here. A condition
+with a command this does not know raises, so a check never passes on a line
+it could not run.
 
     sh = Hush({'slot': 'a'}, card={'/brick-boot.txt': 'zy_handheld=brickpro\\n'},
               mem={'0x07000114': 0}).run(open('boot.cmd').read())
@@ -28,7 +32,7 @@ class Hush:
         self.mem = dict(mem or {})        # address -> value, for setexpr's *ADDR
         self.loaded = {}                  # the address as written -> path loaded there
         self.loads = []                   # every file loaded, in order
-        self._at = {}                     # the address as expanded -> path
+        self._at = {}                     # the address as expanded -> its text, as mw.b left it
 
     def expand(self, text):
         return re.sub(r'\$\{(\w+)\}', lambda m: self.env.get(m.group(1), ''), text)
@@ -91,17 +95,36 @@ class Hush:
             if op == 'load':
                 self.loaded[raw[3]] = f
                 self.loads.append(f)
-                self._at[w[3]] = f
+                self._at[w[3]] = self.card[f]
+            return True
+        if op == 'mw.b' and len(w) == 3:
+            at = self._num(w[1])
+            for addr, t in self._at.items():
+                i = at - self._num(addr)
+                if 0 <= i <= len(t):
+                    self._at[addr] = t[:i] + chr(self._num(w[2])) + t[i + 1:]
             return True
         if w[:2] == ['env', 'import']:
             a = w[2:]
             if a[:1] != ['-t']:
                 return self._bad(text)
+            crlf = a[1:2] == ['-r']
+            if crlf:
+                a = a[1:]
             addr, names = a[1], a[3:]
-            text_in = self.card.get(self._at.get(addr), '')
-            got = {}
-            for line in text_in.splitlines():
-                k, eq, v = line.partition('=')
+            text_in = self._at.get(addr, '')
+            if len(a) > 2 and a[2] != '-':
+                text_in = text_in[:self._num(a[2])]
+            size, at, got = len(text_in), 0, {}
+            if crlf:
+                short = text_in.replace('\r\n', '\n')
+                size = len(short)
+                text_in = short + text_in[size:]
+            while at < size:
+                end = text_in.find('\n', at)
+                end = len(text_in) if end < 0 else end
+                k, eq, v = text_in[at:end].partition('=')
+                at = end + 1
                 if eq and k and not k.startswith('#'):
                     got[k] = v
             for k, v in got.items():

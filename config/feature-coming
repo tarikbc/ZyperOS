@@ -75,11 +75,6 @@ pixel2 | tried | the whole screen was recorded on one, and a heavy game still lo
 
 # ---- Power and lights
 
-+ A kernel that starts sooner | Power and lights | branch/r36s-lz4-kernel board/353 | plastron/buildroot/board/r36s/r36s.flavor:SYSTEM_BOOT_LZ4
-pixel2 | has | Packed this way already
-r36s | tried | its kernel started 0.19 s sooner on one | board/353
-brick brickpro smartpro smartpros rg35xxsp | unbuilt | this work is for the R36S's and the G350's images
-
 # ---- Storage
 
 # ---- Games and ports

@@ -28,6 +28,18 @@ void playing_mark_clean(void);
  * handheld with a second card slot, a game on no shelf at the start keeps
  * its record: the second card's games join seconds later */
 bool playing_restore(app *a);
+/* A game was up at the last power-off: this start may go back into it */
+bool playing_left(void);
+/* The home as it was last, for a start's first picture (src/shelf_draw.c):
+ * kept when it changes; read into an app of its own, NULL when not to be
+ * trusted; and over, true when the library's home is the same one */
+void home_saved_write(app *a);
+app *home_saved_read(const char *last, const char *startup);
+/* ...from its text, the cursor at `cursor`, or -1: by `last` and `startup` */
+app *home_saved_app(const char *text, int cursor, const char *last, const char *startup);
+bool home_first_read(const char **rows, size_t *n, const char **text, int *cursor);
+const int32_t *home_first_icons(void);   /* its eight, the focus first */
+bool home_saved_over(app *a, int cursor);
 /* Whether a record waits for the second card's games, and its system's tag
  * and its file: the shelf that is read first (src/card2_shelf.c) */
 bool playing_waits(char *tag, size_t tn, char *file, size_t fn);

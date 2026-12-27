@@ -30,9 +30,9 @@ CC=${CC:-cc}
 ALSA_CONF=${ALSA_CONF:-/usr/share/alsa/alsa.conf}
 RUN=${RUN:-}
 if [ -z "${EQCHAIN_SDK:-}" ]; then
-	[ "$(uname -s)" = Linux ] || { echo "eqchain: skip, no ALSA on this computer"; exit 0; }
-	pkg-config --exists alsa 2> /dev/null || { echo "eqchain: skip, no alsa-lib headers (pkg-config alsa)"; exit 0; }
-	[ -f "$ALSA_CONF" ] || { echo "eqchain: skip, no $ALSA_CONF"; exit 0; }
+	[ "$(uname -s)" = Linux ] || { echo "skipped: the chain as alsa-lib opens it, no ALSA on this computer"; exit 0; }
+	pkg-config --exists alsa 2> /dev/null || { echo "skipped: the chain as alsa-lib opens it, no alsa-lib headers (pkg-config alsa)"; exit 0; }
+	[ -f "$ALSA_CONF" ] || { echo "skipped: the chain as alsa-lib opens it, no $ALSA_CONF"; exit 0; }
 fi
 W=$(mktemp -d)
 # Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
