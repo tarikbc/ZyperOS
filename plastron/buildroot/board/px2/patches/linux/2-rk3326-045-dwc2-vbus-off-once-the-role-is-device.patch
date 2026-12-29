@@ -1,0 +1,116 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: no vbus-supply left on by a host path a role switch overtook
+
+Not from upstream, whose master of December 2026 has the same order.
+_dwc2_hcd_resume() looks at the controller's mode once, at its start, then
+drops hsotg->lock for the clocks, the core and the PHY, and turns the
+vbus-supply on without another look. A role switch to device mode in that
+time has dwc2_conn_id_status_change() turn the supply off first, and the
+resume then turns it on again. Nothing looks at it after that: the port
+stays a device with its own 5 V on, against the computer's. Seen on an
+R36S-V21 with a Mac in the port (2026-12-28), whose root hub was waking
+again and again as the role changed. _dwc2_hcd_start() and the hub's port
+power have the same gap, a shorter one.
+
+vbus_supply_enabled has no lock either: a supply on its way on while the
+role changes is not yet marked, so the turn off finds nothing to do.
+
+Turn the supply on and off under a mutex (the regulator may sleep, so
+hsotg->lock cannot be held), and look at the ID under it before turning it
+on: the same bit dwc2_conn_id_status_change() has read as B before it turns
+the supply off. If the turn on is first, the turn off waits for it and ends
+it; if the turn off is first, the ID is B already and the supply stays off.
+
+Only with a USB role switch. A host that stays one, and the way back to one
+(dwc2_conn_id_status_change() waits for ID A before it starts the host), get
+their supply as before.
+---
+ drivers/usb/dwc2/core.h     |  1 +
+ drivers/usb/dwc2/hcd.c      | 34 ++++++++++++++++++++++++++--------
+ drivers/usb/dwc2/platform.c |  1 +
+ 3 files changed, 28 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/usb/dwc2/core.h b/drivers/usb/dwc2/core.h
+--- a/drivers/usb/dwc2/core.h
++++ b/drivers/usb/dwc2/core.h
+@@ -1081,6 +1081,7 @@ struct dwc2_hsotg {
+ 	struct regulator_bulk_data supplies[DWC2_NUM_SUPPLIES];
+ 	struct regulator *vbus_supply;
+ 	bool vbus_supply_enabled;
++	struct mutex vbus_supply_lock;
+ 	struct regulator *usb33d;
+ 
+ 	spinlock_t lock;
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -133,32 +133,50 @@ static void dwc2_gusbcfg_init(struct dwc2_hsotg *hsotg)
+ 
+ static int dwc2_vbus_supply_init(struct dwc2_hsotg *hsotg)
+ {
+-	int ret;
++	int ret = 0;
++
++	if (!hsotg->vbus_supply)
++		return 0;
+ 
+ 	/*
+ 	 * Track the regulator state ourselves: with usb role switch based
+ 	 * role changes the init/exit calls do not always pair up.
+ 	 */
+-	if (!hsotg->vbus_supply || hsotg->vbus_supply_enabled)
+-		return 0;
++	mutex_lock(&hsotg->vbus_supply_lock);
++	if (hsotg->vbus_supply_enabled)
++		goto unlock;
++
++	/*
++	 * The callers saw host mode, some of them long ago. A role switch to
++	 * device mode since then has turned the supply off, or is about to:
++	 * dwc2_conn_id_status_change() does it once it has read the ID as B.
++	 */
++	if (hsotg->role_sw && (dwc2_readl(hsotg, GOTGCTL) & GOTGCTL_CONID_B))
++		goto unlock;
+ 
+ 	ret = regulator_enable(hsotg->vbus_supply);
+ 	if (!ret)
+ 		hsotg->vbus_supply_enabled = true;
+ 
++unlock:
++	mutex_unlock(&hsotg->vbus_supply_lock);
+ 	return ret;
+ }
+ 
+ static int dwc2_vbus_supply_exit(struct dwc2_hsotg *hsotg)
+ {
+-	int ret;
++	int ret = 0;
+ 
+-	if (!hsotg->vbus_supply || !hsotg->vbus_supply_enabled)
++	if (!hsotg->vbus_supply)
+ 		return 0;
+ 
+-	ret = regulator_disable(hsotg->vbus_supply);
+-	if (!ret)
+-		hsotg->vbus_supply_enabled = false;
++	mutex_lock(&hsotg->vbus_supply_lock);
++	if (hsotg->vbus_supply_enabled) {
++		ret = regulator_disable(hsotg->vbus_supply);
++		if (!ret)
++			hsotg->vbus_supply_enabled = false;
++	}
++	mutex_unlock(&hsotg->vbus_supply_lock);
+ 
+ 	return ret;
+ }
+diff --git a/drivers/usb/dwc2/platform.c b/drivers/usb/dwc2/platform.c
+--- a/drivers/usb/dwc2/platform.c
++++ b/drivers/usb/dwc2/platform.c
+@@ -476,6 +476,7 @@ static int dwc2_driver_probe(struct platform_device *dev)
+ 		return retval;
+ 
+ 	spin_lock_init(&hsotg->lock);
++	mutex_init(&hsotg->vbus_supply_lock);
+ 
+ 	hsotg->vbus_supply = devm_regulator_get_optional(hsotg->dev, "vbus");
+ 	if (IS_ERR(hsotg->vbus_supply)) {

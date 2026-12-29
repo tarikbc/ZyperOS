@@ -64,7 +64,8 @@ int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv)
 	if (*there == UC_UNTOLD) return !s->off;
 	if (s->off) {
 		s->open = 0;
-		if (*there == UC_NOTHING) s->ours = 1;
+		if (*there == UC_NOTHING && s->fresh) s->ours = 1;
+		s->fresh = 0;
 		if (*there == UC_NOTHING || !s->full) s->off = 0;
 		return !s->off;
 	}
@@ -72,7 +73,7 @@ int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv)
 	else if (s->ours && ++s->open >= 2) s->ours = 0;
 	if (s->ours) *there = UC_NOTHING;
 	s->held = *there == UC_COMPUTER ? s->held + (s->held < UC_FULL_LOOKS) : 0;
-	s->off = s->full && s->held >= UC_FULL_LOOKS;
+	s->off = s->fresh = s->full && s->held >= UC_FULL_LOOKS;
 	return !s->off;
 }
 

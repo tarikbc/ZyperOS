@@ -1324,7 +1324,8 @@ static int gauge_mv(const char *name)
 /* The root hub kept from its sleep while a contact is there (`on`; its own
  * power/control), and let sleep again without one. Asleep, a look at a
  * contact wakes it, and its waking turns the port's power on, over uc_power's
- * "off" (my R36S-V21 with a Mac, 2026-12-28). False: not done. */
+ * "off" (my R36S-V21 with a Mac, 2026-12-28); as the role became a device it
+ * left them on there, which the driver ends (2-rk3326-045). False: not done. */
 static int hub_awake(int on)
 {
 	const char *want = on ? "on" : "auto";
@@ -1420,7 +1421,7 @@ static void there_look(const char *role)
 		char udc[32];
 
 		there = told = seen = UC_UNTOLD;
-		supply.off = supply.ours = supply.open = supply.held = dry = 0;
+		supply.off = supply.ours = supply.open = supply.held = supply.fresh = dry = 0;
 		udc_state(udc, sizeof udc);
 		if (!strncmp(udc, "configured", 10))
 			uc_plug_took(&plugs);

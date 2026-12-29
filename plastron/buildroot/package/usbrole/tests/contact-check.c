@@ -157,6 +157,15 @@ static void port_power(void)
 	looks(&p, IN_ADAPTER, 60, 4110);
 	CHECK(p.on && p.offs == 2, "an adapter after a computer without its 5 V");
 
+	/* minutes after the 5 V went off, a look that misses the computer, or
+	 * its cable out and in between two looks: it is a computer still */
+	p = (port){ .on = 1 };
+	looks(&p, IN_COMPUTER, 300, 4110);
+	CHECK(!p.on && p.offs == 1, "a computer on a full battery for five minutes");
+	looks(&p, IN_EMPTY, 1, 4110);
+	looks(&p, IN_COMPUTER, UC_FULL_LOOKS + 1, 4110);
+	CHECK(!p.on && p.offs == 2 && p.there == UC_COMPUTER, "one open look made the computer a device of the port's own");
+
 	p = (port){ .on = 1 };
 	looks(&p, IN_PHONE, 7200, 3850);
 	CHECK(p.on && !p.offs, "a phone's 5 V off at 60%%");

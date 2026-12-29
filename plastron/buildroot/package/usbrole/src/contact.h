@@ -87,13 +87,15 @@ int uc_look(const uc_io *io, int was);
  * and connects with, on a full battery too. On again once the contact
  * is gone, or the battery UC_RECHARGE_MV under full for as many looks.
  *
- * A contact that goes with the 5 V was held by them: a phone, an accessory,
- * and no computer, whose pull-downs are its own. It is a device of the
- * port's own then (`ours`) and keeps its 5 V for as long as it is in: until
- * the lines are open at two looks in a row with the 5 V on, the time a device
- * has to come up. */
+ * A contact gone at the first look after they went off was held by them: a
+ * phone, an accessory. A computer's pull-downs are its own. It is a device of
+ * the port's own then (`ours`) and keeps its 5 V for as long as it is in:
+ * until the lines are open at two looks in a row with the 5 V on, the time a
+ * device has to come up. One gone at a later look was a computer, taken out
+ * or missed for a look. */
 typedef struct {
 	int off, ours, open, held;
+	int fresh;          /* off since the last look alone */
 	int full, looks;    /* the battery full, and the looks in a row that say otherwise */
 } uc_supply;
 int uc_power(uc_supply *s, int *there, int device, int mv, int end_mv);

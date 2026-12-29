@@ -504,6 +504,10 @@ static void board_facts(void)
 	 * before locking hsotg->lock and calling dwc2_force_mode(hsotg, false),
 	 * without reordering or skipping dwc2_vbus_supply_exit() or moving
 	 * device connect earlier (read 2026-12-22).
+	 * 2-rk3326-045-dwc2-vbus-off-once-the-role-is-device puts the supply's
+	 * turn on and off under one mutex, and turns it on only with the ID
+	 * read as A under it: no host path that the role overtook turns it on
+	 * after dwc2_vbus_supply_exit() (read 2026-12-28; check-dwc2-vbus).
 	 * 9-rk3326-card-sooner adds only the option USB_DWC2_ASYNC_PROBE and
 	 * the driver's probe_type: no role switch, no vbus-supply. The kernel
 	 * waits for the probe before it mounts the root
@@ -517,6 +521,7 @@ static void board_facts(void)
 	             "-e '/2-rk3326-042-dwc2-disconnect-host-on-role-switch.patch$' "
 	             "-e '/2-rk3326-043-dwc2-disable-vbus-on-shutdown.patch$' "
 	             "-e '/2-rk3326-044-dwc2-unconfigure-host-children-on-role-switch.patch$' "
+	             "-e '/2-rk3326-045-dwc2-vbus-off-once-the-role-is-device.patch$' "
 	             "-e '/9-rk3326-card-sooner.patch$' | grep -q .") == 0,
 	      "another kernel patch touches drivers/usb/dwc2: read again that the 5 V goes off before the device role");
 }
