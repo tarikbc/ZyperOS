@@ -154,7 +154,7 @@ int ur_demand_tell(const ur_demand *d, const char *want, int bat_mv, int own5v)
 	return own5v == 0 && ur_demand_low(d, bat_mv) ? UR_TELL_LOW : UR_TELL_ROLE;
 }
 
-int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv)
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv, unsigned now)
 {
 	if (!d)
 		return 0;
@@ -168,7 +168,9 @@ int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv)
 		return 0;
 	d->wanted = 1;
 	d->seen_dev = 0;
-	d->looking = d->gone = 0;
+	d->looking = d->look;
+	d->look_until = now + UR_ASK_MS;
+	d->gone = 0;
 	d->computer = 0;
 	return 1;
 }
@@ -222,7 +224,7 @@ const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **wh
 			if (d->looking && !in->bus_any && (int)(in->now - d->look_until) >= 0) {
 				d->wanted = 0;
 				want = idle;
-				w = "no accessory on the port at the start: at rest";
+				w = "no accessory on the port: at rest";
 			} else if (d->gone && in->now - d->gone_at >= d->gone_ms) {
 				d->wanted = 0;
 				d->seen_dev = 0;

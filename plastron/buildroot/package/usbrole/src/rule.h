@@ -101,9 +101,11 @@ typedef struct {
 	const char *idle; /* the role at rest, NULL "none" (the G350's cold port); "device"
 	                   * for zyusbrole=demand, whose computers meet a device */
 	int bat_min;    /* the port's 5 V only over this battery, mV at rest (UR_BAT_MIN_MV), 0 no limit */
-	int look;       /* the start looks for an accessory (ur_demand_start) */
+	int look;       /* the start and the launcher's On look for an accessory (ur_demand_start,
+	                 * ur_demand_set): with none the port is at rest again. 0 (the G350): On stays */
 	int looking;    /* it does now: */
-	unsigned look_until; /* until then, UR_LOOK_MS after the bus was last seen with a device */
+	unsigned look_until; /* until then: UR_LOOK_MS from the start, UR_ASK_MS from On, and
+	                      * UR_LOOK_MS after the bus was last seen with a device */
 	unsigned gone_ms; /* an accessory is unplugged once it is off the bus this long (UR_GONE_MS), 0 at once */
 	int gone;       /* it is off the bus now, */
 	unsigned gone_at; /* since then */
@@ -131,6 +133,12 @@ typedef struct {
  * from its start and from each device seen: a dongle that shows a CD drive
  * first is off the bus a moment before it comes back as itself */
 #define UR_LOOK_MS     8000u
+/* The same from the launcher's On, long enough for a person to plug the
+ * accessory in. Without an end, an accessory that never showed up (none
+ * plugged in, one that does not start, one that stays a CD drive) could not
+ * be seen to leave either: the 5 V stayed on, and met those of the charger
+ * that goes into the same port next */
+#define UR_ASK_MS      60000u
 /* How long an accessory may be off the bus before it is unplugged. A phone
  * leaves the bus as its USB tethering is turned on or off and comes back as
  * another device: within 1.8 s in players' logs of the R36S, whose port always
@@ -156,8 +164,9 @@ int ur_demand_parse(const char *text, int *on);
 
 /* Apply a host demand request. Turning off always succeeds; turning on is refused (returns 0)
  * while external power is present/unreadable (vbus != 0), device mode is held (dev_held), or the
- * battery is low (ur_demand_low). */
-int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv);
+ * battery is low (ur_demand_low). With `look`, On is a look too, UR_ASK_MS from `now`: with no
+ * accessory by then the port is at rest again. */
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv, unsigned now);
 /* The battery is too low, or unreadable, for the port's 5 V: to stay on while the port is wanted,
  * to turn on otherwise. Never with no limit (bat_min 0). */
 int ur_demand_low(const ur_demand *d, int bat_mv);

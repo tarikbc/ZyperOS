@@ -510,7 +510,7 @@ static void read_request(void)
 			return;
 		}
 		vbus = read_line(vbus_in, vbus_s, sizeof vbus_s) < 0 ? -1 : !strcmp(vbus_s, "1");
-		if (ur_demand_set(&demand, on, vbus, device_asked(), battery_mv()))
+		if (ur_demand_set(&demand, on, vbus, device_asked(), battery_mv(), now_ms()))
 			log_to_kernel(on ? "usbrole: host mode requested\n" : "usbrole: host mode off\n");
 		else if (ur_demand_low(&demand, battery_mv()))
 			log_to_kernel("usbrole: host mode refused: the battery is too low for the port's 5 V\n");
