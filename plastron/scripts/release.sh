@@ -40,7 +40,7 @@ NAME=ZyperOS-v$VERSION-$DEVICE
 # For PROPRIETARY.txt
 DEVICE_NAME=$(flavor_get "$flavor" SYSTEM_NAME)
 [ -n "$DEVICE_NAME" ] || DEVICE_NAME=$(flavor_get "$flavor" NAME)
-OUTPUT=/work/release-output-$DEVICE
+OUTPUT=/work/dr-output-$DEVICE
 # A folder of each version's own: a release of another version, or a test
 # card's release build, never empties it or writes its lists over this one's
 # (two builds of one device still wait for each other on its output's lock)
