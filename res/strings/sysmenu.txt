@@ -2109,6 +2109,34 @@ vi = Thông báo tiến độ
 ko = 진행률 알림
 ru = Всплывающие уведомления
 
+[sysmenu.show_playing]
+note = A row on RetroAchievements' page (MENU > Connections), under Progress Pop-ups: whether the player's RetroAchievements profile shows the game being played. On or Off.
+en = Show Game on Profile
+zh-Hans = 在主页显示游戏
+es = Mostrar juego en perfil
+pt-BR = Mostrar jogo no perfil
+fr = Jeu affiché sur le profil
+de = Spiel im Profil zeigen
+ja = プロフィールに表示
+it = Mostra gioco nel profilo
+vi = Hiện game trên hồ sơ
+ko = 프로필에 게임 표시
+ru = Игра в профиле
+
+[sysmenu.setting_not_changed]
+note = The message on RetroAchievements' page (MENU > Connections) when the card would not take the Show Game on Profile switch (a full card, a card read only). The switch stays as it was.
+en = The setting was not changed. Check the card and try again.
+zh-Hans = 设置没有更改。请检查存储卡后重试。
+es = El ajuste no cambió. Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = A configuração não mudou. Verifique o cartão e tente de novo.
+fr = Le réglage n'a pas changé. Vérifiez la carte et réessayez.
+de = Die Einstellung wurde nicht geändert. Prüfe die Karte und versuche es erneut.
+ja = 設定は変更されませんでした。カードを確認して、もう一度お試しください。
+it = L'impostazione non è cambiata. Controlla la scheda e riprova.
+vi = Cài đặt chưa được thay đổi. Hãy kiểm tra thẻ nhớ và thử lại.
+ko = 설정을 변경하지 못했습니다. 카드를 확인하고 다시 시도하세요.
+ru = Настройка не изменена. Проверьте карту и попробуйте снова.
+
 [sysmenu.ss_account]
 note = ScreenScraper's page: the account's row; its value is the user name. RetroAchievements' page too: its value is Sign in, Linked as and the name, or Sign in again
 en = Account

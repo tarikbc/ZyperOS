@@ -17,7 +17,8 @@
 # dumped with `tail -c +65`), so what the card carries can be checked too.
 #
 # The stubs are exactly the script's vocabulary: setenv, run, load, unlz4,
-# setexpr, mw.b, env import, booti, and sh's test/echo/if. A command the script gains that
+# setexpr, mw.b, setexpr.l and mw.l on port H's registers, env import, booti,
+# and sh's test/echo/if. A command the script gains that
 # this does not know makes the run fail loudly, never pass.
 set -u
 cd "$(dirname "$0")/.."
@@ -95,6 +96,41 @@ dry() {
 			[ "$2" = 0a ] && [ "${1#*+}" = "$(wc -c < "$MEM/${1%+*}" | tr -d ' ')" ] || exit 9
 			echo >> "$MEM/${1%+*}"
 		}
+		# Port H's registers, where the memory's pins are, as made-up memory: the
+		# data register answers $STRAP only while the four pins are inputs, pulled up
+		reg() { cat "$MEM/reg-$(printf %x "$1")" 2>/dev/null || echo "$2"; }
+		peek() {
+			case $(($1)) in
+			$((0x0300b10c)))
+				if [ $(($(peek 0x0300b0fc) & 0xff000000 | $(peek 0x0300b100) & 0xf0f)) -eq 0 ] &&
+					[ $(($(peek 0x0300b118) & 0x33f000)) -eq $((0x115000)) ]; then
+					echo $((${STRAP:-0x5c0} | 0x3))
+				else
+					echo 3
+				fi ;;
+			$((0x0300b0fc))) reg 0x0300b0fc $((0x77777722)) ;;
+			$((0x0300b100))) reg 0x0300b100 $((0x77777777)) ;;
+			$((0x0300b118))) reg 0x0300b118 $((0x00222005)) ;;
+			*) echo "a register the check does not know: $1" >&2; exit 9 ;;
+			esac
+		}
+		# U-Boot's own: a number is hex, with 0x or without, and so is the result
+		num() { case $1 in \**) peek "${1#\*}" ;; 0x*) echo $(($1)) ;; *) echo $((0x$1)) ;; esac; }
+		setexpr_l() {
+			name=$1
+			v=$(num "$2") || exit 9
+			case ${3:-} in
+			'') ;;
+			'&') v=$((v & $(num "$4"))) ;;
+			'|') v=$((v | $(num "$4"))) ;;
+			*) exit 9 ;;
+			esac
+			eval "$name=$(printf %x "$v")"
+		}
+		mw_l() {
+			case $1 in 0x0300b0fc | 0x0300b100 | 0x0300b118) ;; *) exit 9 ;; esac
+			num "$2" > "$MEM/reg-$(printf %x "$1")"
+		}
 		# env import -t -r ADDR LEN: the KEY=VALUE lines at ADDR, as U-Boot's, with
 		# Windows' line ends too (what -r does to the text: plastron/scripts/ubootsh.py)
 		env() {
@@ -116,6 +152,7 @@ dry() {
 			esac
 		}
 		booti() {
+			echo "port H $(printf '%x %x %x' "$(peek 0x0300b0fc)" "$(peek 0x0300b100)" "$(peek 0x0300b118)")"
 			echo "booti $1 $2 $3"
 			echo "bootargs $bootargs"
 			exit 0
@@ -125,10 +162,10 @@ dry() {
 			eval "$v"
 		}
 		if ! grep -q 'rg35xxsp-boot.txt' "$SCRIPT"; then
-			sed 's/mw\.b/mw_b/g' "$PRELUDE" > "$MEM/prelude" # a dot is no letter of a name in sh
+			sed -E 's/(mw|setexpr)\.([bl])/\1_\2/g' "$PRELUDE" > "$MEM/prelude" # a dot is no letter of a name in sh
 			. "$MEM/prelude"
 		fi
-		sed 's/mw\.b/mw_b/g' "$SCRIPT" > "$MEM/script"
+		sed -E 's/(mw|setexpr)\.([bl])/\1_\2/g' "$SCRIPT" > "$MEM/script"
 		. "$MEM/script"
 		echo "no boot"
 	)
@@ -159,6 +196,13 @@ case $out in
 *"no boot"*) bad "a whole slot a boots at the first try" ;;
 *) ok "a whole slot a boots at the first try" ;;
 esac
+
+# The memory's pins on the kernel's line, and port H as it was before
+for s in 5c0 580; do
+	out=$(STRAP=0x$s; dry "$D" a)
+	expect "the memory's pins, $s, on the kernel's line, and port H as it was" "$out" \
+		" zystrap=$s" "port H 77777722 77777777 222005"
+done
 
 # 2. rg35xxsp-boot.txt: the prelude loads it and imports it, and zy_panel=v2
 # loads the v2 panel's device tree

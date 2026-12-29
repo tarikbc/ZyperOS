@@ -43,6 +43,6 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initr
 fi
 if test -z "${zy_rest}"; then setenv zy_files; fi
 if test -n "${zy_kernel}" && test -n "${zy_rest}"; then
-	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme}"
+	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_strap}"
 	booti ${kernel_addr_r} ${ramdisk_addr_r}:${rdsize} ${fdt_addr_r}
 fi

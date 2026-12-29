@@ -951,7 +951,7 @@ than any one console:
 | **Strength** | right under Shader while it is an old screen: `10%` to `100%`, how dark its lines and grid are on ZyperOS's screens. Left and right step it 10% at a time and stop at the ends. `100%` on a new device and after an upgrade |
 | **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and SSH over USB; on a development image, `On` keeps the USB link to a computer always up, with `Off` a message says when one is plugged in - see **Plugging into a computer** |
 | **ScreenScraper** | in Connections, under USB Accessories: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
-| **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
+| **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list. **Show Game on Profile** is `On` or `Off`: whether your RetroAchievements profile shows the game you are playing, on Wi-Fi and for games with achievements. Signing in turns it `On`, where you have not chosen; on an account that was signed in before ZyperOS had this row it is `Off` until you turn it on. Apps that read your profile, for a Discord status say, see it too. Off, achievements still unlock and still go to your account |
 | **About ZyperOS** | in System, under Update Channel: six tabs: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
 | **Developer Tools** | System's last row, under Developer Mode, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 | **Test This Build** | on a test build (a release candidate or a test card) alone, Help's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
@@ -2376,11 +2376,12 @@ USB-A to USB-C cable (a USB-C to USB-C one leaves the computer waiting for
 power), and **Computer Connected** comes within about two seconds, with the
 screen on. A computer does not charge the R36S, which charges from its other
 port: its **USB Cable** says **Off** in place of **Charge Only**. The R36S
-Plus, the R36H Pro Max, the R36XX, the R36S-V30, the RGB20S and the boards
-printed Y3506 have no message. A Y3506 board does charge from a computer, on
-its OTG port. You can also open **USB File Transfer** first and then plug
-the computer in; leaving the screen gives the port
-back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
+Plus, the R36H Pro Max, the R46H with the 1024x768 screen, the R36XX, the
+RGB20S, the boards printed Y3506 and an R36S-V30 with a Wi-Fi chip soldered on
+have no message, nor has an R36S with a motor its owner added. Nobody has tried
+it on an R36S-V30 yet. A Y3506 board does charge from a computer, on its OTG
+port. You can also open **USB File Transfer** first and then plug the computer
+in; leaving the screen gives the port back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
 on the computer, a USB-A to USB-C adapter into it, and a USB-C to USB-C
 cable from there to the R36S, in that order (that reached my Mac).
 

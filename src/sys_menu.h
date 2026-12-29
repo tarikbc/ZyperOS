@@ -750,12 +750,13 @@ int sys_menu_ss_rows(bool have, const char *user, const char *status,
  * as and the name, or Sign in again. `name` NULL is signed out. */
 void sys_menu_ra_value(const char *name, bool again, char *out, size_t n);
 
-/* RetroAchievements' page: the account, and Progress Pop-ups, whether an
- * achievement's count moving is said over the game (src/cheevos.h).
+/* RetroAchievements' page: the account; Progress Pop-ups, whether an
+ * achievement's count moving is said over the game (src/cheevos.h); and Show
+ * Game on Profile, whether the site is told what is played (src/raplaying.h).
  * `account` is sys_menu_ra_value's. */
-typedef enum { RAP_ACCOUNT, RAP_PROGRESS, RAP_ROWS } rap_row;
-int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
-                     rap_row *ids);
+typedef enum { RAP_ACCOUNT, RAP_PROGRESS, RAP_PLAYING, RAP_ROWS } rap_row;
+int sys_menu_ra_rows(const char *account, bool popups, bool playing,
+                     menu_row *out, rap_row *ids);
 
 /* SteamGridDB's page: the key, masked - its last four characters - and what
  * is known about it, Unlink, and where else a key can come from. `masked` is

@@ -823,10 +823,7 @@ its own says why beside it.
 | **rows-thumb** | 56 | A page's rows (src/ds/rows.h): the picture before a row's name, in a list-row of 72 (MP4's artists, albums and playlists) |
 | **rows-lead-gap** | 20 | ...and from it, or from a row's number, to the name |
 | **rows-plate-out** | 24 | A page's rows: the focus plate past the words at each side, as the List view's |
-| **music-cover** | 320 | MP4's album page: the cover beside its songs |
 | **video-thumb** | 100 | MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height |
-| **video-front** | 396 | MP4's Videos page: the picture beside its rows, 16:9 |
-| **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
 | **video-next** | 452 | MP4's player: the card that names the next episode |
 | **video-next-pic** | 176 | ...and its picture, 16:9 |
 | **video-sub-small** | 37 | A video's subtitles (src/ds/caption.h), Small: their letters' size |

@@ -42,6 +42,22 @@ setenv kernel_addr_r 0x40200000
 # another value.
 setenv zy_charge 0
 
+# The four pins that newer boards tell their memory by, PH6, PH7, PH8 and
+# PH10, read as inputs that are pulled up, for the log (README, "The two
+# memories"). Asked for here and read below: the card's file in between is
+# longer than a pull-up needs. Only these four pins' bits change, and each
+# register goes back as it was.
+setexpr.l zy_cfg0 *0x0300b0fc
+setexpr.l zy_cfg1 *0x0300b100
+setexpr.l zy_pull *0x0300b118
+setexpr.l zy_pins ${zy_cfg0} "&" 0x00ffffff
+mw.l 0x0300b0fc ${zy_pins}
+setexpr.l zy_pins ${zy_cfg1} "&" 0xfffff0f0
+mw.l 0x0300b100 ${zy_pins}
+setexpr.l zy_pins ${zy_pull} "&" 0xffcc0fff
+setexpr.l zy_pins ${zy_pins} "|" 0x00115000
+mw.l 0x0300b118 ${zy_pins}
+
 # The panel: SP units come with one of two panels, and the card cannot tell
 # which one a unit has (board/rg35xxsp/dts/README has both trees). Both are
 # built and on the card (post-image.sh, genimage.cfg), and the plus panel is
@@ -69,3 +85,13 @@ if test "${zy_panel}" = "v2"; then
 else
 	setenv zy_dtb rg35xxsp.dtb
 fi
+
+# The pins, for the kernel's line. zystrap=580 is PH6 low, read on one SP that
+# runs with LPDDR3's settings. 5c0 is all four high, what LPDDR4 should give:
+# expected, not read on a unit yet
+setexpr.l zy_pins *0x0300b10c
+setexpr.l zy_pins ${zy_pins} "&" 0x5c0
+setenv zy_strap "zystrap=${zy_pins}"
+mw.l 0x0300b118 ${zy_pull}
+mw.l 0x0300b0fc ${zy_cfg0}
+mw.l 0x0300b100 ${zy_cfg1}

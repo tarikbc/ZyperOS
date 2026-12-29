@@ -164,7 +164,7 @@ SAYS = {
     "search": [("covers", "src/search_page.c", r"\btile_take\("),
                ("details", "src/search_page.c", r"\bdetails_open\(")],
     "quick": [("Press SELECT on the home", "src/quick.c", r"\bbool quick_open\(")],
-    "mp4": [("artists", "src/music_screen.c", r"\bartists_accept\("),
+    "mp4": [("artists", "src/mp4browse.c", r"\bmusic->artists\["),
             ("playlists", "src/music_screen.c", r"\bnew_playlist\("),
             ("lyrics", "src/music_screen.c", r"\blyrics_draw\(")],
     "network": [("Tailscale", "src/meshsvc.c", r"&meshsvc_tailscale\b"),

@@ -61,6 +61,9 @@ CONTACT_LIGHT=/sys/class/backlight/backlight/bl_power
 # Exclude DC and SUPPLY power before attributing charge to OTG.
 CONTACT_DC=/sys/class/power_supply/dc-charger/online
 CONTACT_LEAVE="zyperos.handheld=r36splus zyperos.handheld=r36hpromax zyperos.handheld=rgb20s zyperos.board=r36xx-v21 zyperos.board=v30 vcc_wifi vcc_cam vbus_otg"
+# The R36S-V30 has only a place for that chip: looked at while the chip's rail
+# is on, as one with power is a device on the port, which has no look.
+CONTACT_PLACE="zyperos.board=v30 vcc_wifi"
 
 # The RK817's bus and address, for a Y3506's battery and port voltages: its
 # 5 V's limit and the log (log_power). Read only.

@@ -176,6 +176,8 @@ static void questions(void)
 	     "port: " P "X.sh\nportkeys: MENU Button menu (the launcher's)\nDISPLAY_WIDTH=640\nANALOG_STICKS=2\n```\nport: ended, 4\nportkeys: no graphics opened during the run\nthe launcher's own first line\n", CQ_WHY_ERROR, "");
 #ifdef __linux__
 	watch_checks();
+#else
+	printf("  skipped: a port's graphics seen as they open, the kernel's queue of them is Linux's\n");
 #endif
 #define OLD_ERROR "port: " P "X.sh\nport: ended, 4\nportkeys: no graphics opened during the run\n"
 #define ERROR_END "port: ended, 4\n" PORTWHY_EMPTY "\n"

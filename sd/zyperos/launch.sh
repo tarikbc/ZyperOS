@@ -562,6 +562,24 @@ PORT_FNA3D=/usr/lib/fna3d/libFNA3D.so.0
 PORT_VK_NOTE=/tmp/zyperos_port_vulkan
 PORT_VK_SHOWN=/tmp/zyperos_port_vulkan_shown
 PORT_VK_FAILED=/tmp/zyperos_port_vulkan_failed
+# The port's own libraries that cannot load here and that the system has too
+# (src/portown.h): the launcher's list, a library a line, the system's file,
+# the port's and the name the port's asks for and nobody has, a tab between.
+# And what a start with such a list begins with, in the port's own mounts:
+# each of the system's bound over the port's, then the port. One that cannot
+# be bound leaves the port as it is. No line of its own begins with "port: /",
+# which is a port's start (src/portwhy.c)
+PORT_LIBS=/tmp/zyperos_port_libs
+PORT_LIBS_BIND='tab=$(printf "\t")
+while IFS=$tab read -r ours theirs asks; do
+	if mount --bind "$ours" "$theirs"; then
+		echo "port: its own ${theirs##*/} asks for $asks, which is not here: $ours instead"
+	else
+		echo "port: could not cover its own ${theirs##*/}, which asks for $asks"
+	fi
+done < "$1"
+shift
+exec "$@"'
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -1346,6 +1364,13 @@ run_port() {
 			echo "port: Vulkan asked for, and no $PORT_FNA3D or no $8; OpenGL" >> "$LOG"
 		fi
 	fi
+	# The port's own libraries that cannot load here: the system's over them,
+	# as with FNA3D above. Only in mounts of the port's own (PORT_ROOT):
+	# port_unmount looks at the first card alone, and a port can be on the
+	# second. Not for a port with save states, for which the launcher leaves
+	# no list
+	local own=
+	[ -n "$root" ] && [ -s "$PORT_LIBS" ] && [ -z "$PORT_STATES" ] && own=$PORT_LIBS
 	# And the system's Display row ("integer" for Sharp Pixels, its
 	# display.<TAG> name), fourth: a "run:" script that draws to it reads
 	# ZYPEROS_DISPLAY (your PICO-8's, sd/zyperos/PICO-8.sh). Started again
@@ -1390,12 +1415,15 @@ run_port() {
 			# many small indexed draws
 			export FNA3D_SYSTEM_DRIVER=Vulkan PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
 			export FNA3D_SYSTEM_DRIVER_SHOWN=$PORT_VK_SHOWN
-			exec setsid $root /bin/sh -c \
+			exec setsid $root ${own:+/bin/sh -c "$PORT_LIBS_BIND" sh "$own"} /bin/sh -c \
 				'mount --bind "$1" "$2" || {
 					echo "port: could not cover its FNA3D; OpenGL, as it sets it"
 					echo own > "$FNA3D_SYSTEM_DRIVER_SHOWN"
 				 }
 				 shift 2; exec /bin/bash "$@"' sh "$PORT_FNA3D" "$vk" "$1" ${2:+"$2"}
+		  fi &&
+		  if [ -n "$own" ]; then
+			exec setsid $root /bin/sh -c "$PORT_LIBS_BIND" sh "$own" /bin/bash "$1" ${2:+"$2"}
 		  fi &&
 		  exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
@@ -1442,6 +1470,7 @@ run_port() {
 		port_still port
 	done
 	PORT_AGAIN=
+	rm -f "$PORT_LIBS"
 	# PortMaster's run, for the launcher that starts next: when it began and
 	# ended, and how it ended
 	[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran

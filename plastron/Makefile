@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check gauge-word-check charger-input-check battery-temp-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -678,6 +678,28 @@ charger-input-check:
 		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(CHARGER_INPUT_OUT) -o $(CHARGER_INPUT_OUT)/check \
 			buildroot/board/smartpro/charger-input-check.c && \
 		$(CHARGER_INPUT_OUT)/check
+
+# The RG35XX SP's battery status at the end of a charge
+# (board/rg35xxsp/charge-full-check.c): the driver's choice of a status as
+# Linux 7.2 has it (charge-full-driver.c), its kernel patch put on it as the
+# image build does, with no line guessed, and the function that comes out run
+# on this computer on what the AXP717's status register can hold and what it
+# held on a unit. First that the patch is in the series. No Docker, no
+# kernel, no device. Into out/.
+CHARGE_FULL_BOARD := buildroot/board/rg35xxsp
+CHARGE_FULL_DIR := $(CHARGE_FULL_BOARD)/patches/linux
+CHARGE_FULL_NAME := 0166-power-supply-axp20x_battery-a-finished-charge-reads-full-on-the-axp717.patch
+CHARGE_FULL_PATCH := $(CHARGE_FULL_DIR)/$(CHARGE_FULL_NAME)
+CHARGE_FULL_OUT := out/charge-full-check
+charge-full-check:
+	@grep -qx '$(CHARGE_FULL_NAME)' $(CHARGE_FULL_DIR)/series || \
+		{ echo "charge-full-check: $(CHARGE_FULL_NAME) is not in the series" >&2; exit 1; }
+	@mkdir -p $(CHARGE_FULL_OUT) && \
+		cp $(CHARGE_FULL_BOARD)/charge-full-driver.c $(CHARGE_FULL_OUT)/driver.c && \
+		patch -s -F0 $(CHARGE_FULL_OUT)/driver.c < $(CHARGE_FULL_PATCH) && \
+		cc -std=c11 -Wall -Wextra -Werror -O1 -I$(CHARGE_FULL_OUT) -o $(CHARGE_FULL_OUT)/check \
+			$(CHARGE_FULL_BOARD)/charge-full-check.c && \
+		$(CHARGE_FULL_OUT)/check
 
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its

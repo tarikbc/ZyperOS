@@ -16,6 +16,11 @@ Then the same port with its name on the list, which shows that the walk would
 see each of them: a hand-over, and the helper started with the script. The
 launcher's half of that needs Linux's /proc, and is left out elsewhere.
 
+The port brings an OpenAL that asks for a library nobody has, and the system
+has an OpenAL: once the loading page is up, after A's sound, comes the list that
+has launch.sh put the system's over it (src/portown.h), and for the port with
+save states none, a list left from another port's start gone.
+
 And that port where the shared output's worker does not let the output go
 (src/mixbus.h; the check holds its socket and never answers): the port does
 not start, and the hand-over, request, playing record and play time are taken
@@ -28,6 +33,7 @@ import importlib.util
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -43,6 +49,7 @@ BINARY = ROOT / 'build-native/zyperos'
 LIST = ROOT / 'sd/zyperos/portstates.txt'
 PORT = 'Star Farm.sh'
 HAND, GAME = 'zyperos-port-states', 'zyperos-port-states-game'
+OWN_LIBS = 'zyperos_port_libs'
 fails = []
 
 
@@ -71,6 +78,24 @@ def tree(folder):
             for p in sorted(folder.rglob('*'))}
 
 
+def library(*needs):
+    """The smallest 64-bit ARM library that asks for `needs`: a segment that
+    loads all of it, and its dynamic table"""
+    names = b'\0' + b''.join(n.encode() + b'\0' for n in needs)
+    dyn, at = 64 + 2 * 56, 1
+    tags = b''
+    for n in needs:
+        tags += struct.pack('<QQ', 1, at)
+        at += len(n) + 1
+    stroff = dyn + len(tags) + 32
+    tags += struct.pack('<QQQQ', 5, stroff, 0, 0)
+    size = stroff + len(names)
+    head = (b'\x7fELF\x02\x01\x01' + b'\0' * 9 +
+            struct.pack('<HHIQQQIHHHHHH', 3, 183, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0))
+    segment = lambda kind, off, n: struct.pack('<IIQQQQQQ', kind, 4, off, off, off, n, n, 8)
+    return head + segment(1, 0, size) + segment(2, dyn, len(tags)) + tags + names
+
+
 # ---- the launcher ----------------------------------------------------------
 
 def launcher(tmp, desk, listed, old=False, stuck=False, shared=False, queue_failure=False):
@@ -97,6 +122,12 @@ def launcher(tmp, desk, listed, old=False, stuck=False, shared=False, queue_fail
             (folder / 'libFNA3D.so.0').write_bytes(elf)
         with open(card / 'ZyperOS/portstates.txt', 'a') as f:
             f.write(PORT + '\n')
+    own, root = card / 'Roms/Ports/starfarm/libs/libopenal.so.1', d / 'root'
+    for path, needs in ((own, ('libc.so.6', 'libnobody.so.7')), (root / 'usr/lib/libopenal.so.1', ('libc.so.6',)),
+                        (root / 'lib/libc.so.6', ('ld-linux-aarch64.so.1',))):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(library(*needs))
+    put(flags / OWN_LIBS, 'from another start\n')
     states = card / 'shared/.zyperos/Ports'    # beside it is the launcher's library.db
     auto, slot = (states / f'{PORT}.{x}.state' for x in ('auto', '1'))
     if listed or old:
@@ -107,7 +138,7 @@ def launcher(tmp, desk, listed, old=False, stuck=False, shared=False, queue_fail
     sock = Path(tempfile.gettempdir()) / f'zypns-{os.getpid()}.sock'
     env = desk.card_env(card, None)
     env.update(ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_DESK_FORCE='1',
-               ZYPEROS_PORTSTATE_HELPER=str(d / 'helper'), DIATOM_CRIU=str(d / 'criu'),
+               ZYPEROS_PORTSTATE_HELPER=str(d / 'helper'), DIATOM_CRIU=str(d / 'criu'), ZYPEROS_LIBROOT=str(root),
                SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
     env.pop('ZYPEROS_HEADLESS', None)
     if shared or queue_failure:
@@ -158,6 +189,16 @@ def launcher(tmp, desk, listed, old=False, stuck=False, shared=False, queue_fail
                 check('could not hand over' in log.read_text(errors='replace'), 'the queue write failed')
         else:
             check(on and dw.until(request.exists, 15), 'A: the request is written')
+            left = flags / OWN_LIBS
+            # The request comes first, the list later: with the launcher gone
+            # there is all that launch.sh finds
+            check(dw.until(lambda: w.proc.poll() is not None, 15), 'and the launcher is gone')
+            if listed:
+                check(not left.exists(), 'with save states: no list of its own libraries, and none from another start')
+            else:
+                said = left.read_text() if left.exists() else ''
+                check(said == f"{root}/usr/lib/libopenal.so.1\t{own}\tlibnobody.so.7\n",
+                      f"beside it, its own library that cannot load, and the system's ({said!r})")
         if shared:
             check(dw.until(lambda: w.proc.poll() is not None, 15) and w.proc.returncode == 0,
                   'the launcher handed over the port')
@@ -277,6 +318,21 @@ def launch_sh(tmp, fields, handed):
           not (card / 'states').exists(), 'and nothing of it is made')
 
 
+def order():
+    """The card is read for the port's own libraries where nobody waits on it
+    with a still shelf: after A's sound, with the loading page drawn"""
+    print('the launcher, the order of a start (src/launch_screen.c):')
+    text = (ROOT / 'src/launch_screen.c').read_text()
+    text = text[text.index('static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,\n'
+                           '                             const char *roms, const char *folder)\n{'):]
+    steps = ['unlink(plat_flag(PORTOWN_LIST))', 'rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST))',
+             'uisound_play(DS_SOUND_ACCEPT);\n\talbmend_stop()', 'port_loading_screen(a, s);',
+             'portown_write(plat_flag(PORTOWN_LIST)', 'a->running = false']
+    at = [text.find(x) for x in steps]
+    check(-1 not in at and at == sorted(at) and text.count('portown_write(') == 1,
+          f"an old list gone, the request, A's sound, the loading page, then the libraries ({at})")
+
+
 def main():
     if not BINARY.is_file():
         print('check-port-nostates: build-native/zyperos missing (make native)')
@@ -286,6 +342,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zyperos-nostates-')).resolve()
     desk = module('desk', ROOT / 'tools/desk')
+    order()
     try:
         fields = launcher(tmp, desk, False)
         if fields:

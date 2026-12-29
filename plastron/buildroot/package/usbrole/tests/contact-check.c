@@ -397,7 +397,7 @@ int main(void)
 		                  ur_default(text, "CONTACT_LIGHT", v, sizeof v) && ur_default(text, "CONTACT_DC", v, sizeof v) &&
 		                  !strcmp(v, "/sys/class/power_supply/dc-charger/online"), "the R36S's registers and its screen's light");
 		if (i == 0) {
-			char own[200];
+			char own[200], place[80] = "";
 
 			CHECK(ur_default(text, "CONTACT_LEAVE", own, sizeof own) &&
 			      uc_named(own, "zyperos.handheld=r36splus") && uc_named(own, "zyperos.handheld=r36hpromax") &&
@@ -405,6 +405,22 @@ int main(void)
 			      uc_named(own, "zyperos.board=r36xx-v21") && uc_named(own, "vcc_wifi") && uc_named(own, "vbus_otg") &&
 			      !uc_named(own, "zyperos.handheld=r36ultrax zyperos.board=v21 vcc_host usb_midu otg_switch LDO_REG9"),
 			      "the boards whose port is left alone");
+			/* The R36S-V30, with only a place for a chip: looked at with that chip's
+			 * rail on (its line and its regulators, from a V30's logs), left alone
+			 * without it. Another reason on the same board counts still, and a board
+			 * that is sold with its chip stays left alone */
+#define V30 "root=/dev/mmcblk0p2 zybright=42      zyperos.board=v30\n vcc_host usb_midu otg_switch"
+			CHECK(ur_default(text, "CONTACT_PLACE", place, sizeof place), "the board with a place for a chip");
+			CHECK(!uc_left(own, place, V30 " vcc_wifi", 1), "a V30 whose chip's rail is on is left alone: no computer is told of there");
+			CHECK(uc_left(own, place, V30 " vcc_wifi", 0), "a V30 whose chip's rail is off is looked at");
+			CHECK(uc_left(own, place, V30 " LDO_REG9", 0), "a V30 with no such rail is looked at");
+			CHECK(uc_left(own, place, V30 " vcc_wifi vbus_otg", 1), "a V30 whose 5 V have no switch (a motor) is looked at");
+			CHECK(uc_left(own, place, "root=x zyperos.board=r36xx-v21\n vcc_host vcc_wifi", 1) &&
+			      uc_left(own, place, "root=x\n vcc_host vcc_wifi", 1) &&
+			      uc_left(own, place, "root=x zyperos.handheld=r36splus\n vcc_host vcc_wifi", 1) &&
+			      uc_left(own, place, "root=x\n vcc_host vcc_cam", 1), "a board sold with its chip is looked at");
+			CHECK(!uc_left(own, place, "root=x zyperos.board=v21\n vcc_host usb_midu otg_switch LDO_REG9", 0) &&
+			      uc_left(own, "", V30 " vcc_wifi", 1), "a V21, or a file that names no place");
 			CHECK(strlen(text) < UR_DEFAULTS_MAX, "a file longer than usbrole reads");
 		}
 	}

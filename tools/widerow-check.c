@@ -202,6 +202,10 @@ static int one(int c)
 			}
 		}
 		if (bad) break;
+		/* A line on the way: the drawing of one canvas is a minute and
+		 * more on a slow computer, and a check that says nothing past
+		 * its limit is stopped as one that hangs (tools/check-run.py) */
+		if (count % 10 == 0) printf("  %d x %d: right on shelves of 1 to %d\n", canvas_w, canvas_h, count);
 	}
 	bad += jumps();
 	bad += want("Covers in sight", covers_seen(), C[c].covers, MOST);
@@ -221,6 +225,7 @@ int main(int argc, char **argv)
 {
 	int bad = 0;
 
+	setvbuf(stdout, NULL, _IOLBF, 0);      /* each line as it is known */
 	if (argc > 1) return one(atoi(argv[1])) ? 1 : 0;
 #ifndef WIDEROW_DRAWN_ALONE
 	for (int c = 0; c < NC; c++) {

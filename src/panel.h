@@ -299,9 +299,6 @@ void game_controls_pages(app *a, const menu_style *over, void *ctx);
 
 /* What a screen with a panel draws under it, and asks every frame */
 void draw_shelf(app *a);
-/* The shelf drawn by a loop of its own, as the main loop's render draws it
- * (MP4's shelf): its focus effects live (src/shelf_draw.c) */
-void draw_shelf_live(app *a);
 void tick_tint(app *a);
 bool tick_theme(app *a);
 
@@ -699,7 +696,6 @@ void mp4_play_films(const char *const *paths, int n, int start);
 void evict_far(sysview *v, int keep);
 /* The grid's: by rows round its window, or the rows in sight alone (main.c) */
 void evict_grid(sysview *v, int cols, bool in_sight);
-void panel_base_close(int lv);
 int shelf_letter_jump(sysview *v, int dir);
 /* A shelf's cursor moved by this pass's presses in its View, with the
  * step's sound; the direction a step took, 0 for a jump or none
@@ -911,9 +907,6 @@ bool mp4_books_shown(void);
 void mp4_menu_facts(int *place, bool *music, bool *videos);
 int mp4_kinds(void);
 void free_view_textures(sysview *v);
-void mp4_show(sysview *v, ml_kind kind);
-/* The same, shown and not saved: Show's list's cursor (src/ds/hover.h) */
-void mp4_show_only(sysview *v, ml_kind kind);
 void auto_off_save(int seconds);
 /* Auto Off told to the game that runs or waits paused: at its start, and when
  * it is changed over the game */

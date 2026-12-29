@@ -38,7 +38,7 @@ MAIN_SRC := src/saver_choice.c src/main.c src/about_screen.c src/albumkeys.c src
             src/lights_screen.c src/media_screen.c src/menu_panel.c src/menu_runner.c src/menukeys_screen.c src/morelist.c \
             src/mp4_screen.c src/mp4home_screen.c src/mp4browse.c src/music_screen.c src/musicdl.c src/mp4idx.c src/mp4thumb.c src/mpage.c src/video_screen.c src/video_player.c \
              src/vidstate.c src/pathrows.c src/vidsubs.c src/nowplaying_looks.c src/nowplaying_screen.c src/pixtape_small_tex.c src/place.c src/player2_screen.c src/p2panel.c src/link_screen.c \
-            src/portload.c src/loadstate.c src/powerask.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c \
+            src/portload.c src/loadstate.c src/powerask.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raplaying.c src/raqueue.c \
             src/reccard.c src/offpanel.c src/record.c src/record_begin.c src/corner.c src/recsign.c src/report_screen.c src/reportsend.c src/reportcard.c src/saver_card.c src/saver_screen.c src/putdown.c src/putdown_home.c src/putdown_page.c src/testbuild_screen.c \
             src/scraper_screen.c src/search_page.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
             src/share_screen.c src/sheetdoor.c src/shelfbuild.c src/shareview_screen.c src/sharepanel.c src/codepage.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \

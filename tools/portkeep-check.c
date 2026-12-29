@@ -386,6 +386,19 @@ static void row(const int *act, const int *end, int n, int cut, int again)
 	printf("\n");
 }
 
+/* A line each SAY rows while a length is played: one length is minutes on a
+ * slow computer, and a check that says nothing past its limit is stopped as
+ * one that hangs (tools/check-run.py) */
+#define SAY 1000
+static void say(int n)
+{
+	static int at = SAY;
+
+	if (runs < at) return;
+	printf("  %s rows of %d start%s: %d played so far\n", fails ? "FAIL" : "ok  ", n, n == 1 ? "" : "s", runs);
+	at = runs - runs % SAY + SAY;
+}
+
 static int every = 1;            /* of the rows of two and more, one in so many */
 static void all(int n, int cuts_too)
 {
@@ -408,6 +421,7 @@ static void all(int n, int cuts_too)
 		/* One save that cannot be read is what a second copy is for */
 		if (broken > 1) continue;
 		row(act, end, n, 0, 0);
+		say(n);
 		if (!cut_too) continue;
 		last = made;
 		for (fail_on = 0; fail_on < 2; fail_on++)

@@ -31,6 +31,19 @@ PM_ANALOG_STICKS=2
 # as its window's first frame goes up.
 export SDL_KMSDRM_REQUIRE_DRM_MASTER=0
 
+# gl4es, which draws desktop OpenGL with OpenGL ES in over 100 of PortMaster's
+# ports, tries the GPU as it is loaded, on EGL's default display. ARM's driver
+# has none on this display, and the port's log says so:
+# "(eglInitialize: EGL_BAD_DISPLAY), default to none"
+# gl4es then takes the GPU to have no vertex attributes at all: it sends no
+# vertex data, and every frame is black, with the port running and heard behind
+# it (Doom II RPG). Its GBM way (LIBGL_FB=4) has a display, but keeps the DRM
+# master, and SDL's frames are refused. Told not to try, it takes a fixed set
+# in place of what the GPU has: 16 vertex attributes, textures said to go to
+# 2048, no extension. A mesh with indices over 65535 and a shader that uses
+# fwidth() are then not drawn.
+export LIBGL_NOTEST=1
+
 # PortMaster's Westonpack: its seatd binds the seat to a virtual terminal
 # unless told not to, and this kernel has none (above). Its other settings on
 # the Pixel 2 are Mesa's; this GPU's driver is ARM's, whose libGLESv2 carries

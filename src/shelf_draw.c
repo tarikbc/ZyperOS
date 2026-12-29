@@ -3091,16 +3091,6 @@ void focus_frame(app *a)
 	else redraw_now();                 /* a whole frame, then */
 }
 
-/* The shelf drawn by a loop that is its own, as render's is: MP4's shelf
- * (src/mp4_screen.c), whose cover row's no-art card sweeps as a games
- * shelf's does, live and not behind a menu */
-void draw_shelf_live(app *a)
-{
-	g_home_live = true;
-	draw_shelf(a);
-	g_home_live = false;
-}
-
 void render(app *a)
 {
 	g_redraw_at = REDRAW_NEVER;

@@ -111,14 +111,29 @@ jobs:
   # built with GCC, Diatom's own checks (its bounds, pixel and loading ones),
   # and every check built with the address or undefined behavior sanitizer,
   # which find what the size of a type, a char's sign or a read past a buffer
-  # does here and not on arm64. About 8 minutes, 5 of them check-diatom
-  # (2026-12-23).
+  # does here and not on arm64. Two parts, one runner each: check-sync measures
+  # real time and so runs alone, once every other check of its run has ended.
+  # Behind check-diatom's ten to twelve minutes that made one part of 16 minutes
+  # on a fast runner, and on a slow one its 18 ran out in the second the last
+  # check passed (2026-12-29).
   x86_64:
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: diatom
+            checks: check-diatom
+          - part: sync
+            checks: >-
+              check-sync check-fuzz check-cableid check-clients check-keyhints
+              check-lstick check-macfiles check-mdns check-pace check-pathat
+              check-phonelink check-sppad check-stickpad check-udcpeer
+              check-usbdrive check-usblog check-usbpower check-usbrole
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -127,17 +142,15 @@ jobs:
 
       - name: make check, the ones where the processor counts
         timeout-minutes: 18
-        run: >-
-          make check CHECKS="check-diatom check-fuzz check-cableid check-clients
-          check-keyhints check-lstick check-macfiles check-mdns check-pace check-pathat
-          check-phonelink check-sppad check-stickpad check-sync check-udcpeer
-          check-usbdrive check-usblog check-usbpower check-usbrole"
+        env:
+          PART_CHECKS: ${{ matrix.checks }}
+        run: make check CHECKS="$PART_CHECKS"
 
       - name: Keep the logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: check-logs-x86_64
+          name: check-logs-x86_64-${{ matrix.part }}
           path: build-native/check-logs/
 
   # The suite's one line on a pull request, green only when every Linux part

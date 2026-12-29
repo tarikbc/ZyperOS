@@ -554,6 +554,7 @@ sysmenu.sn_needs_ss
 sysmenu.sn_quiet
 sysmenu.sn_full
 sysmenu.sn_delete
+sysmenu.setting_not_changed  # the message after a switch the card refused, on the page ra-page draws
 sysmenu.sg_key
 sysmenu.sg_not_checked
 sysmenu.sg_note_get

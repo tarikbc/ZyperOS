@@ -840,7 +840,8 @@ launcher shows what the image says. The probe
 gives up new rights and takes a system call filter in a process of its own,
 makes a mount namespace in a second one, looks for loop devices, squashfs
 and the limit on an app's processes, and reads the kernel's level (below).
-It mounts nothing, leaves nothing, takes milliseconds, and says
+The one thing it mounts is a procfs, over `/tmp` in that process alone, gone
+with it. It leaves nothing, takes milliseconds, and says
 what is missing in one line, which goes into the log. Where the
 answer is no, the launcher is given the system's file without `apps` and
 `store` in its "has" line: no store and no Apps in **MENU > Storage**, on a

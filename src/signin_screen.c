@@ -12,6 +12,7 @@
 #include "panel.h"
 #include "private.h"
 #include "rafetch.h"
+#include "raplaying.h"
 #include "sgdb.h"
 #include "ss.h"
 #include "levels.h"
@@ -73,7 +74,7 @@ menu_result ra_signin_screen(app *a)
 	kb_field f[2];
 	menu_row row;
 	kb_result kr;
-	bool ok;
+	bool ok, had = ra_signed_in();
 
 	snprintf(user, sizeof user, "%s", ra_user());
 
@@ -98,6 +99,7 @@ menu_result ra_signin_screen(app *a)
 	g_ra_again = !ok;
 	if (ok) {
 		ra_creds_save();
+		if (!had) ra_playing_signed_in();
 		return MENU_CHANGED;
 	}
 	if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
@@ -185,11 +187,13 @@ static menu_result ra_account_row(app *a)
 	cq_text(CQ_RA_SIGN_OUT, q, sizeof q);
 	if (!confirm_ask(a, CQ_RA_SIGN_OUT, q)) return MENU_STAY;
 	ra_sign_out();
+	ra_playing_load();
 	g_ra_again = false;
 	return MENU_CHANGED;
 }
 
-/* MENU > Connections > RetroAchievements: the account, and Progress Pop-ups */
+/* MENU > Connections > RetroAchievements: the account, Progress Pop-ups
+ * and Show Game on Profile */
 static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	static char account[96];
@@ -199,7 +203,7 @@ static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 	(void)max;
 	*heading = "RetroAchievements";
 	sys_menu_ra_value(ra_signed_in() ? private_name(ra_user()) : NULL, g_ra_again, account, sizeof account);
-	return sys_menu_ra_rows(account, chv_progress_popups(), rows, ids);
+	return sys_menu_ra_rows(account, chv_progress_popups(), ra_playing_shown(), rows, ids);
 }
 
 static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
@@ -209,11 +213,16 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 	rap_row ids[RAP_ROWS];
 
 	if (key != IN_LEFT && key != IN_RIGHT && key != IN_ACCEPT) return MENU_STAY;
-	if (sel < 0 || sel >= sys_menu_ra_rows(NULL, false, rows, ids)) return MENU_STAY;
+	if (sel < 0 || sel >= sys_menu_ra_rows(NULL, false, false, rows, ids)) return MENU_STAY;
 	if (ids[sel] == RAP_PROGRESS) {
 		chv_progress_popups_set(!chv_progress_popups());
 		db_set_str(db_dev(), CHV_POPUPS_KEY, chv_progress_popups() ? "on" : "off");
 		return MENU_STAY;
+	}
+	if (ids[sel] == RAP_PLAYING) {
+		if (ra_playing_set(!ra_playing_shown())) return MENU_STAY;
+		result_message(a, "RetroAchievements", T(S_SYSMENU_SETTING_NOT_CHANGED));
+		return MENU_FAILED;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	r = ra_account_row(a);
@@ -224,7 +233,8 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 /* Says how the account went, for Zyper in the top menu, as sgdb_screen does */
 menu_result ra_screen(app *a)
 {
-	static const unsigned char sound[RAP_ROWS] = { [RAP_PROGRESS] = MENU_SND_RING };
+	static const unsigned char sound[RAP_ROWS] = { [RAP_PROGRESS] = MENU_SND_RING,
+	                                                 [RAP_PLAYING] = MENU_SND_RING };
 	menu_result said = MENU_STAY;
 
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),

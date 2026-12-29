@@ -36,7 +36,9 @@ What the unit did not show, and this page marks as unmeasured throughout: the
 first ZyperOS frame and the boot budget's inner edges, every button press under
 ZyperOS (the driver is built; no key has been pressed under ZyperOS), the lid and
 suspend, the Wi-Fi, brightness and volume levels, and the battery and charger
-readings.
+readings. One of the last has been seen since, on a unit with 1.1.2's kernel
+and patch 0166: the charge state at the end of a charge ("The hardware", the
+battery's row).
 
 ### The boot budget
 
@@ -185,7 +187,7 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
 | Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | read, and it puts the handheld to sleep; not tried on a unit |
 | RTC | the SoC's RTC, inherited from `sun50i-h616.dtsi`; no board node of its own | `dts/README` (the file adds only what the chain does not) | unmeasured |
-| PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
+| PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `battery`), not the RK817's; a finished charge reads `Full` (kernel patch 0166, `make check-charge-full`), where mainline says `Not charging` | `src/device/rg35xxsp.c` header; kernel patches 0124 and 0166 | the status register read on a unit at the end of a charge (0xb3, 0x95, 0x94), and `Full` there with the same patch on 1.1.2's kernel; voltage and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
 | USB-C | follows its ID pin in the kernel (phy-sun4i-usb, `usb0_id_det-gpios` PI4; no USB role switch, no otg manager). usbrole owns the gadget's link and tells a computer from a charger | the 7.2 kernel's PHY and MUSB source; the built tree; `rg35xxsp_usb.h` | usbrole's probe waits 3 s; unmeasured on a computer |
 | Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
@@ -617,8 +619,11 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
   (`BR2_PACKAGE_HWDOG_POWER_LOOK`): past 4 s it says so in the log, and at the
   end how long the hold was. Writing the card and turning off, as on the
   Pixel 2, comes once units have said 6 s or more.
-- The AXP717's readings: `usb_type`, charge state, the gauge's percentages and
-  the real cutoff.
+- The AXP717's readings: `usb_type`, the gauge's percentages and the real
+  cutoff. The charge state was seen on one unit, on 1.1.2's kernel with patch
+  0166: Charging, then Full at the end of a charge that stops at 4.1 V, and
+  still Full after 22 hours on the charger. Not seen: this kernel, a charge to
+  ZyperOS's own 4.2 V, and the cable pulled out at Full.
 - Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
 - That TF2 works as the second card: with a card of games in it, the launcher

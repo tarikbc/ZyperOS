@@ -164,6 +164,20 @@ The committed blob is 639521 bytes, sha256
 sha256 sums pinned; `THIRD-PARTY.md` credits them. `make rg35xxsp-bootloader`
 rebuilds it.
 
+### The two memories
+
+Anbernic builds the SP with LPDDR4, whose supply is 1.1 V, or with LPDDR3 at
+1.2 V, and the boot loader starts LPDDR4 alone. Newer boards tell the two apart
+by four pins, PH6, PH7, PH8 and PH10. boot.scr reads them as inputs with a
+pull-up and gives them to the kernel's line, for the log:
+
+- `zystrap=580`, PH6 low, was read on one SP that runs with LPDDR3's settings.
+- `zystrap=5c0`, all four high, is what LPDDR4 should give. No unit has
+  confirmed it yet.
+
+Only a card written with this boot.scr logs them: System Update does not write
+boot.scr.
+
 ## The patches
 
 `patches/linux/README` says which patches are ROCKNIX's, from which folder,

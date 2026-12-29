@@ -2757,7 +2757,7 @@ static void on_the_card(dl_view *v)
 enum { SET_SG, SET_SNAPS, SET_FOR, SET_NAMES, SET_ROOM, SET_ROWS };
 typedef struct {
 	dl_view *v;
-	char sg[32], room[32];
+	char sg[32], room[48];
 	unsigned char sound[SET_ROWS];
 	menu_choice choice[SET_ROWS];
 	const char *onoff[2], *fors[SNAPS_FOR_COUNT];

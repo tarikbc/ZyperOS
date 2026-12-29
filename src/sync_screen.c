@@ -27,6 +27,7 @@
 #include "posename.h"
 #include "private.h"
 #include "rafetch.h"
+#include "raplaying.h"
 #include "shelfbuild.h"
 #include "stats.h"
 #include "sync_screen.h"
@@ -113,7 +114,10 @@ static void apply(app *a, unsigned changed)
 		db_get_str(db_dev(), "clock", v, sizeof v, "12h");
 		g_clock24 = !strcmp(v, "24h");
 	}
-	if (changed & (1u << SG_PRIVATE)) ra_creds_load();
+	if (changed & (1u << SG_PRIVATE)) {
+		ra_creds_load();
+		ra_playing_load();
+	}
 	redraw_now();
 }
 

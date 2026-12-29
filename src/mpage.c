@@ -414,15 +414,6 @@ mp4_exit mpage_run(app *a, mpage *p)
 
 /* ---- what the pages share ----------------------------------------------------- */
 
-/* A cover in `box`, or the box's own ground while the cover is not in */
-void mpage_cover(app *a, int al, int px, SDL_Rect box)
-{
-	SDL_Texture *t = mp4thumb(a, al, px);
-
-	if (t) SDL_RenderCopy(a->r, t, NULL, &box);
-	else   ui_round_rect(a->r, &box, DS_RELATED, ui_col(theme()->track, 255));
-}
-
 /* A row's picture: a cover DS_ROWS_THUMB square, in the row's middle */
 SDL_Rect mpage_thumb_box(SDL_Rect box)
 {

@@ -123,6 +123,15 @@ void uc_plug_from(uc_plugs *p, const char *state_line);
 /* Whether one of `names` (words with spaces between) is a word of `have` */
 int uc_named(const char *names, const char *have);
 
+/* Whether the board's port is left alone: one of `leave`'s words (the board's
+ * file, CONTACT_LEAVE) is in `have`, the kernel's line and the regulators'
+ * names. `place` (CONTACT_PLACE) is a board with only a place for a Wi-Fi chip
+ * on the port's lines, and that chip's rail. With the rail `on` those two words
+ * do not count: a chip with power is a device on the port, which has no look
+ * (uc_may), and with none soldered the port is as any other. A reason of
+ * another kind counts still. */
+int uc_left(const char *leave, const char *place, const char *have, int on);
+
 /* The registers at rest, whatever is in them: the detection off and the
  * port's lines the controller's (UC_REST, the value they have from the reset,
  * which nothing else writes with the PHY's otg-port disabled). Each look

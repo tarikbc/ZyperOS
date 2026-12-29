@@ -119,6 +119,27 @@ int uc_named(const char *names, const char *have)
 	return 0;
 }
 
+int uc_left(const char *leave, const char *place, const char *have, int on)
+{
+	const size_t board = strcspn(place, " ");
+	char word[64];
+
+	if (board >= sizeof word) return uc_named(leave, have);
+	memcpy(word, place, board);
+	word[board] = '\0';
+	on = on && board && uc_named(word, have);
+	while (*leave) {
+		const size_t n = strcspn(leave, " ");
+
+		if (n >= sizeof word) return 1;
+		memcpy(word, leave, n);
+		word[n] = '\0';
+		if (uc_named(word, have) && !(on && uc_named(word, place))) return 1;
+		leave += n + (leave[n] != '\0');
+	}
+	return 0;
+}
+
 /* D+ held low for the whole of UC_CONTACT_US */
 static int contact(const uc_io *io)
 {

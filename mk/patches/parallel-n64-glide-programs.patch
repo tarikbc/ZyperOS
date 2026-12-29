@@ -26,14 +26,12 @@ alphaRef location and raised GL_INVALID_OPERATION.
 -   if (current_shader)
 -      curr_index = current_shader->index;
 +   int index = number_of_programs;
--
-+
+ 
     shader->index = index;
 @@ -459,10 +455,10 @@
        shader_programs = new_ptr;
     }
--
-+
+ 
 -   if (current_shader)
 -      current_shader = &shader_programs[curr_index];
 -
@@ -41,8 +39,7 @@ alphaRef location and raised GL_INVALID_OPERATION.
 +   /* finish_shader_program_setup has already bound the new program.
 +    * Its uniform locations belong to this entry, even after realloc. */
 +   current_shader = &shader_programs[index];
--
-+
+ 
     ++number_of_programs;
  }
 @@ -522,6 +518,8 @@

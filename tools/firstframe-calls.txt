@@ -285,6 +285,7 @@ ra_flush_poll
 ra_flush_take_sent
 ra_flush_watch
 ra_news_watch
+ra_playing_load by the account just read, so beside it: one more look in the settings already in memory
 ra_sent_news
 ram_idle_set
 record_shot a flag of --shot: --recording, the time its pill says

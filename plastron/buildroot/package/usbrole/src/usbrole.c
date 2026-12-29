@@ -1284,18 +1284,22 @@ static int dark(void)
  * the kernel's line (the handheld's name, the board's) or names a regulator
  * of its tree. A Wi-Fi chip of the board's own on the port's lines, turned
  * off, may hold them as a computer does (vcc_wifi and vcc_cam are such chips'
- * rails), and a port's 5 V with no switch cannot go off (vbus_otg). */
+ * rails), and a port's 5 V with no switch cannot go off (vbus_otg). A board
+ * with only a place for that chip (CONTACT_PLACE) is looked at while the
+ * chip's rail is on (contact.h, uc_left). */
 static int left_alone(void)
 {
-	char names[200], have[4096];
+	char names[200], place[80], have[4096];
 	struct dirent *e;
 	ssize_t got;
 	size_t n = 0;
 	DIR *d;
-	int fd;
+	int fd, on = 0;
 
 	if (!ur_default(defaults, "CONTACT_LEAVE", names, sizeof names))
 		return 0;
+	if (!ur_default(defaults, "CONTACT_PLACE", place, sizeof place))
+		place[0] = '\0';
 	if ((fd = open("/proc/cmdline", O_RDONLY | O_CLOEXEC)) >= 0) {
 		got = read(fd, have, 2048);
 		close(fd);
@@ -1304,15 +1308,18 @@ static int left_alone(void)
 	have[n] = '\0';
 	d = opendir("/sys/class/regulator");
 	while (d && (e = readdir(d))) {
-		char path[320], name[64];
+		char path[320], name[64], state[16];
 
 		snprintf(path, sizeof path, "/sys/class/regulator/%s/name", e->d_name);
 		if (e->d_name[0] == '.' || read_line(path, name, sizeof name) < 0 || n + sizeof name + 2 > sizeof have)
 			continue;
 		n += (size_t)snprintf(have + n, sizeof have - n, " %s", name);
+		snprintf(path, sizeof path, "/sys/class/regulator/%s/state", e->d_name);
+		if (uc_named(place, name) && read_line(path, state, sizeof state) == 0 && !strcmp(state, "enabled"))
+			on = 1;
 	}
 	if (d) closedir(d);
-	return uc_named(names, have);
+	return uc_left(names, place, have, on);
 }
 
 /* The battery's voltage, as its gauge has it (`name` voltage_avg) or the most

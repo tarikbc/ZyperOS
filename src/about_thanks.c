@@ -50,7 +50,7 @@ const about_person ABOUT_CODE[] = {
 	{ "cocaodev", "Anbernic RG35XX SP", 0 },                 /* #951 */
 	{ "", NULL, S_SYSMENU_XFER_WIFI },                       /* #952 */
 	{ "", NULL, S_CARD2_SECOND_CARD },                       /* #953 */
-	{ "", "USB", 0 },                                        /* #1634 */
+	{ "", "RG35XX SP ports and HDMI", 0 },                   /* #1592, #955, #1634 */
 	{ "gustavost3", "R36H Pro Max", 0 },                     /* #1027 */
 	{ "moroboshi69", NULL, S_GAMEMENU_RENAME },              /* #1433 */
 	{ "", NULL, S_GAMEMENU_DELETE },                         /* #1433 */

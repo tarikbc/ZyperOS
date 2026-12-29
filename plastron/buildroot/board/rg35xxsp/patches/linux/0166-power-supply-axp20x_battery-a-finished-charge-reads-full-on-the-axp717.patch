@@ -1,0 +1,61 @@
+Subject: [PATCH] power: supply: axp20x_battery: a finished charge reads Full on the AXP717
+
+The AXP717's battery status comes from bits 6:5 of PMU status 2 (0x01)
+alone: charging, discharging or standby, and standby is reported as "Not
+charging". So a charge the charger has finished reads "Not charging" with
+the cable in, the same as a charger that was switched off or a fault, and
+never "Full".
+
+Bits 2:0 of the same register are the charger's state, and 4 is a finished
+charge (the vendor's 4.9 driver calls it AXP2202_CHARGING_DONE and reports
+POWER_SUPPLY_STATUS_FULL for it, axp2202_get_bat_status). Report it in
+standby.
+
+Read on an Anbernic RG35XX SP (H700 + AXP717) at the end of a charge to
+4.1 V: the register went 0xb3 (charging, constant voltage), 0x95 (standby,
+not charging), 0x94 (standby, charge done) and stayed, with the status
+"Not charging" throughout the last two.
+
+ZyperOS's own, not ROCKNIX's; plastron's `make charge-full-check` runs
+axp717_standby_status as it stands here on those readings.
+
+---
+--- a/drivers/power/supply/axp20x_battery.c
++++ b/drivers/power/supply/axp20x_battery.c
+@@ -37,6 +37,9 @@
+ #define AXP717_PWR_STATUS_BAT_STANDBY	0
+ #define AXP717_PWR_STATUS_BAT_CHRG	1
+ #define AXP717_PWR_STATUS_BAT_DISCHRG	2
++/* The charger's state, bits 2:0 of the same register: 4 is a finished charge */
++#define AXP717_CHG_STATE_MASK		GENMASK(2, 0)
++#define AXP717_CHG_STATE_DONE		4
+ 
+ #define AXP20X_PWR_OP_BATT_PRESENT	BIT(5)
+ #define AXP20X_PWR_OP_BATT_ACTIVATED	BIT(3)
+@@ -425,6 +428,17 @@ static int axp20x_battery_get_prop(struct power_supply *psy,
+ 	return 0;
+ }
+ 
++/*
++ * Nothing into or out of the battery. Full when the charger says it has
++ * finished the charge, as the vendor's driver reports it; else not charging.
++ */
++static int axp717_standby_status(unsigned int reg)
++{
++	if (FIELD_GET(AXP717_CHG_STATE_MASK, reg) == AXP717_CHG_STATE_DONE)
++		return POWER_SUPPLY_STATUS_FULL;
++	return POWER_SUPPLY_STATUS_NOT_CHARGING;
++}
++
+ static int axp717_battery_get_prop(struct power_supply *psy,
+ 				   enum power_supply_property psp,
+ 				   union power_supply_propval *val)
+@@ -451,7 +465,7 @@ static int axp717_battery_get_prop(struct power_supply *psy,
+ 
+ 		switch (FIELD_GET(AXP717_PWR_STATUS_MASK, reg)) {
+ 		case AXP717_PWR_STATUS_BAT_STANDBY:
+-			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
++			val->intval = axp717_standby_status(reg);
+ 			return 0;
+ 
+ 		case AXP717_PWR_STATUS_BAT_CHRG:

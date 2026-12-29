@@ -249,6 +249,7 @@
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
+#include "raplaying.h"
 #include "raqueue.h"
 #include "shelfbuild.h"
 #include "shelfdir.h"
@@ -3570,26 +3571,6 @@ void shelf_up(app *a, sysview *v)
 	shelf_open_dir(a, a->sys_cursor, up, was);
 }
 
-/* MP4's shelf onto another kind: all of them, music, books or videos, from
- * the first card. The textures go first, while the count is still the old
- * kind's, since every card is about to be a different album. */
-static const char *const MP4_SHOW[ML_KINDS + 1] = { "music", "books", "videos", "all" };
-
-void mp4_show(sysview *v, ml_kind kind)
-{
-	db_set_str(db_dev(), "mp4.show", MP4_SHOW[kind >= 0 && kind <= ML_ALL ? kind : ML_ALL]);
-	mp4_show_only(v, kind);
-}
-
-void mp4_show_only(sysview *v, ml_kind kind)
-{
-	g_mp4_kind = kind;
-	free_view_textures(v);
-	mp4_order_view(v);
-	v->cursor = 0;
-	cf_reset(&v->cf, 0);
-}
-
 void free_all_textures(app *a)
 {
 	free_shelf_textures(a);
@@ -4133,6 +4114,9 @@ static void on_game_tick(void)
 	quickload_tick();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
+	/* What is played, told to RetroAchievements once it is: the emulator
+	 * said RUNNING (src/raplaying.h) */
+	ra_playing_look(plat_resident_started());
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
 	 * keeps the launcher's right for when it has the display back, and the
 	 * nights in the file Diatom reads (platform.h) */
@@ -4323,6 +4307,7 @@ static void on_game_tick(void)
 
 	if (!chv_load(g_pending_set)) { g_pending_set[0] = '\0'; return; }
 	sync_begin(chv_game(), g_pending_set);   /* read on a later tick - sync_poll */
+	ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
 	if (chv_write_active(g_pending_active)) {
 		plat_resident_line("SETCHEEVOS	path=%s	console=%d",
@@ -6870,11 +6855,6 @@ void panel_close(app *a, int lv, bool cut)
 int panel_base(void)
 {
 	return mm_base(anim_now(), panel_settle(mm_depth()) > 0);
-}
-
-void panel_base_close(int lv)
-{
-	mm_close(lv, anim_now(), 0, false);
 }
 
 /* MENU closed the screens over the one on top, and stops there: MP4's
@@ -11292,6 +11272,7 @@ int main(int argc, char *argv[])
 		snprintf(cp, sizeof cp, "%s/cacert.pem", P_ROOT);
 		net_set_ca_path(cp);
 		ra_creds_load();
+		ra_playing_load();
 		ss_creds_load();
 		sgdb_key_load();
 		ss_run_videos(snap_wanted);
@@ -12365,6 +12346,7 @@ done:
 	art_shrink_stop();
 	/* Told, not waited for - see ra_flush_stop. */
 	ra_flush_stop();
+	ra_playing_quit();
 	for (int i = 0; i < sys_kept(&a); i++) {
 		free(a.view[i].tex); free(a.view[i].tw); free(a.view[i].th);
 		lib_free(&a.view[i].list);

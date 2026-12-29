@@ -7,6 +7,7 @@ CHECKS += check-widerow
 .PHONY: check-widerow
 check-widerow:
 	@$(MAKE) --no-print-directory $(NATIVE_J) -f mk/native.mk VERSION=$(VERSION) build-native/widerow-check
-	@SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./build-native/widerow-check \
-		> build-native/widerow-check.log 2>&1; st=$$?; \
-	grep -v '^fit: ' build-native/widerow-check.log; exit $$st
+# Each line as it comes, but the strings it drew; the status is the program's
+	@{ st=$$({ { SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./build-native/widerow-check 2>&1; echo $$? >&3; } | \
+		tee build-native/widerow-check.log | grep --line-buffered -v '^fit: ' >&4; } 3>&1); } 4>&1; \
+	exit $${st:-1}

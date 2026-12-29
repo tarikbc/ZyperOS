@@ -15,6 +15,7 @@ import http.server
 import os
 import queue
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -125,12 +126,33 @@ class Proc:
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   text=True, env=env)
         self.q, self.err, self.all = queue.Queue(), [], []
-        threading.Thread(target=self.read, args=(self.p.stdout, True), daemon=True).start()
-        threading.Thread(target=self.read, args=(self.p.stderr, False), daemon=True).start()
+        threading.Thread(target=self.read, daemon=True).start()
 
-    def read(self, f, out):
-        for line in f:
-            (self.q.put(line.rstrip('\n')) if out else self.err.append(line.rstrip('\n')))
+    def read(self):
+        """Both of its streams, by one reader. What it said on stderr before a
+        line of stdout is in the pipe when that line is, so stderr is emptied
+        before the line goes on: a check that has the line has all that was
+        said before it. Two readers gave no such order"""
+        out, err = self.p.stdout.fileno(), self.p.stderr.fileno()
+        left = {out: b'', err: b''}
+
+        def take(fd):
+            got = os.read(fd, 65536)
+            *lines, rest = (left.get(fd, b'') + got).split(b'\n')
+            if got:
+                left[fd] = rest
+            else:
+                lines += [rest] if rest else []
+                del left[fd]
+            return [line.decode(errors='replace') for line in lines]
+
+        while left:
+            ready = select.select(list(left), [], [])[0]
+            lines = take(out) if out in ready else []
+            while err in left and select.select([err], [], [], 0)[0]:
+                self.err += take(err)
+            for line in lines:
+                self.q.put(line)
 
     def until(self, test, secs=20):
         """Lines until `test(line, block)` holds on one: the block of lines

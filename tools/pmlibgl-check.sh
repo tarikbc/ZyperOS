@@ -59,6 +59,23 @@ for f in sd/*/portmaster.txt; do
 	got=$(run "$id" another "$GL")
 	[ "$got" = gl4es ] && ok "$id: a port not on the list gets gl4es" || fail "$id: a port not on the list gets $got"
 done
+# gl4es tries the GPU as it is loaded, on EGL's default display. ARM's driver
+# has none, and gl4es then knows of no vertex data to send: black frames
+# (Doom II RPG on a Smart Pro S). There it is told not to try, and on no
+# other handheld, where the test tells it what the GPU can do
+blind() {
+	( cd "$T/another" && env -u LIBGL_NOTEST DEVICE_ARCH=aarch64 LD_LIBRARY_PATH=/usr/lib bash -c '
+		source "$1" > /dev/null 2>&1
+		source "$2"
+		env | sed -n "s/^LIBGL_NOTEST=//p"' run "$OLDPWD/sd/$1/portmaster.txt" "$GL" )
+}
+for f in sd/*/portmaster.txt; do
+	id=${f#sd/}; id=${id%/*}
+	case $id in smartpros) want=1 ;; *) want= ;; esac
+	got=$(blind "$id")
+	[ "$got" = "$want" ] && ok "$id: LIBGL_NOTEST is ${want:-not set}" ||
+		fail "$id: LIBGL_NOTEST is \"$got\", not \"$want\""
+done
 # a new folder over a system from before the library: gl4es, as before
 for id in pixel2 r36s g350; do
 	got=$(run "$id" stardewvalley "$GL" "$T/no-such-library")

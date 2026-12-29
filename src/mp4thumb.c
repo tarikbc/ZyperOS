@@ -277,20 +277,6 @@ static int slot_for(int side)
 	return best;
 }
 
-SDL_Texture *mp4thumb_in(int al, int side)
-{
-	int i;
-
-	for (i = 0; i < MP4THUMB_KEEP; i++) {
-		th_slot *t = &g_slot[i];
-
-		if (t->st != TH_READY || t->al != al || t->side != side || t->shape != TH_SQUARE || t->gen != g_mp4_gen) continue;
-		t->used = ++g_clock;
-		return t->tex;
-	}
-	return NULL;
-}
-
 static SDL_Texture *thumb(app *a, int al, int side, th_shape shape, char *text, size_t n)
 {
 	char path[LIB_PATH * 2 + 8];

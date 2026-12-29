@@ -1241,13 +1241,17 @@ static void zyperos_menu_online(void)
 		int m;
 
 		sys_menu_ra_value(NULL, false, v, sizeof v);
-		m = sys_menu_ra_rows(v, true, pr, pid);
+		m = sys_menu_ra_rows(v, true, true, pr, pid);
 		ck(m == RAP_ROWS && pid[0] == RAP_ACCOUNT && pr[0].live && !strcmp(lbl(&pr[0]), "Account") &&
 		   !strcmp(val(&pr[0]), "Sign in"), "RetroAchievements' page: Account first, Sign in with none");
 		ck(pid[1] == RAP_PROGRESS && pr[1].live && !strcmp(lbl(&pr[1]), "Progress Pop-ups") &&
 		   !strcmp(val(&pr[1]), "On"), "then Progress Pop-ups, On");
-		sys_menu_ra_rows(v, false, pr, pid);
-		ck(!strcmp(val(&pr[1]), "Off"), "Off when it is");
+		ck(pid[2] == RAP_PLAYING && pr[2].live && !strcmp(lbl(&pr[2]), "Show Game on Profile") &&
+		   !strcmp(val(&pr[2]), "On"), "then Show Game on Profile, On");
+		sys_menu_ra_rows(v, false, true, pr, pid);
+		ck(!strcmp(val(&pr[1]), "Off") && !strcmp(val(&pr[2]), "On"), "Off when it is");
+		sys_menu_ra_rows(v, true, false, pr, pid);
+		ck(!strcmp(val(&pr[1]), "On") && !strcmp(val(&pr[2]), "Off"), "each its own");
 		sys_menu_ra_value("eric", false, v, sizeof v);
 		ck(!strcmp(v, "Linked as eric"), "signed in: Linked as and the name");
 		sys_menu_ra_value("eric", true, v, sizeof v);

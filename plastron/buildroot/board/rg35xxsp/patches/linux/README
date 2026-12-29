@@ -85,6 +85,12 @@ Two of our own, not from that stack
       here: the display engine's UI channel over the primary one is the CRTC's
       cursor plane, where portkeys' bar, a recording's pill and a share's sign
       go. Goes on after 0002. Applies with patch -F0; not run on a unit yet.
+  0166-power-supply-axp20x_battery-a-finished-charge-reads-full-on-the-axp717.patch
+      written here: the battery's status is Full when the AXP717 says it has
+      finished the charge (PMU status 2, bits 2:0 = 4), as the vendor's
+      driver reports it; mainline and ROCKNIX say Not charging, which the
+      launcher takes for a charge limit's hold. Read on a unit at the end of
+      a charge (0x94). plastron's `make charge-full-check` holds its rule.
 
 The firmware
   linux-rg35xxsp.config's CONFIG_EXTRA_FIRMWARE names five files, and none is

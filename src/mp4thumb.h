@@ -31,8 +31,6 @@
 /* Album `al`'s cover, `side` pixels square at most; NULL while it is not in.
  * The texture is the keeper's: do not destroy it. */
 SDL_Texture *mp4thumb(app *a, int al, int side);
-/* The same where it is in already, and nothing asked for where it is not */
-SDL_Texture *mp4thumb_in(int al, int side);
 /* A picture as wide as a video's, 16:9, `w` pixels across at most, its middle
  * where its own shape is another: an album's cover, and one video's own
  * picture by its number in the library. NULL while it is not in, and for one
