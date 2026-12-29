@@ -652,12 +652,13 @@ int main(void)
 	CHECK(!usblink_charge(NULL, 25000), "a moment with no word made a new plug");
 	/* File Transfer has it and closes: a host again, whose first look at the
 	 * same computer sees a contact and whose second one says it (contact.h) */
+	from = log_end();
 	usblink_for_transfer();
 	plat_usb_peer();
 	computer_takes();
 	usblink_after_transfer(NULL);
 	plat_usb_peer();
-	CHECK(role_is("host", 500), "the port not a host again after File Transfer");
+	CHECK(role_is("host", 500) && logged("5V on", from, 500), "the port not a host with its 5 V again after File Transfer");
 	there("host", uc_word(UC_UNTOLD));
 	CHECK(!usblink_charge(NULL, 25200), "File Transfer's computer told of before a look");
 	there("host", uc_word(UC_CONTACT));
