@@ -246,7 +246,7 @@ static int find_files(void)
 }
 
 /* DEFAULTS' text, kept for the board's diagnostics (log_facts) */
-static char defaults[4096];
+static char defaults[UR_DEFAULTS_MAX];
 
 /* Whether this is a board printed Y3506 (rule.h, ur_cmdline_y3506): the R36S's
  * image is one for every R36S board, its ROLE=host the genuine one's (a DC port

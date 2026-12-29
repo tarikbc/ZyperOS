@@ -380,7 +380,7 @@ int main(void)
 	      !strcmp(uc_word(UC_COMPUTER), "computer") && !strcmp(uc_word(UC_CHARGER), "charger"), "the words");
 	for (i = 0; i < 6; i++) {
 		static const char *const boards[] = { "r36s", "px2", "g350", "brick", "rg35xxsp", "smartpros" };
-		char path[200], text[8192], v[64];
+		char path[200], text[UR_DEFAULTS_MAX + 1], v[64];
 		size_t n;
 		FILE *f;
 
@@ -405,7 +405,7 @@ int main(void)
 			      uc_named(own, "zyperos.board=r36xx-v21") && uc_named(own, "vcc_wifi") && uc_named(own, "vbus_otg") &&
 			      !uc_named(own, "zyperos.handheld=r36ultrax zyperos.board=v21 vcc_host usb_midu otg_switch LDO_REG9"),
 			      "the boards whose port is left alone");
-			CHECK(strlen(text) < 4095, "a file longer than usbrole reads");
+			CHECK(strlen(text) < UR_DEFAULTS_MAX, "a file longer than usbrole reads");
 		}
 	}
 	if (fails) return 1;
