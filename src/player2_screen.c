@@ -229,7 +229,6 @@ static void p2_way_keep(p2_link way)
 
 /* Which link a start would take now: the cable, the network (or the
  * handheld's own Wi-Fi when that is the way there), the hotspot, or none */
-static bool p2_cable_ready(void);
 static p2_link p2_look(void)
 {
 	char ip[48];
@@ -251,7 +250,7 @@ static p2_link p2_look(void)
 		snprintf(g_p2_net_addr, sizeof g_p2_net_addr, "%s", addr ? ip : "");
 	}
 	g_p2_joined = addr && g_p2_net[0];
-	return p2_link_choose(p2_link_now(g_p2_adapter, p2_cable_ready(), g_p2_joined), g_p2_way, g_p2_adapter);
+	return p2_link_choose(p2_link_now(g_p2_adapter, usbport_cable_offer(), g_p2_joined), g_p2_way, g_p2_adapter);
 }
 
 /* The way Y takes: from the network to the handheld's own Wi-Fi, which an
@@ -319,18 +318,6 @@ void p2_show(app *a, const p2_view *v)
 
 	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, p2_view_index(v, (p2_choice)v->cur), 0, a->tint,
 	           NULL, false, 0, NULL);
-}
-
-/* Whether a computer can play over the cable now. Where the port tells a
- * computer itself (the Pixel 2's PHY: plat_usb_peer), one that is there. A
- * port that is a host by default sees no computer until it is held for one
- * (usbport.h: the R36S's), so there it is whenever nothing is plugged into
- * it, as File Transfer's cable is then (plat_cable_link), or while it is
- * held: A holds it, and the computer's browser opens the page. */
-static bool p2_cable_ready(void)
-{
-	if (plat_usb_port()->host_default) return usbport_held() || usbport_free();
-	return plat_usb_peer() == USB_PEER_COMPUTER;
 }
 
 /* One frame of the page, shown before what a press does: a start, and a stop,
@@ -611,7 +598,7 @@ static void p2op_cable_down(void)    { usblink_after_transfer(db_dev()); }
 /* The cable's address for p2d (p2.h's cable_ready). The link's bind ends in
  * hwput's child, and only a look at the cable sees that end and hands usb0
  * to its bring-up (gadget.h's gadget_pump, then after_bind): the Pixel 2's
- * page looks five times a second (p2_cable_ready), but a port that is a host
+ * page looks five times a second (usbport_cable_offer), but a port that is a host
  * by default is looked at by nothing while this page or the game is up, so
  * my R36S brought usb0 up only at the next look, Player 2's stop, and took
  * it down again at once. So the look is made here, at each tick until the

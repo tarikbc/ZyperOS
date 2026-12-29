@@ -53,6 +53,10 @@ static int      g_binds;
 static usb_peer held_peer(void) { return g_port; }
 static const usb_port k_default = { false, NULL, 0, false };
 static const usb_port k_host = { true, held_peer, 0, false };
+/* A host on demand (host_demand): one that tells a computer by itself, and
+ * one whose gadget controller alone does, once the link is bound */
+static const usb_port k_demand = { false, NULL, 0, true };
+static const usb_port k_demand_udc = { false, held_peer, 0, true };
 static const usb_port *g_policy = &k_default;
 const usb_port *plat_usb_port(void) { return g_policy; }
 
@@ -809,6 +813,7 @@ int main(void)
 		CHECK(!usbport_cable_first(true, true),
 		      "a free host port nothing holds, Wi-Fi on a network: the row was USB File Transfer");
 		CHECK(!usbport_cable_first(false, false), "the cable's with the cable no way");
+		CHECK(usbport_cable_offer(), "Player 2 did not offer the cable on a free host port");
 		/* File Transfer opens: held first, the request written with this
 		 * process's id, then the link bound */
 		usblink_for_transfer();
@@ -944,6 +949,44 @@ int main(void)
 		      "asked with no computer on the cable (Wi-Fi, the hotspot, a charger, a phone's tethering)");
 		CHECK(!usbport_drive_ask(true, true, true),
 		      "asked with File Transfer on behind the shelf (its row opens it again)");
+		/* a host on demand whose computer only its gadget controller tells
+		 * (an R36S on a Y3506 board): no computer is seen before File
+		 * Transfer binds the link, so MENU's row cannot ask and File
+		 * Transfer asks, as on a port that is a host by default */
+		g_policy = &k_demand_udc;
+		CHECK(usbport_xfer_ask(true, true, false, true),
+		      "a host on demand with no word of its plug: File Transfer did not ask Web Portal or Flash Drive");
+		CHECK(!usbport_xfer_ask(false, true, false, true), "a host on demand asked with no usbdrive that holds the port");
+		CHECK(!usbport_xfer_ask(true, true, true, true), "a host on demand asked after someone came in");
+		CHECK(!usbport_xfer_ask(true, true, false, false), "a host on demand asked before a computer had the link");
+		CHECK(!usbport_drive_ask(true, true, false), "a host on demand asked twice, from MENU's row too");
+		/* MENU's File Transfer row and Player 2's page on it, as on a free
+		 * port that is a host by default: the cable's with no network,
+		 * Wi-Fi's while Wi-Fi of the board's own has one, and the cable's
+		 * again once a computer has the link; offered whenever nothing is
+		 * plugged into the port, and not beside a Wi-Fi adapter */
+		g_port = USB_PEER_NONE;
+		CHECK(usbport_cable_first(true, false), "a free host on demand with no network was not the cable's");
+		CHECK(!usbport_cable_first(true, true),
+		      "a free host on demand that sees no computer, Wi-Fi on a network: the row was USB File Transfer");
+		CHECK(usbport_cable_offer(), "Player 2 did not offer the cable on a free host on demand");
+		snprintf(role, sizeof role, "%s/1-1", bus);
+		CHECK(mkdir(bus, 0700) == 0 && mkdir(role, 0700) == 0, "the bus's folder could not be made");
+		CHECK(!usbport_cable_offer(), "Player 2 offered the cable with an adapter in the port");
+		rmdir(role); rmdir(bus);
+		g_port = USB_PEER_COMPUTER;
+		CHECK(usbport_cable_first(true, true), "a host on demand with a computer on its link turned Wi-Fi's");
+		/* one whose port tells a computer by itself (the BatleXP G350): the
+		 * plug question and MENU's row ask, as before */
+		g_policy = &k_demand;
+		CHECK(!usbport_xfer_ask(true, true, false, true),
+		      "File Transfer asked on a host on demand whose plug question does");
+		CHECK(usbport_drive_ask(true, true, false), "MENU's row did not ask on a host on demand that sees its computer");
+		CHECK(usbport_cable_first(true, true), "a host on demand that sees its computer turned Wi-Fi's");
+		CHECK(usbport_cable_offer(), "Player 2 did not offer the cable to a computer that the port sees");
+		g_port = USB_PEER_NONE;
+		CHECK(!usbport_cable_offer(), "Player 2 offered the cable with no computer on a port that tells one");
+		g_policy = &k_default;
 		g_bound = true;
 		usblink_port_start(false);
 		CHECK(g_bound, "the default port's start let its link go");

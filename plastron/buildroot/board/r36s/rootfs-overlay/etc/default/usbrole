@@ -61,3 +61,7 @@ CONTACT_LIGHT=/sys/class/backlight/backlight/bl_power
 # Exclude DC and SUPPLY power before attributing charge to OTG.
 CONTACT_DC=/sys/class/power_supply/dc-charger/online
 CONTACT_LEAVE="zyperos.handheld=r36splus zyperos.handheld=r36hpromax zyperos.handheld=rgb20s zyperos.board=r36xx-v21 zyperos.board=v30 vcc_wifi vcc_cam vbus_otg"
+
+# The RK817's bus and address, for a Y3506's battery and port voltages: its
+# 5 V's limit and the log (log_power). Read only.
+FACTS_RK817="/dev/i2c-0 0x20"

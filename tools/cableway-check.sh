@@ -79,15 +79,18 @@ cfn src/main.c 'bool xfer_link_up(void)' | grep -q 'return g_shot_phone_online |
 	bad "MENU's row (xfer_link_up) names File Transfer by the cable's link, not its way (xfer_cable_first)"
 # The way both ask is plat_cable_way, as it is, on a port that is a device
 # first: the Brick's, the Brick Pro's and the Smart Pro's (no host_default in
-# their profiles). Only a port that is a host by default and that nothing
-# holds gives the cable up to Wi-Fi on a network (usbport_cable_first): Wi-Fi
-# up with nothing on that port is Wi-Fi of the board's own, never a computer
-# seen there
+# their profiles), and tells a computer by itself. Only a port where none is
+# seen until the link is bound (blind_till_bound: a host by default, or a host
+# on demand with a udc_peer) and that nothing holds gives the cable up to
+# Wi-Fi on a network (usbport_cable_first): Wi-Fi up with nothing on that port
+# is Wi-Fi of the board's own, never a computer seen there
 FIRST=$(cfn src/main.c 'bool xfer_cable_first(void)')
 echo "$FIRST" | grep -q 'return usbport_cable_first(plat_cable_way(NULL, 0), ' &&
 	! echo "$FIRST" | grep -q 'plat_cable_link(' &&
 	cfn src/usbport.c 'bool usbport_cable_first(bool cable, bool wifi_net)' |
-		grep -q 'return cable && (!plat_usb_port()->host_default || ' &&
+		grep -q 'return cable && (!blind_till_bound() || ' &&
+	cfn src/usbport.c 'static bool blind_till_bound(void)' |
+		grep -q 'return p->host_default || (p->host_demand && p->peer);' &&
 	! grep -q 'host_default = true' src/device/brick_profile.c src/device/brickpro_profile.c src/device/smartpro_profile.c &&
 	ok "that way (xfer_cable_first) is plat_cable_way as it is on a port that is a device first, the Brick's, Wi-Fi on a network or not" ||
 	bad "xfer_cable_first is not plat_cable_way as it is on the Brick's port: a Brick on Wi-Fi with a computer on the cable opens Wi-Fi File Transfer"
