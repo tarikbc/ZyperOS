@@ -392,7 +392,7 @@ static void never(void)
 /* /etc/default/usbrole's one role for good, and the facts' lines (rule.c) */
 static void fixed_and_facts(void)
 {
-	char text[4096], out[400];
+	char text[UR_DEFAULTS_MAX], out[400];
 	FILE *f;
 	size_t got;
 

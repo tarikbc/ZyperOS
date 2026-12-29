@@ -313,8 +313,8 @@ const char *ur_facts_head(int said, const char *facts, const char *last);
  * with a value, else 0 and out "". A board names its diagnostics this way
  * (FACTS_REGULATORS, FACTS_PX30_USB2PHY: its rootfs-overlay's file). */
 int ur_default(const char *text, const char *key, char *out, unsigned long n);
-/* The most usbrole reads of that file, its end included. A key past it would
- * be missing with no word said, so the check holds each board's file to it. */
+/* The most usbrole reads of that file, its end included. A key past it is
+ * missing, which the log says, and the check holds each board's file to it. */
 #define UR_DEFAULTS_MAX 8192
 
 /* A regulator's sysfs facts as words, into out: "enabled, 5000000 uV,

@@ -278,11 +278,16 @@ static int y3506_port(void)
 static const char *read_fixed(void)
 {
 	ssize_t got;
+	char more;
 	int fd = open(DEFAULTS, O_RDONLY | O_CLOEXEC);
 
 	if (fd < 0)
 		return NULL;
 	got = read(fd, defaults, sizeof defaults - 1);
+	/* What is past the room is not read: said here, or a key there is missing
+	 * with nothing to show for it */
+	if (got == (ssize_t)sizeof defaults - 1 && read(fd, &more, 1) == 1)
+		log_to_kernel("usbrole: " DEFAULTS " is longer than usbrole reads: its last lines are left out\n");
 	close(fd);
 	defaults[got > 0 ? got : 0] = '\0';
 	if (y3506_port()) {
