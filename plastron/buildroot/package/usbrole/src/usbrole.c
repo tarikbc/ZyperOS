@@ -291,6 +291,7 @@ static const char *read_fixed(void)
 		demand.idle = "device";
 		demand.look = 1;
 		demand.bat_min = UR_BAT_MIN_MV;
+		demand.gone_ms = UR_GONE_MS;
 		return "demand";
 	}
 	return ur_fixed_role(defaults);

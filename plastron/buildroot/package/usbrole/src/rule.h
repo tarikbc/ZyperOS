@@ -104,6 +104,9 @@ typedef struct {
 	int look;       /* the start looks for an accessory (ur_demand_start) */
 	int looking;    /* it does now: */
 	unsigned look_until; /* until then, UR_LOOK_MS after the bus was last seen with a device */
+	unsigned gone_ms; /* an accessory is unplugged once it is off the bus this long (UR_GONE_MS), 0 at once */
+	int gone;       /* it is off the bus now, */
+	unsigned gone_at; /* since then */
 } ur_demand;
 
 /* The port's 5 V comes from the battery through the RK817, and a low battery
@@ -128,6 +131,12 @@ typedef struct {
  * from its start and from each device seen: a dongle that shows a CD drive
  * first is off the bus a moment before it comes back as itself */
 #define UR_LOOK_MS     8000u
+/* How long an accessory may be off the bus before it is unplugged. A phone
+ * leaves the bus as its USB tethering is turned on or off and comes back as
+ * another device: within 1.8 s in players' logs of the R36S, whose port always
+ * has its 5 V (Samsung, Sony and Xiaomi phones, most of them under 0.6 s). At
+ * once, it would find the 5 V and USB Accessories off */
+#define UR_GONE_MS     3000u
 
 typedef struct {
 	int vbus;             /* external power in: 1, 0, -1 unreadable */

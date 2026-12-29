@@ -1227,7 +1227,7 @@ static const char *y3506(ur_demand *d, int vbus, int bus_any, int accessory, int
 
 static void demand_y3506(void)
 {
-	const ur_demand cold = { .idle = "device", .look = 1, .bat_min = UR_BAT_MIN_MV };
+	const ur_demand cold = { .idle = "device", .look = 1, .bat_min = UR_BAT_MIN_MV, .gone_ms = UR_GONE_MS };
 	ur_demand d = cold;
 	const char *why = NULL;
 
@@ -1252,8 +1252,22 @@ static void demand_y3506(void)
 	CHECK(!strcmp(y3506(&d, 0, 1, 1, FULL, 9000, "host", &why), "host") && d.seen_dev && !d.looking,
 	      "y3506 start: the dongle itself: kept");
 	CHECK(!strcmp(y3506(&d, 0, 1, 1, FULL, 900000, "host", &why), "host"), "y3506: kept while it is on the bus");
-	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 901000, "host", &why), "device") && !d.wanted,
-	      "y3506: dongle unplugged: at rest (%s)", why ? why : "");
+	/* a phone whose tethering is turned on: off the bus and back as another
+	 * device, and again as it is turned off */
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 901000, "host", &why), "host") && d.wanted,
+	      "y3506: a phone off the bus as its tethering starts: no 5 V for it to come back with (%s)", why ? why : "");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 902800, "host", &why), "host"), "y3506: the slowest phone's 1.8 s");
+	CHECK(!strcmp(y3506(&d, 0, 1, 1, FULL, 902830, "host", &why), "host") && !d.gone, "y3506: the phone back: kept");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 950000, "host", &why), "host") &&
+	      !strcmp(y3506(&d, 0, 0, 0, FULL, 950000 + UR_GONE_MS - 1, "host", &why), "host"),
+	      "y3506: off the bus once more: a wait of its own");
+	CHECK(!strcmp(y3506(&d, 0, 0, 0, FULL, 950000 + UR_GONE_MS, "host", &why), "device") && !d.wanted && !d.gone,
+	      "y3506: unplugged: at rest (%s)", why ? why : "");
+	/* a charger in that moment is not waited for */
+	CHECK(ur_demand_start(&d, 0, 1, 0, FULL, 0) && !strcmp(y3506(&d, 0, 0, 0, FULL, 100, "host", &why), "host") &&
+	      !strcmp(y3506(&d, 1, 0, 0, FULL, 200, "host", &why), "device") && !d.wanted && !d.gone,
+	      "y3506: a charger in as the accessory went: no 5 V out at once");
+	d = cold;
 	/* a charger in during the look */
 	CHECK(ur_demand_start(&d, 0, 0, 0, FULL, 0) && !strcmp(y3506(&d, 1, 0, 0, FULL, 500, "host", &why), "device") &&
 	      !d.wanted && !d.looking, "y3506 start: a charger in during the look ends it");
