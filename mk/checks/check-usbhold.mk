@@ -4,4 +4,4 @@ CHECKS += check-usbhold
 #| its close unbinds, then lets go, and the port is a host, its 5 V on, once the computer's session is gone; a crash
 #| comes back to host (at once, or at the next launcher's start with a computer on); a usbrole restart keeps a
 #| living launcher's hold; Flash Drive's hand-over keeps the port a device from the launcher through usbdrive
-#| (launch.sh's id, then usbdrive's own), then a host and its 5 V on once usbdrive unbinds and lets go; the R36S's tree gives the controller its 5 V (vcc_host, the OTG port's own switch on GPIO0_B7, not always on, PWM0 off its pin) to turn off
+#| (launch.sh's id, then usbdrive's own), then a host and its 5 V on once usbdrive unbinds and lets go; usbrole and the launcher read a Y3506's word for its port the same, today's and 1.1.2's (a card's `boot.scr` is never updated); the R36S's tree gives the controller its 5 V (vcc_host, the OTG port's own switch on GPIO0_B7, not always on, PWM0 off its pin) to turn off

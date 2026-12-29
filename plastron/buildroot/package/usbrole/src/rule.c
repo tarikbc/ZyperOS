@@ -106,7 +106,7 @@ const char *ur_fixed_role(const char *text)
 	return NULL;
 }
 
-int ur_cmdline_pin(const char *line)
+int ur_cmdline_y3506(const char *line)
 {
 	static const char *const words[] = { "zyusbrole=pin", "zyusbrole=demand" };
 
@@ -140,26 +140,42 @@ int ur_demand_parse(const char *text, int *on)
 	return 0;
 }
 
-int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held)
+int ur_demand_low(const ur_demand *d, int bat_mv)
+{
+	return d->bat_min && bat_mv < d->bat_min + (d->wanted ? 0 : UR_BAT_STEP_MV);
+}
+
+int ur_demand_tell(const ur_demand *d, const char *want, int bat_mv, int own5v)
+{
+	if (!d->bat_min || !strcmp(want, "host"))
+		return UR_TELL_ROLE;
+	if (own5v == 1)
+		return UR_TELL_NOTHING;
+	return own5v == 0 && ur_demand_low(d, bat_mv) ? UR_TELL_LOW : UR_TELL_ROLE;
+}
+
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv)
 {
 	if (!d)
 		return 0;
 	if (!on) {
 		d->wanted = 0;
 		d->seen_dev = 0;
+		d->looking = 0;
 		return 1;
 	}
-	if (vbus != 0 || dev_held)
+	if (vbus != 0 || dev_held || ur_demand_low(d, bat_mv))
 		return 0;
 	d->wanted = 1;
 	d->seen_dev = 0;
+	d->looking = 0;
 	d->computer = 0;
 	return 1;
 }
 
 const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **why)
 {
-	const char *w, *want;
+	const char *w, *want, *idle = d->idle ? d->idle : "none";
 
 	(void)in->udc_state;
 	if (in->vbus > 0) {
@@ -181,17 +197,31 @@ const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **wh
 		d->wanted = 0;
 		d->seen_dev = 0;
 		d->computer = 1;
-		want = "none";
+		want = idle;
 		w = "a computer on the host bus: back to device";
+	} else if (d->wanted && ur_demand_low(d, in->bat_mv)) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = idle;
+		w = in->bat_mv < 0 ? "the battery cannot be read: back to rest"
+		                   : "the battery is too low for the port's 5 V: back to rest";
 	} else if (d->wanted) {
 		if (in->role_now && !strncmp(in->role_now, "host", 4)) {
-			if (in->accessory)
+			if (in->accessory) {
 				d->seen_dev = 1;
-			if (d->seen_dev && !in->bus_any) {
+				d->looking = 0;
+			}
+			if (d->looking && in->bus_any)
+				d->look_until = in->now + UR_LOOK_MS;
+			if (d->looking && !in->bus_any && (int)(in->now - d->look_until) >= 0) {
+				d->wanted = 0;
+				want = idle;
+				w = "no accessory on the port at the start: at rest";
+			} else if (d->seen_dev && !in->bus_any) {
 				d->wanted = 0;
 				d->seen_dev = 0;
-				want = "none";
-				w = "accessory unplugged: back to cold device";
+				want = idle;
+				w = "accessory unplugged: back to rest";
 			} else {
 				want = "host";
 				w = "host mode active for USB accessory";
@@ -207,12 +237,26 @@ const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **wh
 		want = "device";
 		w = "waiting for gadget link to unbind after unplug";
 	} else {
-		want = "none";
-		w = "cold device idle (no external power, no host demand)";
+		want = idle;
+		w = "at rest (no external power, no host demand)";
 	}
+	if (!d->wanted)
+		d->looking = 0;
 	if (why)
 		*why = w;
 	return want;
+}
+
+int ur_demand_start(ur_demand *d, int vbus, int accessory, int computer, int bat_mv, unsigned now)
+{
+	if (vbus != 0 || computer || (!accessory && !d->look) || ur_demand_low(d, bat_mv))
+		return 0;
+	d->wanted = 1;
+	d->seen_dev = accessory;
+	d->looking = !accessory;
+	d->look_until = now + UR_LOOK_MS;
+	d->computer = 0;
+	return 1;
 }
 
 /* The keys whose values move without a fact changing */
@@ -258,6 +302,59 @@ const char *ur_vbus_words(long uv)
 	if (uv < 500000) return "0 V";
 	if (uv < 4000000) return "some, under 4 V";
 	return "5 V";
+}
+
+int ur_power_read(const unsigned char vcal[4], const unsigned char bat[4], const unsigned char rails[4],
+                  ur_power *out)
+{
+	int c0 = vcal[0] << 8 | vcal[1], c1 = vcal[2] << 8 | vcal[3], k, b, usb;
+
+	if (c1 <= c0) return 0;
+	k = (4025 - 2300) * 1000 / (c1 - c0);
+	b = 4025 - k * c1 / 1000;
+	out->bat_mv = (k * (bat[0] << 8 | bat[1])) / 1000 + b;
+	out->bat_ma = (short)(bat[2] << 8 | bat[3]) * 172 / 1000;
+	usb = rails[0] << 8 | rails[1];
+	out->port_mv = usb > 1 ? (k * usb / 1000 + b) * 60 / 46 : 0;
+	out->sys_mv = (k * (rails[2] << 8 | rails[3]) / 1000 + b) * 60 / 46;
+	out->cpu_c = -1;
+	out->low = out->limit = out->plug = 0;
+	return 1;
+}
+
+void ur_power_flags(unsigned char status, unsigned char sts0, unsigned char sts1, ur_power *out)
+{
+	out->plug = status >> 6 & 1;
+	out->low = sts0 >> 7 & 1;
+	out->limit = sts1 >> 7 & 1;
+}
+
+int ur_bat_rest(const ur_power *p)
+{
+	if (p->bat_mv < 2500 || p->bat_mv > 5000)
+		return -1;
+	return p->bat_mv - p->bat_ma * UR_BAT_MOHM / 1000;
+}
+
+static int moved(int a, int b, int by)
+{
+	return a - b >= by || b - a >= by;
+}
+
+int ur_power_due(const ur_power *last, const ur_power *now, int host_last, int host, unsigned ms)
+{
+	if (!last || host_last != host) return 1;
+	if (last->low != now->low || last->limit != now->limit || last->plug != now->plug) return 1;
+	if (!host) return ms >= 60000;
+	return ms >= 10000 || moved(last->bat_mv, now->bat_mv, 20) || moved(last->bat_ma, now->bat_ma, 100) ||
+	       moved(last->sys_mv, now->sys_mv, 100) || moved(last->port_mv, now->port_mv, 100);
+}
+
+void ur_power_line(const ur_power *p, int host, char *out, unsigned long n)
+{
+	snprintf(out, n, "usbrole: power: battery %d mV %d mA, system %d mV, port %d mV, CPU %d C, %s%s%s%s\n", p->bat_mv,
+	         p->bat_ma, p->sys_mv, p->port_mv, p->cpu_c, host ? "host" : "device", p->plug ? ", a cable's power seen" : "",
+	         p->low ? ", system low once" : "", p->limit ? ", discharge limit once" : "");
 }
 
 /* A register's value from the regdump, 0 when it is not there */

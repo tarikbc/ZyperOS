@@ -3,6 +3,7 @@
 #include "usbport.h"
 #include "startparent.h"
 
+#include <ctype.h>
 #include <pthread.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -307,19 +308,37 @@ const usb_port *usbport_of(const struct device_profile *p)
 	return &port;
 }
 
+/* Whether no computer can be seen on the port before a screen binds the
+ * link: a host by default, or a host on demand whose far end the gadget
+ * controller alone tells (udc_peer). Flash Drive is then File Transfer's
+ * question, not the plug's or MENU's row's, and a free port may be a
+ * computer's cable or nothing at all. */
+static bool blind_till_bound(void)
+{
+	const usb_port *p = plat_usb_port();
+
+	return p->host_default || (p->host_demand && p->peer);
+}
+
 bool usbport_xfer_ask(bool drive, bool cable, bool met, bool configured)
 {
-	return plat_usb_port()->host_default && drive && cable && !met && configured;
+	return blind_till_bound() && drive && cable && !met && configured;
 }
 
 bool usbport_drive_ask(bool drive, bool computer, bool xfer_on)
 {
-	return !plat_usb_port()->host_default && drive && computer && !xfer_on;
+	return !blind_till_bound() && drive && computer && !xfer_on;
 }
 
 bool usbport_cable_first(bool cable, bool wifi_net)
 {
-	return cable && (!plat_usb_port()->host_default || g_held || !wifi_net);
+	return cable && (!blind_till_bound() || g_held || !wifi_net || usbport_peer() == USB_PEER_COMPUTER);
+}
+
+bool usbport_cable_offer(void)
+{
+	if (blind_till_bound()) return g_held || usbport_free();
+	return plat_usb_peer() == USB_PEER_COMPUTER;
 }
 
 bool usbport_held(void)
@@ -480,4 +499,18 @@ bool usbport_free(void)
 	}
 	closedir(d);
 	return free;
+}
+
+bool usbport_line_demand(const char *line)
+{
+	static const char *const words[] = { "zyusbrole=demand", "zyusbrole=pin" };
+
+	for (unsigned i = 0; i < sizeof words / sizeof words[0]; i++) {
+		size_t n = strlen(words[i]);
+
+		for (const char *p = line; (p = strstr(p, words[i])); p += n)
+			if ((p == line || isspace((unsigned char)p[-1])) && (!p[n] || isspace((unsigned char)p[n])))
+				return true;
+	}
+	return false;
 }

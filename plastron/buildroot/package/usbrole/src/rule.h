@@ -86,18 +86,48 @@ int ur_grant(ur_state *s, unsigned plug);
  * none (the pin is followed). */
 const char *ur_fixed_role(const char *text);
 
-/* Whether the kernel's line has zyusbrole=pin or zyusbrole=demand, a word of
- * its own: the port follows its pin whatever ROLE= says (usbrole.c,
- * pin_asked). A card's boot.scr puts it there, and System Update never
- * writes that file, so every word a card was ever written with stays here:
- * "demand" is the test card 1.1.3-y3506usb.1's, for the same boards. */
-int ur_cmdline_pin(const char *line);
+/* Whether the kernel's line has zyusbrole=demand or zyusbrole=pin, a word of
+ * its own: a board printed Y3506, whose port is a host on demand whatever
+ * ROLE= says (usbrole.c, y3506_port). A card's boot.scr puts it there, and
+ * System Update never writes that file, so every word a card was ever written
+ * with stays here: "pin" is 1.1.2's, for the same boards. The launcher reads
+ * the same two (src/usbport.h, usbport_line_demand). */
+int ur_cmdline_y3506(const char *line);
 
 typedef struct {
 	int wanted;     /* launcher requested host mode: 1 on, 0 off */
 	int seen_dev;   /* a non-modeswitch, non-computer accessory enumerated in host mode */
 	int computer;   /* a computer (Mac) showed up on the host bus */
+	const char *idle; /* the role at rest, NULL "none" (the G350's cold port); "device"
+	                   * for zyusbrole=demand, whose computers meet a device */
+	int bat_min;    /* the port's 5 V only over this battery, mV at rest (UR_BAT_MIN_MV), 0 no limit */
+	int look;       /* the start looks for an accessory (ur_demand_start) */
+	int looking;    /* it does now: */
+	unsigned look_until; /* until then, UR_LOOK_MS after the bus was last seen with a device */
 } ur_demand;
+
+/* The port's 5 V comes from the battery through the RK817, and a low battery
+ * gives more current for the same power. A 2548 restarted by itself four
+ * times, each as its Wi-Fi adapter joined a network with the battery at 3.5
+ * to 3.6 V at rest (1.1.3-y3506usb.1, 2026-12-22 and 23), and never at 4.1 V.
+ * Most likely the system's voltage gave way: the board's 3.3 V needs more
+ * than that in, and the RK817 lets no more than a set current out of the
+ * battery (3 A as it starts, register 0xec). An estimate, no measurement:
+ * 3.45 V under a load of 3 A across UR_BAT_MOHM is 3.8 V at rest, the least
+ * the port stays on over; the test card's log sets the real one. A voltage,
+ * not the level: the level said 39 % where the voltage said 15 %. */
+#define UR_BAT_MIN_MV  3800
+/* and turned on only this much over it, so the accessory's own load does not
+ * turn it off again */
+#define UR_BAT_STEP_MV 50
+/* The battery and its path, at the least the logs give (110 to 240 mOhm): the
+ * voltage at rest is then never read higher than it is */
+#define UR_BAT_MOHM    113
+
+/* How long the start's look waits for an accessory with the port's 5 V on,
+ * from its start and from each device seen: a dongle that shows a CD drive
+ * first is off the bus a moment before it comes back as itself */
+#define UR_LOOK_MS     8000u
 
 typedef struct {
 	int vbus;             /* external power in: 1, 0, -1 unreadable */
@@ -106,6 +136,8 @@ typedef struct {
 	int accessory;        /* non-root-hub, non-computer, non-modeswitch USB device on bus */
 	int bus_any;          /* any non-root-hub USB device on bus (including modeswitch CD-ROM) */
 	int computer;         /* Apple Mac on host bus (ur_is_computer) */
+	int bat_mv;           /* the battery at rest (ur_bat_rest), -1 unreadable; read only with bat_min */
+	unsigned now;         /* the caller's clock, ms */
 	const char *role_now; /* current role switch text ("host", "device", "none") */
 	const char *udc_state;/* current gadget controller state */
 } ur_demand_in;
@@ -114,11 +146,31 @@ typedef struct {
 int ur_demand_parse(const char *text, int *on);
 
 /* Apply a host demand request. Turning off always succeeds; turning on is refused (returns 0)
- * while external power is present/unreadable (vbus != 0) or device mode is held (dev_held). */
-int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held);
+ * while external power is present/unreadable (vbus != 0), device mode is held (dev_held), or the
+ * battery is low (ur_demand_low). */
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held, int bat_mv);
+/* The battery is too low, or unreadable, for the port's 5 V: to stay on while the port is wanted,
+ * to turn on otherwise. Never with no limit (bat_min 0). */
+int ur_demand_low(const ur_demand *d, int bat_mv);
+/* What the launcher may hear of `want` ("host" or at rest), the port's own 5 V being `own5v` (1 on,
+ * 0 off, -1 unreadable), so that it never says to charge into a port that still gives power: nothing
+ * yet while the port goes to rest with it on; the role; or the role and that the battery is low. */
+#define UR_TELL_NOTHING 0
+#define UR_TELL_ROLE    1
+#define UR_TELL_LOW     2
+int ur_demand_tell(const ur_demand *d, const char *want, int bat_mv, int own5v);
 
-/* Decide role ("host", "device", or "none") for ROLE=demand. */
+/* Decide role ("host", "device", or "none") for ROLE=demand. At rest, and
+ * back from a computer or an accessory unplugged, d->idle ("none" when NULL). */
 const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **why);
+/* At usbrole's start, with no power coming in (`vbus` 0), a battery for it and
+ * no computer on the bus: an accessory already on it (`accessory`: usbrole
+ * started again) is kept powered, as if the launcher had asked for host. And
+ * with `look` an empty port is a host for a look, as nothing on a device's
+ * port can say it is there without power: an accessory that shows up is kept
+ * the same, and with none in UR_LOOK_MS the port is at rest again. True when
+ * it is a host now. */
+int ur_demand_start(ur_demand *d, int vbus, int accessory, int computer, int bat_mv, unsigned now);
 
 /* A power supply's uevent (KEY=VALUE lines) as one line for the kernel's
  * log, into out (n bytes, always ended): "POWER_SUPPLY_" taken off each key,
@@ -177,6 +229,37 @@ int ur_request_held(const char *text);
  * "0 V" under 0.5 V, "some, under 4 V" under 4 V, else "5 V"; "-" for a
  * failed reading (uv < 0). */
 const char *ur_vbus_words(long uv);
+
+/* The battery under a USB accessory's load, from the RK817's own registers
+ * (the kernel's voltage_avg and current_avg are its reading of the last 8 s,
+ * and a battery that gives way under a dongle's radio takes under one): the
+ * battery's voltage and current, the system rail's and the port's voltage,
+ * each the RK817's average of a second. */
+typedef struct {
+	int bat_mv, bat_ma; /* the current out of the battery negative */
+	int sys_mv, port_mv;
+	int cpu_c;          /* the caller's, -1 for unknown */
+	/* What a second's average hides, as the RK817 keeps it since the start */
+	int low;            /* the system's voltage was under its low limit (cfg0's, 3.2 V) once */
+	int limit;          /* the battery's current reached the discharge limit once */
+	int plug;           /* now: the RK817 sees a cable's power on the port */
+} ur_power;
+/* From registers 0x93-0x96 (the calibration), 0x78-0x7b (the battery) and
+ * 0x7e-0x81 (USB's and the system's), as rk817_charger.c works them out. 0
+ * when there is no calibration to work with */
+int ur_power_read(const unsigned char vcal[4], const unsigned char bat[4], const unsigned char rails[4],
+                  ur_power *out);
+/* The three from registers 0xf0 (status), 0xf8 and 0xfa (what happened, which
+ * nobody clears while the kernel has those two masked): bits 6, 7 and 7 */
+void ur_power_flags(unsigned char status, unsigned char sts0, unsigned char sts1, ur_power *out);
+/* The battery's voltage at rest from its voltage under this load, mV; -1 for
+ * a reading that is no battery's (under 2.5 V, over 5 V) */
+int ur_bat_rest(const ur_power *p);
+/* Whether `now` is worth a line, `ms` after `last` (NULL for none yet): as the
+ * role turns or a flag changes; on a host when it moved (20 mV, 100 mA; the
+ * rails 100 mV) or after 10 s; on a device after 60 s */
+int ur_power_due(const ur_power *last, const ur_power *now, int host_last, int host, unsigned ms);
+void ur_power_line(const ur_power *p, int host, char *out, unsigned long n);
 
 /* The DWC2's registers as "NAME = 0x..." lines ("GOTGCTL = 0x000980dc",
  * usbrole's dwc2_line, which reads only the mode's own: a register of the

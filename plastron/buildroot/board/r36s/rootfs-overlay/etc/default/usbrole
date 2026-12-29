@@ -17,9 +17,6 @@
 # when the next launcher starts and lets the gadget go. Use a USB-A to USB-C
 # cable from the computer (File Transfer says so): a USB-C to USB-C one meets
 # the port's "source" and the computer waits as a sink.
-#
-# It was a host for good on 2026-11-27 (test.2), a device for good on
-# 2026-11-28 (test.3 and test.4): with the hold, the host default again.
 ROLE=host
 
 # What the port's facts in the log add for test.6 (package/usbrole,
@@ -61,3 +58,7 @@ FACTS_DWC2=0xff300000
 CONTACT_PX30_USB2PHY=0xff2c0000
 CONTACT_LIGHT=/sys/class/backlight/backlight/bl_power
 CONTACT_LEAVE="zyperos.handheld=r36splus zyperos.handheld=r36hpromax zyperos.handheld=rgb20s zyperos.board=r36xx-v21 zyperos.board=v30 vcc_wifi vcc_cam vbus_otg"
+
+# The RK817's bus and address, for a Y3506's battery and port voltages: its
+# 5 V's limit and the log (log_power). Read only.
+FACTS_RK817="/dev/i2c-0 0x20"

@@ -18,4 +18,6 @@ CHECKS += check-usblink
 #| on to the launcher's parent, once, the link off first, and File Transfer asks Web Portal or Flash
 #| Drive only there, over the cable, once a computer has the link and before anyone came in; MENU's
 #| File Transfer row on a free host-by-default port is Wi-Fi's while Wi-Fi has a network (built-in Wi-Fi
-#| beside the port, the R36 Ultra's RK915), the cable's with none or while File Transfer holds the port
+#| beside the port, the R36 Ultra's RK915), the cable's with none or while File Transfer holds the port;
+#| and a host on demand whose computer only its gadget controller tells (a Y3506 board's) is taken the same
+#| way, by that row and by Player 2's page, which offers the cable on it while nothing is plugged in

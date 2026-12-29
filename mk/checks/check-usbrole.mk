@@ -9,7 +9,7 @@ CHECKS += check-usbrole
 #| (ROLE=host, the R36S's): a host at boot, a device only while the launcher's hold lives
 #| (/run/usbrole/device) or a computer's session is left after it, a host again when the launcher
 #| that held it is gone (a crash or restart), and no host for a Y3506's board, whichever word
-#| for its port the card's `boot.scr` has (`ur_cmdline_pin`); the DWC2's registers and VUSB in words; and a
+#| for its port the card's `boot.scr` has (`ur_cmdline_y3506`); the DWC2's registers and VUSB in words; and a
 #| handheld fed by another one's port (`ur_fed_*`): its gadget bound at each power-in from a
 #| data port (SDP or CDP) and never at a charger's, its input capped once a cable when the other
 #| end's kernel sets `UR_FED_CONFIG` and never for a computer's configuration, `fed=` for the
