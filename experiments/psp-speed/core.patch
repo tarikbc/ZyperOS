@@ -1,0 +1,1105 @@
+Experimental PPSSPP A35 update after the twenty ZyperOS patches.
+Adapted from djparentx/DavPSP ebc43fda4b8d73fa973c65f6cc4e7cf2af9a9372,
+based on PPSSPP v1.20.4. Copyright (c) 2026 DavPSP Project and PPSSPP
+contributors. GPL-2.0-or-later. See upstream LICENSE.TXT and source headers.
+ZyperOS modifications: gate each experiment separately, synchronize stall
+state at the worker boundary, use a sleeping worker, and invalidate texture
+reuse on every notified write. These switches are for a private test build.
+
+diff --git a/Core/CoreTiming.cpp b/Core/CoreTiming.cpp
+--- a/Core/CoreTiming.cpp
++++ b/Core/CoreTiming.cpp
+@@ -32,6 +32,7 @@
+ #include "Core/Config.h"
+ #include "Core/HLE/sceKernelThread.h"
+ #include "Core/MIPS/MIPS.h"
++#include "GPU/GeWorker.h"
+ 
+ static const int initialHz = 222000000;
+ int CPU_HZ = 222000000;
+@@ -392,6 +393,8 @@
+ 
+ void Advance() {
+ 	PROFILE_THIS_SCOPE("advance");
++	// DavPSP GE thread: GE interrupts and syncs the GE thread deferred become CoreTiming events here.
++	GeWorker::DrainDeferred();
+ 	int cyclesExecuted = slicelength - currentMIPS->downcount;
+ 	globalTimer += cyclesExecuted;
+ 	currentMIPS->downcount = slicelength;
+diff --git a/Core/HLE/sceDisplay.cpp b/Core/HLE/sceDisplay.cpp
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -588,6 +588,7 @@
+ }
+ 
+ void __DisplayFlip(int cyclesLate) {
++	GeWorker::Barrier("flip");
+ 	if (!gpu) {
+ 		_dbg_assert_(gpu);
+ 		// Something has gone wrong.
+diff --git a/Core/HLE/sceGe.cpp b/Core/HLE/sceGe.cpp
+--- a/Core/HLE/sceGe.cpp
++++ b/Core/HLE/sceGe.cpp
+@@ -40,6 +40,7 @@
+ #include "Core/HLE/KernelWaitHelpers.h"
+ #include "GPU/GPUState.h"
+ #include "GPU/GPUCommon.h"
++#include "GPU/GeWorker.h"
+ 
+ static const int LIST_ID_MAGIC = 0x35000000;
+ 
+@@ -66,6 +67,7 @@
+ 	GeIntrHandler() : IntrHandler(PSP_GE_INTR) {}
+ 
+ 	bool run(PendingInterrupt& pend) override {
++		GeWorker::Barrier("GeIntr.run");  // DavPSP GE thread
+ 		if (ge_pending_cb.empty()) {
+ 			ERROR_LOG_REPORT(Log::sceGe, "Unable to run GE interrupt: no pending interrupt");
+ 			return false;
+@@ -152,6 +154,7 @@
+ 	}
+ 
+ 	void handleResult(PendingInterrupt& pend) override {
++		GeWorker::Barrier("GeIntr.handleResult");  // DavPSP GE thread
+ 		GeInterruptData intrdata = ge_pending_cb.front();
+ 		ge_pending_cb.pop_front();
+ 
+@@ -273,6 +276,11 @@
+ }
+ 
+ bool __GeTriggerSync(GPUSyncType type, int id, u64 atTicks) {
++	// DavPSP GE thread: CoreTiming is not thread-safe, so the GE thread defers this to the emulation thread.
++	if (GeWorker::OnWorker()) {
++		GeWorker::Defer([=]() { __GeTriggerSync(type, id, atTicks); });
++		return true;
++	}
+ 	u64 userdata = (u64)id << 32 | (u64)type;
+ 	s64 future = atTicks - CoreTiming::GetTicks();
+ 	if (type == GPU_SYNC_DRAW) {
+@@ -285,6 +293,11 @@
+ }
+ 
+ bool __GeTriggerInterrupt(int listid, u32 pc, u64 atTicks) {
++	// DavPSP GE thread: deferred to the emulation thread (pending interrupt list and CoreTiming event, in order).
++	if (GeWorker::OnWorker()) {
++		GeWorker::Defer([=]() { __GeTriggerInterrupt(listid, pc, atTicks); });
++		return true;
++	}
+ 	GeInterruptData intrdata;
+ 	intrdata.listid = listid;
+ 	intrdata.pc = pc;
+@@ -529,6 +542,7 @@
+ // Points to 512 32-bit words, where we can probably layout the context however we want
+ // unless some insane game pokes it and relies on it...
+ u32 sceGeSaveContext(u32 ctxAddr) {
++	GeWorker::Barrier("sceGeSaveContext");  // DavPSP GE thread
+ 	if (gpu->BusyDrawing()) {
+ 		// Real error code.
+ 		return hleLogWarning(Log::sceGe, -1, "lists in process, aborting");
+@@ -545,6 +559,7 @@
+ }
+ 
+ u32 sceGeRestoreContext(u32 ctxAddr) {
++	GeWorker::Barrier("sceGeRestoreContext");  // DavPSP GE thread
+ 	if (gpu->BusyDrawing()) {
+ 		return hleLogWarning(Log::sceGe, SCE_KERNEL_ERROR_BUSY, "lists in process, aborting");
+ 	}
+@@ -573,6 +588,7 @@
+ }
+ 
+ static u32 sceGeGetCmd(int cmd) {
++	GeWorker::Barrier("sceGeGetCmd");  // DavPSP GE thread
+ 	if (cmd >= 0 && cmd < (int)ARRAY_SIZE(gstate.cmdmem)) {
+ 		// Does not mask away the high bits.  But matrix regs don't read back.
+ 		u32 val = gstate.cmdmem[cmd];
+diff --git a/Core/HLE/sceKernelThread.cpp b/Core/HLE/sceKernelThread.cpp
+--- a/Core/HLE/sceKernelThread.cpp
++++ b/Core/HLE/sceKernelThread.cpp
+@@ -37,6 +37,7 @@
+ #include "Core/MIPS/MIPSDebugInterface.h"
+ #include "Core/Core.h"
+ #include "Core/CoreTiming.h"
++#include "GPU/GeWorker.h"
+ #include "Core/MemMapHelpers.h"
+ #include "Core/MIPS/JitCommon/JitCommon.h"
+ #include "Core/Reporting.h"
+@@ -1028,6 +1029,7 @@
+ 	// Don't skip 0xDEADBEEF here, this is called directly bypassing CallSyscall().
+ 	// That means the hle flag would stick around until the next call.
+ 
++	GeWorker::Barrier("idle");
+ 	CoreTiming::Idle();
+ 	// We Advance within __KernelReSchedule(), so anything that has now happened after idle
+ 	// will be triggered properly upon reschedule.
+diff --git a/Core/MIPS/ARM64/Arm64CompVFPU.cpp b/Core/MIPS/ARM64/Arm64CompVFPU.cpp
+--- a/Core/MIPS/ARM64/Arm64CompVFPU.cpp
++++ b/Core/MIPS/ARM64/Arm64CompVFPU.cpp
+@@ -1,3 +1,5 @@
++#include "GPU/ZyTrial.h"
++#include "Core/MIPS/MIPSVFPUUtils.h"
+ // Copyright (c) 2012- PPSSPP Project.
+ 
+ // This program is free software: you can redistribute it and/or modify
+@@ -2134,6 +2136,56 @@
+ 		DISABLE;
+ 	}
+ 
++	// DavPSP: compile unprefixed quad sorts, using temporaries for overlapping destinations.
++	void Arm64Jit::Comp_Vsrt(MIPSOpcode op) {
++		CONDITIONAL_DISABLE(VFPU_VEC);
++		if (!ZyTrial::Has('J') || !js.HasNoPrefix() || GetVecSize(op) != V_Quad) {
++			DISABLE;
++		}
++
++		++ZyTrial::sorts;
++		const int sub = (op >> 16) & 0x1F;  // 0 vsrt1, 1 vsrt2, 8 vsrt3, 9 vsrt4
++		static const int swzYXWZ[4] = { 1, 0, 3, 2 };
++		static const int swzWZYX[4] = { 3, 2, 1, 0 };
++		const int *swz = (sub & 1) ? swzWZYX : swzYXWZ;
++		// Lanes that take the max in vsrt1 / vsrt2; vsrt3 / vsrt4 swap min and max.
++		static const bool maxLanes[2][4] = { { false, true, false, true }, { false, false, true, true } };
++		const bool invert = (sub & 8) != 0;
++
++		u8 sregs[4], dregs[4];
++		GetVectorRegs(sregs, V_Quad, _VS);
++		GetVectorRegs(dregs, V_Quad, _VD);
++
++		// Every lane reads two source lanes, so write to temps whenever d shares any register with s.
++		MIPSReg tempregs[4];
++		for (int i = 0; i < 4; ++i) {
++			bool overlap = false;
++			for (int j = 0; j < 4; ++j)
++				overlap = overlap || dregs[i] == sregs[j];
++			tempregs[i] = overlap ? fpr.GetTempV() : dregs[i];
++		}
++
++		for (int i = 0; i < 4; ++i) {
++			const int s = sregs[i];
++			const int t = sregs[swz[i]];
++			fpr.MapDirtyInInV(tempregs[i], s, t);
++			if (maxLanes[sub & 1][i] != invert)
++				fp.FCMP(fpr.V(s), fpr.V(t));  // max: s < t ? t : s
++			else
++				fp.FCMP(fpr.V(t), fpr.V(s));  // min: t < s ? t : s
++			fp.FCSEL(fpr.V(tempregs[i]), fpr.V(t), fpr.V(s), CC_MI);
++		}
++
++		for (int i = 0; i < 4; ++i) {
++			if (dregs[i] != tempregs[i]) {
++				fpr.MapDirtyInV(dregs[i], tempregs[i]);
++				fp.FMOV(fpr.V(dregs[i]), fpr.V(tempregs[i]));
++			}
++		}
++
++		fpr.ReleaseSpillLocksAndDiscardTemps();
++	}
++
+ 	void Arm64Jit::Comp_Vbfy(MIPSOpcode op) {
+ 		DISABLE;
+ 	}
+diff --git a/Core/MIPS/ARM64/Arm64Jit.h b/Core/MIPS/ARM64/Arm64Jit.h
+--- a/Core/MIPS/ARM64/Arm64Jit.h
++++ b/Core/MIPS/ARM64/Arm64Jit.h
+@@ -130,6 +130,7 @@
+ 	void Comp_Vocp(MIPSOpcode op) override;
+ 	void Comp_ColorConv(MIPSOpcode op) override;
+ 	void Comp_Vbfy(MIPSOpcode op) override;
++	void Comp_Vsrt(MIPSOpcode op) override;
+ 
+ 	// Non-NEON: VPFX
+ 
+diff --git a/Core/MIPS/JitCommon/JitCommon.h b/Core/MIPS/JitCommon/JitCommon.h
+--- a/Core/MIPS/JitCommon/JitCommon.h
++++ b/Core/MIPS/JitCommon/JitCommon.h
+@@ -111,6 +111,7 @@
+ 		virtual void Comp_Vocp(MIPSOpcode op) = 0;
+ 		virtual void Comp_ColorConv(MIPSOpcode op) = 0;
+ 		virtual void Comp_Vbfy(MIPSOpcode op) = 0;
++		virtual void Comp_Vsrt(MIPSOpcode op) { Comp_Generic(op); }
+ 		virtual void Comp_DoNothing(MIPSOpcode op) = 0;
+ 
+ 		virtual int Replace_fabsf() = 0;
+diff --git a/Core/MIPS/MIPSTables.cpp b/Core/MIPS/MIPSTables.cpp
+--- a/Core/MIPS/MIPSTables.cpp
++++ b/Core/MIPS/MIPSTables.cpp
+@@ -726,8 +726,8 @@
+ 
+ static const MIPSInstruction tableVFPU9[32] = // 110100 00010 xxxxx . ....... . .......
+ {
+-	INSTR("vsrt1", JITFUNC(Comp_Generic), Dis_Vbfy, Int_Vsrt1, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+-	INSTR("vsrt2", JITFUNC(Comp_Generic), Dis_Vbfy, Int_Vsrt2, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
++	INSTR("vsrt1", JITFUNC(Comp_Vsrt), Dis_Vbfy, Int_Vsrt1, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
++	INSTR("vsrt2", JITFUNC(Comp_Vsrt), Dis_Vbfy, Int_Vsrt2, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	INSTR("vbfy1", JITFUNC(Comp_Vbfy), Dis_Vbfy, Int_Vbfy, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	INSTR("vbfy2", JITFUNC(Comp_Vbfy), Dis_Vbfy, Int_Vbfy, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	//4
+@@ -736,8 +736,8 @@
+ 	INSTR("vfad", JITFUNC(Comp_Vhoriz), Dis_Vfad, Int_Vfad, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	INSTR("vavg", JITFUNC(Comp_Vhoriz), Dis_Vfad, Int_Vavg, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	//8
+-	INSTR("vsrt3", JITFUNC(Comp_Generic), Dis_Vbfy, Int_Vsrt3, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+-	INSTR("vsrt4", JITFUNC(Comp_Generic), Dis_Vbfy, Int_Vsrt4, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
++	INSTR("vsrt3", JITFUNC(Comp_Vsrt), Dis_Vbfy, Int_Vsrt3, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
++	INSTR("vsrt4", JITFUNC(Comp_Vsrt), Dis_Vbfy, Int_Vsrt4, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	INSTR("vsgn", JITFUNC(Comp_Vsgn), Dis_Vbfy, Int_Vsgn, IN_OTHER|OUT_OTHER|IS_VFPU|OUT_EAT_PREFIX),
+ 	INVALID,
+ 	//12
+diff --git a/Core/System.cpp b/Core/System.cpp
+--- a/Core/System.cpp
++++ b/Core/System.cpp
+@@ -820,6 +820,7 @@
+ 
+ void PSP_RunLoopFor(int cycles) {
+ 	Core_RunLoopUntil(CoreTiming::GetTicks() + cycles);
++	GeWorker::Barrier("RunLoopEnd");
+ }
+ 
+ const char *DumpFileTypeToString(DumpFileType type) {
+diff --git a/GPU/Common/TextureCacheCommon.cpp b/GPU/Common/TextureCacheCommon.cpp
+--- a/GPU/Common/TextureCacheCommon.cpp
++++ b/GPU/Common/TextureCacheCommon.cpp
+@@ -1,3 +1,4 @@
++#include "GPU/ZyTrial.h"
+ // Copyright (c) 2013- PPSSPP Project.
+ 
+ // This program is free software: you can redistribute it and/or modify
+@@ -495,7 +496,8 @@
+ 		bool rehash = entry->GetHashStatus() == TexCacheEntry::STATUS_UNRELIABLE;
+ 
+ 		// First let's see if another texture with the same address had a hashfail.
+-		if (entry->status & TexCacheEntry::STATUS_CLUT_RECHECK) {
++		const bool recheckPalette = (entry->status & TexCacheEntry::STATUS_CLUT_RECHECK) != 0;
++		if (recheckPalette) {
+ 			// Always rehash in this case, if one changed the rest all probably did.
+ 			rehash = true;
+ 			entry->status &= ~TexCacheEntry::STATUS_CLUT_RECHECK;
+@@ -594,6 +596,17 @@
+ 			gstate_c.SetTextureIsBGRA((entry->status & TexCacheEntry::STATUS_BGRA) != 0);
+ 			gstate_c.SetTextureIsFramebuffer(false);
+ 
++			// Reuse a full check only for a repeated binding in this frame.
++			// A palette change, video or a memory notification ends the reuse.
++			static const bool reuse = ZyTrial::Has('T');
++			if (rehash && reuse && !recheckPalette &&
++				entry->GetHashStatus() == TexCacheEntry::STATUS_UNRELIABLE &&
++				entry->zyHashEpoch == zyHashEpoch_ && entry->zyHashFrame == gpuStats.numFlips &&
++				entry->bufw == bufw && entry->cluthash == cluthash &&
++				!(entry->status & TexCacheEntry::STATUS_VIDEO) && !IsVideo(entry->addr)) {
++				rehash = false;
++				++ZyTrial::hits;
++			}
+ 			if (rehash) {
+ 				// Update in case any of these changed.
+ 				entry->bufw = bufw;
+@@ -2610,6 +2623,9 @@
+ 		fullhash = QuickTexHash(replacer_, entry->addr, entry->bufw, w, h, swizzled, GETextureFormat(entry->format), entry);
+ 	}
+ 
++	++ZyTrial::checks;
++	entry->zyHashEpoch = zyHashEpoch_;
++	entry->zyHashFrame = gpuStats.numFlips;
+ 	if (fullhash == entry->fullhash) {
+ 		if (g_Config.bTextureBackoffCache && !isVideo) {
+ 			if (entry->GetHashStatus() != TexCacheEntry::STATUS_HASHING && entry->numFrames > TexCacheEntry::FRAMES_REGAIN_TRUST) {
+@@ -2677,6 +2693,8 @@
+ }
+ 
+ void TextureCacheCommon::Invalidate(u32 addr, int size, GPUInvalidationType type) {
++	++zyHashEpoch_;
++	++ZyTrial::invalidations;
+ 	// They could invalidate inside the texture, let's just give a bit of leeway.
+ 	// TODO: Keep track of the largest texture size in bytes, and use that instead of this
+ 	// humongous unrealistic value.
+@@ -2745,6 +2763,8 @@
+ }
+ 
+ void TextureCacheCommon::InvalidateAll(GPUInvalidationType /*unused*/) {
++	++zyHashEpoch_;
++	++ZyTrial::invalidations;
+ 	// If we're hashing every use, without backoff, then this isn't needed.
+ 	if (!g_Config.bTextureBackoffCache) {
+ 		return;
+diff --git a/GPU/Common/TextureCacheCommon.h b/GPU/Common/TextureCacheCommon.h
+--- a/GPU/Common/TextureCacheCommon.h
++++ b/GPU/Common/TextureCacheCommon.h
+@@ -198,6 +198,8 @@
+ 	u32 framesUntilNextFullHash;
+ 	u32 fullhash;
+ 	u32 cluthash;
++	u32 zyHashFrame;
++	u64 zyHashEpoch;
+ 	u16 maxSeenV;
+ 	ReplacedTexture *replacedTexture;
+ 
+@@ -541,6 +543,7 @@
+ 	// This is the active one.
+ 	u32 *clutBuf_;
+ 	u32 clutLastFormat_ = 0xFFFFFFFF;
++	u64 zyHashEpoch_ = 1;
+ 	u32 clutTotalBytes_ = 0;
+ 	u32 clutMaxBytes_ = 0;
+ 	u32 clutRenderAddress_ = 0xFFFFFFFF;
+diff --git a/GPU/GPU.cpp b/GPU/GPU.cpp
+--- a/GPU/GPU.cpp
++++ b/GPU/GPU.cpp
+@@ -1,3 +1,4 @@
++#include "GPU/ZyTrial.h"
+ // Copyright (c) 2015- PPSSPP Project.
+ 
+ // This program is free software: you can redistribute it and/or modify
+@@ -29,6 +30,7 @@
+ #include "GPU/GLES/GPU_GLES.h"
+ #endif
+ #include "GPU/Vulkan/GPU_Vulkan.h"
++#include "GPU/GeWorker.h"
+ #include "GPU/Software/SoftGpu.h"
+ 
+ #if PPSSPP_API(D3D11)
+@@ -82,6 +84,7 @@
+ 
+ 	gpu = createdGPU;
+ 	gpuDebug = createdGPU;
++	GeWorker::Configure(gpuCore == GPUCORE_VULKAN && ZyTrial::Has('G'));  // DavPSP GE thread
+ 
+ 	return gpu != nullptr;
+ }
+@@ -91,6 +94,14 @@
+ #endif
+ 
+ void GPU_Shutdown() {
++	GeWorker::Stop();
++#ifdef fprintf
++#undef fprintf
++#endif
++	if (std::getenv("ZY_PSP_TEST"))
++		std::fprintf(stderr,"ZYPSP ge=%d posts=%llu vsrt=%llu hits=%llu checks=%llu invalidations=%llu\n",
++		    GeWorker::Enabled(), ZyTrial::posts, ZyTrial::sorts, ZyTrial::hits, ZyTrial::checks, ZyTrial::invalidations);
++	GeWorker::Configure(false);  // DavPSP GE thread
+ 	delete gpu;
+ 	gpu = nullptr;
+ 	gpuDebug = nullptr;
+diff --git a/GPU/GPUCommon.cpp b/GPU/GPUCommon.cpp
+--- a/GPU/GPUCommon.cpp
++++ b/GPU/GPUCommon.cpp
+@@ -1,6 +1,15 @@
++#include "GPU/ZyTrial.h"
+ #include "ppsspp_config.h"
+ 
+ #include <algorithm>  // std::remove
++#include <atomic>
++#include <condition_variable>
++#include <cstdlib>
++#include <cstring>
++#include <deque>
++#include <mutex>
++#include <thread>
++#include <vector>
+ 
+ #include "Common/Profiler/Profiler.h"
+ 
+@@ -11,10 +20,12 @@
+ #include "Common/Serialize/SerializeFuncs.h"
+ #include "Common/Serialize/SerializeList.h"
+ #include "Common/TimeUtil.h"
++#include "Common/Thread/ThreadUtil.h"
+ #include "GPU/GeDisasm.h"
+ #include "GPU/GPU.h"
+ #include "GPU/GPUCommon.h"
+ #include "GPU/GPUState.h"
++#include "GPU/GeWorker.h"
+ #include "Core/Config.h"
+ #include "Core/Core.h"
+ #include "Core/CoreTiming.h"
+@@ -38,6 +49,155 @@
+ 
+ bool __KernelIsDispatchEnabled();
+ 
++// DavPSP: GE thread (see GPU/GeWorker.h).
++namespace GeWorker {
++
++static bool g_enabled;
++static std::mutex g_lock;
++static std::condition_variable g_workCv;
++static std::condition_variable g_idleCv;
++static std::thread g_thread;
++static bool g_running;
++static bool g_quit;
++static std::deque<std::function<void()>> g_jobs;  // run in order
++static std::atomic<bool> g_busy{ false };          // jobs queued or running
++static bool g_workerSleeping;                      // g_lock
++static thread_local bool t_onWorker;
++
++static std::mutex g_deferLock;
++static std::vector<std::function<void()>> g_deferred;
++static std::atomic<bool> g_hasDeferred{ false };
++static std::atomic<int> g_deferOutstanding{ 0 };  // deferred calls not yet finished on the emulation thread
++
++void Configure(bool vulkan) {
++	g_enabled = vulkan;
++}
++
++bool Enabled() {
++	return g_enabled;
++}
++
++static void WorkerMain() {
++	SetCurrentThreadName("GeThread");
++	t_onWorker = true;
++	std::unique_lock<std::mutex> lk(g_lock);
++	while (true) {
++		g_workerSleeping = true;
++		g_workCv.wait(lk, [] { return !g_jobs.empty() || g_quit; });
++		g_workerSleeping = false;
++		if (g_jobs.empty())
++			break;
++		std::function<void()> job = std::move(g_jobs.front());
++		g_jobs.pop_front();
++		lk.unlock();
++		job();
++		lk.lock();
++		if (g_jobs.empty()) {
++			g_busy.store(false, std::memory_order_release);
++			g_idleCv.notify_all();
++		}
++	}
++	lk.unlock();
++}
++
++// g_lock held: starts the thread if needed and appends a job.
++static void PushLocked(std::function<void()> &&job) {
++	if (!g_running) {
++		g_quit = false;
++		g_thread = std::thread(&WorkerMain);
++		g_running = true;
++	}
++	++ZyTrial::posts;
++	g_jobs.push_back(std::move(job));
++	g_busy.store(true, std::memory_order_release);
++	if (g_workerSleeping)
++		g_workCv.notify_one();
++}
++
++void Post(void (*fn)(void *ctx, uint64_t ticks), void *ctx, uint64_t ticks) {
++	{
++		std::lock_guard<std::mutex> lk(g_lock);
++		PushLocked([fn, ctx, ticks]() { fn(ctx, ticks); });
++	}
++}
++
++void Queue(std::function<void()> fn) {
++	{
++		std::lock_guard<std::mutex> lk(g_lock);
++		PushLocked(std::move(fn));
++	}
++}
++
++void WaitIdle() {
++	if (!g_busy.load(std::memory_order_acquire))
++		return;
++	std::unique_lock<std::mutex> lk(g_lock);
++	g_idleCv.wait(lk, [] { return !g_busy.load(std::memory_order_acquire); });
++}
++
++bool IsBusy() {
++	return g_busy.load(std::memory_order_acquire);
++}
++
++bool OnWorker() {
++	return t_onWorker;
++}
++
++void Defer(std::function<void()> fn) {
++	std::lock_guard<std::mutex> guard(g_deferLock);
++	g_deferred.push_back(std::move(fn));
++	g_deferOutstanding.fetch_add(1, std::memory_order_release);
++	g_hasDeferred.store(true, std::memory_order_release);
++}
++
++void DrainDeferred() {
++	if (!g_hasDeferred.load(std::memory_order_acquire))
++		return;
++	std::vector<std::function<void()>> calls;
++	{
++		std::lock_guard<std::mutex> guard(g_deferLock);
++		calls.swap(g_deferred);
++		g_hasDeferred.store(false, std::memory_order_release);
++	}
++	for (auto &fn : calls) {
++		fn();
++		g_deferOutstanding.fetch_sub(1, std::memory_order_release);
++	}
++}
++
++bool HasDeferred() {
++	return g_deferOutstanding.load(std::memory_order_acquire) > 0;
++}
++
++void Barrier(const char *who) {
++	if (!g_enabled || t_onWorker)
++		return;
++	WaitIdle();
++	DrainDeferred();
++}
++
++void Stop() {
++	std::unique_lock<std::mutex> lk(g_lock);
++	if (!g_running)
++		return;
++	g_idleCv.wait(lk, [] { return !g_busy.load(std::memory_order_acquire); });
++	g_quit = true;
++	g_workCv.notify_one();
++	lk.unlock();
++	g_thread.join();
++	lk.lock();
++	g_running = false;
++	g_quit = false;
++	lk.unlock();
++	// Calls deferred by the last work would schedule CoreTiming events after shutdown: drop them.
++	std::lock_guard<std::mutex> guard(g_deferLock);
++	g_deferOutstanding.fetch_sub((int)g_deferred.size(), std::memory_order_release);
++	g_deferred.clear();
++	g_hasDeferred.store(false, std::memory_order_release);
++}
++
++}  // namespace GeWorker
++
+ void GPUCommon::Flush() {
+ 	drawEngineCommon_->Flush();
+ }
+@@ -83,6 +243,7 @@
+ }
+ 
+ void GPUCommon::Reinitialize() {
++	GeWorker::Barrier("Reinitialize");  // DavPSP GE thread
+ 	memset(dls, 0, sizeof(dls));
+ 	for (int i = 0; i < DisplayListMaxCount; ++i) {
+ 		dls[i].state = PSP_GE_DL_STATE_NONE;
+@@ -146,6 +307,7 @@
+ }
+ 
+ bool GPUCommon::BusyDrawing() {
++	GeWorker::Barrier("BusyDrawing");  // DavPSP GE thread
+ 	u32 state = DrawSync(1);
+ 	if (state == PSP_GE_LIST_DRAWING || state == PSP_GE_LIST_STALLING) {
+ 		if (currentList && currentList->state != PSP_GE_DL_STATE_PAUSED) {
+@@ -156,18 +318,22 @@
+ }
+ 
+ void GPUCommon::NotifyConfigChanged() {
++	GeWorker::Barrier("NotifyConfigChanged");  // DavPSP GE thread
+ 	configChanged_ = true;
+ }
+ 
+ void GPUCommon::NotifyRenderResized(const DisplayLayoutConfig &config) {
++	GeWorker::Barrier("NotifyRenderResized");  // DavPSP GE thread
+ 	renderResized_ = true;
+ }
+ 
+ void GPUCommon::NotifyDisplayResized() {
++	GeWorker::Barrier("NotifyDisplayResized");  // DavPSP GE thread
+ 	displayResized_ = true;
+ }
+ 
+ void GPUCommon::DumpNextFrame() {
++	GeWorker::Barrier("DumpNextFrame");  // DavPSP GE thread
+ 	dumpNextFrame_ = true;
+ }
+ 
+@@ -268,6 +434,7 @@
+ }
+ 
+ int GPUCommon::GetStack(int index, u32 stackPtr) {
++	GeWorker::Barrier("GetStack");  // DavPSP GE thread
+ 	if (!currentList) {
+ 		// Seems like it doesn't return an error code?
+ 		return 0;
+@@ -300,6 +467,7 @@
+ }
+ 
+ bool GPUCommon::GetMatrix24(GEMatrixType type, u32_le *result, u32 cmdbits) {
++	GeWorker::Barrier("GetMatrix24");  // DavPSP GE thread
+ 	switch (type) {
+ 	case GE_MTX_BONE0:
+ 	case GE_MTX_BONE1:
+@@ -330,6 +498,7 @@
+ }
+ 
+ void GPUCommon::ResetMatrices() {
++	GeWorker::Barrier("ResetMatrices");  // DavPSP GE thread
+ 	// This means we restored a context, so update the visible matrix data.
+ 	for (size_t i = 0; i < ARRAY_SIZE(gstate.boneMatrix); ++i)
+ 		matrixVisible.bone[i] = toFloat24(gstate.boneMatrix[i]);
+@@ -347,6 +516,7 @@
+ }
+ 
+ u32 GPUCommon::EnqueueList(u32 listpc, u32 stall, int subIntrBase, PSPPointer<PspGeListArgs> args, bool head, bool *runList) {
++	GeWorker::Barrier("EnqueueList");  // DavPSP GE thread
+ 	*runList = false;
+ 
+ 	// TODO Check the stack values in missing arg and ajust the stack depth
+@@ -419,6 +589,7 @@
+ 	dl.startpc = listpc & 0x0FFFFFFF;
+ 	dl.pc = listpc & 0x0FFFFFFF;
+ 	dl.stall = stall & 0x0FFFFFFF;
++	lastStall_[id] = dl.stall;
+ 	dl.subIntrBase = std::max(subIntrBase, -1);
+ 	dl.stackptr = 0;
+ 	dl.signal = PSP_GE_SIGNAL_NONE;
+@@ -466,6 +637,7 @@
+ }
+ 
+ u32 GPUCommon::DequeueList(int listid) {
++	GeWorker::Barrier("DequeueList");  // DavPSP GE thread
+ 	if (listid < 0 || listid >= DisplayListMaxCount || dls[listid].state == PSP_GE_DL_STATE_NONE)
+ 		return SCE_KERNEL_ERROR_INVALID_ID;
+ 
+@@ -487,7 +659,12 @@
+ 	return 0;
+ }
+ 
++// DavPSP GE thread: a list continuation that releases at most this many bytes of commands runs on the emulation
++// thread (see UpdateStall).
++static constexpr u32 STALL_INLINE_MAX_BYTES = 512;
++
+ u32 GPUCommon::UpdateStall(int listid, u32 newstall, bool *runList) {
++	GeWorker::Barrier("UpdateStall");  // DavPSP GE thread
+ 	*runList = false;
+ 	if (listid < 0 || listid >= DisplayListMaxCount || dls[listid].state == PSP_GE_DL_STATE_NONE)
+ 		return SCE_KERNEL_ERROR_INVALID_ID;
+@@ -497,11 +674,25 @@
+ 
+ 	dl.stall = newstall & 0x0FFFFFFF;
+ 
++	// DavPSP GE thread: the barrier above left the GE thread idle. A small release (a few commands, e.g. Crisis Core:
++	// ~8500 updates/s of ~40 bytes) continues on the emulation thread: posting it to the GE thread cost more in wake-up
++	// and hand-back than the work. Larger releases, the list's first update and wrapped stalls go to the GE thread.
++	if (GeWorker::Enabled() && !GeWorker::OnWorker()) {
++		const u32 prevStall = lastStall_[listid];
++		const u32 newStall = dl.stall;
++		runStallInline_ = prevStall != 0 && newStall >= prevStall && newStall - prevStall <= STALL_INLINE_MAX_BYTES &&
++			(newStall == prevStall || Memory::IsValidRange(prevStall, newStall - prevStall));
++	} else {
++		runStallInline_ = false;
++	}
++	lastStall_[listid] = dl.stall;
++
+ 	*runList = true;
+ 	return 0;
+ }
+ 
+ u32 GPUCommon::Continue(bool *runList) {
++	GeWorker::Barrier("Continue");  // DavPSP GE thread
+ 	*runList = false;
+ 	if (!currentList)
+ 		return 0;
+@@ -543,6 +734,7 @@
+ }
+ 
+ u32 GPUCommon::Break(int mode) {
++	GeWorker::Barrier("Break");  // DavPSP GE thread
+ 	if (mode < 0 || mode > 1)
+ 		return SCE_KERNEL_ERROR_INVALID_MODE;
+ 
+@@ -607,6 +799,7 @@
+ }
+ 
+ void GPUCommon::PSPFrame() {
++	GeWorker::Barrier("PSPFrame");  // DavPSP GE thread
+ 	immCount_ = 0;
+ 	if (dumpNextFrame_) {
+ 		NOTICE_LOG(Log::G3D, "DUMPING THIS FRAME");
+@@ -674,6 +867,7 @@
+ }
+ 
+ void GPUCommon::ReapplyGfxState() {
++	GeWorker::Barrier("ReapplyGfxState");  // DavPSP GE thread
+ 	// The commands are embedded in the command memory so we can just reexecute the words. Convenient.
+ 	// To be safe we pass 0xFFFFFFFF as the diff.
+ 
+@@ -710,11 +904,13 @@
+ }
+ 
+ uint32_t GPUCommon::SetAddrTranslation(uint32_t value) {
++	GeWorker::Barrier("SetAddrTranslation");  // DavPSP GE thread
+ 	std::swap(edramTranslation_, value);
+ 	return value;
+ }
+ 
+ uint32_t GPUCommon::GetAddrTranslation() {
++	GeWorker::Barrier("GetAddrTranslation");  // DavPSP GE thread
+ 	return edramTranslation_;
+ }
+ 
+@@ -724,10 +920,32 @@
+ 		downcount = 0;
+ }
+ 
++static void RunDLQueueOnGeThread(void *ctx, uint64_t ticks) {
++	((GPUCommon *)ctx)->ProcessDLQueueImpl(ticks);
++}
++
+ // This is now called when coreState == CORE_RUNNING_GE, in addition to from the various sceGe commands.
++// DavPSP: with the GE thread on, the work is posted to it (see GPU/GeWorker.h), except while debugging or recording.
+ DLResult GPUCommon::ProcessDLQueue() {
++	if (GeWorker::Enabled() && !GeWorker::OnWorker()) {
++		GeWorker::Barrier("ProcessDLQueue");
++		if (runStallInline_) {
++			// Continuation after a small sceGeListUpdateStallAddr release (see UpdateStall): run here, the GE thread is idle.
++			runStallInline_ = false;
++			return ProcessDLQueueImpl(CoreTiming::GetTicks());
++		}
++		if (!resumingFromDebugBreak_ && !ShouldSplitOverGe() && !recorder_.IsActive() && !dumpNextFrame_ && !dumpThisFrame_) {
++			GeWorker::Post(&RunDLQueueOnGeThread, this, CoreTiming::GetTicks());
++			return DLResult::Done;
++		}
++		return ProcessDLQueueImpl(CoreTiming::GetTicks());
++	}
++	return ProcessDLQueueImpl(CoreTiming::GetTicks());
++}
++
++DLResult GPUCommon::ProcessDLQueueImpl(u64 ticks) {
+ 	if (!resumingFromDebugBreak_) {
+-		startingTicks = CoreTiming::GetTicks();
++		startingTicks = ticks;
+ 		cyclesExecuted = 0;
+ 
+ 		// ?? Seems to be correct behaviour to process the list anyway?
+@@ -749,6 +967,13 @@
+ 		DisplayList &list = dls[listIndex];
+ 
+ 		if (list.state == PSP_GE_DL_STATE_PAUSED) {
++			return DLResult::Done;
++		}
++
++		// DavPSP GE thread: a SIGNAL with HANDLER_SUSPEND holds the list until its handler has run; InterruptEnd clears
++		// pendingInterrupt and sceGe's handleResult calls ProcessDLQueue to resume it. Without this, continuations handed
++		// back to the emulation thread ran Crisis Core's list past 8 suspend signals before the first handler ran, and it hung.
++		if (GeWorker::Enabled() && list.pendingInterrupt && list.signal == PSP_GE_SIGNAL_HANDLER_SUSPEND) {
+ 			return DLResult::Done;
+ 		}
+ 
+@@ -1527,10 +1752,12 @@
+ }
+ 
+ void GPUCommon::InterruptStart(int listid) {
++	GeWorker::Barrier("InterruptStart");  // DavPSP GE thread
+ 	interruptRunning = true;
+ }
+ 
+ void GPUCommon::InterruptEnd(int listid) {
++	GeWorker::Barrier("InterruptEnd");  // DavPSP GE thread
+ 	interruptRunning = false;
+ 	isbreak = false;
+ 
+@@ -1557,6 +1784,7 @@
+ 
+ // TODO: Maybe cleaner to keep this in GE and trigger the clear directly?
+ void GPUCommon::SyncEnd(GPUSyncType waitType, int listid, bool wokeThreads) {
++	GeWorker::Barrier("SyncEnd");  // DavPSP GE thread
+ 	if (waitType == GPU_SYNC_DRAW && wokeThreads)
+ 	{
+ 		for (int i = 0; i < DisplayListMaxCount; ++i) {
+@@ -1909,6 +2137,7 @@
+ }
+ 
+ bool GPUCommon::PerformMemoryCopy(u32 dest, u32 src, int size, GPUCopyFlag flags) {
++	GeWorker::Barrier("PerformMemoryCopy");  // DavPSP GE thread
+ 	if (size == 0) {
+ 		_dbg_assert_msg_(false, "Zero-sized PerformMemoryCopy: %08x -> %08x, size %d (flag: %d)", src, dest, size, (int)flags);
+ 		return false;
+@@ -1954,6 +2183,7 @@
+ }
+ 
+ bool GPUCommon::PerformMemorySet(u32 dest, u8 v, int size) {
++	GeWorker::Barrier("PerformMemorySet");  // DavPSP GE thread
+ 	if (size == 0) {
+ 		_dbg_assert_msg_(false, "Zero-sized PerformMemorySet: %08x, value %02x, size %d", dest, v, size);
+ 		return false;
+@@ -1988,6 +2218,7 @@
+ }
+ 
+ bool GPUCommon::PerformReadbackToMemory(u32 dest, int size) {
++	GeWorker::Barrier("PerformReadbackToMemory");  // DavPSP GE thread
+ 	if (Memory::IsVRAMAddress(dest)) {
+ 		return PerformMemoryCopy(dest, dest, size, GPUCopyFlag::FORCE_DST_MATCH_MEM);
+ 	}
+@@ -1995,6 +2226,7 @@
+ }
+ 
+ bool GPUCommon::PerformWriteColorFromMemory(u32 dest, int size) {
++	GeWorker::Barrier("PerformWriteColorFromMemory");  // DavPSP GE thread
+ 	if (Memory::IsVRAMAddress(dest)) {
+ 		recorder_.NotifyUpload(dest, size);
+ 		return PerformMemoryCopy(dest, dest, size, GPUCopyFlag::FORCE_SRC_MATCH_MEM | GPUCopyFlag::DEBUG_NOTIFIED);
+@@ -2003,6 +2235,7 @@
+ }
+ 
+ void GPUCommon::PerformWriteFormattedFromMemory(u32 addr, int size, int frameWidth, GEBufferFormat format) {
++	GeWorker::Barrier("PerformWriteFormattedFromMemory");  // DavPSP GE thread
+ 	if (Memory::IsVRAMAddress(addr)) {
+ 		framebufferManager_->PerformWriteFormattedFromMemory(addr, size, frameWidth, format);
+ 	}
+@@ -2011,6 +2244,7 @@
+ }
+ 
+ bool GPUCommon::PerformWriteStencilFromMemory(u32 dest, int size, WriteStencil flags) {
++	GeWorker::Barrier("PerformWriteStencilFromMemory");  // DavPSP GE thread
+ 	if (framebufferManager_->MayIntersectFramebufferColor(dest)) {
+ 		framebufferManager_->PerformWriteStencilFromMemory(dest, size, flags);
+ 		return true;
+diff --git a/GPU/GPUCommon.h b/GPU/GPUCommon.h
+--- a/GPU/GPUCommon.h
++++ b/GPU/GPUCommon.h
+@@ -12,6 +12,7 @@
+ #include "GPU/Debugger/Record.h"
+ #include "GPU/Debugger/Breakpoints.h"
+ #include "GPU/GPUDefinitions.h"
++#include "GPU/GeWorker.h"
+ #include "GPU/Common/GPUDebugInterface.h"
+ 
+ #if defined(__ANDROID__)
+@@ -79,6 +80,7 @@
+ 	void InterruptEnd(int listid);
+ 	void SyncEnd(GPUSyncType waitType, int listid, bool wokeThreads);
+ 	void EnableInterrupts(bool enable) {
++		GeWorker::Barrier("EnableInterrupts");  // DavPSP GE thread
+ 		interruptsEnabled_ = enable;
+ 	}
+ 
+@@ -94,6 +96,8 @@
+ 	virtual void PreExecuteOp(u32 op, u32 diff) {}
+ 
+ 	DLResult ProcessDLQueue();
++	// DavPSP: the display list processing itself. ProcessDLQueue runs it here, or posts it to the GE thread (GPU/GeWorker.h).
++	DLResult ProcessDLQueueImpl(u64 ticks);
+ 
+ 	u32 UpdateStall(int listid, u32 newstall, bool *runList);
+ 	u32 EnqueueList(u32 listpc, u32 stall, int subIntrBase, PSPPointer<PspGeListArgs> args, bool head, bool *runList);
+@@ -210,6 +214,7 @@
+ 	void SetCmdValue(u32 op) override;
+ 
+ 	DisplayList* getList(int listid) {
++		GeWorker::Barrier("getList");  // DavPSP GE thread
+ 		return &dls[listid];
+ 	}
+ 
+@@ -221,6 +226,7 @@
+ 	}
+ 
+ 	s64 GetListTicks(int listid) const {
++		GeWorker::Barrier("GetListTicks");  // DavPSP GE thread
+ 		if (listid >= 0 && listid < DisplayListMaxCount) {
+ 			return dls[listid].waitUntilTicks;
+ 		}
+@@ -350,6 +356,11 @@
+ 	int cyclesExecuted;
+ 
+ 	bool resumingFromDebugBreak_ = false;
++	// DavPSP GE thread: the next ProcessDLQueue continues a list after a small sceGeListUpdateStallAddr release and
++	// runs on the emulation thread (set in UpdateStall).
++	bool runStallInline_ = false;
++	// DavPSP GE thread: each list's last stall address, to size the segment an update releases.
++	u32 lastStall_[DisplayListMaxCount]{};
+ 	bool dumpNextFrame_ = false;
+ 	bool dumpThisFrame_ = false;
+ 	bool useFastRunLoop_ = false;
+diff --git a/GPU/GPUCommonHW.cpp b/GPU/GPUCommonHW.cpp
+--- a/GPU/GPUCommonHW.cpp
++++ b/GPU/GPUCommonHW.cpp
+@@ -512,6 +512,7 @@
+ }
+ 
+ void GPUCommonHW::SetDisplayFramebuffer(u32 framebuf, u32 stride, GEBufferFormat format) {
++	GeWorker::Barrier("SetDisplayFramebuffer");  // DavPSP GE thread
+ 	framebufferManager_->SetDisplayFramebuffer(framebuf, stride, format);
+ 	NotifyDisplay(framebuf, stride, format);
+ }
+@@ -531,6 +532,7 @@
+ }
+ 
+ void GPUCommonHW::PrepareCopyDisplayToOutput(const DisplayLayoutConfig &config) {
++	GeWorker::Barrier("PrepareCopyDisplayToOutput");  // DavPSP GE thread
+ 	drawEngineCommon_->FlushQueuedDepth();
+ 	// Flush anything left over.
+ 	drawEngineCommon_->Flush();
+@@ -542,6 +544,7 @@
+ }
+ 
+ void GPUCommonHW::CopyDisplayToOutput(const DisplayLayoutConfig &config) {
++	GeWorker::Barrier("CopyDisplayToOutput");  // DavPSP GE thread
+ 	framebufferManager_->CopyDisplayToOutput(config);
+ 	curFramebufferDirty_ = false;
+ }
+@@ -551,6 +554,7 @@
+ }
+ 
+ void GPUCommonHW::DoState(PointerWrap &p) {
++	GeWorker::Barrier("DoState");  // DavPSP GE thread
+ 	GPUCommon::DoState(p);
+ 
+ 	// TODO: Some of these things may not be necessary.
+@@ -783,6 +787,15 @@
+ }
+ 
+ void GPUCommonHW::InvalidateCache(u32 addr, int size, GPUInvalidationType type) {
++	// DavPSP GE thread: nothing here is read back by the caller, so it runs on the GE thread in order after the
++	// work already posted, without the emulation thread waiting. Same order as with no GE thread: after the lists
++	// enqueued before it, before any later list.
++	if (GeWorker::Enabled() && !GeWorker::OnWorker()) {
++		GeWorker::Queue([this, addr, size, type]() {
++			InvalidateCache(addr, size, type);
++		});
++		return;
++	}
+ 	if (size > 0)
+ 		textureCache_->Invalidate(addr, size, type);
+ 	else
+@@ -798,6 +811,7 @@
+ }
+ 
+ bool GPUCommonHW::FramebufferDirty() {
++	GeWorker::Barrier("FramebufferDirty");  // DavPSP GE thread
+ 	if (!framebufferManager_)
+ 		return true;
+ 	VirtualFramebuffer *vfb = framebufferManager_->GetDisplayVFB();
+@@ -810,6 +824,7 @@
+ }
+ 
+ bool GPUCommonHW::FramebufferReallyDirty() {
++	GeWorker::Barrier("FramebufferReallyDirty");  // DavPSP GE thread
+ 	if (!framebufferManager_)
+ 		return true;
+ 	VirtualFramebuffer *vfb = framebufferManager_->GetDisplayVFB();
+@@ -1804,11 +1819,13 @@
+ }
+ 
+ u32 GPUCommonHW::DrawSync(int mode) {
++	GeWorker::Barrier("DrawSync");
+ 	drawEngineCommon_->FlushQueuedDepth();
+ 	return GPUCommon::DrawSync(mode);
+ }
+ 
+ int GPUCommonHW::ListSync(int listid, int mode) {
++	GeWorker::Barrier("ListSync");  // DavPSP GE thread
+ 	drawEngineCommon_->FlushQueuedDepth();
+ 	return GPUCommon::ListSync(listid, mode);
+ }
+diff --git a/GPU/GeWorker.h b/GPU/GeWorker.h
+new file mode 100644
+--- /dev/null
++++ b/GPU/GeWorker.h
+@@ -0,0 +1,54 @@
++// Copyright (c) 2026- DavPSP Project, based on PPSSPP.
++
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, version 2.0 or later versions.
++
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License 2.0 for more details.
++
++// A copy of the GPL 2.0 should have been included with the program.
++// If not, see http://www.gnu.org/licenses/
++
++#pragma once
++
++#include <cstdint>
++#include <functional>
++
++// DavPSP: display list processing (GPUCommon::ProcessDLQueue) on its own thread (Vulkan only).
++// The emulation thread posts the work and keeps running the CPU. Every entry point that reads or changes GPU state
++// from the emulation thread calls Barrier() first: it waits until the worker is idle, then runs the calls the worker
++// deferred (CoreTiming events for GE interrupts and syncs, which are not thread-safe).
++// Implemented in GPU/GPUCommon.cpp.
++namespace GeWorker {
++
++// Called from GPU_Init: vulkan = the GPU core is Vulkan.
++void Configure(bool vulkan);
++// The Vulkan GPU core.
++bool Enabled();
++// Emulation thread: runs fn(ctx, ticks) on the worker after any queued work. Starts the thread on first use.
++void Post(void (*fn)(void *ctx, uint64_t ticks), void *ctx, uint64_t ticks);
++// Emulation thread: runs fn on the worker after everything already posted or queued, without waiting for it.
++// Only for work whose result the emulation thread does not read (any later read goes through a Barrier).
++void Queue(std::function<void()> fn);
++// Waits until the worker is idle.
++void WaitIdle();
++// The worker has posted or queued work not yet finished.
++bool IsBusy();
++// The calling thread is the worker.
++bool OnWorker();
++// Worker: run fn on the emulation thread at the next barrier or CoreTiming::Advance, in order.
++void Defer(std::function<void()> fn);
++// Emulation thread: runs the deferred calls. Cheap when there are none.
++void DrainDeferred();
++// The worker has deferred calls (GE interrupts, syncs, list continuations) not yet run on the emulation thread.
++bool HasDeferred();
++// Emulation thread: WaitIdle + DrainDeferred. who names the call site (a string literal). Does nothing on the worker or when off.
++void Barrier(const char *who);
++// Waits idle and ends the thread (GPU_Shutdown). The next Post starts it again.
++void Stop();
++
++
++}  // namespace GeWorker
+diff --git a/GPU/Vulkan/GPU_Vulkan.cpp b/GPU/Vulkan/GPU_Vulkan.cpp
+--- a/GPU/Vulkan/GPU_Vulkan.cpp
++++ b/GPU/Vulkan/GPU_Vulkan.cpp
+@@ -301,6 +301,7 @@
+ }
+ 
+ void GPU_Vulkan::BeginHostFrame(const DisplayLayoutConfig &config) {
++	GeWorker::Barrier("BeginHostFrame");  // DavPSP GE thread
+ 	GPUCommonHW::BeginHostFrame(config);
+ 
+ 	drawEngine_.BeginFrame();
+@@ -336,6 +337,7 @@
+ }
+ 
+ void GPU_Vulkan::EndHostFrame() {
++	GeWorker::Barrier("EndHostFrame");  // DavPSP GE thread
+ 	VulkanContext *vulkan = (VulkanContext *)draw_->GetNativeObject(Draw::NativeObject::CONTEXT);
+ 
+ 	drawEngine_.EndFrame();
+@@ -433,6 +435,7 @@
+ }
+ 
+ void GPU_Vulkan::DeviceLost() {
++	GeWorker::Barrier("DeviceLost");  // DavPSP GE thread
+ 	// draw_ is normally actually still valid here in Vulkan. But we null it out in GPUCommonHW::DeviceLost so we don't try to use it again.
+ 	// So, we have to save it here to be able to call ReleaseCompileQueue().
+ 	Draw::DrawContext *draw = draw_;
+@@ -456,6 +459,7 @@
+ }
+ 
+ void GPU_Vulkan::DeviceRestore(Draw::DrawContext *draw) {
++	GeWorker::Barrier("DeviceRestore");  // DavPSP GE thread
+ 	GPUCommonHW::DeviceRestore(draw);  // this updates draw_.
+ 
+ 	VulkanContext *vulkan = (VulkanContext *)draw_->GetNativeObject(Draw::NativeObject::CONTEXT);
+@@ -465,6 +469,7 @@
+ }
+ 
+ void GPU_Vulkan::GetStats(char *buffer, size_t bufsize) {
++	GeWorker::Barrier("GetStats");  // DavPSP GE thread
+ 	size_t offset = FormatGPUStatsCommon(buffer, bufsize);
+ 	buffer += offset;
+ 	bufsize -= offset;
+diff --git a/GPU/ZyTrial.h b/GPU/ZyTrial.h
+new file mode 100644
+--- /dev/null
++++ b/GPU/ZyTrial.h
+@@ -0,0 +1,12 @@
++// ZyperOS PSP experiments. Read once per process, all disabled by default.
++#pragma once
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++namespace ZyTrial {
++inline bool Has(char what) {
++ static const char *modes = std::getenv("ZY_PSP_TEST");
++ return modes && std::strchr(modes, what);
++}
++inline unsigned long long posts, sorts, hits, checks, invalidations;
++}

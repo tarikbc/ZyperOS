@@ -1,0 +1,45 @@
+diff --git a/Core/MIPS/ARM64/Arm64CompVFPU.cpp b/Core/MIPS/ARM64/Arm64CompVFPU.cpp
+--- a/Core/MIPS/ARM64/Arm64CompVFPU.cpp
++++ b/Core/MIPS/ARM64/Arm64CompVFPU.cpp
+@@ -2165,15 +2165,23 @@
+ 			tempregs[i] = overlap ? fpr.GetTempV() : dregs[i];
+ 		}
+ 
++		// A pair swaps only for a strict comparison. Equality and unordered
++		// comparisons leave the two original lane bits (including -0) alone.
++		fpr.MapRegsAndSpillLockV(sregs, V_Quad, 0);
+ 		for (int i = 0; i < 4; ++i) {
+-			const int s = sregs[i];
+-			const int t = sregs[swz[i]];
+-			fpr.MapDirtyInInV(tempregs[i], s, t);
++			fpr.SpillLockV(tempregs[i]);
++			fpr.MapRegV(tempregs[i], MAP_NOINIT | MAP_DIRTY);
++		}
++		for (int i = 0; i < 4; ++i) {
++			const int j = swz[i];
++			if (i > j) continue;
++			const int s = sregs[i], t = sregs[j];
+ 			if (maxLanes[sub & 1][i] != invert)
+-				fp.FCMP(fpr.V(s), fpr.V(t));  // max: s < t ? t : s
++				fp.FCMP(fpr.V(s), fpr.V(t));
+ 			else
+-				fp.FCMP(fpr.V(t), fpr.V(s));  // min: t < s ? t : s
++				fp.FCMP(fpr.V(t), fpr.V(s));
+ 			fp.FCSEL(fpr.V(tempregs[i]), fpr.V(t), fpr.V(s), CC_MI);
++			fp.FCSEL(fpr.V(tempregs[j]), fpr.V(s), fpr.V(t), CC_MI);
+ 		}
+ 
+ 		for (int i = 0; i < 4; ++i) {
+diff --git a/Common/GPU/Vulkan/VulkanRenderManager.cpp b/Common/GPU/Vulkan/VulkanRenderManager.cpp
+--- a/Common/GPU/Vulkan/VulkanRenderManager.cpp
++++ b/Common/GPU/Vulkan/VulkanRenderManager.cpp
+@@ -1037,6 +1037,9 @@
+ 				} else if (c.cmd == VKRRenderCommand::SCISSOR) {
+ 					curStepHasScissor_ = true;
+ 				}
++				// Only presence matters when this pass resumes.
++				if (curStepHasViewport_ && curStepHasScissor_)
++					break;
+ 			}
+ 			if (clearMask != 0) {
+ 				VkRenderData data{ VKRRenderCommand::CLEAR };

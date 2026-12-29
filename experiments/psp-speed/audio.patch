@@ -1,0 +1,186 @@
+diff --git a/diatom/src/audio.c b/diatom/src/audio.c
+index 27ba2d8..0ed88eb 100644
+--- a/diatom/src/audio.c
++++ b/diatom/src/audio.c
+@@ -27,6 +27,7 @@
+ #include <time.h>
+ 
+ #include "diatom.h"
++#include "psp_stretch.h"
+ #include "eqdsp.h"
+ #include "pace.h"
+ #include "../port/boost.h"   /* boost_pop_scale: the pop's gain, the launcher's rule */
+@@ -101,6 +102,17 @@ static int      g_dst_rate;         /* the device's frames a second */
+  * as before. */
+ #define HOLD_MARGIN_US 100000
+ static bool     g_hold;
++static bool g_stretch;
++static unsigned g_stretch_budget;
++static uint64_t g_extended;
++
++void diatom_audio_psp_budget(double us)
++{
++	if (!g_stretch) return;
++	unsigned n = us > 0 && us < 1e6 && g_dst_rate > 0 ? (unsigned)(us * g_dst_rate * 1e-6) : 0;
++	__atomic_store_n(&g_stretch_budget, n, __ATOMIC_RELAXED);
++}
++
+ static uint64_t g_held_us, g_held_pushes;
+ static double   g_integral;
+ static uint64_t g_dropped;      /* frames the port would not take */
+@@ -446,7 +458,12 @@ static void push(const int16_t *f, size_t n)
+ 	if (took < n) g_dropped += (uint64_t)(n - took);
+ }
+ 
+-void diatom_audio_hold(bool on) { g_hold = on; }
++void diatom_audio_hold(bool on)
++{
++	if (g_stretch && g_hold && !on && g_extended)
++		printf("diatom: PSP speaker extended by %llu frames\n", (unsigned long long)g_extended);
++	g_hold = on;
++}
+ uint64_t diatom_audio_held_us(void) { return g_held_us; }
+ uint64_t diatom_audio_held_pushes(void) { return g_held_pushes; }
+ 
+@@ -485,6 +502,11 @@ uint64_t diatom_audio_dropped(void) { return g_dropped; }
+ 
+ static void configure(double src_rate, int dst_rate, int capacity_frames)
+ {
++	const char *modes = getenv("ZY_PSP_TEST");
++	g_stretch = modes && strchr(modes, 'A');
++	g_extended = 0;
++	__atomic_store_n(&g_stretch_budget, 0, __ATOMIC_RELAXED);
++
+ 	/* A session starts where quiet already is, with no fade: the launcher
+ 	 * sends it before RUN, so a game started during the music is silent from
+ 	 * its first sample rather than faded out of a first loud one. */
+@@ -688,6 +710,28 @@ static int16_t clip(float v)
+ 	return (int16_t)(v > 0 ? v + 0.5f : v - 0.5f);
+ }
+ 
++/* Extend only a late PSP turn with space below the queue target. Use
++ * the resampled stereo, before EQ, volume and the mute fade. No output
++ * survives a state change, pause, fast forward or change of core. */
++static void push_speaker(const int16_t *data, size_t frames)
++{
++	static int16_t stretched[2 * OUT_CHUNK];
++	if (g_stretch && g_hold && !g_quiet && frames < OUT_CHUNK && g_capacity > 0) {
++		size_t want = __atomic_exchange_n(&g_stretch_budget, 0, __ATOMIC_RELAXED);
++		if (want) {
++			const size_t target = (size_t)g_capacity / 2, q = diatom_port_audio_queued();
++			if (q < target && frames < target - q) {
++				size_t room = target - q - frames;
++				size_t made = psp_stretch(stretched, OUT_CHUNK, data, frames, want < room ? want : room);
++				g_extended += made - frames;
++				frames = made;
++				data = stretched;
++			}
++		}
++	}
++	push(data, frames);
++}
++
+ static size_t push_input(const int16_t *in, size_t frames)
+ {
+ 	int16_t out[OUT_CHUNK * 2];
+@@ -752,7 +796,7 @@ static size_t push_input(const int16_t *in, size_t frames)
+ 		g_pos += g_ratio;
+ 
+ 		if (produced == OUT_CHUNK) {
+-			push(out, produced);
++			push_speaker(out, produced);
+ 			total += produced;
+ 			produced = 0;
+ 		}
+@@ -768,7 +812,7 @@ static size_t push_input(const int16_t *in, size_t frames)
+ 		g_pos  -= (double)keep;
+ 	}
+ 
+-	if (produced) { push(out, produced); total += produced; }
++	if (produced) { push_speaker(out, produced); total += produced; }
+ 	return total;
+ }
+ 
+diff --git a/diatom/src/diatom.h b/diatom/src/diatom.h
+index 57d9f86..cd20fb2 100644
+--- a/diatom/src/diatom.h
++++ b/diatom/src/diatom.h
+@@ -930,6 +930,7 @@ uint64_t diatom_audio_dropped(void);
+  * HOLD), for a core paced by its sound; and how long it waited this session,
+  * over how many pushes */
+ void     diatom_audio_hold(bool on);
++void     diatom_audio_psp_budget(double us);
+ uint64_t diatom_audio_held_us(void);
+ uint64_t diatom_audio_held_pushes(void);
+ 
+diff --git a/diatom/src/main.c b/diatom/src/main.c
+index 9fb37b2..fc19175 100644
+--- a/diatom/src/main.c
++++ b/diatom/src/main.c
+@@ -4445,6 +4445,9 @@ static int run_session_inner(const diatom_session *sn)
+ 		 * than be refused (audio.c, HOLD), at 1x: fast forward's own
+ 		 * silence is the loop's, and never waits */
+ 		diatom_audio_hold(sound_paced && !fast);
++		/* The game's own sound remains the clock. Only the speaker may
++		 * use extra samples when the previous turn fell behind. */
++		if (sound_paced) diatom_audio_psp_budget(fast ? 0.0 : sound_debt_us);
+ 		/* Only the last frame of a turn is drawn on the panel, so fast, a core
+ 		 * with a frameskip runs the frames before it unshown and skips their
+ 		 * drawing (env.c, diatom_env_frame_shown). A frame runs unshown while
+diff --git a/diatom/src/psp_stretch.h b/diatom/src/psp_stretch.h
+new file mode 100644
+index 0000000..da40cdb
+--- /dev/null
++++ b/diatom/src/psp_stretch.h
+@@ -0,0 +1,51 @@
++/* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
++/* Short stereo overlap-add for a PSP speaker underrun. The source clock
++ * stays on the original samples. The output includes at most one more
++ * period from inside this same block and never crosses a block boundary. */
++#ifndef PSP_STRETCH_H
++#define PSP_STRETCH_H
++#include <stdint.h>
++#include <stddef.h>
++#include <string.h>
++
++static size_t psp_stretch(int16_t *out, size_t cap, const int16_t *in, size_t n, size_t want)
++{
++	if (n > cap) return 0;
++	if (want > cap - n) want = cap - n;
++	if (want > n / 4) want = n / 4;
++	const size_t overlap = n < 512 ? n / 4 : 128;
++	const size_t split = n / 2;
++	size_t lag = 0;
++	uint64_t best = UINT64_MAX;
++	if (overlap >= 48 && want >= 40) {
++		/* Search both channels together. Favour the longer repeat when
++		 * several offsets have the same error. A poor match is safer
++		 * left as it is than made into a second attack. */
++		for (size_t k = want; k >= 40; k--) {
++			uint64_t err = 0, energy = 0;
++			for (size_t i = split * 2; i < (split + overlap) * 2; i++) {
++				const int64_t a = in[i], b = in[i - k * 2];
++				err += (a-b)*(a-b);
++				energy += a*a + b*b;
++				if (err >= best) break;
++			}
++			if (err < best && err * 8 < energy) { best = err; lag = k; }
++		}
++	}
++	if (!lag) {
++		memcpy(out, in, n * 2 * sizeof(*out));
++		return n;
++	}
++	memcpy(out, in, split * 2 * sizeof(*out));
++	for (size_t i = 0; i < overlap; i++) {
++		int a = (int)(overlap - i), b = (int)i;
++		for (int ch = 0; ch < 2; ch++) {
++			size_t j = 2 * (split+i) + ch;
++			out[j] = (int16_t)((a * in[j] + b * in[j - lag*2]) / (int)overlap);
++		}
++	}
++	size_t end = split + overlap;
++	memcpy(out + end * 2, in + (end - lag) * 2, (n + lag - end) * 2 * sizeof(*out));
++	return n + lag;
++}
++#endif
