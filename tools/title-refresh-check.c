@@ -16,7 +16,7 @@ typedef struct { char folder[64], tag[16]; } system_cfg;
 typedef struct { int cursor; } coverflow;
 /* A shelf with folders (src/shelfdir.h) has every game in `all` and its
  * folders first in `list`; these have none */
-typedef struct { game_list list; game_list *all; int *owner; game_entry **ref; int sort, cursor, dropped, nfold; coverflow cf;
+typedef struct { game_list list; game_list *all; int *owner; game_entry **ref; bool as_listed; int sort, cursor, dropped, nfold; coverflow cf;
                  bool fav_first; int fav_from, nfav; } sysview;
 typedef struct { struct { int count; system_cfg systems[4]; } sys; sysview view[4]; int parked; int sys_cursor; bool running; } app;
 /* src/app.h's: the home's shelves and the systems turned off it (app.parked) */
@@ -45,6 +45,7 @@ static const char *game_roms_root(const system_cfg *s, const game_entry *g) { (v
 static const char *game_folder(const system_cfg *s, const game_entry *g) { (void)g; return s->folder; }
 static void mp4_order_view(sysview *v) { (void)v; failures++; }
 /* Album's group (src/shots_screen.h): no shelf here is it */
+static void shelf_pin_as_listed(app *a, int s) { (void)a; (void)s; }
 static bool shots_shelf(app *a, int s) { (void)a; (void)s; return false; }
 static int shelf_owner(app *a, int s, int i) { return a->view[s].owner ? a->view[s].owner[i] : s; }
 /* All Games' places (src/shelfbuild.h), stubbed: when they are read before a

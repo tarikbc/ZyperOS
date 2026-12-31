@@ -2087,6 +2087,11 @@ ROWS = [
         "with covers (`src/search_page.c`)",
         everywhere, add="nothing: it comes with the launcher", check="`make check-allgames`, `make check-searchpage`",
         since="1.1.3"),
+    row("Games and ports", "Smart Collections",
+        "Yes on every handheld: the launcher's own. A collection that fills itself with every game that has its words "
+        "in its name, with a place of its own on the home (`src/collect.c`)",
+        everywhere, add="nothing: it comes with the launcher", check="`make check-collect`, `make check-homesys`",
+        since="1.1.3"),
     row("Games and ports", "Free games on a new card",
         "Yes where its card's image has them in the second system slot (`starter.squashfs` in its board's "
         "`genimage.cfg`): a new card's first start copies them to the games partition (`res/starter/games.txt`)",
@@ -2917,6 +2922,7 @@ SITE = {
     "Rewind and Slow Motion": None,
     "Game Volume": None,
     "Search page and All Games": None,
+    "Smart Collections": None,
     "Free games on a new card": None,
     "Beehive packs": None,
     "MSX2 cartridges start with no BIOS brought": None,

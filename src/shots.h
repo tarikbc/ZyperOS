@@ -213,6 +213,7 @@ extern const char *shot_kb_text;
 extern kb_shot_secret shot_kb_secret;
 extern const char *shot_kb_title;
 extern int shot_kb_ss_user;      /* --kb-ss-user: the ScreenScraper sign-in's title */
+extern int shot_kb_collect;      /* --kb-collect: New Collection's words (1) or name (2) */
 extern int shot_kb_link;         /* --kb-link: the Link Cable's code, asked */
 extern int shot_kb_rename_shown; /* --kb-rename-shown: Rename's for a name shown only */
 extern int shot_kb_rename_empty; /* ... `empty`: its field emptied */

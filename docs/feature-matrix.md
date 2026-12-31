@@ -128,6 +128,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Search page and All Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
+| Smart Collections | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | Free games on a new card | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Beehive packs | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | MSX2 cartridges start with no BIOS brought | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
@@ -1330,6 +1331,27 @@ The second slot's name where the profile's `card_slots` is 2.
 <details><summary>How the table knows</summary>
 
 Yes on every handheld: the launcher's own. All Games as a shelf of every system's games, and a Search page with covers (`src/search_page.c`).
+
+</details>
+
+### Smart Collections
+
+- **GKD Pixel 2** (Not tried yet): it is the same on every handheld, and nobody has tried it on a Pixel 2 yet. ([Board #521](https://zyperos.com/board/521))
+- **TrimUI Brick** (Not tried yet): it is the same on every handheld, and nobody has tried it on a Brick yet. ([Board #521](https://zyperos.com/board/521))
+- **TrimUI Smart Pro** (Not tried yet): it is the same on every handheld, and nobody has tried it on a Smart Pro yet. ([Board #521](https://zyperos.com/board/521))
+- **R36S** (Not tried yet): it is the same on every handheld, and only a version of it for 1.1.2 has run on an R36S. ([Board #521](https://zyperos.com/board/521))
+- **Anbernic RG35XX SP** (Not tried yet): it is the same on every handheld, and nobody has tried it on an RG35XX SP yet. ([Board #521](https://zyperos.com/board/521))
+- **BatleXP G350** (Not tried yet): it is the same on every handheld, and nobody has tried it on a G350 yet. ([Board #521](https://zyperos.com/board/521))
+- **TrimUI Smart Pro S** (Not tried yet): it is the same on every handheld, and nobody has tried it on a Smart Pro S yet. ([Board #521](https://zyperos.com/board/521))
+- **R36S Plus** (Not tried yet): it is the same on every handheld, and nobody has tried it on an R36S Plus yet. ([Board #521](https://zyperos.com/board/521))
+- **R36H** (Not tried yet): it is the same on every handheld, and nobody has tried it on an R36H yet. ([Board #521](https://zyperos.com/board/521))
+- **Powkiddy RGB20S** (Not tried yet): it is the same on every handheld, and nobody has tried it on an RGB20S yet. ([Board #521](https://zyperos.com/board/521))
+- **TrimUI Brick Pro** (Not tried yet): it is the same on every handheld, and nobody has tried it on a Brick Pro yet. ([Board #521](https://zyperos.com/board/521))
+- **R36 Ultra X** (Not tried yet): it is the same on every handheld, and nobody has tried it on an R36 Ultra X yet. ([Board #521](https://zyperos.com/board/521))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: the launcher's own. A collection that fills itself with every game that has its words in its name, with a place of its own on the home (`src/collect.c`).
 
 </details>
 

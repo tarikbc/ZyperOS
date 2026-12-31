@@ -64,7 +64,7 @@ static const char *const LOSES[] = {
 	"wifi-forget", "wifi-forget-joined", "pico8-restart-display", "pico8-restart-buttons",
 	"pico8-reset", "game-reset", "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every",
 	"storage-unused-art", "storage-old-states", "storage-system-snaps", "storage-media-folder",
-	"storage-media-file", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states", "collection-delete", "playlist-delete",
+	"storage-media-file", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states", "collection-delete", "smart-collection-delete", "playlist-delete",
 	"album-forever", "album-forever-stays", "album-full", "album-full-stays", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
 	"reset-buttons-game", "reset-buttons-all", "dl-sign-out", "dl-delete-videos", "dl-delete-cheats",
 	"dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget", "storage-ds-copies",

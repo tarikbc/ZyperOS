@@ -28,6 +28,7 @@
 #include "pminstall.h"
 #include "portzip_run.h"
 #include "savedlib.h"
+#include "search.h"     /* sr_fold */
 #include "shelf_draw.h"   /* no_games */
 #include "shelfdir.h"
 #include "album_read.h"
@@ -362,7 +363,9 @@ static void group_drop(app *a, const char *tag)
 		if (v->tex && v->tex[i]) SDL_DestroyTexture(v->tex[i]);
 	free(v->tex); free(v->tw); free(v->th); free(v->cb);
 	free(v->list.items);
+	free(v->ref);                       /* places, no copies (gather_places) */
 	free(v->owner);
+	v->ref = NULL;
 	v->owner = NULL;
 	v->list.count = 0;
 	shelf_remove(a, at);
@@ -621,24 +624,137 @@ static bool coll_resolve(const app *a, const char *folder, const char *file, int
 	return false;
 }
 
-/* Collection c's games on the shelves, into items and owner (up to max), in
- * its list's order, each once; how many */
-static int coll_gather(const app *a, int c, game_entry *items, int *owner, int max)
+/* What each collection's filter finds (coll_filter): bit c of a game's word,
+ * by its shelf's first place and its own in it. Every game's name folded one
+ * time for all of them: a card can have thirty thousand. NULL with no filter
+ * on the card, or no memory. */
+typedef struct {
+	uint64_t *in;
+	int at[CFG_MAX_SYSTEMS];
+} coll_found;
+_Static_assert(COLL_MAX <= 64, "a bit a collection");
+
+/* No app, and no entry that is no game (Splore, PortMaster itself), as on
+ * All Games */
+static bool allgames_takes(const app *a, int si, const game_entry *g);
+
+static coll_found coll_find_all(const app *a)
+{
+	coll_found f = { 0 };
+	int total = 0, nf = 0, with[COLL_MAX];
+
+	for (int c = 0; c < coll_count(); c++)
+		if (coll_filter_words(coll_filter(c))) with[nf++] = c;
+	for (int si = 0; si < sys_kept(a); si++) {
+		f.at[si] = total;
+		if (!a->view[si].owner && !is_mp4(&a->sys.systems[si])) total += sys_games_c(&a->view[si])->count;
+	}
+	if (!nf || !total || !(f.in = calloc((size_t)total, sizeof *f.in))) return f;
+	for (int si = 0; si < sys_kept(a); si++) {
+		const system_cfg *sc = &a->sys.systems[si];
+		const game_list *gl;
+
+		if (a->view[si].owner || is_mp4(sc)) continue;
+		gl = sys_games_c(&a->view[si]);
+		for (int k = 0; k < gl->count; k++) {
+			const game_entry *g = &gl->items[k];
+			char title[sizeof g->title * 2], name[sizeof g->name * 2];
+
+			if (!allgames_takes(a, si, g)) continue;
+			sr_fold(g->title, title, sizeof title);
+			sr_fold(g->name, name, sizeof name);
+			for (int w = 0; w < nf; w++)
+				if (coll_matches(with[w], title, name) &&
+				    !coll_without(with[w], game_system_folder(sc, g), g->file))
+					f.in[f.at[si] + k] |= (uint64_t)1 << with[w];
+		}
+	}
+	return f;
+}
+
+/* A shelf went in at `at` after `f` was made, and stayed: called once it is
+ * filled, as one that is not is taken out again (group_fill) */
+static void coll_found_shift(coll_found *f, int at)
+{
+	memmove(&f->at[at + 1], &f->at[at], (size_t)(CFG_MAX_SYSTEMS - 1 - at) * sizeof f->at[0]);
+}
+
+static bool coll_found_in(const coll_found *f, int c, int si, int k)
+{
+	return f->in && (f->in[f->at[si] + k] >> c & 1);
+}
+
+/* Collection c's games on the shelves, into new lists: its list's own in
+ * their order, then what its filter finds, by the home's order of the
+ * systems; each once. Places, as All Games' are: a pointer to each game
+ * where its own system keeps it, never a copy, since a filter can find every
+ * game of a full card. How many, and 0 with nothing made. */
+static int coll_gather(app *a, int c, const coll_found *f, game_entry ***ref_out, int **owner_out)
 {
 	char folder[COLL_LINE], file[COLL_LINE];
-	int n = 0, si, k, j;
+	game_entry **ref;
+	int *owner, want = 0, n = 0, listed, si, k, j;
 
-	for (int l = 0; l < coll_lines(c) && (!items || n < max); l++) {
+	*ref_out = NULL;
+	*owner_out = NULL;
+	for (si = 0; f->in && si < sys_kept(a); si++)
+		if (!a->view[si].owner && !is_mp4(&a->sys.systems[si]))
+			for (k = 0; k < sys_games_c(&a->view[si])->count; k++) want += coll_found_in(f, c, si, k);
+	want += coll_games(c);
+	if (!want) return 0;
+	ref = malloc((size_t)want * sizeof *ref);
+	owner = malloc((size_t)want * sizeof *owner);
+	if (!ref || !owner) { free(ref); free(owner); return 0; }
+	for (int l = 0; l < coll_lines(c); l++) {
+		game_entry *g;
+
 		if (!coll_game(c, l, folder, sizeof folder, file, sizeof file) ||
 		    !coll_resolve(a, folder, file, &si, &k))
 			continue;
-		if (!items) { n++; continue; }
-		for (j = 0; j < n; j++)
-			if (owner[j] == si && !strcmp(items[j].file, file)) break;
+		g = &sys_games(&a->view[si])->items[k];
+		for (j = 0; j < n && ref[j] != g; j++) ;
 		if (j < n) continue;                       /* a list naming it twice */
-		items[n] = sys_games_c(&a->view[si])->items[k];
-		items[n].added = l;
+		ref[n] = g;
 		owner[n++] = si;
+	}
+	listed = n;
+	for (si = 0; f->in && si < sys_kept(a); si++) {
+		game_list *gl = sys_games(&a->view[si]);
+
+		if (a->view[si].owner || is_mp4(&a->sys.systems[si])) continue;
+		for (k = 0; k < gl->count; k++) {
+			if (!coll_found_in(f, c, si, k)) continue;
+			for (j = 0; j < listed && ref[j] != &gl->items[k]; j++) ;
+			if (j < listed) continue;
+			ref[n] = &gl->items[k];
+			owner[n++] = si;
+		}
+	}
+	if (!n) { free(ref); free(owner); return 0; }
+	*ref_out = ref;
+	*owner_out = owner;
+	return n;
+}
+
+int shelf_filter_count(const app *a, const char *filter)
+{
+	int n = 0;
+
+	if (!coll_filter_words(filter)) return 0;
+	coll_draft(filter);
+	for (int si = 0; si < sys_kept(a); si++) {
+		const game_list *gl;
+
+		if (a->view[si].owner || is_mp4(&a->sys.systems[si])) continue;
+		gl = sys_games_c(&a->view[si]);
+		for (int k = 0; k < gl->count; k++) {
+			char title[LIB_NAME * 2], name[LIB_NAME * 2];
+
+			if (!allgames_takes(a, si, &gl->items[k])) continue;
+			sr_fold(gl->items[k].title, title, sizeof title);
+			sr_fold(gl->items[k].name, name, sizeof name);
+			n += coll_matches(COLL_DRAFT, title, name);
+		}
 	}
 	return n;
 }
@@ -669,7 +785,7 @@ int shelf_coll_games(void)
 	return g_coll_games;
 }
 
-static int coll_count_games(const app *a)
+static int coll_count_games(const app *a, const coll_found *f)
 {
 	char folder[COLL_LINE], file[COLL_LINE];
 	int at[CFG_MAX_SYSTEMS + 1], total = 0, n = 0, si, k;
@@ -680,29 +796,36 @@ static int coll_count_games(const app *a)
 		total += sys_games_c(&a->view[si])->count;
 	}
 	if (!(seen = calloc((size_t)(total ? total : 1), 1))) return 0;
-	for (int c = 0; c < coll_count(); c++)
+	for (int c = 0; c < coll_count(); c++) {
+		if (coll_home(c, NULL, 0)) continue;      /* counted on its own place */
 		for (int l = 0; l < coll_lines(c); l++)
 			if (coll_game(c, l, folder, sizeof folder, file, sizeof file) &&
-			    coll_resolve(a, folder, file, &si, &k) && si < CFG_MAX_SYSTEMS && !seen[at[si] + k]) {
-				seen[at[si] + k] = 1;
-				n++;
-			}
+			    coll_resolve(a, folder, file, &si, &k)) seen[at[si] + k] = 1;
+		for (si = 0; f->in && si < sys_kept(a); si++)
+			if (!a->view[si].owner && !is_mp4(&a->sys.systems[si]))
+				for (k = 0; k < sys_games_c(&a->view[si])->count; k++)
+					if (coll_found_in(f, c, si, k)) seen[at[si] + k] = 1;
+	}
+	for (k = 0; k < total; k++) n += seen[k];
 	free(seen);
 	return n;
 }
 
 /* The top's entries, a folder card a collection with a game here, into a
  * new list; how many, or -1 with no memory */
-static int coll_top(const app *a, int self, game_entry **items_out, int **owner_out)
+static int coll_top(app *a, int self, const coll_found *f, game_entry **items_out, int **owner_out)
 {
 	game_entry *items = calloc(COLL_MAX, sizeof *items);
 	int *owner = calloc(COLL_MAX, sizeof *owner), n = 0;
 
 	if (!items || !owner) { free(items); free(owner); return -1; }
 	for (int c = 0; c < coll_count(); c++) {
-		int games = coll_gather(a, c, NULL, NULL, COLL_LINES);
+		game_entry **in;
+		int *whose, games = coll_home(c, NULL, 0) ? 0 : coll_gather(a, c, f, &in, &whose);
 
 		if (!games) continue;
+		free(in);
+		free(whose);
 		snprintf(items[n].name, sizeof items[n].name, "%s", coll_name(c));
 		snprintf(items[n].title, sizeof items[n].title, "%s", coll_name(c));
 		snprintf(items[n].file, sizeof items[n].file, "%s", coll_name(c));
@@ -718,7 +841,7 @@ static int coll_top(const app *a, int self, game_entry **items_out, int **owner_
 /* Build the Collections shelf, at its top: after Favorites and Recents,
  * first when there are neither; none with no collection that has a game on
  * the shelves, as an empty Favorites shows none */
-static void build_collections_shelf(app *a)
+static void build_coll_folders(app *a, coll_found *f)
 {
 	game_entry *items;
 	int *owner, n, at, fav, rec;
@@ -731,26 +854,222 @@ static void build_collections_shelf(app *a)
 	fav = group_at(a, HOMESYS_FAV);
 	rec = group_at(a, HOMESYS_RECENT);
 	at = (fav > rec ? fav : rec) + 1;
-	if ((n = coll_top(a, at, &items, &owner)) <= 0) {
+	if ((n = coll_top(a, at, f, &items, &owner)) <= 0) {
 		if (n == 0) { free(items); free(owner); }
 		fprintf(stderr, "scan: %-16s none with a game on the shelves (%d list%s)\n", "Collections",
 		        coll_count(), coll_count() == 1 ? "" : "s");
 		return;
 	}
+	g_coll_games = coll_count_games(a, f);
 	shelf_insert(a, at);
 	if (!group_fill(a, at, T(S_LIBRARY_COLLECTIONS), HOMESYS_COLL, "COLLECTIONS.png", items, owner, n))
 		return;
+	coll_found_shift(f, at);
 	a->view[at].nfold = n;
 	a->view[at].sort = SORT_LIST;
-	g_coll_games = coll_count_games(a);
 	fprintf(stderr, "scan: %-16s %d collection%s, %d game%s\n", "Collections", n, n == 1 ? "" : "s",
 	        g_coll_games, g_coll_games == 1 ? "" : "s");
 }
 
+/* The place on the home of each collection that has its own (coll_home), in
+ * A to Z after Favorites, Recents and Collections, before All Games and the
+ * first system: a flat shelf of its games, as Favorites is, with its own name
+ * and picture (home_custom_art). In its list's order as it ships, which Sort By
+ * changes. Its games are places (sysview.ref), as All Games' are, and follow
+ * their systems' games with them (allgames_follow). */
+bool shelf_is_pin(const app *a, int s)
+{
+	return s >= 0 && s < a->sys.count && a->view[s].owner && a->sys.systems[s].tag[0] == COLL_PIN_TAG;
+}
+
+int shelf_pin_coll(const app *a, int s)
+{
+	char tag[8];
+
+	for (int c = 0; shelf_is_pin(a, s) && c < coll_count(); c++) {
+		coll_home_tag(c, tag, sizeof tag);
+		if (!strcmp(tag, a->sys.systems[s].tag)) return c;
+	}
+	return -1;
+}
+
+bool shelf_pin_land(app *a, const char *tag)
+{
+	int at = group_at(a, tag);
+
+	if (at < 0) return false;
+	a->sys_cursor = at;
+	a->tint = a->sys.systems[at].accent;
+	home_reset(&a->home, at, a->sys.count, plat_now_ms());
+	return true;
+}
+
+static void build_pins(app *a, coll_found *f)
+{
+	static const char *const before[] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL };
+	int at = 0, pins = 0;
+
+	home_custom_clear();
+	for (unsigned g = 0; g < sizeof before / sizeof *before; g++) {
+		int i = group_at(a, before[g]);
+
+		if (i >= at) at = i + 1;
+	}
+	for (int c = 0; c < coll_count() && pins < COLL_PINS; c++) {
+		char name[CFG_STR], tag[sizeof a->sys.systems[0].tag], pic[800];
+		game_entry **ref;
+		int *owner, n;
+
+		if (!coll_home(c, name, sizeof name)) continue;
+		coll_home_tag(c, tag, sizeof tag);
+		if (sys_kept(a) >= CFG_MAX_SYSTEMS || group_at(a, tag) >= 0) {
+			fprintf(stderr, "scan: no room on the home for %s\n", name);
+			continue;
+		}
+		if (!(n = coll_gather(a, c, f, &ref, &owner))) continue;
+		shelf_insert(a, at);
+		for (int i = 0; i < n; i++)
+			if (owner[i] >= at) owner[i]++;
+		if (!group_fill(a, at, name, tag, "COLLECTIONS.png", NULL, owner, n)) {
+			free(ref);
+			continue;
+		}
+		coll_found_shift(f, at);
+		a->view[at].ref = ref;
+		a->view[at].as_listed = true;
+		a->view[at].sort = SORT_LIST;
+		if (coll_picture(c, pic, sizeof pic) && access(pic, R_OK) == 0) home_custom_art(tag, pic);
+		fprintf(stderr, "scan: %-16s %d game%s, a place of its own, %zu bytes in places\n", name, n,
+		        n == 1 ? "" : "s", (size_t)n * (sizeof *ref + sizeof *owner));
+		at++;
+		pins++;
+	}
+}
+
+/* Where each place's cursor was, by its game, read before a system's games
+ * move (allgames_mark): its pointers name other games once they have */
+static struct {
+	bool set;
+	int n;
+	char tag[COLL_PINS][8];
+	group_keep at[COLL_PINS];
+} g_pins_was;
+
+static void pins_mark(const app *a)
+{
+	/* The first mark stands until the follow, as All Games' does */
+	if (g_pins_was.set) return;
+	g_pins_was.n = 0;
+	for (int i = 0; i < a->sys.count && g_pins_was.n < COLL_PINS; i++) {
+		int k = g_pins_was.n;
+
+		if (!shelf_is_pin(a, i)) continue;
+		snprintf(g_pins_was.tag[k], sizeof g_pins_was.tag[0], "%s", a->sys.systems[i].tag);
+		group_note(a, g_pins_was.tag[k], &g_pins_was.at[k]);
+		g_pins_was.n++;
+	}
+	g_pins_was.set = g_pins_was.n > 0;
+}
+
+static void drop_pins(app *a)
+{
+	for (int i = a->sys.count - 1; i >= 0; i--)
+		if (shelf_is_pin(a, i)) {
+			char tag[sizeof a->sys.systems[0].tag];
+
+			snprintf(tag, sizeof tag, "%s", a->sys.systems[i].tag);
+			group_drop(a, tag);
+		}
+	g_pins_was.set = false;
+}
+
+/* The shelf at `at`, a place, taken off when its last game left it: the
+ * player on it is on the home, and one after it is where they were */
+static void pin_gone(app *a, int at)
+{
+	char tag[sizeof a->sys.systems[0].tag];
+
+	snprintf(tag, sizeof tag, "%s", a->sys.systems[at].tag);
+	group_drop(a, tag);
+	if (a->sys_cursor == at) a->screen = SCREEN_SYSTEMS;
+	if (a->sys_cursor > at || a->sys_cursor >= a->sys.count) a->sys_cursor--;
+	if (a->sys_cursor < 0) a->sys_cursor = 0;
+	if (a->sys.count > 0) a->tint = a->sys.systems[a->sys_cursor].accent;
+	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+}
+
+static bool places_put(sysview *v, game_entry **ref, int *owner, int n);
+
+/* Every place's games taken again from its systems, in the order it had and
+ * its cursor on its game: allgames_follow's part for them */
+static void pins_follow(app *a)
+{
+	coll_found f;
+	int n, c;
+
+	pins_mark(a);
+	if (!g_pins_was.set) return;
+	g_pins_was.set = false;
+	texload_bump();
+	f = coll_find_all(a);
+	for (int k = 0; k < g_pins_was.n; k++) {
+		int at = group_at(a, g_pins_was.tag[k]);
+		game_entry **ref;
+		int *owner;
+
+		if (at < 0) continue;
+		c = shelf_pin_coll(a, at);
+		if (c < 0 || !(n = coll_gather(a, c, &f, &ref, &owner)) ||
+		    !places_put(&a->view[at], ref, owner, n)) {
+			pin_gone(a, at);
+			/* f's places are by shelf, and one went */
+			memmove(&f.at[at], &f.at[at + 1], (size_t)(CFG_MAX_SYSTEMS - 1 - at) * sizeof f.at[0]);
+			continue;
+		}
+		a->view[at].as_listed = true;
+		group_put_back(a, g_pins_was.tag[k], &g_pins_was.at[k]);
+		games_reset(&a->view[at].row, a->view[at].cursor, n, plat_now_ms());
+		a->view[at].lm.set = false;
+		a->view[at].gm.set = false;
+	}
+	free(f.in);
+}
+
+void shelf_pin_as_listed(app *a, int s)
+{
+	sysview *v = &a->view[s];
+	coll_found f;
+	game_entry **ref;
+	int *owner, n;
+
+	if (!shelf_is_pin(a, s) || v->as_listed) return;
+	f = coll_find_all(a);
+	n = coll_gather(a, shelf_pin_coll(a, s), &f, &ref, &owner);
+	free(f.in);
+	/* No memory: the order it has stays */
+	if (n != v->list.count) { free(ref); free(owner); return; }
+	free(v->ref);
+	free(v->owner);
+	v->ref = ref;
+	v->owner = owner;
+	v->as_listed = true;
+}
+
+static void build_collections_shelf(app *a)
+{
+	coll_found f = coll_find_all(a);
+
+	build_coll_folders(a, &f);
+	build_pins(a, &f);
+	free(f.in);
+}
+
 static void drop_collections_shelf(app *a)
 {
-	int at = group_at(a, HOMESYS_COLL);
+	int at;
 
+	drop_pins(a);
+	at = group_at(a, HOMESYS_COLL);
 	if (at >= 0) {
 		a->view[at].nfold = 0;
 		a->view[at].dir[0] = '\0';
@@ -767,16 +1086,32 @@ bool shelf_coll_show(app *a, int s, const char *dir)
 
 	if (s != group_at(a, HOMESYS_COLL)) return false;
 	if (c >= 0) {
-		int want = coll_gather(a, c, NULL, NULL, COLL_LINES);
+		coll_found f = coll_find_all(a);
 
-		if (want > 0 && (items = calloc((size_t)want, sizeof *items)) &&
-		    (owner = calloc((size_t)want, sizeof *owner)))
-			n = coll_gather(a, c, items, owner, want);
-		else { free(items); free(owner); items = NULL; owner = NULL; }
+		game_entry **ref;
+
+		n = coll_gather(a, c, &f, &ref, &owner);
+		free(f.in);
+		/* Copies, as this shelf's folders are: the one collection open */
+		if (n > 0 && !(items = malloc((size_t)n * sizeof *items))) {
+			free(ref); free(owner);
+			return false;
+		}
+		for (i = 0; i < n; i++) {
+			items[i] = *ref[i];
+			items[i].added = i;
+		}
+		free(ref);
 	}
 	/* Its top: asked for, or the collection went (deleted, emptied) */
 	inside = n > 0;
-	if (!inside && (n = coll_top(a, s, &items, &owner)) < 0) return false;
+	if (!inside) {
+		coll_found f = coll_find_all(a);
+
+		n = coll_top(a, s, &f, &items, &owner);
+		free(f.in);
+		if (n < 0) return false;
+	}
 	for (i = 0; v->tex && i < v->list.count; i++)
 		if (v->tex[i]) SDL_DestroyTexture(v->tex[i]);
 	free(v->tex); free(v->tw); free(v->th); free(v->cb);
@@ -812,6 +1147,10 @@ typedef struct {
 	bool had;
 	int sort, cursor;
 	char dir[COLL_NAME], tag[16], file[LIB_PATH];
+	/* and each place's of its own (build_pins) */
+	int npin;
+	char pin[COLL_PINS][8];
+	group_keep pins[COLL_PINS];
 } coll_keep;
 
 static void coll_note(const app *a, coll_keep *k)
@@ -820,6 +1159,11 @@ static void coll_note(const app *a, coll_keep *k)
 	const sysview *v;
 
 	memset(k, 0, sizeof *k);
+	pins_mark(a);
+	for (int i = 0; g_pins_was.set && i < g_pins_was.n; i++, k->npin++) {
+		memcpy(k->pin[i], g_pins_was.tag[i], sizeof k->pin[i]);
+		k->pins[i] = g_pins_was.at[i];
+	}
 	if (at < 0) return;
 	v = &a->view[at];
 	k->had = true;
@@ -837,6 +1181,7 @@ static void coll_put_back(app *a, const coll_keep *k)
 	int at = group_at(a, HOMESYS_COLL), c = -1;
 	sysview *v;
 
+	for (int i = 0; i < k->npin; i++) group_put_back(a, k->pin[i], &k->pins[i]);
 	if (at < 0) return;
 	v = &a->view[at];
 	if (k->had) v->sort = k->sort;
@@ -1073,6 +1418,7 @@ void refresh_favorites_shelf(app *a)
 	texload_bump();
 	char tag[sizeof a->sys.systems[0].tag];
 	int cur, i, order = 0;
+	bool sorted = false;
 
 	if (a->sys.count <= 0) return;
 	snprintf(tag, sizeof tag, "%s", a->sys.systems[a->sys_cursor].tag);
@@ -1111,8 +1457,14 @@ void refresh_favorites_shelf(app *a)
 	/* And every console shelf with Favorites First on (DESIGN.md 11.70): a
 	 * game marked goes up among its favorites, one taken away back among
 	 * the others, at its place in the shelf's order, the cursor with it */
+	allgames_hold(true);
 	for (i = 0; i < a->sys.count; i++)
-		if (a->view[i].fav_first && fav_first_offered(a, i)) sort_shelf_keep(a, i);
+		if (a->view[i].fav_first && fav_first_offered(a, i)) {
+			sort_shelf_keep(a, i);
+			sorted = sorted || !a->view[i].owner;
+		}
+	allgames_hold(false);
+	if (sorted) allgames_follow(a);
 	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
 }
 
@@ -1159,13 +1511,20 @@ void refresh_recents_shelf(app *a)
  * and that system in `owner`, so a game is never copied (my pick in the
  * All Games lab, 2026-12-16). */
 
-/* Whether game `g` of system `si` is one of All Games' */
-static bool allgames_takes(const app *a, int si, const game_entry *g)
+static bool is_ports(const system_cfg *s);
+
+bool shelf_is_game(const system_cfg *s, const game_entry *g)
 {
 	/* Nor an app, nor the store's entry on the Apps shelf: All Games lists
 	 * games (src/apps_screen.h) */
-	return !g->folder && !pm_is_entry(a, si, g) && !is_apps(&a->sys.systems[si]) &&
-	       !(!strcmp(a->sys.systems[si].tag, P8_TAG) && splore_file(g->file));
+	return !g->folder && !(is_ports(s) && !strcasecmp(g->file, PM_SCRIPT)) && !is_apps(s) &&
+	       !(!strcmp(s->tag, P8_TAG) && splore_file(g->file));
+}
+
+/* Whether game `g` of system `si` is one of All Games' */
+static bool allgames_takes(const app *a, int si, const game_entry *g)
+{
+	return shelf_is_game(&a->sys.systems[si], g);
 }
 
 /* Every game's place and system, in the systems' order; false with none,
@@ -1210,7 +1569,8 @@ int shelf_all_at(const app *a)
 	return group_at(a, HOMESYS_ALL);
 }
 
-/* After the other groups, or first when there is none */
+/* After the other groups and the collections' places, or first when there is
+ * none */
 static int allgames_place(const app *a)
 {
 	static const char *const before[] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL };
@@ -1221,6 +1581,8 @@ static int allgames_place(const app *a)
 
 		if (g + 1 > at) at = g + 1;
 	}
+	for (int i = at; i < a->sys.count; i++)
+		if (shelf_is_pin(a, i)) at = i + 1;
 	return at;
 }
 
@@ -1295,8 +1657,9 @@ static void drop_allgames_shelf(app *a)
 	shelf_remove(a, at);
 }
 
-/* While every shelf is sorted (sort_all): one follow at its end */
-static bool g_allgames_hold;
+/* While every shelf is sorted (sort_all): one follow at its end. Held twice
+ * by a rename, whose refresh of Favorites holds it too */
+static int g_allgames_hold;
 
 /* The game All Games' cursor was on before a system's games moved: its
  * place is a pointer into them, so once they have moved it names whichever
@@ -1307,7 +1670,7 @@ static struct {
 	char file[LIB_PATH];
 } g_allgames_was;
 
-void allgames_mark(const app *a)
+static void all_mark(const app *a)
 {
 	int at = group_at(a, HOMESYS_ALL);
 	const sysview *v;
@@ -1321,41 +1684,22 @@ void allgames_mark(const app *a)
 	snprintf(g_allgames_was.file, sizeof g_allgames_was.file, "%s", v->ref[v->cursor]->file);
 }
 
-void allgames_hold(bool hold)
+void allgames_mark(const app *a)
 {
-	g_allgames_hold = hold;
+	all_mark(a);
+	pins_mark(a);
 }
 
-/* All Games' places taken again from its systems, in place: called when a
- * system's games moved or were let go (sort_shelf on a system's shelf,
- * sort_all's end, a rename, the titles read again), so no place names
- * another game. Its order, Favorites First, cursor (by the game) and View
- * kept; its textures let go, as its indices now name other games. */
-void allgames_follow(app *a)
+void allgames_hold(bool hold)
 {
-	int at = group_at(a, HOMESYS_ALL), n, i, cur = -1, owner_was = -1;
-	game_entry **ref;
-	int *owner;
-	char file[LIB_PATH] = "";
-	sysview *v;
+	g_allgames_hold += hold ? 1 : -1;
+}
 
-	if (g_allgames_hold) return;
-	/* Nothing moved since it was read: the place still names its game */
-	allgames_mark(a);
-	if (g_allgames_was.set) {
-		snprintf(file, sizeof file, "%s", g_allgames_was.file);
-		owner_was = g_allgames_was.owner;
-		g_allgames_was.set = false;
-	}
-	if (at < 0) return;
-	v = &a->view[at];
-	texload_bump();
-	if (!allgames_gather(a, &ref, &owner, &n)) {
-		/* No game is left to it: the shelf goes, as Favorites' does */
-		drop_allgames_shelf(a);
-		return;
-	}
-	for (i = 0; i < v->list.count; i++)
+/* `v`'s places changed for these, its textures let go; false with no memory,
+ * the new ones freed and the shelf as it was */
+static bool places_put(sysview *v, game_entry **ref, int *owner, int n)
+{
+	for (int i = 0; i < v->list.count; i++)
 		if (v->tex && v->tex[i]) { SDL_DestroyTexture(v->tex[i]); v->tex[i] = NULL; }
 	if (n != v->list.count) {
 		SDL_Texture **tex = calloc((size_t)n, sizeof *tex);
@@ -1364,8 +1708,7 @@ void allgames_follow(app *a)
 
 		if (!tex || !tw || !th || !cb) {
 			free(tex); free(tw); free(th); free(cb); free(ref); free(owner);
-			drop_allgames_shelf(a);
-			return;
+			return false;
 		}
 		free(v->tex); free(v->tw); free(v->th); free(v->cb);
 		v->tex = tex; v->tw = tw; v->th = th; v->cb = cb;
@@ -1379,6 +1722,45 @@ void allgames_follow(app *a)
 	v->ref = ref;
 	v->owner = owner;
 	v->list.count = n;
+	return true;
+}
+
+/* All Games' places taken again from its systems, in place: called when a
+ * system's games moved or were let go (sort_shelf on a system's shelf,
+ * sort_all's end, a rename, the titles read again), so no place names
+ * another game. Its order, Favorites First, cursor (by the game) and View
+ * kept; its textures let go, as its indices now name other games. The
+ * collections' places on the home the same, before it. */
+void allgames_follow(app *a)
+{
+	int at, n, i, cur = -1, owner_was = -1;
+	game_entry **ref;
+	int *owner;
+	char file[LIB_PATH] = "";
+	sysview *v;
+
+	if (g_allgames_hold) return;
+	pins_follow(a);
+	at = group_at(a, HOMESYS_ALL);
+	/* Nothing moved since it was read: the place still names its game */
+	all_mark(a);
+	if (g_allgames_was.set) {
+		snprintf(file, sizeof file, "%s", g_allgames_was.file);
+		owner_was = g_allgames_was.owner;
+		g_allgames_was.set = false;
+	}
+	if (at < 0) return;
+	v = &a->view[at];
+	texload_bump();
+	if (!allgames_gather(a, &ref, &owner, &n)) {
+		/* No game is left to it: the shelf goes, as Favorites' does */
+		drop_allgames_shelf(a);
+		return;
+	}
+	if (!places_put(v, ref, owner, n)) {
+		drop_allgames_shelf(a);
+		return;
+	}
 	sort_shelf(a, at);
 	for (i = 0; file[0] && i < n; i++)
 		if (v->owner[i] == owner_was && !strcmp(v->ref[i]->file, file)) { cur = i; break; }
@@ -3767,6 +4149,8 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 	/* Every index from here on can name another game */
 	free_all_textures(a);
 	SDL_AtomicIncRef(&g_lib_gen);       /* a check that read the card before is moot */
+	/* All Games' places and the collections' once, at the end */
+	allgames_hold(true);
 	sort_shelf(a, si);
 	if (was[0] && (at = lib_find_entry(&v->list, NULL, 0, was)) >= 0) v->cursor = at;
 	cf_reset(&v->cf, v->cursor);
@@ -3780,6 +4164,7 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 	/* Album's group stays as it is: its pictures keep the names they were
 	 * taken with, and their count is the same (DESIGN.md 11.68) */
 	/* All Games' places, its system's games sorted again */
+	allgames_hold(false);
 	allgames_follow(a);
 	/* A second card's copy of it is a copy no longer: onto the shelves under
 	 * the name it kept, as after Delete Game (src/card2lib.h) */

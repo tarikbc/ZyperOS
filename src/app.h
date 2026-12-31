@@ -83,8 +83,12 @@ typedef struct {
 	 * All Games lab, 2026-12-16: places). Read a shelf's game with
 	 * sv_game, never list.items. A system's games moved or let go
 	 * (sort_shelf, a scan, a delete, a rename) take All Games' places with
-	 * them: allgames_follow builds it again (src/shelfbuild.h). */
+	 * them: allgames_follow builds it again (src/shelfbuild.h). The place
+	 * of a collection on the home the same; as_listed: in the order they
+	 * were gathered in, its list's (SORT_LIST), which no field of a game
+	 * keeps, so another order has them gathered again for it. */
 	game_entry **ref;
+	bool as_listed;
 	/* MP4's shelf only, NULL on every other: the album card k is. A card's
 	 * cover, a fetched cover landing on it, and A on it all go by the album,
 	 * and with two orders a card's place is no longer its album's number. */

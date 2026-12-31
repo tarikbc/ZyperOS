@@ -19,6 +19,7 @@
 #include <stddef.h>
 
 #include "menu.h"
+#include "collect.h"   /* COLL_MAX */
 #include "config.h"
 #include "wifi.h"
 #include "audioout.h"
@@ -283,10 +284,13 @@ typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VI
  * cursor's Rename and Delete Collection, the shelf's Sort By (its own four,
  * Added first) and View between them; in one, that collection's count and
  * Random Game first, and Remove from Collection, the game under the cursor
- * out of it, before Delete Collection, which asks first. */
-typedef enum { SMC_GAMES, SMC_RANDOM, SMC_SORT, SMC_VIEW, SMC_RENAME, SMC_REMOVE,
+ * out of it, before Delete Collection, which asks first. After View, on both:
+ * Filter, the words that put games in it by their names, and Show on
+ * Home, which takes it out of the Collections shelf to a place of its own;
+ * there its menu is the one in a collection. */
+typedef enum { SMC_GAMES, SMC_RANDOM, SMC_SORT, SMC_VIEW, SMC_FILTER, SMC_HOME, SMC_RENAME, SMC_REMOVE,
                SMC_DELETE } sm_coll_row;
-#define SM_COLL_ROWS 7
+#define SM_COLL_ROWS 9
 /* Which rows, top (`inside` false) or in a collection, in order, into out;
  * how many */
 int sys_menu_coll_rows(bool inside, sm_coll_row *out);
@@ -425,6 +429,8 @@ typedef struct {
 	const struct menu_choice *pic_choice;
 	bool coll_inside;        /* and it shows one collection, coll_name */
 	const char *coll_name;   /* the collection under the cursor, or shown */
+	const char *coll_filter; /* its filter as written, "" or NULL for none */
+	bool coll_home;          /* and it has a place of its own on the home */
 	bool mp4;               /* or MP4's; see SM_MP4_ROWS */
 	bool mp4_books;         /* and it shows books rather than music */
 	bool mp4_videos;        /* or videos */
@@ -844,14 +850,23 @@ typedef struct {
 	bool coll;
 	/* The card has a picture (shelf_shots_have): Album has its row */
 	bool shots;
+	/* The smart collections (one with a filter, or a place of its own on the
+	 * home: src/collect.h), in a box of their own before the systems: HS_SMART,
+	 * a switch for all of them, On with any on; each by its tag; HS_NEW, which
+	 * makes one */
+	const char *const *pins, *const *pin_tags;
+	const bool *pin_on;
+	int n_pins;
 } homesys_ui;
+#define HS_NEW "+"
+#define HS_SMART "+*"
 /* The groups' rows first: Favorites, Recents, Collections, Album and
  * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
  * counts the first four and the systems: All Games is Off as it ships, so a
  * new card's value is All, as before it came (my pick in its lab). */
 #define HS_GROUPS 5
 #define HS_COUNTED 4
-#define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
+#define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + COLL_MAX + 9)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
 
 /* Find a translated label in this build, or -1 when the row is absent.

@@ -48,6 +48,27 @@ typedef enum {
 	COLL_NAME_TAKEN,       /* another collection has it, in any case */
 } coll_name_err;
 
+/* Three notes a collection's file can hold, each a line. They start with #,
+ * so a ZyperOS before them, MinUI and NextUI read them as notes and keep them:
+ *
+ *   #match: mario, yoshi, -kart    its filter: every game with one of these
+ *       in its name is in it too, one copied to the card later as well. A
+ *       comma is "or", several words are found together, a word matches from
+ *       its start ("poke" finds Pokemon, "sonic" not Supersonic), case and
+ *       accents do not count, and one with - before it leaves out what it
+ *       finds. A game listed by its path is in whatever the filter says.
+ *   #home                          a place of its own on the home, not a folder
+ *       on the Collections shelf; "#home: Its Name" names it there otherwise
+ *   #without: /Roms/GBA/A.gba      a game the filter finds and the player took
+ *       out (Remove from Collection)
+ *
+ * Its picture there is Collections/<name>.png, any size, when the card has
+ * one. */
+#define COLL_PINS   8             /* places of their own on the home */
+#define COLL_PIN_TAG '+'          /* the first letter of such a place's tag */
+#define COLL_TERMS  24            /* a filter's words, those left out too */
+#define COLL_FILTER 256           /* a filter's bytes, its terminator in */
+
 /* Every Collections/<name>.txt on `card`, read again; a missing folder is no
  * collection. The card's root is kept for the writes. */
 void coll_load(const char *card);
@@ -60,6 +81,30 @@ int         coll_count(void);
 const char *coll_name(int i);
 /* The collection named `name`, in any case, or -1 */
 int         coll_find(const char *name);
+
+/* Whether collection i has a place of its own on the home; its name there
+ * into out */
+bool coll_home(int i, char *out, size_t n);
+/* That place's tag, for the settings kept by it: '+' and six letters made
+ * from the collection's name, so two names, and names in any script, have
+ * two tags */
+void coll_home_tag(int i, char *out, size_t n);
+/* Its picture's path on the card, whether the file is there or not */
+bool coll_picture(int i, char *out, size_t n);
+/* Its filter as written, "" for none */
+const char *coll_filter(int i);
+/* Whether its filter takes a game by its title and its file's name, both
+ * folded (sr_fold, src/search.h): one game is folded once for them all */
+bool coll_matches(int i, const char *title, const char *name);
+/* Whether the player took this game out of what its filter finds */
+bool coll_without(int i, const char *folder, const char *file);
+/* A filter's words read without a collection: how many it looks for, those
+ * left out not counted. 0 finds nothing. */
+int  coll_filter_words(const char *filter);
+/* A filter not in any collection yet, for coll_matches(COLL_DRAFT, ...):
+ * what it would find, before it is kept */
+#define COLL_DRAFT  (-2)
+void coll_draft(const char *filter);
 
 /* How many lines collection i has, games or not */
 int  coll_lines(int i);
@@ -84,6 +129,13 @@ coll_name_err coll_name_check(const char *name, int self);
 /* A collection made with its first game, its file written; its index, or -1
  * when the name cannot be one (coll_name_check) or the card refused */
 int  coll_create(const char *name, const char *folder, const char *file);
+/* A collection made of a filter, its file written; its index, or -1 */
+int  coll_create_filter(const char *name, const char *filter, bool home);
+/* Collection i's filter ("" for none) and its place on the home, written
+ * through; its games by path and its other notes stay as they are */
+bool coll_set(int i, const char *filter, bool home);
+/* The game its filter finds left out of it, written through */
+bool coll_leave_out(int i, const char *folder, const char *file);
 /* Collection i renamed, its file with it; its index after (the order is A to
  * Z), or -1 and nothing changed */
 int  coll_rename(int i, const char *name);

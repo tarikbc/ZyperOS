@@ -1474,9 +1474,26 @@ system's core. MENU on the shelf, headed by the collection's name:
 | **Random Game** | in a collection: one of its games, picked and started |
 | **Sort By** | `Added` (the order the games went in, to start with), `Name`, `Last Played` or `System` (the home's order of the systems). One order for every collection |
 | **View** | `Covers`, `Grid` or `List`, as on any shelf |
+| **Filter** | the words that put games in it by their names, or `None` (below) |
+| **Show on Home** | `On` gives the collection a place of its own on the home, beside the systems; `Off` makes it a folder here |
 | **Rename** | a new name for the collection, on the keyboard |
 | **Remove from Collection** | in a collection: the game under the cursor out of it. The game stays on the card |
 | **Delete Collection** | asks first, the cursor on **Cancel**. The list goes; its games stay on the card |
+
+**A filter** makes a smart collection. It fills by itself, with every game that has a word in its name: `zelda` for
+one series, `mario, yoshi` for two. It finds games only, never an app. A comma means "or", and a word with `-` before it leaves games
+out: `mario, -kart` is every Mario game but the kart ones. A word matches from its start, so `sonic`
+does not find Supersonic; case and accents do not count. A game you copy to the card later joins by
+itself. Remove from Collection takes out one game the filter found, and Add to Collection puts in
+one it did not.
+
+**A place of its own on the home.** **MENU > Display > Home Systems** has the smart collections in a
+part of their own, before the systems. **New Smart Collection** asks for the words, then a name: the
+keyboard says how many games were found. The home then shows the collection next to Collections,
+before the first system. **Smart Collections** turns all of them on or off, and Left or Right on one
+turns that one. One that is off is a folder in Collections again. A on one opens its page, with **Show on Home** and **Delete Smart Collection**. Up to 8
+collections can be on the home. A collection's picture is `Collections/<name>.png` on the card, a PNG of
+any size you put there yourself; without one it wears the picture of Collections.
 
 MENU > Home Systems can hide the group. A game you rename or delete on the handheld follows into
 every list.
@@ -1485,7 +1502,9 @@ On the card, each collection is a text file, `Collections/<name>.txt`, one game 
 path from the card's root: `/Roms/SNES/Chrono Trigger (USA).sfc`. This is the format MinUI and
 NextUI use, so a list from another handheld, or one you write by hand, shows up after a rescan.
 A line for a game that is not on the card stays in the file and comes back with the game. Lines
-starting with `#` are notes. ZyperOS reads up to 36 collections.
+starting with `#` are notes, and three of them do something: `#match: mario, -kart` is the filter,
+`#home` gives the collection its own place on the home, and `#without:` with a game's path keeps out
+a game the filter found. ZyperOS reads up to 36 collections.
 
 ### All Games
 

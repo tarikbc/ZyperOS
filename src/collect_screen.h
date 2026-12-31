@@ -11,11 +11,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* Whether collection `i` has the game, by any folder of its system */
-bool collect_has(int i, const system_cfg *s, const char *file);
+/* Whether collection `i` has the game: on its list, by any folder of its
+ * system, or found by its filter and not taken out */
+bool collect_has(int i, const system_cfg *s, const game_entry *g);
 
 /* Add to Collection's value for the game: "In 2", or "" when it is in none */
-void collect_value(const system_cfg *s, const char *file, char *out, size_t n);
+void collect_value(const system_cfg *s, const game_entry *g, char *out, size_t n);
 
 /* Add to Collection's list for game `g` of system `owner`: a row for each
  * collection, ticked when the game is in it, A putting it in or taking it
@@ -31,6 +32,24 @@ bool collect_page(app *a, int owner, const game_entry *g, unsigned accent);
  * out of the collection shown. Delete Collection: the question, its cursor
  * on Cancel, then the list; its games stay; true when deleted. */
 bool collect_rename_screen(app *a);
+/* Filter: the keyboard on its words, asked again while they find no game and
+ * its list has none; true when they changed. */
+bool collect_filter_screen(app *a);
+/* Show on Home turned over: from a folder on the Collections shelf to a
+ * place of its own on the home and back, the cursor following it; true when
+ * it moved. */
+bool collect_home_turn(app *a);
+/* Collection `c` deleted once its question is answered yes, with its being off
+ * the home; true when it went. The shelves are the caller's to make again. */
+bool collect_delete_ask(app *a, int c);
+
+/* New Smart Collection from Home Systems: the keyboard for the words, then for a
+ * name with how many games they found over it; made with a place of its own
+ * on the home. Its index, or -1. The caller makes the shelf again. */
+int collect_new_screen(app *a);
+/* The collection the shelf is on: its own place, the one shown, or the one
+ * under the cursor on the Collections shelf's top; -1 for none */
+int collect_at(app *a, sysview **vout);
 void collect_remove_game(app *a);
 bool collect_delete_screen(app *a);
 

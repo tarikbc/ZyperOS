@@ -350,13 +350,15 @@ static const str_id GM_SAID[] = {
 
 /* --collect-said K: one of Collections' messages (src/collect_screen.c):
  * 0 a name too long and 1 one another collection has, over the keyboard's
- * New Collection, and 2 a change the card did not take */
-static const str_id COLLECT_SAID[] = { S_COLLECT_NAME_LONG, S_COLLECT_NAME_TAKEN, S_COLLECT_FAILED };
+ * New Collection, 2 a change the card did not take, 3 a filter that finds
+ * nothing and 4 a home with no room for one more */
+static const str_id COLLECT_SAID[] = { S_COLLECT_NAME_LONG, S_COLLECT_NAME_TAKEN, S_COLLECT_FAILED,
+                                       S_COLLECT_FILTER_NONE, S_COLLECT_HOME_FULL };
 
 static void collect_said_preview(app *a, int k)
 {
 	if (k < 0 || k >= (int)(sizeof COLLECT_SAID / sizeof COLLECT_SAID[0])) return;
-	result_preview(a, T(k < 2 ? S_COLLECT_NEW : S_COLLECT_ADD), T(COLLECT_SAID[k]));
+	result_preview(a, T(k < 2 ? S_COLLECT_NEW : k == 2 ? S_COLLECT_ADD : k == 3 ? S_COLLECT_FILTER : S_COLLECT_HOME), T(COLLECT_SAID[k]));
 }
 
 static void gm_said_preview(app *a, int k)
@@ -784,6 +786,8 @@ const char *shot_kb_title = "Wi-Fi password";
 /* --kb-ss-user: the title is the ScreenScraper sign-in's, in the shot's
  * language, so check-i18n-shots measures it in every one */
 int shot_kb_ss_user;
+/* --kb-collect 1|2: New Collection's, the words asked or the name after them */
+int shot_kb_collect;
 /* --kb-secret dots|typed|shown: the field is a password's, all dots, its last
  * letter just typed, or shown by SELECT */
 kb_shot_secret shot_kb_secret;
@@ -823,6 +827,13 @@ static const char *kb_title_shown(void)
 	if (shot_kb_rename_shown) {
 		kb_note_next(T(S_GAMEMENU_RENAME_SHOWN_NOTE));
 		return T(S_GAMEMENU_RENAME_SHOWN);
+	}
+	if (shot_kb_collect == 1) return T(S_COLLECT_FILTER_ASK);
+	if (shot_kb_collect) {
+		static char t[128];
+
+		snprintf(t, sizeof t, T(S_COLLECT_NAME_ASK), 126);
+		return t;
 	}
 	return shot_kb_ss_user ? T(S_SCRAPER_SS_USER) : shot_kb_title;
 }
@@ -1553,7 +1564,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	/* a test build's first start: its version */
 	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
 	case CQ_BT_EARLY: cq_text(q, out, n, 4); break;
-	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
+	case CQ_COLLECT_DELETE: case CQ_SMART_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
 	case CQ_PLAYLIST_DELETE: cq_text(q, out, n, item ? item : "Road Trip"); break;
 	case CQ_DL_DELETE_VIDEOS: cq_text(q, out, n, mb525); break;
 	case CQ_DL_DELETE_SETS: cq_text(q, out, n, mb38); break;

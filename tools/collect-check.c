@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "../src/collect.h"
+#include "../src/search.h"
 
 static int checks, failures;
 
@@ -55,6 +56,16 @@ static int game(int i, int k, const char *folder, const char *file)
 	char f[COLL_LINE], p[COLL_LINE];
 
 	return coll_game(i, k, f, sizeof f, p, sizeof p) && !strcmp(f, folder) && !strcmp(p, file);
+}
+
+/* A game as the shelves hand one over: its names folded first */
+static bool takes(int i, const char *title, const char *name)
+{
+	char t[256], f[256];
+
+	sr_fold(title, t, sizeof t);
+	sr_fold(name, f, sizeof f);
+	return coll_matches(i, t, f);
 }
 
 int main(void)
@@ -181,6 +192,76 @@ int main(void)
 	coll_load(g_card);
 	ck(coll_count() == 2 && coll_has(1, "GBC", "Sky Fort.gbc") && coll_games(0) == 3,
 	   "read again as written");
+
+	/* The notes: a filter, a place on the home, a game taken out */
+	{
+		char name[64], tag[8], tag2[8], pic[600];
+
+		ck(!coll_home(0, name, sizeof name) && !coll_filter(0)[0], "a list of games alone is a folder");
+		put("My Quest Games.txt", "#home: Quests\n#match: quest, night drive, -lost\n# home sweet home\n/Roms/GB/a.gb\n");
+		put("My Quest Games.png", "x");
+		put("Puzzles.txt", "# home \n#homework: no\n/Roms/NES/a.nes\n");
+		put("Zoo.txt", "# home games of mine\n/Roms/NES/a.nes\n");
+		coll_load(g_card);
+		i = coll_find("My Quest Games");
+		ck(coll_home(i, name, sizeof name) && !strcmp(name, "Quests"), "#home: its name on the home");
+		ck(!strcmp(coll_filter(i), "quest, night drive, -lost"), "#match: its filter as written");
+		ck(coll_picture(i, pic, sizeof pic) && strstr(pic, "/Collections/My Quest Games.png"), "its picture");
+		ck(takes(i, "Pocket Qu\xC3\xA9st", "x") && takes(i, "x", "NIGHT-DRIVE (USA)"),
+		   "in the title or the file's name, in any case and accent");
+		ck(!takes(i, "Conquest", "conquest") && !takes(i, "Night", "Drive"),
+		   "from a word's start, and the words together");
+		ck(!takes(i, "Quest: The Lost Levels", "x") && !takes(i, "Quest", "Quest (Lost)"), "a word with - leaves it out");
+		ck(coll_add(i, "NES", "b.nes") && strstr(slurp("My Quest Games.txt"), "#home: Quests\n#match:"),
+		   "kept when a game is added");
+		ck(coll_leave_out(i, "GBA", "Quest 2.gba") && coll_without(i, "gba", "Quest 2.gba") &&
+		   !coll_without(i, "GBA", "Quest.gba") && coll_games(i) == 2, "one game left out, and it is no game of the list");
+		ck(coll_follow("GBA", "Quest 2.gba", "Quest II.gba") == 1 && coll_without(i, "GBA", "Quest II.gba"),
+		   "still left out when it is renamed");
+		ck(coll_forget("GBA", "Quest II.gba") == 1 && !coll_without(i, "GBA", "Quest II.gba"), "and forgotten when deleted");
+		ck(coll_set(i, "quest", true) && !strncmp(slurp("My Quest Games.txt"), "#match: quest\n#home: Quests\n", 28) &&
+		   takes(i, "Quest: The Lost Levels", "x") && !takes(i, "Night Drive", "x") &&
+		   strstr(slurp("My Quest Games.txt"), "# home sweet home\n/Roms/GB/a.gb\n/Roms/NES/b.nes\n"),
+		   "its filter changed, its name on the home, its games and its other notes kept");
+		ck(coll_set(i, "", false) && !coll_filter(i)[0] && !coll_home(i, NULL, 0) && !takes(i, "Quest", "x") &&
+		   coll_games(i) == 2, "both taken off, its games kept");
+		ck(coll_set(i, "quest", true) && coll_home(i, name, sizeof name) && !strcmp(name, "Quests") &&
+		   !strstr(slurp("My Quest Games.txt"), "home-off"), "on again, with the name it had there");
+		coll_home_tag(i, tag, sizeof tag);
+		i = coll_rename(i, "Adventures");
+		coll_home_tag(i, tag2, sizeof tag2);
+		ck(i >= 0 && slurp("Adventures.png") && !slurp("My Quest Games.png"), "renamed, its picture with it");
+		put("Two.png", "two");
+		put("Two Two.txt", "#home\n/Roms/NES/a.nes\n");
+		put("Two Two.png", "its own");
+		coll_load(g_card);
+		ck(coll_rename(coll_find("Two Two"), "Two") >= 0 && !strcmp(slurp("Two.png"), "two") &&
+		   !strcmp(slurp("Two Two.png"), "its own"), "renamed onto another picture's name, both pictures kept");
+		ck(coll_rename(coll_find("Adventures"), "ADVENTURES") >= 0 && slurp("ADVENTURES.png"),
+		   "in other case, its picture with it");
+		coll_rename(coll_find("ADVENTURES"), "Adventures");
+		coll_delete(coll_find("Two"));
+		i = coll_find("Adventures");
+		coll_home_tag(i, tag2, sizeof tag2);
+		ck(tag[0] == COLL_PIN_TAG && strlen(tag) == 7 && strcmp(tag, tag2), "another name, another tag");
+		i = coll_find("Puzzles");
+		ck(coll_home(i, name, sizeof name) && !strcmp(name, "Puzzles") && !coll_filter(i)[0] &&
+		   !takes(i, "Puzzles", "Puzzles"), "#home alone: the list's own name, no game by name");
+		ck(!coll_home(coll_find("Zoo"), NULL, 0), "a sentence that starts with home is a note");
+		ck(coll_create_filter("Nothing", " , -x", true) < 0 && !slurp("Nothing.txt") && coll_filter_words("a,, -b, c d") == 2,
+		   "a filter that looks for nothing makes nothing");
+		i = coll_create_filter("Super Kart", "kart", true);
+		put("Super Kart Two.txt", "#home\n#match: kart\n");
+		coll_home_tag(i, tag, sizeof tag);
+		ck(i >= 0 && !strcmp(slurp("Super Kart.txt"), "#match: kart\n#home\n") && takes(i, "Kart", "x"),
+		   "made of a filter, in its place at once");
+		coll_load(g_card);
+		coll_home_tag(coll_find("Super Kart Two"), tag2, sizeof tag2);
+		ck(strcmp(tag, tag2), "two names that start the same have two tags");
+		coll_draft("zelda, -oracle");
+		ck(takes(COLL_DRAFT, "Zelda", "x") && !takes(COLL_DRAFT, "Zelda: Oracle", "x") && !takes(COLL_DRAFT, "Mario", "x"),
+		   "a filter tried before it is kept");
+	}
 
 	coll_free();
 	{

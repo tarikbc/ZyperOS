@@ -9,7 +9,7 @@ CHECKS += check-cardwait
 check-cardwait: build-native/cardwait-check
 	@./build-native/cardwait-check
 
-CARDWAIT_SRC = src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c \
+CARDWAIT_SRC = src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/search.c src/sheet.c $(CARD2IO_SRC) src/clients.c \
                src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c \
                src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c \
                $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)

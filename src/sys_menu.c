@@ -348,6 +348,21 @@ int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids)
 	}
 	for (i = 0; i < u->n; i++) on += homesys_shown(u->tags[i]);
 	if (u->n > 0) {
+		bool any = false;
+
+		ids[n] = NULL;
+		out[n++] = MENU_RULE;
+		for (i = 0; i < u->n_pins; i++) any |= u->pin_on[i];
+		if (u->n_pins) {
+			ids[n] = HS_SMART;
+			out[n++] = (menu_row){ T(S_COLLECT_SMART), T(any ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
+		}
+		for (i = 0; i < u->n_pins && i < COLL_MAX; i++) {
+			ids[n] = u->pin_tags[i];
+			out[n++] = (menu_row){ u->pins[i], T(u->pin_on[i] ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
+		}
+		ids[n] = HS_NEW;
+		out[n++] = (menu_row){ T(S_COLLECT_NEW_SMART), NULL, true };
 		ids[n] = NULL;
 		out[n++] = MENU_RULE;
 	}
@@ -499,6 +514,8 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out)
 	}
 	out[n++] = SMC_SORT;
 	out[n++] = SMC_VIEW;
+	out[n++] = SMC_FILTER;
+	out[n++] = SMC_HOME;
 	out[n++] = SMC_RENAME;
 	if (inside) out[n++] = SMC_REMOVE;
 	out[n++] = SMC_DELETE;
@@ -599,6 +616,15 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 					b->sound[k] = SM_SOUND[SM_VIEW];
 					if (u->sm_choice) b->choice[k] = u->sm_choice[SM_VIEW];
 					break;
+				case SMC_FILTER:
+					out[k] = (menu_row){ T(S_COLLECT_FILTER), u->coll_filter && u->coll_filter[0]
+					                     ? u->coll_filter : T(S_HOTKEYS_NONE), true };
+					break;
+				case SMC_HOME:
+					out[k] = (menu_row){ T(S_COLLECT_HOME),
+					                     T(u->coll_home ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
+					b->sound[k] = MENU_SND_RING;
+					break;
 				case SMC_RENAME:
 					out[k] = (menu_row){ T(S_GAMEMENU_RENAME), NULL, true };
 					break;
@@ -606,7 +632,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 					out[k] = (menu_row){ T(S_COLLECT_REMOVE), NULL, u->game_count > 0 };
 					break;
 				case SMC_DELETE:
-					out[k] = (menu_row){ T(S_COLLECT_DELETE), NULL, true };
+					out[k] = (menu_row){ T(u->coll_filter && u->coll_filter[0] ? S_COLLECT_DELETE_SMART
+					                                                            : S_COLLECT_DELETE), NULL, true };
 					break;
 				}
 			return n;

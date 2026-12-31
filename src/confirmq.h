@@ -50,6 +50,7 @@ typedef enum {
 	CQ_PORT_DELETE_STATES,   /* and on one with save states */
 	CQ_ROLLBACK,             /* System Update's Roll Back */
 	CQ_COLLECT_DELETE,       /* Delete Collection */
+	CQ_SMART_DELETE,         /* and one with a filter */
 	CQ_PLAYLIST_DELETE,      /* MP4's Delete Playlist */
 	CQ_ALBUM_SWAP,           /* a button another of Album's shortcuts has */
 	CQ_ALBUM_FOREVER,        /* Delete Forever, on a picture in Album's Recently Deleted */

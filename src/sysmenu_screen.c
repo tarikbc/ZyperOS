@@ -622,7 +622,7 @@ enum {
 /* Which orders shelf `sys`'s Sort By steps round (src/sort.h) */
 static int sort_set_of(app *a, int sys)
 {
-	return sys == shelf_coll_at(a) ? SORT_SET_COLL : sys == shelf_all_at(a) ? SORT_SET_ALL : SORT_SET_SHELF;
+	return sys == shelf_coll_at(a) || shelf_is_pin(a, sys) ? SORT_SET_COLL : sys == shelf_all_at(a) ? SORT_SET_ALL : SORT_SET_SHELF;
 }
 
 /* Battery Icon's list: the corner's battery as the choice under the
@@ -1271,17 +1271,21 @@ int menu_build(app *a, screen_id screen, int sys,
 		 * core and no folder is the built one, and a check can hand that
 		 * over without inventing a flag day. */
 		u.mp4       = is_mp4(sc);
-		u.coll       = sys == shelf_coll_at(a);
+		u.coll       = sys == shelf_coll_at(a) || shelf_is_pin(a, sys);
 		u.recents    = sys == shelf_recents_at(a);
 		u.recents_screen = u.recents && g_recents_screen;
 		u.all        = sys == shelf_all_at(a);
 		u.fav        = !u.mp4 && !u.coll && !u.all && sc->core[0] == '\0' && sc->folder[0] == '\0';
 		if (u.coll) {
 			const sysview *cv = &a->view[sys];
+			int c;
 
-			u.coll_inside = cv->dir[0] != '\0';
-			u.coll_name = u.coll_inside ? cv->dir
+			u.coll_inside = cv->dir[0] != '\0' || shelf_is_pin(a, sys);
+			u.coll_name = shelf_is_pin(a, sys) ? sc->name : u.coll_inside ? cv->dir
 			            : cv->cursor >= 0 && cv->cursor < cv->list.count ? sv_game(cv, cv->cursor)->name : "";
+			c = collect_at(a, NULL);
+			u.coll_filter = coll_filter(c);
+			u.coll_home = coll_home(c, NULL, 0);
 		}
 		/* Every game of the system, in its folders too: the shelf's own
 		 * entries would count a folder as one. Not Splore's entry, nor
@@ -2910,11 +2914,20 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		 * go on below as any shelf's; the three about a collection are
 		 * src/collect_screen.c's, and close the menu onto the shelf as it
 		 * is after them */
-		if (a->sys_cursor == shelf_coll_at(a)) {
+		if (a->sys_cursor == shelf_coll_at(a) || shelf_is_pin(a, a->sys_cursor)) {
 			sm_coll_row ids[SM_COLL_ROWS];
-			int n = sys_menu_coll_rows(a->view[a->sys_cursor].dir[0] != '\0', ids);
+			int n = sys_menu_coll_rows(a->view[a->sys_cursor].dir[0] != '\0' ||
+			                                   shelf_is_pin(a, a->sys_cursor), ids);
 			sm_coll_row id = sel >= 0 && sel < n ? ids[sel] : SMC_GAMES;
 
+			if (id == SMC_FILTER) {
+				if (key != IN_ACCEPT) return MENU_STAY;
+				return collect_filter_screen(a) ? MENU_DONE : MENU_STAY;
+			}
+			if (id == SMC_HOME) {
+				if (!d && key != IN_ACCEPT) return MENU_STAY;
+				return collect_home_turn(a) ? MENU_DONE : MENU_STAY;
+			}
 			if (id == SMC_RENAME || id == SMC_REMOVE || id == SMC_DELETE) {
 				if (key != IN_ACCEPT) return MENU_STAY;
 				if (id == SMC_RENAME) return collect_rename_screen(a) ? MENU_DONE : MENU_STAY;

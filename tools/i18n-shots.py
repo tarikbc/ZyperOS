@@ -529,6 +529,8 @@ EXTRA = {
     "keyboard": ("demo", "PS1", ["--keyboard"]),
     # The ScreenScraper sign-in's title, the longest the keyboard has
     "keyboard-ss-user": ("demo", "PS1", ["--keyboard", "--kb-ss-user"]),
+    "keyboard-collect-filter": ("demo", "PS1", ["--keyboard", "--kb-collect", "1"]),
+    "keyboard-collect-name": ("demo", "PS1", ["--keyboard", "--kb-collect", "2"]),
     # A password: the line under the keys with SELECT's word in it, both of them
     "keyboard-secret": ("demo", "PS1", ["--keyboard", "--kb-secret", "typed"]),
     "keyboard-secret-shown": ("demo", "PS1", ["--keyboard", "--kb-secret", "shown"]),
@@ -1089,7 +1091,7 @@ CONFIRM_QUESTIONS = (
     "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every", "storage-unused-art",
     "storage-old-states", "storage-ds-copies", "storage-system-snaps", "storage-media-folder", "storage-media-file",
     "storage-free-games", "storage-free-games-sync", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states",
-    "port-quit-unsaved", "port-off-unsaved", "share-leave", "update-rollback", "collection-delete", "playlist-delete",
+    "port-quit-unsaved", "port-off-unsaved", "share-leave", "update-rollback", "collection-delete", "smart-collection-delete", "playlist-delete",
     "album-swap", "album-forever", "album-forever-stays", "album-full", "album-full-stays", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
@@ -1962,6 +1964,16 @@ for _name, _flags in (("home-collections", []),
                       ("collect-delete", ["--screen", "games", "--collect-delete"])):
     EXTRA.setdefault(_name, ("demo", "COLL", _flags))
     SHOT_TEXT[_name] = _COLL
+# A collection with a filter and a place of its own on the home (coll_home):
+# the home on it, its menu, and Home Systems with its row and New Collection
+_PIN = {"Collections/Kart Games.txt": "#match: kart, -demo\n#home\n"}
+for _name, _flags in (("home-collection-own", []),
+                      ("collect-menu-filter", ["--screen", "games", "--menu", "Filter"]),
+                      ("collect-menu-home", ["--screen", "games", "--menu", "Show on Home"])):
+    EXTRA.setdefault(_name, ("demo", "+P9UZW2", _flags))   # coll_home_tag of its name
+    SHOT_TEXT[_name] = _PIN
+EXTRA.setdefault("homesys-page-own", ("demo", "PS1", ["--homesys-page", "5"]))
+SHOT_TEXT["homesys-page-own"] = _PIN
 # Home Systems with a collection on the card: Collections' row after Recents
 EXTRA.setdefault("homesys-page-coll", ("demo", "PS1", ["--homesys-page", "2"]))
 SHOT_TEXT["homesys-page-coll"] = _COLL
@@ -1969,6 +1981,8 @@ SHOT_SETTINGS["homesys-page-coll"] = {"home.hidden": "COLL"}
 for _name, _flags in (("collect-said-long", ["--screen", "games", "--collect-said", "0"]),
                       ("collect-said-taken", ["--screen", "games", "--collect-said", "1"]),
                       ("collect-said-failed", ["--screen", "games", "--collect-said", "2"]),
+                      ("collect-said-filter", ["--screen", "games", "--collect-said", "3"]),
+                      ("collect-said-home", ["--screen", "games", "--collect-said", "4"]),
                       ("info-collect", ["--screen", "games", "--info-collect"]),
                       ("collect-page", ["--screen", "games", "--collect-page", "1"]),
                       ("collect-page-none", ["--screen", "games", "--collect-page", "0"])):

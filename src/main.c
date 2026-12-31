@@ -1844,6 +1844,8 @@ void sort_shelf(app *a, int sys)
 		 * game; Favorites First on top of the order, each game a favorite
 		 * by its own system's tag */
 		if (v->ref) {
+			if (v->sort == SORT_LIST) { shelf_pin_as_listed(a, sys); return; }
+			v->as_listed = false;
 			sort_apply_places(v->ref, v->owner, v->list.count, v->sort, tags);
 			v->fav_from = 0;
 			v->nfav = v->fav_first ? sort_favorites_first_places(v->ref, v->owner, v->list.count, tags) : 0;
@@ -1893,7 +1895,7 @@ void sort_shelf(app *a, int sys)
 bool fav_first_offered(app *a, int sys)
 {
 	return sys >= 0 && sys < a->sys.count && !is_mp4(&a->sys.systems[sys]) &&
-	       !is_apps(&a->sys.systems[sys]) && (!a->view[sys].owner || a->view[sys].ref) && !shots_shelf(a, sys);
+	       !is_apps(&a->sys.systems[sys]) && (!a->view[sys].owner || sys == shelf_all_at(a)) && !shots_shelf(a, sys);
 }
 
 /* Shelf `sys` sorted again with the cursor on the game it was on, not on
@@ -1961,9 +1963,11 @@ void sort_all(app *a)
 	stats_hold(false);
 	allgames_hold(false);
 	allgames_follow(a);
-	/* ...and it opens on its first game, as every shelf just built does: the
+	/* ...and it, and each collection's place, opens on its first game, as
+	 * every shelf just built does: the
 	 * one its cursor was on was only the first of its places unsorted */
-	if ((i = shelf_all_at(a)) >= 0) allgames_land(a, i, 0);
+	for (i = 0; i < a->sys.count; i++)
+		if (a->view[i].ref) allgames_land(a, i, 0);
 }
 
 /* ---------- textures ----------------------------------------------------- */
@@ -7521,7 +7525,8 @@ void refresh_game_titles(app *a)
 		bool changed = false;
 
 		if ((v->owner != NULL) != (pass == 1)) continue;
-		/* Not All Games: its games are its systems' own, named in pass 0,
+		/* Not All Games nor a collection's place on the home: its games
+		 * are its systems' own, named in pass 0,
 		 * and its order follows them at the end (allgames_follow) */
 		if (v->ref) continue;
 		/* Not Album's group: its one entry is no game, and its title is
@@ -10727,6 +10732,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--kb-ss-user")) shot_kb_ss_user = 1;
 		else if (!strcmp(argv[i], "--kb-link")) shot_kb_link = 1;
+		else if (!strcmp(argv[i], "--kb-collect") && i + 1 < argc) shot_kb_collect = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--kb-secret") && i + 1 < argc) {
 			i++;
 			shot_kb_secret = !strcmp(argv[i], "typed") ? KB_SHOT_TYPED

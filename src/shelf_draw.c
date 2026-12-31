@@ -1883,7 +1883,7 @@ static void draw_games(app *a)
 				.accent = s->accent, .accent_of = v->owner ? list_accent : NULL,
 				.title_of = list_title, .folder_of = list_folder,
 				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
-				.label_of = v->ref ? allgames_pick_label : NULL,
+				.label_of = a->sys_cursor == shelf_all_at(a) ? allgames_pick_label : NULL,
 				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
 				.played = g_game_page.valid ? g_game_page.played : "",
 				.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
@@ -1927,7 +1927,7 @@ static void draw_games(app *a)
 			/* Not on Favorites, where every game is one; on Recents, yes;
 			 * not on a shot */
 			.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
-			.label_of = v->ref ? allgames_label : NULL,
+			.label_of = a->sys_cursor == shelf_all_at(a) ? allgames_label : NULL,
 			.folder_icon = v->nfold ? folder_icon(a, look_folder_rgb(s->accent)) : NULL,
 			.played = g_game_page.valid ? g_game_page.played : "",
 			.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
@@ -2006,7 +2006,7 @@ static void draw_games(app *a)
 		.foot = picking ? sfoot : aw.nfoot ? aw.foot : NULL, .nfoot = picking ? snf : aw.nfoot,
 		.badge_of = picking ? share_pick_badge : NULL,
 		.grey = g && card2_shelf_grey(g),
-		.label_of = v->ref ? allgames_pick_label : NULL,
+		.label_of = a->sys_cursor == shelf_all_at(a) ? allgames_pick_label : NULL,
 	};
 	shelf_snap(a, v, folder || aw.is ? NULL : g, owner, !games_moving(&v->row, now), &info);
 	shelf_focusfx(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), now, &info);

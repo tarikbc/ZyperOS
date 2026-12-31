@@ -1207,6 +1207,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **A card without its closed files says what to do.** Add the picture at its panel's size (`design/tools/genclosed.py`). Check: `make check-closedpic`, `make check-brick-closed`.
 - **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.
+- **Smart Collections.** Add nothing: it comes with the launcher. Check: `make check-collect`, `make check-homesys`.
 - **Free games on a new card.** Add `image = "starter.squashfs"` in the second system slot of its board's `genimage.cfg`. Check: `make check-starter`, `make check-starter-home`.
 - **Beehive packs.** Add nothing: it comes with the card. Check: `make check-core-takes`, `make check-vendor-missing`. Say it in [the guide](guide.md#beehive-packs).
 - **MSX2 cartridges start with no BIOS brought.** Add nothing: its payload takes the files with the core. Check: `make check-bios`, `make check-launch-start`, `sh mk/msx-bios-check.sh`.

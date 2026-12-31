@@ -7,6 +7,7 @@
 #include "homesys.h"
 #include "platform.h"
 #include "premap.h"
+#include "shelfbuild.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -104,10 +105,8 @@ static void gather(app *a, premap_list *out)
 	int i, n = sys_kept(a), nfirst = 0, homes = 0;
 	/* All Games on the home (DESIGN.md 11.88) holds every system's games,
 	 * the systems turned off it too: each of them is the home's then */
-	bool all = false;
+	const bool all = shelf_all_at(a) >= 0;
 
-	for (i = 0; i < a->sys.count; i++)
-		if (a->view[i].ref) all = true;
 	if (n > CFG_MAX_SYSTEMS) n = CFG_MAX_SYSTEMS;
 	g_nown = 0;
 	for (i = 0; i < n; i++) {

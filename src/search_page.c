@@ -346,7 +346,7 @@ static void facts_read(search_page *p, int i)
 		fact_add(to->line[1], sizeof to->line[1], part);
 	}
 	for (int c = 0; c < coll_count(); c++)
-		if (collect_has(c, s, g->file)) {
+		if (collect_has(c, s, g)) {
 			const size_t at = strlen(in);
 
 			snprintf(in + at, sizeof in - at, "%s%s", at ? ", " : "", coll_name(c));

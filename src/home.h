@@ -126,6 +126,10 @@ void page_hint_fade(SDL_Renderer *r, const char *key, const char *label,
                     int x, int cy, bool focus, bool favorite, Uint8 alpha);
 int page_hint_width(const char *key, const char *label, bool focus);
 
+/* A picture of the card's own for the section with tag `key` (coll_home), and
+ * all of them let go, before the sections are made again */
+void home_custom_clear(void);
+void home_custom_art(const char *key, const char *path);
 home_layout home_parse(const char *id);
 const char *home_id(home_layout layout);
 const char *home_name(home_layout layout);

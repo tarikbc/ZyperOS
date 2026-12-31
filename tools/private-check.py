@@ -216,6 +216,7 @@ KNOWN = {
     "gamern_screen.c:rename_shown": "no: a game's name",
     "gamern_screen.c:game_rename": "no: a game's name",
     "collect_screen.c:ask_name": "no: a collection's name",
+    "collect_screen.c:ask_filter": "no: words of games' names",
     "music_screen.c:new_playlist": "no: a playlist's name",
     "music_screen.c:lists_x": "no: a playlist's name",
     # typed, and never shown again

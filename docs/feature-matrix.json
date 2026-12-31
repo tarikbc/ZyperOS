@@ -687,6 +687,15 @@
    "how": []
   },
   {
+   "id": "smart-collections",
+   "group": "Games and ports",
+   "name": "Smart Collections",
+   "rule": "Yes on every handheld: the launcher's own. A collection that fills itself with every game that has its words in its name, with a place of its own on the home (`src/collect.c`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on a Pixel 2 yet","links": ["board/521"]},{"on": ["brick"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on a Brick yet","links": ["board/521"]},{"on": ["smartpro"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on a Smart Pro yet","links": ["board/521"]},{"on": ["r36s"],"state": "untried","why": "it is the same on every handheld, and only a version of it for 1.1.2 has run on an R36S","links": ["board/521"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on an RG35XX SP yet","links": ["board/521"]},{"on": ["g350"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on a G350 yet","links": ["board/521"]},{"on": ["smartpros"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on a Smart Pro S yet","links": ["board/521"]},{"on": ["r36splus"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on an R36S Plus yet","links": ["board/521"]},{"on": ["r36h"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on an R36H yet","links": ["board/521"]},{"on": ["rgb20s"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on an RGB20S yet","links": ["board/521"]},{"on": ["brickpro"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on a Brick Pro yet","links": ["board/521"]},{"on": ["r36hpromax"],"state": "works"},{"on": ["r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried it on an R36 Ultra X yet","links": ["board/521"]}],
+   "how": []
+  },
+  {
    "id": "free-games-on-a-new-card",
    "group": "Games and ports",
    "name": "Free games on a new card",

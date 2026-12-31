@@ -481,7 +481,7 @@ int shelf_move(app *a, sysview *v)
 	}
 	/* ...and on All Games' List and Grid held past its first pace, the
 	 * letter it runs through */
-	if (v->ref && (v->listed || v->grid) && v->cursor != was && in_held_every(&a->in) > 0 &&
+	if (a->sys_cursor == shelf_all_at(a) && (v->listed || v->grid) && v->cursor != was && in_held_every(&a->in) > 0 &&
 	    in_held_every(&a->in) < REPEAT_RATE_MS)
 		shelf_jump_say(a, v, v->cursor);
 	/* L1/R1 jump, so a long shelf is crossable. On the list and

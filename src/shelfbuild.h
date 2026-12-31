@@ -192,15 +192,31 @@ void shelf_album_counted(int n, int deleted);
  * picture at the last read, on the home or turned off it (Home Systems' row) */
 int shelf_shots_at(const app *a);
 bool shelf_shots_have(void);
+/* Whether shelf `s` is a collection's own place on the home (coll_home) */
+bool shelf_is_pin(const app *a, int s);
+/* The collection shelf `s` is the own place of, or -1 */
+int shelf_pin_coll(const app *a, int s);
+/* Its places in its list's order again (SORT_LIST), after another one */
+void shelf_pin_as_listed(app *a, int s);
+/* The home's cursor put on the place with this tag (coll_home_tag); false,
+ * and where it was, when the home has none */
+bool shelf_pin_land(app *a, const char *tag);
+/* Whether `g`, on system `s`'s shelf, is a game: not a folder, an app, the
+ * store's entry, Splore or PortMaster itself. All Games' and a filter's rule */
+bool shelf_is_game(const system_cfg *s, const game_entry *g);
+/* How many games on the shelves a filter (coll_filter) finds */
+int shelf_filter_count(const app *a, const char *filter);
 /* The Collections shelf's index, or -1 when the home has none */
 int shelf_coll_at(const app *a);
 /* Recents' (src/homesys.h), the same */
 int shelf_recents_at(const app *a);
 /* All Games (DESIGN.md 11.88): its shelf's index, or -1 with none */
 int shelf_all_at(const app *a);
-/* Its places taken again from its systems' games, in place, its order and
+/* Its places, and those of the collections with a place of their own on the
+ * home, taken again from their systems' games, in place, its order and
  * cursor (by the game) kept: after any change that moves a system's games
- * (sort_shelf, a rename); held while sort_all runs, then once */
+ * (sort_shelf, a rename); held while sort_all runs, then once. Each hold
+ * is let go by one of its own */
 void allgames_follow(app *a);
 /* Before a system's games move: the game its cursor is on, read while its
  * place still names it, for the follow to find again */

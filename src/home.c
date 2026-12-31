@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "home.h"
 #include "blur.h"
+#include "collect.h"   /* COLL_PIN_TAG: a collection's own section */
 #include "design.h"
 #include "ds/focus.h"
 #include "focusgeo.h"
@@ -127,6 +128,7 @@ const char *home_label(const char *key, const char *canonical)
     if (key && !strcmp(key, "SHOT")) return T(S_ALBUM_NAME);
     if (key && !strcmp(key, "ADD")) return T(S_STARTER_ADD);
     if (key && !strcmp(key, "ALL")) return T(S_HOME_ALL_GAMES);
+    if (key && key[0] == COLL_PIN_TAG && canonical && canonical[0]) return canonical;
     for (unsigned i = 0; key && i < sizeof labels / sizeof *labels; i++)
         if (!strcmp(key, labels[i].key)) return labels[i].name;
     /* Unknown long names use their tag at the same readable size. */
@@ -184,6 +186,7 @@ unsigned char home_group_key(const char *tag, const char *core, const char *name
     if (!strcmp(tag, "COLL")) return 4;
     if (!strcmp(tag, "SHOT")) return 5;
     if (!strcmp(tag, "ALL")) return 6;
+    if (tag[0] == COLL_PIN_TAG) return 7;
     if (!strcmp(core, "port")) return 2;
     for (const char *p = name; *p; p++) {
         unsigned char c = (unsigned char)*p;
@@ -228,8 +231,69 @@ bool home_song_update(home_song *song, bool active, bool paused, const char *tit
 }
 
 static bool pack_still(int id);
+/* The pictures of the collections with a place of their own (src/collect.h's
+ * coll_home): one still design each, after ZyperOS's, its file on the card.
+ * Any size: fitted into the cell as it arrives (fitted). An atlas and a still
+ * are the same file. One with no picture wears Collections'. A key keeps its
+ * number while the launcher runs and a new one takes the oldest's, so a
+ * texture kept by its number is never another collection's. */
+#define CUSTOM_KEPT (COLL_PINS * 4)
+static struct { char key[8], path[800]; bool on; sa_asset asset; } custom[CUSTOM_KEPT];
+static const sa_frame CUSTOM_FRAME[] = { { 0, 0 } };
+static int custom_next;
+
+void home_custom_clear(void) { for (int i = 0; i < CUSTOM_KEPT; i++) custom[i].on = false; }
+void home_custom_art(const char *key, const char *path)
+{
+    int i = 0;
+
+    while (i < CUSTOM_KEPT && (strcmp(custom[i].key, key) || strcmp(custom[i].path, path))) i++;
+    if (i == CUSTOM_KEPT) {
+        /* COLL_PINS of them are on at most, so one that is off is found */
+        while (custom[custom_next].on) custom_next = (custom_next + 1) % CUSTOM_KEPT;
+        i = custom_next;
+        custom_next = (custom_next + 1) % CUSTOM_KEPT;
+    }
+    snprintf(custom[i].key, sizeof custom[0].key, "%s", key);
+    snprintf(custom[i].path, sizeof custom[0].path, "%s", path);
+    custom[i].asset = (sa_asset){ .key = custom[i].key, .atlas = custom[i].path,
+        .still = custom[i].path, .cell = SA_CELL, .nframes = 1, .frames = CUSTOM_FRAME };
+    custom[i].on = true;
+}
+static bool is_custom(int i) { return i >= (int)SA_ASSET_COUNT && i < (int)SA_ASSET_COUNT + CUSTOM_KEPT && custom[i - (int)SA_ASSET_COUNT].path[0]; }
+static const sa_asset *asset_at(int i)
+{ return is_custom(i) ? &custom[i - (int)SA_ASSET_COUNT].asset : &SA_ASSETS[i]; }
+/* `s` whole and centered in a clear square of `side`, its shape kept */
+static SDL_Surface *fitted(SDL_Surface *s, int side)
+{
+    SDL_Surface *c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ARGB8888, 0);
+    SDL_Surface *o = SDL_CreateRGBSurfaceWithFormat(0, side, side, 32, SDL_PIXELFORMAT_ARGB8888);
+    int big = s->w > s->h ? s->w : s->h, room = side * 13 / 16;   /* the air ZyperOS's own art has */
+    int w = s->w * room / big, h = s->h * room / big;
+    SDL_Rect to = { (side - w) / 2, (side - h) / 2, w, h };
+
+    if (c && o && w > 0 && h > 0) {
+        /* Halved first while it is over twice the size, so a photograph's
+         * lines are averaged and not dropped */
+        while (c->w >= to.w * 2 && c->h >= to.h * 2) {
+            SDL_Surface *half = SDL_CreateRGBSurfaceWithFormat(0, c->w / 2, c->h / 2, 32, SDL_PIXELFORMAT_ARGB8888);
+
+            if (!half || SDL_SoftStretchLinear(c, NULL, half, NULL)) { SDL_FreeSurface(half); break; }
+            SDL_FreeSurface(c);
+            c = half;
+        }
+        if (SDL_SoftStretchLinear(c, NULL, o, &to) == 0) { SDL_FreeSurface(c); return o; }
+    }
+    SDL_FreeSurface(c);
+    SDL_FreeSurface(o);
+    return NULL;
+}
+
 static int asset_for(const char *key)
 {
+    for (int i = 0; key && key[0] == COLL_PIN_TAG && i < CUSTOM_KEPT; i++)
+        if (custom[i].on && !strcmp(key, custom[i].key)) return (int)SA_ASSET_COUNT + i;
+    if (key && key[0] == COLL_PIN_TAG) key = "COLLECTIONS";
     /* Asset keys use the existing art basename; identity stays the ROM tag. */
     if (key && !strcmp(key,"SFC")) key="SNES";
     else if (key && !strcmp(key,"MD")) key="GENESIS";
@@ -247,7 +311,7 @@ const char *home_art_key(const char *tag)
 {
     int i = asset_for(tag);
 
-    return i >= 0 ? SA_ASSETS[i].key : NULL;
+    return i >= 0 ? asset_at(i)->key : NULL;
 }
 
 static void release(home_texture *t)
@@ -265,7 +329,7 @@ void home_free(home *h)
     h->renderer = NULL;
 }
 static bool valid(int i)
-{ return i>=0 && i<(int)SA_ASSET_COUNT; }
+{ return (i>=0 && i<(int)SA_ASSET_COUNT) || is_custom(i); }
 /* A still's own soft shadow (Highlight's lift on the home, DESIGN.md 11.1):
  * its opaque texels at half size, padded by the blur's reach and blurred
  * three passes (src/blur.h), white with that alpha, to be tinted where it
@@ -314,8 +378,8 @@ static uint32_t rest_due(const home *h)
 }
 void home_touch(home *h, uint32_t now)
 {
-    if (h->tracked && h->rested && h->atlas.asset>=0 && h->atlas.asset<(int)(sizeof SA_ASSETS/sizeof *SA_ASSETS)) {
-        const sa_asset *a=&SA_ASSETS[h->atlas.asset];
+    if (h->tracked && h->rested && h->atlas.asset>=0 && valid(h->atlas.asset)) {
+        const sa_asset *a=asset_at(h->atlas.asset);
         /* Its loop goes on from the end of its rest as of now */
         uint32_t into=(now-h->animation)%a->duration_ms;
         h->skip=(hr_wake(a)+a->duration_ms-into)%a->duration_ms;
@@ -372,11 +436,17 @@ static SDL_Texture *shade_texture(SDL_Renderer *r, SDL_Surface *o)
 static bool install(home_texture *t, SDL_Renderer *r, SDL_Surface **sp, bool atlas, SDL_Surface *shade)
 {
     SDL_Surface *s = *sp;
-    const sa_asset *a = valid(t->asset) ? &SA_ASSETS[t->asset] : NULL;
+    const sa_asset *a = valid(t->asset) ? asset_at(t->asset) : NULL;
     int w, ht;
     t->done = true;
     if (atlas && t->tex) { SDL_DestroyTexture(t->tex); t->tex=NULL; }   /* its first pose, pack_pose */
     if (!s || !a || !a->cell) return false;
+    if (is_custom(t->asset)) {
+        SDL_Surface *fit = fitted(s, atlas ? a->cell : (int)SA_STILL);
+        if (!fit) return false;
+        SDL_FreeSurface(s);
+        *sp = s = fit;
+    }
     if (!atlas) {
         if (s->w != (int)SA_STILL || s->h != (int)SA_STILL) return false;
         t->tex = SDL_CreateTextureFromSurface(r,s);
@@ -413,7 +483,7 @@ static bool install(home_texture *t, SDL_Renderer *r, SDL_Surface **sp, bool atl
     }
     if (!t->tex) return false;
     SDL_SetTextureBlendMode(t->tex,SDL_BLENDMODE_BLEND);
-    SDL_SetTextureScaleMode(t->tex,SDL_ScaleModeNearest);
+    SDL_SetTextureScaleMode(t->tex,is_custom(t->asset) ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
     return true;
 }
 /* Pose `tile` into an atlas's texture: its region over the first pose's,
@@ -451,7 +521,7 @@ bool home_accept(home *h, SDL_Renderer *r, int shelf, int asset, SDL_Surface **s
 static void request(home_texture *t, SDL_Renderer *r, const char *root, bool atlas)
 {
     if(t->done || !valid(t->asset)) return;
-    const sa_asset *a = &SA_ASSETS[t->asset];
+    const sa_asset *a = asset_at(t->asset);
     const char *relative = atlas ? a->atlas : a->still;
     if (!relative || !*relative) { t->done = true; return; }
     if (!atlas) {
@@ -470,7 +540,9 @@ static void request(home_texture *t, SDL_Renderer *r, const char *root, bool atl
             return;
         }
     }
-    char path[2048]; snprintf(path,sizeof path,"%s/%s",root,relative);
+    char path[2048];
+    if(is_custom(t->asset)) snprintf(path,sizeof path,"%s",relative);
+    else snprintf(path,sizeof path,"%s/%s",root,relative);
     if(texload_want(atlas ? HOME_LOADER_ATLAS : HOME_LOADER_STILL,t->asset,path,NULL)) return;
     /* --shot has no workers. Also log the exceptional worker-start failure path. */
     uint64_t start = SDL_GetPerformanceCounter();
@@ -814,7 +886,7 @@ bool home_pack_make(const char *root, const int *ids, int n)
     for(int i=0;i<n;i++) {
         pack_item *p=&now.p.it[now.p.h.n];
         const pack_item *was=NULL;
-        bool have=!valid(ids[i]);
+        bool have=!valid(ids[i]) || is_custom(ids[i]);   /* the card's own is not the image's */
 
         for(Uint32 j=0;j<now.p.h.n;j++) if(now.p.it[j].id==ids[i]) have=true;
         if(have) continue;
@@ -975,7 +1047,7 @@ static void sprite(home *h, SDL_Renderer *r, const home_item *item,
     int id=asset_for(item->key);
     SDL_Texture *t=still(h,id);
     if(valid(id)) {
-        const sa_asset *a=&SA_ASSETS[id];
+        const sa_asset *a=asset_at(id);
         /* The focus draws its atlas, the pose due written into it; any
          * other sprite its still, smaller (SA_STILL), the whole texture */
         if(active && h->atlas.asset==id && h->atlas.tex) {
@@ -1201,7 +1273,7 @@ void home_stills_first(home_layout layout)
 
 static SDL_Rect content_rect(const home *h)
 {
-    const sa_asset *a = valid(h->atlas.asset) ? &SA_ASSETS[h->atlas.asset] : NULL;
+    const sa_asset *a = valid(h->atlas.asset) ? asset_at(h->atlas.asset) : NULL;
     const SDL_Rect c = h->atlas.content;
     float k;
     int m, x0, y0, x1, y1;

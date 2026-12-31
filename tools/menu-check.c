@@ -4839,7 +4839,10 @@ static void homesys_rows(void)
 {
 	static const char *const names[3] = { "PlayStation", "Ports", "Game Boy" };
 	static const char *const tags[3] = { "PS1", "PRT", "GB" };
-	homesys_ui hu = { names, tags, 3, true, false };
+	static const char *const pins[1] = { "Kart Games" };
+	static const char *const pin_tags[1] = { "+ABCDEF" };
+	static const bool pin_on[1] = { false };
+	homesys_ui hu = { names, tags, 3, true, false, pins, pin_tags, pin_on, 0 };
 	menu_row rows[HS_ROWS], all[MENU_MAX_ROWS];
 	const char *ids[HS_ROWS];
 	menu_bufs b;
@@ -4862,16 +4865,17 @@ static void homesys_rows(void)
 	homesys_parse("");
 	homesys_all_parse(NULL);
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 10 && !strcmp(rows[0].label, "Favorites") && !strcmp(rows[1].label, "Recents") &&
+	ck(n == 12 && !strcmp(rows[0].label, "Favorites") && !strcmp(rows[1].label, "Recents") &&
 	   !strcmp(rows[2].label, "Collections") && !strcmp(rows[3].label, "All Games") && !rows[4].label &&
-	   !strcmp(rows[5].label, "PlayStation") && !strcmp(rows[7].label, "Game Boy") && !rows[8].label &&
-	   ROW_IS_NOTE(rows[9]),
-	   "Favorites, Recents, Collections, All Games, a rule, the three systems, a rule, the note");
+	   !strcmp(rows[5].label, "New Smart Collection") && !strcmp(ids[5], HS_NEW) && !rows[6].label &&
+	   !strcmp(rows[7].label, "PlayStation") && !strcmp(rows[9].label, "Game Boy") && !rows[10].label &&
+	   ROW_IS_NOTE(rows[11]),
+	   "Favorites, Recents, Collections, All Games, New Smart Collection, the three systems, the note, a rule between");
 	ck(!strcmp(ids[0], "FAV") && !strcmp(ids[1], "RECENT") && !strcmp(ids[2], "COLL") && !strcmp(ids[3], "ALL") &&
-	   !ids[4] && !strcmp(ids[6], "PRT") && !ids[8] && !ids[9],
+	   !ids[4] && !ids[6] && !strcmp(ids[8], "PRT") && !ids[10] && !ids[11],
 	   "each switch names its tag; the rule and the note none");
-	ck(!strcmp(val(&rows[0]), "On") && !strcmp(val(&rows[2]), "On") && !strcmp(val(&rows[6]), "On") &&
-	   rows[6].live, "all On as they ship");
+	ck(!strcmp(val(&rows[0]), "On") && !strcmp(val(&rows[2]), "On") && !strcmp(val(&rows[8]), "On") &&
+	   rows[8].live, "all On as they ship");
 	ck(!strcmp(val(&rows[3]), "Off") && rows[3].live, "but All Games, Off as it ships (DESIGN.md 11.88)");
 	homesys_all_parse("on");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
@@ -4879,19 +4883,19 @@ static void homesys_rows(void)
 	homesys_all_parse(NULL);
 	homesys_parse("PRT,RECENT,COLL");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(!strcmp(val(&rows[1]), "Off") && !strcmp(val(&rows[2]), "Off") && !strcmp(val(&rows[6]), "Off") &&
-	   !strcmp(val(&rows[5]), "On"), "Ports, Recents and Collections Off, as the word says");
+	ck(!strcmp(val(&rows[1]), "Off") && !strcmp(val(&rows[2]), "Off") && !strcmp(val(&rows[8]), "Off") &&
+	   !strcmp(val(&rows[7]), "On"), "Ports, Recents and Collections Off, as the word says");
 	homesys_parse("PRT,GB");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 11 && !rows[5].live && rows[6].live && ROW_IS_NOTE(rows[10]),
+	ck(n == 13 && !rows[7].live && rows[8].live && ROW_IS_NOTE(rows[12]),
 	   "one system left on: its row is dead, and a second note says why");
 	/* With no collection on the card, no Collections row, as a system with
 	 * no games has none */
 	hu.coll = false;
 	homesys_parse("");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 9 && !strcmp(rows[1].label, "Recents") && !strcmp(rows[2].label, "All Games") && !rows[3].label &&
-	   !strcmp(ids[1], "RECENT") && !strcmp(rows[4].label, "PlayStation"),
+	ck(n == 11 && !strcmp(rows[1].label, "Recents") && !strcmp(rows[2].label, "All Games") && !rows[3].label &&
+	   !strcmp(ids[1], "RECENT") && !strcmp(rows[6].label, "PlayStation"),
 	   "no collection: Favorites, Recents, All Games, a rule, the systems");
 	/* A picture on the card (DESIGN.md 11.68): Album's row after
 	 * Collections, as Collections' after Recents; All Games after it */
@@ -4899,10 +4903,21 @@ static void homesys_rows(void)
 	hu.shots = true;
 	homesys_parse("SHOT");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 11 && !strcmp(rows[3].label, "Album") && !strcmp(ids[3], "SHOT") && rows[3].live &&
+	ck(n == 13 && !strcmp(rows[3].label, "Album") && !strcmp(ids[3], "SHOT") && rows[3].live &&
 	   !strcmp(val(&rows[3]), "Off") && !strcmp(rows[4].label, "All Games") && !rows[5].label &&
-	   !strcmp(rows[6].label, "PlayStation"),
+	   !strcmp(rows[8].label, "PlayStation"),
 	   "a picture on the card: Album after Collections, Off as the word says, then All Games");
+	/* A smart collection: in the box of New Smart Collection, under the
+	 * switch for all of them, which is On with any on */
+	hu.n_pins = 1;
+	n = sys_menu_homesys_rows(&hu, rows, ids);
+	ck(n == 15 && !rows[5].label && !strcmp(rows[6].label, "Smart Collections") && !strcmp(ids[6], HS_SMART) &&
+	   !strcmp(val(&rows[6]), "Off") && !strcmp(rows[7].label, "Kart Games") && !strcmp(ids[7], "+ABCDEF") &&
+	   !strcmp(val(&rows[7]), "Off") && rows[7].live && !strcmp(rows[8].label, "New Smart Collection") &&
+	   !rows[9].label, "smart collections: a box with a switch for all, each one, and New");
+	hu.pin_on = (const bool[]){ true };
+	n = sys_menu_homesys_rows(&hu, rows, ids);
+	ck(!strcmp(val(&rows[6]), "On") && !strcmp(val(&rows[7]), "On"), "one on: the switch for all is On");
 	homesys_parse("");
 }
 
@@ -5206,21 +5221,25 @@ static void row_sounds(void)
 	u.games = true; u.coll = true; u.coll_name = "Couch Co-op"; u.sys_name = "Collections";
 	u.game_count = 3;
 	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(n == 4 && !strcmp(heading, "Couch Co-op") && !strcmp(rows[0].label, "Sort By") &&
-	   !strcmp(val(&rows[0]), "Added") && !strcmp(rows[1].label, "View") && !strcmp(rows[2].label, "Rename") &&
-	   !strcmp(rows[3].label, "Delete Collection") && rows[3].live,
-	   "Collections' top: Sort By (Added), View, Rename, Delete Collection, under the collection's name");
+	ck(n == 6 && !strcmp(heading, "Couch Co-op") && !strcmp(rows[0].label, "Sort By") &&
+	   !strcmp(val(&rows[0]), "Added") && !strcmp(rows[1].label, "View") && !strcmp(rows[2].label, "Filter") &&
+	   !strcmp(val(&rows[2]), "None") && !strcmp(rows[3].label, "Show on Home") && !strcmp(val(&rows[3]), "Off") &&
+	   !strcmp(rows[4].label, "Rename") && !strcmp(rows[5].label, "Delete Collection") && rows[5].live,
+	   "Collections' top: Sort By (Added), View, Filter, Show on Home, Rename, Delete Collection, under its name");
 	ck(menu_sound_at(b.sound, n, 0) == (MENU_SND_RING | MENU_SND_NO_A) && !menu_sound_at(b.sound, n, 2),
 	   "its Sort By steps round as any shelf's, Rename is plain");
+	ck(menu_sound_at(b.sound, n, 3) == MENU_SND_RING, "Show on Home turns over");
 	u.coll_inside = true;
+	u.coll_filter = "kart, -demo";
+	u.coll_home = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(n == SM_COLL_ROWS && !strcmp(rows[0].label, "Games") && !strcmp(val(&rows[0]), "3") && !rows[0].live &&
-	   !strcmp(rows[1].label, "Random Game") && !strcmp(rows[5].label, "Remove from Collection") &&
-	   rows[5].live && !strcmp(rows[6].label, "Delete Collection"),
-	   "in one: its count, Random Game, Sort By, View, Rename, Remove from Collection, Delete Collection");
+	   !strcmp(rows[1].label, "Random Game") && !strcmp(val(&rows[4]), "kart, -demo") && !strcmp(val(&rows[5]), "On") &&
+	   !strcmp(rows[7].label, "Remove from Collection") && rows[7].live && !strcmp(rows[8].label, "Delete Smart Collection"),
+	   "in one: its count, Random Game, Sort By, View, Filter, Show on Home, Rename, Remove, Delete Smart Collection");
 	u.game_count = 0;
 	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(!rows[1].live && !rows[5].live, "with no game, nothing to pick or take out");
+	ck(!rows[1].live && !rows[7].live, "with no game, nothing to pick or take out");
 
 	memset(&u, 0, sizeof u);
 	u.games = true; u.mp4 = true; u.mp4_music = true;
