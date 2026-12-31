@@ -49,6 +49,7 @@
 
 #include "ladspa.h"
 #include "eqdsp.h"
+#include "locallevel.h"
 
 /* ZyperOS's own number; the config loads the plugin by its file and label,
  * never by this */
@@ -59,6 +60,8 @@ enum { IN_L, IN_R, OUT_L, OUT_R, PORTS };
 typedef struct {
 	LADSPA_Data *port[PORTS];
 	eq_state     eq;
+	bool local;
+	local_ramp ramp;
 	eq_fade      fade;                /* the cut: silence while MP4 plays over PICO-8 */
 	unsigned long rate;
 	const volatile eq_share *share;   /* the launcher's bands, mapped; NULL until there */
@@ -133,9 +136,11 @@ static void activate(LADSPA_Handle h)
 
 	z->look_in = 0;
 	bands(z, 0, db, &gain);
+	z->local = local_levels() && (!z->share || !__atomic_load_n(&z->share->external, __ATOMIC_ACQUIRE));
 	eq_init(&z->eq, (int)z->rate);
 	eq_jump(&z->eq, db);
-	eq_gain_jump(&z->eq, gain);
+	eq_gain_jump(&z->eq, z->local ? 0 : gain);
+	z->ramp = (local_ramp){ 0 };
 	eq_fade_init(&z->fade, (int)z->rate);
 	eq_fade_cut(&z->fade, eq_share_cut_get(z->share), 1);
 	eq_pop_init(&z->pop, (int)z->rate);
@@ -152,14 +157,19 @@ static void run(LADSPA_Handle h, unsigned long frames)
 
 	if (!l || !r || !ol || !or_) return;
 	if (bands(z, frames, db, &gain)) {
+		z->local = local_levels() && !__atomic_load_n(&z->share->external, __ATOMIC_ACQUIRE);
 		eq_set(&z->eq, db);
-		eq_gain(&z->eq, gain);
+		eq_gain(&z->eq, z->local ? 0 : gain);
 	}
 	/* The cut, read every period as the bands are, whole or not at all */
 	eq_fade_cut(&z->fade, eq_share_cut_get(z->share), 0);
 	/* A pop written since the last period, from this one's first sample */
 	eq_share_pop_take(z->share, &z->pop_seen, &z->pop);
-	if (!eq_active(&z->eq)) {
+	if (z->local) {
+		int red = z->share ? __atomic_load_n(&z->share->local_red, __ATOMIC_ACQUIRE) : 0;
+		local_target(&z->ramp, LOCAL_HEADROOM * local_gain(red), (int)z->rate);
+	}
+	if (!z->local && !eq_active(&z->eq)) {
 		/* Flat, no boost and at rest: the sound as it came */
 		if (ol != l) memmove(ol, l, frames * sizeof *ol);
 		if (or_ != r) memmove(or_, r, frames * sizeof *or_);
@@ -178,8 +188,9 @@ static void run(LADSPA_Handle h, unsigned long frames)
 		}
 		eq_run_f(&z->eq, z->buf, (int)n);
 		for (i = 0; i < n; i++) {
-			ol[at + i] = z->buf[i * 2] * (1.0f / 32768.0f);
-			or_[at + i] = z->buf[i * 2 + 1] * (1.0f / 32768.0f);
+			const float mul = (z->local ? local_next(&z->ramp) : 1.f) / 32768.f;
+			ol[at + i] = z->buf[i * 2] * mul;
+			or_[at + i] = z->buf[i * 2 + 1] * mul;
 		}
 		at += n;
 	}

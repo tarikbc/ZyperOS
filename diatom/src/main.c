@@ -2521,6 +2521,7 @@ static void audio_set(const diatom_msg *m)
 	char actual[128];
 
 	diatom_port_audio_set(m->device, actual, sizeof actual);
+	diatom_levels_external(actual[0] && strcmp(actual, "default"));
 	audio_emit();
 }
 

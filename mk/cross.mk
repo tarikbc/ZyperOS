@@ -169,7 +169,7 @@ FORCE:
 # src/subs.c reads a text track's words for both.
 MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/subs.c src/atomic.c
 $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock.h src/eqdsp.h \
-               src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h src/mixbus.h src/mixsession.h src/mixlevels.h src/btvol.h
+               src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h src/mixbus.h src/mixsession.h src/locallevel.h src/mixlevels.h src/btvol.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \
@@ -309,7 +309,7 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h 
                    tools/pkdev_pixel2.c \
                    tools/pkdev.h tools/pkdrew.h src/portwhy.h src/portclosed.h tools/pkdrm.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
                    src/heat.h src/throttle.h src/portmenu.h src/powerhold.h tools/pkssh.h src/sshlink.h src/rmtree.h src/mdns.h \
-                   src/panelgamma.h src/boost.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
+                   src/panelgamma.h src/boost.h src/locallevel.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h tools/pkmotor.h diatom/port/brick_motor.h src/portpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkrumble.h src/zyrun.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \

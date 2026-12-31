@@ -6,7 +6,7 @@
  * each (src/boost.h, DESIGN.md 11.6): every screen's loop calls levels_keys
  * where it called the four nudges, saying where it is (BOOST_OPEN on MP4's
  * screens, BOOST_FILL on MP4's lock screen, BOOST_HIDE in the menus, which
- * is BOOST_OPEN here while MP4 is heard behind them or a game is paused
+ * is BOOST_OPEN here during leveled Menu Music, while MP4 is heard behind them or a game is paused
  * under them). The level stays the device's (src/device/: its nudge applies
  * it, keeps it, shows the bar and says it on the side lights, as before);
  * the boost's cells are kept here, in the database beside the level, and
@@ -63,6 +63,9 @@ void levels_bar_gone(void);
 /* The output changed (a plug in or out): the volume boost closes, so the
  * new output starts at the top without it (my pick) */
 void levels_output_changed(void);
+/* Follow the resolved sink. Only the onboard codec restores amplitude. */
+void levels_external(bool external);
+bool levels_codec(void);
 
 /* Diatom's level and boost for `kind` (OSDBAR_VOLUME, OSDBAR_BRIGHT) at
  * the end of a game or a pause: kept and applied here; the level itself is

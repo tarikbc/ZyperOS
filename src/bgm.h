@@ -231,6 +231,7 @@ void bgm_quit(void);
 
 void bgm_set_on(bool on);
 void bgm_set_volume(int volume);
+void bgm_local_steps(int steps);
 /* ZyperOS Tracks: ZyperOS's tracks with the card's own, or the card's alone */
 void bgm_set_builtin(bool with);
 bool bgm_builtin(void);

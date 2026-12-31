@@ -362,6 +362,29 @@ int main(int argc, char **argv)
 	}
 	d->deactivate(h);
 	d->cleanup(h);
+
+	/* The local step has its own word. A stale legacy gain must never
+	 * reach the compressor when the session uses the local curve. */
+	setenv("ZYPEROS_LOCAL_LEVELS", "1", 1);
+	put_bands(8, flat);
+	set_gain(18);
+	tone(il, ir, RATE, 1000.f, 0);
+	h = d->instantiate(d, RATE);
+	d->activate(h);
+	double worst = 0;
+	for (uint32_t red = 0; red <= 20; red++) {
+		FILE *file = fopen(share_file, "r+b");
+		if (!file || fseek(file, (long)offsetof(eq_share, local_red), SEEK_SET) ||
+		    fwrite(&red, sizeof red, 1, file) != 1 || fclose(file)) return 1;
+		run_through(d, h, il, ir, ol, or_);
+		double measured = rms_db(ol + RATE/2, RATE/2);
+		double want = -2.0 + 20.0 * log10(0.4) * (1.0 - red/20.0);
+		worst = fmax(worst, fabs(measured - want));
+	}
+	report(worst < 0.01 && !memcmp(ol, or_, sizeof ol), "local_twenty_steps_restore_unity_with_headroom", worst);
+	d->deactivate(h);
+	d->cleanup(h);
+	unsetenv("ZYPEROS_LOCAL_LEVELS");
 	unlink(share_file);
 	if (fails) {
 		printf("\n%d failure%s\n", fails, fails == 1 ? "" : "s");

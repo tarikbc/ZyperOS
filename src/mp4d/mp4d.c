@@ -272,7 +272,7 @@ static void eq_follow(eq_state *e, int16_t *buf, int n)
 		 * together there (src/mixbus.c), and on neither before */
 		const int db = __atomic_load_n(&g_gain_want, __ATOMIC_RELAXED);
 
-		eq_gain(e, pcm_boost(db) ? 0 : db);
+		eq_gain(e, pcm_boost(db) ? 0 : legacy_db(db));
 	}
 	eq_run(e, buf, n);
 }
@@ -1004,9 +1004,11 @@ static void command(int fd, const char *line)
 		long d;
 		char *end;
 
-		arg(line, "db", v, sizeof v);
+		bool local = local_levels() && strstr(line, "\tred=");
+		arg(line, local ? "red" : "db", v, sizeof v);
 		d = strtol(v, &end, 10);
-		__atomic_store_n(&g_gain_want, end != v && d > 0 && d <= EQ_GAIN_MAX ? (int)d : 0,
+		__atomic_store_n(&g_gain_want, end != v && !*end && d > 0 && d <= (local ? LOCAL_STEPS : EQ_GAIN_MAX) ?
+		                 (local ? local_value((int)d) : (int)d) : 0,
 		                 __ATOMIC_RELAXED);
 		return;
 	}

@@ -246,7 +246,7 @@ static int          g_boost_took;
 
 void diatom_audio_boost(int db)
 {
-	__atomic_store_n(&g_boost_db, db < 0 ? 0 : db > EQ_GAIN_MAX ? EQ_GAIN_MAX : db,
+	__atomic_store_n(&g_boost_db, local_levels() && local_red(db) ? db : db < 0 ? 0 : db > EQ_GAIN_MAX ? EQ_GAIN_MAX : db,
 	                 __ATOMIC_RELAXED);
 }
 
@@ -273,7 +273,7 @@ static int own_boost(void)
 
 	if (gain != said) theirs = diatom_port_audio_boost(gain);
 	said = gain;
-	return theirs ? 0 : gain;
+	return theirs ? 0 : legacy_db(gain);
 }
 
 /* `n` frames of `in` through the equalizer into g_eq_buf, or `in` itself

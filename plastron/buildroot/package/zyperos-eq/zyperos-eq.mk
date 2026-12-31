@@ -21,7 +21,7 @@ ZYPEROS_EQ_DEPENDENCIES = alsa-lib
 # which rebuilds a local package when its source changes, is told to watch
 # it too. Without it rc.6 to rc.9 carried the plugin built for rc.5, missing
 # the 3 dB boost cells (#429), found 2026-11-21 building rc.10
-ZYPEROS_EQ_PLASTRON_INPUTS = /zyperos/src/eqdsp.h /zyperos/src/mixbus.h /zyperos/src/mixsession.h /zyperos/src/mixlevels.h /zyperos/src/btvol.h
+ZYPEROS_EQ_PLASTRON_INPUTS = /zyperos/src/eqdsp.h /zyperos/src/mixbus.h /zyperos/src/mixsession.h /zyperos/src/locallevel.h /zyperos/src/mixlevels.h /zyperos/src/btvol.h
 
 # The relay stays loaded once it is: SDL2 keeps pointers into it (nodelete)
 ZYPEROS_EQ_RELAY_FLAGS = -std=gnu11 -O2 -fPIC -DPIC -shared -Wall -Wextra -Wl,-z,nodelete

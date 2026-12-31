@@ -45,6 +45,8 @@ static char     g_werr[128];         /* the writer's failure, for pcm_write to s
  * ring still full is the writer or the output, an empty one the decoder. */
 static xrun_burst g_xrun;
 static long     g_xrun_ahead;        /* the least in the ring during the open burst */
+static int      g_local_step;
+static local_ramp g_local_ramp;
 static char     g_sink[32];          /* the output's name, as opened */
 
 void pcm_note(const char *fmt, ...)
@@ -164,6 +166,7 @@ bool pcm_open(const char *device)
 		return false;
 	}
 	ahead_hold();
+	g_local_ramp = (local_ramp){ 0 };
 	snprintf(g_sink, sizeof g_sink, "%s", device);
 	if (mix_enabled()) {
 		ok = mix_join(&bus, MIX_PLAYER);
@@ -265,6 +268,7 @@ static void underrun(void)
  * an underrun on the way, then the output's queue measured for pcm_queued */
 static long write_out(const int16_t *frames, int n)
 {
+	int16_t scaled[2 * AHEAD_WRITE];
 	snd_pcm_sframes_t d = 0;
 	const int all = n;
 	int failed = 0;
@@ -277,6 +281,13 @@ static long write_out(const int16_t *frames, int n)
 		}
 		g_written += n;
 		return n;
+	}
+	/* ahead.c hands over at most AHEAD_WRITE frames. Scale once, before
+	 * any partial ALSA writes. A shared stream is leveled by its worker. */
+	if (local_codec(g_sink)) {
+		const int step = __atomic_load_n(&g_local_step, __ATOMIC_RELAXED);
+		local_scale(&g_local_ramp, local_gain(step), frames, scaled, n);
+		frames = scaled;
 	}
 	while (g_pcm && n > 0) {
 		long t0 = now_ms(), took;
@@ -399,7 +410,11 @@ bool pcm_is_open(void) { return g_pcm != NULL || bus.q != NULL; }
 
 bool pcm_boost(int db)
 {
-	if (!mix_enabled()) return false;
+	if (!mix_enabled()) {
+		if (!local_codec(g_sink)) return false;
+		__atomic_store_n(&g_local_step, local_red(db), __ATOMIC_RELAXED);
+		return true;
+	}
 	if (bus.boost != db) mix_boost(&bus, db);
 	return true;
 }

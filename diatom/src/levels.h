@@ -7,8 +7,8 @@
  *
  * And the boost past the top of each (port/boost.h, ZyperOS's src/boost.h,
  * DESIGN.md 11.6): at the top, the up key held a second more, or pressed three
- * more times, opens cells past it - the volume's +2 dB of gain each in the
- * sound (src/audio.c), the brightness's a lift of the mid-tones in the
+ * more times, opens cells past it. Each volume cell adds 3 dB of gain
+ * except on a leveled codec. Brightness lifts the mid-tones in the
  * display's gamma table (the port's). Kept here beside the level, handed over
  * with it on the socket (SETLEVEL and LEVEL's boost=), and drawn by the port
  * from the look worked out here. */
@@ -33,6 +33,7 @@ bool diatom_levels_get(diatom_level_kind kind, int *index, int *count);
  * that many when the index is the top, closed otherwise. False if the device
  * has no control over it. */
 bool diatom_levels_set(diatom_level_kind kind, int index, int count, int boost);
+void diatom_levels_external(bool active);
 
 /* The boost cells filled past the top of `kind`, 0 when it is closed or open
  * and empty (an empty one closes with the bar anyway), for LEVEL's boost= */

@@ -39,6 +39,7 @@
  *
  * SDL's headers for platform.h's types; nothing of SDL is called. */
 #include "../src/levels.h"
+#include "../src/locallevel.h"
 
 #include "../src/db.h"
 #include "../src/eq.h"
@@ -118,6 +119,9 @@ bool db_set_int(db *d, const char *key, int val)
 }
 
 bool eq_share_gain(int db) { port_gain = db; return true; }
+static int menu_steps;
+void bgm_local_steps(int steps) { menu_steps = steps; }
+bool bgm_audible(void) { return true; }
 void mp4c_gain(int db) { mp4_gain = db; }
 bool mp4c_heard(void) { return heard; }
 static rumble_level rumble_now = RUMBLE_MEDIUM;
@@ -521,6 +525,46 @@ int main(void)
 	ck(pops == 0, "  ...its steps never pop");
 
 	tile();
+
+	setenv("ZYPEROS_LOCAL_LEVELS", "1", 1);
+	heard = false;
+	start(PLAT_VOL_MAX, 6);
+	ck(!mp4_gain && !port_gain && !levels_boost(OSDBAR_VOLUME), "local red never resumes at boot");
+	hold(IN_VOLUP, BOOST_HOLD_MS + 200, BOOST_FILL);
+	ck(!levels_boost(OSDBAR_VOLUME), "a locked player cannot open red");
+	tile_hold(IN_RIGHT, BOOST_HOLD_MS + 300, OSDBAR_VOLUME);
+	bool local_ok = true;
+	for (int step = 1; step <= 20; step++) {
+		if (step > 1) press(IN_VOLUP, BOOST_HIDE);
+		idle(BOOST_HIDE, 300);
+		l = look();
+		local_ok &= vol == PLAT_VOL_MAX && !kept_boost[0] && mp4_gain == local_value(step) && port_gain == local_value(step) && menu_steps == step &&
+		            levels_boost(OSDBAR_VOLUME) == step && l.ncells == 6;
+		for (int j = 0; j < 6; j++)
+			local_ok &= fabsf(l.fill[j] - clampi(6 * step - 20 * j, 0, 20) / 20.0f) < 0.001f;
+	}
+	ck(local_ok, "local playback uses twenty steps across six visible cells");
+	levels_output_changed();
+	ck(!mp4_gain && !port_gain && !levels_boost(OSDBAR_VOLUME), "jack resets local red");
+	for (int i = 0; i < 3; ++i) press(IN_VOLUP, BOOST_HIDE);
+	ck(mp4_gain == local_value(1) && port_gain == local_value(1), "three presses at Home open the first local step");
+	levels_game_boost(OSDBAR_VOLUME, 20);
+	ck(mp4_gain == local_value(20), "MP4 follows the game's full red range");
+
+	levels_external(true);
+	ck(!mp4_gain && !port_gain && !menu_steps, "local red clears on a USB DAC");
+	for (int i = 0; i < 3; i++) press(IN_VOLUP, BOOST_HIDE);
+	ck(!mp4_gain, "the DAC has no boost at Home");
+	heard = true;
+	for (int i = 0; i < 3; i++) press(IN_VOLUP, BOOST_OPEN);
+	for (int i = 1; i <= 6; i++) {
+		if (i > 1) press(IN_VOLUP, BOOST_OPEN);
+		ck(mp4_gain == 3*i && port_gain == 3*i && !menu_steps && levels_boost(OSDBAR_VOLUME) == i,
+		   "DAC cells still apply 3 dB each");
+	}
+	levels_external(false);
+	ck(!mp4_gain && !port_gain && !levels_boost(OSDBAR_VOLUME), "DAC gain never reaches the speaker");
+	unsetenv("ZYPEROS_LOCAL_LEVELS");
 
 	if (fails) { printf("levels: %d FAILED\n", fails); return 1; }
 	printf("levels: ok\n");

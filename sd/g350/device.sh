@@ -10,6 +10,8 @@
 # R36S.
 
 export USERDATA_PATH=$SDCARD/.userdata/g350
+# Speaker and jack share a 40% reference and twenty steps back to unity.
+export ZYPEROS_LOCAL_LEVELS=1
 
 # What it has of launch.sh's features (launch.sh lists them all):
 HAS_PORTS=1        # bash and the rest in its image (plastron's board/zyperos/ports.config)

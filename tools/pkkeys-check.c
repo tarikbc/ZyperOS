@@ -1152,6 +1152,21 @@ static void boost_during_route(void)
 	++s->seq;
 	ck(file_gain(sc.share, got) == BOOST_DB_CELL && got[0] == -3 && got[1] == 5 &&
 	   !memcmp(got + 2, bands + 2, EQ_BANDS - 2), "the new route and gain are both readable");
+	setenv("ZYPEROS_LOCAL_LEVELS", "1", 1);
+	pk_boost_load(r.db, &r.l, &bo);
+	ck(!s->gain && !s->local_red, "local port ignores a saved legacy boost");
+	for (int i = 0; i < BOOST_TAPS; i++) hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	for (int step = 1; step <= LOCAL_STEPS; step++) {
+		if (step > 1) hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+		ck(s->local_red == (unsigned)step && !s->gain && !pk_db_get(r.db, PK_VOL_BOOST, -1),
+		   "local port shares step %d without compressor gain or persistence", step);
+	}
+	pk_boost_output_changed(r.db, &bo);
+	ck(!s->local_red, "changing jacks clears a local port's red steps");
+	s->external = 1;
+	for (int i = 0; i < BOOST_TAPS; i++) hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	ck(s->gain == 3 && !s->local_red, "a port switching to USB applies the original 3 dB step");
+	unsetenv("ZYPEROS_LOCAL_LEVELS");
 	rig_done(&r);
 	scratch_drop(&sc);
 }

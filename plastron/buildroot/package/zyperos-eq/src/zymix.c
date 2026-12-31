@@ -16,7 +16,7 @@
 /* A 32-bit port shares these exact offsets with a 64-bit worker. */
 _Static_assert(sizeof(mix_request) == 224 && offsetof(mix_request, device) == 32, "mix request ABI");
 _Static_assert(sizeof(mix_ring) == 16432 && offsetof(mix_ring, data) == 48, "mix ring ABI");
-#define SETTINGS_BYTES offsetof(eq_share, pop_seq)
+#define SETTINGS_BYTES (local_levels() ? sizeof(eq_share) : offsetof(eq_share, pop_seq))
 
 typedef struct {
 	snd_pcm_ioplug_t io;
@@ -144,7 +144,8 @@ static snd_pcm_sframes_t transfer(snd_pcm_ioplug_t *io, const snd_pcm_channel_ar
 		if (!l->submitted) eq_jump(&l->eq, bands);
 		else eq_set(&l->eq, bands);
 		/* The mix applies gain and limiting to the sum exactly once. */
-		mix_boost(&l->bus, gain);
+		mix_boost(&l->bus, local_levels() && !__atomic_load_n(&l->settings->external, __ATOMIC_ACQUIRE) ?
+		          local_value(__atomic_load_n(&l->settings->local_red, __ATOMIC_ACQUIRE)) : gain);
 	}
 	eq_run(&l->eq, buf, (int)size);
 	size_t n = mix_write(&l->bus, buf, size);
