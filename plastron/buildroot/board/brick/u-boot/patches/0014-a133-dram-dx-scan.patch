@@ -1,16 +1,17 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Tarik Caramanico
-Subject: [PATCH] The Smart Pro's DX delays found on each unit: SPL scans
+Subject: [PATCH] The A133's DX delays found on each unit: SPL scans
  TPR11 (write) and TPR12 (read) per byte lane at every start, as TrimUI's
  boot0 does, and takes the middle of each lane's window, where it wrote
  the values one unit's boot0 left. Every step is the driver's own full
  setup with one value changed and a DRAM test through the CPU; the
  result is checked at both ends of DRAM, then the configured values. The
- clock stays 792 MHz: when nothing passes, the configured values are set
+ clock stays the defconfig's: when nothing passes, the configured values are set
  up as before, and the log says so. SPL logs the windows and the values;
  U-Boot proper reads them back and puts them in the kernel's /dram node
  (dram_clk, dram_tpr11, dram_tpr12, boot0's names).
- DRAM_SUNXI_A133_DX_SCAN, the Smart Pro's defconfig only
+ DRAM_SUNXI_A133_DX_SCAN, in the Brick's defconfig here (LPDDR3 at 672 MHz,
+ the Brick and the Brick Pro) and in the Smart Pro's own (LPDDR4 at 792 MHz)
 ---
 --- a/arch/arm/include/asm/arch-sunxi/dram_sun50i_a133.h
 +++ b/arch/arm/include/asm/arch-sunxi/dram_sun50i_a133.h
@@ -430,12 +431,12 @@ Subject: [PATCH] The Smart Pro's DX delays found on each unit: SPL scans
  #ifdef CONFIG_VIDEO_DT_SIMPLEFB
  	r = sunxi_simplefb_setup(blob);
  	if (r)
---- a/configs/trimui-smartpro_defconfig
-+++ b/configs/trimui-smartpro_defconfig
-@@ -21,6 +21,7 @@ CONFIG_DRAM_SUNXI_TPR13=0x7521
- CONFIG_DRAM_SUNXI_TPR14=0x2023211f
+--- a/configs/trimui-brick_defconfig
++++ b/configs/trimui-brick_defconfig
+@@ -17,6 +17,7 @@
+ CONFIG_DRAM_SUNXI_TPR14=0x1e1e2020
  CONFIG_MACH_SUN50I_A133=y
- CONFIG_SUNXI_DRAM_A133_LPDDR4=y
+ CONFIG_SUNXI_DRAM_A133_LPDDR3=y
 +CONFIG_DRAM_SUNXI_A133_DX_SCAN=y
  CONFIG_R_I2C_ENABLE=y
  CONFIG_ENV_VARS_UBOOT_CONFIG=y

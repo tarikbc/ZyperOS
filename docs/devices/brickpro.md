@@ -143,7 +143,8 @@ The kernel's log says which panel it found (`brick panel: gh7003` or
 
 ## What only a real Brick Pro can answer
 
-- Whether every unit starts with the Brick's boot loader, whose memory
-  settings differ from TrimUI's only in the per-unit DX delays.
+- Whether every unit starts with the Brick's boot loader, which finds the
+  per-unit DX delays at every start (docs/devices/smartpro.md, "The Brick and
+  the Brick Pro"), and has not run on a Brick Pro with them.
 - Which way each stick is left and up, and where each rests.
 - The LEDs' order, and the battery's capacity as its gauge sees it.

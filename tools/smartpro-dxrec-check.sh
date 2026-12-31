@@ -9,8 +9,8 @@
 # committed boot loader is the one that starts on a Smart Pro. The patch, the
 # defconfig and the card's layout: the record on, only from the card, in a
 # sector of the gap between the boot loader and the boot
-# partition that the installer's update writes with the image's zeros, and
-# none of it in the Brick's boot loader.
+# partition that the installer's update writes with the image's zeros. The
+# Brick's boot loader scans as well, at every start, and has none of the record.
 set -u
 cd "$(dirname "$0")/.."
 B=plastron/buildroot/board
@@ -52,7 +52,7 @@ else
 	bad "the record's code on the host:"; cat "$T/cc" "$T/out" 2> /dev/null | sed 's/^/       /'
 fi
 
-# 2. The check fails on a start that scans every time (patch 0002 alone), on
+# 2. The check fails on a start that scans every time (the scan alone), on
 # a record that is not the unit's, on saved values that fail the check with
 # no new scan (the configured values instead, as before my choice), and
 # on a new scan that starts from the saved values, not the configured ones
@@ -144,10 +144,42 @@ else
 fi
 
 # 5. The Brick's boot loader: none of it
-if grep -rq 'DX_RECORD\|dxrec' $B/brick/u-boot/patches/; then
-	bad "the Brick's boot loader patches have the DX record"
+L=$B/brick/bootloader/u-boot-sunxi-with-spl.bin
+if grep -rq 'DX_RECORD\|dxrec' $B/brick/u-boot/patches/ || grep -aq 'no saved DX delays, %s' "$L"; then
+	bad "the Brick's boot loader patches or its committed file have the DX record"
 else
-	ok "the Brick's boot loader has no DX record"
+	ok "the Brick's boot loader has no DX record: its SPL starts no card before the DRAM is up"
+fi
+
+# 6. The Brick's scan, the Brick Pro's too: patch 0014 on in its defconfig, from
+# the values it wrote on every unit before, LPDDR3 at 672 MHz, and the
+# committed boot loader built with it
+S=$B/brick/u-boot/patches/0014-a133-dram-dx-scan.patch
+if [ -f "$S" ] && awk 'index($0, "+++ b/configs/trimui-brick_defconfig") == 1 { on = 1; next } /^---/ { on = 0 } on' "$S" |
+	grep -qx '+CONFIG_DRAM_SUNXI_A133_DX_SCAN=y'; then
+	ok "the Brick's defconfig turns the scan on"
+else
+	bad "the Brick's boot loader has no patch 0014 that turns the scan on"
+fi
+n=0
+for v in CONFIG_DRAM_CLK=672 CONFIG_SUNXI_DRAM_A133_LPDDR3=y CONFIG_DRAM_SUNXI_TPR10=0x2fbbdf \
+	CONFIG_DRAM_SUNXI_TPR11=0x18160b0e CONFIG_DRAM_SUNXI_TPR12=0x0f10100f; do
+	grep -qx "+$v" $B/brick/u-boot/patches/0004-trimui-brick-board.patch && n=$((n + 1))
+done
+[ $n = 5 ] && ! grep -h '^+CONFIG_DRAM_\(CLK\|SUNXI_TPR\)' $B/brick/u-boot/patches/0005* $B/brick/u-boot/patches/0006* "$S" 2> /dev/null | grep -q . &&
+	ok "the Brick's scan starts from the values it had, LPDDR3 at 672 MHz" ||
+	bad "the Brick's memory values or its clock are not the ones the scan was made for"
+grep -aq 'DX scan %s:' "$L" && grep -aq 'the DX delays do not read back' "$L" &&
+	ok "the Brick's committed boot loader scans and hands the values to the log" ||
+	bad "the Brick's committed boot loader has no DX scan: make brick-bootloader"
+# 1.1.2's and 1.1.3-rc.1's file, with no scan, has started on real Bricks. One
+# with the scan takes this line only after a card freshly written with it has
+# started on a real Brick, twice from fully off
+STARTS=f326082329f363ce3aada6c64e19e153d3f7a88e3f42fbe7907745de8b4c9302
+if [ "$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$L")" = "$STARTS" ]; then
+	ok "the Brick's committed boot loader is one that has started on a real Brick"
+else
+	bad "the Brick's committed boot loader is not one that has started on a real Brick from a freshly written card"
 fi
 
 echo "smartpro-dxrec: $fails failed"

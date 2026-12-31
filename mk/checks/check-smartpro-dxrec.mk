@@ -9,4 +9,5 @@ CHECKS += check-smartpro-dxrec
 #| take another unit's record, not scan again when the saved values fail, or scan again from
 #| them; the committed boot loader the one that has started on a real Smart Pro from a freshly
 #| written card, by its SHA-256, and patch 0003 that one's; the record on in the defconfig, in sector 8191 between the boot loader and the boot
-#| partition, none of it in the Brick's boot loader
+#| partition, none of it in the Brick's boot loader, which scans at every start (patch 0014) from the
+#| values it had, LPDDR3 at 672 MHz, and is one that has started on a real Brick, by its SHA-256

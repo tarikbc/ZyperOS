@@ -304,8 +304,8 @@ start() {
 		mark "panel: $panel"
 	fi
 
-	# The DRAM values this unit runs with (the Smart Pro's boot loader scans
-	# its DX delays at every start, board/smartpro/u-boot/patches/0002),
+	# The DRAM values this unit runs with (the boot loader scans the DX
+	# delays at every start, board/brick/u-boot/patches/0014),
 	# kept with the start's marks, so a tester's log pack has them
 	dram=$(dram_values /proc/device-tree/dram)
 	[ -n "$dram" ] && mark "dram: $dram"
@@ -351,8 +351,8 @@ start() {
 		echo 80 > $O/up_threshold
 		mark "governor: ondemand"
 		# What the boot loader did, for the log pack: here, as nothing
-		# waits for it once ZyperOS has drawn. Only the Smart Pro's boot
-		# loader scans, and only it gives /dram's values
+		# waits for it once ZyperOS has drawn. A card whose boot loader is
+		# from before the scan (System Update leaves it) gives no /dram
 		[ -n "$dram" ] && dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times
 		bootstage >> /tmp/boot-times
 	) &

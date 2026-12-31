@@ -5,8 +5,8 @@
 # the Brick's but for those lines, so a change to the Brick's is the Smart
 # Pro's too, and its boot loader's memory values are the ones TrimUI's boot0
 # carries for it (the device-modular spec's appendix, "the Smart Pro's
-# firmware"), where its scan of the DX delays starts (patch 0002), which
-# nothing on this Mac can try; the scan runs once per unit and its result is
+# firmware"), where its scan of the DX delays starts (the Brick's boot loader
+# patch 0014), which nothing on this Mac can try; the scan runs once per unit and its result is
 # kept on the card (patch 0003, check-smartpro-dxrec).
 set -u
 cd "$(dirname "$0")/.."
@@ -159,17 +159,18 @@ frags() { sed -n 's/^FRAGMENTS=//p' "$1"; }
 	ok "its flavor merges the Brick's fragments, the ports' part with them" ||
 	bad "smartpro.flavor's FRAGMENTS are not brick.flavor's ($(frags $B/board/smartpro/smartpro.flavor))"
 
-# 7. Its DX delays found on each unit (patch 0002 after 0001, the Smart
-# Pro's defconfig turning it on, the clock never lowered), once per unit and
-# kept on the card (patch 0003), the committed boot loader built with both,
-# and the values U-Boot puts in /dram logged by the start script
-S=$B/board/smartpro/u-boot/patches/0002-a133-dram-dx-scan.patch
-if [ -f "$S" ] && [ "$(ls $B/board/smartpro/u-boot/patches/)" = "$(printf '0001-trimui-smartpro-board.patch\n0002-a133-dram-dx-scan.patch\n0003-a133-dram-dx-record.patch')" ] &&
-	grep -qx '+CONFIG_DRAM_SUNXI_A133_DX_SCAN=y' "$S" && ! grep -q 'FALLBACK_CLK' "$S" &&
+# 7. Its DX delays found on each unit (the Brick's patch 0014, which its boot
+# loader is built on, its own defconfig turning it on, the clock never
+# lowered), once per unit and kept on the card (patch 0003), the committed
+# boot loader built with both, and the values U-Boot puts in /dram logged by
+# the start script
+S=$B/board/brick/u-boot/patches/0014-a133-dram-dx-scan.patch
+if [ -f "$S" ] && [ "$(ls $B/board/smartpro/u-boot/patches/)" = "$(printf '0001-trimui-smartpro-board.patch\n0003-a133-dram-dx-record.patch')" ] &&
+	grep -qx '+CONFIG_DRAM_SUNXI_A133_DX_SCAN=y' "$P" && ! grep -q 'FALLBACK_CLK' "$S" &&
 	grep -q '^+static u32 mctl_dx_sweep' "$S" && grep -q '^+		r = sunxi_dram_a133_ft_fixup(blob);' "$S"; then
-	ok "the boot loader: patch 0002 scans the DX delays per unit and puts them in /dram"
+	ok "the boot loader: the Brick's patch 0014 scans the DX delays per unit and puts them in /dram"
 else
-	bad "the boot loader's patches are not 0001, 0002 and 0003, or 0002 does not scan the DX delays on the Smart Pro"
+	bad "the boot loader's own patches are not 0001 and 0003, or the Brick's 0014 does not scan the DX delays on the Smart Pro"
 fi
 grep -aq 'DX scan %s:' $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&
 	grep -aq 'the DX delays do not read back' $B/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&

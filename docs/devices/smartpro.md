@@ -141,15 +141,16 @@ The header on the card image has `dram_tpr13` 0x81d20 (bit 11 set); a running
 Smart Pro has 0x7521, the same after the scan and the size detection (bits 0,
 13 and 14 set, 11 and 19 cleared).
 
-Mainline U-Boot's A133 driver only writes the values it is given. Until 0002,
+Mainline U-Boot's A133 driver only writes the values it is given. Until the scan,
 our SPL wrote the values boot0 left on one running unit (`0x211b151e`,
 `0x14141312`, PR #498). That unit boots; another unit's window can sit a few
 steps away, and there the same values are on the edge.
 
 ## What SPL does now
 
-`board/smartpro/u-boot/patches/0002-a133-dram-dx-scan.patch`
-(`DRAM_SUNXI_A133_DX_SCAN`, the Smart Pro's defconfig only):
+`board/brick/u-boot/patches/0014-a133-dram-dx-scan.patch`, which the Smart
+Pro's boot loader is built on (`DRAM_SUNXI_A133_DX_SCAN`; "The Brick and the
+Brick Pro" below has theirs):
 
 1. It finds the ranks and the bus width as before, with the configured values.
 2. It sweeps TPR12 from 0 to 63 in all four lanes at once, TPR11 held. Each
@@ -166,10 +167,11 @@ steps away, and there the same values are on the edge.
 5. Size detection and the full setup with those values, then a 64 KiB test at
    each end of the memory. If it fails, the same with the configured values.
    If those fail too, SPL sets up the configured values as before the scan
-   and says so on the serial log. The clock always stays 792 MHz: boot0
-   lowers its clock when its test fails, but which clock it takes is not
-   known, and a clock lowered by guess is a workaround. A stock boot0 serial
-   log with its `[AUTO DEBUG]` lines can show it later.
+   and says so on the serial log. The clock never changes (792 MHz here,
+   672 MHz on the Brick): boot0 lowers its clock when its test fails, but
+   which clock it takes is not known, and a clock lowered by guess is a
+   workaround. A stock boot0 serial log with its `[AUTO DEBUG]` lines can
+   show it later.
 
 The PHY's own read and write training (TPR10 bits 22 and 23 in the H616
 driver) is not used: no open source shows its registers on the A133, and no
@@ -194,7 +196,7 @@ it (`arch/arm/mach-sunxi/dram_sun50i_a133_dxrec.h` in the patch, which
 
 1. SPL finds the ranks as before. When the boot ROM took it from the card's
    128 KiB (not FEL, not the eMMC), it sets the memory up with the configured
-   values, as before patch 0002, tests the memory its BSS takes (the card
+   values, as before the scan, tests the memory its BSS takes (the card
    driver keeps its state there), and reads the sector.
 2. A record of this unit (the chip ID) from this SPL and these DRAM values:
    SPL sets the saved values up and runs the scan's own check (step 5 above).
@@ -330,9 +332,35 @@ other, and both are several steps from the fixed values one unit's boot0 left
 The scan took longer than its estimate (0.5 to 1 s from the code): 1.3 to
 1.5 s more before the kernel on moroboshi69's unit, about 6 to 7 ms a step for
 192 steps, then the check. The start.3 card's `about.txt` said 2.368 s before
-the kernel; a Brick, with no scan, takes 1.03 to 1.11 s. That is why patch
-0003 runs it once per unit. How wide each window is shows on the serial log
-only (the `DX scan` lines), and no tester had a serial cable.
+the kernel; a Brick, then with no scan, took 1.03 to 1.11 s. That is why patch
+0003 is to run it once per unit. How wide each window is shows on the serial
+log only (the `DX scan` lines), and no tester had a serial cable.
+
+## The Brick and the Brick Pro
+
+Both start with the Brick's boot loader: LPDDR3 at 672 MHz, where the Smart
+Pro has LPDDR4 at 792 MHz. TrimUI's boot0 finds the DX delays on each unit
+there too: the Brick's sys_config (firmware 1.1.1) has `dram_tpr13` 0x1081d20,
+bit 11 set, with `0x18150d11` and `0x14141514` in `dram_tpr11` and
+`dram_tpr12`, and a running Brick has bit 11 clear and `0x18160b0e` and
+`0x0f10100f`. Ours wrote that one unit's two values on every Brick and Brick
+Pro, as it had on the Smart Pro.
+
+Now patch 0014 is on in the Brick's defconfig as well. The scan starts from
+those two values and the clock stays 672 MHz. The code is the Smart Pro's:
+each step is the same cold reset of the memory block and the same setup, with
+LPDDR3's mode registers. It runs at every start, as on the Smart Pro, and
+takes about as long. The record on the card (patch 0003) stays the Smart
+Pro's: SPL starts no card before the DRAM is up here. The log pack has the
+`dram:` line, and `dram record: none, this start scanned`.
+
+The scan has not run on a real LPDDR3 unit yet. A first start on a Brick has
+to show values near the running unit's above, each later start values within a
+step or two of them, and a memory test no error. One thing to know when a
+first start stays dark: each step also runs the PHY's read calibration, before
+it writes the delays, and this driver waits for that one without an end, as it
+always has. `make check-smartpro-dxrec` stays red until a card freshly written
+with this boot loader has started on a real Brick.
 
 ## Testing a build
 

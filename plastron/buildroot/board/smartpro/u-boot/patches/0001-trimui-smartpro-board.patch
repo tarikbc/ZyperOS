@@ -15,13 +15,14 @@ Subject: [PATCH] The TrimUI Smart Pro (A133P, LPDDR4, AXP717): the Brick's
  Smart Pro has them (TPR11 and TPR12 are the per-lane DX delays boot0
  trains, which mainline only writes), the values the mainline Smart Pro
  port boots its SPL with (github.com/leow149/trimui-a133-mainline-port,
- its trimui-smartpro_defconfig), not boot0's header's untrained ones
+ its trimui-smartpro_defconfig), not boot0's header's untrained ones; the
+ scan (the Brick's patch 0014) starts from them
 
 ---
 diff -Nru a/configs/trimui-smartpro_defconfig b/configs/trimui-smartpro_defconfig
 --- a/configs/trimui-smartpro_defconfig
 +++ b/configs/trimui-smartpro_defconfig
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,64 @@
 +CONFIG_ARM=y
 +CONFIG_ARCH_SUNXI=y
 +CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-a133-trimui-smartpro"
@@ -45,6 +46,7 @@ diff -Nru a/configs/trimui-smartpro_defconfig b/configs/trimui-smartpro_defconfi
 +CONFIG_DRAM_SUNXI_TPR14=0x2023211f
 +CONFIG_MACH_SUN50I_A133=y
 +CONFIG_SUNXI_DRAM_A133_LPDDR4=y
++CONFIG_DRAM_SUNXI_A133_DX_SCAN=y
 +CONFIG_R_I2C_ENABLE=y
 +CONFIG_ENV_VARS_UBOOT_CONFIG=y
 +# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
