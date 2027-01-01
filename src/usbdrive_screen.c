@@ -1205,6 +1205,11 @@ void power_follow(void)
 		return;
 	}
 	ulog_follow(&p);
+	if (p.control == USBPOWER_FIXED || p.control == USBPOWER_MANUAL) {
+		/* Default hosts have no plug question or Automatic preference. */
+		g_usb_wait = 0;
+		return;
+	}
 	if (plat_usb_port()->host_demand) {
 		static bool last_host;
 		bool host = p.known && p.host;

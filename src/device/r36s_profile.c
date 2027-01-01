@@ -56,6 +56,7 @@ extern const dev_default dev_coreopts_r36s[];
 	.n_buttons = (int)(sizeof r36s_buttons / sizeof r36s_buttons[0]), \
 	.model = &td_model_r36s, \
 	.bluetooth = false, \
+	.tile_switches = { .wifi = true, .bluetooth = true }, \
 	/* The Pixel 2's GPU and driver (Panfrost on the Mali-G31): the old \
 	 * screens' pass and the GPU consoles as there, not yet tried on an \
 	 * R36S */ \
@@ -125,7 +126,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * computer, whose A end always gives power and never asks a C port's CC \
 	 * lines (a USB-C to USB-C cable meets the R36S's "source" and the Mac \
 	 * waits as a sink). docs/devices/r36s.md, "What the port can tell". */ \
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true }, \
+	.usb_port = { .quick_usb = true, .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true }, \
 	/* No Charge Limit: its DC port feeds a charger of its own, beside the \
 	 * RK817's, and no line in its stock tree turns it off. With a charger \
 	 * in, the RK817's charger says CHRG_OFF and its input reads 0 V while \

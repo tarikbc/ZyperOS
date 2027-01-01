@@ -2355,7 +2355,7 @@ static void empty_cheer(app *a)
  * Transfer has it */
 static void eh_start(app *a, int w)
 {
-	if (w == EH_USB && usb_mode_offered()) usb_cable_ask(a, NULL);
+	if (w == EH_USB && usb_mode_offered()) usb_cable_ask(a, NULL, false);
 	else xfer_screen_way(a, w == EH_USB ? 1 : 0);
 }
 

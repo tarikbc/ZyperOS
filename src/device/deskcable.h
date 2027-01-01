@@ -7,6 +7,7 @@
  * the handheld's files, and the platform's cable calls (src/device/brick.c's,
  * the host build's device file) come here. In the folder:
  *
+ *   radio                internal for a board without an external data socket
  *   peer                 computer, charger or none (the port's PHY)
  *   udc/fake.udc/state   the controller's state ("configured" ...)
  *   udc/fake.udc/soft_connect
@@ -22,6 +23,8 @@
  * src/usbport.h), usbport's folders, so its hold and its peer run as on the
  * handheld with a stand-in usbrole beside it (tools/usbmode-check.py):
  *
+ *   usbrole/state        usbrole's observed power and capability
+ *   usbrole/host         requested accessory power (on/off)
  *   usbrole/device       the launcher's hold, usbrole's request
  *   usb_role/<sw>/role   the role switch: host, or device once usbrole took the hold
  *   bus/                 the USB bus's devices: none, the port free for a cable
@@ -43,6 +46,9 @@
 /* Whether ZYPEROS_DESK_CABLE names a folder; its first call also points
  * usbport's folders into it (usbport_set_dirs) */
 bool     deskcable_on(void);
+bool deskcable_power(usb_power *out);
+bool deskcable_demand(bool on);
+bool deskcable_mode(bool automatic);
 bool     deskcable_link(char *addr, size_t n);
 usb_peer deskcable_peer(void);
 bool     deskcable_usb_link(int op);

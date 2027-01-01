@@ -6,7 +6,7 @@ over them, and what runs on them goes on meanwhile.
 
 The real launcher in desk mode's dummy window as the Pixel 2, on
 readme-shots' demo card, which has music. On each page SELECT opens the
-sheet, A on its first tile MP4's Library, and B there is back on the same
+sheet, A on the song opens MP4's Library, and B there is back on the same
 page; on Downloads B on the sheet is too:
 
   - MENU > Downloads, with a stand-in run on the art lane (ZYPEROS_DOWNLOADS_TEST's
@@ -162,11 +162,6 @@ class Run:
         return ok
 
 
-# The tile's name goes by the way in: the cable, the Wi-Fi, or neither yet
-CABLE = 'USB Cable'     # File Transfer's tile, while a computer is on the cable
-TRANSFER = ('USB File Transfer', 'Wi-Fi File Transfer', 'File Transfer')
-
-
 def helper(card):
     """Share Screen's own helper on the card, which gives it its row and its
     tile; nothing here starts it"""
@@ -181,52 +176,6 @@ def recorder(card):
         p = card / 'ZyperOS' / name
         p.write_text('#!/bin/sh\nexit 1\n')
         p.chmod(0o755)
-
-
-def find(w, name):
-    """The sheet's cursor on `name`, each page row by row: the sheet's first
-    tile, R1 to the page, Down to the row and Right along it. Not along a
-    level, which Right changes. L1 on the first page moves nothing, so from
-    there Up and Left go to its first tile: without them a row was counted
-    from where the last one ended, and rows were passed over. A press is
-    waited for as Walk.rows waits. Not found: it says what it passed"""
-    names = name if isinstance(name, tuple) else (name,)
-    passed = []
-    def go(*keys):
-        for key in keys:
-            w.press(key)
-            w.state()
-        passed.append(w.state().get('focus'))
-        return passed[-1]
-
-    def top():
-        go('l1', 'l1', 'l1')
-        for key in ('up', 'left'):
-            for _ in range(8):
-                was = w.state().get('cursor')
-                if was == 0:
-                    return
-                go(key)
-                if w.state().get('cursor') == was:
-                    break
-    for page in range(3):
-        above = None
-        for row in range(8):
-            top()
-            first = focus = go(*['r1'] * page, *['down'] * row)
-            if first == above:   # no row under the last one
-                break
-            above = first
-            if first in names:
-                return True
-            if first in ('Brightness', 'Volume'):
-                continue
-            for _ in range(5):
-                if focus in names:
-                    return True
-                focus = go('right')
-    print(f"       {names[0]} not found; on {w.state().get('screen')!r}, the cursor passed: {', '.join(map(str, passed))}")
-    return False
 
 
 class Checks:
@@ -302,8 +251,8 @@ class Checks:
                 check(w.step('select', dw.SHEET) and w.step('b', page), f'{name}: SELECT opens Quick Settings, and B closes it')
             sheet('its Library', LIBRARY)
             check(w.mp4(LIBRARY), 'its tile there, with nothing playing: the Library as it was')
-            check(w.step('select', dw.SHEET) and find(w, 'Night Mode') and w.step('b', LIBRARY) and w.step('select', dw.SHEET, 'MP4'),
-                  "closed on another tile, it opens on the song's again")
+            check(w.step('select', dw.SHEET) and dw.find_tile(w.sock, 'Night Mode') and w.step('b', LIBRARY) and w.step('select', dw.SHEET, 'Music'),
+                  "closed on another tile, it opens on Music again")
             w.step('b', LIBRARY)
             w.press('menu')
             dw.until(lambda: w.state().get('screen') not in (LIBRARY, None))
@@ -356,29 +305,29 @@ class Checks:
             w = r.w
             if not check(w.up('systems') and w.step('select', dw.SHEET), 'SELECT opens the sheet'):
                 return
-            if check(find(w, 'Brightness'), 'the cursor on Brightness'):
+            if check(dw.find_tile(w.sock, 'Brightness'), 'the cursor on Brightness'):
                 dw.ask(r.sock, 'press right')
                 check(dw.until(lambda: 'levels: the brightness boost open' in w.text()),
                       'Right held there climbs to the top and opens the boost')
                 dw.ask(r.sock, 'release right')
-            if check(find(w, 'Night Mode'), 'the cursor on Night Mode'):
+            if check(dw.find_tile(w.sock, 'Night Mode'), 'the cursor on Night Mode'):
                 w.press('a')
                 check(mode('off'), 'A turns By Hours off')
         with Run(self, 'tiles', card=card) as r:
             w = r.w
             if check(w.up('systems') and w.step('select', dw.SHEET), 'the launcher started again, and SELECT opens the sheet') \
-                    and check(find(w, 'Night Mode'), 'the cursor on Night Mode again'):
+                    and check(dw.find_tile(w.sock, 'Night Mode'), 'the cursor on Night Mode again'):
                 w.press('a')
                 check(mode('hours'), 'A turns it on by its hours, as it was')
 
     def sharepage(self, w, where):
         """Share Screen's page from its tile, and back to the sheet"""
-        if not check(find(w, 'Share Screen'), f'{where}: the cursor on Share Screen'):
+        if not check(dw.find_tile(w.sock, 'Share Screen'), f'{where}: the cursor on Share Screen'):
             return
         # A new share opens the connection chooser. The desk card has no
         # connection, so it shows all three routes and the offline status.
         def page():
-            return {'Share Screen', CABLE, 'Wi-Fi', 'Hotspot', 'Not connected'}.issubset(w.drawn_afresh())
+            return {'Share Screen', dw.CABLE, 'Wi-Fi', 'Hotspot', 'Not connected'}.issubset(w.drawn_afresh())
 
         w.afresh()
         w.press('a')
@@ -388,17 +337,16 @@ class Checks:
         w.state()
         w.afresh()
         check(dw.until(page), f'{where}: X leaves the connection chooser open')
-        # L1 moves the sheet's cursor only after B closes the chooser, which
-        # says its own row while it is up.
-        w.press('l1')
+        # R1 moves the sheet's cursor only after B closes the chooser.
+        w.press('r1')
         w.state()
-        check(w.at('Share Screen', 'USB Cable'), f'{where}: L1 is not the chooser\'s, its cursor where it was')
+        check(w.at('Share Screen', 'USB Cable'), f'{where}: R1 is not the chooser\'s, its cursor where it was')
         check(w.step('b', dw.SHEET, 'Share Screen'), f'{where}: B is the sheet that waited under it, the cursor on the tile')
 
         def moves():
-            w.press('l1')
+            w.press('r1')
             return w.at(dw.SHEET) and not w.at(dw.SHEET, 'Share Screen')
-        check(dw.until(moves), f'{where}: L1 moves it again')
+        check(dw.until(moves), f'{where}: R1 moves it again')
 
     def share(self):
         print("Share Screen's tile on the home:")
@@ -415,7 +363,7 @@ class Checks:
             w = r.w
 
             def page(where):
-                ok = check(find(w, 'Share Games'), f'{where}: the cursor on Share Games')
+                ok = check(dw.find_tile(w.sock, 'Share Games'), f'{where}: the cursor on Share Games')
                 return ok and check(w.step('a', 'Share Games', 'Send'), f'{where}: A opens its page')
 
             def picking(key):
@@ -496,7 +444,7 @@ class Checks:
                 if not check(w.up('systems') and way(r, w), f'{where} is up'):
                     print(f'       {w.state()}')
                     return
-                if not check(w.step('select', dw.SHEET) and find(w, 'Share Games') and w.step('a', 'Share Games', 'Send'),
+                if not check(w.step('select', dw.SHEET) and dw.find_tile(w.sock, 'Share Games') and w.step('a', 'Share Games', 'Send'),
                              f'{where}: Share Games, on its sheet'):
                     return
                 if first and not first(r):
@@ -618,8 +566,49 @@ class Checks:
         with Run(self, 'nomusic', card=card) as r:
             w = r.w
             check(w.up('systems') and w.step('select', dw.SHEET), 'SELECT opens Quick Settings')
-            check(w.state().get('focus') not in ('', None, 'MP4'), f"with no song's tile ({w.state().get('focus')})")
+            check(w.at(dw.SHEET, dw.USB), f"opens on USB ({w.state().get('focus')})")
+            check(w.step('l1', dw.SHEET, 'Share Games') and w.step('r1', dw.SHEET, 'Night Mode'),
+                  'the last page wraps to the first and the first to the last')
+            check(w.step('b', 'systems') and w.step('select', dw.SHEET, 'Night Mode'),
+                  'remembers the first row without music')
+            check(w.step('r1', dw.SHEET, 'Network') and w.step('right', dw.SHEET, 'Lock Screen')
+                  and w.step('b', 'systems') and w.step('select', dw.SHEET, 'Lock Screen'),
+                  'remembers the selected tile on page two')
             check(w.step('b', 'systems') and LIBRARY not in w.drawn(), 'B: the home, and MP4 was never there')
+
+        # MP4 counts books and films as tracks too. They keep a library
+        # shortcut on a later page without displacing Night Mode.
+        (card / 'Videos').mkdir(exist_ok=True)
+        (card / 'Videos/A Film.mp4').write_bytes(bytes(32))
+        with Run(self, 'film', card=card) as r:
+            w = r.w
+            check(w.up('systems') and w.step('select', dw.SHEET, dw.USB)
+                  and w.step('up', dw.SHEET, 'Volume') and w.step('up', dw.SHEET, 'Brightness')
+                  and w.step('up', dw.SHEET, 'Night Mode'), 'a film alone keeps the original first page')
+            check(dw.find_tile(w.sock, 'MP4') and w.state()['cursor'] >= 6 and w.step('a', LIBRARY),
+                  'MP4 is still available on a later page')
+
+    def music(self):
+        print('Music on the sheet:')
+        player = module('pico8_mp4', ROOT / 'tools/pico8-mp4-check.py')
+        sock = Path(tempfile.gettempdir()) / f'zyplay-{os.getpid()}.sock'
+        with closing(player.Daemon(str(sock), '')) as daemon:
+            daemon.say('stopped')
+            with Run(self, 'player', {'ZYPEROS_MP4_SOCKET': sock}) as r:
+                w = r.w
+                if not check(w.up('systems') and w.step('select', dw.SHEET, 'Music')
+                             and w.step('right', dw.SHEET, 'Night Mode'), 'Music first, Night Mode beside it'):
+                    return
+                if not check(w.step('r1', dw.SHEET, then=lambda: w.state()['cursor'] == 6)
+                             and w.step('y', dw.SHEET, then=lambda: bool(daemon.plays())),
+                             'Y starts music on the second page'):
+                    return
+                check(w.step('l1', dw.SHEET, 'Music') and w.step('y', dw.SHEET, then=lambda: daemon.state == 'paused'),
+                      'Y pauses the same song from Music')
+                check(w.step('l1', dw.SHEET, then=lambda: w.state()['cursor'] == 12)
+                      and w.step('y', dw.SHEET, then=lambda: daemon.state == 'playing')
+                      and len(daemon.plays()) == 1, 'Y resumes on the last page without restarting')
+                check(w.step('r1', dw.SHEET, 'Music'), 'R1 wraps to the song')
 
     def nogames(self):
         print('a card with music and no games:')
@@ -716,6 +705,8 @@ class Checks:
             w = r.w
             if not check(w.up() and dw.cable_told(w), 'a computer is on the cable'):
                 return
+            check(r.said('desk: a toast stands: ' + dw.TOLD) and w.step('select', dw.SHEET, dw.USB)
+                  and w.step('b', 'systems'), 'the visible Files hint takes SELECT directly to USB')
             # From MENU's row: SELECT opens nothing on a page the sheet opened.
             # No usbdrive in this image, so the row asks nothing
             ok = (w.leaves('menu') and w.tab('Connections') and
@@ -807,9 +798,9 @@ class Checks:
                 return
             w.step('menu', 'Games')
             page = w.state().get('screen')
-            if not check(w.step('select', dw.SHEET) and find(w, CABLE), f'the tile, over MENU ("{page}")'):
+            if not check(w.step('select', dw.SHEET) and dw.usb_tile(w), f'the USB tile, over MENU ("{page}")'):
                 return
-            if not check(w.step('a', CABLE, 'Web Portal'), 'A: its list, on Web Portal'):
+            if not check(w.step('a', dw.CABLE, 'Web Portal'), 'A: its list, on Web Portal'):
                 return
             w.press('a')
             if not check(r.said("xfer: the page's first frame"), 'its page is up'):
@@ -826,43 +817,34 @@ class Checks:
         Details: the shelf is in another order, and the page is not about
         whatever game stands in the old one's place (Delete Game is on it)"""
         print('Game Details, and its game renamed from the browser:')
-        # A PIN is drawn a figure at a time, and a figure that comes twice is
-        # said once: a launcher with four different ones
-        for go in range(12):
-            if self.renamed_once(go):
-                return
-        check(False, 'a PIN of four different figures in 12 launches')
-
-    def renamed_once(self, go):
         x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
-        root = self.tmp / f'renamecable{go}'
+        root = self.tmp / 'renamecable'
         x.cable(root, True, 'configured', True, True)
-        with Run(self, f'renamed{go}', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}) as r:
+        with Run(self, 'renamed', {'ZYPEROS_DESK_CABLE': root, 'ZYPEROS_DESK_CABLE_DELAY_MS': 0}) as r:
             w = r.w
             if not check(w.up() and dw.cable_told(w), 'a computer is on the cable'):
-                return True
+                return
             w.step('a', 'games')
             w.press('x')
             dw.until(lambda: not w.at('games'))
             game = w.state().get('screen')
-            if not check(bool(game) and w.step('select', dw.SHEET) and find(w, CABLE), f'the tile, over "{game}"'):
-                return True
-            if not check(w.step('a', CABLE, 'Web Portal'), 'A: its list, on Web Portal'):
-                return True
+            if not check(bool(game) and w.step('select', dw.SHEET) and dw.usb_tile(w), f'the USB tile, over "{game}"'):
+                return
+            if not check(w.step('a', dw.CABLE, 'Web Portal'), 'A: its list, on Web Portal'):
+                return
             w.press('a')
             if not check(r.said("xfer: the page's first frame"), 'its page is up'):
-                return True
+                return
             dw.until(lambda: w.at(None, 'the way in'))
             drawn = w.drawn()
             m = re.search(r'\b\d+\.\d+\.\d+\.\d+:(\d+)|\bzyperos\w*\.local:(\d+)', '\n'.join(drawn))
             port = int(m.group(1) or m.group(2)) if m else 80
-            pin = re.search(r'\bPIN\n((?:\d+\n?)+)', '\n'.join(drawn))
-            pin = re.sub(r'\D', '', pin[1]) if pin else ''
-            if len(pin) != 4:
-                return False
-            roms = [d for d in self.tmp.glob(f'renamed{go}/card/*/*/*') if d.is_file() and d.stem.startswith(game.split(' (')[0])]
+            pin = dw.pin(w.sock)
+            if not check(len(pin) == 4, 'File Transfer has a PIN'):
+                return
+            roms = [d for d in self.tmp.glob('renamed/card/*/*/*') if d.is_file() and d.stem.startswith(game.split(' (')[0])]
             if not check(bool(roms), f'the game on the card ({len(roms)})'):
-                return True
+                return
 
             def ask(way, path, body=b'', cookie=''):
                 c = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
@@ -874,7 +856,7 @@ class Checks:
                     c.close()
             status, cookie, _ = ask('POST', '/api/auth', pin.encode())
             if not check(status == 200, f'the PIN signs a browser in ({status})'):
-                return True
+                return
             f = roms[0]
             q = urllib.parse.quote
             status, _, said = ask('POST', f'/api/rename?p={q(f"roms/{f.parent.name}/{f.name}", safe="")}&to={q("Zz Last" + f.suffix)}', b'', cookie)
@@ -882,17 +864,16 @@ class Checks:
             done = status == 202 and n and dw.until(
                 lambda: ask('GET', f'/api/renamed?n={int(n.group())}', b'', cookie)[2].startswith(b'done'))
             if not check(done, f'the game renamed ({status} {said[:80]})'):
-                return True
+                return
             w.press('b')
             dw.until(lambda: w.at('games') or w.at('Zz Last') or w.at(game))
             now = w.state().get('screen')
             check(now in ('games', 'Zz Last'), f'B: Game Details is on the renamed game, or closed ("{now}")')
-        return True
 
     def cable(self):
         """A computer comes onto the cable while a full page is up: a toast says
         so over it and the page stays, and SELECT there opens Quick Settings,
-        with the USB Cable tile in it, and closes back to the page"""
+        where USB is available, and closes back to the page"""
         print('A computer on the cable, over a page:')
         x = module('xferopen_check', ROOT / 'tools/xferopen-check.py')
         root = self.tmp / 'latecable'
@@ -905,7 +886,7 @@ class Checks:
                 return
             x.cable(root, True, 'configured', True, True)
             check(dw.cable_told(w) and w.at('Storage'), f'told of, and the page stays ("{w.state().get("screen")}")')
-            check(w.step('select', dw.SHEET) and find(w, CABLE), 'SELECT: the sheet, the USB Cable tile in it')
+            check(w.step('select', dw.SHEET) and dw.usb_tile(w), 'SELECT opens the sheet and USB is reachable')
             check(w.step('select', 'Storage') or w.step('b', 'Storage'), f'and back on the page ("{w.state().get("screen")}")')
 
     def player2(self):
@@ -931,7 +912,7 @@ class Checks:
                 check(diatom.words() == told and r.proc.poll() is None, 'the paused game is told nothing')
                 # The same page from Quick Settings' tile: X on it is Quit too
                 w.press('b')
-                if check(w.step('select', dw.SHEET) and find(w, 'Player 2') and w.step('a', 'Player 2'), 'its tile opens the same page'):
+                if check(w.step('select', dw.SHEET) and dw.find_tile(w.sock, 'Player 2') and w.step('a', 'Player 2'), 'its tile opens the same page'):
                     w.press('x')
                     check(dw.until(lambda: 'STOP' in diatom.words()) and 'RESUME' not in diatom.words(),
                           'X there quits the game, which does not go on first')
@@ -967,21 +948,21 @@ class Checks:
                 if not check(ok and w.step('select', dw.SHEET), 'SELECT in the in-game menu opens it'):
                     return
                 told = diatom.words()
-                check(find(w, 'Night Mode'), 'Down and Right to Night Mode')
+                check(dw.find_tile(w.sock, 'Night Mode'), 'Down and Right to Night Mode')
                 w.press('x')
                 w.state()
                 w.state()
                 check(w.at(dw.SHEET, 'Night Mode') and diatom.words() == told, 'X there opens no page, and the game waits')
                 self.sharepage(w, 'over the game')
                 told = diatom.words()
-                if check(find(w, 'Auto Off'), 'the cursor on Auto Off'):
+                if check(dw.find_tile(w.sock, 'Auto Off'), 'the cursor on Auto Off'):
                     w.press('a')
                     check(dw.until(lambda: diatom.words()[len(told):] == ['SETIDLE']), 'Auto Off changed: the game is told')
                 told = diatom.words()
-                if check(find(w, 'Player 2') and w.step('a', 'Player 2'), 'A on Player 2: its page, over the game'):
+                if check(dw.find_tile(w.sock, 'Player 2') and w.step('a', 'Player 2'), 'A on Player 2: its page, over the game'):
                     check(w.step('b', dw.SHEET, 'Player 2') and diatom.words() == told, 'B: the sheet again, on its tile')
                 check(w.step('b', menu) and 'RESUME' not in diatom.words(), "B: the game's menu, the game still paused")
-                if check(w.step('select', dw.SHEET) and find(w, 'Record Screen'), 'the cursor on Record Screen'):
+                if check(w.step('select', dw.SHEET) and dw.find_tile(w.sock, 'Record Screen'), 'the cursor on Record Screen'):
                     told = diatom.words()
                     w.press('a')
                     check(dw.until(lambda: 'RESUME' in diatom.words()), 'A: the sheet and the menu close, the game goes on')
@@ -1037,7 +1018,7 @@ class Checks:
                     with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db:
                         got = db.execute("SELECT value FROM settings WHERE key = 'mesh.on'").fetchone()
                     return got is None or got[0] == '1'
-                if check(w.step('select', dw.SHEET) and find(w, 'Private Network'), 'its tile, once signed in'):
+                if check(w.step('select', dw.SHEET) and dw.find_tile(w.sock, 'Private Network'), 'its tile, once signed in'):
                     w.press('a')
                     check(dw.until(lambda: not on()), 'A turns it off')
                     w.press('a')
@@ -1053,7 +1034,8 @@ class Checks:
             if not check(ok and dw.until(lambda: w.at('Meshnet', 'intro')) and w.step('a', 'Meshnet', 'code'), 'the code is up'):
                 print(f'       {w.state()}')
                 return
-            if not check(w.step('select', dw.SHEET) and find(w, TRANSFER), 'the tile over it'):
+            if not check(w.step('select', dw.SHEET) and dw.usb_tile(w) and w.step('a', dw.USB, 'File Transfer')
+                         and w.step('a', 'File Transfer', 'Wi-Fi File Transfer'), 'USB > File Transfer > Wi-Fi File Transfer'):
                 return
             w.press('a')
             check(r.said("xfer: the page's first frame"), "File Transfer's page is up")
@@ -1064,7 +1046,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: menuquick, downloads, inmp4, nomusic, nogames, scraper, media, favorite, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: menuquick, downloads, inmp4, nomusic, music, nogames, scraper, media, favorite, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -1072,7 +1054,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('menuquick', 'downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
+    for page in ('menuquick', 'downloads', 'inmp4', 'nomusic', 'music', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))

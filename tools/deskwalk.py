@@ -131,20 +131,69 @@ def pin(sock):
 
 
 SHEET = 'Quick Settings'        # the sheet's name on the desk (src/quick.c)
+USB = 'USB'                     # unified USB tile
+
+
+def find_tile(sock, name):
+    """Walk the two columns on each page once, leaving sliders alone."""
+    names = name if isinstance(name, tuple) else (name,)
+    passed = []
+
+    def go(key):
+        if not tap(sock, key):
+            raise RuntimeError(f'launcher left Quick Settings on {key}')
+        return ask(sock, 'state')
+
+    state = ask(sock, 'state')
+    if state.get('focus') in names:
+        return True
+    # R1 always lands on a page's first tile and wraps to tile zero.
+    starts = set()
+    while state.get('cursor') and state['cursor'] not in starts:
+        starts.add(state['cursor'])
+        state = go('r1')
+    starts.clear()
+    while state.get('screen') == SHEET and state.get('cursor') not in starts:
+        starts.add(state.get('cursor'))
+        while state.get('screen') == SHEET:
+            left = state['cursor']
+            passed.append(state.get('focus'))
+            if passed[-1] in names:
+                return True
+            if passed[-1] not in ('Brightness', 'Volume', 'Game Volume'):
+                right = go('right')
+                if right.get('cursor') != left + 1:  # last slot wrapped
+                    break
+                passed.append(right.get('focus'))
+                if passed[-1] in names:
+                    return True
+                if passed[-1] == 'Game Volume':
+                    break
+                go('left')
+            state = go('down')
+            if state.get('cursor') == left:
+                break
+        state = go('r1')
+    print(f"       {names[0]} not found; on {state.get('screen')!r}, the cursor passed: {', '.join(map(str, passed))}")
+    return False
+
+
+def song_tile(sock):
+    """Music opens first. A card with only videos or books keeps MP4 among the extras."""
+    state = ask(sock, 'state')
+    if state.get('focus') in ('Music', 'MP4'):
+        return state['cursor'] == 0 or state['focus'] == 'MP4'
+    return find_tile(sock, 'MP4')
 
 
 def to_mp4(sock):
-    """MP4 from wherever SELECT is Quick Settings: SELECT, and A on the song's
-    tile, the sheet's first, where its cursor begins on a card with music. The
+    """On a card with music, SELECT and A on the first tile. The
     one place that knows the way, for every walk that wants MP4 up; what MP4
     opens on (its Library, or Now Playing) is the walk's own to wait for.
-    False when the sheet never came, or began on another tile"""
-    def sheet():
-        s = ask(sock, 'state')
-        return s.get('screen') == SHEET and s.get('cursor') == 0
+    False when the sheet or the song never came"""
     ask(sock, 'press select')
     ask(sock, 'release select')
-    if not until(sheet):
+    if not until(lambda: ask(sock, 'state').get('screen') == SHEET) or not song_tile(sock):
         return False
     ask(sock, 'press a')
     ask(sock, 'release a')
@@ -195,13 +244,20 @@ def cable_told(w, after=0, most=None):
     return until(say) if most is None else until(say, most)
 
 
+def usb_tile(w):
+    """From Music past the original levels, or directly from the Files hint."""
+    return w.at(SHEET, USB) or (w.at(SHEET, 'Music') and w.step('down', SHEET, 'Brightness')
+                                and w.step('down', SHEET, 'Volume') and w.step('down', SHEET, USB))
+
+
 def cable_choose(w, choice='Web Portal'):
     """From the home, or a page: SELECT, the USB Cable tile, and `choice` in
     its list pressed"""
     if not w.step('select', SHEET):
         return False
-    sheet_tiles(w, CABLE)
-    if w.state().get('focus') != CABLE or not w.step('a', CABLE, 'Web Portal'):
+    if not usb_tile(w):
+        sheet_tiles(w, CABLE)
+    if w.state().get('focus') not in (CABLE, USB) or not w.step('a', CABLE, 'Web Portal'):
         return False
     if choice != 'Web Portal' and not w.to('down', choice, CABLE, most=4):
         return False

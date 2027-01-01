@@ -57,6 +57,7 @@ const device_profile device_profile_r36splus = {
 	.n_buttons = (int)(sizeof r36s_buttons / sizeof r36s_buttons[0]),
 	.model = &td_model_r36splus,
 	.bluetooth = false,
+	.tile_switches = { .wifi = true, .bluetooth = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
@@ -78,7 +79,7 @@ const device_profile device_profile_r36splus = {
 	 * Its Wi-Fi chip (0bda:0179) is on that controller's one port, no hub
 	 * between (a Plus-V20's log), so the port is free for a computer only
 	 * while the chip is off the bus, as on an R36S with a chip of its own */
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true },
+	.usb_port = { .quick_usb = true, .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true },
 	/* Two card slots, the R36S's: TF1 (sdmmc, the system card) and TF2
 	 * (sdio). Both stock trees for its board (arkos4clone's r36splus and
 	 * dArkOSen-R36S's for board 2551) turn both controllers on, with the

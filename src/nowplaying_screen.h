@@ -36,6 +36,8 @@ void mp4_ask_lock(void);
 /* Every song on the card, shuffled, playing; false with none */
 int mp4_shuffle_start(int count);
 bool mp4_shuffle_all(void);
+/* With shuffle false, begin at the first song and keep the current play mode. */
+bool mp4_play_all(bool shuffle);
 /* MENU's Quit (or X there): MP4 closes after its menu */
 void mp4_ask_quit(void);
 bool lock_allowed(void);

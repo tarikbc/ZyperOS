@@ -373,10 +373,10 @@
    "id": "quick-settings",
    "group": "Controls",
    "name": "Quick Settings (SELECT)",
-   "rule": "Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, A on that tile opens the page with the switch",
+   "rule": "Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, A on that tile opens the page with the switch. The profile's `usb_port.quick_usb` selects the two-column layout with USB and a Music shortcut when there are tracks",
    "since": "1.1.3",
-   "cells": [{"on": ["pixel2"],"state": "part","text": "Bluetooth by its page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"},{"on": ["brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro","r36pro","rx6h","k36"],"state": "part","text": "Wi-Fi and Bluetooth by their page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"},{"on": ["rg35xxsp","r36splus","r36hpromax","r36ultrax","r36ultra","r36xx"],"state": "part","text": "Wi-Fi by its page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"}],
-   "how": [{"on": ["pixel2"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Bluetooth"},{"on": ["brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro","r36pro","rx6h","k36"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi and Bluetooth"},{"on": ["rg35xxsp","r36splus","r36hpromax","r36ultrax","r36ultra","r36xx"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi"}]
+   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax","r36ultra","r36pro","rx6h","k36","r36xx"],"state": "works"},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "part","text": "Wi-Fi and Bluetooth by their page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"},{"on": ["rg35xxsp"],"state": "part","text": "Wi-Fi by its page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"}],
+   "how": [{"on": ["brick","smartpro","smartpros","brickpro"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi and Bluetooth"},{"on": ["rg35xxsp"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi"}]
   },
   {
    "id": "menu-on-a-handheld-with-no-menu-key",

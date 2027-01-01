@@ -41,6 +41,7 @@
 #define RK_DC_ENDS_OFF   1
 
 #include "pixel2.c"
+#include "reportlink.h"
 
 /* A board with no DC port (a Y3506: its tree has no dc-charger) charges
  * through the RK817 on its one port, a computer's cable too */
@@ -53,3 +54,53 @@ bool plat_usb_port_charges(void)
  *
  * A USB host by default, its policy in its profile (r36s_profile.c's
  * usb_port, src/usbport.h's usbport_of): plat_usb_port is the default's. */
+
+/* Some boards share a profile with units that have no radio. The boot
+ * names the board, and an overlay names the R36XX even on cards without
+ * a board id. Other units have a place for a chip that may be empty
+ * (docs/devices/r36s.md, Wi-Fi, The R36S-V30's Wi-Fi and The R46H). */
+enum board_radio { NO_RADIO, RADIO_ONLY, MAYBE_8723BU, MAYBE_8188ETV };
+
+static enum board_radio read_board_wifi(void)
+{
+	char model[128] = "", line[4096], id[64] = "";
+
+	if (read_small("/proc/device-tree/model", model, sizeof model) &&
+	    !strcmp(model, "GameConsole R36XX")) return RADIO_ONLY;
+	if (read_small("/proc/cmdline", line, sizeof line))
+		report_board_from_cmdline(line, id, sizeof id);
+	if (!strcmp(id, "r36xx-v21")) return RADIO_ONLY;
+	if (!strcmp(id, "v22") || !strcmp(id, "v22-2534") || !strcmp(id, "v30"))
+		return MAYBE_8723BU;
+	if (!strcmp(id, "hl-r46h-v20") || !strcmp(model, "HL-R46H-V20 2025-09-09"))
+		return MAYBE_8188ETV;
+	return NO_RADIO;
+}
+
+static enum board_radio board_wifi(void)
+{
+	static int board = -1;
+
+	if (board < 0) board = read_board_wifi();
+	return (enum board_radio)board;
+}
+
+/* Only the board documented without an OTG socket. An optional chip
+ * (or an identical adapter) on another board says nothing about its port. */
+bool plat_usb_radio_only(void) { return board_wifi() == RADIO_ONLY; }
+
+bool plat_usb_internal_radio(void)
+{
+	const enum board_radio board = board_wifi();
+	char vendor[16], product[16];
+
+	if (plat_profile()->wifi == DEV_WIFI_BUILTIN || board == RADIO_ONLY) return true;
+	if (board == NO_RADIO) return false;
+	/* The chip is directly on port 1, with no hub. An identical adapter
+	 * plugged straight into that particular board looks the same, so
+	 * protect it too, only while present. */
+	if (!usbhost_read("/sys/bus/usb/devices/1-1/idVendor", vendor, sizeof vendor) ||
+	    !usbhost_read("/sys/bus/usb/devices/1-1/idProduct", product, sizeof product)) return false;
+	vendor[strcspn(vendor, "\r\n")] = product[strcspn(product, "\r\n")] = '\0';
+	return !strcmp(vendor, "0bda") && !strcmp(product, board == MAYBE_8723BU ? "b720" : "0179");
+}

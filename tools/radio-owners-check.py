@@ -10,6 +10,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 radio = (root / 'src/quick_radio.c').read_text()
 has = radio[radio.index('static bool wifi_has('):radio.index('static struct {', radio.index('static bool wifi_has('))]
+info = radio[radio.index('static bool wifi_info_has('):radio.index('static void wifi_info_state(')]
 start = '/* Capture all affected owners' if '/* Capture all affected owners' in radio else 'static cq_id wifi_used('
 handlers = radio[radio.index(start):radio.index('const quick_tile quick_tile_wifi')]
 test = r"""
@@ -51,6 +52,10 @@ static unsigned session = 1, adapter = 1, ssh, pref_writes;
 #define dev_usb_keeps_wifi_off() false
 static bool mock_switches(void) { return switches; }
 #define plat_tile_switches_wifi() mock_switches()
+static const device_profile *profile;
+static bool bt_available;
+#define plat_usb_port() (&profile->usb_port)
+#define bt_has(a, where) bt_available
 #define p2_link_on() player
 #define p2_stop() (stops |= 1)
 #define link_private_network() (medium == LINK_WIFI && role)
@@ -82,7 +87,7 @@ static bool mock_switches(void) { return switches; }
 static const struct {int text2;} share = { CQ_HOT_OFF_SHARE };
 #define cq_of(id) (&share)
 #define cq_text(id,out,n,...) snprintf(out,n,"question-%d",id)
-""" + has + handlers + r"""
+""" + has + info + handlers + r"""
 static quick_question ask(void)
 {
 	quick_question q = {0};
@@ -95,11 +100,20 @@ static quick_question ask(void)
 }
 static void profiles(void)
 {
-	const device_profile *const devices[] = { &device_profile_r36s, &device_profile_brick, &device_profile_pixel2 };
+	const device_profile *const devices[] = {
+		&device_profile_r36s, &device_profile_brick, &device_profile_g350, &device_profile_pixel2
+	};
 	int errors = 0;
-	for (int d = 0; d < 3; d++) {
-		switches = devices[d]->tile_switches.wifi;
-		assert(switches == (d == 2));
+	for (size_t d = 0; d < sizeof devices / sizeof devices[0]; d++) {
+		profile = devices[d];
+		switches = profile->tile_switches.wifi;
+		assert(switches == (profile != &device_profile_brick));
+		bt_available = false;
+		assert(wifi_info_has(NULL, QUICK_AT_HOME) == (profile != &device_profile_brick));
+		assert(!wifi_info_has(NULL, QUICK_OVER_GAME));
+		assert(!wifi_info_has(NULL, QUICK_OVER_PORT));
+		bt_available = true;
+		assert(!wifi_info_has(NULL, QUICK_AT_HOME));
 		for (int owner = 0; owner < 5; owner++) for (int game = 0; game < 2; game++) {
 			quick_question q = { 0 };
 			quick_where where = game ? QUICK_OVER_GAME : QUICK_AT_HOME;
@@ -143,7 +157,7 @@ static void profiles(void)
 		ap = holds = player = page = stops = transfer = 0;
 	}
 	assert(!errors);
-	puts("radio profiles: R36S, Brick, Pixel 2, five joined owners and hotspot, Home and paused: ok");
+	puts("radio profiles: R36S, Brick, G350, Pixel 2, five joined owners and hotspot, Home and paused: ok");
 }
 int main(void)
 {

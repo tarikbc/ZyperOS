@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles that wait for nothing (src/quick.h): the song, the
- * two levels, Night Mode, Rumble, LED Lights, Record Screen, Lock Screen,
- * Power Off, Appearance, Auto Off and Player 2. Each is a second door to a value MENU already
- * has: it reads what the launcher holds and writes as the row does. */
+ * levels, Night Mode, Rumble or Mute, LED Lights, Record Screen, Lock Screen,
+ * Power Off, Appearance, Auto Off and Player 2. Each is a second door to a
+ * value MENU already has: it reads and writes as the row does. */
 #include "quick.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #include "aout_route.h"
@@ -19,6 +20,7 @@
 #include "menukeys_screen.h"
 #include "mp4c.h"
 #include "nightmode.h"
+#include "nowplaying_screen.h"
 #include "osdbar.h"
 #include "panel.h"
 #include "platform.h"
@@ -31,6 +33,7 @@
 #include "sysmenu_screen.h"
 #include "theme.h"
 #include "uisound.h"
+#include "usbport.h"
 
 static bool always(app *a, quick_where where)
 {
@@ -99,9 +102,14 @@ static quick_result song_second(app *a, quick_where where)
 
 	(void)a;
 	(void)where;
-	if (!n || (n->state != MU_PLAYING && n->state != MU_PAUSED)) return QUICK_DENIED;
-	mp4c_toggle();
-	return QUICK_DONE;
+	if (n && (n->state == MU_PLAYING || n->state == MU_PAUSED)) {
+		mp4c_toggle();
+		return QUICK_DONE;
+	}
+	/* Y on an idle Music tile starts the card's music, leaving books,
+	 * videos and the saved play mode alone. Never replace a pending PLAY. */
+	if (!plat_usb_port()->quick_usb || mp4c_waiting() || mp4c_lost()) return QUICK_DENIED;
+	return mp4_play_all(false) ? QUICK_DONE : QUICK_DENIED;
 }
 
 const quick_tile quick_tile_song = {
@@ -295,6 +303,51 @@ const quick_tile quick_tile_rumble = {
 	.id = QUICK_RUMBLE, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_RUMBLE, .mark = "rumble",
 	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_RUMBLE_LOW, S_RUMBLE_MEDIUM, S_RUMBLE_FULL, S_COUNT },
 	.has = rumble_has, .state = rumble_state, .press = rumble_press,
+};
+
+/* ---- Mute, in Rumble's place --------------------------------------- */
+
+static bool mute_has(app *a, quick_where where)
+{
+	return plat_usb_port()->quick_usb && !rumble_has(a, where);
+}
+
+static void mute_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a;
+	(void)where;
+	out->phase = plat_muted() || plat_volume_get() == 0 ? QUICK_ON : QUICK_OFF;
+}
+
+/* Use the same level as the Volume pill, so raising it with the keys also
+ * unmutes. Restore only a level turned down here on this output: a headset
+ * plugged in since then should not inherit the speaker's old level. */
+static quick_result mute_press(app *a, quick_where where)
+{
+	static int saved;
+	static aout_dest output;
+	static char muted_sink[128];
+	const aout_state state = aout_now();
+	const aout_dest now = aout_actual(&state);
+	const int level = plat_volume_get();
+	const char *sink = now == AOUT_BT ? state.bt_sink : "";
+	const bool same = output == now && !strcmp(muted_sink, sink);
+	const int target = level > 0 ? 0 : saved && same ? saved : 1;
+
+	(void)a;
+	(void)where;
+	if (level < 0 || plat_muted()) return QUICK_DENIED;
+	plat_volume_nudge(target - level);
+	if (plat_volume_get() != target) return QUICK_DENIED;
+	saved = level;
+	output = now;
+	snprintf(muted_sink, sizeof muted_sink, "%s", sink);
+	return QUICK_DONE;
+}
+
+const quick_tile quick_tile_mute = {
+	.id = QUICK_MUTE, .kind = QUICK_KIND_SWITCH, .name = S_FNSWITCH_MUTE, .mark = "speaker-off",
+	.has = mute_has, .state = mute_state, .press = mute_press,
 };
 
 /* ---- LED Lights ----------------------------------------------------- */

@@ -33,8 +33,9 @@ const char *usb_cable_name(usbcable_choice c);
  * asked about before anything ends them, and a developer's SSH on the cable
  * before Flash Drive takes it. True when a screen of its own ran or the
  * handheld went off, so what stood under the list is no longer on the
- * screen; false when it can stay as it is. */
-bool usb_cable_ask(app *a, const menu_style *over);
+ * screen; false when it can stay as it is. With files_only the list has
+ * neither the Developer choice nor the SSH address. */
+bool usb_cable_ask(app *a, const menu_style *over, bool files_only);
 
 /* The panel at row `sel` for these facts, for the list and its host shot
  * (--usb-cable N); `ssh`: Developer Mode's SSH address on the cable, NULL none */

@@ -17,8 +17,9 @@
 /* These bits travel with the mark in a list panel's closing snapshot. */
 enum {
 	DS_LIST_DISABLED = 1 << 14, DS_LIST_OFF = 1 << 15, DS_LIST_ON = 1 << 16,
+	DS_LIST_CHEVRON = 1 << 17,
 	DS_LIST_SWITCH = DS_LIST_ON | DS_LIST_OFF,
-	DS_LIST_FLAGS = DS_LIST_SWITCH | DS_LIST_DISABLED,
+	DS_LIST_FLAGS = DS_LIST_SWITCH | DS_LIST_DISABLED | DS_LIST_CHEVRON,
 	DS_LIST_SWITCH_ROOM = 96
 };
 

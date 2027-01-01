@@ -13,6 +13,7 @@
 #include "canvas.h"
 #include "boost.h"
 #include "design.h"
+#include "hometoast.h"
 #include "levels.h"
 #include "nowplaying_screen.h"   /* mp4_up */
 #include "osdbar.h"
@@ -26,7 +27,9 @@
 #include "shelf_draw.h"   /* shot_phase */
 #include "ui.h"
 #include "uisound.h"
+#include "usbcable_screen.h"
 #include "usbdrive_screen.h"
+#include "usbport.h"
 #include "zyperdraw.h"
 
 #define HAS_EVERY_MS 1000   /* how often a tile is asked whether it is there */
@@ -39,8 +42,10 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_CABLE]      = &quick_tile_cable,
 	[QUICK_WIFI]       = &quick_tile_wifi,
 	[QUICK_BLUETOOTH]  = &quick_tile_bluetooth,
+	[QUICK_WIFI_INFO]  = &quick_tile_wifi_info,
 	[QUICK_NIGHT]      = &quick_tile_night,
 	[QUICK_RUMBLE]     = &quick_tile_rumble,
+	[QUICK_MUTE]       = &quick_tile_mute,
 	[QUICK_LIGHTS]     = &quick_tile_lights,
 	[QUICK_RECORD]     = &quick_tile_record,
 	[QUICK_NETWORK]    = &quick_tile_network,
@@ -55,6 +60,14 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_PLAYER2]    = &quick_tile_player2,
 };
 
+/* USB owns the transfer position on this layout. Keep its artwork,
+ * measurements and input handlers local to the tile. */
+static const quick_tile *tile_of(quick_id id)
+{
+	if (id == QUICK_TRANSFER && plat_usb_port()->quick_usb) return quick_connection_tile();
+	return quick_tiles[id];
+}
+
 static quick_view V;
 static bool g_open;         /* the sheet's loop runs */
 static bool g_asked;        /* quick_ask: open at the home's next pass */
@@ -64,6 +77,7 @@ static bool g_planned;
 static unsigned g_warm_at;  /* quick_warm's next look */
 static bool g_door;         /* SELECT opens the sheet: the home makes it ahead */
 static unsigned g_opened = 1;   /* how often the sheet came on the screen; never 0 */
+static quick_id g_last_tile = QUICK_TILES; /* last non-song selection, independent of page and hardware changes */
 static int g_dir_from = -1; /* the place Left or Right went down on */
 
 /* What the keys did this frame */
@@ -101,6 +115,9 @@ static void made_state(const quick_tile *t, quick_state *st)
 		st->mark_step = g_made->wifi > 0 ? g_made->wifi : 0;
 		st->line = g_made->wifi > 0 ? NULL : T(S_QUICKRADIO_NOT_CONNECTED);
 		if (g_made->wifi > 0) name = g_made->net;
+	} else if (t->id == QUICK_TRANSFER && g_made->usb && plat_usb_port()->quick_usb && !plat_usb_radio_only()) {
+		st->phase = g_made->usb > 0 ? QUICK_ON : QUICK_OFF;
+		st->line = T(g_made->usb > 0 ? S_QUICKUSB_ON : S_QUICKUSB_OFF);
 	} else if (t->id == QUICK_SHARE_SCREEN && g_made->no_wifi) {
 		st->line = T(S_MENU_NEEDS_WIFI);
 	} else if (t->id == QUICK_BLUETOOTH && g_made->bt) {
@@ -125,16 +142,37 @@ static void state_of(app *a, quick_where where, const quick_tile *t, quick_state
 /* Whether the tile is there now, a picture's radio taken out with it */
 static bool here(app *a, quick_where where, const quick_tile *t)
 {
-	if (g_made && g_made->no_wifi && t->id == QUICK_WIFI) return false;
+	if (g_made && g_made->no_wifi && (t->id == QUICK_WIFI || t->id == QUICK_WIFI_INFO)) return false;
+	/* A picture can show a USB headset radio absent from the computer. */
+	if (g_made && g_made->bt && where == QUICK_AT_HOME && plat_usb_port()->quick_usb) {
+		if (t->id == QUICK_WIFI_INFO) return false;
+		if (t->id == QUICK_BLUETOOTH) return true;
+	}
 	if (g_made && g_made->split && t->id == QUICK_GAMEVOL) return where == QUICK_OVER_GAME;
 	return t->has(a, where);
+}
+
+/* MP4's track count includes films and books. Keep their original
+ * MP4 shortcut, but give only a music library the first slot. */
+static bool music_first(void)
+{
+	static unsigned checked;
+	static bool music;
+
+	if (!plat_usb_port()->quick_usb) return false;
+	if (checked != g_mp4_gen + 1) {
+		music = ml_count_kind(&g_mp4, ML_MUSIC) > 0;
+		checked = g_mp4_gen + 1;
+	}
+	return music;
 }
 
 static const char *name_of(app *a, const quick_tile *t)
 {
 	const char *s = t->name_now ? t->name_now(a) : NULL;
 
-	if (g_made && g_made->no_wifi && t->id == QUICK_TRANSFER) return T(S_QUICKRADIO_TRANSFER);
+	if (t->id == QUICK_SONG && music_first()) return T(S_MUSIC_MUSIC);
+	if (g_made && g_made->no_wifi && t == &quick_tile_transfer) return T(S_QUICKRADIO_TRANSFER);
 
 	return s && s[0] ? s : T(t->name);
 }
@@ -188,7 +226,7 @@ static void say_of(app *a, const quick_tile *t, const quick_state *st, quick_ite
 static void item_of(app *a, const quick_tile *t, const quick_state *st, quick_item *it)
 {
 	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .beside = t->beside,
-	                      .song = t->kind == QUICK_KIND_SONG };
+	                      .song = t->kind == QUICK_KIND_SONG && (!plat_usb_port()->quick_usb || music_first()) };
 	quick_measure(name_of(a, t), &it->name_w, &it->two_w);
 	if (it->level) it->say_w = listed_w(a, t);
 	else if (!it->song) say_of(a, t, st, it);
@@ -203,7 +241,7 @@ static int items_now(app *a, quick_where where, quick_item *items, unsigned *key
 	h = h_int(h, (unsigned)canvas_w);
 	h = h_int(h, (unsigned)canvas_h);
 	for (id = 0; id < QUICK_TILES; id++) {
-		const quick_tile *t = quick_tiles[id];
+		const quick_tile *t = tile_of(id);
 		quick_state st;
 		quick_item *it;
 
@@ -212,6 +250,7 @@ static int items_now(app *a, quick_where where, quick_item *items, unsigned *key
 		it = &items[n++];
 		item_of(a, t, &st, it);
 		h = h_int(h, (unsigned)id);
+		h = h_int(h, it->song);
 		h = h_int(h, (unsigned)it->name_w);
 		h = h_int(h, (unsigned)it->two_w);
 		h = h_int(h, (unsigned)it->say_w);
@@ -251,10 +290,48 @@ static bool split_changed(app *a, quick_where where)
 	return t && here(a, where, t) != (place_with(QUICK_GAMEVOL) >= 0);
 }
 
+static bool sheet_plan(const quick_item *items, int n, quick_plan *out)
+{
+	if (plat_usb_port()->quick_usb) return quick_usb_layout(canvas_w, canvas_h, items, n, out);
+	return quick_layout(canvas_w, canvas_h, items, n, out);
+}
+
+/* A new sheet or illustration starts on the song, otherwise on USB.
+ * Only a real opening consults the previous selection or a Files hint. */
+static int opening_place(const quick_plan *plan)
+{
+	if (plan->usb && plan->n && plan->at[0].id != QUICK_SONG)
+		for (int i = 0; i < plan->n; i++)
+			if (plan->at[i].id == QUICK_TRANSFER) return i;
+	return 0;
+}
+
+static int initial_focus(quick_where where)
+{
+	if (V.plan.usb) {
+		if (where == QUICK_AT_HOME && hometoast_offers(TOASTART_CABLE, "SELECT") && usb_cable_here()) {
+			const int files = place_with(QUICK_TRANSFER);
+			if (files >= 0) return files;
+		}
+		if (V.plan.at[0].id != QUICK_SONG) {
+			const int last = place_with(g_last_tile);
+			if (last >= 0) return last;
+		}
+	}
+	return opening_place(&V.plan);
+}
+
+static void remember_focus(void)
+{
+	const quick_id id = V.plan.at[V.cur].id;
+
+	if (V.plan.usb && (id != QUICK_SONG || V.cur != 0)) g_last_tile = id;
+}
+
 /* The places, made again when the tiles there are or their widths changed
  * (a part put in, a longer word): the cursor stays on its tile if that is
- * still there, and goes from Game Volume to Volume, whose row is whole
- * again. False with no tile at all. */
+ * still there, and goes from Game Volume to Volume if the mixer closes.
+ * False with no tile at all. */
 static bool plan_now(app *a, quick_where where)
 {
 	quick_item items[QUICK_TILES];
@@ -265,15 +342,21 @@ static bool plan_now(app *a, quick_where where)
 
 	V.over_menu = g_made ? g_made->over_menu : sheet_over_menu();
 	if (g_planned && key == g_plan_key && V.where == where) return V.plan.n > 0;
-	(void)quick_layout(canvas_w, canvas_h, items, n, &V.plan);
+	/* The planner also returns its closest layout for an oversized name.
+	 * Report the fault while leaving the available actions accessible. */
+	if (!sheet_plan(items, n, &V.plan)) {
+		const char *fault = quick_plan_fault(canvas_w, canvas_h, items, n, &V.plan);
+
+		fprintf(stderr, "quick: %s (%d of %d controls)\n", fault ? fault : "layout failed", V.plan.n, n);
+	}
 	g_plan_key = key;
 	g_planned = g_fresh = true;
 	V.a = a;
 	V.where = where;
-	V.cur = 0;
+	V.cur = opening_place(&V.plan);
 	if (on == QUICK_GAMEVOL && place_with(on) < 0) on = QUICK_VOLUME;
 	for (i = 0; i < V.plan.n; i++) {
-		V.tile[i] = quick_tiles[V.plan.at[i].id];
+		V.tile[i] = tile_of(V.plan.at[i].id);
 		V.name[i] = name_of(a, V.tile[i]);
 		if (V.plan.at[i].id == on) V.cur = i;
 	}
@@ -295,7 +378,7 @@ static void states_now(app *a, quick_where where)
 
 /* The cursor to `place`: its fill glides there on the same page, and a
  * page's turn takes it along. A hold on the tile it leaves ends there. */
-static void cursor_to(int place, unsigned now)
+static void cursor_to(int place, int direction, unsigned now)
 {
 	const quick_place *p = &V.plan.at[place];
 
@@ -309,10 +392,16 @@ static void cursor_to(int place, unsigned now)
 		tween_to(&V.fw, (float)p->w, DS_MS_QUICK, now);
 		tween_to(&V.fh, (float)p->h, DS_MS_QUICK, now);
 	} else {
+		const int from = V.plan.at[V.cur].page;
+
 		V.cur = place;
 		fill_snap();
 		tween_to(&V.turn, (float)p->page, DS_MS_MOVE, now);
+		/* On wrap, slide across the seam by one page. Keep the
+		 * destination canonical for the texture cache and the OSD. */
+		if (direction) V.turn.from += (float)(p->page - from - direction);
 	}
+	if (g_open) remember_focus();
 }
 
 /* The tile on `page` nearest the cursor's height, at the side it comes in
@@ -345,6 +434,14 @@ static int first_on(int page)
 	return -1;
 }
 
+static int adjacent_page(int d)
+{
+	const int next = V.plan.at[V.cur].page + d;
+
+	if (V.plan.usb && V.plan.pages > 1) return (next + V.plan.pages) % V.plan.pages;
+	return next;
+}
+
 static void step(app *a, int dx, int dy, bool held, unsigned now)
 {
 	const quick_tile *t = V.tile[V.cur];
@@ -360,12 +457,12 @@ static void step(app *a, int dx, int dy, bool held, unsigned now)
 		return;
 	}
 	to = quick_step(&V.plan, V.cur, dx, dy);
-	if (to < 0 && dx) to = place_on(V.plan.at[V.cur].page + dx, dx);
+	if (to < 0 && dx) to = place_on(adjacent_page(dx), dx);
 	if (to < 0) {
 		if (!held) uisound_play(DS_SOUND_EDGE);
 		return;
 	}
-	cursor_to(to, now);
+	cursor_to(to, dx, now);
 	uisound_play(DS_SOUND_MOVE);
 }
 
@@ -390,13 +487,13 @@ static void level_held(const in_state *in)
 
 static void page_turn(int d, unsigned now)
 {
-	const int to = first_on(V.plan.at[V.cur].page + d);
+	const int to = first_on(adjacent_page(d));
 
 	if (to < 0) {
 		uisound_play(DS_SOUND_EDGE);
 		return;
 	}
-	cursor_to(to, now);
+	cursor_to(to, d, now);
 	uisound_play(DS_SOUND_MOVE);
 }
 
@@ -613,10 +710,13 @@ void quick_scene(app *a, SDL_Rect stage, float down)
 		{ QUICK_NIGHT, QUICK_OFF, 0, 0, 0 },    { QUICK_RUMBLE, QUICK_ON, 2, 3, 0 },
 		{ QUICK_LIGHTS, QUICK_ON, 0, 0, 0 },    { QUICK_LOCK, QUICK_OFF, 0, 0, 0 },
 		{ QUICK_POWER, QUICK_OFF, 0, 0, 0 },
+		{ QUICK_MUTE, QUICK_OFF, 0, 0, 0 },     { QUICK_TRANSFER, QUICK_OFF, 0, 0, 0 },
+		{ QUICK_SHARE_SCREEN, QUICK_OFF, 0, 0, 0 },
 	};
 	enum { N = (int)(sizeof MADE / sizeof MADE[0]) };
 	static quick_view S;
 	static unsigned made_for;
+	const bool usb = plat_usb_port()->quick_usb;
 	const unsigned key = h_int(h_int(h_int(2166136261u, (unsigned)i18n_lang()), (unsigned)canvas_w), (unsigned)canvas_h);
 	int i, k;
 
@@ -626,12 +726,15 @@ void quick_scene(app *a, SDL_Rect stage, float down)
 		int n = 0;
 
 		for (k = 0; k < N; k++) {
-			const quick_tile *t = quick_tiles[MADE[k].id];
+			const quick_tile *t = tile_of(MADE[k].id);
 			quick_state st = { .phase = MADE[k].phase, .max = MADE[k].max };
 
 			if (!t) continue;
+			if (usb) {
+				if (t->id == QUICK_LIGHTS || t->id == (plat_has_rumble() ? QUICK_MUTE : QUICK_RUMBLE)) continue;
+			} else if (t->id == QUICK_MUTE || t->id == QUICK_TRANSFER || t->id == QUICK_SHARE_SCREEN) continue;
 			items[n] = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL };
-			quick_measure(T(t->name), &items[n].name_w, &items[n].two_w);
+			quick_measure(name_of(a, t), &items[n].name_w, &items[n].two_w);
 			if (!items[n].level) {
 				items[n].gauge = t->kind == QUICK_KIND_SWITCH || (t->kind == QUICK_KIND_VALUE && st.max > 0);
 				if (t->kind == QUICK_KIND_SWITCH) {
@@ -643,21 +746,21 @@ void quick_scene(app *a, SDL_Rect stage, float down)
 			}
 			n++;
 		}
-		(void)quick_layout(canvas_w, canvas_h, items, n, &S.plan);
+		if (!sheet_plan(items, n, &S.plan)) fprintf(stderr, "quick: illustration layout failed\n");
 		made_for = key;
 	}
 	if (!S.plan.n) return;
 	S.a = a;
 	S.where = QUICK_AT_HOME;
-	S.cur = 0;
+	S.cur = opening_place(&S.plan);
 	S.was = -1;
 	S.dip_at = 0;
 	S.down = down < 0.0f ? 0.0f : down > 1.0f ? 1.0f : down;
 	for (i = 0; i < S.plan.n; i++) {
-		const quick_tile *t = quick_tiles[S.plan.at[i].id];
+		const quick_tile *t = tile_of(S.plan.at[i].id);
 
 		S.tile[i] = t;
-		S.name[i] = T(t->name);
+		S.name[i] = name_of(a, t);
 		memset(&S.st[i], 0, sizeof S.st[i]);
 		S.st[i].seconds = -1;
 		for (k = 0; k < N; k++)
@@ -668,10 +771,10 @@ void quick_scene(app *a, SDL_Rect stage, float down)
 				S.st[i].mark_step = MADE[k].step;
 			}
 	}
-	tween_snap(&S.fx, (float)S.plan.at[0].x);
-	tween_snap(&S.fy, (float)S.plan.at[0].y);
-	tween_snap(&S.fw, (float)S.plan.at[0].w);
-	tween_snap(&S.fh, (float)S.plan.at[0].h);
+	tween_snap(&S.fx, (float)S.plan.at[S.cur].x);
+	tween_snap(&S.fy, (float)S.plan.at[S.cur].y);
+	tween_snap(&S.fw, (float)S.plan.at[S.cur].w);
+	tween_snap(&S.fh, (float)S.plan.at[S.cur].h);
 	tween_snap(&S.turn, 0.0f);
 	quick_draw_scene(&S, stage, anim_now());
 }
@@ -679,11 +782,11 @@ void quick_scene(app *a, SDL_Rect stage, float down)
 /* The place of the tile whose word is `w`; -1 for none */
 static int place_of(const char *w)
 {
-	int i;
+	quick_id id = quick_id_parse(w);
 
-	for (i = 0; w && i < V.plan.n; i++)
-		if (!strcmp(quick_id_word(V.plan.at[i].id), w)) return i;
-	return -1;
+	/* A picture of USB Cable shows the same tile the player would use. */
+	if (id == QUICK_CABLE && V.plan.usb && usb_cable_here()) id = QUICK_TRANSFER;
+	return place_with(id);
 }
 
 /* How many frames the sheet at rest is drawn in over eight seconds with the
@@ -717,7 +820,7 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 
 	if (!plan_now(a, where)) return false;
 	if (page >= V.plan.pages) page = V.plan.pages - 1;
-	if ((at = first_on(page < 0 ? 0 : page)) < 0) return false;
+	if ((at = page > 0 ? first_on(page) : opening_place(&V.plan)) < 0) return false;
 	V.cur = at;
 	for (i = 0; g_made && g_made->level && i < V.plan.n; i++)
 		if (V.plan.at[i].id == (g_made->level == OSDBAR_BRIGHT ? QUICK_BRIGHTNESS : QUICK_VOLUME)) V.cur = at = i;
@@ -731,7 +834,7 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 		fill_snap();
 		tween_snap(&V.turn, (float)V.plan.at[from].page);
 		now = 1000;
-		cursor_to(to, now);
+		cursor_to(to, 0, now);
 		now += (unsigned)(DS_MS_QUICK * g_made->way / 100);
 	}
 	if (g_made && g_made->on) {
@@ -779,6 +882,7 @@ void quick_fit_report(app *a, bool red)
 		{ "cable", QUICK_AT_HOME, true, false, true }, { "cable-build", QUICK_AT_HOME, false, false, true },
 	};
 	const lang was = i18n_lang();
+	const bool usb = plat_usb_port()->quick_usb;
 	int l, id, i, n, c;
 
 	for (l = 0; l < LANG_COUNT; l++) {
@@ -791,12 +895,21 @@ void quick_fit_report(app *a, bool red)
 			bool ok;
 
 			for (n = 0, id = 0; id < QUICK_TILES; id++) {
-				const quick_tile *t = quick_tiles[id];
+				const quick_tile *t = tile_of(id);
 				quick_state st;
 
-				if (!t || t->hidden_first || id == (int)(CARD[c].cable ? QUICK_TRANSFER : QUICK_CABLE)) continue;
+				if (!t || t->hidden_first) continue;
+				if (usb) {
+					if (id == QUICK_CABLE || id == QUICK_SSH) continue;
+					/* A build with both radios, and one with Wi-Fi alone. */
+					if (!CARD[c].own && id == (int)(CARD[c].cable ? QUICK_BLUETOOTH : QUICK_WIFI_INFO)) continue;
+					if (id == (int)(plat_has_rumble() ? QUICK_MUTE : QUICK_RUMBLE)) continue;
+				} else {
+					if (id == QUICK_MUTE || id == QUICK_WIFI_INFO) continue;
+					if (id == (int)(CARD[c].cable ? QUICK_TRANSFER : QUICK_CABLE)) continue;
+				}
 				if (CARD[c].own && id != (int)QUICK_CABLE && !t->has(a, CARD[c].where)) continue;
-				if (CARD[c].no_wifi && id == (int)QUICK_WIFI) continue;
+				if (CARD[c].no_wifi && (id == QUICK_WIFI || id == QUICK_WIFI_INFO)) continue;
 				state_of(a, QUICK_AT_HOME, t, &st);
 				item_of(a, t, &st, &items[n]);
 				loose[id] = items[n].song || items[n].level ? 0 : unlisted_w(a, t, &st);
@@ -807,7 +920,7 @@ void quick_fit_report(app *a, bool red)
 				n++;
 			}
 			if (!n) continue;
-			ok = quick_layout(canvas_w, canvas_h, items, n, &plan);
+			ok = sheet_plan(items, n, &plan);
 			fault = quick_plan_fault(canvas_w, canvas_h, items, n, &plan);
 			fprintf(stderr, "quick-fit: %s card=%s plan tiles=%d placed=%d pages=%d ok=%d fault=%s\n",
 			        lang_code((lang)l), CARD[c].name, n, plan.n, plan.pages, ok, fault ? fault : "none");
@@ -854,14 +967,13 @@ bool quick_open(app *a, quick_where where)
 	 * with what it shows */
 	g_opened++;
 	if (!plan_now(a, where)) return false;
-	/* The cursor starts on the first tile, the song's when there is one, at
-	 * each opening: SELECT, then A is MP4, and never the tile of last time */
-	V.cur = 0;
+	V.cur = initial_focus(where);
 	fill_snap();
-	tween_snap(&V.turn, (float)V.plan.at[0].page);
+	tween_snap(&V.turn, (float)V.plan.at[V.cur].page);
 	states_now(a, where);
 	if (!under_kept()) return false;
 	g_open = g_fresh = true;
+	remember_focus();
 	g_dir_from = -1;
 	ram_idle_set(false);
 	V.dip_at = 0;

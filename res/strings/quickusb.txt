@@ -1,0 +1,183 @@
+# Quick Settings USB menu (src/quick_usb.c)
+
+[quickusb.fixed]
+note = USB Accessories status. The board has no independent power switch.
+en = Fixed power
+zh-Hans = 固定供电
+es = Energía fija
+pt-BR = Energia fixa
+fr = Courant fixe
+de = Fester Strom
+ja = 固定給電
+it = Corrente fissa
+vi = Nguồn cố định
+ko = 고정 전원
+ru = Питание фикс.
+
+[quickusb.on]
+note = USB tile, accessory power is on. Keep short.
+en = Accessories On
+zh-Hans = 配件已开启
+es = Con energía
+pt-BR = Energia ligada
+fr = Alimenté
+de = Zubehör an
+ja = 給電オン
+it = USB acceso
+vi = Phụ kiện bật
+ko = 액세서리 켜짐
+ru = Питание вкл.
+
+[quickusb.off]
+note = USB tile, accessory power is off. Keep short.
+en = Accessories Off
+zh-Hans = 配件已关闭
+es = Sin energía
+pt-BR = Energia deslig.
+fr = Hors tension
+de = Zubehör aus
+ja = 給電オフ
+it = USB spento
+vi = Phụ kiện tắt
+ko = 액세서리 꺼짐
+ru = Питание выкл.
+
+[quickusb.power_on]
+note = Second line of USB Accessories, switch on.
+en = On · Powering the USB port
+zh-Hans = 开 · 正在为 USB 端口供电
+es = Sí · Puerto USB con corriente
+pt-BR = Ligado · Porta USB com energia
+fr = Activé · Port USB alimenté
+de = An · USB-Anschluss versorgt
+ja = オン · USB ポートに給電中
+it = Sì · Porta USB alimentata
+vi = Bật · Đang cấp nguồn USB
+ko = 켜짐 · USB 포트 전원 공급 중
+ru = Вкл. · Питание USB подаётся
+
+[quickusb.power_off]
+note = Second line of USB Accessories, switch off.
+en = Off · Turn on USB power
+zh-Hans = 关 · 开启 USB 供电
+es = No · Activar corriente USB
+pt-BR = Desligado · Ligar energia USB
+fr = Désactivé · Alimenter le port USB
+de = Aus · USB-Strom einschalten
+ja = オフ · USB 給電を開始
+it = No · Alimenta la porta USB
+vi = Tắt · Bật nguồn USB
+ko = 꺼짐 · USB 전원 켜기
+ru = Выкл. · Включить питание USB
+
+[quickusb.ways]
+note = Under File Transfer, the two connection choices.
+en = Choose Wi-Fi or a USB cable
+zh-Hans = 选择 Wi-Fi 或 USB 数据线
+es = Elige Wi-Fi o cable USB
+pt-BR = Escolha Wi-Fi ou cabo USB
+fr = Choisir le Wi-Fi ou un câble USB
+de = WLAN oder USB-Kabel wählen
+ja = Wi-Fi または USB ケーブルを選択
+it = Scegli Wi-Fi o cavo USB
+vi = Chọn Wi-Fi hoặc cáp USB
+ko = Wi-Fi 또는 USB 케이블 선택
+ru = Выберите Wi-Fi или USB-кабель
+
+[quickusb.address]
+note = Open Wi-Fi File Transfer.
+en = Show the address and PIN
+zh-Hans = 显示地址和 PIN
+es = Mostrar dirección y PIN
+pt-BR = Mostrar endereço e PIN
+fr = Afficher l’adresse et le PIN
+de = Adresse und PIN anzeigen
+ja = アドレスと PIN を表示
+it = Mostra indirizzo e PIN
+vi = Hiện địa chỉ và mã PIN
+ko = 주소 및 PIN 표시
+ru = Показать адрес и PIN
+
+[quickusb.connect]
+note = USB Cable, a data connection.
+en = Connect a computer
+zh-Hans = 连接电脑
+es = Conecta un ordenador
+pt-BR = Conecte um computador
+fr = Connecter un ordinateur
+de = Computer anschließen
+ja = パソコンに接続
+it = Collega un computer
+vi = Kết nối máy tính
+ko = 컴퓨터 연결
+ru = Подключите компьютер
+
+[quickusb.unplug]
+note = An accessory occupies the USB port.
+en = Unplug the USB accessory first.
+zh-Hans = 请先拔出 USB 配件。
+es = Desconecta el accesorio USB.
+pt-BR = Desconecte o acessório USB.
+fr = Débranchez l’accessoire USB.
+de = Zuerst USB-Zubehör abziehen.
+ja = 先に USB 機器を外してください。
+it = Scollega prima l’accessorio USB.
+vi = Rút phụ kiện USB trước.
+ko = 먼저 USB 액세서리를 분리하세요.
+ru = Сначала отсоедините USB-устройство.
+
+[quickusb.stop]
+note = Do not unplug a device during a file transfer.
+en = Stop File Transfer first.
+zh-Hans = 请先停止文件传输。
+es = Detén la transferencia primero.
+pt-BR = Pare a transferência primeiro.
+fr = Arrêtez d’abord le transfert.
+de = Erst die Übertragung beenden.
+ja = 先にファイル転送を終了してください。
+it = Interrompi prima il trasferimento.
+vi = Dừng truyền tệp trước.
+ko = 먼저 파일 전송을 중지하세요.
+ru = Сначала остановите передачу файлов.
+
+[quickusb.blocked]
+note = An attached power source or a held port prevents powering USB.
+en = USB power is unavailable.
+zh-Hans = 无法使用 USB 供电。
+es = Alimentación USB no disponible.
+pt-BR = Energia USB indisponível.
+fr = Alimentation USB indisponible.
+de = USB-Strom nicht verfügbar.
+ja = USB 給電は利用できません。
+it = Alimentazione USB non disponibile.
+vi = Không thể cấp nguồn USB.
+ko = USB 전원을 사용할 수 없습니다.
+ru = Питание USB недоступно.
+
+[quickusb.builtin]
+note = USB tile on a handheld with its own Wi-Fi. Keep short.
+en = Built-in Wi-Fi
+zh-Hans = 内置 Wi-Fi
+es = Wi-Fi integrado
+pt-BR = Wi-Fi integrado
+fr = Wi-Fi intégré
+de = WLAN intern
+ja = 内蔵 Wi-Fi
+it = Wi-Fi integrato
+vi = Wi-Fi có sẵn
+ko = 내장 Wi-Fi
+ru = Встр. Wi-Fi
+
+[quickusb.unplug_pc]
+note = Off on a port that cannot detect a computer until File Transfer takes the port.
+en = Off · Unplug the computer before turning on
+zh-Hans = 关 · 开启前请断开电脑连接
+es = No · Desconecta el ordenador antes de activar
+pt-BR = Desligado · Desconecte o computador antes de ligar
+fr = Désactivé · Débrancher le PC avant d’activer
+de = Aus · Vor dem Einschalten PC abziehen
+ja = オフ · 給電前にパソコンを外してください
+it = No · Scollega il PC prima di attivare
+vi = Tắt · Rút cáp máy tính trước khi bật
+ko = 꺼짐 · 켜기 전에 컴퓨터를 분리하세요
+ru = Выкл. · Перед включением отсоедините ПК

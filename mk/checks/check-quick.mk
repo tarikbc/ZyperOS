@@ -10,4 +10,6 @@ CHECKS += check-quick
 #| the next, on every width from 960 to 1920; each tile's word for the card reads back;
 #| Volume's row in two halves with Game Volume moves no other tile, on every card, and up and down go
 #| through both; and a sheet of one page has its tiles in the middle of its height, while every page of a sheet
-#| with pages stays at its place
+#| with pages stays at its place. On the two-column USB layout, check Music and the original first row,
+#| six places per page, half-width buttons including the last, two full-width sliders on page one
+#| and access to the game mixer.

@@ -14,10 +14,11 @@
  * the thing it switches, so a new tile is a row here and one struct in its
  * own file, and no file of the sheet changes:
  *
- *     src/quick_tiles.c    the song, the levels, Game Volume, Night Mode, Rumble, LED
- *                          Lights, Record Screen, Lock Screen, Power Off,
- *                          Appearance, Auto Off, Player 2
- *     src/quick_radio.c    Wi-Fi, Bluetooth, USB Cable, File Transfer,
+ *     src/quick_tiles.c    the song, the levels, Game Volume, Night Mode, Rumble,
+ *                          Mute, LED Lights, Record Screen, Lock Screen,
+ *                          Power Off, Appearance, Auto Off, Player 2
+ *     src/quick_usb.c      the unified USB menu
+ *     src/quick_radio.c    Wi-Fi, Network, Bluetooth, USB Cable, File Transfer,
  *                          Private Network, Share Games, Share Screen, SSH
  *
  * Screen Colors and Screensaver have a place of their own on the sheet
@@ -91,7 +92,7 @@ typedef struct {
 	int mark_step;
 	/* A recording's or a share's running time in seconds; -1 none */
 	int seconds;
-	char buf[96];
+	char buf[128];      /* room for MP4's entire mu_now.title, including its terminator */
 } quick_state;
 
 /* The line that says `who`: a network, a headset, an address. Every tile with
@@ -195,13 +196,15 @@ extern const quick_tile *const quick_tiles[QUICK_TILES];
 
 /* src/quick_tiles.c */
 extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volume, quick_tile_night,
-       quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
+       quick_tile_rumble, quick_tile_mute, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
        quick_tile_auto_off, quick_tile_record, quick_tile_player2, quick_tile_gamevol;
 /* Game Volume's state at a level: its own, and a picture's */
 void quick_gamevol_at(int level, quick_state *out);
+/* src/quick_usb.c */
+const quick_tile *quick_connection_tile(void);
 /* src/quick_radio.c */
 extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
-       quick_tile_network, quick_tile_share_games, quick_tile_share_screen;
+       quick_tile_network, quick_tile_wifi_info, quick_tile_share_games, quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
  * closes (B, SELECT, MENU, a tile that leaves). The caller draws the
@@ -231,11 +234,9 @@ void quick_door(bool open);
 unsigned quick_opened(void);
 /* THE LESSON'S PICTURE. The sheet's first page as a small still in `stage`,
  * over what the caller drew there, `down` of its way down (0 above the
- * screen, 1 at rest): for the tutorial and a guide's picture. The tiles and
- * their states are made up and the same on every handheld (Wi-Fi on,
- * Bluetooth off, the two levels, Night Mode, Rumble, LED Lights, Lock
- * Screen, Power Off): no song, no name of a network, and no question to the
- * hardware. Not while the sheet itself is open. */
+ * screen, 1 at rest): for the tutorial and a guide's picture. The tiles'
+ * states are made up, on the handheld's own layout. No song, no network
+ * name and no question to the hardware. Not while the sheet is open. */
 void quick_scene(app *a, SDL_Rect stage, float down);
 /* What a picture of the sheet says in place of the answers of the computer
  * it is taken on, which has no radio and plays nothing: the radios' tiles
@@ -252,10 +253,11 @@ typedef struct {
 	const char *headset;    /* the connected headset's; NULL none, and the tile says On */
 	void (*under)(app *a);  /* what stands under the sheet; NULL the home */
 	int  down;              /* how far down the sheet is, in hundredths, for a frame of its way; 0 at rest */
+	int  usb;               /* accessory power: positive on, negative off, zero live */
 	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
 	bool over_menu;         /* opened over a menu with MENU: both ways back at the foot */
-	bool split;             /* a song plays over the game: Volume's row has Game Volume in it */
+	bool split;             /* a song plays over the game: show Game Volume */
 	int  game_volume;       /* ...at this level */
 	const char *from, *to;  /* the cursor on its way from one tile of the page to another, by quick_id_word; NULL at rest */
 	const char *on;         /* the cursor at rest on this tile, on whatever page it is; NULL as above */
@@ -263,7 +265,7 @@ typedef struct {
 	int  way;               /* ...and how far on it, in hundredths of its time */
 } quick_made;
 /* --quick N: the sheet at rest on its page N (the last one for a larger N),
- * the cursor on that page's first tile, drawn into the frame as a shot takes
+ * the cursor on its opening tile, drawn into the frame as a shot takes
  * it; over the home with the computer's own states for no `made`. False with
  * no tile. */
 bool quick_shot(app *a, int page, const quick_made *made);

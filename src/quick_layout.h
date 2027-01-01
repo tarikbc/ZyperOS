@@ -6,11 +6,13 @@
  * units, with no SDL and no app, so a check walks every handheld's set of
  * tiles in every language in a second (tools/quick-check.c).
  *
- * A page is, from the top: a row of wide tiles (the song is the first of
+ * The USB layout fills two columns, with the full-width brightness and
+ * volume controls between the first two pairs (quick_usb_layout).
+ * By default a page is, from the top: a row of wide tiles (the song is the first of
  * the first page), the level pills, each a row of the whole width, and the
  * small tiles in a grid. What a tile is, is its place in the order, not a
- * property of the tile: the first of a page are its wide ones. Four rules
- * hold for every page, on every canvas:
+ * property of the tile: the first of a page are its wide ones. The default
+ * layout follows these rules:
  *
  * - No hole: the tiles of a row fill it from margin to margin. A row with
  *   fewer tiles than its columns shares the width among those it has. The
@@ -55,7 +57,7 @@ typedef enum {
 	QUICK_LIGHTS,        /* LED Lights: all dark, or as MENU has them */
 	QUICK_RECORD,        /* Record Screen */
 	QUICK_NETWORK,       /* Private Network */
-	QUICK_TRANSFER,      /* Wi-Fi File Transfer; File Transfer by cable alone */
+	QUICK_TRANSFER,      /* File Transfer, or the unified USB menu */
 	QUICK_SHARE_GAMES,   /* beside it: games to another handheld */
 	QUICK_SHARE_SCREEN,
 	QUICK_LOCK,          /* Lock Screen */
@@ -66,6 +68,8 @@ typedef enum {
 	QUICK_COLORS,        /* Screen Colors */
 	QUICK_SAVER,         /* Screensaver */
 	QUICK_PLAYER2,       /* over a game */
+	QUICK_MUTE,          /* in Rumble's place on a handheld without a motor */
+	QUICK_WIFI_INFO,     /* Network details beside Wi-Fi without Bluetooth */
 	QUICK_TILES
 } quick_id;
 
@@ -74,7 +78,7 @@ typedef enum {
 const char *quick_id_word(quick_id id);
 quick_id quick_id_parse(const char *word);
 
-/* The canvas is 768 high and 1024 or more wide (src/canvas.h). The sizes
+/* The canvas is at least 768 high and 1024 wide (src/canvas.h). The sizes
  * are the design's (design/tools/designdef.py's LAYOUT, DESIGN.md 11.99). */
 #define QUICK_MARGIN     DS_QUICK_MARGIN
 #define QUICK_GAP        DS_QUICK_GAP
@@ -106,7 +110,7 @@ typedef struct {
 	quick_id id;
 	bool level;        /* a pill */
 	bool beside;       /* ...in the row of the level before it, each a half */
-	bool song;         /* the song */
+	bool song;         /* lead with this song (false for MP4 with only books or videos on the USB layout) */
 	bool gauge;        /* a switch or a meter stands at its top right, where a small tile has its value's word */
 	int name_w;        /* its name on one line at QUICK_TEXT, in units */
 	int two_w;         /* its name on two lines, the longer of them; name_w for one word */
@@ -127,6 +131,7 @@ typedef struct {
 	quick_place at[QUICK_TILES];
 	int wide_h, small_h;   /* QUICK_TILE_H or QUICK_TILE_TALL, one pair for all pages */
 	int uneven;            /* the pages with a row of fewer tiles than its columns */
+	bool usb;              /* the two-column layout with the unified USB menu */
 } quick_plan;
 
 /* Place `n` tiles, in their order, on a canvas of `canvas_w` x `canvas_h`
@@ -138,6 +143,10 @@ bool quick_layout(int canvas_w, int canvas_h, const quick_item *items, int n, qu
 /* The room a state's line has at the least in a wide place, on a canvas
  * `canvas_w` wide */
 int quick_wide_say(int canvas_w);
+
+/* Music first when available, followed by Night Mode. Only the first
+ * page has sliders. Each other page has six half-row slots. */
+bool quick_usb_layout(int canvas_w, int canvas_h, const quick_item *items, int n, quick_plan *out);
 
 /* The cursor's next tile from `from` (an index of plan->at) on a d-pad step
  * (dx, dy of -1, 0, 1), within its page; -1 at an edge (left and right at

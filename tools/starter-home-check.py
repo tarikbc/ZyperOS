@@ -38,6 +38,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+import deskwalk as dw
 import scratch
 
 scratch.programs()             # those it starts end with it
@@ -60,6 +61,9 @@ def check(ok, what):
 # A step of the tutorial takes no press for its first moment (src/tour.c)
 DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000 + 0.01
 TAGS = ('NES', 'MD', 'SFC', 'GBA')   # by name, as the home has them: GBA, MD, NES, SFC
+# Like tour-chords-check, time the first input by tour_press's rule. Six
+# frames on the early start can be shorter than the step's input lockout.
+DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000
 
 
 def card(base, own=False, tags=TAGS, last=None, startup=None, hidden=None):
@@ -100,18 +104,22 @@ def media(base, name):
 
 
 def page(sock, key, what, shown):
-    """Add your games' page is up: `key` (or two, one after the other) opens `what`, drawn in front (desk's
+    """Add your games' page is up: `key` or the MP4 tile opens `what`, drawn in front (desk's
     `state` has what the last frame drew), and B comes back to the page, where
     Right moves nothing"""
     def screen():
         return ask(sock, 'state').get('screen')
 
     at = until(screen, lambda s: s == 'add')
-    for k in key.split():
-        tap(sock, k)
+    if key == 'mp4':
+        check(dw.to_mp4(sock), 'SELECT reaches the song tile over Add your games')
+        action = 'A on the song'
+    else:
+        tap(sock, key)
         settle(sock)
+        action = key.upper()
     seen = until(screen, shown)
-    check(at == 'add' and shown(seen), f'{key.upper().replace(' ', ', then ')} opens {what} over the page ({at}, then {seen!r})')
+    check(at == 'add' and shown(seen), f'{action} opens {what} over the page ({at}, then {seen!r})')
     settle(sock)
     for k in ('b', 'right'):
         tap(sock, k)
@@ -151,7 +159,7 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
         until(lambda: 'tour: the ' in log.read_text() or not tour, bool, 20)
         check(('tour: the ' in log.read_text()) == tour, 'the tutorial comes first' if tour else 'no tutorial')
         if tour:
-            settle(sock)
+            time.sleep(DEAF)
             if cut in ('power', 'kill'):
                 if cut == 'power':
                     tap(sock, 'power')
@@ -168,6 +176,7 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
                 check(until(done, lambda v: v == '1') == '1', 'the tutorial is over, and the power goes')
                 return None, None
         state = until(lambda: ask(sock, 'state'), lambda s: s.get('screen') == 'systems', 20)
+        check(state.get('screen') == 'systems', f'the home comes up ({state.get("screen")})')
         settle(sock)
         first = state.get('focus')
         if cut == 'home' and early:
@@ -183,11 +192,11 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
         tap(sock, 'a')
         settle(sock)
         if song:
-            page(sock, 'select a', "MP4's Library", lambda s: s.startswith('MP4 / Library'))
+            page(sock, 'mp4', "MP4's Library", lambda s: s.startswith('MP4 / Library'))
         else:
             page(sock, 'menu', 'the menu', lambda s: s not in ('add', 'mp4', 'systems'))
             page(sock, 'select', 'Quick Settings', lambda s: s == 'Quick Settings')
-            page(sock, 'select a', "MP4 Home", lambda s: s == 'MP4 / Library')
+            page(sock, 'mp4', "MP4 Home", lambda s: s == 'MP4 / Library')
         tap(sock, 'b')
         settle(sock)
         tap(sock, 'right')

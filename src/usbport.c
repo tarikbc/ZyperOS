@@ -301,6 +301,7 @@ const usb_port *usbport_of(const struct device_profile *p)
 
 	port.host_default = p && p->usb_port.host_default;
 	port.host_demand = p && p->usb_port.host_demand;
+	port.quick_usb = p && p->usb_port.quick_usb;
 	port.pads = p && p->usb_port.pads;
 	port.peer = p && p->usb_port.udc_peer ? usbport_udc_peer : NULL;
 	port.cable_hint = p ? (str_id)p->usb_port.cable_hint : (str_id)0;

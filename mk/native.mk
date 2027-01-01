@@ -29,7 +29,7 @@ SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
 # src/main.c and the files split from it, which call into one another: the
 # checks that link the rest of src/ leave them all out.
 MAIN_SRC := src/saver_choice.c src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/clockmore.c src/clockfriend.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/border_page.c src/album_screen.c src/album_view.c src/clip_screen.c src/aout_route.c src/apps_screen.c src/bgm_screen.c src/card2_shelf.c src/album_immich.c src/immich_screen.c \
-            src/capjoin.c src/boardtest_screen.c src/boardtest_script.c src/bt_screen.c src/bt_run.c src/quick_radio.c src/quick.c src/quick_draw.c src/quickart.c src/quickart_tex.c src/quick_tiles.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
+            src/capjoin.c src/boardtest_screen.c src/boardtest_script.c src/bt_screen.c src/bt_run.c src/quick_radio.c src/quick_usb.c src/quick.c src/quick_draw.c src/quickart.c src/quickart_tex.c src/quick_tiles.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
             src/devmode_screen.c src/devtools_buttons.c src/devtools_clocks.c src/devtools_design.c src/devtools_display.c \
             src/devtools_glyphs.c src/devtools_gpio.c src/devtools_hwcheck.c src/devtools_logs.c src/devtools_memory.c \
             src/devtools_model.c src/devtools_network.c src/devtools_power.c src/devtools_screen.c src/devtools_sound.c \

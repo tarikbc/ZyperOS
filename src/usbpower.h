@@ -25,7 +25,8 @@
 /* usbrole's state line:
  * "plug=3 ask=1 pin=1 vbus=0 computer=0 role=device auto=0 paused=0 fed=- there=- contact=0"
  * (paused= is read as 0, and fed=, there= and contact= as untold, when a
- * usbrole from before them leaves them out) */
+ * usbrole from before them leaves them out). A final manual=1,
+ * fixed=1 or pin_mode=1 describes the available accessory control. */
 
 /* fed=: whether another ZyperOS handheld feeds this one over the cable
  * (plastron's usbrole, rule.h ur_fed_word): such a handheld sets the
@@ -53,7 +54,14 @@ enum {
 	USBPOWER_THERE_CHARGER    /* "charger" */
 };
 
+/* Optional USB policy reported by usbrole. An older host service with
+ * no capability must never receive a manual request. */
+typedef enum {
+	USBPOWER_UNSPECIFIED, USBPOWER_MANUAL, USBPOWER_FIXED, USBPOWER_PIN
+} usbpower_control;
+
 typedef struct {
+	usbpower_control control;
 	bool     known;       /* read and whole */
 	unsigned plug;        /* the plug that wants power, 0 none yet */
 	bool     ask;         /* it may be asked about now */
@@ -75,7 +83,7 @@ bool usbpower_parse(const char *text, usb_power *out);
  * (beside it, then renamed, so usbrole reads it whole) */
 bool usbpower_read(const char *dir, usb_power *out);
 bool usbpower_request(const char *dir, unsigned plug);
-/* Request host mode on/off for a ROLE=demand port ("on\n" or "off\n" in
+/* Request host mode on/off for a demand or switched default host port ("on\n" or "off\n" in
  * `dir`/host, written beside and renamed). */
 bool usbpower_demand(const char *dir, bool on);
 /* The setting for usbrole, MENU > USB Accessories: "auto" or "ask" in

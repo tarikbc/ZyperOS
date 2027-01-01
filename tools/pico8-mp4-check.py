@@ -881,13 +881,20 @@ def launcher(tmp):
             if writes and writable():
                 with contextlib.closing(sqlite3.connect(base, isolation_level=None)) as db:
                     db.execute('DROP TRIGGER slow_row')
-            m = start('shared-' + tag, ['--port-menu', tag, f'{card}/Roms/{name}'])
+            # Exercise the adaptive split level and the two-column USB layout.
+            usb = tag == 'PICO8'
+            profile = ['--device', 'pixel2'] if usb else []
+            m = start('shared-' + tag, ['--port-menu', tag, f'{card}/Roms/{name}', *profile])
             check(desk_up(m, 'shared-' + tag, 'Continue'), tag + ': shared port menu starts')
             key('select')
-            check(at('Quick Settings', 'MP4'), tag + ': a song in Quick Settings')
-            for _ in range(3):
+            check(at('Quick Settings', 'Music' if usb else 'MP4'), tag + ': a song in Quick Settings')
+            for focus in ('Brightness', 'Volume'):
                 key('down')
-            check(ask(dsock, 'state').get('focus') == 'Game Volume', tag + ': Game Volume beside Volume')
+                check(at('Quick Settings', focus), tag + ': ' + focus)
+            key('down')
+            if usb:
+                key('right')
+            check(ask(dsock, 'state').get('focus') == 'Game Volume', tag + ': Game Volume reachable')
             key('right')
             key('select')
             check(at('Game', 'Continue'), tag + ': the sheet closes before Continue')
@@ -942,7 +949,7 @@ def launcher(tmp):
         check(desk_up(m, 'menu-other', 'Continue'), 'the in-game menu is up')
         n = len(daemon.got)
         key('select')
-        check(at('Quick Settings') and ask(dsock, 'state').get('focus') != 'MP4', 'SELECT: Quick Settings, with no song')
+        check(at('Quick Settings') and ask(dsock, 'state').get('focus') not in ('MP4', 'Music'), 'SELECT: Quick Settings, with no song')
         key('select')
         check(at('Game', 'Continue'), 'SELECT again: the menu')
         key('b', last=True)

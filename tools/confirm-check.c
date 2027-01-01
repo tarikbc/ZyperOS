@@ -266,6 +266,9 @@ int main(void)
 	/* Turning the handheld off: a game is saved on the way, nothing lost */
 	check(cq_of(CQ_POWER_OFF)->left == S_PANEL_CANCEL && cq_of(CQ_POWER_OFF)->right == S_POWER_OFF &&
 	      !cq_of(CQ_POWER_OFF)->flags, "Power Off: Cancel under the cursor and B's, nothing lost", NULL);
+	check(cq_of(CQ_USB_OFF)->left == S_PANEL_CANCEL && cq_of(CQ_USB_OFF)->right == S_KEYHINT_TURN_OFF &&
+	      !cq_of(CQ_USB_OFF)->flags && cq_of(CQ_USB_OFF)->text2 == S_QUICKRADIO_USB_OFF_DEVICES,
+	      "USB Accessories: warn of disconnection, Cancel under the cursor and B's, or Turn Off", NULL);
 	/* A Board Test's three: Stop the Test, the cursor on Go On, so A pressed
 	 * by habit stops nothing; and the two about answers not decided about,
 	 * of a test that ended early and of one that was done, as Your Answers

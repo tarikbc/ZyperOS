@@ -49,6 +49,10 @@ bool hometoast_on(void);
  * that stops the drawing leaves it standing whole */
 bool hometoast_stands(void);
 
+/* Is this button actually offered on the visible toast? Waiting notices
+ * and notices whose time has ended have no shortcut. */
+bool hometoast_offers(toastart_id art, const char *key);
+
 /* The one with these words gone, up or waiting; false with none */
 bool hometoast_drop(const char *head, const char *body);
 

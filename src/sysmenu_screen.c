@@ -9,6 +9,7 @@
 #include "signin_screen.h"
 #include "ss.h"
 #include "usb_mode_screen.h"
+#include "quick_usb.h"
 #include "usbcable_screen.h"
 #include "hotkeys_screen.h"
 #include "stickcal_screen.h"
@@ -136,11 +137,11 @@ static bool devtools_offered(void)
 
 /* MENU's USB rows: on a device where usbrole decides (or a shot that
  * says so), and USB Device while a plug waits */
-static bool usb_power_offered(void)
+static usbpower_control usb_setting(usb_power *p)
 {
-	usb_power p;
-
-	return shot_usb_menu || plat_usb_power(&p);
+	if (shot_usb_menu) return USBPOWER_PIN;
+	if (plat_usb_port()->quick_usb) return usb_accessories_read(p);
+	return plat_usb_power(p) ? USBPOWER_PIN : USBPOWER_UNSPECIFIED;
 }
 
 static bool usb_wait_row(void) { return shot_usb_menu || g_usb_wait != 0; }
@@ -179,7 +180,7 @@ void cheevos_unchecked_message(app *a)
 	timed_message(a, T(S_SYSMENU_CHEEVOS), rows, n, w, MENU_ZYPEROS);
 }
 
-static void usb_auto_message(app *a)
+void usb_auto_message(app *a)
 {
 	char lines[4][LB_LINE];
 	menu_row rows[4];
@@ -2648,6 +2649,8 @@ static menu_choice g_lk_choice[LK_ROWS];
 static sys_ui menu_dev(void)
 {
 	bool kept = dev_usb_keeps_wifi_off();
+	usb_power p = { 0 };
+	usbpower_control usb = usb_setting(&p);
 
 	return (sys_ui){ .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
 	                 .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
@@ -2662,9 +2665,9 @@ static sys_ui menu_dev(void)
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
 	                 .no_throttle = !throttle_offered(),
-	                 .no_usb_power = !usb_power_offered(),
-	                 .usb_demand = plat_usb_port()->host_demand,
-	                 .usb_host = g_usb_host,
+	                 .no_usb_power = usb != USBPOWER_MANUAL && usb != USBPOWER_PIN,
+	                 .usb_demand = usb == USBPOWER_MANUAL,
+	                 .usb_host = p.host,
 	                 .no_usb_wait = !usb_wait_row(),
 	                 /* the same rule as the build's (menu_build): a card with
 	                  * the update program has the row */
@@ -3270,16 +3273,12 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	/* Ask or Automatic, so left, right and A all turn it over; Automatic
 	 * says what it does and its one risk as it is chosen */
 	if (sel == PM_USB && (d || key == IN_ACCEPT)) {
-		if (plat_usb_port()->host_demand) {
-			usb_power p;
-			bool want = !g_usb_host;
+		usb_power p = { 0 };
+		usbpower_control control = usb_setting(&p);
 
-			if (want && plat_usb_power(&p) && p.known && p.vbus != 0)
-				return MENU_STAY;
-			if (plat_usb_host_demand(want))
-				g_usb_host = want;
-			return MENU_CHANGED;
-		}
+		if (control == USBPOWER_MANUAL)
+			return usb_accessories_set(a, !p.host, NULL) ? MENU_CHANGED : MENU_STAY;
+		if (control != USBPOWER_PIN) return MENU_STAY;
 		usb_auto_save(!g_usb_auto);
 		if (g_usb_auto) usb_auto_message(a);
 		return MENU_CHANGED;
@@ -3562,7 +3561,7 @@ void zyperos_menu_for(app *a, int screen)
 	if (g_pick.shelf >= 0 && a->running && !want_quit) pick_launch(a);
 	g_pick.shelf = -1;
 	/* USB File Transfer's question, over the shelf the menu closed to */
-	if (g_usb_mode_due && a->running && !want_quit) (void)usb_cable_ask(a, NULL);
+	if (g_usb_mode_due && a->running && !want_quit) (void)usb_cable_ask(a, NULL, false);
 	g_usb_mode_due = false;
 }
 

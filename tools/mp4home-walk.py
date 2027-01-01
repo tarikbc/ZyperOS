@@ -508,6 +508,7 @@ def run(tmp, device, only=False, saved_song=False, case=None):
                 step('b', 'systems', 'MP4')
                 prior = daemon.state, len(plays()), daemon.got.count('STOP')
                 step('select', dw.SHEET)
+                assert dw.song_tile(w.sock)
                 if direct:
                     step('a', 'Now Playing')
                     assert w.press('b')
@@ -533,6 +534,7 @@ def run(tmp, device, only=False, saved_song=False, case=None):
                     step('b', HOME, 'Violet Exit')
                     step('x', 'Now Playing / Up Next')
                     step('select', dw.SHEET)
+                    assert dw.song_tile(w.sock)
                     step('a', 'Now Playing')
                     step('b', 'Now Playing / Up Next')
                     step('b', HOME, 'Violet Exit')

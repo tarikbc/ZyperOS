@@ -17,9 +17,19 @@ import sys
 import tempfile
 from pathlib import Path
 
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 ROOT = Path(__file__).resolve().parents[1]
-# from, to: sideways and down, over small tiles, wide ones and the levels
-WAYS = (("night", "rumble"), ("song", "brightness"), ("brightness", "volume"), ("transfer", "power"))
+# Keep the adaptive grid and the two-column USB layout under the same
+# pixel check. Cross the levels from both sides and move on page two too.
+WAYS = (("brick", "night", "rumble"), ("brick", "song", "brightness"),
+        ("brick", "brightness", "volume"), ("brick", "transfer", "power"),
+        ("pixel2", "song", "night"), ("pixel2", "night", "brightness"),
+        ("pixel2", "brightness", "volume"), ("pixel2", "volume", "transfer"),
+        ("pixel2", "lock", "power"))
 FRAMES = (15, 40)
 
 
@@ -34,12 +44,19 @@ R = module("rs", "readme-shots.py")
 Z = module("zees", "charging-zees-check.py")
 
 
-def shot(card, out, theme, corners, a, b, way):
+def shot(card, out, device, theme, corners, a, b, way):
     subprocess.run([str(ROOT / "build-native/zyperos"), "--shot", str(out), "--lang", "en", "--screen", "systems",
-                    "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04", "--device", "pixel2", "--theme", theme,
+                    "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04", "--device", device, "--theme", theme,
                     "--look", "lime,warm,black,%s,on" % corners, "--quick", "0", "glide=%s:%s:%d" % (a, b, way)],
                    cwd=ROOT, env=R.env_for(card), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                    timeout=180, check=True)
+    # Decode the 144 captures in native code when Pillow is available.
+    # The launcher writes RGB or RGBA and the check compares RGB alone.
+    if Image is not None:
+        with Image.open(out) as img:
+            w, h = img.size
+            rgb = img.convert("RGB").tobytes()
+        return w, h, [rgb[i:i + 3 * w] for i in range(0, len(rgb), 3 * w)]
     w, h, bpp, rows = Z.png_pixels(out)
     return w, h, [bytes(v for i in range(0, w * bpp, bpp) for v in row[i:i + 3]) for row in rows]
 
@@ -64,10 +81,10 @@ def main():
         (card / "ZyperOS/.last").write_text("PS1\n" + R.FOCUS + ".chd\n")
         for theme in ("light", "dark"):
             for corners in ("rounded", "square"):
-                for a, b in WAYS:
-                    what = "%s, %s, %s to %s" % (theme, corners, a, b)
-                    w, h, first = shot(card, tmp / "s.png", theme, corners, a, b, 0)
-                    _, _, last = shot(card, tmp / "s.png", theme, corners, a, b, 100)
+                for device, a, b in WAYS:
+                    what = "%s, %s, %s, %s to %s" % (device, theme, corners, a, b)
+                    w, h, first = shot(card, tmp / "s.png", device, theme, corners, a, b, 0)
+                    _, _, last = shot(card, tmp / "s.png", device, theme, corners, a, b, 100)
                     if first == last:
                         fails.append(what + ": no move in the picture")
                         continue
@@ -75,7 +92,7 @@ def main():
                     ground = first[y0 - 8][x0 * 3 - 24:x0 * 3 - 21]
                     moved = 0
                     for way in FRAMES:
-                        _, _, now = shot(card, tmp / "s.png", theme, corners, a, b, way)
+                        _, _, now = shot(card, tmp / "s.png", device, theme, corners, a, b, way)
                         frames += 1
                         moved += now != first and now != last
                         bad = sum(1 for y in range(y0, y1 + 1) for x in range(x0 * 3, x1 * 3 + 3, 3)
@@ -86,6 +103,7 @@ def main():
                                          % (what, way, bad))
                     if not moved:
                         fails.append(what + ": the cursor was in no frame on its way")
+                print(f"{theme}, {corners}: {frames} intermediate frames checked so far")
     for f in fails:
         print("FAIL " + f)
     if not fails:

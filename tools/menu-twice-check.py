@@ -181,7 +181,7 @@ def over_a_game(c):
             closes(w)
 
             d.pause('\tfor=quick')
-            ok = dw.until(lambda: w.at(dw.SHEET), 5) and sw.find(w, 'Player 2') and w.step('a', 'Player 2')
+            ok = dw.until(lambda: w.at(dw.SHEET), 5) and dw.find_tile(w.sock, 'Player 2') and w.step('a', 'Player 2')
             if check(ok and goes_on(w, 'menu'), 'MENU on a page of Quick Settings: the game goes on'):
                 key(w, 'a')
                 kept(w, 'and A in the game after it is not the menu\'s')

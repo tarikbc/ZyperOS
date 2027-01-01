@@ -91,7 +91,7 @@ const device_profile device_profile_pixel2 = {
 	.n_buttons = (int)(sizeof pixel2_buttons / sizeof pixel2_buttons[0]),
 	.model = &td_model_pixel2,
 	.bluetooth = false,
-	.tile_switches = { .wifi = true },
+	.tile_switches = { .wifi = true, .bluetooth = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	/* Celeste's title screen: 38.7 fps with Vulkan, 28.2 with OpenGL ES
@@ -108,7 +108,7 @@ const device_profile device_profile_pixel2 = {
 	.link_cable = true,
 	.usb_shared_port = true,
 	/* A pad plugged in gets power and is read (src/outpad.h) */
-	.usb_port = { .pads = true },
+	.usb_port = { .quick_usb = true, .pads = true },
 	.card_slots = 1,          /* one card slot */
 	.screen_colors = true,
 	/* Its four side lights show every part (DESIGN.md 11.27) */

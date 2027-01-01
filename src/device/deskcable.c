@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 static const char *g_root;
+static char run[600];
 static char        g_answers[600];
 
 static const char *root(void)
@@ -27,7 +28,7 @@ static const char *root(void)
 
 	if (!looked) {
 		const char *r = getenv("ZYPEROS_DESK_CABLE");
-		static char run[600], bus[600], role[600], udc[600];
+		static char bus[600], role[600], udc[600];
 
 		looked = true;
 		g_root = r && *r ? r : NULL;
@@ -46,6 +47,10 @@ static const char *root(void)
 }
 
 bool deskcable_on(void) { return root() != NULL; }
+
+bool deskcable_power(usb_power *out) { return root() && usbpower_read(run, out); }
+bool deskcable_demand(bool on) { return root() && usbpower_demand(run, on); }
+bool deskcable_mode(bool automatic) { return root() && usbpower_mode(run, automatic); }
 
 static bool file_is(const char *name, const char *word)
 {
@@ -143,6 +148,15 @@ void deskcable_reconnect(void)
 {
 	setup();
 	gadget_fresh();
+}
+
+/* The simulated board's wiring is fixed for the life of the launcher. */
+bool plat_usb_radio_only(void)
+{
+	static int internal = -1;
+
+	if (internal < 0) internal = root() && file_is("radio", "internal");
+	return internal != 0;
 }
 
 bool deskcable_no_radio(void) { return file_is("radio", "none"); }
