@@ -1,0 +1,10 @@
+Nota para o PR (RG35XX H):
+- ZyperOS/device.sh foi mantido ORIGINAL (checagem SHA-256 de ports ATIVA).
+  No build da imagem com o portmaster/device.txt do RG35XX H, o .sha256 e
+  gerado normalmente e a verificacao passa sem bypass.
+- No cartao local de teste, o bypass foi necessario apenas porque /usr e
+  somente leitura.
+- boot/h/h.cpio (h/init) e o iniciador que cria o RG35XXH Sticks.
+- ZyperOS/portmaster/device.txt (ver device.txt.diff) define PM_ANALOG_STICKS=2,
+  leftstick:b11, rightstick:b12, leftx:a0, lefty:a1, rightx:a2, righty:a3 (crc:a2f6),
+  mantendo guide omitido para preservar o botao MENU do ZyperOS.

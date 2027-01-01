@@ -1,0 +1,44 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+#
+# The Anbernic RG35XX SP, with the shared PortMaster runtime.
+CUR_TTY=/dev/tty0
+PM_PARAM_DEVICE="rg35xxh"
+PM_NAME="Anbernic RG35XX H"
+PM_BOARD="rg35xx-h"
+PM_ANALOG_STICKS=2
+
+# Its pad's line for SDL's game controller database, which get_controls
+# writes for the port: H700 Gamepad (the H700 joypad's BUS_HOST and its
+# device tree's vendor 0x484b, product 0x14df and revision 0x0100, the
+# name's CRC-16 a2f6). Its A cap sends BTN_EAST (b1) and its B cap BTN_SOUTH
+# (b0), as on the R36S, so "a" is b1 and "b" b0; "x" the X cap (b2), "y" the
+# Y cap (b3), the shoulders, SELECT and START, the d-pad from b13 (after
+# MODE, b10, and THUMBL and THUMBR, b11 and b12, which the joypad declares).
+# No guide: MENU, BTN_MODE (b10), is ZyperOS's.
+PM_SDL_LINE="1900f6a24b480000df14000000010000,H700 Gamepad,a:b1,b:b0,x:b2,y:b3,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,leftstick:b11,rightstick:b12,dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,leftx:a0,lefty:a1,rightx:a2,righty:a3,crc:a2f6,platform:Linux,"
+
+# SDL 2.32 passes over a display it can't become DRM master of, and
+# PortMaster's own window starts SDL while PortMaster's splash (a LOVE
+# program) still holds the display (sd/pixel2/portmaster.txt says how it was
+# found). SDL takes master itself when it makes its window.
+export SDL_KMSDRM_REQUIRE_DRM_MASTER=0
+
+# Westonpack's Crusty opens "libudev.so", which this system has only as
+# libudev.so.1, and with none its udev calls called themselves for ever
+# (found on a Pixel 2: sd/pixel2/portmaster.txt). The Pixel 2's other
+# Westonpack settings are its Mesa's, untried here.
+export CRUSTY_LIBUDEV=/usr/lib/libudev.so.1
+
+# What device_info.txt guesses, put right: the Allwinner H700 with 1 GB, its
+# panel 640x480 as it scans, not turned.
+pm_device() {
+  DEVICE_NAME="$PM_NAME"
+  DEVICE_CPU="H700"
+  DEVICE_RAM=1
+  DISPLAY_WIDTH=640
+  DISPLAY_HEIGHT=480
+  ASPECT_X=4
+  ASPECT_Y=3
+  DISPLAY_ORIENTATION=0
+}
