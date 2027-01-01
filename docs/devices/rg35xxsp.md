@@ -676,3 +676,20 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
   the USB-C cable is recognised as a device (the 3 s probe).
 - That TF2 works as the second card: with a card of games in it, the launcher
   asks to add its games, and they start.
+
+## Anbernic RG35XX Plus
+
+The Anbernic RG35XX Plus shares the RG35XX SP's H700 SoC, 640x480 panel
+(`anbernic,rg35xx-plus-panel`), RTL8821CS Wi-Fi radio, AXP717 PMIC, `H700 Gamepad`
+pins (`rocknix-singleadc-joypad`), and `sun4i-codec` headphone jack detection
+(`hp-det-gpios` on PI3), in a vertical case without a clamshell lid switch.
+
+- **Device tree:** `plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxplus-zyperos.dts`
+  includes mainline `sun50i-h700-anbernic-rg35xx-plus.dts` directly (`rg35xxplus.dtb`)
+  and carries no `gpio-keys-lid` node.
+- **Boot selection:** `rg35xxsp-boot.txt` with `zy_handheld=rg35xxplus` loads
+  `/${slot}/rg35xxplus.dtb` and passes `zyperos.handheld=rg35xxplus` on the kernel
+  command line (`boot-prelude.cmd`, `boot-slot.cmd`).
+- **Profile & ports:** `src/device/rg35xxplus_profile.c` (`rg35xxplus rg35xxsp` in
+  `config/handhelds`) sets `lid = DEV_LID_NONE` and `sd/rg35xxsp/device.sh` accepts
+  both `anbernic,rg35xx-sp` and `anbernic,rg35xx-plus` in `rg35xxsp_ports_ready`.

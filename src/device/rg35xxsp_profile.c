@@ -14,41 +14,11 @@
 #include "pwron_chips.h"
 #include "try_rec.h"
 #include "rg35xxsp_input.h"
+#include "rg35xxsp_buttons.h"
 #include "rg35xxsp_gpio.h"
 
 /* Its core options (src/device/rg35xxsp_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_rg35xxsp[];
-
-static const dev_button rg35xxsp_buttons[] = {
-	{ IN_UP,     "UP",     DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_DOWN,   "DOWN",   DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_LEFT,   "LEFT",   DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_RIGHT,  "RIGHT",  DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_ACCEPT, "A",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_BACK,   "B",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_X,      "X",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_Y,      "Y",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_L1,     "L1",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_R1,     "R1",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_L2,     "L2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_R2,     "R2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	/* The words printed on the body under the round blank keys */
-	{ IN_SELECT, "SELECT", DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_START,  "START",  DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_MENU,   "MENU",   DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	/* Two volume keys, not a rocker, on the left side, and POWER on the
-	 * right (Anbernic's product sheet and side views; not seen on a unit) */
-	{ IN_VOLUP,  "VOL+",   DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
-	{ IN_VOLDN,  "VOL-",   DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
-	{ IN_POWER,  "POWER",  DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
-};
-
-/* The H700's thermal sensor as the device tree names its zones: its CPU's,
- * whose passive trips slow the cores, and its GPU's, whose critical trip
- * powers the handheld off (sun50i-h700-anbernic-rg35xx-sp.dts's
- * thermal-zones). Its third and fourth, the video engine's and the DDR's,
- * are not the chip's warning to the player. */
-static const char *const rg35xxsp_zones[] = { "cpu-thermal", "gpu-thermal", NULL };
 
 const device_profile device_profile_rg35xxsp = {
 	.id = "rg35xxsp",

@@ -9,3 +9,6 @@
 # the unit again.
 # The two names are plus and v2; anything else is the plus panel.
 #zy_panel=plus
+#
+# Carrying another H700 handheld (set by ZyperOS Installer when needed):
+#zy_handheld=rg35xxplus

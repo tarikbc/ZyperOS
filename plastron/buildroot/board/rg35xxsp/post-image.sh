@@ -21,6 +21,7 @@ BOARD_DIR=$(dirname "$0")
 # rg35xxsp-boot.txt without a rebuild
 DTB=sun50i-h700-anbernic-rg35xxsp-zyperos.dtb
 DTB_V2=sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dtb
+DTB_PLUS=sun50i-h700-anbernic-rg35xxplus-zyperos.dtb
 # Fixed dates, so the same files pack to the same bytes
 export SOURCE_DATE_EPOCH=1791936000
 
@@ -34,11 +35,12 @@ find "$D" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 	gzip -9 -n > "$BINARIES_DIR/initramfs.cpio.gz"
 rm -r "$D"
 
-for f in Image "$DTB" "$DTB_V2"; do
+for f in Image "$DTB" "$DTB_V2" "$DTB_PLUS"; do
 	[ -f "$BINARIES_DIR/$f" ] || { echo "no $f from the kernel build" >&2; exit 1; }
 done
 cp "$BINARIES_DIR/$DTB" "$BINARIES_DIR/rg35xxsp.dtb"
 cp "$BINARIES_DIR/$DTB_V2" "$BINARIES_DIR/rg35xxsp-v2panel.dtb"
+cp "$BINARIES_DIR/$DTB_PLUS" "$BINARIES_DIR/rg35xxplus.dtb"
 # The boot text that picks one of them, at the boot partition's root
 cp "$BOARD_DIR/rg35xxsp-boot.txt" "$BINARIES_DIR/"
 # The kernel LZ4-compressed too, which boot.scr boots: U-Boot reads the card
@@ -98,7 +100,7 @@ if bad:
 print("rg35xxsp post-image: boot.scr boots partitions %s, the card's two roots"
       % ", ".join(str(p) for p in want))
 PY
-for f in Image.lz4 initramfs.cpio.gz rg35xxsp.dtb rg35xxsp-v2panel.dtb Image; do
+for f in Image.lz4 initramfs.cpio.gz rg35xxsp.dtb rg35xxsp-v2panel.dtb rg35xxplus.dtb Image; do
 	"$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" "::a/$f" > /dev/null 2>&1 || fail "has no a/$f"
 done
 "$HOST_DIR/bin/mdir" -i "$BINARIES_DIR/boot.vfat" "::rg35xxsp-boot.txt" > /dev/null 2>&1 ||

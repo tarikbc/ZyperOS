@@ -4,8 +4,16 @@
 # The Anbernic RG35XX SP, with the shared PortMaster runtime.
 CUR_TTY=/dev/tty0
 PM_PARAM_DEVICE="rg35xxsp"
-PM_NAME="Anbernic RG35XX SP"
-PM_BOARD="rg35xx-sp"
+case $PM_HANDHELD in
+rg35xxplus)
+  PM_NAME="Anbernic RG35XX Plus"
+  PM_BOARD=""
+  ;;
+*)
+  PM_NAME="Anbernic RG35XX SP"
+  PM_BOARD="rg35xx-sp"
+  ;;
+esac
 PM_ANALOG_STICKS=0
 
 # Its pad's line for SDL's game controller database, which get_controls

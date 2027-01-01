@@ -76,7 +76,8 @@ const DEVICES = /* devices */[
 	{"id": "g350", "name": "BatleXP G350", "the": "the BatleXP G350", "boards": false, "panels": true, "ports": true, "closed": false, "image": "g350", "note": ""},
 	{"id": "smartpros", "name": "TrimUI Smart Pro S", "the": "the TrimUI Smart Pro S", "boards": false, "panels": false, "ports": true, "closed": true, "image": "smartpros", "note": ""},
 	{"id": "rgb20s", "name": "Powkiddy RGB20S", "the": "the Powkiddy RGB20S", "boards": false, "panels": false, "ports": true, "closed": false, "image": "r36s", "note": ""},
-	{"id": "rg35xxsp", "name": "Anbernic RG35XX SP", "the": "the Anbernic RG35XX SP", "boards": false, "panels": true, "ports": false, "closed": false, "image": "rg35xxsp", "note": ""}
+	{"id": "rg35xxsp", "name": "Anbernic RG35XX SP", "the": "the Anbernic RG35XX SP", "boards": false, "panels": true, "ports": false, "closed": false, "image": "rg35xxsp", "note": ""},
+	{"id": "rg35xxplus", "name": "Anbernic RG35XX Plus", "the": "the Anbernic RG35XX Plus", "boards": false, "panels": false, "ports": false, "closed": false, "image": "rg35xxsp", "note": ""}
 ]/* /devices */;
 const DEVICE = Object.fromEntries(DEVICES.map((d) => [d.id, d.name]));
 const PORTS = Object.fromEntries(DEVICES.map((d) => [d.id, d.ports]));
@@ -2544,7 +2545,8 @@ const HERO_FACTS = {
 	"g350": [{"value": "45", "label": "Game systems"}, {"value": "2", "label": "Analog sticks"}, {"value": "Rumble", "label": "Built in"}],
 	"rgb20s": [{"value": "45", "label": "Game systems"}, {"value": "2", "label": "Analog sticks"}, {"value": "Rumble", "label": "Built in"}],
 	"brickpro": [{"value": "45", "label": "Game systems"}, {"value": "2", "label": "Analog sticks"}, {"value": "Card only", "label": "Internal storage is not modified"}],
-	"rg35xxsp": [{"value": "45", "label": "Game systems"}, {"value": "Clamshell", "label": "Closes over the screen"}, {"value": "Wi-Fi", "label": "Built in"}]
+	"rg35xxsp": [{"value": "45", "label": "Game systems"}, {"value": "Clamshell", "label": "Closes over the screen"}, {"value": "Wi-Fi", "label": "Built in"}],
+	"rg35xxplus": [{"value": "45", "label": "Game systems"}, {"value": "Rumble", "label": "Built in"}, {"value": "Wi-Fi", "label": "Built in"}]
 };
 
 // The chosen handheld, large, with its facts (HERO_FACTS)

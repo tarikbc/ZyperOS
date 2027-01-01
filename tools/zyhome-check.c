@@ -37,6 +37,7 @@ static const struct { const char *id; int menu, start; in_button as; int home; }
 	{ "smartpro", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	{ "r36s", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	{ "rg35xxsp", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
+	{ "rg35xxplus", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	{ "g350", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	{ "r36splus", EVC_BTN_MODE, EVC_BTN_START, IN_NONE, -1 },
 	{ "r36h", EVC_BTN_THUMBR, EVC_BTN_START, IN_R3, -1 },

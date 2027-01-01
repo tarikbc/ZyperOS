@@ -52,6 +52,7 @@ stage() {
 # The prelude runs first, unless SCRIPT is a whole boot.scr, which carries it.
 dry() {
 	(
+		set +u
 		cd "$1" || exit 1
 		CARD=$(pwd)
 		slot=$2
@@ -132,19 +133,30 @@ dry() {
 			num "$2" > "$MEM/reg-$(printf %x "$1")"
 		}
 		# env import -t -r ADDR LEN: the KEY=VALUE lines at ADDR, as U-Boot's, with
+		size() { [ -f "$CARD$3" ]; }
+		# env import -t -r ADDR LEN VAR...: KEY=VALUE lines at ADDR, as U-Boot's
 		# Windows' line ends too (what -r does to the text: plastron/scripts/ubootsh.py)
 		env() {
 			case $1 in
 			import)
 				[ "$2 $3" = "-t -r" ] && [ "$5" = "$(wc -c < "$MEM/$4" | tr -d ' ')" ] || exit 9
 				echo "env import -t -r $4 $5"
-				tr -d '\r' < "$MEM/$4" > "$MEM/text"
+				addr=$4
+				shift 5
+				tr -d '\r' < "$MEM/$addr" > "$MEM/text"
 				while IFS= read -r line; do
 					case $line in
 					'' | '#'*) continue ;;
 					esac
 					case $line in
-					*=*) setenv "${line%%=*}" "${line#*=}" ;;
+					*=*)
+						k=${line%%=*}
+						if [ $# -gt 0 ]; then
+							allow=0
+							for w in "$@"; do [ "$w" = "$k" ] && allow=1; done
+							[ $allow -eq 1 ] || continue
+						fi
+						setenv "$k" "${line#*=}" ;;
 					esac
 				done < "$MEM/text"
 				;;
@@ -237,6 +249,28 @@ printf '%s\n' 'zy_panel=nonsense' > "$D/rg35xxsp-boot.txt"
 out=$(dry "$D" a)
 expect "an unknown zy_panel is the plus panel" "$out" \
 	"load /a/rg35xxsp.dtb" "booti"
+
+# 4. Carried handheld: zy_handheld=rg35xxplus boots rg35xxplus.dtb with
+# zyperos.handheld=rg35xxplus when the slot has it, and falls back otherwise
+D=$T/plus_hh
+stage "$D" rg35xxsp-boot.txt a/Image a/Image.lz4 a/initramfs.cpio.gz \
+	a/rg35xxsp.dtb a/rg35xxsp-v2panel.dtb a/rg35xxplus.dtb
+printf '%s\n' 'zy_handheld=rg35xxplus' > "$D/rg35xxsp-boot.txt"
+out=$(dry "$D" a)
+expect "zy_handheld=rg35xxplus loads rg35xxplus.dtb and passes handheld arg" "$out" \
+	"load /a/rg35xxplus.dtb" "zyperos.handheld=rg35xxplus" "booti"
+
+D=$T/plus_missing
+stage "$D" rg35xxsp-boot.txt a/Image a/Image.lz4 a/initramfs.cpio.gz \
+	a/rg35xxsp.dtb a/rg35xxsp-v2panel.dtb
+printf '%s\n' 'zy_handheld=rg35xxplus' > "$D/rg35xxsp-boot.txt"
+out=$(dry "$D" a)
+expect "missing carried dtb falls back to sp dtb" "$out" \
+	"load /a/rg35xxsp.dtb" "booti"
+case $out in
+*"zyperos.handheld="*) bad "missing carried dtb does not set zyperos.handheld" ;;
+*) ok "missing carried dtb does not set zyperos.handheld" ;;
+esac
 
 if [ $fails -gt 0 ]; then
 	echo "check-rg35xxsp-boot: $fails failed"

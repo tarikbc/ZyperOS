@@ -121,6 +121,19 @@
       "carried_by": "",
       "note": "",
       "board": null
+    },
+    {
+      "id": "rg35xxplus",
+      "name": "Anbernic RG35XX Plus",
+      "boot_label": "RG35XXSP",
+      "released": true,
+      "closed": false,
+      "update_skip": 8192,
+      "boards": false,
+      "ports": false,
+      "carried_by": "rg35xxsp",
+      "note": "",
+      "board": null
     }
   ],
   "update_through": 2,

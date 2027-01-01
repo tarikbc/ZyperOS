@@ -694,6 +694,7 @@ int main(void)
 			{ "pixel2", "menu select" }, { "brick", "menu select" }, { "smartpro", "menu select" },
 			{ "r36s", "menu r3 l3 select" }, { "r36splus", "menu r3 l3 select" },
 			{ "rg35xxsp", "menu select" },
+			{ "rg35xxplus", "menu select" },
 			/* The R36H: the R36S's board with no key on FN's pin */
 			{ "r36h", "r3 l3 select" },
 			/* The R46H: the same board in another case, no FN either */

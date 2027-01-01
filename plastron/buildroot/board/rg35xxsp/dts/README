@@ -1,6 +1,6 @@
 The RG35XX SP's device trees, and where every node comes from
 
-Two files, both built by scripts/build-rg35xxsp-kernel.sh into the 7.2.0 tree
+Three files, built by scripts/build-rg35xxsp-kernel.sh into the 7.2.0 tree
 as allwinner/<name>.dtb (the script copies *.dts into
 arch/arm64/boot/dts/allwinner and appends a dtb- rule for each):
 
@@ -16,6 +16,11 @@ arch/arm64/boot/dts/allwinner and appends a dtb- rule for each):
       compatible loads a different panel firmware blob and gives a garbled
       screen. Both trees are on the card, and rg35xxsp-boot.txt picks one
       (zy_panel=plus or v2) for the prelude to load.
+  sun50i-h700-anbernic-rg35xxplus-zyperos.dts   the Anbernic RG35XX Plus:
+      includes mainline's sun50i-h700-anbernic-rg35xx-plus.dts directly with
+      the joypad node, backlight ladder, DE33 nodes and codec hp-det-gpios,
+      and no lid switch. Loaded as rg35xxplus.dtb when rg35xxsp-boot.txt
+      sets zy_handheld=rg35xxplus.
 
 Where each node comes from
 

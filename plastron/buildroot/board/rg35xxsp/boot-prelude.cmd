@@ -65,8 +65,10 @@ mw.l 0x0300b118 ${zy_pins}
 # so a tester with the other panel edits that line on any computer and starts
 # the unit again, with nothing to rebuild.
 setenv zy_panel_default plus
-# The tester's own settings, KEY=VALUE lines (zy_panel=), read over the ones
-# above. Loaded where the kernel goes next: nothing else is there yet.
+setenv zy_handheld
+# The tester's own settings, zy_panel= and zy_handheld= KEY=VALUE lines, read
+# over the ones above. Loaded where the kernel goes next: nothing else is
+# there yet.
 # -r: with the line ends of Windows too, whose mark would else stay at the end
 # of each word; the line's end written behind the file first is for a last line
 # without one (board/r36s/boot-prelude.cmd says why)
@@ -74,7 +76,7 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /rg35xxsp-boot.
 	setexpr zy_end ${kernel_addr_r} + ${filesize}
 	mw.b ${zy_end} 0a
 	setexpr zy_end ${filesize} + 1
-	env import -t -r ${kernel_addr_r} ${zy_end}
+	env import -t -r ${kernel_addr_r} ${zy_end} zy_panel zy_handheld
 fi
 # An empty line, and a name the card does not know, are the plus panel
 if test -z "${zy_panel}"; then

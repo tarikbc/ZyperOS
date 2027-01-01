@@ -62,6 +62,7 @@ rgb20s | * | seen | its porter saw its screen and tried every key | pull/800
 r36ultrax | * | seen | an owner played its games on a test card of 1.1.2, with photos | board/272
 r46h | * | work | 1.1.2 starts on it and its screen stays dark | board/229 pull/1177 pull/1215
 rg35xxsp | * | seen | an owner saw the start animation on two starts | pull/951
+rg35xxplus | * | work | boots the SP image with rg35xxplus.dtb on a real unit
 
 # Connections
 * | Wi-Fi | part | it has no Wi-Fi inside, so it takes a USB adapter

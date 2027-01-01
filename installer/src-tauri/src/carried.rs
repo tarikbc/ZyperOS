@@ -28,6 +28,18 @@ use std::path::Path;
 /// The card's file that names the handheld on the Brick's system
 pub const BRICK_BOOT_TXT: &str = "brick-boot.txt";
 
+/// The card's file that names the handheld on the RG35XX SP's system
+pub const RG35XXSP_BOOT_TXT: &str = "rg35xxsp-boot.txt";
+
+/// Which boot text file carries `zy_handheld=` for `system`'s image
+pub fn boot_txt_for(system: Device) -> &'static str {
+    if system.id() == "rg35xxsp" {
+        RG35XXSP_BOOT_TXT
+    } else {
+        BRICK_BOOT_TXT
+    }
+}
+
 /// Its one line's key, as boot-prelude.cmd imports it
 const KEY: &str = "zy_handheld=";
 
@@ -86,7 +98,7 @@ pub fn into_card(boot: Vec<u8>, d: Device) -> Result<Vec<u8>, String> {
             }
             crate::r36s::into_boot(boot, b.id)
         }
-        None => into_boot(boot, d.id()),
+        None => into_boot_for(boot, boot_txt_for(d.image()), d.id()),
     }
 }
 
@@ -111,16 +123,16 @@ pub fn named_on(text: &str, system: Device) -> Option<Device> {
     (d.carried() && d.image() == system && board_of(d).is_none()).then_some(d)
 }
 
-/// The handheld the brick-boot.txt on a card's boot partition mounted at
+/// The handheld the boot text on a card's boot partition mounted at
 /// `root` names (named_on), None where it names none or can't be read
 pub fn on_volume(root: &Path, system: Device) -> Option<Device> {
-    named_on(&crate::cardfile::lines_on_volume(root, BRICK_BOOT_TXT)?, system)
+    named_on(&crate::cardfile::lines_on_volume(root, boot_txt_for(system))?, system)
 }
 
 /// The same on an opened card, read in place (cardfile.rs); an error only
 /// when the card itself can't be read
 pub fn on_device<T: Read + Seek>(card: &mut T, system: Device) -> Result<Option<Device>, String> {
-    Ok(crate::cardfile::lines_on_device(card, BRICK_BOOT_TXT)?.and_then(|text| named_on(&text, system)))
+    Ok(crate::cardfile::lines_on_device(card, boot_txt_for(system))?.and_then(|text| named_on(&text, system)))
 }
 
 fn fat(e: impl std::fmt::Display) -> String {
@@ -135,21 +147,24 @@ pub fn has(boot: &[u8], file: &str) -> Result<bool, String> {
     Ok(found)
 }
 
-/// brick-boot.txt from a boot partition's FAT, None where it has none
-pub fn boot_txt(boot: &[u8]) -> Result<Option<String>, String> {
+/// Read boot text `file` from a boot partition's FAT, None where absent
+pub fn boot_txt_of(boot: &[u8], file: &str) -> Result<Option<String>, String> {
     let mut disk = Cursor::new(boot.to_vec());
     let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).map_err(fat)?;
-    let Ok(mut file) = fs.root_dir().open_file(BRICK_BOOT_TXT) else { return Ok(None) };
+    let Ok(mut f) = fs.root_dir().open_file(file) else { return Ok(None) };
     let mut text = String::new();
-    file.read_to_string(&mut text).map_err(fat)?;
+    f.read_to_string(&mut text).map_err(fat)?;
     Ok(Some(text))
 }
 
-/// A boot partition's FAT (its whole bytes) with brick-boot.txt naming
-/// handheld `id`, then read back from the FAT written: refused, with nothing
-/// written, when the image has no device tree for it (an image from before
-/// it), or the file doesn't read back as written.
-pub fn into_boot(boot: Vec<u8>, id: &str) -> Result<Vec<u8>, String> {
+/// brick-boot.txt from a boot partition's FAT, None where it has none
+pub fn boot_txt(boot: &[u8]) -> Result<Option<String>, String> {
+    boot_txt_of(boot, BRICK_BOOT_TXT)
+}
+
+/// A boot partition's FAT with `boot_file` naming handheld `id`, then read
+/// back from the FAT written
+pub fn into_boot_for(boot: Vec<u8>, boot_file: &str, id: &str) -> Result<Vec<u8>, String> {
     let dtb = tree(id);
     if !has(&boot, &dtb)? {
         return Err(format!("This image is older than this handheld: it has no {dtb}. Choose a newer image. Nothing was written."));
@@ -159,8 +174,8 @@ pub fn into_boot(boot: Vec<u8>, id: &str) -> Result<Vec<u8>, String> {
     {
         let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).map_err(fat)?;
         {
-            let put = |e: io::Error| format!("Naming the handheld in {BRICK_BOOT_TXT}: {e}");
-            let mut file = fs.root_dir().create_file(BRICK_BOOT_TXT).map_err(put)?;
+            let put = |e: io::Error| format!("Naming the handheld in {boot_file}: {e}");
+            let mut file = fs.root_dir().create_file(boot_file).map_err(put)?;
             file.seek(SeekFrom::Start(0)).map_err(put)?;
             file.truncate().map_err(put)?;
             file.write_all(want.as_bytes()).map_err(put)?;
@@ -169,12 +184,19 @@ pub fn into_boot(boot: Vec<u8>, id: &str) -> Result<Vec<u8>, String> {
         fs.unmount().map_err(|e| format!("Finishing the boot partition: {e}"))?;
     }
     let boot = disk.into_inner();
-    // Read back from the FAT just written, before it goes on the card
-    let back = boot_txt(&boot)?.unwrap_or_default();
+    let back = boot_txt_of(&boot, boot_file)?.unwrap_or_default();
     if back != want || named_in(&back) != Some(id) {
-        return Err(format!("{BRICK_BOOT_TXT} did not read back as written. Nothing was written."));
+        return Err(format!("{boot_file} did not read back as written. Nothing was written."));
     }
     Ok(boot)
+}
+
+/// A boot partition's FAT (its whole bytes) with brick-boot.txt naming
+/// handheld `id`, then read back from the FAT written: refused, with nothing
+/// written, when the image has no device tree for it (an image from before
+/// it), or the file doesn't read back as written.
+pub fn into_boot(boot: Vec<u8>, id: &str) -> Result<Vec<u8>, String> {
+    into_boot_for(boot, BRICK_BOOT_TXT, id)
 }
 
 #[cfg(test)]
@@ -422,6 +444,17 @@ mod tests {
         // The Brick Pro still gets its line
         let pro = into_card(brick_boot(true), dev("brickpro")).unwrap();
         assert_eq!(boot_txt(&pro).unwrap().as_deref(), Some("zy_handheld=brickpro\n"));
+        // And the RG35XX Plus gets zy_handheld=rg35xxplus in rg35xxsp-boot.txt
+        let mut sp_disk = Cursor::new(vec![0u8; 8 << 20]);
+        fatfs::format_volume(&mut sp_disk, fatfs::FormatVolumeOptions::new().volume_label(*b"RG35XXSP   ")).unwrap();
+        {
+            let fs = fatfs::FileSystem::new(&mut sp_disk, fatfs::FsOptions::new()).unwrap();
+            let a = fs.root_dir().create_dir("a").unwrap();
+            a.create_file("rg35xxsp.dtb").unwrap().write_all(b"sp").unwrap();
+            a.create_file("rg35xxplus.dtb").unwrap().write_all(b"plus").unwrap();
+        }
+        let plus = into_card(sp_disk.into_inner(), dev("rg35xxplus")).unwrap();
+        assert_eq!(boot_txt_of(&plus, RG35XXSP_BOOT_TXT).unwrap().as_deref(), Some("zy_handheld=rg35xxplus\n"));
     }
 
     /// An R36S image says it carries the RGB20S where it has its overlays,

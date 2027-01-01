@@ -27,8 +27,8 @@ FILES = {
              {'zy_args': 'ro rootwait zyperos.start=plain', 'zy_start': 'plain'}),
     'g350': ('/g350-boot.txt', ['#zy_audio=SPK', 'zy_args=ro rootwait', '', 'zy_panel=1'],
              {'zy_args': 'ro rootwait', 'zy_panel': '1', 'zy_overlay': 'overlays/panel-1.dtbo'}),
-    'rg35xxsp': ('/rg35xxsp-boot.txt', ['# the panel', '#zy_panel=plus', '', 'zy_panel=v2'],
-                 {'zy_panel': 'v2', 'zy_dtb': 'rg35xxsp-v2panel.dtb'}),
+    'rg35xxsp': ('/rg35xxsp-boot.txt', ['# the panel', '#zy_panel=plus', 'zy_theme=x', '', 'zy_panel=v2', 'zy_handheld=rg35xxplus'],
+                 {'zy_panel': 'v2', 'zy_dtb': 'rg35xxsp-v2panel.dtb', 'zy_handheld': 'rg35xxplus', 'zy_theme': None}),
     'brick': ('/brick-boot.txt', ['# the handheld', 'zy_theme=x', '', 'zy_handheld=brickpro'],
               {'zy_handheld': 'brickpro', 'zy_theme': None}),
 }

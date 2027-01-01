@@ -2098,13 +2098,36 @@ static void size_ceiling(void)
 	canvas_init(NULL);
 }
 
+static void rg35xxplus(void)
+{
+	const device_profile *p = &device_profile_rg35xxplus, *s = &device_profile_rg35xxsp;
+
+	ck(!strcmp(p->id, "rg35xxplus") && !strcmp(p->name, "Anbernic RG35XX Plus") &&
+	   !strcmp(p->short_name, "RG35XX Plus"),
+	   "rg35xxplus: its id and names");
+	ck(p->screen.panel_w == 640 && p->screen.panel_h == 480 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3,
+	   "rg35xxplus: 640x480 4:3 panel, not turned");
+	ck(!strcmp(p->kernel, s->kernel) && !strcmp(p->userdata, s->userdata) &&
+	   !strcmp(p->boot_label, s->boot_label),
+	   "rg35xxplus: uses the RG35XX SP kernel, userdata folder and boot label");
+	ck(p->n_buttons == s->n_buttons &&
+	   !memcmp(p->buttons, s->buttons, (size_t)p->n_buttons * sizeof *p->buttons) &&
+	   p->input.n_keys == s->input.n_keys &&
+	   !memcmp(p->input.keys, s->input.keys, (size_t)p->input.n_keys * sizeof *p->input.keys) &&
+	   !memcmp(&p->chords, &s->chords, sizeof p->chords),
+	   "rg35xxplus: shares RG35XX SP controls, input table and chords");
+	ck(p->lid == DEV_LID_NONE && p->lid_off_s == 0,
+	   "rg35xxplus: no clamshell lid switch");
+}
+
 /* Each handheld's own answers (docs/porting.md, step 2): a row for every
  * handheld in config/handhelds. A handheld with none fails here, never
  * passes unlooked at. */
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
 	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
-	{ "r46h", r46h }, { "r36hpromax", r36hpromax }, { "r36ultrax", r36ultrax },
+	{ "r46h", r46h }, { "r36hpromax", r36hpromax }, { "r36ultrax", r36ultrax }, { "rg35xxplus", rg35xxplus },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

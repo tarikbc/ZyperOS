@@ -309,6 +309,13 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
 
+## The Anbernic RG35XX Plus
+
+The Anbernic RG35XX Plus runs the RG35XX SP's card with its own device tree (`rg35xxplus.dtb`) and no lid switch:
+
+- **Install it with ZyperOS Installer.** Pick **Anbernic RG35XX Plus**, which writes `zy_handheld=rg35xxplus` into `rg35xxsp-boot.txt`.
+- It shares the RG35XX SP's 640x480 panel, controls, built-in Wi-Fi, PortMaster ports, audio, and `.userdata/rg35xxsp` folder.
+
 ## Supported systems
 
 Every system has a folder under `Roms/`, and a system with nothing in its folder is hidden. The consoles come from `config/systems.cfg`.

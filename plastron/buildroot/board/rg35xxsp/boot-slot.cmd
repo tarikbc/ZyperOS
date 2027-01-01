@@ -36,6 +36,11 @@ fi
 if test -z "${zy_kernel}"; then
 	if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /${slot}/Image; then setenv zy_kernel 1; else setenv zy_files; fi
 fi
+setenv zy_handheld_arg
+if test -n "${zy_handheld}" && size ${devtype} ${devnum}:${distro_bootpart} /${slot}/${zy_handheld}.dtb; then
+	setenv zy_dtb ${zy_handheld}.dtb
+	setenv zy_handheld_arg " zyperos.handheld=${zy_handheld}"
+fi
 setenv zy_rest
 if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initramfs.cpio.gz; then
 	setenv rdsize ${filesize}
@@ -43,6 +48,6 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${ramdisk_addr_r} /${slot}/initr
 fi
 if test -z "${zy_rest}"; then setenv zy_files; fi
 if test -n "${zy_kernel}" && test -n "${zy_rest}"; then
-	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_strap}"
+	setenv bootargs "console=ttyS0,115200 loglevel=1 rdinit=/rdinit cma=64M zyperos.root=/dev/mmcblk0p${zy_part} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_strap}${zy_handheld_arg}"
 	booti ${kernel_addr_r} ${ramdisk_addr_r}:${rdsize} ${fdt_addr_r}
 fi

@@ -15,7 +15,10 @@ HAS_PORTS=1
 HAS_PORTMASTER=1
 HAS_PORTKEYS=1
 rg35xxsp_ports_ready() (
-    [ "$1" = "anbernic,rg35xx-sp" ] &&
+    case $1 in
+        anbernic,rg35xx-sp|anbernic,rg35xx-plus) ;;
+        *) exit 1 ;;
+    esac
     [ -x "$2/bin/bash" ] && [ -x "$2/usr/bin/python3" ] &&
     [ -x "$3/portkeys" ] && [ -x "$3/openbor/OpenBOR" ] &&
     [ -s "$2/usr/share/zyperos/rg35xxsp-ports.sha256" ] || exit 1

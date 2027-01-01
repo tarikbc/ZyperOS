@@ -535,11 +535,13 @@ mod tests {
     fn a_carried_handheld_takes_its_carriers_image() {
         let r = release(
             "v1.1.2-rc.3",
-            &["SHA256SUMS", "ZyperOS-v1.1.2-rc.3-brick.img.xz", "ZyperOS-v1.1.2-rc.3-r36s.img.xz"],
+            &["SHA256SUMS", "ZyperOS-v1.1.2-rc.3-brick.img.xz", "ZyperOS-v1.1.2-rc.3-r36s.img.xz",
+              "ZyperOS-v1.1.2-rc.3-rg35xxsp.img.xz"],
         );
-        assert_eq!(r.devices(), vec![dev("brick"), dev("r36s"), dev("brickpro"), dev("rgb20s")]);
+        assert_eq!(r.devices(), vec![dev("brick"), dev("r36s"), dev("brickpro"), dev("rgb20s"), dev("rg35xxsp"), dev("rg35xxplus")]);
         assert_eq!(r.asset(dev("brickpro")).unwrap().name, "ZyperOS-v1.1.2-rc.3-brick.img.xz");
         assert_eq!(r.asset(dev("rgb20s")).unwrap().name, "ZyperOS-v1.1.2-rc.3-r36s.img.xz");
+        assert_eq!(r.asset(dev("rg35xxplus")).unwrap().name, "ZyperOS-v1.1.2-rc.3-rg35xxsp.img.xz");
         for d in Device::all().filter(|d| d.carried()) {
             assert_eq!(r.asset(d).unwrap().name, r.asset(d.image()).unwrap().name, "{d:?}");
         }

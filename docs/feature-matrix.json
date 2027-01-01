@@ -87,6 +87,13 @@
    "short": "R46H",
    "why": "1.1.2 starts on it and its screen stays dark",
    "links": ["board/229","pull/1177","pull/1215"]
+  },
+  {
+   "id": "rg35xxplus",
+   "name": "Anbernic RG35XX Plus",
+   "short": "RG35XX Plus",
+   "why": "boots the SP image with rg35xxplus.dtb on a real unit",
+   "links": []
   }
  ],
  "rows": [

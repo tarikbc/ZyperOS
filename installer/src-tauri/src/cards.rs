@@ -104,7 +104,7 @@ impl Spec {
 /// A test handheld is here too: the page offers it as In testing, and its
 /// card is written only from an image file that is for it, until a release
 /// carries its image (config/devices).
-pub static DEVICES: [Spec; 9] = [
+pub static DEVICES: [Spec; 10] = [
     Spec {
         id: "pixel2",
         name: "GKD Pixel 2",
@@ -256,6 +256,20 @@ pub static DEVICES: [Spec; 9] = [
         ports: false,
         ports_runtime_gated: true,
         carried_by: "",
+    },
+    Spec {
+        id: "rg35xxplus",
+        name: "Anbernic RG35XX Plus",
+        the: "the Anbernic RG35XX Plus",
+        boot_label: "RG35XXSP",
+        image_var: "ZYPEROS_RG35XXSP_IMAGE",
+        boot_loader_at: 8 * 1024,
+        closed: false,
+        boards: &[],
+        panels: None,
+        ports: false,
+        ports_runtime_gated: true,
+        carried_by: "rg35xxsp",
     },
 ];
 
@@ -2265,6 +2279,7 @@ const SCREENS: &[(&str, u32, u32)] = &[
     ("pixel2", 640, 480), ("brick", 1024, 768), ("smartpro", 1280, 720), ("r36s", 640, 480), ("g350", 640, 480),
     ("smartpros", 1280, 720), ("r36splus", 720, 720), ("r36h", 640, 480), ("rgb20s", 640, 480), ("brickpro", 1024, 768),
     ("r46h", 1024, 768), ("r36hpromax", 1024, 768), ("r36ultrax", 1024, 768), ("rg35xxsp", 640, 480),
+    ("rg35xxplus", 640, 480),
 ];
 
 /// The screen of the handheld `id` (one of config/handhelds)
@@ -4270,21 +4285,23 @@ mod tests {
                 ("smartpros", "TrimUI Smart Pro S", "the TrimUI Smart Pro S", "SMARTSBOOT", "ZYPEROS_SMARTPROS_IMAGE", 128, true, false),
                 ("rgb20s", "Powkiddy RGB20S", "the Powkiddy RGB20S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", 32, false, false),
                 ("rg35xxsp", "Anbernic RG35XX SP", "the Anbernic RG35XX SP", "RG35XXSP", "ZYPEROS_RG35XXSP_IMAGE", 8, false, false),
+                ("rg35xxplus", "Anbernic RG35XX Plus", "the Anbernic RG35XX Plus", "RG35XXSP", "ZYPEROS_RG35XXSP_IMAGE", 8, false, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);
     }
 
-    /// The Brick Pro on the Brick's image and the RGB20S on the R36S's, the
-    /// handhelds another's image carries here; a Brick's card is the
-    /// Brick's, an R36S's the R36S's
+    /// The Brick Pro on the Brick's image, the RGB20S on the R36S's, and the
+    /// RG35XX Plus on the RG35XX SP's
     #[test]
     fn the_carried_handhelds_are_on_their_images() {
         let pro = dev("brickpro");
         assert!(pro.carried() && pro.image() == dev("brick"));
         let rgb = dev("rgb20s");
         assert!(rgb.carried() && rgb.image() == dev("r36s"));
-        for d in Device::all().filter(|&d| d != pro && d != rgb) {
+        let plus = dev("rg35xxplus");
+        assert!(plus.carried() && plus.image() == dev("rg35xxsp"));
+        for d in Device::all().filter(|&d| d != pro && d != rgb && d != plus) {
             assert!(!d.carried() && d.image() == d, "{d:?}");
         }
         assert_eq!(system_of("BRICKBOOT"), Some(dev("brick")), "a BRICKBOOT card is the Brick's system");
@@ -4406,7 +4423,7 @@ mod tests {
             // Only an ungated installer route offers offline provisioning.
             let helpers = build.lines().find_map(|l| l.strip_prefix("ZYDEV_HELPERS = ")).unwrap_or("");
             assert_eq!(s.ports || s.ports_runtime_gated, helpers.split_whitespace().any(|h| h == "ports"), "{}: ZYDEV_HELPERS {helpers}", s.id);
-            assert_eq!(s.ports_runtime_gated, s.id == "rg35xxsp", "{}: runtime-gated ports", s.id);
+            assert_eq!(s.ports_runtime_gated, d.image().id() == "rg35xxsp", "{}: runtime-gated ports", s.id);
             assert!(!(s.ports && s.ports_runtime_gated), "{}: contradictory provisioning", s.id);
             assert_eq!(s.ports, s.offers_offline_portmaster(), "{}: installer/UI contract", s.id);
             assert_eq!(system_of(s.boot_label), Some(d.image()));
