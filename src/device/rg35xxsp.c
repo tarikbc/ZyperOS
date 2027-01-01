@@ -1972,7 +1972,7 @@ static void apply_brightness(int b)
 
 static void levels_save(void)
 {
-	db_set_int(db_dev(), "volume", cur_vol);
+	if (!levels_on_bluetooth()) db_set_int(db_dev(), "volume", cur_vol);
 	db_set_int(db_dev(), "brightness", cur_bright);
 }
 

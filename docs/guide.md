@@ -2095,7 +2095,10 @@ Some films and games are quiet even at the top of the volume. At the top,
 within a second of the last. The bar's end pushes out and a big red cell
 fills as you hold or press; let go early and it drains back. Full, it opens
 red boost cells past the top, each a little taller than the last, and you
-feel a second tap (at your Rumble level). Each cell makes the sound 3 dB
+feel a second tap (at your Rumble level). On Bluetooth, the red cells open
+the [upper half of the headset volume range](#bluetooth).
+
+**On devices with the original software boost**, each cell makes the sound 3 dB
 louder, up to six cells, +18 dB, and its pop is 3 dB louder too; a limiter keeps the loudest moments from
 clipping, so a quiet film gets louder and a loud one only gets flatter. The
 top three cells compress harder, so a game or a cart that is loud already
@@ -2104,7 +2107,7 @@ some of the sound's cleanness for loudness, a little at cell 4 and plainly
 at cell 6. A held key stops at the first cell: press for each next one. **VOL-** empties
 the cells one by one, stops at the top, and the next press folds them away.
 
-The boost works in a game, in MP4 and over a port, and stays as the volume
+The software boost works in a game, in MP4 and over a port, and stays as the volume
 does, also after a restart, until you turn it down under the top. MP4's lock
 screen never opens it, so a key held in a pocket cannot. While MP4 plays
 behind the home or a menu, the volume keys there work on its boost exactly as
@@ -2112,8 +2115,8 @@ in the player: the bar shows the cells, and you open, fill and empty them the
 same way. In a game's menu the keys work on the game's boost the same way, so
 VOL- there empties one cell, as in the game. With music playing behind a
 game, each boost step you make in the game is heard in the music at once.
-With nothing playing, the bar in the other menus is the plain one and the
-menu music is never boosted. Plugging headphones in or out closes it.
+With nothing playing, only Bluetooth has red volume cells in the menus.
+Plugging headphones in or out closes the boost.
 
 Brightness works the same way (**F2** on the Brick, **MENU+VOL+** on the
 Pixel 2), with three cells. The top rung is already the backlight's brightest,
@@ -3699,6 +3702,29 @@ reports absolute volume, the keys set the headset's volume and its buttons
 can move the handheld's level too. With a USB adapter and no confirmed
 absolute volume, the handheld adjusts the audio before sending it. The
 headset's buttons then control its own level separately.
+
+**With a USB Bluetooth adapter**, games and MP4 use the same signal level
+as Menu Music at **50%**. Changing Menu Music affects only the menu.
+Individual recordings and games can still sound louder or quieter than
+one another.
+
+**Bluetooth volume** uses the lower half of the control range for the
+ordinary bar. At **20/20**, ZyperOS requests **63/127**. This can still be
+loud. Start low. Each headset turns these numbers into sound differently.
+
+ZyperOS remembers the last ordinary volume separately for each headset.
+The bar shows the nearest step. If your headphones report 33/127, for
+example, the display shows 10/20 and the saved value stays at 33. Switching
+back to the speaker restores its previous setting. Headsets with an
+independent volume control have a separate setting for software volume.
+
+To go higher, hold **VOL+** for another second at the top or press it three
+more times. This opens the first of **20 extra steps**. The six red bars
+fill a little at a time. At ten extra steps, three bars are full. At twenty,
+all six are full. **VOL−** removes one step at a time. The same controls
+work at Home and with **RIGHT** and **LEFT** on the Quick Settings volume
+tile. There is no extra software boost. Changing outputs or reconnecting
+clears the extra steps.
 
 **The headset's play, pause and skip buttons control MP4**, wherever you are,
 a game included.

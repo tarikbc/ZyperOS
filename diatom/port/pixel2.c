@@ -1623,11 +1623,11 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 	       ? 0 : (size_t)AUDIO_BUFFER_FRAMES - queued;
 	if (n > room) n = room;
 	if (n) {
-		if (!mix_enabled() && !g_audio_dev[0]) {
+		const float gain = mix_enabled() ? 1.0f : mix_direct_game_gain(g_audio_dev, RK817_HEADROOM);
+		if (gain != 1.0f) {
 			static int16_t down[AUDIO_BUFFER_FRAMES * 2];
-			size_t i;
 
-			for (i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * RK817_HEADROOM);
+			for (size_t i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * gain);
 			frames = down;
 		}
 		if (mix_enabled()) n = mixgame_write(&g_mix, frames, n);

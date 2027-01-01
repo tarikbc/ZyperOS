@@ -2710,6 +2710,7 @@ static void level_set(const diatom_msg *m)
 	for (k = 0; k < DIATOM_LEVEL_COUNT; k++)
 		if (!strcmp(level_kind_name[k], m->lkind)) break;
 
+	if (k == DIATOM_LEVEL_VOLUME && m->count > 0) diatom_levels_bluetooth(m->bluetooth);
 	if (k == DIATOM_LEVEL_COUNT || m->count <= 0 ||
 	    !diatom_levels_set((diatom_level_kind)k, m->index, m->count, m->boost)) {
 		diatom_proto_send("ERROR\tcode=bad_level\tmsg=%s", m->lkind);

@@ -19,6 +19,7 @@ MAC = r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"
 # BlueZ's persistent settings, controller identity and per-peer bond files.
 # Store no discovery cache, temporary files or executable content from the card.
 ENTRY = re.compile(rf"{MAC}/(?:settings|identity|{MAC}/(?:info|attributes|ccc))")
+AUDIO_SINK = b"0000110b-0000-1000-8000-00805f9b34fb"
 SERVICES = ("usb-bt", "bluealsa", "bluetoothd")
 END_S = 10  # what each has to end by itself
 
@@ -58,6 +59,25 @@ def saved(card):
     return decoded
 
 
+def restored_info(content):
+    # BlueZ treats General.Services as proof that classic service discovery
+    # is complete. We don't store the SDP records with it. Without the AVRCP
+    # record BlueZ skips volume negotiation on the first connection. Let
+    # Connect browse SDP first for bonded A2DP sinks (BlueZ src/device.c).
+    if b"[LinkKey]" not in content.splitlines():
+        return content
+    general = False
+    lines = []
+    for line in content.splitlines(keepends=True):
+        if line.startswith(b"["):
+            general = line.strip() == b"[General]"
+        if general and line.startswith(b"Services="):
+            if AUDIO_SINK in line.removeprefix(b"Services=").strip().lower().split(b";"):
+                continue
+        lines.append(line)
+    return b"".join(lines)
+
+
 def restore(card):
     try:
         decoded = saved(card)
@@ -75,7 +95,7 @@ def restore(card):
     for key, content in decoded.items():
         path = BONDS / key
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        path.write_bytes(content)
+        path.write_bytes(restored_info(content) if path.name == "info" else content)
 
 
 def process(name):

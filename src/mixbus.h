@@ -18,7 +18,7 @@ typedef struct {
 	/* End of this source in the hardware queue, in monotonic 48 kHz
 	 * frames. No other producer can add to this time. */
 	uint64_t presented;
-	/* The volume's boost (src/boost.h) as this source was told it, dB. A
+	/* The volume's boost as this source was told it, dB (src/boost.h). A
 	 * source never applies it: the worker does, once, to the game and the
 	 * music together. */
 	int boost;
@@ -36,6 +36,36 @@ typedef struct {
 #include "mixlevels.h"
 #include "mixsession.h"
 #include "btvol.h"
+
+/* Match MP4's 2 dB of headroom (mp4d/dec.c) on a USB Bluetooth headset.
+ * The player already takes it in the decoder. Games and Menu Music take
+ * it at their output, either here on a direct route or in the worker. */
+#define MIX_BT_HEADROOM 0.79432823f
+
+/* On USB Bluetooth, match Menu Music's 50% reference (bgm_gain squares
+ * the setting). Fixed independently of the user's menu slider. Apply once
+ * to the game and MP4, never to menu music, previews or interface sounds. */
+#define MIX_BT_PROGRAM_GAIN 0.25f
+
+static inline bool mix_usb_headset(const char *pcm)
+{
+	return !strncmp(pcm, "bt_", 3) && getenv("ZYPEROS_USB_BT") != NULL;
+}
+
+/* Direct outputs only. MP4 already has its headroom from the decoder. */
+static inline float mix_direct_game_gain(const char *pcm, float local)
+{
+	if (!pcm[0]) return local;
+	return mix_usb_headset(pcm) ? MIX_BT_HEADROOM * MIX_BT_PROGRAM_GAIN : 1.0f;
+}
+
+static inline const int16_t *mix_direct_player(const char *pcm, const int16_t *in,
+                                               int16_t *out, int frames)
+{
+	if (!mix_usb_headset(pcm)) return in;
+	for (int i = 0; i < 2 * frames; i++) out[i] = (int16_t)(in[i] * MIX_BT_PROGRAM_GAIN);
+	return out;
+}
 
 typedef struct {
 	unsigned source;

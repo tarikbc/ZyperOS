@@ -2129,7 +2129,7 @@ static void levels_save(void)
 
 	if (raw != kept_raw && (raw < PANELGAMMA_FLOOR || (kept_raw >= 0 && kept_raw < PANELGAMMA_FLOOR))) screen_first_keep();
 	kept_raw = raw;
-	db_set_int(db_dev(), "volume", cur_vol);
+	if (!levels_on_bluetooth()) db_set_int(db_dev(), "volume", cur_vol);
 	db_set_int(db_dev(), "brightness", cur_bright);
 }
 

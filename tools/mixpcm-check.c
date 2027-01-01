@@ -52,9 +52,10 @@ int main(int argc, char **argv)
 	alarm(100);
 	F = fake_page(true);
 	assert(F);
-	snprintf(F->device, sizeof F->device, "bt_test");
+	const bool codec = !strcmp(argv[1], "codec");
+	snprintf(F->device, sizeof F->device, "%s", codec ? "default" : "bt_test");
 	assert(route_test(F->device, "before", false, MIX_LEVELS));
-	if (!strcmp(argv[1], "lines")) {
+	if (!strcmp(argv[1], "lines") || codec) {
 		/* One game may hold multiple independent clips and streams. */
 		snd_pcm_t *a = line(48000, 2), *b = line(22050, 1), *c = line(44100, 2);
 		mix_client music = { 0 };
@@ -78,7 +79,8 @@ int main(int argc, char **argv)
 		mix_playing(&music, false);
 		play(a, 1000);
 		assert(F->last == 1000);
-		/* A boost from portkeys or Diatom reaches the mix once. */
+		/* The legacy codec boost reaches the mix once. A headset
+		 * uses the headset's own volume even with a stale dB value. */
 		int fd = open(getenv("ZYPEROS_EQ_FILE"), O_RDWR);
 		assert(fd >= 0);
 		eq_share *s = mmap(NULL, sizeof *s, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -86,7 +88,8 @@ int main(int argc, char **argv)
 		close(fd);
 		eq_share_put(s, NULL, 6);
 		play(a, 1000);
-		assert(abs(F->last - 1995) <= 1);
+		if (codec) assert(abs(F->last - 1995) <= 1);
+		else assert(F->last == 1000);
 		eq_share_put(s, NULL, 0);
 		munmap(s, sizeof *s);
 		assert(!snd_pcm_close(a));
@@ -132,7 +135,8 @@ int main(int argc, char **argv)
 		assert(!kill(F->pid, SIGCONT));
 		assert(until(&F->writes, before + 1, 1000) && F->last == 1500);
 		for (int i = 0; i < 24; i++) assert(!snd_pcm_close(clips[i]));
-		puts("ok: 24 lines, two simultaneous, Game Volume Off/half/full, one 6 dB boost, wake, reconnect");
+		printf("ok: 24 lines, two simultaneous, Game Volume Off/half/full, %s, wake, reconnect\n",
+		       codec ? "one 6 dB boost" : "no headset software boost");
 	} else {
 		run_client(argv + 1);
 	}

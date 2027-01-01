@@ -5,9 +5,10 @@
 #include "bgm.h"
 #include "bt.h"
 #include "bt_run.h"
-#include "btvol.h"
+#include "btcontrol.h"
 #include "db.h"
 #include "eq.h"
+#include "levels.h"
 #include "mp4c.h"
 #include "panel.h"
 #include "pcm_share.h"
@@ -358,114 +359,117 @@ static void aout_tell_diatom(const aout_state *s, const char *dev, bool force,
 	        holder ? " (" : "", holder ? holder : "", holder ? " has the headset)" : "");
 }
 
-/* The headset's own volume, kept at the Brick's level while sound goes to one.
- *
- * The volume keys move the codec, which a Bluetooth route bypasses, so on a
- * headset they did nothing - and a headset with no buttons of its own, the
- * OpenFit or AirPods, had no volume anywhere. With btplayer registered, BlueZ
- * passes a volume on to the headset over AVRCP (tools/btplayer.c), so the
- * level is mirrored there: in a game the one Diatom last reported, since it
- * owns the keys and this side only applies its levels when the game ends;
- * otherwise this side's own. 0..20 onto AVRCP's 0..127, straight, because
- * AVRCP volume is a plain proportion and the headset applies its own curve.
- *
- * USB BlueALSA scales the outgoing samples itself unless BlueZ exposes
- * absolute volume on this transport. In that mode a headset has its own
- * independent gain, so its buttons must not also move this level.
- * The worker sets both controls before writing to BlueALSA. Without the
- * worker the launcher sets them on a change or a new connection. */
+/* The active owner supplies both the ordinary rung and the red cells.
+ * The same scale drives native AVRCP, older UART images and BlueALSA's
+ * software gain. In software mode the headset has an independent control. */
 bool g_game_ticking;     /* inside on_game_tick: a game is running */
 
 static btvol_target bt_volume_follow(const char *out, bool fresh)
 {
-	static int      sent = -1;
+	static bt_control control;
+	static int sent = -1;
 	static btvol_mode sent_mode;
-	static bool     sent_mute;
-	static char     sent_to[64];     /* the headset it went to */
-	static unsigned looked, sent_at;
-	static long     seen;            /* the stamp of the last report read */
-	static bool     primed;
-	int count = 0, level = plat_resident_volume(&count), v;
-	unsigned now = plat_now_ms();
-	struct stat st;
-
-	if (!out[0]) { sent = -1; sent_to[0] = '\0'; return (btvol_target){ 0 }; }
+	static unsigned sent_mute;
+	static char sent_to[128], sent_link[sizeof g_bt_link];
+	const bool port = (g_port_levels & EQ_PORT_VALID) != 0;
+	const bool active = out[0] != 0;
+	const bool changed = strcmp(out, sent_to) ||
+	                     (active && (fresh || g_bt_mode != sent_mode || strcmp(sent_link, g_bt_link)));
+	const unsigned now = plat_now_ms();
+	int count = 0, red = 0, level = plat_resident_volume(&count, &red);
+	unsigned word = port ? eq_share_port_word() : 0;
 	btvol_target target = { .mode = g_bt_mode, .mute = plat_muted(), .level = -1 };
-	if (g_port_levels & EQ_PORT_VALID) {
-		const unsigned saved = g_port_levels & EQ_PORT_LEVEL;
+
+	if (!port) levels_bluetooth(active, changed);
+	if (!active && !changed) {
+		/* A port can lose its headset between the handoff and the
+		 * follower's first snapshot. Retire that link too. */
+		if (port && (word & EQ_BT_ACTIVE)) eq_share_port_route(false, 0);
+		return (btvol_target){ 0 };
+	}
+	if (port) {
+		count = PLAT_VOL_MAX + 1;
+		level = g_port_levels & EQ_PORT_LEVEL;
 		target.mute = (g_port_levels & EQ_PORT_MUTE) != 0;
-		if (saved <= PLAT_VOL_MAX) target.level = (int)(saved * 127 + PLAT_VOL_MAX / 2) / PLAT_VOL_MAX;
-		return target;
+		const int rung = word & EQ_BT_RUNG;
+		if (!changed && (word & EQ_BT_ACTIVE) && rung <= PLAT_VOL_MAX + BOOST_BT_STEPS) {
+			level = rung > PLAT_VOL_MAX ? PLAT_VOL_MAX : rung;
+			red = rung - level;
+		} else red = 0;
+	} else if (level < 0 || count < 2) {
+		level = plat_volume_get();
+		count = PLAT_VOL_MAX + 1;
+		red = levels_boost(OSDBAR_VOLUME);
 	}
-
-	/* The other way first: the headset's OWN buttons, which btplayer passes on
-	 * as `<PCM name> <0..127> <stamp>` (tools/btplayer.c). Adopted as the Brick's
-	 * level - through Diatom in a game, which owns the level while it runs -
-	 * and recorded as sent, so it is not echoed back to the headset. A new
-	 * stamp is a new report - not a new inode, which tmpfs takes from a pool
-	 * and can hand out again, and presses went missing until the next one.
-	 * The report found at start is only noted, or a value left from before a
-	 * restart would move the level. A tenth of a second between looks.
-	 *
-	 * NOT within a second of this side sending that headset a volume: it
-	 * reports what it was sent, too - the OpenRun answered every set with its
-	 * own announcement, measured 2026-09-26 - and sometimes not quite the same
-	 * number (sent 32, back came 28), so adopting the echo stepped the level
-	 * back and forth. A real press that close to a key press costs one step. */
-	if (now - looked >= 100) {
-		FILE *f = stat("/tmp/zyperos_btvol", &st) == 0 ? fopen("/tmp/zyperos_btvol", "r") : NULL;
-		char who[64];
-		int  hv, want;
-		long stamp;
-
-		looked = now;
-		if (f && fscanf(f, "%63s %d %ld", who, &hv, &stamp) == 3 && stamp != seen) {
-			bool fresh_report = primed;
-
-			seen = stamp;
-			primed = true;
-			if (g_bt_mode != BTV_SOFTWARE && fresh_report && !strcmp(who, out) && hv >= 0 && hv <= 127) {
-				bool echo = !strcmp(who, sent_to) && now - sent_at < 1000;
-				int  have = g_game_ticking && level >= 0 ? level : plat_volume_get();
-
-				want = (hv * PLAT_VOL_MAX + 63) / 127;
-				if (!echo && want != have) {
-					if (g_game_ticking)
-						plat_resident_line("SETLEVEL\tkind=volume\tindex=%d\tcount=%d",
-						                   want, PLAT_VOL_MAX + 1);
-					else
-						plat_volume_nudge(want - have);
-					sent = (want * 127 + PLAT_VOL_MAX / 2) / PLAT_VOL_MAX;
-					level = want;
-					count = PLAT_VOL_MAX + 1;
-					snprintf(sent_to, sizeof sent_to, "%s", out);
-					fprintf(stderr, "audio: %s's own buttons: %d/127, level %d of %d\n",
-					        out, hv, want, PLAT_VOL_MAX);
-				}
-			}
+	const int top = count - 1;
+	if (level < 0 || level > top) level = top / 2;
+	if (changed) {
+		snprintf(sent_link, sizeof sent_link, "%s", active ? g_bt_link : "");
+		snprintf(sent_to, sizeof sent_to, "%s", out);
+		sent_mode = g_bt_mode;
+		/* The codec's saved level is independent of the last headset.
+		 * A new headset starts at that ordinary level, never in red. */
+		int local = db_get_int(db_dev(), "volume", -1);
+		if (local >= 0 && local <= PLAT_VOL_MAX)
+			level = (local * top + PLAT_VOL_MAX / 2) / PLAT_VOL_MAX;
+		red = 0;
+		if (active) {
+			bt_control_key(&control, out, g_bt_mode);
+			int saved = control.key[0] ? db_get_int(db_dev(), control.key, -1) : -1;
+			level = bt_restore(&control, saved, level, top);
 		}
-		if (f) fclose(f);
-		if (!primed) primed = true;               /* no file yet is a start too */
+		if (port) eq_share_port_route(active, level);
+		else if (g_game_ticking) {
+			if (!plat_resident_set_volume(level, count, 0))
+				fprintf(stderr, "audio: could not set the game's output volume\n");
+		} else if (level != plat_volume_get())
+			plat_volume_set_pct((level * 100 + top / 2) / top);
 	}
-	if (level < 0) { level = plat_volume_get(); count = PLAT_VOL_MAX + 1; }
-	if (level < 0 || count < 2) return target;
-	v = (level * 127 + (count - 1) / 2) / (count - 1);
-	target.level = v;
-	/* And again for a different headset at the same level: with two connected
-	 * the sound can move between them, and a link handle is no help there - it
-	 * is reused. */
-	if (!fresh && g_bt_mode == sent_mode && v == sent && target.mute == sent_mute &&
-	    !strcmp(out, sent_to)) return target;
-	if (!mix_enabled() && !btvol_apply(out, target))
+	if (!active) {
+		sent = -1;
+		return (btvol_target){ 0 };
+	}
+
+	if (level != top || red < 0 || red > BOOST_BT_STEPS) red = 0;
+	const bool local_key = bt_display(control.value, top) != level + red;
+	int report = g_bt_mode == BTV_SOFTWARE ? -1 :
+	             bt_report(&control, out, plat_flag("/tmp/zyperos_btvol"), now, changed || local_key);
+	const bt_control prior = control;
+	bool correct = bt_adjust(&control, level, top, red, report);
+	int rung = bt_display(control.value, top);
+	if (rung != level + red) {
+		int want = rung > top ? top : rung;
+		int more = rung - want;
+		if (port) {
+			/* A simultaneous key owns the newer snapshot. */
+			if (!eq_share_port_step(word, rung)) control = prior;
+		} else if (g_game_ticking) {
+			if (!plat_resident_set_volume(want, count, more))
+				fprintf(stderr, "audio: could not tell the game the headset volume\n");
+		} else {
+			if (want != level) plat_volume_nudge(want - level);
+			if (more != red) levels_from_game(OSDBAR_VOLUME, want, more);
+		}
+	}
+
+	/* Preserve even a change within one displayed step. No red position
+	 * ever goes into the database, including during a port or game. */
+	target.level = control.value;
+	target.reported = control.reported;
+	if (control.key[0] && control.value <= BTV_NORMAL && control.value != control.kept) {
+		if (!db_set_int(db_dev(), control.key, control.value))
+			fprintf(stderr, "audio: cannot save headset volume\n");
+		control.kept = control.value;
+	}
+	if (!changed && !correct && target.level == sent && target.mute == sent_mute) return target;
+	if (mix_enabled()) {
+		if (correct) mix_event();
+	} else if ((!target.reported || target.mute != sent_mute) && !btvol_apply(out, target))
 		fprintf(stderr, "audio: cannot set volume and mute on %s\n", out);
-	sent_mode = g_bt_mode;
+	sent = target.level;
 	sent_mute = target.mute;
-	sent = v;
-	sent_at = now;
-	snprintf(sent_to, sizeof sent_to, "%s", out);
-	fprintf(stderr, "audio: %s volume %d/127 (level %d of %d, %s)%s\n",
-	        out, v, level, count - 1, g_bt_mode == BTV_SOFTWARE ? "software" : "headset",
-	        target.mute ? ", muted" : "");
+	fprintf(stderr, "audio: %s volume %d/127 (%s)\n", out, sent,
+	        g_bt_mode == BTV_SOFTWARE ? "software" : "headset");
 	return target;
 }
 
@@ -578,6 +582,7 @@ void ui_sounds_follow(void)
 	/* The keys' level to the headset, and its own buttons back, on these
 	 * screens too while the launcher's sound is on it */
 	if (ours) bt_volume_follow(aout_device(&s), false);
+	else if (aout_resolve(&s) != AOUT_BT) bt_volume_follow("", false);
 	sound_clocks_follow();
 }
 
@@ -716,6 +721,7 @@ bool aout_port_release(void)
 bool aout_port_handoff(void)
 {
 	if (!mix_enabled() || !mix_pcm_enabled()) return true;
+	eq_share_port_route(levels_on_bluetooth(), plat_volume_get());
 	eq_share_port_set(plat_volume_get(), plat_muted(), plat_headphones_present());
 	aout_apply_now(true);
 	return mix_handoff();

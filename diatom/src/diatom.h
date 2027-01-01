@@ -760,6 +760,7 @@ typedef struct {
 	                        * OVERLAY: `count` is the duration in ms, sent as
 	                        * `ms=`. One slot, two verbs, no second name.
 	                        * SETDISC: `index` is the disc, from 0. */
+	bool bluetooth;        /* SETLEVEL: red volume cells move the headset */
 	int  boost;            /* SETLEVEL: the boost's cells filled past the top
 	                        * (levels.h), 0 none, as a launcher from before
 	                        * the boost says by not sending it */

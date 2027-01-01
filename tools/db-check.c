@@ -715,6 +715,8 @@ static void a_dump_hides_credentials(void)
 	 * a dump of nothing would pass every assertion below by being empty. */
 	scrub();
 	if (!db_init(DEV, LIB, NULL)) { ck(0, "could not open a database to dump"); return; }
+	db_set_int(db_dev(), "btvolume.010203040506", 33);
+	db_set_int(db_dev(), "btvolume.soft.AABBCCDDEEFF", 19);
 	db_set_str(db_dev(), "ra.token", secret);
 	db_set_str(db_dev(), "ss.password", secret);
 	/* SteamGridDB's API key, typed or pasted: the credential itself too */
@@ -734,6 +736,8 @@ static void a_dump_hides_credentials(void)
 	unlink(path);
 
 	ck(strstr(buf, secret) == NULL, "no secret value appears anywhere in it");
+	ck(!strstr(buf, "010203040506") && !strstr(buf, "AABBCCDDEEFF") &&
+	   strstr(buf, "btvolume.[headset] 33"), "the volume is visible without the headset address");
 	ck(strstr(buf, "ra.token") != NULL, "the token's KEY is still listed");
 	ck(strstr(buf, "ss.password") != NULL, "and so is the password's");
 	ck(strstr(buf, "0123456789abcdef") == NULL, "nor any part of the SteamGridDB key");

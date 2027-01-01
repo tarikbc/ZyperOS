@@ -81,6 +81,34 @@ def check_bonds(root):
     assert (second / peer / "info").read_bytes() == b"[LongTermKey]"
     assert (second / peer / "ccc").read_bytes() == bytes(range(256))
     assert not (first / "cache").exists()
+
+    # Only the UUID list survives on the card. At the next boot BlueZ
+    # needs to browse SDP before opening the headset's AVRCP session.
+    info = first / peer / "info"
+    audio = (b"Services=0000110B-0000-1000-8000-00805F9B34FB;"
+             b"0000110c-0000-1000-8000-00805f9b34fb;\n")
+    general = b"[General]\nName=Buds\nTrusted=true\n"
+    link = b"[LinkKey]\nKey=example\n"
+    pad = b"Services=00001124-0000-1000-8000-00805f9b34fb;\n"
+    # Preserve unrelated sections byte for byte, including the same key.
+    tail = link + b"[Other]\n" + audio
+    info.write_bytes(general + audio + tail)
+    other = second / peer / "info"
+    other.write_bytes(general + pad + link)
+    store(card)
+    original = card.read_bytes()
+    restore(card)
+    assert info.read_bytes() == general + tail
+    assert other.read_bytes() == general + pad + link
+    assert card.read_bytes() == original and not (first / "cache").exists()
+    # A dual-mode device may be bonded only over LE.
+    le = general + audio + b"[LongTermKey]\nKey=example\n"
+    other.write_bytes(le)
+    store(card)
+    restore(card)
+    assert info.read_bytes() == general + tail and other.read_bytes() == le
+    print("ok: restored classic audio needs SDP, keys, trust, HID and LE bonds retained")
+
     (first / peer / "info").unlink()
     store(card)
     restore(card)

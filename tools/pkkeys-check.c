@@ -34,7 +34,7 @@ static int h700_raw(int level)
 	static const int pwm[] = RG35XXSP_BRIGHT_LADDER;
 	return pwm[level];
 }
-#include "../src/eqdsp.h"
+#include "../src/eq.h"
 #include "../src/keyrepeat.h"
 #include "pkfeel.h"
 #include "pkhot.h"
@@ -1152,6 +1152,41 @@ static void boost_during_route(void)
 	++s->seq;
 	ck(file_gain(sc.share, got) == BOOST_DB_CELL && got[0] == -3 && got[1] == 5 &&
 	   !memcmp(got + 2, bands + 2, EQ_BANDS - 2), "the new route and gain are both readable");
+	bo.shared_pcm = true;
+	s->port_bt = EQ_BT_ACTIVE | VOL_MAX;
+	pk_boost_route(r.db, &r.l, &bo);
+	ck(bo.headset && !s->gain && !pk_boost_cells(&bo, PK_VOLUME),
+	   "switching to a shared headset clears a saved software boost");
+	for (int i = 0; i < BOOST_TAPS; i++) hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	ck((s->port_bt & EQ_BT_RUNG) == VOL_MAX + 1 && !s->gain && !pk_db_get(r.db, PK_VOL_BOOST, -1),
+	   "a port's first headset cell is shared with the follower without software gain or persistence");
+	for (int i = 1; i < BOOST_BT_STEPS; i++) hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	ck((s->port_bt & EQ_BT_RUNG) == VOL_MAX + 20 && !s->gain, "all twenty Bluetooth steps reach the follower");
+	s->port_bt = 3 * EQ_BT_ACTIVE + 9;
+	pk_boost_route(r.db, &r.l, &bo);
+	ck(!pk_boost_cells(&bo, PK_VOLUME) && r.l.vol == 9, "a replacement headset starts capped");
+	hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	ck((s->port_bt & EQ_BT_RUNG) == 10 && pk_db_get(r.db, "volume", -1) == VOL_MAX,
+	   "a shared headset press preserves the codec level");
+	s->port_bt = 4 * EQ_BT_ACTIVE;
+	pk_boost_route(r.db, &r.l, &bo);
+	for (int i = 0; i < BOOST_TAPS; i++) hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	ck(!bo.headset && s->gain == BOOST_DB_CELL, "on the speaker again the red bar applies software gain");
+
+	bo.shared_pcm = false;
+	bo.headset = true;
+	bo.sink = "bt_AA_BB_CC_DD_EE_FF";
+	pk_boost_load(r.db, &r.l, &bo);
+	pk_bt_adjust(r.db, &r.l, &bo, 33);
+	ck(r.l.vol == 10 && pk_db_get(r.db, "btvolume.AABBCCDDEEFF", -1) == 33,
+	   "a direct port remembers an exact headset report in SQLite");
+	pk_levels_load(r.db, NULL, NULL, &r.l);
+	pk_boost_load(r.db, &r.l, &bo);
+	ck(bo.control.value == 33 && r.l.vol == 10, "direct port reload preserves the off-grid value");
+	hold(&r, PK_KEY_VOLUMEUP, 80, 200);
+	pk_bt_adjust(r.db, &r.l, &bo, -1);
+	ck(bo.control.value == 35 && pk_db_get(r.db, "volume", -1) == VOL_MAX,
+	   "a direct headset step leaves the codec alone");
 	rig_done(&r);
 	scratch_drop(&sc);
 }

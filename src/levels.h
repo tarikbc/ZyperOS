@@ -6,10 +6,11 @@
  * each (src/boost.h, DESIGN.md 11.6): every screen's loop calls levels_keys
  * where it called the four nudges, saying where it is (BOOST_OPEN on MP4's
  * screens, BOOST_FILL on MP4's lock screen, BOOST_HIDE in the menus, which
- * is BOOST_OPEN here while MP4 is heard behind them or a game is paused
- * under them). The level stays the device's (src/device/: its nudge applies
+ * is BOOST_OPEN here on Bluetooth, while MP4 is heard behind them or a
+ * game is paused under them). The level stays the device's (its nudge applies
  * it, keeps it, shows the bar and says it on the side lights, as before);
- * the boost's cells are kept here, in the database beside the level, and
+ * Bluetooth's red cells live only on the current link and extend the
+ * headset's range. Other cells stay in the database beside the level and
  * become MP4's gain (MP4), a port's (the shared file portkeys and the
  * plugin read) and the gamma table's lift. Diatom keeps its own while a game
  * runs and hands it back (src/resident.c); MP4 behind the game hears each of
@@ -26,8 +27,8 @@ void levels_init(void);
 
 /* The level keys this frame: presses and held keys as in_repeat sees them,
  * let-goes and the clock. `where` is BOOST_OPEN, BOOST_FILL or BOOST_HIDE
- * for the volume, a HIDE taken as OPEN while MP4 is heard (mp4c_heard) or a
- * game is paused under the screen (levels_game_paused): the boost on the
+ * for the volume, a HIDE taken as OPEN on Bluetooth, while MP4 is heard
+ * (mp4c_heard) or a game is paused (levels_game_paused). The boost on the
  * sound that plays works the same on every screen, the home and the in-game
  * menu included. Brightness opens anywhere, and on MP4's lock screen (FILL),
  * where only the volume keys get through, is left alone. True when a level
@@ -64,12 +65,17 @@ void levels_bar_gone(void);
  * new output starts at the top without it (my pick) */
 void levels_output_changed(void);
 
+/* Follow the resolved output, including replacement of a headset with the
+ * same name. A change closes the old red bar before the first volume write. */
+bool levels_bluetooth(bool active, bool fresh);
+bool levels_on_bluetooth(void);
+
 /* Diatom's level and boost for `kind` (OSDBAR_VOLUME, OSDBAR_BRIGHT) at
  * the end of a game or a pause: kept and applied here; the level itself is
  * the caller's to apply (plat_volume_set_pct) */
 void levels_from_game(int kind, int level, int boost);
 
-/* The boost cells kept for `kind`, for telling Diatom */
+/* Steps for Diatom. Bluetooth uses 20 steps in six cells. */
 int levels_boost(int kind);
 
 /* A game paused under the screens from now (true) until it goes on or ends

@@ -179,6 +179,17 @@ static void share(void)
 
 		if (mfd >= 0) close(mfd);
 		if (m && m != MAP_FAILED) {
+			eq_share_port_route(true, 20);
+			unsigned route = eq_port_word(m);
+			report(eq_port_step(m, route, 40) && (eq_share_port_word() & EQ_BT_RUNG) == 40,
+			       "a_port_shares_all_twenty_red_steps_separately_from_gain");
+			report(!eq_share_port_step(route, 15), "a_stale_report_cannot_replace_a_newer_key");
+			route = eq_port_word(m);
+			eq_share_port_route(true, 7);
+			report(!eq_port_step(m, route, 39) && (eq_share_port_word() & EQ_BT_RUNG) == 7,
+			       "a_stale_port_write_cannot_raise_the_new_headset");
+			eq_share_port_route(false, 0);
+			report(!eq_port_step(m, eq_port_word(m), 22), "the_codec_has_no_bluetooth_override");
 			eq_share_put(m, NULL, 4);
 			eq_port_put(m, 0, false, true);
 			report(eq_share_port_get() == (EQ_PORT_VALID | EQ_PORT_JACK) &&

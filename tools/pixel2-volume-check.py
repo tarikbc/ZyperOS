@@ -40,7 +40,7 @@ static int state, cur_vol, jack_was = JACK_UNSET, closed, jack;
 static long codec, dac;
 static bool tv, tv_quiet_was, boost;
 static int jack_state(void) { return state; }
-static struct { int vol; bool ready; boost_bar bar[1]; } L;
+static struct { int vol; bool ready, bluetooth; boost_bar bar[1]; } L;
 static int applied, kept;
 static void levels_apply(int k) { applied++; assert(!boost_db(&L.bar[k])); }
 static void levels_keep(int k) { kept++; assert(!L.bar[k].cells); }
@@ -80,6 +80,7 @@ for name in ['static void gain_apply_on(int route)', 'static void gain_apply(voi
     code += fn(game, name)
 code += r'''
 static struct { boost_bar bar; } g_boost[1];
+static bool bluetooth;
 static int changes;
 static void boost_apply(int k) { changes++; assert(!boost_db(&g_boost[k].bar)); }
 '''
@@ -165,6 +166,23 @@ int main(void) {
         assert(!diatom_port_level_plugged() && applied == home_ok && changes == game_ok);
     }
     if (failures) return 1;
+    /* A physical jack edge must not reset the active headset's own
+     * volume. Both the launcher and the game consume the edge once. */
+    L.bluetooth = bluetooth = true;
+    boost_volume_route(&L.bar[0], true, BOOST_VOL_CELLS);
+    boost_volume_route(&g_boost[0].bar, true, BOOST_VOL_CELLS);
+    boost_open_at(&L.bar[0], 10);
+    boost_open_at(&g_boost[0].bar, 10);
+    applied = kept = changes = 0;
+    for (state = 0; state <= 1; ++state) {
+        plat_audio_jack_poll();
+        gain_jack_poll();
+        game_tick();
+        assert(!diatom_port_level_plugged() && !applied && !kept && !changes);
+        assert(L.bar[0].cells == 10 && g_boost[0].bar.cells == 10);
+        assert(!boost_db(&L.bar[0]) && !boost_db(&g_boost[0].bar));
+    }
+    L.bluetooth = bluetooth = false;
     for (int on = 0; on <= 1; on++) {
         state = 0;
         apply_volume(10);

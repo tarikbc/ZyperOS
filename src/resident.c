@@ -50,6 +50,8 @@ static int    d_pend_vol_boost, d_pend_bri_boost;
  * (another game's, or none): heard behind the game, that would duck MP4 for
  * a frame or two. Off again at RUN, PAUSED and EXIT. */
 static bool   d_boost_live;
+static bool   d_wait_bt_level;  /* wait for the requested rung and cells together */
+static bool   d_bt_volume;      /* the game's last SETLEVEL used headset steps */
 /* Diatom's QUIET: what the launcher wants, and what this connection was last
  * told. -1 is "never told", which a new connection is. */
 static int    d_quiet, d_quiet_said = -1;
@@ -839,6 +841,7 @@ bool plat_resident_send(const plat_game_run *run)
 		d_pend_vol = d_pend_bri = -1;
 		d_pend_vol_boost = d_pend_bri_boost = 0;
 		d_boost_live = false;
+		d_wait_bt_level = d_bt_volume = false;
 		d_stick_asked = 0;
 
 		/* Before RUN, not after. mgba_sgb_borders and mgba_use_bios are both
@@ -975,8 +978,8 @@ bool plat_resident_send(const plat_game_run *run)
 		 * an older Diatom skips the field. */
 		vol = plat_volume_get();
 		bri = plat_brightness_get();
-		if (vol >= 0) dsend("SETLEVEL\tkind=volume\tindex=%d\tcount=%d\tboost=%d",
-		                    vol, PLAT_VOL_MAX + 1, levels_boost(OSDBAR_VOLUME));
+		if (vol >= 0 && !plat_resident_set_volume(vol, PLAT_VOL_MAX + 1, levels_boost(OSDBAR_VOLUME)))
+			fprintf(stderr, "audio: could not send the game's starting volume\n");
 		if (bri >= 0) dsend("SETLEVEL\tkind=brightness\tindex=%d\tcount=%d\tboost=%d",
 		                    bri, PLAT_BRIGHT_MAX + 1, levels_boost(OSDBAR_BRIGHT));
 		/* And the mute, ON EVERY RUN and not only when it changes. A state
@@ -1096,9 +1099,29 @@ static void d_note_audio(const char *l)
 	d_audio_known = true;
 }
 
-int plat_resident_volume(int *count)
+bool plat_resident_set_volume(int level, int count, int boost)
+{
+	const bool bt = levels_on_bluetooth();
+	if (count < 2 || level < 0 || level >= count) return false;
+	if (!dsend("SETLEVEL\tkind=volume\tindex=%d\tcount=%d\tboost=%d\tbluetooth=%d",
+	           level, count, boost, bt)) return false;
+	d_boost_live = false;
+	/* The first local SETLEVEL after a headset must also be acknowledged.
+	 * A late red step must never become a software boost on the codec. */
+	d_wait_bt_level = bt || d_bt_volume;
+	d_bt_volume = bt;
+	if (d_wait_bt_level) {
+		d_pend_vol = level;
+		d_pend_vol_n = count;
+		d_pend_vol_boost = boost;
+	} else d_pend_vol_boost = 0;
+	return true;
+}
+
+int plat_resident_volume(int *count, int *boost)
 {
 	if (count) *count = d_pend_vol_n;
+	if (boost) *boost = d_pend_vol_boost;
 	return d_pend_vol_n > 1 ? d_pend_vol : -1;
 }
 
@@ -1149,12 +1172,22 @@ static void d_note_level(const char *l)
 	boost = b ? atoi(b + 7) : 0;
 	if (cnt < 2) return;
 	if (strncmp(k + 5, "volume", 6) == 0) {
+		/* RUN and RESUME can report a previous (louder) rung even
+		 * with the right number of cells. SETLEVEL always replies in
+		 * the game's positions. Match diatom/src/levels.c's rescale. */
+		if (d_wait_bt_level) {
+			int top = d_pend_vol_n - 1;
+			if (boost != d_pend_vol_boost || idx != (d_pend_vol * (cnt - 1) + top / 2) / top) return;
+			d_wait_bt_level = false;
+			d_boost_live = true;
+		}
 		level_lit(true, idx, d_pend_vol >= 0 ? d_pend_vol : plat_volume_get(), cnt);
-		d_pend_vol = idx; d_pend_vol_n = cnt; d_pend_vol_boost = boost;
+		d_pend_vol = idx; d_pend_vol_n = cnt;
 		/* ...and its boost to MP4 at once, music behind a game being what
 		 * is heard then (the game is quiet for it): a hold, a press or VOL-
 		 * in the game is heard in the same step, where the level and the
 		 * cells kept wait for the pause or the end below */
+		d_pend_vol_boost = boost;
 		if (!d_boost_live && boost == levels_boost(OSDBAR_VOLUME)) d_boost_live = true;
 		if (d_boost_live) levels_game_boost(OSDBAR_VOLUME, boost);
 	} else if (strncmp(k + 5, "brightness", 10) == 0) {
@@ -1495,6 +1528,7 @@ static void d_apply_levels(void)
 	d_pend_vol = d_pend_bri = -1;
 	d_pend_vol_boost = d_pend_bri_boost = 0;
 	d_boost_live = false;
+	d_wait_bt_level = false;
 }
 
 /* POWER held over a game, with MENU > Power Button on Hold (src/powerhold.h):

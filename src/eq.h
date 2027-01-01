@@ -106,6 +106,25 @@ static inline unsigned eq_port_get(const volatile eq_share *s)
 
 void      eq_share_port_set(int level, bool muted, bool wired);
 unsigned  eq_share_port_get(void);
+
+/* One snapshot for the link generation and displayed volume (0..20,
+ * then 20 red steps). The follower changes the generation on a new link.
+ * Neither an old port press nor an old report can overwrite a newer word. */
+#define EQ_BT_ACTIVE 64u
+#define EQ_BT_RUNG   63u
+static inline unsigned eq_port_word(const volatile eq_share *s)
+{
+	return s ? __atomic_load_n(&s->port_bt, __ATOMIC_ACQUIRE) : 0;
+}
+static inline bool eq_port_step(volatile eq_share *s, unsigned was, unsigned next)
+{
+	if (!s || !(was & EQ_BT_ACTIVE) || next > EQ_BT_RUNG) return false;
+	unsigned word = (was & ~EQ_BT_RUNG) | next;
+	return __atomic_compare_exchange_n(&s->port_bt, &was, word, false, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+}
+void     eq_share_port_route(bool active, int level);
+unsigned eq_share_port_word(void);
+bool     eq_share_port_step(unsigned was, unsigned next);
 /* Your PICO-8's quiet while MP4 plays (DESIGN.md 11.55): the shared file's
  * cut, which the port's plugin plays silence for (eqdsp.h). Written by MP4's
  * follower beside PICO-8 and by the in-game menu over it, and put back to 0

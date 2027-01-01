@@ -11,7 +11,7 @@
 /* BlueALSA 4.3's extended playback control. A successful volume write
  * alone tells us nothing about delivery: in pass-through mode BlueALSA
  * caches it even if BlueZ has no MediaTransport1.Volume to write. */
-static bool select_mode(snd_mixer_t *mixer, btvol_mode mode)
+static bool select_mode(snd_mixer_t *mixer, snd_mixer_elem_t *playback, btvol_mode mode)
 {
 	const char *want = mode == BTV_SOFTWARE ? "software" : "pass-through";
 	snd_mixer_elem_t *e;
@@ -26,9 +26,16 @@ static bool select_mode(snd_mixer_t *mixer, btvol_mode mode)
 		for (int i = 0; i < n; i++) {
 			char item[32];
 			if (snd_mixer_selem_get_enum_item_name(e, i, sizeof item, item) < 0) return false;
-			if (!strcmp(item, want))
-				return current == (unsigned)i ||
-				       snd_mixer_selem_set_enum_item(e, SND_MIXER_SCHN_FRONT_LEFT, i) >= 0;
+			if (strcmp(item, want)) continue;
+			if (current == (unsigned)i) return true;
+			/* Mute before removing software attenuation. Changing
+			 * SoftVolume alone never moves the headset, and BlueALSA
+			 * skips identical PCM writes. Opening the switch below
+			 * commits the packed volume and mute in native mode even
+			 * when the two saved levels happen to be identical. */
+			if (mode == BTV_NATIVE && snd_mixer_selem_set_playback_switch_all(playback, 0) < 0)
+				return false;
+			return snd_mixer_selem_set_enum_item(e, SND_MIXER_SCHN_FRONT_LEFT, i) >= 0;
 		}
 	}
 	return false;
@@ -60,17 +67,16 @@ bool btvol_apply(const char *sink, btvol_target target)
 		snd_mixer_close(mixer);
 		return false;
 	}
-	if (mode != BTV_KEEP && !select_mode(mixer, mode)) {
-		fprintf(stderr, "audio: cannot select A2DP volume mode for %s\n", sink);
-		snd_mixer_close(mixer);
-		return false;
-	}
 	for (e = snd_mixer_first_elem(mixer); e; e = snd_mixer_elem_next(e)) {
 		const char *name = snd_mixer_selem_get_name(e);
 
 		if (!name || strcmp(name, "A2DP") || !snd_mixer_selem_has_playback_switch(e) ||
 		    !snd_mixer_selem_has_playback_volume(e))
 			continue;
+		if (mode != BTV_KEEP && !select_mode(mixer, e, mode)) {
+			fprintf(stderr, "audio: cannot select A2DP volume mode for %s\n", sink);
+			break;
+		}
 		/* BlueALSA takes a recording before io_pcm_scale, which honors
 		 * this switch even with native volume. Cut before setting the
 		 * gain, and restore the gain before opening the switch. */

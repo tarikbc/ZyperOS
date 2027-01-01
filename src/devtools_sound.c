@@ -11,6 +11,7 @@
 #include "aout_route.h"
 #include "audioout.h"
 #include "boost.h"
+#include "levels.h"
 #include "panel.h"
 #include "pcm_out.h"
 #include "uisound.h"
@@ -125,7 +126,9 @@ static int rows_of(dt_row *rows, char (*v)[64])
 	snprintf(v[n], 64, "%d%%", plat_volume_get());
 	rows[n] = (dt_row){ "Volume", v[n], false };
 	n++;
-	snprintf(v[n], 64, "%d Cells \xc2\xb7 %d dB Each", cells, BOOST_DB_CELL);
+	if (levels_on_bluetooth())
+		snprintf(v[n], 64, "%d Cells \xc2\xb7 %d Steps", BOOST_VOL_CELLS, BOOST_BT_STEPS);
+	else snprintf(v[n], 64, "%d Cells \xc2\xb7 %d dB Each", cells, BOOST_DB_CELL);
 	rows[n] = (dt_row){ "Boost", v[n], false };
 	n++;
 	snprintf(v[n], 64, "%s", plat_speaker_mono() ? "One" : "Two");
