@@ -215,7 +215,7 @@ static bool receive(int fd, input *in, mix_request *route, bool *handoff)
 		if (n == 1 && in->q) return true;  /* wake */
 		if (n == 1 && in->control && *(char *)&msg == 'h') { *handoff = true; return true; }
 		if (n != sizeof msg || msg.source != MIX_CONTROL || in->q ||
-		    msg.game > MIX_LEVELS || msg.bt.mode > BTV_NATIVE || msg.bt.mute > 1 ||
+		    msg.game > MIX_LEVELS || msg.bt.mode > BTV_NATIVE || msg.bt.mute > 1 || msg.bt.reported > 1 ||
 		    !memchr(msg.device, 0, sizeof msg.device) || !memchr(msg.link, 0, sizeof msg.link))
 			return false;
 		*route = msg;
@@ -295,8 +295,7 @@ typedef struct {
 	bool     live;    /* the game or song still has a tail at the device */
 	bool     gap;     /* the worker ran out of program frames */
 	long     after;   /* non-program frames written after the tail */
-	int      post;    /* the speaker's headroom for a game alone, after the
-	                   * limiter as its own port applies it, 1/32768ths */
+	int      post;    /* output gain after the limiter, 1/32768ths */
 	int      wet;     /* how much of the limiter is heard without a boost:
 	                   * all of it while two sound, none for one */
 } program;
@@ -390,6 +389,9 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 		input *in = &inputs[i];
 		if (!in->used) continue;
 		int own = local ? (int)lrintf(in->local_gain * PCMMIX_UNITY) : PCMMIX_UNITY;
+		if (route->bt.mode != BTV_KEEP &&
+		    (in->source == MIX_GAME || in->source == MIX_PCM || in->source == MIX_MENU))
+			own = (int)lrintf(MIX_BT_HEADROOM * PCMMIX_UNITY);
 		if (in->source == MIX_GAME || in->source == MIX_PCM) {
 			/* Alone, a game is whole and its headroom comes after the
 			 * limiter. With a song it takes its level, and the headroom
@@ -408,7 +410,13 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 		 * Menu sounds in the device queue do not extend that tail. */
 		if (prog->live && prog->gap && drained(prog, pcm_out_delay(out)))
 			prog->live = false;
-		program_run(prog, both, sounding, db, games + music > 1, head);
+		/* The game and song share the reference level, including when
+		 * both play. The menu's own volume is mixed in afterwards. */
+		if (route->bt.mode != BTV_KEEP) head = (int)lrintf(head * MIX_BT_PROGRAM_GAIN);
+		/* A Bluetooth red cell is already part of route->bt.level. A
+		 * producer (including an older one) cannot add software gain too. */
+		program_run(prog, both, sounding, aout_device_mixed(route->device) ? db : 0,
+		            games + music > 1, head);
 		prog->after = frames - sounding;
 	} else if (prog->live) prog->after += frames;
 	prog->gap = !sounding || frames > sounding;
@@ -587,8 +595,11 @@ int mix_worker(int listener)
 		if (!peers && !handoff) break;
 		bool changed = (route.wake && route.wake != playing.wake) ||
 		               strcmp(route.device, playing.device) || strcmp(route.link, playing.link);
-		bool controls = route.bt.mute != playing.bt.mute || route.bt.level != playing.bt.level ||
-		                route.bt.mode != playing.bt.mode;
+		/* A report updates the exact value for the next open. Echoing an
+		 * intermediate position could interrupt a headset's own ramp. */
+		bool controls = route.bt.mute != playing.bt.mute ||
+		                (!route.bt.reported && route.bt.level != playing.bt.level) ||
+		                route.bt.mode != playing.bt.mode || route.event != playing.event;
 		if (changed) {
 			/* Once a route is revoked, never take another source block
 			 * for it. Start the replacement at silence and ramp in. */

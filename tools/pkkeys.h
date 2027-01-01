@@ -34,7 +34,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "boost.h"
+#include "btcontrol.h"
 #include "homehold.h"          /* HOME_HOLD_MS: MENU+START's hold, the way Home */
 #include "menubutton.h"        /* mb_choice: the MENU Button */
 #include "menukeys.h"          /* mk_table: MENU's chords */
@@ -232,7 +232,7 @@ void pk_menu_keys_load(sqlite3 *db, mk_table *out);
 /* The player's MENU Button as the launcher keeps it (MB_DB_KEY), for the
  * handheld `p`: its first choice where none is kept or `p` does not offer it */
 mb_choice pk_menu_button_load(sqlite3 *db, const device_profile *p);
-void pk_db_set(sqlite3 *db, const char *key, int v);
+bool pk_db_set(sqlite3 *db, const char *key, int v);
 
 /* As the launcher starts: the saved levels, or for the backlight, the rung
  * from `raw_for_level` (the handheld's, PK_BRIGHT_MAX + 1 of them, tools/pkdev.h)
@@ -273,6 +273,12 @@ typedef struct {
 	bool        up_seen[2];      /* a step going up since then */
 	const char *share_path;      /* the file the gain goes in */
 	void       *share;           /* it, mapped; NULL until it maps */
+	bool        headset;         /* the red bar moves A2DP instead of the plugin */
+	bool        shared_pcm;      /* the follower owns A2DP and the output route */
+	unsigned    route;           /* last snapshot shared with the follower */
+	const char *sink;            /* direct port only */
+	bt_control  control;
+	bool        software;
 } pk_boost;
 
 /* Nothing open, the gain going to `share_path`, or for NULL to
@@ -284,12 +290,14 @@ void pk_boost_init(pk_boost *b, const char *share_path);
  * the middle, as pk_apply starts it), with the cells kept beside it, which
  * count only at the top; and the volume's gain written to the file. False
  * when the file could not be had: the next change tries again. */
-bool pk_boost_load(sqlite3 *db, const pk_levels *l, pk_boost *b);
+bool pk_boost_load(sqlite3 *db, pk_levels *l, pk_boost *b);
 
 /* The volume's gain into the file: mapped the first time, made as the
  * launcher makes it when it is not there, written only when it differs.
  * False when the file could not be had. */
 bool pk_boost_share(pk_boost *b);
+bool pk_boost_route(sqlite3 *db, pk_levels *l, pk_boost *b);
+bool pk_bt_adjust(sqlite3 *db, pk_levels *l, pk_boost *b, int report);
 
 /* MP4 heard behind the port: the same file's cut, which MP4's follower beside
  * your PICO-8 sets while MP4 plays (src/eq.h's eq_share_cut; the plugin

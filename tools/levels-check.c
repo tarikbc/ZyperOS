@@ -39,6 +39,7 @@
  *
  * SDL's headers for platform.h's types; nothing of SDL is called. */
 #include "../src/levels.h"
+#include "../src/btcontrol.h"
 
 #include "../src/db.h"
 #include "../src/eq.h"
@@ -48,7 +49,9 @@
 #include "../src/uisound.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int fails;
 
@@ -87,6 +90,7 @@ bool in_repeat(in_state *st, in_button b)
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 int  plat_volume_get(void) { return vol; }
+void plat_volume_set_pct(int pct) { vol = (pct * PLAT_VOL_MAX + 50) / 100; }
 int  plat_brightness_get(void) { return bri; }
 void plat_volume_nudge(int delta) { vol = clampi(vol + delta, 0, PLAT_VOL_MAX); }
 void plat_brightness_nudge(int delta) { bri = clampi(bri + delta, 0, PLAT_BRIGHT_MAX); }
@@ -101,17 +105,32 @@ void uisound_pop(int db)
 	pops++;
 }
 
+#define BUDS "bt_01_02_03_04_05_06"
+#define OTHER "bt_12_23_34_45_56_67"
+static int local_level = -1, first = -1, second = -1, software = -1, saves;
+static int *memory(const char *key)
+{
+	if (!strcmp(key, "btvolume.010203040506")) return &first;
+	if (!strcmp(key, "btvolume.122334455667")) return &second;
+	if (!strcmp(key, "btvolume.soft.010203040506")) return &software;
+	if (!strcmp(key, "volume")) return &local_level;
+	return NULL;
+}
 static int db_one;
 db  *db_dev(void) { return (db *)&db_one; }
 int  db_get_int(db *d, const char *key, int fallback)
 {
 	(void)d;
+	int *v = memory(key);
+	if (v) return *v;
 	return !strcmp(key, "volume_boost") ? kept_boost[0] : !strcmp(key, "brightness_boost") ? kept_boost[1]
 	     : fallback;
 }
 bool db_set_int(db *d, const char *key, int val)
 {
 	(void)d;
+	int *v = memory(key);
+	if (v) { *v = val; saves++; }
 	if (!strcmp(key, "volume_boost")) kept_boost[0] = val;
 	else if (!strcmp(key, "brightness_boost")) kept_boost[1] = val;
 	return true;
@@ -318,6 +337,131 @@ static void tile(void)
 	heard = false;
 }
 
+/* The real output follower, with a stand-in for btplayer's report, the
+ * game and the two owners of the ALSA control. Never touch a live sink. */
+static btvol_mode g_bt_mode;
+static char g_bt_link[64];
+static unsigned g_port_levels;
+static bool g_game_ticking, mixed;
+static int game_level, game_red, events, written;
+static eq_share port;
+static char report[] = "/tmp/zyperos-bt-volume-XXXXXX";
+
+bool plat_muted(void) { return false; }
+const char *plat_flag(const char *path) { (void)path; return report; }
+int plat_resident_volume(int *count, int *red)
+{
+	*count = PLAT_VOL_MAX + 1;
+	*red = game_red;
+	return g_game_ticking ? game_level : -1;
+}
+bool plat_resident_set_volume(int level, int count, int red)
+{
+	game_level = level;
+	game_red = red;
+	return count == PLAT_VOL_MAX + 1;
+}
+void eq_share_port_route(bool active, int level) { port.port_bt = active ? EQ_BT_ACTIVE | level : 0; }
+unsigned eq_share_port_word(void) { return eq_port_word(&port); }
+bool eq_share_port_step(unsigned was, unsigned next) { return eq_port_step(&port, was, next); }
+static bool mix_enabled(void) { return mixed; }
+static void mix_event(void) { events++; }
+bool btvol_apply(const char *sink, btvol_target target)
+{
+	(void)sink;
+	written = target.level;
+	return true;
+}
+#include "bt-follow.inc"
+
+static int remote(int value)
+{
+	FILE *f = fopen(report, "w");
+	if (!f) return -1;
+	clock_ms += 110;
+	fprintf(f, BUDS " %d %u\n", value, clock_ms);
+	if (fclose(f)) return -1;
+	return bt_volume_follow(BUDS, false).level;
+}
+
+static void bluetooth_route(void)
+{
+	int fd = mkstemp(report);
+	if (fd < 0) { ck(false, "scratch headset report"); return; }
+	close(fd);
+	start(20, 6);
+	g_bt_mode = BTV_NATIVE;
+	mixed = true;
+	ck(bt_volume_follow(BUDS, true).level == 63, "a fresh headset discards the old speaker cells");
+	ck(remote(127) == 63 && events == 1 && !levels_boost(OSDBAR_VOLUME),
+	   "a remote maximum at the cap reasserts it even when the rung did not move");
+	ck(remote(127) == 63 && events == 1, "no write loop on the same rounded report");
+	ck(remote(32) == 32 && vol == 10, "the headset's midpoint on the normal scale maps back to 10");
+	ck(remote(33) == 33 && vol == 10 && first == 33, "a change inside the same step keeps the exact position");
+	int before = saves;
+	ck(bt_volume_follow(BUDS, false).level == 33 && saves == before,
+	   "idle polling preserves the report without writing the database");
+	local_level = 4;
+	ck(bt_volume_follow(OTHER, false).level == 13 && vol == 4 && second == 13,
+	   "a different headset starts at the codec's ordinary setting");
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(bt_volume_follow(OTHER, false).level == 16 && second == 16, "the second headset keeps its own level");
+	strcpy(g_bt_link, "different-adapter");
+	ck(bt_volume_follow(BUDS, true).level == 33 && vol == 10, "the same headset restores 33 across adapters");
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(bt_volume_follow(BUDS, false).level == 35 && first == 35, "a launcher step follows the remote on the same scale");
+	g_game_ticking = true;
+	game_level = 20;
+	game_red = 0;
+	ck(bt_volume_follow(BUDS, false).level == 63 && first == 63, "the ordinary game level is saved");
+	game_red = 1;
+	ck(bt_volume_follow(BUDS, false).level == 66, "the first live game step reaches the headset");
+	game_red = 20;
+	ck(bt_volume_follow(BUDS, false).level == 127 && first == 63, "full volume never becomes the next starting level");
+	ck(remote(98) == 98 && game_red == 11 && game_level == 20, "the headset lowers a game to an exact red value");
+	ck(remote(63) == 63 && !game_red && game_level == 20, "the headset turns down a game's override");
+	game_red = 4;
+	ck(bt_volume_follow(BUDS, true).level == 63 && !game_red, "a game reconnect closes the red bar");
+	g_game_ticking = false;
+	g_bt_mode = BTV_SOFTWARE;
+	mixed = false;
+	ck(bt_volume_follow(BUDS, false).level == 13 && written == 13, "software volume starts independently of native gain");
+	ck(remote(127) == 13 && vol == 4, "independent headset gain does not move the software bar");
+	vol = PLAT_VOL_MAX;
+	bt_volume_follow(BUDS, false);
+	hold(IN_VOLUP, BOOST_HOLD_MS + 300, BOOST_HIDE);
+	ck(bt_volume_follow(BUDS, false).level == 66 && written == 66 && software == 63,
+	   "a direct hold spends one red step");
+	strcpy(g_bt_link, "new");
+	ck(bt_volume_follow(BUDS, false).level == 63 && written == 63,
+	   "a direct menu sees a replacement connection before a full route update");
+	g_bt_mode = BTV_NATIVE;
+	ck(bt_volume_follow(OTHER, true).level == 16 && vol == 5, "the other headset remembers its own level");
+	ck(bt_volume_follow(BUDS, true).level == 63 && written == 63, "native resumes at its own last setting");
+	ck(remote(33) == 33 && written == 63 && bt_volume_follow(BUDS, false).reported,
+	   "a direct report keeps its exact level without echoing it");
+	ck(remote(63) == 63 && written == 63, "a direct headset can still reach the ordinary cap");
+	bt_volume_follow("", false);
+	ck(vol == 4 && local_level == 4, "the speaker recovers its own volume");
+	g_port_levels = EQ_PORT_VALID | EQ_PORT_MUTE | 20;
+	btvol_target bt = bt_volume_follow(BUDS, true);
+	ck(bt.mute && bt.level == 63, "a shared port keeps mute and the normal cap");
+	port.port_bt = EQ_BT_ACTIVE | 40;
+	ck(bt_volume_follow(BUDS, false).level == 127, "the port owns its red bar");
+	ck(bt_volume_follow(BUDS, true).level == 63 && (port.port_bt & EQ_BT_RUNG) == 20,
+	   "a shared port reconnect clears its override");
+	ck(remote(34) == 34 && (port.port_bt & EQ_BT_RUNG) == 11 && first == 34,
+	   "a shared port adopts exact reports and updates the displayed step");
+	ck(bt_volume_follow(BUDS, true).level == 34, "the shared output reopens at the same exact value");
+	ck(remote(0) == 0 && bt_volume_follow(BUDS, true).level == 0, "a remembered zero stays silent");
+	bt_volume_follow("", false);
+	port.port_bt = EQ_BT_ACTIVE | 40;
+	bt_volume_follow("", false);
+	ck(!(port.port_bt & EQ_BT_ACTIVE), "a headset lost during port handoff cannot leave a live red bar");
+	g_port_levels = 0;
+	unlink(report);
+}
+
 int main(void)
 {
 	osdbar_look l;
@@ -521,6 +665,54 @@ int main(void)
 	ck(pops == 0, "  ...its steps never pop");
 
 	tile();
+
+	heard = false;
+	vol_cells = 4;
+	start(PLAT_VOL_MAX, 3);
+	ck(levels_bluetooth(true, true) && !levels_boost(OSDBAR_VOLUME) && !mp4_gain && !port_gain,
+	   "a new headset cannot inherit a speaker boost");
+	hold(IN_VOLUP, BOOST_HOLD_MS + 300, BOOST_FILL);
+	ck(!levels_boost(OSDBAR_VOLUME), "the lock screen cannot unlock headset volume");
+	for (int i = 0; i < BOOST_TAPS; i++) press(IN_VOLUP, BOOST_HIDE);
+	ck(levels_boost(OSDBAR_VOLUME) == 1 && !mp4_gain && !port_gain && pops == 1 && !pop_db[0],
+	   "three presses at Home open the first Bluetooth cell without amplifying samples or pops");
+	ck(!levels_bluetooth(true, false) && levels_boost(OSDBAR_VOLUME) == 1,
+	   "polling the same connection keeps its red cells");
+	bool fills = true;
+	for (int i = 1; i <= 20; i++) {
+		if (i > 1) press(IN_VOLUP, BOOST_HIDE);
+		idle(BOOST_HIDE, 300);
+		l = look();
+		fills &= l.ncells == 6 && levels_boost(OSDBAR_VOLUME) == i;
+		for (int j = 0; j < 6; j++)
+			fills &= fabsf(l.fill[j] - clampi(6 * i - 20 * j, 0, 20) / 20.0f) < 0.001f;
+	}
+	ck(fills && !mp4_gain && !port_gain, "twenty progressive steps fill six Bluetooth bars even on a four-cell profile");
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(levels_boost(OSDBAR_VOLUME) == 20, "pressing at full volume stays there");
+	for (int i = 19; i >= 0; i--) {
+		press(IN_VOLDN, BOOST_HIDE);
+		idle(BOOST_HIDE, 300);
+		l = look();
+		fills &= levels_boost(OSDBAR_VOLUME) == i && vol == PLAT_VOL_MAX;
+		for (int j = 0; j < 6; j++)
+			fills &= fabsf(l.fill[j] - clampi(6 * i - 20 * j, 0, 20) / 20.0f) < 0.001f;
+	}
+	ck(fills, "VOL- removes one fractional step at a time to the ordinary cap");
+	levels_game_boost(OSDBAR_VOLUME, 3);
+	levels_from_game(OSDBAR_VOLUME, PLAT_VOL_MAX, 3);
+	press(IN_VOLDN, BOOST_HIDE);
+	ck(levels_boost(OSDBAR_VOLUME) == 2 && !mp4_gain && !port_gain && !kept_boost[0],
+	   "a game hands the cells back, without a saved software boost");
+	ck(levels_bluetooth(true, true) && !levels_boost(OSDBAR_VOLUME), "a reconnect clears the override");
+	tile_hold(IN_RIGHT, BOOST_HOLD_MS + 300, OSDBAR_VOLUME);
+	ck(levels_boost(OSDBAR_VOLUME) == 1, "Right held on the Bluetooth volume tile stops at one cell");
+	ck(levels_bluetooth(false, false) && !levels_boost(OSDBAR_VOLUME) && !mp4_gain && !port_gain,
+	   "leaving Bluetooth cannot turn headset volume into speaker gain");
+	frame(BOOST_OPEN);
+	ck(look().ncells == 4, "the local profile recovers its four cells");
+	vol_cells = 0;
+	bluetooth_route();
 
 	if (fails) { printf("levels: %d FAILED\n", fails); return 1; }
 	printf("levels: ok\n");

@@ -744,11 +744,13 @@ void plat_resident_audio_asked(void);   /* shared: resident.c */
  * EXIT is left for the wait loop. False when no Diatom is connected. */
 bool plat_resident_audio_poll(void);   /* shared: resident.c */
 /* The volume Diatom last reported while a game runs - an index on its own
- * ladder, with the ladder's length in *count - or -1 when it has said nothing
- * since the game started. It is applied to this side only when the game ends
+ * ladder, with the ladder's length in *count and filled cells in *boost.
+ * On Bluetooth a pending SETLEVEL holds its own value until acknowledged.
+ * Otherwise -1 until the first report. Applied here only when the game ends
  * (see d_apply_levels), so a headset that has to follow the keys DURING a game
  * reads it here. */
-int  plat_resident_volume(int *count);   /* shared: resident.c */
+int  plat_resident_volume(int *count, int *boost);   /* shared: resident.c */
+bool plat_resident_set_volume(int level, int count, int boost);   /* shared: resident.c */
 /* Increments each time the launcher connects to a resident emulator. Anything
  * the launcher pushed into the last one has to be pushed into a new one. */
 unsigned plat_resident_generation(void);   /* shared: resident.c */

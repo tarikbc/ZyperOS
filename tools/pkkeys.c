@@ -12,7 +12,7 @@
 #include <unistd.h>
 
 #include "device/pixel2_input.h"
-#include "eqdsp.h"
+#include "eq.h"
 #include "keyrepeat.h"
 #include "menubutton.h"   /* MB_HOLD_MS */
 #include "menukeys.h"
@@ -429,19 +429,19 @@ mb_choice pk_menu_button_load(sqlite3 *db, const device_profile *p)
 	return mb_parse(p, v);
 }
 
-void pk_db_set(sqlite3 *db, const char *key, int v)
+bool pk_db_set(sqlite3 *db, const char *key, int v)
 {
 	sqlite3_stmt *st;
 	char text[16];
 
-	if (!db || v < 0) return;
+	if (!db || v < 0) return false;
 	snprintf(text, sizeof text, "%d", v);
 	if (sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?);",
-	                       -1, &st, NULL) != SQLITE_OK) return;
+	                       -1, &st, NULL) != SQLITE_OK) return false;
 	sqlite3_bind_text(st, 1, key, -1, SQLITE_STATIC);
 	sqlite3_bind_text(st, 2, text, -1, SQLITE_STATIC);
-	sqlite3_step(st);
-	sqlite3_finalize(st);
+	bool ok = sqlite3_step(st) == SQLITE_DONE;
+	return sqlite3_finalize(st) == SQLITE_OK && ok;
 }
 
 void pk_levels_load(sqlite3 *db, const char *backlight, int (*raw_for_level)(int), pk_levels *l)
@@ -532,6 +532,7 @@ static void *share_map(const char *path)
 		map->gain = 0;
 		map->cut = 0;
 		map->pad = 0;
+		map->port_bt = 0;
 		map->magic = EQ_SHARE_MAGIC;
 	}
 	return map;
@@ -540,12 +541,70 @@ static void *share_map(const char *path)
 bool pk_boost_share(pk_boost *b)
 {
 	volatile eq_share *s;
-	const int db = boost_db(&b->bar[PK_VOLUME]);
+	const int db = pk_boost_gain(b);
 
 	if (!b->share) b->share = share_map(b->share_path);
 	if (!(s = b->share)) return false;
 	/* The follower owns the band counter. The gain is a separate byte. */
 	if (__atomic_load_n(&s->gain, __ATOMIC_RELAXED) != db) eq_share_put(s, NULL, db);
+	if (b->shared_pcm && b->headset) {
+		const int next = b->bar[PK_VOLUME].level + pk_boost_cells(b, PK_VOLUME);
+		if (!eq_port_step(s, b->route, next)) return false;
+		b->route = (b->route & ~EQ_BT_RUNG) | next;
+	}
+	return true;
+}
+
+static void headset_bar(pk_levels *l, pk_boost *b, int rung)
+{
+	boost_bar *bar = &b->bar[PK_VOLUME];
+	l->vol = rung > PK_VOL_MAX ? PK_VOL_MAX : rung;
+	boost_set_level(bar, l->vol);
+	if (rung > PK_VOL_MAX) boost_open_at(bar, rung - PK_VOL_MAX);
+	else if (bar->open) boost_shut(bar);
+}
+
+/* A direct port owns the ALSA control and the remembered position. */
+bool pk_bt_adjust(sqlite3 *db, pk_levels *l, pk_boost *b, int report)
+{
+	bt_control *c = &b->control;
+	const int level = l->vol < 0 ? PK_VOL_MAX / 2 : l->vol;
+	int red = pk_boost_cells(b, PK_VOLUME);
+	bool correct = bt_adjust(c, level, PK_VOL_MAX, red, report);
+	int rung = bt_display(c->value, PK_VOL_MAX);
+	if (rung != level + red) headset_bar(l, b, rung);
+	if (c->key[0] && c->value <= BTV_NORMAL && c->kept != c->value) {
+		if (!pk_db_set(db, c->key, c->value))
+			fprintf(stderr, "portkeys: cannot save headset volume\n");
+		c->kept = c->value;
+	}
+	return correct;
+}
+
+/* A shared port owns the keys. The follower owns the exact position,
+ * including reports between the handheld's steps. */
+bool pk_boost_route(sqlite3 *db, pk_levels *l, pk_boost *b)
+{
+	if (!b->shared_pcm || !b->share) return false;
+	unsigned word = eq_port_word(b->share);
+	if (b->route == word) return false;
+	bool changed = ((word ^ b->route) & ~EQ_BT_RUNG) != 0;
+	bool was = b->headset;
+	b->route = word;
+	b->headset = (word & EQ_BT_ACTIVE) != 0;
+	if (!was && !b->headset) return false;
+	if (changed) {
+		boost_volume_route(&b->bar[PK_VOLUME], b->headset, BOOST_VOL_CELLS);
+		pk_db_set(db, PK_VOL_BOOST, 0);
+	}
+	if (b->headset) {
+		int rung = word & EQ_BT_RUNG;
+		headset_bar(l, b, rung > PK_VOL_MAX + BOOST_BT_STEPS ? PK_VOL_MAX : rung);
+	} else {
+		l->vol = clampi(pk_db_get(db, "volume", l->vol), 0, PK_VOL_MAX);
+		boost_set_level(&b->bar[PK_VOLUME], l->vol);
+	}
+	if (changed && !pk_boost_share(b)) fprintf(stderr, "portkeys: could not clear the old volume boost\n");
 	return true;
 }
 
@@ -569,13 +628,28 @@ void pk_boost_free(pk_boost *b)
 	b->share = NULL;
 }
 
-bool pk_boost_load(sqlite3 *db, const pk_levels *l, pk_boost *b)
+bool pk_boost_load(sqlite3 *db, pk_levels *l, pk_boost *b)
 {
+	if (b->sink) {
+		bt_control_key(&b->control, b->sink, b->software ? BTV_SOFTWARE : BTV_NATIVE);
+		if (!b->software) bt_report(&b->control, b->sink, "/tmp/zyperos_btvol", 0, true);
+		int kept = b->control.key[0] ? pk_db_get(db, b->control.key, -1) : -1;
+		l->vol = bt_restore(&b->control, kept, l->vol < 0 ? PK_VOL_MAX / 2 : l->vol, PK_VOL_MAX);
+	}
+	if (b->shared_pcm) {
+		if (!b->share) b->share = share_map(b->share_path);
+		b->route = eq_port_word(b->share);
+		b->headset = (b->route & EQ_BT_ACTIVE) != 0;
+		if (b->headset) l->vol = clampi(b->route & EQ_BT_RUNG, 0, PK_VOL_MAX);
+	}
 	const int level[2] = { l->vol < 0 ? PK_VOL_MAX / 2 : l->vol, l->bright };
 	int k;
 
 	for (k = 0; k < 2; k++) {
-		boost_init(&b->bar[k], level[k], TOP[k], CELLS[k], pk_db_get(db, KEEP[k], 0));
+		int kept = k == PK_VOLUME && b->headset ? 0 : pk_db_get(db, KEEP[k], 0);
+		boost_init(&b->bar[k], level[k], TOP[k], CELLS[k], kept);
+		if (k == PK_VOLUME && b->headset)
+			boost_volume_route(&b->bar[k], b->headset, BOOST_VOL_CELLS);
 		b->up_was[k] = b->up_seen[k] = false;
 	}
 	return pk_boost_share(b);
@@ -588,15 +662,16 @@ int pk_boost_cells(const pk_boost *b, pk_kind kind)
 	return bar->open ? bar->cells : 0;
 }
 
-int pk_boost_gain(const pk_boost *b) { return boost_db(&b->bar[PK_VOLUME]); }
+int pk_boost_gain(const pk_boost *b) { return b->headset ? 0 : boost_db(&b->bar[PK_VOLUME]); }
 int pk_boost_lift(const pk_boost *b) { return boost_lift(&b->bar[PK_BRIGHT]); }
 
 /* The cells moved: kept as the launcher keeps them (src/levels.c's keep),
  * and the volume's gain in the file. The lift is the display's, portkeys'. */
 static void boost_moved(sqlite3 *db, pk_boost *b, pk_kind kind)
 {
-	pk_db_set(db, KEEP[kind == PK_BRIGHT], pk_boost_cells(b, kind));
-	if (kind == PK_VOLUME) pk_boost_share(b);
+	pk_db_set(db, KEEP[kind == PK_BRIGHT], kind == PK_VOLUME && b->headset ? 0 : pk_boost_cells(b, kind));
+	if (kind == PK_VOLUME && !pk_boost_share(b))
+		fprintf(stderr, "portkeys: cannot share the volume boost\n");
 }
 
 int pk_press(sqlite3 *db, pk_levels *l, pk_boost *b, const pk_step *s, uint32_t now,
@@ -624,8 +699,11 @@ int pk_press(sqlite3 *db, pk_levels *l, pk_boost *b, const pk_step *s, uint32_t 
 		if ((key & BOOST_LEVEL) || !(key & BOOST_GAIN)) {
 			/* A step, or a press at an end that moved nothing, as it always
 			 * was: pk_apply moves the level just as boost_key did, clamped
-			 * at the ends, from the middle for a volume never saved */
-			pk_apply(db, l, s, line, n);
+			 * at the ends, from the middle for a volume never saved.
+			 * The Bluetooth owner stores the exact position separately. */
+			pk_apply(!bright && b->headset ? NULL : db, l, s, line, n);
+			if (!bright && b->shared_pcm && b->headset && (key & BOOST_LEVEL) && !(key & BOOST_GAIN) &&
+			    !pk_boost_share(b)) fprintf(stderr, "portkeys: output changed during volume step\n");
 		} else if (n) {
 			const int to = pk_boost_cells(b, s->kind);
 			const char d = s->dir > 0 ? '+' : '-';
@@ -633,6 +711,8 @@ int pk_press(sqlite3 *db, pk_levels *l, pk_boost *b, const pk_step *s, uint32_t 
 
 			if (bright)
 				snprintf(line, n, "portkeys: brightness boost %d -> %d (MENU+VOL%c%s)\n", was, to, d, h);
+			else if (b->headset)
+				snprintf(line, n, "portkeys: headset red steps %d -> %d (VOL%c%s)\n", was, to, d, h);
 			else
 				snprintf(line, n, "portkeys: volume boost +%d -> +%d dB (VOL%c%s)\n",
 				         was * BOOST_DB_CELL, to * BOOST_DB_CELL, d, h);

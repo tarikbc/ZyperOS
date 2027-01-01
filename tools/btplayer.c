@@ -37,8 +37,8 @@
  * And it passes a headset's OWN volume changes on. BlueZ announces the
  * transport's Volume (PropertiesChanged) whenever the headset reports one:
  * the OpenRun announced every press of its buttons, measured 2026-09-26 -
- * and every value the Brick sent it as well, which the launcher tells apart
- * by time (bt_volume_follow). Written to /tmp/zyperos_btvol as
+ * and every value the Brick sent it as well. The launcher keeps each
+ * accepted level without echoing it. Written to /tmp/zyperos_btvol as
  * `<PCM name> <0..127> <stamp>`, the stamp being this clock's milliseconds,
  * which only go up - so a new report never reads as the last one, as a
  * reused inode number could make it. Nothing for four seconds after a

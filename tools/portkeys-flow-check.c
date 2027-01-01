@@ -21,6 +21,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include "battempty.h"
+#include "btvol.h"
 #include "device/pixel2_levels.h"
 #include "device/profile.h"
 #include "eqdsp.h"
@@ -609,7 +610,9 @@ static bool muted, bt_muted;
 static char bt_to[32];
 static int bt_level = -1, bt_sets;
 static bool pkdev_muted(void) { return muted; }
-static bool btvol_set(const char *sink, int level, bool mute)
+static pk_boost BO;
+static sqlite3 *db;
+bool btvol_set(const char *sink, int level, bool mute)
 {
 	bt_muted = mute;
 	snprintf(bt_to, sizeof bt_to, "%s", sink);
@@ -633,20 +636,31 @@ static void headset_checks(void)
 	ck(bt_sets == 0, "no headset: only the codec's volume is set");
 	headset = "bt_C0_86_B3_A7_48_7F";
 	headset_volume();
-	ck(bt_level == 127 && !strcmp(bt_to, headset), "a port on a headset: the top level is its loudest");
+	ck(bt_level == 63 && !strcmp(bt_to, headset), "a port on a headset stops at half range");
+	BO.headset = true;
+	boost_init(&BO.bar[PK_VOLUME], PK_VOL_MAX, PK_VOL_MAX, BOOST_VOL_CELLS, 0);
+	boost_volume_route(&BO.bar[PK_VOLUME], true, BOOST_VOL_CELLS);
+	boost_open_at(&BO.bar[PK_VOLUME], 1);
+	headset_volume();
+	ck(bt_level == 66, "first red step moves a direct port three positions");
+	boost_open_at(&BO.bar[PK_VOLUME], BOOST_BT_STEPS);
+	headset_volume();
+	ck(bt_level == 127 && pk_boost_gain(&BO) == 0, "the last red cell reaches full volume without software gain");
+	boost_shut(&BO.bar[PK_VOLUME]);
 	levels.vol = 10;
 	headset_volume();
-	ck(bt_level == 64, "the middle level is its middle, as the launcher sends it");
+	ck(bt_level == 32, "the ordinary middle, as the launcher sends it");
 	muted = true;
 	headset_volume();
-	ck(bt_muted && bt_level == 64, "FN mute uses the playback switch and keeps the level");
+	ck(bt_muted && bt_level == 32, "FN mute uses the playback switch and keeps the level");
 	muted = false;
 	headset_volume();
-	ck(!bt_muted && bt_level == 64, "a port releases a headset muted by the launcher");
+	ck(!bt_muted && bt_level == 32, "a port releases a headset muted by the launcher");
 	levels.vol = -1;
 	bt_sets = 0;
 	headset_volume();
-	ck(bt_sets == 0, "a volume never saved is left as it is");
+	ck(bt_sets == 1 && bt_level == 32, "a volume never saved starts from the ordinary midpoint");
+	BO = (pk_boost){ 0 };
 	headset = NULL;
 	levels = was;
 }
@@ -723,10 +737,6 @@ static void pad_checks(void)
 static void menu_fb_checks(void);
 static void menu_waiting_checks(void);
 
-/* portkeys.c's boost, for its shared file (pk_mp4_heard): no file but the
- * one a case names */
-static pk_boost BO;
-
 /* --app (the app's pause below has the switch itself): Auto Off counts over
  * an app too, and an app that asks to be kept awake holds it (awake_look).
  * The file its library moves the time of, as each look finds it: there or
@@ -796,7 +806,7 @@ static void pill_adopt(void) { adopts++; }
 #undef usleep
 
 #define pk_levels_load(...) ((void)0)
-#define pk_boost_load(...) ((void)0)
+#define pk_boost_load(...) true
 #define pkkbd_ctrl_r(k, nap) ((void)(k), note("CTRL-R"), true)
 #define getpgid mock_getpgid
 #define getpgrp mock_getpgrp

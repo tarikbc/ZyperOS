@@ -154,6 +154,9 @@ static void simultaneous(void)
 
 	assert(pcm_out_open(&out, "default"));
 	for (unsigned i = MIX_GAME; i <= MIX_UI; i++) {
+		/* These rings have no worker socket. A closed stdin would
+		 * otherwise look like a disconnected worker to mix_lost. */
+		client[i].fd = -1;
 		sources[i].q = client[i].q = &rings[i];
 		sources[i].source = i;
 		sources[i].local_gain = 1;
@@ -669,6 +672,28 @@ static void case_headset(void)
 	for (int k = 0; k < 6; k++) frame(&game, false);
 	CK(F->level == 96 && F->muted && F->heard == heard_before && F->last == 1000,
 	   "a volume step leaked sound or changed the recording while muted");
+	btvol_target cap = { .level = BTV_NORMAL, .mode = BTV_NATIVE };
+	assert(mix_route(F->device, "2", cap, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	int switches = F->switches, opened = F->opens;
+	F->level = 127; /* remote press, launcher already at the normal top */
+	mix_event();
+	assert(mix_route(F->device, "2", cap, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->level == BTV_NORMAL && F->switches == switches + 1 && F->opens == opened,
+	   "the mixer must reassert an unchanged cap once without reopening the device");
+	switches = F->switches;
+	F->level = 33;
+	cap.level = 33;
+	cap.reported = 1;
+	assert(mix_route(F->device, "2", cap, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->switches == switches && F->level == 33, "a headset report must not be echoed into its own ramp");
+	cap.level = 35;
+	cap.reported = 0;
+	assert(mix_route(F->device, "2", cap, 0));
+	for (int k = 0; k < 6; k++) frame(&game, false);
+	CK(F->switches == switches + 1 && F->level == 35, "the next real press must reach the headset");
 }
 
 /* A device that refuses for a moment: the launcher is told, and its next try
@@ -861,9 +886,12 @@ static void case_boost(void)
 			CK(apart(got, was) <= 1, "a game alone at %d dB is %d off what its port makes", db, apart(got, was));
 			a = measure(was, SIN_N);
 			CK(!a.clipped, "%d samples clipped, game at %d dB", a.clipped, db);
-			alone(g, db, 1, was);
+			alone(g, 0, 1, was);
 			mixed(g, NULL, db, &bt, got);
-			CK(apart(got, was) == 0, "a game alone on a headset at %d dB is %d off", db, apart(got, was));
+			CK(apart(got, was) == 0, "a headset also boosted a game by %d dB", db);
+			alone(p, 0, 1, was);
+			mixed(NULL, p, db, &bt, got);
+			CK(apart(got, was) == 0, "a headset also boosted a song by %d dB", db);
 			mixed(g, p, db, &spk, got);
 			h = measure(got, SIN_N);
 			CK(!h.clipped, "%d samples clipped, game and song at %d dB", h.clipped, db);
@@ -877,6 +905,84 @@ static void case_boost(void)
 				printf("  %s %2d dB: game peak %5d rms %5.0f, song %5d %5.0f, both %5d %5.0f, clipped %d, step %d (%d + %d)\n",
 				       loud ? "loud " : "quiet", db, a.peak, a.rms, b.peak, b.rms, h.peak, h.rms, h.clipped,
 				       h.step, a.step, b.step);
+		}
+	}
+}
+
+/* Menu Music at 50% already scales by 1/4, and MP4's decoder takes
+ * 2 dB off. Feed a common reference through those stages and the worker. */
+static void case_usb_headroom(void)
+{
+	static mix_ring q[MIX_COUNT];
+	int16_t buf[2 * MIX_PERIOD];
+	struct pollfd fds[INPUTS] = { 0 };
+	pcm_out o = { 0 };
+
+	int16_t song[] = { 7943, -7943, 32767, -32768 }, out[4];
+	unsetenv("ZYPEROS_USB_BT");
+	assert(!mix_usb_headset("bt_test"));
+	assert(mix_direct_player("bt_test", song, out, 2) == song);
+	assert(mix_direct_game_gain("bt_test", 0.7943f) == 1);
+	setenv("ZYPEROS_USB_BT", "1", 1);
+	assert(mix_usb_headset("bt_test"));
+	assert(!mix_usb_headset("") && !mix_usb_headset("default") && !mix_usb_headset("usb"));
+	assert(mix_direct_game_gain("", 0.7943f) == 0.7943f);
+	assert(mix_direct_game_gain("usb", 0.7943f) == 1);
+	assert(mix_direct_player("default", song, out, 2) == song);
+	assert(mix_direct_player("usb", song, out, 2) == song);
+	assert(mix_direct_player("bt_test", song, out, 2) == out);
+	assert(out[0] == 1985 && out[1] == -1985 && out[2] == 8191 && out[3] == -8192);
+	assert(song[0] == 7943 && song[3] == -32768);
+	assert((int)(10000 * mix_direct_game_gain("bt_test", 0.7943f)) == out[0]);
+	assert((int)(10000 * MIX_BT_HEADROOM) == 7943);
+	F = NULL;
+	o.pcm = &o;
+	opens = closes + 1;
+	for (int mode = BTV_SOFTWARE; mode <= BTV_NATIVE; mode++) {
+		mix_request r = on("bt_test", MIX_LEVELS, false);
+		r.bt.mode = mode;
+		for (unsigned k = MIX_GAME; k < MIX_COUNT; k++) {
+			input in[INPUTS] = { 0 };
+			program prog = { 0 };
+			int gain = PCMMIX_UNITY;
+			const int wanted = k == MIX_UI || k == MIX_PREVIEW ? 10000 : 1986;
+			mix_client c = { .q = &q[k], .fd = -1 };
+
+			in[k] = (input){ .source = k, .q = &q[k], .local_gain = 0.7943f };
+			block(buf, MIX_PERIOD, k == MIX_PLAYER ? 7943 : 10000);
+			if (k == MIX_MENU) {
+#ifdef MIX_TEST_MENU
+				int half = bgm_gain(5, 1, 1);
+				bgm_apply(buf, MIX_PERIOD, half, half);
+#else
+				block(buf, MIX_PERIOD, 2500);
+#endif
+			}
+			mix_boost(&c, BOOST_VOL_CELLS * BOOST_DB_CELL);
+			assert(mix_write(&c, buf, MIX_PERIOD) == MIX_PERIOD);
+			mix_playing(&c, true);
+			assert(render(fds, in, &o, &prog, &gain, &r) == WROTE_FRAMES);
+			CK(abs(samples[0] - wanted) <= 1 && abs(samples[1] + wanted) <= 1,
+			   "USB mode %d input %u got %d, %d wanted +/-%d", mode, k, samples[0], samples[1], wanted);
+		}
+		/* With MP4 playing, only the game follows Game Volume. Check
+		 * that neither source gets the quarter gain a second time. */
+		for (int level = 0; level <= MIX_LEVELS; level += MIX_LEVELS / 2) {
+			input in[INPUTS] = { 0 };
+			program prog = { 0 };
+			int gain = PCMMIX_UNITY;
+			const int wanted = 1986 + 1986 * level / MIX_LEVELS;
+			r.game = level;
+			for (unsigned k = MIX_GAME; k <= MIX_PLAYER; k++) {
+				mix_client c = { .q = &q[k], .fd = -1 };
+				in[k] = (input){ .source = k, .q = &q[k], .local_gain = 1 };
+				block(buf, MIX_PERIOD, k == MIX_PLAYER ? 7943 : 10000);
+				assert(mix_write(&c, buf, MIX_PERIOD) == MIX_PERIOD);
+				mix_playing(&c, true);
+			}
+			assert(render(fds, in, &o, &prog, &gain, &r) == WROTE_FRAMES);
+			CK(abs(samples[0] - wanted) <= 1 && abs(samples[1] + wanted) <= 1,
+			   "USB mode %d game %d over MP4 got %d, %d wanted +/-%d", mode, level, samples[0], samples[1], wanted);
 		}
 	}
 }
@@ -998,6 +1104,7 @@ static int cases(const char *which)
 		{ "boost", case_boost }, { "between", case_between }, { "mute", case_mute },
 		{ "tail", case_tail }, { "speaker", case_speaker },
 		{ "headset", case_headset },
+		{ "usb-headroom", case_usb_headroom },
 		{ "handoff", case_handoff },
 #ifdef MIX_TEST_MENU
 		{ "menu", case_menu },

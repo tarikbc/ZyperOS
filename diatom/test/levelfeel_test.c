@@ -52,7 +52,8 @@ int      diatom_port_level_read(diatom_level_kind kind) { return pos[kind]; }
 void     diatom_port_level_write(diatom_level_kind kind, int p) { pos[kind] = p; }
 uint32_t diatom_port_level_keys(void) { return keys; }
 void     diatom_port_level_shown(diatom_level_kind kind, int p, int n) { (void)kind; (void)p; (void)n; }
-void     diatom_port_level_look(const osdbar_look *look) { (void)look; }
+static osdbar_look last_look;
+void     diatom_port_level_look(const osdbar_look *look) { last_look = *look; }
 void     diatom_port_level_lift(int lift) { (void)lift; }
 int      diatom_port_level_boost_cells(void) { return 0; }
 bool     diatom_port_level_plugged(void) { return false; }
@@ -262,6 +263,29 @@ int main(void)
 	listen();
 	press(DIATOM_LEVEL_KEY_VOLUME_DOWN, 10);
 	ck(pops_in(at, peak, 64, false, 0) == 0, "a press at 0: none");
+
+	diatom_levels_bluetooth(true);
+	diatom_levels_set(DIATOM_LEVEL_VOLUME, 20, 21, 1);
+	listen();
+	press(DIATOM_LEVEL_KEY_VOLUME_UP, 10);
+	ck(diatom_levels_boost(DIATOM_LEVEL_VOLUME) == 2 &&
+	   pops_in(at, peak, 64, false, 0) == 1 && peak[0] == wav_peak,
+	   "Bluetooth: the red bar advances with no software boost on the pop");
+	diatom_levels_set(DIATOM_LEVEL_VOLUME, 20, 21, 9);
+	listen();
+	press(DIATOM_LEVEL_KEY_VOLUME_UP, 20);
+	ck(diatom_levels_boost(DIATOM_LEVEL_VOLUME) == 10 && last_look.ncells == 6 &&
+	   last_look.fill[2] == 1 && last_look.fill[3] == 0,
+	   "Bluetooth: ten steps fill exactly three of six cells");
+	diatom_levels_set(DIATOM_LEVEL_VOLUME, 20, 21, 20);
+	listen();
+	press(DIATOM_LEVEL_KEY_VOLUME_DOWN, 20);
+	ck(diatom_levels_boost(DIATOM_LEVEL_VOLUME) == 19 && fabsf(last_look.fill[5] - 0.7f) < 0.001f &&
+	   pops_in(at, peak, 64, false, 0) == 1 && peak[0] == wav_peak,
+	   "Bluetooth: one step below full partially empties the sixth cell without gain");
+	diatom_levels_bluetooth(false);
+	ck(!diatom_levels_boost(DIATOM_LEVEL_VOLUME), "leaving the headset clears the game's twenty-step scale");
+	diatom_levels_set(DIATOM_LEVEL_VOLUME, 0, 21, 0);
 
 	/* the brightness: its top taps, it never pops */
 	listen();

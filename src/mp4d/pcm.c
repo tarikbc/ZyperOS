@@ -265,6 +265,7 @@ static void underrun(void)
  * an underrun on the way, then the output's queue measured for pcm_queued */
 static long write_out(const int16_t *frames, int n)
 {
+	int16_t scaled[2 * AHEAD_WRITE];
 	snd_pcm_sframes_t d = 0;
 	const int all = n;
 	int failed = 0;
@@ -278,6 +279,9 @@ static long write_out(const int16_t *frames, int n)
 		g_written += n;
 		return n;
 	}
+	/* ahead.c hands over at most AHEAD_WRITE frames. Scale once, before
+	 * any partial ALSA writes. A shared stream is leveled by its worker. */
+	frames = mix_direct_player(g_sink, frames, scaled, n);
 	while (g_pcm && n > 0) {
 		long t0 = now_ms(), took;
 		long w;

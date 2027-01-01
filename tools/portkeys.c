@@ -386,8 +386,12 @@ static const char *headset;
 
 static void headset_volume(void)
 {
-	if (!headset || L.vol < 0) return;
-	if (!btvol_set(headset, (L.vol * 127 + PK_VOL_MAX / 2) / PK_VOL_MAX, pkdev_muted()))
+	if (!headset) return;
+	int level = L.vol < 0 ? PK_VOL_MAX / 2 : L.vol;
+	if (!BO.software && bt_display(BO.control.value, PK_VOL_MAX) != level + pk_boost_cells(&BO, PK_VOLUME))
+		bt_report(&BO.control, headset, "/tmp/zyperos_btvol", now_ms(), true);
+	pk_bt_adjust(db, &L, &BO, -1);
+	if (!btvol_set(headset, BO.control.value, pkdev_muted()))
 		fprintf(stderr, "portkeys: cannot set headset volume and mute\n");
 }
 
@@ -2872,7 +2876,7 @@ static void level_pop(int did)
 	int v;
 
 	if (!boost_pops(OSDBAR_VOLUME, bar, did) || (v = pk_pop_voice(db)) < 0 || !pop_pcm[v]) return;
-	const float scale = boost_pop_scale(boost_pop_db(bar, BOOST_OPEN), pop_peak[v]);
+	const float scale = boost_pop_scale(pk_boost_gain(&BO), pop_peak[v]);
 	if (shared_pcm) {
 		if (!pkshutter_pop(pop_pcm[v], pop_frames[v], scale)) fprintf(stderr, "portkeys: volume pop dropped\n");
 	} else pk_pop(&BO, pop_pcm[v], pop_frames[v], scale);
@@ -2904,6 +2908,7 @@ static void bar_hold_done(int kind)
 static void press(const pk_step *s)
 {
 	char line[96];
+	pk_boost_route(db, &L, &BO);
 	int did = pk_press(db, &L, &BO, s, (uint32_t)now_ms(), line, sizeof line);
 	bool moved = did & BOOST_LEVEL, vol = s->kind != PK_BRIGHT;
 
@@ -2913,7 +2918,7 @@ static void press(const pk_step *s)
 		bar_show(OSDBAR_BRIGHT, L.bright, PK_BRIGHT_MAX);
 		if (moved || !s->held || (did & BOOST_GAIN)) port_gamma();
 	} else {
-		if (moved || !s->held) apply_volume();
+		if (moved || !s->held || (did & BOOST_GAIN)) apply_volume();
 		bar_show(OSDBAR_VOLUME, L.vol, PK_VOL_MAX);
 	}
 	/* And on the side lights, as the launcher does (src/sidelights.h) */
@@ -2937,6 +2942,11 @@ static void boost_clock(const pkkeys *k)
 	const uint32_t now = (uint32_t)now_ms();
 	int i;
 
+	if (pk_boost_route(db, &L, &BO)) apply_volume();
+	if (headset && !BO.software) {
+		int report = bt_report(&BO.control, headset, "/tmp/zyperos_btvol", now, false);
+		if (report >= 0 && pk_bt_adjust(db, &L, &BO, report)) headset_volume();
+	}
 	for (i = 0; i < 2; i++) {
 		const pk_kind kind = i ? PK_BRIGHT : PK_VOLUME;
 		const int did = pk_boost_tick(db, &BO, k, kind, now);
@@ -2947,7 +2957,8 @@ static void boost_clock(const pkkeys *k)
 			bar_show(OSDBAR_BRIGHT, L.bright, PK_BRIGHT_MAX);
 			port_gamma();
 		} else {
-			fprintf(stderr, "portkeys: volume boost +0 -> +%d dB (VOL+ held)\n", pk_boost_gain(&BO));
+			if (BO.headset) headset_volume();
+			else fprintf(stderr, "portkeys: volume boost +0 -> +%d dB (VOL+ held)\n", pk_boost_gain(&BO));
 			bar_show(OSDBAR_VOLUME, L.vol, PK_VOL_MAX);
 			level_pop(did);
 		}
@@ -3798,8 +3809,8 @@ static int menu_waiting(bool lock)
 		kill(-pg, SIGCONT);
 	}
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
-	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
-	pk_boost_load(db, &L, &BO);
+	if (!pk_boost_load(db, &L, &BO)) fprintf(stderr, "portkeys: cannot restore the volume boost\n");
+	apply_volume();   /* use the new bar, never the override from before the menu */
 	night_again();
 	fprintf(stderr, "portkeys: %s %ld ms while the port started: %s\n",
 	        lock ? "locked" : "the menu was up", now_ms() - t0,
@@ -4254,8 +4265,8 @@ static int menu_show_fb(const char *extra)
 	send_ended(child > 0, status);
 	menu_went(how, lost, sizeof lost);
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
-	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
-	pk_boost_load(db, &L, &BO);
+	if (!pk_boost_load(db, &L, &BO)) fprintf(stderr, "portkeys: cannot restore the volume boost\n");
+	apply_volume();   /* use the new bar, never the override from before the menu */
 	night_again();
 	over_load();
 	keys_load();
@@ -4399,8 +4410,8 @@ static int menu_over(const char *extra)
 	 * and the boosts it kept beside them, its gain written again (pkkeys.h);
 	 * and On-Screen Stats, as the menu left it */
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
-	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
-	pk_boost_load(db, &L, &BO);
+	if (!pk_boost_load(db, &L, &BO)) fprintf(stderr, "portkeys: cannot restore the volume boost\n");
+	apply_volume();   /* use the new bar, never the override from before the menu */
 	night_again();
 	over_load();
 	/* And the hotkeys, which the menu's Controls may have changed, with
@@ -7146,6 +7157,24 @@ int main(int argc, char **argv)
 	 * gain written to the file the port's plugin reads, so the port starts
 	 * with it; the backlight's lift below, with Night Mode's warmth */
 	pk_boost_init(&BO, NULL);
+	headset = getenv("ZYPEROS_PORT_HEADSET");
+	if (headset && !headset[0]) headset = NULL;
+	shared_pcm = !app_mode && follow_pid > 0 && getenv("ZYPEROS_MIX_PCM");
+	BO.headset = headset != NULL;
+	BO.sink = headset;
+	BO.shared_pcm = shared_pcm;
+	if (headset && getenv("ZYPEROS_USB_BT")) {
+		FILE *f = fopen("/tmp/zyperos_btsink", "r");
+		char name[32], seq[64], mode[16];
+		BO.software = true;
+		if (f) {
+			if (fgets(name, sizeof name, f) && fgets(seq, sizeof seq, f) && fgets(mode, sizeof mode, f)) {
+				name[strcspn(name, "\r\n")] = 0;
+				BO.software = strcmp(name, headset) || btvol_route(true, mode) == BTV_SOFTWARE;
+			}
+			fclose(f);
+		}
+	}
 	pk_looks_init(&LOOKS);
 	if (!pk_boost_load(db, &L, &BO))
 		fprintf(stderr, "portkeys: no file at %s for the volume boost's gain\n", BO.share_path);
@@ -7188,9 +7217,7 @@ int main(int argc, char **argv)
 	}
 	/* And the headset at the level saved, or silent under the switch, before
 	 * the port's first sound */
-	headset = getenv("ZYPEROS_PORT_HEADSET");
-	shared_pcm = !app_mode && follow_pid > 0 && getenv("ZYPEROS_MIX_PCM");
-	if (headset && !headset[0]) headset = NULL;
+	pk_boost_route(db, &L, &BO);
 	headset_volume();
 	pkset_zone_load(argc > 2 ? argv[2] : NULL);
 	/* Night Mode: the launcher left the table right as the port started */

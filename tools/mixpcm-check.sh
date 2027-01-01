@@ -21,6 +21,7 @@ run_mix() {
         "$W/mixpcm" "$@"
 }
 run_mix lines
+run_mix codec
 run_mix "$W/chain" shared
 ZYPEROS_RELAY=$W/zyrelay.so run_mix "$W/chain" shared-relay
 ZY_STATE_FDS=0,1 ZYPEROS_RELAY=$W/zyrelay.so run_mix "$W/try" zyperos-pcm write sdl openal poll never

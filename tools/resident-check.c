@@ -109,10 +109,13 @@ void plat_volume_set_pct(int pct) { (void)pct; }
 static int kept_vol_boost;
 static int game_boosts[32], n_game_boosts, boosts_at_take = -1;
 int  levels_boost(int kind) { return kind == OSDBAR_VOLUME ? kept_vol_boost : 0; }
+static bool bluetooth;
+static int bluetooth_level;
+bool levels_on_bluetooth(void) { return bluetooth; }
 void levels_from_game(int kind, int level, int boost)
 {
-	(void)level;
 	if (kind != OSDBAR_VOLUME) return;
+	if (bluetooth) bluetooth_level = level;
 	kept_vol_boost = boost;
 	if (boosts_at_take < 0) boosts_at_take = n_game_boosts;
 }
@@ -313,6 +316,17 @@ static void fake_game(int listener)
 		while ((nl = memchr(buf, '\n', used))) {
 			size_t len = (size_t)(nl - buf) + 1;
 
+			if (!strncmp(buf, "SETLEVEL\tkind=volume\tindex=3\tcount=21\tboost=0\tbluetooth=1\n", len)) {
+				/* First the previous game's full bar, then its unboosted
+				 * top, then SETLEVEL's own answer on an 11-position port. */
+				const char *reply = VOL_LEVEL(6) VOL_LEVEL(0)
+				    "LEVEL\tkind=volume\tindex=2\tcount=11\tboost=0\n";
+				if (write(c, reply, strlen(reply)) != (ssize_t)strlen(reply)) _exit(1);
+			}
+			if (!strncmp(buf, "SETLEVEL\tkind=volume\tindex=7\tcount=21\tboost=0\tbluetooth=0\n", len)) {
+				const char *reply = VOL_LEVEL(20) "LEVEL\tkind=volume\tindex=7\tcount=21\tboost=0\n";
+				if (write(c, reply, strlen(reply)) != (ssize_t)strlen(reply)) _exit(1);
+			}
 			/* The lid's save flush, answered once the SRAM is written */
 			if (!strncmp(buf, "FLUSH", 5)) {
 				if (write(c, "FLUSHED\n", 8) != 8) _exit(1);
@@ -1031,6 +1045,18 @@ int main(int argc, char **argv)
 		CHECK(boosts_were(second, 2),
 		      "the first frame's line from before SETLEVEL (1) is never told; SETLEVEL's 3 and a press's 4 are");
 		CHECK(boosts_at_take == 2 && kept_vol_boost == 4, "  ...before the end hands the 4 back");
+		bluetooth = true;
+		n_game_boosts = 0;
+		CHECK(plat_resident_set_volume(3, 21, 0) && plat_resident_line("PAUSE") &&
+		      plat_resident_wait() == RES_PAUSED && bluetooth_level == 4 &&
+		      !kept_vol_boost && n_game_boosts == 1,
+		      "only the headset's requested rung and cells survive the previous game's replies");
+		bluetooth = false;
+		n_game_boosts = 0;
+		CHECK(plat_resident_set_volume(7, 21, 0) && plat_resident_line("PAUSE") &&
+		      plat_resident_wait() == RES_PAUSED && !kept_vol_boost &&
+		      n_game_boosts == 1 && game_boosts[0] == 0,
+		      "leaving Bluetooth rejects twenty old headset steps before the codec reply");
 	}
 	/* The Screenshot hotkey (DESIGN.md 11.61): the launcher hears each shot
 	 * as Diatom takes it, for its shutter, and again when its file is said */

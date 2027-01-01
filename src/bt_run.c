@@ -4,6 +4,7 @@
 
 #include "aout_route.h"
 #include "bt_menu.h"
+#include "btcontrol.h"
 #include "btlook.h"
 #include "db.h"
 #include "i18n.h"
@@ -36,14 +37,17 @@ void bt_turn(bool on)
 	btjob_start(on ? BTJOB_ON : BTJOB_OFF, NULL, P_ROOT, P_USERDATA);
 }
 
+static void headset_name(const char *mac, char name[32])
+{
+	snprintf(name, 32, "bt_%s", mac);
+	for (int i = 3; name[i]; i++) if (name[i] == ':') name[i] = '_';
+}
+
 /* launch.sh has published `mac` and MP4's sound, if it plays, is on it */
 static bool routed_to(const char *mac)
 {
 	char want[32];
-	int i;
-
-	snprintf(want, sizeof want, "bt_%s", mac);
-	for (i = 3; want[i]; i++) if (want[i] == ':') want[i] = '_';
+	headset_name(mac, want);
 	return !strcasecmp(aout_bt_sink(), want) &&
 	       (!mp4c_heard() || !strcasecmp(mp4c_sink_now(), want));
 }
@@ -79,6 +83,17 @@ void bt_follow(void)
 	if (j.id != g_handled) {
 		g_handled = j.id;
 		btlook_again(j.kind == BTJOB_ON || j.kind == BTJOB_OFF);
+		if (j.kind == BTJOB_FORGET && j.err == BT_OK) {
+			char sink[32];
+			headset_name(j.mac, sink);
+			const btvol_mode modes[] = { BTV_NATIVE, BTV_SOFTWARE };
+			for (int i = 0; i < 2; i++) {
+				bt_control c;
+				bt_control_key(&c, sink, modes[i]);
+				if (c.key[0] && !db_del(db_dev(), c.key))
+					fprintf(stderr, "bt: cannot forget headset volume\n");
+			}
+		}
 		g_chosen[0] = '\0';
 		/* A USB adapter's sound goes to the one that plays (BlueALSA), and
 		 * a second link can be a pad, not another headset: none let go */

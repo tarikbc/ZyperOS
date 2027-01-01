@@ -3304,9 +3304,8 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		{
 			int vol = plat_volume_get(), bri = plat_brightness_get();
 
-			if (vol >= 0)
-				plat_resident_line("SETLEVEL\tkind=volume\tindex=%d\tcount=%d\tboost=%d",
-				                   vol, PLAT_VOL_MAX + 1, levels_boost(OSDBAR_VOLUME));
+			if (vol >= 0 && !plat_resident_set_volume(vol, PLAT_VOL_MAX + 1, levels_boost(OSDBAR_VOLUME)))
+				fprintf(stderr, "audio: could not restore the game's volume\n");
 			if (bri >= 0)
 				plat_resident_line("SETLEVEL\tkind=brightness\tindex=%d\tcount=%d\tboost=%d",
 				                   bri, PLAT_BRIGHT_MAX + 1, levels_boost(OSDBAR_BRIGHT));

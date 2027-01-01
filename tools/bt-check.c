@@ -20,7 +20,7 @@
  * Links src/bt.c and NOT SDL.
  */
 #include "../src/bt.h"
-#include "../src/btvol.h"
+#include "../src/btcontrol.h"
 #include "../src/bt_menu.h"
 #include "../src/btjob.h"
 #include "../src/btlook.h"
@@ -821,6 +821,47 @@ static void the_setting(void)
 	ck(bt_pref_now(true, true, true) && !bt_pref_now(true, true, false), "USB: only when it did");
 }
 
+static void volume_range(void)
+{
+	const int steps = BOOST_BT_STEPS;
+	ck(btvol_position(0, 20, 0, steps) == 0 && btvol_position(10, 20, 0, steps) == 32 &&
+	   btvol_position(20, 20, 0, steps) == 63, "Bluetooth ordinary volume: off, midpoint and ceiling");
+	int last = 0;
+	bool rising = true, inverse = true, guarded = true, exact = true;
+	for (int rung = 1; rung <= 40; rung++) {
+		int level = rung < 20 ? rung : 20, red = rung - level;
+		int value = btvol_position(level, 20, red, steps);
+		rising &= (value - last == 3 || value - last == 4) && (red ? value > 63 : value <= 63);
+		inverse &= bt_display(value, 20) == rung;
+		last = value;
+	}
+	for (int red = 0; red <= steps; red++) {
+		int limit = btvol_position(20, 20, red, steps);
+		for (int hv = 0; hv <= 127; hv++) {
+			bt_control c = { .value = limit, .rejected = -1 };
+			bool correct = bt_adjust(&c, 20, 20, red, hv);
+			guarded &= correct == (hv > limit) && c.value <= limit;
+			if (!correct) {
+				int rung = bt_display(c.value, 20);
+				int lvl = rung > 20 ? 20 : rung;
+				bt_adjust(&c, lvl, 20, rung - lvl, -1);
+				exact &= c.value == hv && (lvl == 0) == (hv == 0);
+			}
+		}
+	}
+	ck(steps == 20 && rising && last == 127 && inverse, "40 steps round trip in increments of three or four");
+	ck(guarded && btvol_position(19, 20, steps, steps) <= 63 &&
+	   btvol_position(20, 20, steps + 1, steps) == 63,
+	   "a remote press or stale count cannot unlock red steps");
+	ck(exact, "every allowed headset value survives rounding the indicator and polling again");
+	bt_control c;
+	bt_control_key(&c, "bt_aa_01_02_03_04_ff", BTV_NATIVE);
+	ck(!strcmp(c.key, "btvolume.AA01020304FF"), "headset keys use the normalized remote address");
+	bt_control_key(&c, "bt_aa_01_02_03_04_zz", BTV_NATIVE);
+	ck(!c.key[0] && bt_restore(&c, 127, 3, 20) == 3 && c.value == 9,
+	   "malformed addresses and an out-of-range saved level cannot restore an override");
+}
+
 int main(int argc, char *argv[])
 {
 	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) {
@@ -830,6 +871,7 @@ int main(int argc, char *argv[])
 	setvbuf(stdout, NULL, _IOLBF, 0);   /* the last line said, if the alarm ends it */
 	alarm(120);
 	the_setting();
+	volume_range();
 	ck(btvol_route(false, NULL) == BTV_KEEP, "UART keeps its existing volume control");
 	ck(btvol_route(true, NULL) == BTV_SOFTWARE && btvol_route(true, "") == BTV_SOFTWARE,
 	   "older USB sink records use BlueALSA software volume");

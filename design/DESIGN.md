@@ -2586,7 +2586,25 @@ the boost opening, also, a sound feedback on the volume like macos does".
 Until then a volume press made no sound, the media's own was the feedback,
 and the motor tapped only as the boost opened.)*
 
-- **Volume:** six cells of 3 dB, up to +18 dB (2 dB and +12 dB until 2026-11-20, when each step got a little more boost; four cells, +12 dB, on the R36S, its profile's `boost_vol_cells`), a bit more than a step under
+- **Bluetooth volume** uses the same gesture and bar at Home, in Quick
+  Settings, in the player and in games. The normal bar spans 0–63 of 127.
+  Twenty extra steps span 64–127. The opening gesture takes the first
+  step to 66. Each step fills 3/10 of a visible red cell. Ten steps fill
+  three cells and twenty fill all six, even where local audio uses four.
+  The headset sets the gain. There is no software boost on the program
+  or feedback pop. MP4's lock screen requires an already open bar.
+  A headset can turn down the override but cannot open it. An accepted
+  report keeps its exact position. Only the display rounds. The device
+  database keeps ordinary positions per headset address across adapters,
+  separately for native and software control. Changing outputs or
+  reconnecting clears the red steps.
+- **USB Bluetooth playback** matches games and MP4 to the 50% Menu Music
+  setting. Its squared gain is 0.25. Direct playback applies that fixed
+  gain once per source. The shared mixer applies it once to the combined
+  game and player signal before adding the menu. All three keep 2 dB of
+  headroom, taken in the decoder for MP4. Moving the Menu Music slider
+  changes only the menu.
+- **The original software boost** has six cells of 3 dB, up to +18 dB (2 dB and +12 dB until 2026-11-20, when each step got a little more boost; four cells, +12 dB, on the R36S, its profile's `boost_vol_cells`), a bit more than a step under
   the top (1.8 dB on the Pixel 2's and the R36S's speaker, 2.3 on the Brick). The gain is software,
   in src/eqdsp.h after the equalizer's bands, moving over 20 ms, with a
   limiter that keeps every peak under -1 dB of full scale (down at once, back

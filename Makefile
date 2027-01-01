@@ -851,9 +851,10 @@ build-native/boost-check: tools/boost-check.c src/boost.h src/osdbar.h src/desig
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/boost-check.c -lm
 
 build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/boost.h src/osdbar.h \
-                           src/design.h src/platform.h src/mp4c.h src/uisound.h FORCE
+                           src/design.h src/platform.h src/mp4c.h src/uisound.h src/aout_route.c src/btvol.h src/btcontrol.h FORCE
 	@mkdir -p build-native
-	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
+	@sed -n '/^static btvol_target bt_volume_follow(/,/^}/p' src/aout_route.c > build-native/bt-follow.inc
+	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Ibuild-native $$(sdl2-config --cflags) \
 	      -o $@ tools/levels-check.c src/levels.c -lm
 
 # The toast's painter and its place (src/toast.c, src/toastplace.h): whole
@@ -1268,7 +1269,7 @@ check-pkkeys: build-native/pkkeys-check
 build-native/pkkeys-check: tools/pkkeys-check.c tools/pkkeys.c tools/pkkeys.h src/keyrepeat.h \
                            src/device/pixel2_levels.h src/device/rk817_levels.h src/device/usbdac_levels.h src/audioout.c src/audioout.h \
                            src/pixel2speaker.h \
-                           src/boost.h src/osdbar.h src/design.h src/eqdsp.h \
+                           src/boost.h src/osdbar.h src/design.h src/eqdsp.h src/eq.h src/btcontrol.h src/btvol.h \
                            tools/pkhot.c tools/pkhot.h diatom/src/chord.c diatom/src/chord.h \
                            tools/pkkbd.c tools/pkkbd.h tools/pkshot.c tools/pkshot.h src/p8draw.c src/p8draw.h \
                            tools/pkvpad.c tools/pkvpad.h tools/pkcopy.c tools/pkcopy.h tools/pkmotor.c tools/pkmotor.h src/portpad.h \
@@ -4974,16 +4975,25 @@ build-native/sort-check: tools/sort-check.c src/sort.h src/library.h src/stats.c
 # them.
 # And no file but bt.c calls what waits: a job does it (src/btjob.h).
 BT_WAITS = bt_(status|mark_connected_now|pair|connect|power|up|down|disconnect|disconnect_others|forget|asoundrc|loop_start|usb_switch)
+ifeq ($(shell uname -s),Linux)
+check-bt: build-native/bt-mixer-check
+build-native/bt-mixer-check: tools/bt-mixer-check.c src/btvol.c src/btvol.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -o $@ tools/bt-mixer-check.c src/btvol.c
+endif
 check-bt: build-native/bt-check
 	@! grep -nE '(^|[^a-z_])$(BT_WAITS)\(' $(filter-out src/bt.c,$(wildcard src/*.c)) || \
 	  { echo "  FAIL these wait on the launcher's loop: start a job (src/btjob.h)"; exit 1; }
 	@./build-native/bt-check
+ifeq ($(shell uname -s),Linux)
+	@./build-native/bt-mixer-check
+endif
 	@sh tools/bt-script-check.sh
 	@python3 tools/usb-radio-check.py
 
 BT_CHECK_SRC = tools/bt-check.c src/bt.c src/bt_menu.c src/private.c src/capsay.c src/menu.c src/btjob.c src/btlook.c src/spawnread.c \
                src/keyhints.c src/spawn.c src/atomic.c
-build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/btvol.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
+build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/btvol.h src/btcontrol.h src/boost.h src/bt_menu.h src/private.h src/menu.h src/btjob.h src/btlook.h \
                       src/spawnread.h src/spawn.h src/atomic.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \

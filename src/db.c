@@ -1690,6 +1690,11 @@ void db_dump(db *d, FILE *out)
 	while (sqlite3_step(st) == SQLITE_ROW) {
 		k = sqlite3_column_text(st, 0);
 		v = sqlite3_column_text(st, 1);
+		/* Headset addresses are part of the key itself. */
+		if (k && !strncmp((const char *)k, "btvolume.", 9)) {
+			fprintf(out, "  btvolume.[headset] %s\n", v ? (const char *)v : "");
+			continue;
+		}
 		/* THE SECRETS ARE COUNTED, NOT PRINTED. This tool exists because
 		 * there is no sqlite3 on the device, so it is run over adb and its
 		 * output lands in a terminal, a log, a paste or a screen share. It

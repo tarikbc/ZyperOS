@@ -241,6 +241,18 @@ void eq_share_port_set(int level, bool muted, bool wired)
 
 unsigned eq_share_port_get(void) { return eq_port_get(share_map()); }
 
+void eq_share_port_route(bool active, int level)
+{
+	eq_share *s = share_map();
+	if (!s) { fprintf(stderr, "audio: cannot share port route\n"); return; }
+	unsigned next = (eq_port_word(s) & ~(EQ_BT_ACTIVE | EQ_BT_RUNG)) + 2 * EQ_BT_ACTIVE;
+	if (active) next |= EQ_BT_ACTIVE | ((unsigned)level & EQ_BT_RUNG);
+	__atomic_store_n(&s->port_bt, next, __ATOMIC_RELEASE);
+}
+
+unsigned eq_share_port_word(void) { return eq_port_word(share_map()); }
+bool eq_share_port_step(unsigned was, unsigned next) { return eq_port_step(share_map(), was, next); }
+
 bool eq_share_cut(bool cut)
 {
 	eq_share *map = share_map();
@@ -307,6 +319,7 @@ static eq_share *share_map(void)
 			map->gain = 0;
 			map->cut = 0;
 			map->pad = 0;
+			map->port_bt = 0;
 			map->magic = EQ_SHARE_MAGIC;
 		}
 	}

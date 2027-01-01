@@ -449,6 +449,7 @@ static void parse_line(char *line, diatom_msg *out)
 		/* SETLEVEL's boost past the top, added in proto 14 as unknown keys
 		 * are: an older Diatom ignores it and keeps no boost */
 		else if (!strcmp(field, "boost")) out->boost = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "bluetooth")) out->bluetooth = !strcmp(v, "1");
 		/* OVERLAY's duration, into the same int. A second integer field whose
 		 * only difference is which verb reads it would be two names for one
 		 * slot, which is how the launcher ends up setting the wrong one. */

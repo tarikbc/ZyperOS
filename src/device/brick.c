@@ -1294,7 +1294,7 @@ static int ctl_io(const char *name, long *val, int write)
  * writes below are 0.48 ms each with a 0.59 ms tail. */
 static void levels_save(void)
 {
-	db_set_int(db_dev(), "volume", cur_vol);
+	if (!levels_on_bluetooth()) db_set_int(db_dev(), "volume", cur_vol);
 	db_set_int(db_dev(), "brightness", cur_bright);
 }
 

@@ -440,6 +440,7 @@ static int run(void *unused)
 		g0 = p.gain;
 		if (p.fade < p.fade_len) p.fade += n;
 		g1 = bgm_gain(g.volume, p.fade, p.fade_len);
+		if (!mix_enabled() && mix_usb_headset(p.at)) g1 = (int)(g1 * MIX_BT_HEADROOM);
 		bgm_apply(g_out, n, g0, g1);
 		eq_follow(&p, n);
 		if (g.left != g.right) bgm_one_side(g_out, n, g.left);
