@@ -6,5 +6,5 @@ CHECKS += check-report-walk
 #| the file's name saying so; and Report a Bug with a way out sends both to a stand-in Board and puts
 #| the card's copy aside (builds the host launcher)
 
-check-report-walk: native
+check-report-walk: native transfer-walk-launcher
 	@python3 tools/report-walk-check.py

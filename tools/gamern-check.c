@@ -1832,6 +1832,10 @@ static void every_case(void)
 				n++;
 				bad += !cells(2, kinds, c);
 			} while (next_cell(&c[1]));
+			/* Each save has a full set of state cases. Their real fsyncs
+			 * can outlast check-run's silence limit on a busy disk. */
+			printf("  save with %s: %d cases checked so far, %d failed\n", KIND[k].end, n, bad);
+			fflush(stdout);
 		} while (next_cell(&c[0]));
 	}
 	printf("  %d cases\n", n);

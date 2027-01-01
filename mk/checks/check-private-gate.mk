@@ -1,4 +1,5 @@
 CHECKS += check-private-gate
+#@ quiet
 #| a frame with a secret goes up only once a capture says it is hidden, which looks again once the
 #| last one has left the panel (src/private.c, src/capsay.c), against captures that answer, are slow,
 #| say nothing, hang and end by themselves, and against its door (src/zycap/serve.c) with a menu over

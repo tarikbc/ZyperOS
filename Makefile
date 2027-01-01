@@ -146,7 +146,7 @@ check-checkrun:
 # run: two of them building it at once linked an object half written.
 check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
-		$(MAKE) --no-print-directory native && \
+		$(MAKE) --no-print-directory transfer-walk-launcher && \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub >/dev/null; \
 	fi
 	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check \
@@ -4544,6 +4544,12 @@ build-native/gamenames-check: tools/gamenames-check.c src/db.c src/library.c src
 # Host build of the launcher, for working on how the shelf looks.
 native:
 	$(MAKE) $(NATIVE_J) -f mk/native.mk VERSION=$(VERSION)
+
+# Shared by check-report-walk and check-hdmi-walk. Build once in check-prep
+# before the two checks can start in parallel.
+.PHONY: transfer-walk-launcher
+transfer-walk-launcher: native tools/transfer-walk.c
+	@$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) build-native/zyperos-transfer
 
 # The Pixel 2's card payload from this tree, against plastron's SDK (its make
 # sdk), in Docker: build/px2/payload/ZyperOS, for tools/px2-deploy.sh or

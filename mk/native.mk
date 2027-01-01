@@ -138,6 +138,11 @@ MAIN_SRC += src/clipcontrols.c
 $(BUILD)/zyperos-shortoff: src/boardtest_screen.c $(OBJS) $(HDRS) tools/hostsync.c
 	$(CC) $(CFLAGS) -DOFF_WAIT_S=2 -o $@ src/boardtest_screen.c $(filter-out $(OBJ)/boardtest_screen.o,$(OBJS)) tools/hostsync.c $(LDLIBS)
 
+# File Transfer on a scratch card, with the port picked by the kernel.
+$(BUILD)/zyperos-transfer: tools/transfer-walk.c $(OBJS) $(HDRS) tools/hostsync.c
+	$(CC) $(CFLAGS) -DHARE_PORTS=0 -Dhttpd_start=transfer_walk_start -o $@ src/hare.c tools/transfer-walk.c \
+	      $(filter-out $(OBJ)/hare.o,$(OBJS)) tools/hostsync.c $(LDLIBS)
+
 # Focused home behavior and renderer checks use the real production modules:
 # the launcher's own objects, all but main.c's and the files split out of it
 # (MAIN_SRC), which need main.c's own symbols.

@@ -18,6 +18,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import socket
 import struct
@@ -180,18 +181,21 @@ def main():
     desk = desk_module()
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-deskcheck-'))
     try:
-        # Every handheld tools/desk runs, at the panel it reads from the
-        # profile: the launcher's own `state` says the same, or it fails
-        (tmp / 'splash').write_text('#!/bin/sh\nwhile :; do sleep 0.2; done\n')
-        (tmp / 'splash').chmod(0o755)
-        beside = subprocess.Popen([str(tmp / 'splash')])
-        for device in desk.DEVICES:
-            if device != 'desktop':
-                run(desk, tmp, device, desk.PANEL[device])
-        check(beside.poll() is None, 'a program of this computer named splash still runs after their first frames '
-                                     f'({"it does" if beside.poll() is None else f"ended, {beside.returncode}"})')
-        beside.kill()
-        beside.wait()
+        # The first frame on Linux once sent SIGUSR1 to check-kernelfb's
+        # splash by name. Keep a namesake reading a pipe until the last
+        # launcher has quit. macOS restricts copies of its system programs
+        # to their original paths, so build the stand-in by its own name.
+        splash = tmp / 'splash'
+        subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-x', 'c', '-', '-o', str(splash)],
+                       input="#include <stdio.h>\nint main(void) { return getchar() != 'q'; }\n", text=True, check=True)
+        with subprocess.Popen([str(splash)], stdin=subprocess.PIPE) as other:
+            name = subprocess.check_output(['ps', '-p', str(other.pid), '-o', 'ucomm='], text=True).strip()
+            check(name == 'splash', f'a separate splash is running ({name})')
+            for device in desk.DEVICES:
+                if device != 'desktop':
+                    run(desk, tmp, device, desk.PANEL[device])
+            other.communicate(b'q')
+        check(other.returncode == 0, f'desk mode leaves the other splash alone (exit {other.returncode})')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'desk: {"all passed" if not fails else f"{len(fails)} failed"}')

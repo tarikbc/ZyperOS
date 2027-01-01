@@ -1,4 +1,7 @@
 CHECKS += check-share
+# The two ends have 300 s for 4096 files. Keep that transfer off the
+# all-core screenshot pool, as for the other heavy checks.
+#@ slots: 1
 #| Share Games' two ends on the host (`src/share.h`), each over a scratch card, on loopback: the
 #| receiver found (WHO, HERE), the offer named and its list posted to File Transfer's server in
 #| its share mode, each game judged against the receiver's card (new, Already here by both ends'

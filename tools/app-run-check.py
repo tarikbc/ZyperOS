@@ -867,7 +867,10 @@ def one_shell(tmp, shell, name):
     check(sent is not None and term is not None and term - sent < SOON,
           f'Quit: its TERM within {SOON:.0f} s '
           f'({"none" if term is None or sent is None else "%.2f s" % (term - sent)})')
-    check('app: ended, 0' in log and 'killing it' not in log, 'it ends by its own TERM (status 0), never killed')
+    ended = 'app: ended, 0' in log and 'killing it' not in log
+    check(ended, 'it ends by its own TERM (status 0), never killed')
+    if not ended:
+        print(f'    {name}:', [line for line in log.splitlines() if 'app:' in line or 'killing it' in line])
     own = card / 'Apps/block-drop/log.txt'
     check(own.exists() and 'block-drop says hello' in own.read_text() and 'app: block-drop, ' in own.read_text(),
           'its output is in Apps/<id>/log.txt, under the start\'s own line')

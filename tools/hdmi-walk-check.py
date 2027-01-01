@@ -12,6 +12,7 @@ import importlib.machinery
 import http.client
 import importlib.util
 import os
+import socket
 import shutil
 import subprocess
 import sys
@@ -24,7 +25,7 @@ import deskwalk as dw
 import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / 'build-native/zyperos'
+BINARY = ROOT / 'build-native/zyperos-transfer'
 LYRIC = 'Handover line'
 HALF = b'z' * 65536
 # The newest first, as Album's Library shows them
@@ -51,28 +52,50 @@ def to_menu_row(w, tab, row):
     return w.at(tab) and w.to('down', row, tab, most=24)
 
 
-def upload(w):
-    """Half a file sent to File Transfer's page, signed in; the connection the
-    other half goes on, or None"""
-    if not dw.until(lambda: 'PIN' in w.drawn(), 10):
-        return None
-    for port in (80, 8080, 8081):
-        h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+class TransferWalk(dw.Walk):
+    """Use the scratch launcher's real session. The drawing log lists each
+    string only once, so it cannot tell us which PIN digits repeat."""
+    def __init__(self, sock, log, env):
+        self.channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with child, log.open('w') as out:
+            fd = child.fileno()
+            proc = subprocess.Popen([str(BINARY), '--device', 'pixel2'], pass_fds=(fd,),
+                                    env=dict(env, ZYPEROS_DESK_SOCK=str(sock), TRANSFER_WALK_FD=str(fd)),
+                                    stdout=out, stderr=subprocess.STDOUT)
+        super().__init__(sock, proc, log)
+
+    def close(self):
+        self.channel.close()
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait()
+        self.sock.unlink(missing_ok=True)
+
+    def sign_in(self):
+        self.channel.settimeout(dw.CEILING)
+        pin, port = self.channel.recv(64).split()
+        h = http.client.HTTPConnection('127.0.0.1', int(port), timeout=dw.CEILING)
         try:
-            h.request('POST', '/api/auth', dw.pin(w.sock))
+            h.request('POST', '/api/auth', pin)
             r = h.getresponse()
             r.read()
-        except (OSError, http.client.HTTPException):
-            continue
-        if r.status != 200:
-            continue
-        h.putrequest('PUT', '/api/file?p=roms/NES/hdmi-wait.nes')
-        h.putheader('Cookie', r.getheader('Set-Cookie').split(';')[0])
-        h.putheader('Content-Length', str(2 * len(HALF)))
-        h.endheaders()
-        h.send(HALF)
-        return h
-    return None
+            if r.status != 200:
+                raise RuntimeError(f'File Transfer sign-in returned HTTP {r.status}')
+            return int(port), r.getheader('Set-Cookie').split(';')[0]
+        finally:
+            h.close()
+
+
+def upload(w):
+    """Half a file sent to File Transfer, with the connection still open."""
+    port, cookie = w.sign_in()
+    h = http.client.HTTPConnection('127.0.0.1', port, timeout=dw.CEILING)
+    h.putrequest('PUT', '/api/file?p=roms/NES/hdmi-wait.nes')
+    h.putheader('Cookie', cookie)
+    h.putheader('Content-Length', str(2 * len(HALF)))
+    h.endheaders()
+    h.send(HALF)
+    return h
 
 
 def main():
@@ -96,7 +119,7 @@ def main():
         changed = tmp / (name + '-change')
         env = desk.card_env(card, None)
         env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
-                   ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(flags),
+                   ZYPEROS_FLAG_DIR=str(flags),
                    ZYPEROS_CTL_DIR=str(tmp / (name + '-ctl')),
                    ZYPEROS_DIATOM_SOCKET=str(tmp / (name + '-diatom.sock')),
                    ZYPEROS_DIATOM_PIDFILE=str(tmp / (name + '-diatom.pid')),
@@ -111,49 +134,45 @@ def main():
             log = tmp / f'{name}-{turn}.log'
             changed.unlink(missing_ok=True)
             (flags / 'zyperos_display').unlink(missing_ok=True)
-            with log.open('w') as out:
-                p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env,
-                                     stdout=out, stderr=subprocess.STDOUT)
-                w = dw.Walk(sock, p, log)
-                try:
-                    ready = w.up() and (enter(w) if enter else w.at('systems'))
-                    if repeat and turn:
-                        # A restart consumed the old marker before charging drew again,
-                        # even when the boot's charging flag has been taken.
-                        ready = ready and not (flags / 'zyperos_charge_display').exists()
-                    up = None
-                    if ready and sending:
-                        up = upload(w)
-                        ready = up is not None and dw.until(
-                            lambda: list(card.rglob('*hdmi-wait.nes*')), 10)
-                    if ready and sending == 'came':
-                        changed.write_text('a TV')
-                        time.sleep(2)
-                        ready = p.poll() is None
-                        if ready:
-                            up.send(HALF)
-                            ready = up.getresponse().status in (200, 201)
-                    elif ready:
-                        changed.touch()
-                    ended = ready and dw.until(lambda: p.poll() is not None, 15)
-                    ok = (ended and p.returncode == 0 and (flags / 'zyperos_display').exists()
-                          and not (flags / 'zyperos_poweroff').exists())
-                    if sending == 'came':
-                        ok = ok and any(f.stat().st_size == 2 * len(HALF)
-                                        for f in card.rglob('hdmi-wait.nes'))
-                    if repeat:
-                        ok = ok and (flags / 'zyperos_charge_display').exists()
-                    print(f'  {"ok  " if ok else "FAIL"} {name}: handover from the screen' +
-                          (' on restart' if turn else ''))
-                    if not ok:
-                        failures.append(name)
-                        print(w.text()[-1800:])
-                        break
-                finally:
-                    if p.poll() is None:
-                        p.kill()
-                    p.wait()
-                    sock.unlink(missing_ok=True)
+            w = TransferWalk(sock, log, env)
+            p = w.proc
+            up = None
+            try:
+                ready = w.up() and (enter(w) if enter else w.at('systems'))
+                if repeat and turn:
+                    # A restart consumed the old marker before charging drew again,
+                    # even when the boot's charging flag has been taken.
+                    ready = ready and not (flags / 'zyperos_charge_display').exists()
+                if ready and sending:
+                    up = upload(w)
+                    ready = dw.until(lambda: list(card.rglob('*hdmi-wait.nes*')), 10)
+                if ready and sending == 'came':
+                    changed.write_text('a TV')
+                    time.sleep(2)
+                    ready = p.poll() is None
+                    if ready:
+                        up.send(HALF)
+                        ready = up.getresponse().status in (200, 201)
+                elif ready:
+                    changed.touch()
+                ended = ready and dw.until(lambda: p.poll() is not None, 15)
+                ok = (ended and p.returncode == 0 and (flags / 'zyperos_display').exists()
+                      and not (flags / 'zyperos_poweroff').exists())
+                if sending == 'came':
+                    ok = ok and any(f.stat().st_size == 2 * len(HALF)
+                                    for f in card.rglob('hdmi-wait.nes'))
+                if repeat:
+                    ok = ok and (flags / 'zyperos_charge_display').exists()
+                print(f'  {"ok  " if ok else "FAIL"} {name}: handover from the screen' +
+                      (' on restart' if turn else ''))
+                if not ok:
+                    failures.append(name)
+                    print(w.text()[-1800:])
+                    break
+            finally:
+                if up is not None:
+                    up.close()
+                w.close()
 
     def lock(w):
         if not w.at('systems'):

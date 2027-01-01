@@ -10,7 +10,6 @@
 #include "capshare.h"
 #include "private.h"
 
-#include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <sys/socket.h>
@@ -22,13 +21,17 @@ static int bad;
 /* ---- the capture ---------------------------------------------------------- */
 
 static int g_end = -1;                  /* its end of the pair */
-static volatile int g_answers;          /* false: it reads and says nothing */
-static volatile int g_met;              /* false: it has not looked at its door yet */
-static volatile int g_blocked;
-static volatile int g_hidden;           /* what it does with the panel now */
-static volatile int g_live;             /* ...and it is only for who watches now */
-static volatile int g_hides, g_clears, g_lives;
+static int g_front = -1;                /* borrowed from capsay while joined */
+static _Atomic int g_answers;           /* false: it reads and says nothing */
+static _Atomic int g_met;               /* false: it has not looked at its door yet */
+static _Atomic int g_blocked;
+static _Atomic int g_hidden;            /* what it does with the panel now */
+static _Atomic int g_live;              /* ...and it is only for who watches now */
+static _Atomic int g_hides, g_clears, g_lives;
 static pthread_t g_th;
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_done = PTHREAD_COND_INITIALIZER;
+static bool g_drained;
 
 static inline void *capture(void *arg)
 {
@@ -42,15 +45,12 @@ static inline void *capture(void *arg)
 	if (recv(g_end, &h, sizeof h, 0) != (ssize_t)sizeof h || h.magic != CAP_MAGIC || h.role != CAP_SCREEN) return NULL;
 	if (send(g_end, &w, sizeof w, 0) < 0) return NULL;
 	for (;;) {
-		struct pollfd p = { .fd = g_end, .events = POLLIN };
 		cap_say m;
+		const ssize_t got = recv(g_end, &m, sizeof m, 0);
+		const bool drain = got == (ssize_t)sizeof m && m.say == 0;
 
-		if (poll(&p, 1, 2) > 0) {
-			const ssize_t got = recv(g_end, &m, sizeof m, 0);
-
-			if (got != (ssize_t)sizeof m || m.say > CAP_SENSITIVE) break;
-			if (n < 64) owed[n++] = m.say;
-		}
+		if (got != (ssize_t)sizeof m || m.say > CAP_SENSITIVE) break;
+		if (!drain && n < 64) owed[n++] = m.say;
 		if (!g_answers) continue;
 		for (i = 0; i < n; i++) {
 			m.say = owed[i];
@@ -58,9 +58,15 @@ static inline void *capture(void *arg)
 			g_hidden = m.say == CAP_HIDE || m.say == CAP_SENSITIVE;
 			g_live = m.say == CAP_LIVE;
 			if (g_hidden) g_hides++; else if (g_live) g_lives++; else g_clears++;
-			if (send(g_end, &m, sizeof m, 0) < 0) break;
+			if (send(g_end, &m, sizeof m, 0) != (ssize_t)sizeof m) return NULL;
 		}
 		n = 0;
+		if (drain) {
+			pthread_mutex_lock(&g_lock);
+			g_drained = true;
+			pthread_cond_signal(&g_done);
+			pthread_mutex_unlock(&g_lock);
+		}
 	}
 	return NULL;
 }
@@ -70,10 +76,12 @@ static inline bool start_as(bool busy)
 	int p[2];
 
 	if (socketpair(AF_UNIX, CAP_SOCK_KIND, 0, p) != 0) { perror("socketpair"); return false; }
+	g_front = p[0];
 	g_end = p[1];
 	g_answers = 1;
 	g_met = !busy;
 	/* Another program's word has it look, where it was there before */
+	g_blocked = 0;
 	g_hidden = !busy;
 	g_live = 0;
 	g_hides = g_clears = g_lives = 0;
@@ -83,10 +91,24 @@ static inline bool start_as(bool busy)
 
 static inline bool start(void) { return start_as(false); }
 
-/* The capture has done what was said to it by now */
+/* A check-only word after the real ones. The capture signals once it has
+ * sent all their answers. Leave the answers for the launcher to read. */
 static inline void settle(void)
 {
-	nanosleep(&(struct timespec){ 0, 20 * 1000000L }, NULL);
+	const cap_say drain = { 0 };
+	struct timespec end;
+
+	clock_gettime(CLOCK_REALTIME, &end);
+	end.tv_sec += PRIVATE_WAIT_MS / 1000;
+	end.tv_nsec += (PRIVATE_WAIT_MS % 1000) * 1000000L;
+	if (end.tv_nsec >= 1000000000L) { end.tv_sec++; end.tv_nsec -= 1000000000L; }
+	pthread_mutex_lock(&g_lock);
+	g_drained = false;
+	if (capsay_on() && send(g_front, &drain, sizeof drain, 0) == (ssize_t)sizeof drain) {
+		while (!g_drained && pthread_cond_timedwait(&g_done, &g_lock, &end) == 0) { }
+	}
+	CHECK(g_drained, "the capture did not finish answering");
+	pthread_mutex_unlock(&g_lock);
 }
 
 /* ---- the panel ------------------------------------------------------------- */

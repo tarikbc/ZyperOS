@@ -46,6 +46,12 @@ static void game(void)
 	g_glass = g_has_queued = g_has_ready = false;
 }
 
+/* The cadence of the page while a capture gives no answer at all. */
+static void next_frame(void)
+{
+	nanosleep(&(struct timespec){ 0, 20 * 1000000L }, NULL);
+}
+
 /* The capture looks: nothing with a secret is on the panel or on its way */
 static void seen(const char *when)
 {
@@ -625,7 +631,7 @@ int main(void)
 				private_begin_on(p[0], "check");
 			}
 			private_on();
-			settle();
+			next_frame();
 		} while (!frame(true, "full for good") && ms_now() - t < PRIVATE_WAIT_MS * 3);
 		t = ms_now() - t;
 		CHECK(t >= PRIVATE_WAIT_MS && t < PRIVATE_WAIT_MS + 400 && private_gave_up(), "full: the page stands after %ld ms", t);
@@ -644,7 +650,7 @@ int main(void)
 	t = ms_now();
 	while (ms_now() - t < PRIVATE_WAIT_MS * 3 && !frame(true, "hangs")) {
 		private_on();
-		settle();
+		next_frame();
 	}
 	t = ms_now() - t;
 	CHECK(t >= PRIVATE_WAIT_MS && t < PRIVATE_WAIT_MS + 400, "hangs: the page stands after %ld ms", t);
@@ -674,6 +680,7 @@ int main(void)
 		if (late) { game(); private_covered(); }
 		CHECK(late ? !private_held() : private_held(), "answers late %d: the wait is not what it is", late);
 		g_answers = 1;
+		settle();
 		nanosleep(&(struct timespec){ 1, 100 * 1000000L }, NULL);
 		CHECK(private_on() && !private_gave_up(), "answers late %d: it answered and is given up", late);
 		stop();
