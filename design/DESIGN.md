@@ -2586,7 +2586,22 @@ the boost opening, also, a sound feedback on the volume like macos does".
 Until then a volume press made no sound, the media's own was the feedback,
 and the motor tapped only as the boost opened.)*
 
-- **Volume:** six cells of 3 dB, up to +18 dB (2 dB and +12 dB until 2026-11-20, when each step got a little more boost; four cells, +12 dB, on the R36S, its profile's `boost_vol_cells`), a bit more than a step under
+- **G350 speaker and wired jack.** The card opts into
+  `ZYPEROS_LOCAL_LEVELS=1`. The codec keeps its own speaker and headphone
+  windows. At red position `r` from 0 through 20, the signal multiplier
+  for a game or MP4 is `0.4^(1-r/20)`. Menu Music uses
+  `min(1, slider^log2(2.5) × 2.5^(r/20))` with a 0–1 slider before fades.
+  The three agree at the halfway setting. Each takes 2 dB of headroom
+  once, in the decoder for MP4 and at the output for games and Menu Music.
+  The shared worker applies the game and player multiplier to their sum.
+  Menu Music and interface sounds join afterwards. A hold or three presses
+  can open the bar during Menu Music. The red position belongs to the
+  current output session and clears on restart or a route change. The six
+  cells show twenty fractional steps. A USB DAC keeps its six 3 dB
+  steps and the original limiter. The player receives
+  `GAIN red=`, and the port plugins read `local_red` separately from the
+  dB gain. See `check-levels`, `check-pcmmix` and Diatom's `check-levelfeel`.
+- **The original software boost** has six cells of 3 dB, up to +18 dB (2 dB and +12 dB until 2026-11-20, when each step got a little more boost; four cells, +12 dB, on the R36S, its profile's `boost_vol_cells`), a bit more than a step under
   the top (1.8 dB on the Pixel 2's and the R36S's speaker, 2.3 on the Brick). The gain is software,
   in src/eqdsp.h after the equalizer's bands, moving over 20 ms, with a
   limiter that keeps every peak under -1 dB of full scale (down at once, back

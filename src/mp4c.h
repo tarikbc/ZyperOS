@@ -319,7 +319,7 @@ void mp4c_channels(const char *mode);
  * step is heard in under a tenth of a second). Sent on a change only. */
 void mp4c_eq(const int8_t db[5], bool live);
 
-/* The volume boost's gain for MP4's sound, dB (src/levels.c): MP4 applies
+/* Local red steps or the legacy boost in dB (src/levels.c). MP4 applies
  * it after the equalizer, with its limiter (src/eqdsp.h). Sent on a change,
  * and again to an MP4 started anew. */
 void mp4c_gain(int db);

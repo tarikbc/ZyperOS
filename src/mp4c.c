@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See mp4c.h. The protocol is src/mp4d/mp4d.c's. */
 #include "mp4c.h"
+#include "locallevel.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -1398,7 +1399,8 @@ void mp4c_gain(int db)
 	if (g_fd < 0 || !g_sink_said[0]) return;   /* not connected, or not heard from */
 	if (db == g_gain_sent) return;
 	g_gain_sent = db;
-	sendf("GAIN\tdb=%d", db);
+	if (local_red(db)) sendf("GAIN\tred=%d", local_red(db));
+	else sendf("GAIN\tdb=%d", db);
 }
 
 void mp4c_sink_again(void)

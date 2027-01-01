@@ -3,6 +3,7 @@
 #include "levels.h"
 
 #include "boost.h"
+#include "bgm.h"
 #include "db.h"
 #include "eq.h"
 #include "mp4c.h"
@@ -21,9 +22,10 @@ static struct {
 	bool up_was[2];       /* the key going up was down last frame */
 	int held;             /* the level whose tile Right is held on (levels_hold) */
 	int where;            /* the volume's place, last frame */
-	int db_told;          /* the gain last given to MP4 and the file */
+	int value_told;       /* the gain last given to MP4 and the file */
 	bool game;            /* a game paused under the screens (levels_game_paused) */
-} L = { .db_told = -1 };
+	bool external;        /* the resolved route bypasses the local codec */
+} L = { .value_told = -1 };
 
 static const char *const KEEP[2] = { "volume_boost", "brightness_boost" };
 /* The cells past each top: the brightness's every handheld's, the volume's
@@ -42,17 +44,26 @@ static int kind_of(int k) { return k == 0 ? OSDBAR_VOLUME : OSDBAR_BRIGHT; }
 static int device_level(int k) { return k == 0 ? plat_volume_get() : plat_brightness_get(); }
 static int device_max(int k) { return k == 0 ? PLAT_VOL_MAX : PLAT_BRIGHT_MAX; }
 
+bool levels_codec(void) { return !L.external && local_levels(); }
+
+static int volume_value(void)
+{
+	const boost_bar *b = &L.bar[0];
+	return levels_codec() ? local_value(boost_lift(b)) : boost_db(b);
+}
+
 /* The boost's effect, wherever it goes: the volume's gain to MP4 and to the
  * file a port's plugin reads (each told only when it changes), the
  * brightness's lift to the display's table */
 static void levels_apply(int k)
 {
 	if (k == 0) {
-		const int db = boost_db(&L.bar[0]);
+		const int db = volume_value();
+		if (local_levels()) bgm_local_steps(local_red(db));
 
 		mp4c_gain(db);
 		eq_share_gain(db);
-		L.db_told = db;
+		L.value_told = db;
 	} else {
 		plat_brightness_lift(boost_lift(&L.bar[1]));
 	}
@@ -60,7 +71,7 @@ static void levels_apply(int k)
 
 static void levels_keep(int k)
 {
-	db_set_int(db_dev(), KEEP[k], L.bar[k].open ? L.bar[k].cells : 0);
+	db_set_int(db_dev(), KEEP[k], L.bar[k].open && (k || !levels_codec()) ? L.bar[k].cells : 0);
 }
 
 /* The level as the device has it now: another path may have moved it (a
@@ -88,8 +99,10 @@ void levels_init(void)
 	for (k = 0; k < 2; k++) {
 		int lv = device_level(k);
 
-		boost_init(&L.bar[k], lv < 0 ? device_max(k) : lv, device_max(k), cells_of(k),
-		           db_get_int(db_dev(), KEEP[k], 0));
+		const int kept = k == 0 && levels_codec() ? 0 : db_get_int(db_dev(), KEEP[k], 0);
+		boost_init(&L.bar[k], lv < 0 ? device_max(k) : lv, device_max(k), cells_of(k), kept);
+		if (k == 0 && levels_codec())
+			boost_codec(&L.bar[k], true);
 		levels_apply(k);
 	}
 	L.where = BOOST_HIDE;
@@ -135,7 +148,8 @@ static void levels_act(int k, int dir, int did, unsigned now)
 		levels_keep(k);
 	}
 	if (boost_tap(did)) levels_tap(k, did);
-	if (boost_pops(kind_of(k), &L.bar[k], did)) uisound_pop(boost_pop_db(&L.bar[k], L.where));
+	if (boost_pops(kind_of(k), &L.bar[k], did))
+		uisound_pop(boost_pop_db(&L.bar[k], L.where));
 }
 
 /* Where the volume's keys are, as the boost takes it: a menu's place (the
@@ -146,14 +160,15 @@ static void levels_act(int k, int dir, int did, unsigned now)
  * menu). The boost on what plays, or goes on playing, is the same wherever
  * the keys are pressed: the bar shows its cells, a hold or three presses
  * open it, a press down empties a cell before the level moves, and each cell
- * reaches MP4 and the ports' file, and the game at RESUME. With neither, the
- * menus' own: the menu music is never boosted (2026-11-20, on 1.1.0-rc.3:
+ * reaches MP4 and the ports' file, and the game at RESUME. On opted-in
+ * codecs the same gesture restores amplitude during Menu Music.
+ * On legacy outputs the menu music is never boosted (2026-11-20, on 1.1.0-rc.3:
  * something playing with the software boost keeps that boost in reach
  * from the home). MP4's lock screen
  * stays FILL. */
 static int levels_where(int where)
 {
-	return where == BOOST_HIDE && (L.game || mp4c_heard()) ? BOOST_OPEN : where;
+	return where == BOOST_HIDE && (L.game || mp4c_heard() || (levels_codec() && bgm_audible())) ? BOOST_OPEN : where;
 }
 
 void levels_game_paused(bool on) { L.game = on; }
@@ -164,9 +179,10 @@ void levels_game_boost(int kind, int boost)
 {
 	if (k_of(kind) != 0) return;
 	if (boost < 0) boost = 0;
-	if (boost > cells_of(0)) boost = cells_of(0);
-	mp4c_gain(boost * BOOST_DB_CELL);
-	if (mix_pcm_enabled()) eq_share_gain(boost * BOOST_DB_CELL);
+	int value = levels_codec() ? local_value(boost) :
+	            (boost > cells_of(0) ? cells_of(0) : boost) * BOOST_DB_CELL;
+	mp4c_gain(value);
+	if (mix_pcm_enabled()) eq_share_gain(value);
 }
 
 bool levels_keys(in_state *in, int where)
@@ -203,8 +219,8 @@ bool levels_keys(in_state *in, int where)
 	L.held = 0;
 	/* A port started later reads the gain from the file; MP4, started
 	 * again, has to be told again (both only on a change) */
-	if (L.db_told != boost_db(&L.bar[0])) levels_apply(0);
-	else mp4c_gain(L.db_told);
+	if (L.value_told != volume_value()) levels_apply(0);
+	else mp4c_gain(L.value_told);
 	return acted;
 }
 
@@ -225,7 +241,7 @@ bool levels_step(int kind, int dir, bool held)
 	dir = dir > 0 ? +1 : -1;
 	did = boost_key(&L.bar[k], dir, held, k == 0 ? L.where : BOOST_OPEN, now);
 	levels_act(k, dir, did, now);
-	if (k == 0 && L.db_told != boost_db(&L.bar[0])) levels_apply(0);
+	if (k == 0 && L.value_told != volume_value()) levels_apply(0);
 	/* let go before the next pass, it is a let-go all the same */
 	if (dir > 0) L.up_was[k] = true;
 	/* a press on the top that charges the boost moved it, with no word for it */
@@ -270,11 +286,23 @@ void levels_bar_gone(void)
 
 void levels_output_changed(void)
 {
-	if (!L.ready || !L.bar[0].open) return;
+	if (!L.ready) return;
+	if (!L.bar[0].open && !(local_levels() && (L.bar[0].holding || L.bar[0].taps))) return;
 	boost_shut(&L.bar[0]);
 	levels_apply(0);
 	levels_keep(0);
 	fprintf(stderr, "levels: the output changed, so the volume boost is closed\n");
+}
+
+void levels_external(bool external)
+{
+	if (!local_levels() || L.external == external) return;
+	L.external = external;
+	if (L.ready) {
+		boost_codec(&L.bar[0], !external);
+		levels_apply(0);
+		levels_keep(0);
+	}
 }
 
 void levels_from_game(int kind, int level, int boost)

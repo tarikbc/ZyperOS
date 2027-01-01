@@ -154,6 +154,9 @@ static void simultaneous(void)
 
 	assert(pcm_out_open(&out, "default"));
 	for (unsigned i = MIX_GAME; i <= MIX_UI; i++) {
+		/* These rings have no worker socket. A closed stdin would
+		 * otherwise look like a disconnected worker to mix_lost. */
+		client[i].fd = -1;
 		sources[i].q = client[i].q = &rings[i];
 		sources[i].source = i;
 		sources[i].local_gain = 1;
@@ -881,6 +884,64 @@ static void case_boost(void)
 	}
 }
 
+/* One reference, at every red position. The player decoder supplies
+ * its 2 dB. The game takes it here and the menu in its own fade. */
+static void case_local_levels(void)
+{
+	static mix_ring q[MIX_COUNT];
+	struct pollfd fds[INPUTS] = { 0 };
+	pcm_out o = { .pcm = &o };
+	int16_t buf[2 * MIX_PERIOD];
+	const mix_request r = on("default", MIX_LEVELS, false);
+	setenv("ZYPEROS_LOCAL_LEVELS", "1", 1);
+	F = NULL;
+	opens = closes + 1;
+	assert(local_codec("") && local_codec("default"));
+	assert(!local_codec("usb") && !local_codec("bt_test"));
+	assert(local_gain(-1) == local_gain(0) && local_gain(21) == local_gain(0));
+	for (int step = 0; step <= LOCAL_STEPS; step++) {
+		const double expected = 0.4 * pow(2.5, step / 20.0) * pow(10., -0.1);
+		const int want = (int)lrint(10000 * expected);
+		int menu = local_menu_gain(0.5f, step, 1, 1);
+		assert(fabs(menu / 65536. - expected) < 0.00002);
+		assert(!local_menu_gain(0, step, 1, 1) && !local_menu_gain(1, step, 0, 1));
+		assert(local_menu_gain(1, step, 1, 1) == local_menu_gain(1, 0, 1, 1));
+		for (unsigned k = MIX_GAME; k < MIX_COUNT; k++) {
+			input in[INPUTS] = { 0 };
+			program prog = { 0 };
+			int gain = PCMMIX_UNITY;
+			mix_client c = { .q = &q[k], .fd = -1 };
+			in[k] = (input){ .source = k, .q = &q[k], .local_gain = 1 };
+			block(buf, MIX_PERIOD, k == MIX_PLAYER ? 7943 : k == MIX_MENU ?
+			      (int)lrint(menu * 10000. / 65536.) : 10000);
+			mix_boost(&c, local_value(step));
+			assert(mix_write(&c, buf, MIX_PERIOD) == MIX_PERIOD);
+			mix_playing(&c, true);
+			assert(render(fds, in, &o, &prog, &gain, &r) == WROTE_FRAMES);
+			int ref = k == MIX_UI || k == MIX_PREVIEW ? 10000 : want;
+			CK(abs(samples[0] - ref) <= 2 && abs(samples[1] + ref) <= 2,
+			   "local step %d input %u got %d, %d wanted +/-%d", step, k, samples[0], samples[1], ref);
+		}
+	}
+	/* Compare each DAC step sample for sample with the old gain and
+	 * limiter, including a stale local step during a switch. */
+	static int16_t signal[2*SIN_N], got[2*SIN_N], old[2*SIN_N];
+	const mix_request usb = on("usb", MIX_LEVELS, false);
+	tones(signal, SIN_N, 6000, 220);
+	for (int cell = 0; cell <= BOOST_VOL_CELLS; cell++) {
+		int db = cell * BOOST_DB_CELL;
+		alone(signal, db, 1, old);
+		mixed(signal, NULL, db, &usb, got);
+		CK(!apart(got, old), "USB game changed at %d dB", db);
+		mixed(NULL, signal, db, &usb, got);
+		CK(!apart(got, old), "USB player changed at %d dB", db);
+	}
+	alone(signal, 0, 1, old);
+	mixed(signal, NULL, local_value(20), &usb, got);
+	CK(!apart(got, old), "a stale codec step reached the DAC");
+	unsetenv("ZYPEROS_LOCAL_LEVELS");
+}
+
 /* ---- the speaker's tuning --------------------------------------------------- */
 
 /* A second of blocks with `v[source]` in each source's: the last block */
@@ -995,6 +1056,7 @@ static int cases(const char *which)
 	static const struct { const char *name; void (*run)(void); } C[] = {
 		{ "game", case_game }, { "song", case_song }, { "port", case_port }, { "young", case_young },
 		{ "open", case_open }, { "wake", case_wake }, { "quiet", case_quiet }, { "priority", case_priority },
+		{ "local-levels", case_local_levels },
 		{ "boost", case_boost }, { "between", case_between }, { "mute", case_mute },
 		{ "tail", case_tail }, { "speaker", case_speaker },
 		{ "headset", case_headset },

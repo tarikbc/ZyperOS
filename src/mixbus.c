@@ -358,12 +358,13 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
                                   program *prog, tune_follow *tune, int *gain, const mix_request *route)
 {
 	const bool local = !strcmp(route->device, "default");
+	const bool restore = local && local_levels();
 	int32_t acc[2 * MIX_PERIOD] = { 0 }, both[2 * MIX_PERIOD] = { 0 }, menu[2 * MIX_PERIOD] = { 0 };
 	int16_t pcm[2 * MIX_PERIOD];
 	unsigned frames = 0, sounding = 0, tuned = 0;   /* tuned: the menu music's frames too */
 	bool music = false;
 	unsigned games = 0;
-	int db = 0, head = PCMMIX_UNITY;
+	int red = 0, db = 0, head = PCMMIX_UNITY;
 
 	/* Snapshot every input before deciding what is audible. The player
 	 * can be connected for hours while stopped. Only actual samples
@@ -381,7 +382,10 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 		if (in->source == MIX_PLAYER && (n || MIX_LOAD(&in->q->playing))) music = true;
 		if ((in->source == MIX_PLAYER || in->source == MIX_GAME || in->source == MIX_PCM) && in->used) {
 			int b = MIX_LOAD(&in->q->boost);
-			if (b > db) db = b;
+			if (restore) {
+				int step = local_red(b);
+				if (step > red) red = step;
+			} else if (legacy_db(b) > db) db = b;
 			if (in->used > sounding) sounding = in->used;
 		}
 		if (in->source == MIX_MENU && in->used > tuned) tuned = in->used;
@@ -391,6 +395,7 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 		if (!in->used) continue;
 		int own = local ? (int)lrintf(in->local_gain * PCMMIX_UNITY) : PCMMIX_UNITY;
 		if (in->source == MIX_GAME || in->source == MIX_PCM) {
+			if (restore) own = (int)lrintf(LOCAL_HEADROOM * PCMMIX_UNITY);
 			/* Alone, a game is whole and its headroom comes after the
 			 * limiter. With a song it takes its level, and the headroom
 			 * is its own: the song has none. */
@@ -408,6 +413,8 @@ static enum rendered render_lines(struct pollfd *fds, input *inputs, int count, 
 		 * Menu sounds in the device queue do not extend that tail. */
 		if (prog->live && prog->gap && drained(prog, pcm_out_delay(out)))
 			prog->live = false;
+		/* The player decoder has already taken its 2 dB of headroom. */
+		if (restore) head = (int)lrintf(head * local_gain(red));
 		program_run(prog, both, sounding, db, games + music > 1, head);
 		prog->after = frames - sounding;
 	} else if (prog->live) prog->after += frames;

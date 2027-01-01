@@ -18,7 +18,7 @@ typedef struct {
 	/* End of this source in the hardware queue, in monotonic 48 kHz
 	 * frames. No other producer can add to this time. */
 	uint64_t presented;
-	/* The volume's boost (src/boost.h) as this source was told it, dB. A
+	/* The volume's boost (src/boost.h) in dB or a tagged local step. A
 	 * source never applies it: the worker does, once, to the game and the
 	 * music together. */
 	int boost;
@@ -35,6 +35,7 @@ typedef struct {
 
 #include "mixlevels.h"
 #include "mixsession.h"
+#include "locallevel.h"
 #include "btvol.h"
 
 typedef struct {

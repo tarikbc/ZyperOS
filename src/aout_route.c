@@ -8,6 +8,8 @@
 #include "btvol.h"
 #include "db.h"
 #include "eq.h"
+#include "levels.h"
+#include "locallevel.h"
 #include "mp4c.h"
 #include "panel.h"
 #include "pcm_share.h"
@@ -543,7 +545,10 @@ static void ui_sounds_route(const aout_state *s, bool ours)
 	if (!mix_enabled()) pcm_share_mute(plat_muted());
 	uisound_sides(g_channels, aout_resolve(s), &l, &r);
 	uisound_route(dev, l, r);
-	bgm_route(dev, l, r, mono);    /* menu music, the same way */
+	/* A worker opens the PCM itself, but the menu still needs to know
+	 * whether its slider is feeding the codec or an external output. */
+	const char *music = mix_enabled() && local_levels() ? aout_device(s) : dev;
+	bgm_route(music[0] ? music : dev, l, r, mono);
 }
 
 /* The launcher's own sound, MP4's music or the menu's, said to the device
@@ -599,6 +604,10 @@ static void aout_apply_now(bool force)
 	 * are already on. */
 	bool        fresh = out[0] && g_bt_link[0] && strcmp(g_bt_link, link_seen);
 
+	if (local_levels()) {
+		levels_external(out[0] != 0);
+		eq_share_external(out[0] != 0);
+	}
 	sound_clocks_follow();
 	tune_tell(&s);
 
@@ -607,12 +616,16 @@ static void aout_apply_now(bool force)
 		btvol_target bt = bt_volume_follow(headset ? out : "", fresh);
 		if (force) mix_event();
 		if (!mix_route(out, headset ? g_bt_link : "", bt, (unsigned)g_game_volume)) return;
-		if (mix_restarted()) {
+		/* The worker owns the PCM. Diatom still needs the destination
+		 * to choose the scale for its volume keys. */
+		const bool restarted = mix_restarted();
+		if (local_levels()) aout_tell_diatom(&s, out, restarted, NULL);
+		if (restarted) {
 			/* Another worker has the output now. The game and MP4 connect
 			 * to it when their device is stated again; the launcher's own
 			 * players find out at their next sound. */
 			fprintf(stderr, "audio: the shared output is another worker's; the players told\n");
-			aout_send("");
+			if (!local_levels()) aout_send("");
 			mp4c_sink_again();
 			mp4c_sink("");
 		}

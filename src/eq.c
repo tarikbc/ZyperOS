@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "eq.h"
+#include "locallevel.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -221,6 +222,10 @@ bool eq_share_gain(int db)
 	eq_share *map = share_map();
 
 	if (!map) return false;
+	if (local_levels()) {
+		__atomic_store_n(&map->local_red, local_red(db), __ATOMIC_RELEASE);
+		db = legacy_db(db);
+	}
 	if (__atomic_load_n(&map->gain, __ATOMIC_RELAXED) != db) eq_share_put(map, NULL, db < 0 ? 0 : db);
 	return true;
 }
@@ -231,6 +236,8 @@ int eq_share_gain_get(void)
 	int8_t db[EQ_BANDS], gain = 0;
 
 	if (!map || !eq_share_read(map, db, &gain)) return -1;
+	if (local_levels() && !__atomic_load_n(&map->external, __ATOMIC_ACQUIRE))
+		return local_value(__atomic_load_n(&map->local_red, __ATOMIC_ACQUIRE));
 	return gain < 0 ? 0 : gain > EQ_GAIN_MAX ? EQ_GAIN_MAX : gain;
 }
 
@@ -240,6 +247,13 @@ void eq_share_port_set(int level, bool muted, bool wired)
 }
 
 unsigned eq_share_port_get(void) { return eq_port_get(share_map()); }
+
+void eq_share_external(bool external)
+{
+	eq_share *map = share_map();
+	if (map && __atomic_load_n(&map->external, __ATOMIC_ACQUIRE) != (unsigned)external)
+		__atomic_store_n(&map->external, external, __ATOMIC_RELEASE);
+}
 
 bool eq_share_cut(bool cut)
 {
@@ -307,6 +321,8 @@ static eq_share *share_map(void)
 			map->gain = 0;
 			map->cut = 0;
 			map->pad = 0;
+			map->local_red = 0;
+			map->external = 0;
 			map->magic = EQ_SHARE_MAGIC;
 		}
 	}

@@ -2095,7 +2095,19 @@ Some films and games are quiet even at the top of the volume. At the top,
 within a second of the last. The bar's end pushes out and a big red cell
 fills as you hold or press; let go early and it drains back. Full, it opens
 red boost cells past the top, each a little taller than the last, and you
-feel a second tap (at your Rumble level). Each cell makes the sound 3 dB
+feel a second tap (at your Rumble level).
+
+**On the G350 speaker and 3.5 mm headphones**, games and MP4 start at the
+same signal level as Menu Music at 50%. You can open the red bars at Home
+while Menu Music plays, in a game or in MP4. The opening gesture gives you
+one extra step. Each tap of VOL+ adds another. Ten steps fill three red
+bars and twenty fill all six. VOL− backs down one step at a time. The bars
+restore the original recording level, keeping 2 dB of headroom. Switching
+outputs or restarting clears them. MP4's lock screen can adjust an open
+bar but cannot open one. Moving the Menu Music slider still affects only
+the menu.
+
+**On other outputs, including USB DACs**, each cell makes the sound 3 dB
 louder, up to six cells, +18 dB, and its pop is 3 dB louder too; a limiter keeps the loudest moments from
 clipping, so a quiet film gets louder and a loud one only gets flatter. The
 top three cells compress harder, so a game or a cart that is loud already
@@ -2112,8 +2124,7 @@ in the player: the bar shows the cells, and you open, fill and empty them the
 same way. In a game's menu the keys work on the game's boost the same way, so
 VOL- there empties one cell, as in the game. With music playing behind a
 game, each boost step you make in the game is heard in the music at once.
-With nothing playing, the bar in the other menus is the plain one and the
-menu music is never boosted. Plugging headphones in or out closes it.
+Outside the G350 speaker and wired jack, Menu Music has no boost. Plugging headphones in or out closes it.
 
 Brightness works the same way (**F2** on the Brick, **MENU+VOL+** on the
 Pixel 2), with three cells. The top rung is already the backlight's brightest,

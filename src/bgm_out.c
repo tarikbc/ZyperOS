@@ -53,6 +53,7 @@ static struct {
 	/* The settings, the main thread's to set */
 	bool        on;
 	int         volume;
+	int         local_steps;
 	char        track[512];
 	char        hear[512];     /* bgm_hear's file; "" none */
 	bool        hear_once;     /* ...until it is open (bgm_hear_back) */
@@ -439,7 +440,11 @@ static int run(void *unused)
 		if (n == 0) continue;
 		g0 = p.gain;
 		if (p.fade < p.fade_len) p.fade += n;
-		g1 = bgm_gain(g.volume, p.fade, p.fade_len);
+		/* The menu slider and fade are applied here on both paths.
+		 * The worker adds the menu after the game and song. */
+		g1 = local_codec(p.at)
+		   ? local_menu_gain((float)g.volume / BGM_VOLUME_MAX, g.local_steps, p.fade, p.fade_len)
+		   : bgm_gain(g.volume, p.fade, p.fade_len);
 		bgm_apply(g_out, n, g0, g1);
 		eq_follow(&p, n);
 		if (g.left != g.right) bgm_one_side(g_out, n, g.left);
@@ -509,6 +514,7 @@ void bgm_quit(void)
 	if (g.lock) { SDL_CondSignal(g.wake); SDL_UnlockMutex(g.lock); } \
 } while (0)
 
+void bgm_local_steps(int steps)       { SET(g.local_steps = local_step(steps)); }
 void bgm_set_on(bool on)              { SET(g.on = on); }
 void bgm_set_volume(int volume)       { SET(g.volume = bgm_volume_step(volume, 0)); }
 void bgm_set_track(const char *file)  { SET(snprintf(g.track, sizeof g.track, "%s", file ? file : ""); g.hear[0] = '\0'; g.hear_once = false); }

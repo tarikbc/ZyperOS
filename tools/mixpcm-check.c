@@ -52,9 +52,28 @@ int main(int argc, char **argv)
 	alarm(100);
 	F = fake_page(true);
 	assert(F);
-	snprintf(F->device, sizeof F->device, "bt_test");
+	const bool codec = !strcmp(argv[1], "codec") || !strcmp(argv[1], "restore");
+	snprintf(F->device, sizeof F->device, "%s", codec ? "default" : "bt_test");
 	assert(route_test(F->device, "before", false, MIX_LEVELS));
-	if (!strcmp(argv[1], "lines")) {
+	if (!strcmp(argv[1], "restore")) {
+		/* The PCM must map the red position beyond the legacy header. */
+		int fd = open(getenv("ZYPEROS_EQ_FILE"), O_RDWR);
+		assert(fd >= 0 && !ftruncate(fd, sizeof(eq_share)));
+		eq_share *s = mmap(NULL, sizeof *s, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		assert(s != MAP_FAILED);
+		close(fd);
+		snd_pcm_t *a = line(48000, 2);
+		eq_share_put(s, NULL, 6);
+		for (int i = 0; i <= 20; i++) {
+			__atomic_store_n(&s->local_red, i, __ATOMIC_RELEASE);
+			play(a, 10000);
+			assert(fabs(F->last - 10000 * pow(10., -0.1) * pow(0.4, 1. - i / 20.)) < 2);
+		}
+		eq_share_put(s, NULL, 0);
+		assert(!snd_pcm_close(a));
+		munmap(s, sizeof *s);
+		puts("ok: local ALSA sessions restore amplitude in twenty steps");
+	} else if (!strcmp(argv[1], "lines") || codec) {
 		/* One game may hold multiple independent clips and streams. */
 		snd_pcm_t *a = line(48000, 2), *b = line(22050, 1), *c = line(44100, 2);
 		mix_client music = { 0 };

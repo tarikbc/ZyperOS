@@ -449,6 +449,8 @@ static void keymap_ready(void)
 
 static SDL_AudioDeviceID g_audio;
 static char              g_audio_dev[128];
+static int               g_local_step;
+static local_ramp        g_local_ramp;
 /* The device is opened from the host's thread (SETAUDIO, a session's start)
  * and, since a core may make its sound on a thread of its own, written from
  * that thread too, where a write that finds the sink gone reopens the
@@ -1517,6 +1519,7 @@ static bool audio_open(const char *name)
 
 	if (mix_enabled()) return mixgame_join(&g_mix, RK817_HEADROOM);
 	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
+	g_local_ramp = (local_ramp){ 0 };
 	xr_sink(name);
 	if (name && *name) setenv("AUDIODEV", name, 1);
 	else               unsetenv("AUDIODEV");
@@ -1557,6 +1560,10 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
 	bool ok;
 
 	pthread_mutex_lock(&g_audio_dev_mx);
+	if (mixgame_there(&g_mix) && local_levels()) {
+		/* A shared destination change only changes the keys' scale. */
+		snprintf(g_audio_dev, sizeof g_audio_dev, "%s", want);
+	}
 	if ((mixgame_there(&g_mix) || g_audio) && !strcmp(want, g_audio_dev)) {
 		audio_get(actual, cap);
 		pthread_mutex_unlock(&g_audio_dev_mx);
@@ -1625,9 +1632,9 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 	if (n) {
 		if (!mix_enabled() && !g_audio_dev[0]) {
 			static int16_t down[AUDIO_BUFFER_FRAMES * 2];
-			size_t i;
-
-			for (i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * RK817_HEADROOM);
+			if (local_codec(g_audio_dev))
+				local_scale(&g_local_ramp, LOCAL_HEADROOM * local_gain(g_local_step), frames, down, (int)n);
+			else for (size_t i = 0; i < n * 2; i++) down[i] = (int16_t)(frames[i] * RK817_HEADROOM);
 			frames = down;
 		}
 		if (mix_enabled()) n = mixgame_write(&g_mix, frames, n);
@@ -1647,9 +1654,10 @@ void diatom_port_audio_discard(void)
 
 bool diatom_port_audio_boost(int db)
 {
-	if (!mix_enabled()) return false;
+	if (!mix_enabled() && (!local_levels() || legacy_db(db))) return false;
 	pthread_mutex_lock(&g_audio_dev_mx);
-	mixgame_boost(&g_mix, db);
+	if (mix_enabled()) mixgame_boost(&g_mix, db);
+	else g_local_step = local_red(db);
 	pthread_mutex_unlock(&g_audio_dev_mx);
 	return true;
 }

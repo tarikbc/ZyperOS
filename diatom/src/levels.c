@@ -99,17 +99,31 @@ static int position(diatom_level_kind kind)
 	return g_pos[kind];
 }
 
+static bool external;
+
 /* The boost's effect: the volume's gain to the sound, the brightness's lift
  * to the port's gamma table, each said only when it changes */
 static void boost_apply(diatom_level_kind kind)
 {
 	const boost_bar *b = &g_boost[kind].bar;
-	const int v = kind == DIATOM_LEVEL_VOLUME ? boost_db(b) : boost_lift(b);
+	int v = boost_lift(b);
+	if (kind == DIATOM_LEVEL_VOLUME)
+		v = b->steps == LOCAL_STEPS ? local_value(v) : boost_db(b);
 
 	if (v == g_boost[kind].told) return;
 	g_boost[kind].told = v;
 	if (kind == DIATOM_LEVEL_VOLUME) diatom_audio_boost(v);
 	else diatom_port_level_lift(v);
+}
+
+void diatom_levels_external(bool active)
+{
+	if (!local_levels() || external == active) return;
+	external = active;
+	if (g_boost[DIATOM_LEVEL_VOLUME].ready) {
+		boost_codec(&g_boost[DIATOM_LEVEL_VOLUME].bar, !external);
+		boost_apply(DIATOM_LEVEL_VOLUME);
+	}
 }
 
 /* The boost's bar on the port's scale, at the level as it is now: another
@@ -124,6 +138,8 @@ static bool boost_sync(diatom_level_kind kind)
 	if (positions <= 1 || position(kind) < 0) return false;
 	if (!g_boost[kind].ready || b->max != positions - 1) {
 		boost_init(b, g_pos[kind], positions - 1, boost_cells(kind), 0);
+		if (kind == DIATOM_LEVEL_VOLUME && !external && local_levels())
+			boost_codec(b, true);
 		g_boost[kind].ready = true;
 	} else if (b->level != g_pos[kind]) {
 		boost_set_level(b, g_pos[kind]);
@@ -314,7 +330,7 @@ void diatom_levels_frame(void)
 
 	/* A plug in or out closes the volume boost, so the new output starts at
 	 * the top without it (the launcher's pick, src/levels.c) */
-	if (diatom_port_level_plugged() && g_boost[DIATOM_LEVEL_VOLUME].bar.open) {
+	if (diatom_port_level_plugged() && (local_levels() || g_boost[DIATOM_LEVEL_VOLUME].bar.open)) {
 		boost_shut(&g_boost[DIATOM_LEVEL_VOLUME].bar);
 		boost_apply(DIATOM_LEVEL_VOLUME);
 		printf("diatom: the output changed, so the volume boost is closed\n");

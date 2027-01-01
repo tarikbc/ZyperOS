@@ -688,6 +688,9 @@ typedef struct {
 	uint32_t pop_seq;
 	uint32_t pop_frames;
 	int16_t  pop[EQ_POP_MAX];
+	/* Appended so the plugin's existing header and pop stay in place. */
+	uint32_t external;   /* the resolved output bypasses the onboard codec */
+	uint32_t local_red;  /* separate from the gain in dB and the port controls */
 } eq_share;
 
 /* `s`'s bands into `db` and its gain into `*gain` (when not NULL), as a

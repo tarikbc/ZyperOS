@@ -530,6 +530,7 @@ static void *share_map(const char *path)
 		map->seq = 0;
 		memset(map->db, 0, sizeof map->db);
 		map->gain = 0;
+		map->external = map->local_red = 0;
 		map->cut = 0;
 		map->pad = 0;
 		map->magic = EQ_SHARE_MAGIC;
@@ -544,6 +545,10 @@ bool pk_boost_share(pk_boost *b)
 
 	if (!b->share) b->share = share_map(b->share_path);
 	if (!(s = b->share)) return false;
+	if (local_levels()) {
+		const int step = b->bar[PK_VOLUME].steps == LOCAL_STEPS ? pk_boost_cells(b, PK_VOLUME) : 0;
+		__atomic_store_n(&s->local_red, local_step(step), __ATOMIC_RELEASE);
+	}
 	/* The follower owns the band counter. The gain is a separate byte. */
 	if (__atomic_load_n(&s->gain, __ATOMIC_RELAXED) != db) eq_share_put(s, NULL, db);
 	return true;
@@ -569,13 +574,25 @@ void pk_boost_free(pk_boost *b)
 	b->share = NULL;
 }
 
+/* The audio follower publishes the actual route, including a USB DAC
+ * connected or disconnected while the port owns the keys. */
+static bool codec_output(pk_boost *b)
+{
+	if (!local_levels()) return false;
+	if (!b->share) b->share = share_map(b->share_path);
+	const volatile eq_share *s = b->share;
+	return !s || !__atomic_load_n(&s->external, __ATOMIC_ACQUIRE);
+}
+
 bool pk_boost_load(sqlite3 *db, const pk_levels *l, pk_boost *b)
 {
 	const int level[2] = { l->vol < 0 ? PK_VOL_MAX / 2 : l->vol, l->bright };
 	int k;
 
 	for (k = 0; k < 2; k++) {
-		boost_init(&b->bar[k], level[k], TOP[k], CELLS[k], pk_db_get(db, KEEP[k], 0));
+		bool codec = k == PK_VOLUME && codec_output(b);
+		boost_init(&b->bar[k], level[k], TOP[k], CELLS[k], codec ? 0 : pk_db_get(db, KEEP[k], 0));
+		if (codec) boost_codec(&b->bar[k], true);
 		b->up_was[k] = b->up_seen[k] = false;
 	}
 	return pk_boost_share(b);
@@ -595,8 +612,19 @@ int pk_boost_lift(const pk_boost *b) { return boost_lift(&b->bar[PK_BRIGHT]); }
  * and the volume's gain in the file. The lift is the display's, portkeys'. */
 static void boost_moved(sqlite3 *db, pk_boost *b, pk_kind kind)
 {
-	pk_db_set(db, KEEP[kind == PK_BRIGHT], pk_boost_cells(b, kind));
+	pk_db_set(db, KEEP[kind == PK_BRIGHT], kind == PK_VOLUME && b->bar[PK_VOLUME].steps == LOCAL_STEPS ?
+	          0 : pk_boost_cells(b, kind));
 	if (kind == PK_VOLUME) pk_boost_share(b);
+}
+
+static void follow_output(sqlite3 *db, pk_boost *b)
+{
+	boost_bar *bar = &b->bar[PK_VOLUME];
+	if (!local_levels()) return;
+	bool codec = codec_output(b);
+	if (codec == (bar->steps == LOCAL_STEPS)) return;
+	boost_codec(bar, codec);
+	boost_moved(db, b, PK_VOLUME);
 }
 
 int pk_press(sqlite3 *db, pk_levels *l, pk_boost *b, const pk_step *s, uint32_t now,
@@ -605,6 +633,7 @@ int pk_press(sqlite3 *db, pk_levels *l, pk_boost *b, const pk_step *s, uint32_t 
 	const bool bright = s->kind == PK_BRIGHT;
 	boost_bar *bar = &b->bar[bright];
 	const int *level = bright ? &l->bright : &l->vol;
+	if (!bright) follow_output(db, b);
 	const int was = pk_boost_cells(b, s->kind);
 	int did = 0;
 
@@ -633,6 +662,8 @@ int pk_press(sqlite3 *db, pk_levels *l, pk_boost *b, const pk_step *s, uint32_t 
 
 			if (bright)
 				snprintf(line, n, "portkeys: brightness boost %d -> %d (MENU+VOL%c%s)\n", was, to, d, h);
+			else if (bar->steps == LOCAL_STEPS)
+				snprintf(line, n, "portkeys: local red steps %d -> %d (VOL%c%s)\n", was, to, d, h);
 			else
 				snprintf(line, n, "portkeys: volume boost +%d -> +%d dB (VOL%c%s)\n",
 				         was * BOOST_DB_CELL, to * BOOST_DB_CELL, d, h);
@@ -649,6 +680,7 @@ int pk_boost_tick(sqlite3 *db, pk_boost *b, const pkkeys *k, pk_kind kind, uint3
 	const bool up = pkkeys_up_held(k, kind);
 	int did;
 
+	if (!i) follow_output(db, b);
 	/* The let-go, which clears the stop a held key's opening left (a repeat
 	 * then goes on again). A press and its release in one pass are both seen
 	 * here only as the step that came, so up_seen stands for the press. */
