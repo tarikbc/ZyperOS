@@ -70,6 +70,14 @@ static void first_gone(void)
 bool hometoast_on(void) { return g_n > 0; }
 bool hometoast_stands(void) { return g_stands; }
 
+bool hometoast_offers(toastart_id art, const char *key)
+{
+	float k, rise;
+
+	return g_n && g_said && g_q[0].art == art && !strcmp(g_q[0].key, key)
+	    && songpop_at(&g_life, plat_now_ms(), &k, &rise);
+}
+
 bool hometoast_drop(const char *head, const char *body)
 {
 	float k, rise;

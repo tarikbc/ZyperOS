@@ -36,6 +36,7 @@
 #include "status.h"
 #include "uisound.h"
 #include "usbcable_screen.h"
+#include "usbport.h"
 #include "wifi.h"
 #include "wifinow.h"
 #include "xfer_screen.h"
@@ -521,6 +522,32 @@ const quick_tile quick_tile_bluetooth = {
 	.has = bt_has, .state = bt_tile_state, .press = bt_press, .details = bt_details,
 };
 
+/* A radio without a Bluetooth controller keeps a second way to its
+ * network details, while A on Wi-Fi itself switches the radio. */
+static bool wifi_info_has(app *a, quick_where where)
+{
+	return where == QUICK_AT_HOME && plat_usb_port()->quick_usb && wifi_has(a, where) && !bt_has(a, where);
+}
+
+static void wifi_info_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a; (void)where;
+	out->line = T(S_GAMES_DETAILS);
+	out->phase = QUICK_ON;
+}
+
+static quick_result wifi_info_press(app *a, quick_where where)
+{
+	wifi_details(a, where);
+	return QUICK_PAGE;
+}
+
+const quick_tile quick_tile_wifi_info = {
+	.id = QUICK_WIFI_INFO, .kind = QUICK_KIND_ACTION, .name = S_HOTPANEL_NETWORK, .mark = "network",
+	.says = (const str_id[]){ S_GAMES_DETAILS, S_COUNT },
+	.has = wifi_info_has, .state = wifi_info_state, .press = wifi_info_press,
+};
+
 /* ---- USB Cable ------------------------------------------------------- */
 
 /* While a computer is on the cable this tile stands beside the song, and File
@@ -542,7 +569,7 @@ static bool cable_tile(void)
 static bool cable_has(app *a, quick_where where)
 {
 	(void)a;
-	return where == QUICK_AT_HOME && cable_tile();
+	return where == QUICK_AT_HOME && !plat_usb_port()->quick_usb && cable_tile();
 }
 
 static struct {
@@ -570,7 +597,7 @@ static quick_result cable_press(app *a, quick_where where)
 	(void)where;
 	g_cable.at = 0;
 	if (!usb_cable_here()) return QUICK_DENIED;
-	return usb_cable_ask(a, quick_over()) ? QUICK_PAGE : QUICK_PANEL;
+	return usb_cable_ask(a, quick_over(), false) ? QUICK_PAGE : QUICK_PANEL;
 }
 
 const quick_tile quick_tile_cable = {
@@ -615,7 +642,7 @@ static quick_result xfer_press(app *a, quick_where where)
 static void xfer_after(app *a, quick_where where)
 {
 	(void)where;
-	if (usb_cable_here()) (void)usb_cable_ask(a, NULL);
+	if (usb_cable_here()) (void)usb_cable_ask(a, NULL, false);
 	else xfer_screen(a);
 }
 
@@ -656,6 +683,7 @@ static void ssh_read(void)
 static bool ssh_has(app *a, quick_where where)
 {
 	(void)a;
+	if (plat_usb_port()->quick_usb) return false;
 	ssh_read();
 	return g_ssh.unlocked && where != QUICK_OVER_PORT && !usblink_dev_image();
 }

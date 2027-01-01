@@ -21,6 +21,7 @@ static const char *const WORDS[QUICK_TILES] = {
 	[QUICK_POWER] = "power", [QUICK_APPEARANCE] = "appearance", [QUICK_AUTO_OFF] = "auto-off",
 	[QUICK_SSH] = "ssh", [QUICK_SHARE_SCREEN] = "share-screen", [QUICK_SHARE_GAMES] = "share-games",
 	[QUICK_COLORS] = "colors", [QUICK_SAVER] = "screensaver", [QUICK_PLAYER2] = "player-2",
+	[QUICK_MUTE] = "mute", [QUICK_WIFI_INFO] = "wifi-info",
 };
 
 const char *quick_id_word(quick_id id)
@@ -202,20 +203,25 @@ static void put(quick_plan *out, const quick_item *it, quick_form form, int pg, 
 	                                   .x = x, .y = y, .w = w, .h = h };
 }
 
-/* One group of a page's tiles in rows of `cols` columns, `h` high; a last
- * row with fewer tiles shares the width among them. A tile in a place as
- * wide as a wide one has its name beside the mark where its word fits. */
+/* One group of tiles in rows of `cols` columns, `h` high. A wide
+ * place has the name beside the mark when the word fits. */
 static void rows_put(const grid *g, const quick_item *const *list, int n, int cols, int h, int pg,
                      int *row, int *y, quick_plan *out)
 {
 	for (int i = 0; i < n; ) {
 		int k = n - i < cols ? n - i : cols;
+		/* A partial USB grid row still has two slots. Only the two
+		 * full-width controls are passed as a single column. */
+		const int slots = out->usb ? cols : k;
+
 		for (int c = 0; c < k; c++, i++) {
 			const quick_item *it = list[i];
-			int w = col_w(g, c, k);
-			quick_form f = it->song ? QUICK_FORM_SONG
+			int w = col_w(g, c, slots);
+			quick_form f = it->level ? QUICK_FORM_PILL : it->id == QUICK_SONG ? QUICK_FORM_SONG
 			             : w >= g->wide_w && whole_wide(w, it) ? QUICK_FORM_WIDE : QUICK_FORM_SMALL;
-			put(out, it, f, pg, *row, col_x(g, c, k), *y, w, h);
+			const int th = it->level ? QUICK_PILL_H : h;
+
+			put(out, it, f, pg, *row, col_x(g, c, slots), *y + (h - th) / 2, w, th);
 		}
 		*y += h + QUICK_GAP;
 		(*row)++;
@@ -310,6 +316,81 @@ bool quick_layout(int canvas_w, int canvas_h, const quick_item *items, int n, qu
 	return quick_plan_fault(canvas_w, canvas_h, items, n, out) == NULL;
 }
 
+/* Option A. Filter before packing: four buttons around the two original
+ * sliders, then six slots per page. With no track, Rumble (or Mute)
+ * returns to the top row. Extras use the very next free slot. */
+bool quick_usb_layout(int canvas_w, int canvas_h, const quick_item *items, int n, quick_plan *out)
+{
+	const grid g = grid_of(canvas_w, canvas_h);
+	const bool tall = 3 * QUICK_TILE_TALL + 2 * QUICK_GAP <= g.view_h;
+	const int height = tall ? QUICK_TILE_TALL : QUICK_TILE_H;
+	const quick_item *by_id[QUICK_TILES] = { NULL }, *buttons[QUICK_TILES];
+	int count = 0, used = 0;
+
+	*out = (quick_plan){ .usb = true, .wide_h = height, .small_h = height };
+	if (n <= 0 || n > QUICK_TILES) return false;
+	for (int i = 0; i < n; i++) {
+		const quick_id id = items[i].id;
+
+		if ((unsigned)id >= QUICK_TILES || by_id[id]) return false;
+		by_id[id] = &items[i];
+	}
+	const quick_id shortcut = by_id[QUICK_RUMBLE] ? QUICK_RUMBLE : QUICK_MUTE;
+	const bool song = by_id[QUICK_SONG] && by_id[QUICK_SONG]->song;
+	const quick_id order[] = {
+		song ? QUICK_SONG : QUICK_TILES, QUICK_NIGHT, song ? QUICK_TILES : shortcut,
+		QUICK_TRANSFER, QUICK_SHARE_SCREEN,
+		QUICK_WIFI, QUICK_BLUETOOTH, QUICK_WIFI_INFO, QUICK_LOCK, QUICK_POWER,
+		song ? shortcut : QUICK_TILES, QUICK_APPEARANCE, QUICK_AUTO_OFF,
+		song ? QUICK_TILES : QUICK_SONG, QUICK_LIGHTS, QUICK_RECORD, QUICK_PLAYER2, QUICK_NETWORK, QUICK_SHARE_GAMES,
+	};
+	for (size_t i = 0; i < sizeof order / sizeof order[0]; i++) {
+		const quick_id id = order[i];
+
+		if (id != QUICK_TILES && by_id[id]) buttons[count++] = by_id[id];
+	}
+	/* In the in-game mixer the extra level takes the lower right slot.
+	 * Enter it from its left neighbor; Left and Right adjust the mix. */
+	if (by_id[QUICK_GAMEVOL]) {
+		const int at = count < 3 ? count : 3;
+
+		memmove(&buttons[at + 1], &buttons[at], (size_t)(count - at) * sizeof *buttons);
+		buttons[at] = by_id[QUICK_GAMEVOL];
+		count++;
+	}
+	/* Over a game without Night Mode, sharing or radios, only Music,
+	 * Lock and Power precede the shortcut. Fill page one with Appearance. */
+	if (song && count > 4 && buttons[3]->id == shortcut) {
+		buttons[3] = buttons[4];
+		buttons[4] = by_id[shortcut];
+	}
+	int row = 0, y = 0;
+	const int top_count = count < 2 ? count : 2;
+	const int first = count < 4 ? count : 4;
+	rows_put(&g, buttons, top_count, 2, height, 0, &row, &y, out);
+	for (int id = QUICK_BRIGHTNESS; id <= QUICK_VOLUME; id++) {
+		if (!by_id[id]) continue;
+		if (row && tall) y += QUICK_GAP;
+		rows_put(&g, &by_id[id], 1, 1, QUICK_PILL_H, 0, &row, &y, out);
+	}
+	if (first > top_count) {
+		if (tall) y += QUICK_GAP;
+		rows_put(&g, buttons + top_count, first - top_count, 2, height, 0, &row, &y, out);
+	}
+	used = y;
+	out->pages = 1;
+	for (int i = first; i < count; i += 6) {
+		const int take = count - i < 6 ? count - i : 6;
+
+		row = y = 0;
+		rows_put(&g, buttons + i, take, 2, height, out->pages++, &row, &y, out);
+		if (y > used) used = y;
+	}
+	const int top = pages_top(&g, out->pages, used - QUICK_GAP);
+	for (int i = 0; i < out->n; i++) out->at[i].y += top;
+	return quick_plan_fault(canvas_w, canvas_h, items, n, out) == NULL;
+}
+
 int quick_step(const quick_plan *plan, int from, int dx, int dy)
 {
 	if (from < 0 || from >= plan->n) return -1;
@@ -362,7 +443,7 @@ int quick_step(const quick_plan *plan, int from, int dx, int dy)
 const char *quick_plan_fault(int canvas_w, int canvas_h, const quick_item *items, int n, const quick_plan *plan)
 {
 	grid g = grid_of(canvas_w, canvas_h);
-	int seen[QUICK_TILES] = { 0 };
+	int seen[QUICK_TILES] = { 0 }, slots = 0;
 
 	if (plan->pages < 1 || plan->pages > QUICK_PAGES_MAX) return "the pages are not 1 to QUICK_PAGES_MAX";
 	for (int i = 0; i < plan->n; i++) {
@@ -376,7 +457,22 @@ const char *quick_plan_fault(int canvas_w, int canvas_h, const quick_item *items
 		if (a->x < QUICK_MARGIN || a->x + a->w > canvas_w - QUICK_MARGIN) return "a tile leaves the margins";
 		if (a->y < QUICK_TOP_H || a->y + a->h > QUICK_TOP_H + quick_page_room(canvas_h, plan->pages))
 			return "a tile leaves the page's height";
-		if ((it->song || it->level) && a->page != 0) return "the song or a level is not on the first page";
+		if (it->level && a->page != 0) return "a level is not on the first page";
+		if (it->song && (a->page || i)) return "the song is not first";
+		const bool slider = a->id == QUICK_BRIGHTNESS || a->id == QUICK_VOLUME;
+		if (plan->usb && slider) {
+			if (a->row != (a->id == QUICK_BRIGHTNESS ? 1 : 2)) return "a slider changed row";
+			if (a->form != QUICK_FORM_PILL || a->w != g.bw || a->h != QUICK_PILL_H) return "a slider changed size";
+		}
+		if (plan->usb && !slider) {
+			const int page = slots < 4 ? 0 : 1 + (slots - 4) / 6;
+			const int col = slots % 2;
+			const int row = page ? (slots - 4) % 6 / 2 : slots < 2 ? 0 : 3;
+
+			if (a->page != page || a->row != row) return "a USB slot was skipped";
+			if (a->x != col_x(&g, col, 2) || a->w != col_w(&g, col, 2)) return "a tile is not half a row";
+			slots++;
+		}
 		/* No cut word: the room for the name in the form it is drawn in */
 		if (a->form == QUICK_FORM_SMALL && it->name_w > a->w - QUICK_SMALL_PAD) return "a name is cut in its tile";
 		if (a->form == QUICK_FORM_SMALL && !whole_small(a->w, it)) return "a value's word is cut beside its mark";
@@ -391,14 +487,16 @@ const char *quick_plan_fault(int canvas_w, int canvas_h, const quick_item *items
 			if (k != i && b->x < a->x + a->w + QUICK_GAP && b->x + b->w + QUICK_GAP > a->x) return "two tiles are nearer than the gap";
 			cover += b->w + QUICK_GAP;
 		}
-		/* No hole: the tiles beside it, each with its gap, cover the row */
-		if (cover != g.bw + QUICK_GAP) return "a row has a hole";
+		/* The USB grid is checked slot by slot above. Its sliders and
+		 * every row of the adaptive grid must cover the entire width. */
+		if ((!plan->usb || slider) && cover != g.bw + QUICK_GAP) return "a row has a hole";
 		for (int k = 0; k < plan->n; k++) {
 			const quick_place *b = &plan->at[k];
 			if (k == i || b->page != a->page || b->x >= a->x + a->w || b->x + b->w <= a->x) continue;
 			if (b->y < a->y + a->h + QUICK_GAP && b->y + b->h + QUICK_GAP > a->y) return "two rows are nearer than the gap";
 		}
 	}
+	if (plan->usb && plan->pages != 1 + (slots + 1) / 6) return "a USB page is empty";
 	for (int k = 0; k < n; k++)
 		if (!seen[items[k].id]) return "a tile is left out";
 	return NULL;

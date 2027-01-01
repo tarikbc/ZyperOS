@@ -478,7 +478,7 @@ else
 fi
 
 # 5. Computer Connected: not for a handheld
-grep -q 'computer=%d role=%s auto=%d paused=%d fed=%s there=%s contact=%u\\n",' $R/usbrole.c &&
+grep -q 'computer=%d role=%s auto=%d paused=%d fed=%s there=%s contact=%u%s\\n",' $R/usbrole.c &&
 	awk '/^static void fed_look\(void\)/ { f = 1 } f && /fed_word = ur_fed_word\(told, fed\.data_was, conf\);/ { w = 1 }
 	     f && /^}/ { exit } END { exit !w }' $R/usbrole.c &&
 	ok "usbrole's state line says fed= (ur_fed_word of the data port's power and the gadget's configuration)" ||

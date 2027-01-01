@@ -290,6 +290,8 @@ static const cq_def CQ[CQ_COUNT] = {
 	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
 	[CQ_HOT_OFF_SHARE] = { "hot-off-share", S_SYSMENU_HOTSPOT, S_QUICKRADIO_HOT_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SHARE,
 	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_USB_OFF] = { "usb-off", S_SYSMENU_USB_ACCESSORIES, S_QUICKRADIO_USB_OFF_ASK, S_QUICKRADIO_USB_OFF_DEVICES,
+	                 CANCEL, S_KEYHINT_TURN_OFF, 0 },
 };
 
 const cq_def *cq_of(cq_id q)

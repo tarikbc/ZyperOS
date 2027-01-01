@@ -24,9 +24,10 @@ typedef struct {
 	bool xfer_cable;     /* ...over the cable */
 	bool drive;          /* the image can give the card to a computer */
 	bool dev_image;      /* a development image */
-	bool dev_mode;       /* ...with its Developer Mode on, which keeps the link whatever is chosen */
+	bool dev_mode;       /* Developer Mode keeps the link, including SSH over USB on a release image */
 	bool dev_answer;     /* Developer (SSH) was chosen for this plug */
 	bool sharing;        /* a browser share still needs the cable */
+	bool files_only;     /* Quick Settings and the computer shortcut leave developer access alone */
 } usbcable_facts;
 
 /* Whether the cable is there to choose about. Not while File Transfer runs
@@ -36,13 +37,14 @@ bool usbcable_here(const usbcable_facts *f);
 usbcable_choice usbcable_now(const usbcable_facts *f);
 /* The list, as many as it returns: no Flash Drive on an image without it,
  * Developer (SSH) on a development image alone, and there no Charge Only
- * while Developer Mode or Share Screen holds the link. */
+ * while Developer Mode or Share Screen holds the link. A files-only
+ * list never offers Developer or lets go of its plug. */
 int usbcable_list(const usbcable_facts *f, usbcable_choice out[USBCABLE_CHOICES]);
 /* The row that row `c` looks like: itself, but for the first one on a port
  * that does not charge (`charges` false) while SSH runs on the cable (`ssh`)
  * and nothing else does. "Off" would be wrong there, so it is Developer
  * (SSH)'s, and choosing it still does what the first row does. Never on a
- * development image, whose list has that row already. */
+ * development image, whose list has that row already, or in a files-only list. */
 usbcable_choice usbcable_face(const usbcable_facts *f, usbcable_choice c, bool charges, bool ssh);
 /* The row the cursor starts on: Web Portal, what a cable is mostly put in
  * for, whatever is on now */

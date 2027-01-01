@@ -72,10 +72,11 @@ def walk(tmp, card, desk, page):
                 w.state()
                 w.state()
         w.press('select')
-        dw.until(lambda: str(w.state().get('screen')).startswith('MP4') or w.at('Quick Settings'))
-        if w.at('Quick Settings'):       # MP4 is its first tile
-            w.press('a')
-            dw.until(lambda: str(w.state().get('screen')).startswith('MP4'))
+        dw.until(lambda: w.at('MP4') or w.at(dw.SHEET))
+        if w.at(dw.SHEET):
+            if not check(dw.song_tile(sock), f'{page}: the song in Quick Settings'):
+                return
+            w.step('a', 'MP4')
         up = w.state().get('screen')
         check(str(up).startswith('MP4'), f'{page}: MP4 is over it ("{up}")')
         w.press('power')

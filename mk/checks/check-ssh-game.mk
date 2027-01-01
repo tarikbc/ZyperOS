@@ -4,10 +4,10 @@ CHECKS += check-ssh-game
 #| link is bound with the game up, a computer that takes it gets its SSH once usb0 has the handheld's
 #| address, and nothing is asked over the game, but on the home once it ends; the same on a start to
 #| the home; nothing bound and the port a host with SSH over USB or Developer Mode off; and the Pixel
-#| 2, whose start asks for the link itself; and Quick Settings' SSH, one switch for both ways, as the
-#| R36S and the Pixel 2: off, SSH over Wi-Fi and over USB are, the link let go and the port a host;
-#| on, both, but not over USB on an R36S with something in its port, which is said, and the tile
-#| is SSH over USB once the port is empty
+#| 2, whose start asks for the link itself. On both, Quick Settings' USB layout leaves the SSH switches
+#| in Developer Mode, where each works independently. Opening the sheet with a Wi-Fi adapter in
+#| the R36S leaves the port alone, and unplugging the adapter does not start SSH over USB. On
+#| the Brick the SSH tile still switches both ways together
 
 # On an R36S back in its game, SSH over USB had kept the port for the
 # computer and bound no link, so the computer saw nothing and SSH waited

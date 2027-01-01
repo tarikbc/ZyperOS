@@ -157,6 +157,14 @@ const char *ur_fixed_vbus_want(const char *fixed, int asked, int vbus, const cha
 const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
                           const char *udc_state, const char **why);
 
+/* The controller's supply in the live tree, after all board overlays.
+ * Only a switched ROLE=host port can take a manual Off that keeps the
+ * device role even when the last cable user has let go. */
+enum ur_supply { UR_SUPPLY_UNKNOWN, UR_SUPPLY_SWITCHED, UR_SUPPLY_FIXED };
+enum ur_supply ur_host_supply(const char *tree);
+const char *ur_host_want(int on, int held, const char *role_now,
+                         const char *udc_state, const char **why);
+
 /* 1 when a USB device on the host bus is a computer (an Apple Mac whose port
  * took the device/UFP side: vendor "05ac" and product "Mac", "MacBook Pro",
  * "MacBook Air", "Mac mini", "Mac Studio", "Mac Pro", "iMac", etc.; not an

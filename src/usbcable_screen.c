@@ -46,7 +46,7 @@ static void facts_now(usbcable_facts *f)
 	 * whose usbdrive holds the port after the launcher (usb_xfer_ask) */
 	f->drive = plat_usb_port()->host_default ? plat_system_has("usbdrive-hold") : usb_drive_offered();
 	f->dev_image = usblink_dev_image();
-	f->dev_mode = f->dev_image && usblink_developer(db_dev());
+	f->dev_mode = usblink_developer(db_dev());
 	f->dev_answer = usblink_dev_answer();
 }
 
@@ -121,7 +121,7 @@ void usb_cable_draw(app *a, const usbcable_facts *f, const char *ssh, int sel)
 
 	if (sel >= n) sel = n - 1;
 	for (i = 0; i < n; i++) {
-		const bool has_ssh = ssh && ssh[0];
+		const bool has_ssh = !f->files_only && ssh && ssh[0];
 		const usbcable_choice face = usbcable_face(f, list[i], usb_cable_charges(), ssh_kept(ssh));
 		const char *under = list[i] == now ? T(S_XFER_CABLE_NOW) : line_of(list[i]);
 
@@ -183,7 +183,7 @@ static bool ssh_may_end(app *a, const menu_style *over)
 	return over ? confirm_ask_over(a, CQ_DRIVE_SSH, q, over, NULL) : confirm_ask(a, CQ_DRIVE_SSH, q);
 }
 
-bool usb_cable_ask(app *a, const menu_style *over)
+bool usb_cable_ask(app *a, const menu_style *over, bool files_only)
 {
 	usbcable_choice list[USBCABLE_CHOICES], at = USBCABLE_PORTAL;
 	bool chosen = false, off = false;
@@ -218,6 +218,7 @@ bool usb_cable_ask(app *a, const menu_style *over)
 			read_at = plat_now_ms();
 			if (!read_at) read_at = 1;
 			facts_now(&f);
+			f.files_only = files_only;
 		}
 		/* Unplugged: nothing to choose any more */
 		if (!usbcable_here(&f)) break;
@@ -249,7 +250,7 @@ bool usb_cable_ask(app *a, const menu_style *over)
 			draw_shelf(a);
 			ui_scrim_k(a->r, 0, k);
 		}
-		usb_cable_draw(a, &f, dev_ssh_cable_host(), sel);
+		usb_cable_draw(a, &f, files_only ? NULL : dev_ssh_cable_host(), sel);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

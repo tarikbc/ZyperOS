@@ -167,14 +167,14 @@ def run(desk, tmp, name, bound, state, carrier, answers, expect, delay=DELAY_MS,
             print(logf.read_text()[-2000:])
             return
         # The computer on the cable is told of once the shelf is up, and the
-        # USB Cable tile's list has File Transfer, the cursor on it
+        # USB tile opens the cable's list on Web Portal
         w = dw.Walk(sock, p, logf)
         if dev:      # there as the launcher starts: no plug, and not told of
             check(w.up(), f'{name}: the home, the link kept for Developer Mode')
         else:
             check(w.up() and dw.cable_told(w), f'{name}: the computer on the cable is told of')
-        check(w.step('select', dw.SHEET) and dw.sheet_tiles(w, dw.CABLE) is not None and
-              w.step('a', dw.CABLE, 'Web Portal'), f'{name}: the USB Cable tile, its list on Web Portal')
+        check(w.step('select', dw.SHEET) and dw.usb_tile(w) and
+              w.step('a', dw.CABLE, 'Web Portal'), f'{name}: the USB tile, the cable list on Web Portal')
         mark = len(logf.read_text(errors='replace'))
         t_press = time.time()
         lat = ask(sock, 'latency a')

@@ -317,7 +317,7 @@ int mp4_shuffle_start(int count)
 }
 
 /* Keep album queues separate from a shuffle of every song on the card. */
-bool mp4_shuffle_all(void)
+bool mp4_play_all(bool shuffle)
 {
 	const char **paths = calloc((size_t)(g_mp4.ntracks > 0 ? g_mp4.ntracks : 1), sizeof *paths);
 	int i, t, n = 0;
@@ -328,11 +328,16 @@ bool mp4_shuffle_all(void)
 			for (t = 0; t < g_mp4.albums[i].n; t++)
 				paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
 	if (n > 0) {
-		mp4_play(paths, n, mp4_shuffle_start(n), 0, false, 1.0, NULL, NULL);
-		fprintf(stderr, "mp4: shuffle all, %d songs\n", n);
+		mp4_play(paths, n, shuffle ? mp4_shuffle_start(n) : 0, 0, false, 1.0, NULL, NULL);
+		fprintf(stderr, "mp4: %s all, %d songs\n", shuffle ? "shuffle" : "play", n);
 	}
 	free(paths);
 	return n > 0;
+}
+
+bool mp4_shuffle_all(void)
+{
+	return mp4_play_all(true);
 }
 
 /* Whether a lock can happen here: something playing, and MP4 not opened over

@@ -8,7 +8,9 @@
  * power in, a charger detection, a failed reading or a computer on the bus.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -1231,11 +1233,86 @@ static void old_cards(void)
 		CHECK(ur_cmdline_pin(cards[i].line) == cards[i].pin, "%s", cards[i].why);
 }
 
+/* Device-tree properties are binary. Use different paths for the two
+ * supplies, as the add-on motor and fixed-power board overlays do. */
+static void node_write(const char *tree, const char *name, const void *data, size_t size)
+{
+	char path[256];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", tree, name);
+	f = fopen(path, "wb");
+	CHECK(f, "create %s", path);
+	if (!f) return;
+	CHECK(fwrite(data, 1, size, f) == size, "write %s", path);
+	CHECK(!fclose(f), "close %s", path);
+}
+
+static void host_supply(void)
+{
+	static const char *const nodes[] = { "__symbols__", "otg", "rail", "fixed" };
+	static const char *const files[] = {
+		"__symbols__/usb20_otg", "__symbols__/vcc_host", "__symbols__/vbus_otg",
+		"otg/vbus-supply", "rail/phandle", "rail/gpio", "rail/status",
+		"rail/regulator-always-on", "fixed/phandle"
+	};
+	char tree[] = "/tmp/usbrole-tree-XXXXXX", path[256];
+	const char *why = NULL;
+
+	if (!mkdtemp(tree)) { perror("mkdtemp"); exit(1); }
+	for (unsigned i = 0; i < sizeof nodes / sizeof nodes[0]; i++) {
+		snprintf(path, sizeof path, "%s/%s", tree, nodes[i]);
+		CHECK(!mkdir(path, 0700), "mkdir %s", path);
+	}
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_UNKNOWN, "missing symbols cannot grant control");
+	node_write(tree, "__symbols__/usb20_otg", "/otg", sizeof "/otg");
+	node_write(tree, "__symbols__/vcc_host", "/rail", sizeof "/rail");
+	node_write(tree, "otg/vbus-supply", "\0\0\0\1", 4);
+	node_write(tree, "rail/phandle", "\0\0\0\1", 4);
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_UNKNOWN, "a rail without a GPIO granted control");
+	node_write(tree, "rail/gpio", "\0\0\0\2\0\0\0\17\0\0\0\0", 12);
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_SWITCHED, "controller's switched supply missed");
+	node_write(tree, "rail/status", "disabled", sizeof "disabled");
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_UNKNOWN, "disabled supply granted control");
+	node_write(tree, "rail/status", "okay", sizeof "okay");
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_SWITCHED, "enabled switched supply missed");
+	node_write(tree, "rail/regulator-always-on", "", 0);
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_UNKNOWN, "always-on supply granted control");
+	node_write(tree, "rail/status", "disabled", sizeof "disabled");
+	node_write(tree, "otg/vbus-supply", "\0\0\0\3", 4);
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_UNKNOWN, "unidentified supply granted control");
+	node_write(tree, "__symbols__/vbus_otg", "/fixed", sizeof "/fixed");
+	node_write(tree, "fixed/phandle", "\0\0\0\3", 4);
+	CHECK(ur_host_supply(tree) == UR_SUPPLY_FIXED, "fixed-power overlay missed");
+	for (unsigned i = 0; i < sizeof files / sizeof files[0]; i++) {
+		snprintf(path, sizeof path, "%s/%s", tree, files[i]);
+		CHECK(!unlink(path), "unlink %s", path);
+	}
+	for (unsigned i = 0; i < sizeof nodes / sizeof nodes[0]; i++) {
+		snprintf(path, sizeof path, "%s/%s", tree, nodes[i]);
+		CHECK(!rmdir(path), "rmdir %s", path);
+	}
+	CHECK(!rmdir(tree), "rmdir %s", tree);
+
+	CHECK(!strcmp(ur_host_want(1, 0, "host", "not attached", NULL), "host"), "default host");
+	CHECK(!strcmp(ur_host_want(0, 0, "host", "not attached", &why), "device") && why,
+	      "Off must request device explicitly, never none (default host)");
+	CHECK(!strcmp(ur_host_want(0, 1, "device", "configured", NULL), "device") &&
+	      !strcmp(ur_host_want(0, 0, "device", "not attached", NULL), "device"),
+	      "releasing File Transfer lost the player's Off");
+	CHECK(!strcmp(ur_host_want(1, 1, "device", "not attached", NULL), "device") &&
+	      !strcmp(ur_host_want(1, 0, "device", "addressed", NULL), "device") &&
+	      !strcmp(ur_host_want(1, 0, "device", "configured", NULL), "device") &&
+	      !strcmp(ur_host_want(1, 0, "device", "not attached", NULL), "host"),
+	      "On must respect the hold and the computer's session, then restore the host");
+}
+
 int main(void)
 {
 	old_cards();
 	fixed_and_facts();
 	host_for_good();
+	host_supply();
 	r36s_facts();
 	diag_facts();
 	mac_replugs();

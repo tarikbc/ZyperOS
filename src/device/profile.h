@@ -246,6 +246,7 @@ typedef struct device_profile {
 	 * `no_charge`: a computer on it does not charge the battery, and no
 	 * word says it does */
 	struct {
+		bool quick_usb;   /* one Quick Settings tile for accessories and file transfer */
 		bool host_default;
 		bool udc_peer;
 		int  cable_hint;

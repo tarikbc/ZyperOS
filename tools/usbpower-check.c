@@ -93,6 +93,24 @@ int main(void)
 		CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=0 computer=0 role=host auto=0 paused=0 fed=- there=computer contact=7\n", &p) &&
 		      p.there == USBPOWER_THERE_COMPUTER && p.contact == 7, "contact=7 read as %d", p.contact);
 	}
+#define HOST "plug=0 ask=0 pin=-1 vbus=-1 computer=0 role=host auto=0 paused=0 fed=-"
+	CHECK(usbpower_parse(HOST " there=computer contact=7 manual=1\n", &p) &&
+	      p.there == USBPOWER_THERE_COMPUTER && p.contact == 7 && p.control == USBPOWER_MANUAL,
+	      "power control must preserve the computer contact");
+	CHECK(usbpower_parse(HOST " there=nothing contact=0 fixed=1\n", &p) &&
+	      p.there == USBPOWER_THERE_NOTHING && p.contact == 0 && p.control == USBPOWER_FIXED,
+	      "fixed supply with contact sensing");
+	CHECK(usbpower_parse(HOST " there=- contact=0manual=1\n", &p) && !p.control,
+	      "capability joined to contact accepted");
+	CHECK(usbpower_parse(HOST " there=- contact=0 manual=1 fixed=1\n", &p) && !p.control,
+	      "conflicting controls after contact accepted");
+	CHECK(usbpower_parse(HOST " manual=1\n", &p) && p.host && p.control == USBPOWER_MANUAL, "manual host");
+	CHECK(usbpower_parse(HOST " fixed=1\n", &p) && p.control == USBPOWER_FIXED, "fixed supply");
+	CHECK(usbpower_parse(HOST " pin_mode=1\n", &p) && p.control == USBPOWER_PIN, "pin override");
+	CHECK(usbpower_parse(HOST, &p) && p.control == USBPOWER_UNSPECIFIED, "old host inferred a switch");
+	CHECK(usbpower_parse(HOST " manual=10", &p) && !p.control, "partial capability accepted");
+	CHECK(usbpower_parse(HOST " manual=1 fixed=1", &p) && !p.control, "conflicting controls accepted");
+#undef HOST
 
 	/* Once per plug, after 2 s of being askable; a plug that stops being
 	 * askable starts again; a new plug is asked about again */

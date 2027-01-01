@@ -866,6 +866,13 @@ def report_logs(page, card, web):
     def download():
         status, name, data = page.js(DOWNLOAD_THEM)
         return status, name, pack_files(base64.b64decode(data))
+
+    def reload_report():
+        # The session cookie starts the app on a reload. Sending a PIN here
+        # starts it a second time and the late drawReport can erase the result.
+        fresh(page, server.origin + '/#roms')
+        return page.until("document.readyState === 'complete' && typeof report !== 'undefined' && report !== null "
+                          "&& !document.getElementById('app').hidden")
     try:
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
@@ -917,7 +924,7 @@ def report_logs(page, card, web):
                 break
             time.sleep(0.1)
         check(not pack.exists() and not link.exists(), 'the card keeps no copy once the Board has them')
-        check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
+        check(reload_report() and page.js("document.getElementById('report').hidden === true"),
               'and, loaded again, the page shows nothing of it')
 
         # One that cannot go in: the logs of now all the same, the file's name

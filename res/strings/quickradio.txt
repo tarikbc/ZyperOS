@@ -140,6 +140,34 @@ vi = Chia sẻ màn hình cũng sẽ kết thúc.
 ko = 화면 공유도 함께 종료됩니다.
 ru = Показ экрана тоже завершится.
 
+[quickradio.usb_off_ask]
+note = Asked before cutting power to attached USB devices, under sysmenu.usb_accessories and before quickradio.usb_off_devices. The answers are Cancel and keyhint.turn_off.
+en = Turn off USB accessories?
+zh-Hans = 要关闭 USB 配件吗？
+es = ¿Desactivar los accesorios USB?
+pt-BR = Desligar os acessórios USB?
+fr = Désactiver les accessoires USB\u00a0?
+de = USB-Zubehör ausschalten?
+ja = USB アクセサリーをオフにしますか？
+it = Spegnere gli accessori USB?
+vi = Tắt phụ kiện USB?
+ko = USB 주변기기를 끌까요?
+ru = Выключить USB-аксессуары?
+
+[quickradio.usb_off_devices]
+note = After quickradio.usb_off_ask. Only devices on the USB port lose power, including adapters for Wi-Fi and Bluetooth.
+en = USB devices will disconnect, including Wi-Fi and Bluetooth adapters.
+zh-Hans = USB 设备将断开连接，包括 Wi-Fi 和 Bluetooth 适配器。
+es = Se desconectarán los dispositivos USB, incluidos los adaptadores de Wi-Fi y Bluetooth.
+pt-BR = Os dispositivos USB serão desconectados, inclusive os adaptadores Wi-Fi e Bluetooth.
+fr = Les appareils USB seront déconnectés, y compris les adaptateurs Wi-Fi et Bluetooth.
+de = USB-Geräte werden getrennt, auch WLAN- und Bluetooth-Adapter.
+ja = Wi-Fi や Bluetooth のアダプターを含む USB 機器の接続が切れます。
+it = I dispositivi USB verranno scollegati, inclusi gli adattatori Wi-Fi e Bluetooth.
+vi = Các thiết bị USB sẽ ngắt kết nối, kể cả bộ thu Wi-Fi và Bluetooth.
+ko = Wi-Fi 및 Bluetooth 어댑터를 포함한 USB 기기의 연결이 끊어집니다.
+ru = USB-устройства отключатся, в том числе адаптеры Wi-Fi и Bluetooth.
+
 [quickradio.bluetooth]
 note = The Bluetooth tile's name: the name of the thing, written the same everywhere, as its row in MENU is
 en = Bluetooth

@@ -59,6 +59,7 @@ const device_profile device_profile_r36max = {
 	 * r36max_measures.h): no unit measured with calipers */
 	.model = &td_model_r36max,
 	.bluetooth = false,
+	.tile_switches = { .wifi = true, .bluetooth = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
@@ -70,7 +71,7 @@ const device_profile device_profile_r36max = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = true,
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C,
+	.usb_port = { .quick_usb = true, .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C,
 	              .no_charge = true },
 	/* Two card slots: TF1-OS and TF-game, both on the clone tree's
 	 * controllers, the second with card detect on gpio0 PA2 */

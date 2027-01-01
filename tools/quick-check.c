@@ -9,7 +9,7 @@
  * A width is a number here: the check tries each tile with a name that fits
  * a small tile and with one that does not, alone and in pairs, and with a
  * state's word too long to stand beside a small tile's mark, so it holds
- * for a language nobody has written yet. The real words of the ten
+ * for a language nobody has written yet. The real words of the eleven
  * languages are the launcher's to measure (tools/quick-fit-check.py). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,13 +43,13 @@ static const int CANVAS[][2] = { { 1024, 768 }, { 1056, 1056 }, { 1368, 768 }, {
 
 static quick_item item(quick_id id, int name_w, int two_w)
 {
-	const bool level = id == QUICK_BRIGHTNESS || id == QUICK_VOLUME, song = id == QUICK_SONG;
+	const bool level = id == QUICK_BRIGHTNESS || id == QUICK_VOLUME || id == QUICK_GAMEVOL, song = id == QUICK_SONG;
 
 	return (quick_item){
 		.id = id, .name_w = name_w, .two_w = two_w, .say_w = level || song ? 0 : SAY_W,
-		.level = level, .song = song,
+		.level = level, .beside = id == QUICK_GAMEVOL, .song = song,
 		.gauge = id == QUICK_WIFI || id == QUICK_BLUETOOTH || id == QUICK_NIGHT || id == QUICK_RUMBLE
-		      || id == QUICK_LIGHTS || id == QUICK_NETWORK || id == QUICK_SSH,
+		      || id == QUICK_LIGHTS || id == QUICK_NETWORK || id == QUICK_SSH || id == QUICK_MUTE,
 	};
 }
 
@@ -465,6 +465,119 @@ static void words(void)
 	ck(quick_id_parse("no-such-tile") == QUICK_TILES && quick_id_parse(NULL) == QUICK_TILES, "an unknown word is no tile");
 }
 
+/* The order is independent of the tile registry and of what is plugged in.
+ * A radio can be Wi-Fi alone, Bluetooth alone, both or neither. File
+ * Transfer is absent over games and Share Screen needs its helper. Use the
+ * cable bit for USB at home and the developer bit for the game mixer. */
+static void usb_cards(void)
+{
+	quick_item it[QUICK_TILES];
+	quick_plan p;
+	int bad = 0, plans = 0;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (unsigned parts = 0; parts <= PARTS_ALL; parts++) {
+			const int w = CANVAS[c][0], h = CANVAS[c][1];
+			const bool wifi = parts & P_WIFI, bt = parts & P_BT, home = parts & P_CABLE;
+			const bool mix = parts & P_DEV, music = parts & P_SONG;
+			const quick_id partner = parts & P_RUMBLE ? QUICK_RUMBLE : QUICK_MUTE;
+			int n = 0, at[QUICK_TILES];
+
+			if (parts & P_SONG) it[n++] = item(QUICK_SONG, SHORT_W, SHORT_W);
+			if (parts & P_LIGHTS) it[n++] = item(QUICK_LIGHTS, SHORT_W, SHORT_W);
+			if (parts & P_RECORD) it[n++] = item(QUICK_RECORD, SHORT_W, SHORT_W);
+			if (parts & P_GAMES) it[n++] = item(QUICK_SHARE_GAMES, SHORT_W, SHORT_W);
+			if (parts & P_NETWORK) it[n++] = item(QUICK_NETWORK, SHORT_W, SHORT_W);
+			it[n++] = item(QUICK_AUTO_OFF, NAME_PT, 250);
+			it[n++] = item(QUICK_APPEARANCE, LONG_W, LONG_W);
+			it[n++] = item(QUICK_LOCK, SHORT_W, SHORT_W);
+			it[n++] = item(QUICK_VOLUME, SHORT_W, SHORT_W);
+			if (mix) it[n++] = item(QUICK_GAMEVOL, SHORT_W, SHORT_W);
+			if (home) it[n++] = item(QUICK_TRANSFER, SHORT_W, SHORT_W);
+			else it[n++] = item(QUICK_PLAYER2, SHORT_W, SHORT_W);
+			if (parts & P_SHARE) it[n++] = item(QUICK_SHARE_SCREEN, LONG_W, LONG_W / 2);
+			if (wifi) it[n++] = item(QUICK_WIFI, SHORT_W, SHORT_W);
+			if (wifi && !bt) it[n++] = item(QUICK_WIFI_INFO, SHORT_W, SHORT_W);
+			if (bt) it[n++] = item(QUICK_BLUETOOTH, SHORT_W, SHORT_W);
+			it[n++] = item(QUICK_POWER, SHORT_W, SHORT_W);
+			it[n++] = item(partner, SHORT_W, SHORT_W);
+			it[n++] = item(QUICK_BRIGHTNESS, SHORT_W, SHORT_W);
+			if (parts & P_NIGHT) it[n++] = item(QUICK_NIGHT, SHORT_W, SHORT_W);
+
+			plans++;
+			const int width = w - 2 * QUICK_MARGIN;
+			const int pages = n <= 6 ? 1 : 1 + (n - 6 + 5) / 6;
+			if (!quick_usb_layout(w, h, it, n, &p) || room_fault(h, &p) || p.n != n || p.pages != pages) {
+				bad++;
+				continue;
+			}
+			/* Every row, including a lone last tile. The two level rows
+			 * occupy places 2 and 3 only on the first page. */
+			for (int i = 0; i < n; i++) {
+				const quick_place *q = &p.at[i];
+				at[q->id] = i;
+				if (q->page != i / 6) bad++;
+				if (i == 2 || i == 3) {
+					if (q->id != (i == 2 ? QUICK_BRIGHTNESS : QUICK_VOLUME) || q->row != i - 1
+					    || q->form != QUICK_FORM_PILL || q->w != width || q->h != QUICK_PILL_H) bad++;
+					continue;
+				}
+				if (q->row != (i < 6 ? (i < 2 ? 0 : 3) : i % 6 / 2)
+				    || q->w != (width - QUICK_GAP + i % 2) / 2
+				    || q->x != QUICK_MARGIN + (i % 2) * ((width + QUICK_GAP) / 2)) bad++;
+				if (i % 2 && quick_step(&p, i - 1, 1, 0) != i) bad++;
+				if (i % 2 == 0 && i >= 6 && i % 6 && quick_step(&p, i - 2, 0, 1) != i) bad++;
+			}
+			if (p.at[0].id != (music ? QUICK_SONG : parts & P_NIGHT ? QUICK_NIGHT : partner)
+			    || ((parts & P_NIGHT) && at[QUICK_NIGHT] != (int)music)
+			    || p.at[at[partner]].page != (int)music
+			    || quick_step(&p, 0, 0, 1) != 2 || quick_step(&p, 2, 0, 1) != 3
+			    || quick_step(&p, 3, 0, 1) != 4 || quick_step(&p, 4, 0, -1) != 3
+			    || (mix && (at[QUICK_GAMEVOL] != 5 || quick_step(&p, 5, 0, -1) != 3))
+			    || (home && (parts & P_NIGHT) && at[QUICK_TRANSFER] != 4)
+			    || (home && (parts & P_NIGHT) && (parts & P_SHARE) && at[QUICK_SHARE_SCREEN] != 5 + mix)
+			    || (wifi && at[QUICK_WIFI] > at[bt ? QUICK_BLUETOOTH : QUICK_WIFI_INFO])
+			    || (wifi && at[QUICK_WIFI] > at[QUICK_LOCK]) || (bt && at[QUICK_BLUETOOTH] > at[QUICK_LOCK])
+			    || at[QUICK_LOCK] > at[QUICK_POWER] || at[QUICK_POWER] > at[QUICK_APPEARANCE]
+			    || at[QUICK_APPEARANCE] > at[QUICK_AUTO_OFF]
+			    || (music && (at[partner] < at[QUICK_POWER] || at[partner] > at[QUICK_AUTO_OFF]))
+			    || ((parts & P_LIGHTS) && at[QUICK_LIGHTS] < at[QUICK_AUTO_OFF])
+			    || ((parts & P_RECORD) && at[QUICK_RECORD] < at[QUICK_AUTO_OFF])
+			    || (!home && at[QUICK_PLAYER2] < at[QUICK_AUTO_OFF])
+			    || ((parts & P_NETWORK) && at[QUICK_NETWORK] < at[QUICK_AUTO_OFF])
+			    || ((parts & P_GAMES) && at[QUICK_SHARE_GAMES] != n - 1)) bad++;
+		}
+	printf("  %d USB cards, %d failed\n", plans, bad);
+	ck(!bad, "USB: packed pairs, both original levels on page one, Music first when present, all extras reachable");
+	/* Break a good plan without changing the set of tiles. */
+	const int w = 1024, h = 768;
+	const quick_item sample[] = {
+		item(QUICK_SONG, 0, 0), item(QUICK_NIGHT, SHORT_W, SHORT_W), item(QUICK_BRIGHTNESS, 0, 0),
+		item(QUICK_VOLUME, 0, 0), item(QUICK_TRANSFER, SHORT_W, SHORT_W), item(QUICK_SHARE_SCREEN, SHORT_W, SHORT_W),
+		item(QUICK_RUMBLE, SHORT_W, SHORT_W),
+	};
+	const int n = (int)(sizeof sample / sizeof sample[0]);
+	ck(quick_usb_layout(w, h, sample, n, &p) && p.pages == 2 && p.at[6].id == QUICK_RUMBLE, "a lone Rumble on page two");
+	quick_plan cut = p;
+	cut.at[6].w = w - 2 * QUICK_MARGIN;
+	ck(quick_plan_fault(w, h, sample, n, &cut) != NULL, "red: one button takes an entire row");
+	cut = p;
+	cut.at[6].row++;
+	ck(quick_plan_fault(w, h, sample, n, &cut) != NULL, "red: page two skips a row");
+	cut = p;
+	cut.at[0].id = QUICK_NIGHT;
+	cut.at[1].id = QUICK_SONG;
+	ck(quick_plan_fault(w, h, sample, n, &cut) != NULL, "red: Music appears second");
+	cut = p;
+	cut.at[3].w /= 2;
+	ck(quick_plan_fault(w, h, sample, n, &cut) != NULL, "red: the master volume was shortened");
+	quick_item film[QUICK_TILES];
+	memcpy(film, sample, sizeof sample);
+	film[0].song = false;
+	ck(quick_usb_layout(w, h, film, n, &p) && p.at[0].id == QUICK_NIGHT && p.at[1].id == QUICK_RUMBLE
+	   && p.at[6].id == QUICK_SONG && p.at[6].form == QUICK_FORM_SONG, "a film keeps MP4 after the original first page");
+}
+
 int main(void)
 {
 	rules_are_red();
@@ -475,6 +588,7 @@ int main(void)
 	full_row_to_first();
 	split_row();
 	words();
+	usb_cards();
 	printf("check-quick: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;
 }

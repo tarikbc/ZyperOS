@@ -239,7 +239,8 @@ def cut_recording(binary, desk, rs, dw, tmp):
     part.parent.mkdir(parents=True, exist_ok=True)
     part.write_bytes(bytes(300000))
     part.with_suffix('.list').write_bytes(b'rows')
-    (tmp / 'whole.mp4').write_bytes(mp4(34200, PNG))
+    recording = mp4(34200, PNG)
+    (tmp / 'whole.mp4').write_bytes(recording)
     go, zyrec = tmp / 'cut-go', card / 'ZyperOS/zyrec'
     zyrec.unlink(missing_ok=True)
     zyrec.write_text(f'#!/bin/sh\nwhile [ ! -e "{go}" ]; do sleep 0.1; done\ncat "{tmp / "whole.mp4"}" > "$2"\n')
@@ -268,8 +269,13 @@ def cut_recording(binary, desk, rs, dw, tmp):
         check(w.at('Album Viewer', waiting) and w.step('b', 'Album Library', waiting), 'X has nothing for it yet, and B goes back')
         check(w.step('right', 'Album Library', names[0]) and w.step('right', 'Album Library', names[1]), 'and Album moves meanwhile')
         go.write_text('')
-        check(dw.until(lambda: proc.poll() is not None or (card / whole).exists(), 40) and not part.exists(), 'it gets its name with the page open')
-        time.sleep(0.5)
+        # recname_give reserves an empty name before the rename. Album removes
+        # the list after the rename, once the recording is on the card.
+        def finished():
+            return not part.exists() and not part.with_suffix('.list').exists() and (card / whole).read_bytes() == recording
+
+        check(dw.until(lambda: proc.poll() is not None or finished(), 40) and proc.poll() is None,
+              'it gets its name with the page open')
         check(w.state().get('focus') == names[1], 'the focus stays on the picture it was on')
         check(w.step('left', 'Album Library', names[0]) and w.step('left', 'Album Library', whole), 'and the recording is at its place, the newest')
         check(w.step('b', 'systems') and 'cut short, and made whole' in w.text(), 'the home says that it is in Album')

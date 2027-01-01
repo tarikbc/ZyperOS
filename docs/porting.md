@@ -1184,7 +1184,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Battery on the lights (L2+R2).** Add `chords.battery_chord` (and `lr2_taps`). Check: `make check-inmodel`.
 - **Stick calibration.** Add the profile's `stick_gains`; a sticks reader, `src/device/<name>_sticks.c`, named by its build's `sticks`. Check: `make check-stickcal`, `make check-platform-hooks`.
 - **Rumble.** Add the profile's `rumble`; `plat_rumble_buzz` in its platform layer and `diatom_port_rumble` in its Diatom port. Check: `make check-rumble`, `make check-devices`. Say it in [the guide](guide.md#rumble).
-- **Quick Settings (SELECT).** Add the profile's `tile_switches`, each once its tile's switch was seen on one. Check: `make check-quick`, `make check-quick-fit`, `make check-select-walk`. Say it in [the guide](guide.md#quick-settings).
+- **Quick Settings (SELECT).** Add the profile's `tile_switches`, each once its tile's switch was seen on one. Check: `make check-quick`, `make check-quick-fit`, `make check-quick-usb`, `make check-select-walk`. Say it in [the guide](guide.md#quick-settings).
 - **MENU on a handheld with no MENU key.** Add nothing: it comes with the launcher. Check: `make check-menubutton`.
 - **FN Switch.** Add the profile's `fn_switch` and `fn_switch_job`; `plat_fn_switch` in its platform layer. Check: `make check-fnswitch`, `make check-fnswitch-walk`.
 - **Screen.** Add the profile's `screen`. Check: `make check-devices`, `make check-canvasfit`, `make check-shaderdemo`.

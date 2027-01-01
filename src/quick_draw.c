@@ -43,12 +43,14 @@
 #include "look.h"
 #include "osdbar.h"
 #include "panel.h"
+#include "pixtape_small.h"
 #include "pixtape_small_tex.h"
 #include "platform.h"
 #include "quick_marks.h"
 #include "quickart_tex.h"
 #include "status.h"
 #include "theme.h"
+#include "ds/glyph.h"
 #include "topbar.h"
 #include "ui.h"
 
@@ -519,20 +521,31 @@ static void say(said_all *all, const char *s, TTF_Font *f, int x, int mid, int r
 		all->at[all->n++] = (said){ s, f, x, mid, room, right, name, c };
 }
 
-/* The song's tile says two, its title and its artist, or MP4 alone */
+/* The song's title and artist, or the shortcut into MP4 when idle. */
 static void song_says(const quick_view *v, int i, const tones *c, said_all *out)
 {
 	const quick_place *p = &v->plan.at[i];
 	const quick_state *st = &v->st[i];
 	TTF_Font *title = page_font(PAGE_GAME_TITLE);
-	const int mid = p->h / 2, room = p->w - SONG_TEXT_X - WIDE_PAD;
+	const int x = v->plan.usb ? WIDE_TEXT_X : SONG_TEXT_X;
+	const int mid = p->h / 2, room = p->w - x - WIDE_PAD;
 
 	if (st->phase == QUICK_UNSET) {
-		say(out, v->name[i], title, SONG_TEXT_X, mid, room, false, false, c->name);
+		if (v->plan.usb && i == 0) {
+			say(out, v->name[i], ui_font(UI_F_META), x, mid - LINE_H / 2, room, false, true, c->name);
+			say(out, T(S_SHELF_OPEN_MP4), ui_font(UI_F_META), x, mid + LINE_H / 2, room, false, true, c->line);
+		} else say(out, v->name[i], title, x, mid, room, false, false, c->name);
 		return;
 	}
-	say(out, st->buf, title, SONG_TEXT_X, mid - 42, room, false, true, c->name);
-	say(out, line_of(st), ui_font(UI_F_META), SONG_TEXT_X, mid - 2, room, false, true, c->line);
+	if (v->plan.usb) {
+		/* The Y action is in the top corner. Leave the artist the full line. */
+		say(out, st->buf, title, x, mid - LINE_H / 2, p->w - x - SONG_KEY_X - SONG_KEY / 2 - 8,
+		    false, true, c->name);
+		say(out, line_of(st), ui_font(UI_F_META), x, mid + LINE_H / 2, room, false, true, c->line);
+		return;
+	}
+	say(out, st->buf, title, x, mid - 42, room, false, true, c->name);
+	say(out, line_of(st), ui_font(UI_F_META), x, mid - 2, room, false, true, c->line);
 }
 
 /* The name beside the switch, on two lines where one is too short (at the
@@ -629,7 +642,7 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 		/* the tape is the frame's: its reels turn. Y stands on the thing it
 		 * moves: beside the mark of what it would do */
 		if (st->phase != QUICK_UNSET) {
-			const int mid = oy + p->h / 2 + 42;
+			const int mid = oy + (v->plan.usb ? SWITCH_TOP + SWITCH_H / 2 : p->h / 2 + 42);
 
 			ui_button(r, "Y", ox + p->w - SONG_KEY_X, mid, SONG_KEY, lit ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
 			mark_at(r, sprite_at(st->phase == QUICK_ON ? "pause" : "play"), (float)(ox + p->w - SONG_MARK_X),
@@ -646,6 +659,12 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 		(void)gauge_paint(r, t, st, &c, lit, ox + p->w - SMALL_PAD, my);
 	}
 	tile_says(v, i, lit, &all);
+	/* Leave the title its full width when there is no room for the arrow. */
+	const bool opens_list = (p->form == QUICK_FORM_WIDE && (t->id == QUICK_WIFI_INFO ||
+	                         (v->plan.usb && t->id == QUICK_TRANSFER))) ||
+	                        (v->plan.usb && i == 0 && t->id == QUICK_SONG && st->phase == QUICK_UNSET);
+	if (opens_list && all.n && all.at[0].s == v->name[i] && said_over(&all.at[0]) <= -40)
+		ui_glyph_draw(r, UI_GLYPH_CHEVRON, ox + p->w - WIDE_PAD - 16, oy + all.at[0].mid, 32, c.name);
 	for (k = 0; k < all.n; k++) {
 		if (st->line_private && all.at[k].s == line_of(st)) D.painted_private = true;
 		if (!lit || said_over(&all.at[k]) <= 0) said_paint(r, &all.at[k], ox, oy);
@@ -1176,7 +1195,8 @@ bool quick_draw_ready(quick_view *v, int most, quick_make what)
 		} \
 	} while (0)
 	/* made again only for another style, cell or cover color */
-	(void)pts_ready(r, &D.tape, D.cell, pts_band_now());
+	const int tape_cell = v->plan.usb ? SDL_max(1, px_of(WIDE_TEXT_X - WIDE_PAD) / PTS_W) : D.cell;
+	(void)pts_ready(r, &D.tape, tape_cell, pts_band_now());
 	/* ahead of an opening the top line is made once: its clock is made
 	 * again in the frame that opens */
 	if (what != QUICK_MAKE_AHEAD || !D.body) MAKE(D.body, D.body_key, body_key_of(v), body_make(r, v));
@@ -1225,8 +1245,9 @@ static void rail_paint(SDL_Renderer *r, const quick_view *v, int i, float ox, fl
 	const quick_place *p = &v->plan.at[i];
 	const quick_state *st = &v->st[i];
 	const tones c = tones_of(lit);
-	const float x = ox + (float)SONG_TEXT_X, y = oy + (float)(p->h / 2 + 38);
-	const float w = (float)(p->w - SONG_TEXT_X - SONG_RAIL_END);
+	const float x = ox + (float)(v->plan.usb ? WIDE_PAD : SONG_TEXT_X);
+	const float y = oy + (float)(v->plan.usb ? p->h - WIDE_PAD : p->h / 2 + 38);
+	const float w = (float)(p->w - (v->plan.usb ? 2 * WIDE_PAD : SONG_TEXT_X + SONG_RAIL_END));
 
 	if (st->phase == QUICK_UNSET || st->max <= 0 || w < 8) return;
 	fill(r, snap(x), snap(y), snap(w), snap((float)RAIL_H), c.rail);
@@ -1322,6 +1343,7 @@ void quick_draw_frame(quick_view *v, unsigned now)
 	SDL_FRect f = { 0, 0, 0, 0 };
 	float px;
 	int first, p, i, at;
+	float tape_x = (float)W;
 
 	D.now = now;
 	scale_read(r);
@@ -1334,9 +1356,11 @@ void quick_draw_frame(quick_view *v, unsigned now)
 
 	/* the page shown, and its neighbor while it turns */
 	first = (int)floorf(turn);
-	for (p = first; p <= first + 1; p++) {
-		if (p < 0 || p >= v->plan.pages || p >= QUICK_PAGES_MAX) continue;
-		px = ((float)p - turn) * (float)W;
+	for (int slot = first; v->plan.pages > 0 && slot <= first + 1; slot++) {
+		p = slot % v->plan.pages;
+		if (p < 0) p += v->plan.pages;
+		if (p >= QUICK_PAGES_MAX) continue;
+		px = ((float)slot - turn) * (float)W;
 		if (px <= (float)-W || px >= (float)W) continue;
 		copy_at(r, D.page[p], px, sy + (float)QUICK_TOP_H);
 		if (D.page[p] && D.page_private[p]) frame_private();
@@ -1347,9 +1371,10 @@ void quick_draw_frame(quick_view *v, unsigned now)
 			if (pl->form == QUICK_FORM_PILL) {
 				pill_copy(r, D.pill[pill_of(pl->id)][0], px + (float)(pl->x + PILL_MARK_X), sy + (float)pl->y);
 				pill_say(r, v, i, px + (float)pl->x, sy + (float)pl->y, tones_of(false).name);
-			} else if (pl->form == QUICK_FORM_SONG)
+			} else if (pl->form == QUICK_FORM_SONG) {
+				tape_x = px;
 				rail_paint(r, v, i, px + (float)pl->x, sy + (float)pl->y, false);
-			else
+			} else
 				busy_paint(r, v, i, px + (float)pl->x, sy + (float)pl->y, false);
 		}
 	}
@@ -1405,11 +1430,12 @@ void quick_draw_frame(quick_view *v, unsigned now)
 		int tw = 0, th = 0;
 
 		if (pl->form != QUICK_FORM_SONG) continue;
-		px = ((float)pl->page - turn) * (float)W;
+		px = tape_x;
 		if (px <= (float)-W || px >= (float)W) continue;
-		pts_size(D.cell, &tw, &th);
+		const int center = WIDE_PAD + (v->plan.usb ? ART_MID : TAPE_W / 2);
+		pts_size(D.tape.cell, &tw, &th);
 		pts_draw(r, &D.tape,
-		         (int)lroundf((roundf((px + (float)(pl->x + WIDE_PAD)) * D.k) + (float)(px_of(TAPE_W) - tw) / 2.0f) / D.k),
+		         (int)lroundf((roundf((px + (float)(pl->x + center)) * D.k) - (float)tw / 2.0f) / D.k),
 		         (int)lroundf((roundf((sy + (float)(pl->y + pl->h / 2 - TAPE_H / 2)) * D.k) + (float)(px_of(TAPE_H) - th) / 2.0f) / D.k),
 		         v->played_ms);
 	}
@@ -1418,7 +1444,13 @@ void quick_draw_frame(quick_view *v, unsigned now)
 	if (v->plan.pages > 1) {
 		const float x0 = (float)(D.dots_x - dots_w(v->plan.pages) / 2);
 		const float y = sy + (float)(H - QUICK_DOTS_H / 2 - 8 - DOT / 2);
-		const SDL_Rect q = { (int)lroundf(x0 + turn * DOT_STEP - (DOT_NOW - DOT) / 2.0f), (int)lroundf(y), DOT_NOW,
+		/* The pages wrap, the strip of dots does not. Interpolate
+		 * between its two end dots while the seam is visible. */
+		const float last = (float)(v->plan.pages - 1);
+		float dot = fmodf(turn, last + 1.0f);
+		if (dot < 0.0f) dot += last + 1.0f;
+		if (dot > last) dot = last * (last + 1.0f - dot);
+		const SDL_Rect q = { (int)lroundf(x0 + dot * DOT_STEP - (DOT_NOW - DOT) / 2.0f), (int)lroundf(y), DOT_NOW,
 			             DOT };
 
 		for (p = 0; p < v->plan.pages; p++) {

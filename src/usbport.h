@@ -6,21 +6,22 @@
  * by itself, and that gets the computer question at a plug: usblink.h's.
  *
  * A port that is a host by default (host_default) powers what is plugged
- * into it from the start, a USB Wi-Fi adapter or a DAC, with no question and
- * no setting, and becomes a computer's USB device only while a screen holds
- * it for one (usbport_hold): File Transfer over the cable, and the Link
+ * into it from the start, a USB Wi-Fi adapter or a DAC. On a switched
+ * supply, Off requests the device role for this boot until On restores
+ * the policy below. With power enabled it becomes a USB device while a
+ * screen holds it for one (usbport_hold): File Transfer over the cable, and the Link
  * Cable's ends, through usblink_for_transfer and usblink_after_transfer.
  * plastron's usbrole switches the role: with ROLE=host in its defaults it
  * yields to the launcher's request in /run/usbrole/device while the
  * launcher that wrote it lives, and the controller's driver turns the port's
- * 5 V off before its device role (dwc2's conn_id_status_change: its
+ * switched 5 V off before its device role (dwc2's conn_id_status_change: its
  * vbus-supply let go, then the device mode). The launcher asks for the link
  * once the role reads "device". At the close the link is let go first and
- * then the hold, and usbrole makes the port a host again, its 5 V on, once
- * the gadget controller says no computer's session is left (the link
+ * then the hold. With accessories enabled, usbrole makes the port a host
+ * again once the gadget controller says no computer's session is left (the link
  * unbound says "not attached"). A launcher that is gone (a crash) holds
  * nothing; the next one's start (usblink_port_start) drops what the last one
- * left, the hold and the link, so a restart comes back to host. Such a port
+ * left, the hold and the link, without changing the power setting. Such a port
  * is never asked about at a plug. While nothing holds it, usbport_peer says
  * what usbrole read off the lines (there= in its state, the R36S's:
  * plastron's usbrole, contact.h), a computer told of as anywhere else and
@@ -54,6 +55,7 @@ typedef struct {
 	bool     host_demand;
 	/* A pad or a keyboard plugged into it works (plat_usb_pad) */
 	bool     pads;
+	bool     quick_usb;   /* unified Quick Settings USB menu */
 } usb_port;
 
 /* The device's port: the default (platform_default.c) is its profile's

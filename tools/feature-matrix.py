@@ -1870,10 +1870,11 @@ ROWS = [
         guide="rumble"),
     row("Controls", "Quick Settings (SELECT)",
         "Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, "
-        "A on that tile opens the page with the switch",
-        quick_settings, ["tile_switches.wifi", "tile_switches.bluetooth", "usb_bluetooth"],
+        "A on that tile opens the page with the switch. The profile's `usb_port.quick_usb` selects the two-column "
+        "layout with USB and a Music shortcut when there are tracks",
+        quick_settings, ["tile_switches.wifi", "tile_switches.bluetooth", "usb_bluetooth", "usb_port.quick_usb"],
         add="the profile's `tile_switches`, each once its tile's switch was seen on one",
-        check="`make check-quick`, `make check-quick-fit`, `make check-select-walk`", guide="quick-settings",
+        check="`make check-quick`, `make check-quick-fit`, `make check-quick-usb`, `make check-select-walk`", guide="quick-settings",
         since="1.1.3"),
     row("Controls", "MENU on a handheld with no MENU key",
         "Yes on every handheld: the launcher's own. The tutorial's MENU lesson finds a unit whose key is missing, and "

@@ -47,6 +47,9 @@
  * VBUS_YIELD=1 (with SUPPLY= naming an external charger supply that reads 0
  * while the port sources its own 5 V), and stays a device after a hold while
  * a computer's session is on the cable (rule.c, ur_fixed_vbus_want).
+ * With a switched OTG supply, ROLE=host also accepts "off" and "on" in
+ * HOST_FILE. The setting lives for this boot. On restores the normal
+ * host policy, without overriding a hold or an active computer session.
  *
  * And a ZyperOS handheld fed by another one's port (rule.h, ur_fed_*): where
  * the board's DEFAULTS name its gadget (FED_GADGET) and the cap (FED_INPUT_UA),
@@ -131,6 +134,8 @@ static char role_file[320];    /* the role switch */
 #define MODE_FILE  RUN_DIR "/mode"
 static int run_ok;             /* RUN_DIR is root's own directory */
 static const char *fixed_role; /* "host", "device", or "demand", or NULL */
+static enum ur_supply host_supply; /* the controller's supply on a default host */
+static int host_enabled = 1;   /* the default host policy until the player asks for Off */
 static int demand_mode;        /* ROLE=demand: cold device default, sticky host on request */
 static ur_demand demand;
 static int vbus_yield;         /* VBUS_YIELD=1: ROLE=host yields to device while SUPPLY is online */
@@ -348,7 +353,10 @@ static void run_dir(void)
 		log_to_kernel("usbrole: " RUN_DIR " is not root's own: no plug can be powered\n");
 		return;
 	}
-	unlink(HOST_FILE);             /* a request from before this start */
+	/* A numbered plug or demand belongs to the previous instance. On a
+	 * switched default host this is instead a setting for this boot. */
+	if (host_supply != UR_SUPPLY_SWITCHED)
+		unlink(HOST_FILE);
 	/* Not the launcher's hold (DEVICE_FILE): init restarting usbrole while
 	 * File Transfer holds the port must leave it held. A hold whose launcher
 	 * is gone holds nothing (device_asked), and the next launcher drops
@@ -370,14 +378,17 @@ static void write_state(const ur_sense *in, const char *role)
 {
 	static char last[160];
 	char line[160];
+	const char *cap = host_supply == UR_SUPPLY_SWITCHED ? " manual=1" :
+	                  host_supply == UR_SUPPLY_FIXED ? " fixed=1" :
+	                  !fixed_role && !otg && host_state[0] ? " pin_mode=1" : "";
 	int fd, n;
 
 	if (!run_ok)
 		return;
-	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s there=%s contact=%u\n",
+	n = snprintf(line, sizeof line, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%s auto=%d paused=%d fed=%s there=%s contact=%u%s\n",
 	             rule.plug, rule.can_ask, in->pin, in->vbus, rule.computer, role, rule.auto_mode, rule.paused,
-	             fed_word, uc_word(told), told_plug);
-	if (n <= 0 || !strcmp(line, last))
+	             fed_word, uc_word(told), told_plug, cap);
+	if (n <= 0 || (size_t)n >= sizeof line || !strcmp(line, last))
 		return;
 	fd = open(STATE_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (fd < 0)
@@ -457,32 +468,47 @@ static void usb_bus_scan(int *accessory, int *bus_any, int *computer)
 
 static int device_asked(void);
 
-/* The launcher's USB Accessory (or host demand on/off): read once and deleted */
+/* USB Accessory and demand requests are one-shot. On a switched default
+ * host, keep the preference until the launcher replaces it or /run goes. */
 static void read_request(void)
 {
 	char text[32];
 	struct stat st;
 	ssize_t got;
 	unsigned plug;
-	int fd;
+	int fd, manual = host_supply == UR_SUPPLY_SWITCHED;
 
 	if (!run_ok)
 		return;
 	fd = open(HOST_FILE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-	if (fd < 0)
+	if (fd < 0) {
+		if (errno != ENOENT) log_to_kernel("usbrole: cannot read the host request\n");
 		return;
+	}
 	if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode) || st.st_uid != 0 ||
 	    st.st_size >= (off_t)sizeof text) {
 		close(fd);
+		log_to_kernel("usbrole: invalid host request file\n");
 		unlink(HOST_FILE);
 		return;
 	}
 	got = read(fd, text, sizeof text - 1);
 	close(fd);
-	unlink(HOST_FILE);
-	if (got <= 0)
+	if (!manual)
+		unlink(HOST_FILE);
+	if (got <= 0 || got != st.st_size) {
+		log_to_kernel("usbrole: incomplete host request\n");
 		return;
+	}
 	text[got] = '\0';
+	if (manual) {
+		/* Only the words on and off. A plug number from a pin-based
+		 * launcher cannot enable power. */
+		if (text[0] != 'o' || strlen(text) != (size_t)got ||
+		    !ur_demand_parse(text, &host_enabled))
+			log_to_kernel("usbrole: invalid accessory power setting\n");
+		return;
+	}
 	if (demand_mode) {
 		int on = 0;
 		char vbus_s[8];
@@ -1339,14 +1365,34 @@ static void there_look(const char *role)
 		log_to_kernel("usbrole: the computer or the charger is off the port\n");
 }
 
+/* DWC2 releases a switched vbus-supply before entering device mode.
+ * Publish only the role the kernel accepted. In particular, a failed
+ * write must never tell the UI it is time to connect a computer. */
+static void apply_role(char *role, size_t n, const char *want,
+                       const char *why, const char *udc)
+{
+	if (strcmp(role, want)) {
+		int fd = open(role_file, O_WRONLY | O_CLOEXEC);
+		if (fd >= 0 && write(fd, want, strlen(want)) == (ssize_t)strlen(want)) {
+			char line[200];
+			snprintf(line, sizeof line, "usbrole: %s: %s (the gadget controller %s)\n",
+			         want, why, udc[0] ? udc : "-");
+			log_to_kernel(line);
+			snprintf(role, n, "%s", want);
+		} else
+			log_to_kernel("usbrole: role switch failed, keeping the observed role\n");
+		if (fd >= 0) close(fd);
+	}
+}
+
 /* Demand-driven host mode (ROLE=demand): cold device default, sticky host for
  * requested USB accessories until unplugged, external 5 V, Mac host, or Off. */
 static unsigned follow_demand(char *role, size_t role_n)
 {
-	char udc[32], vbus[8], line[200];
+	char udc[32], vbus[8];
 	const char *want, *why;
 	ur_sense in = { 0 };
-	int fd, held, link_busy, acc = 0, bus_any = 0, comp = 0;
+	int held, link_busy, acc = 0, bus_any = 0, comp = 0;
 
 	in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	udc_state(udc, sizeof udc);
@@ -1373,16 +1419,9 @@ static unsigned follow_demand(char *role, size_t role_n)
 	rule.plug = 0;
 	rule.can_ask = 0;
 	rule.computer = demand.computer;
-	write_state(&in, !strcmp(want, "host") ? "host" : "device");
-	if (strcmp(role, want) && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
-		if (write(fd, want, strlen(want)) > 0) {
-			snprintf(line, sizeof line, "usbrole: %s: %s (the gadget controller %s)\n",
-			         want, why, udc[0] ? udc : "-");
-			log_to_kernel(line);
-			snprintf(role, role_n, "%s", want);
-		}
-		close(fd);
-	}
+	apply_role(role, role_n, want, why, udc);
+	/* "none" drops the B session on a demand port. */
+	write_state(&in, !strcmp(role, "host") ? "host" : "device");
 	if (strcmp(role, "host") && link_on && gadget_link.s.host)
 		ul_io_host(&gadget_link, 0);
 	log_facts();
@@ -1406,7 +1445,7 @@ static unsigned follow_pin(void)
 		return follow_demand(role, sizeof role);
 	if (fixed_role) {
 		static int probed;
-		char udc[32], line[200];
+		char udc[32];
 		const char *why;
 
 		in = (ur_sense){ 0 };
@@ -1414,30 +1453,19 @@ static unsigned follow_pin(void)
 		if (vbus_yield) {
 			in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 			want = ur_fixed_vbus_want(fixed_role, device_asked(), in.vbus, role, udc, &why);
+		} else if (host_supply == UR_SUPPLY_SWITCHED) {
+			want = ur_host_want(host_enabled, device_asked(), role, udc, &why);
 		} else {
 			want = ur_fixed_want(fixed_role, device_asked(), role, udc, &why);
 		}
-		/* /run/usbrole/state only carries "host" or "device" (src/usbpower.c):
-		 * "none" is a transient device-side B-session drop, not host mode */
-		write_state(&in, strcmp(want, "host") ? "device" : "host");
-		if (strcmp(role, want) && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
-			/* to device, the controller's driver turns its vbus-supply (the
-			 * port's 5 V) off before the device role, its own order
-			 * (dwc2's role setter); to host, on again */
-			if (write(fd, want, strlen(want)) > 0) {
-				snprintf(line, sizeof line, "usbrole: %s: %s (the gadget controller %s)\n",
-				         want, why, udc[0] ? udc : "-");
-				log_to_kernel(line);
-				snprintf(role, sizeof role, "%s", want);
-			}
-			close(fd);
-		}
+		apply_role(role, sizeof role, want, why, udc);
 		/* the line probe once, on a device port with no computer yet */
 		if (!probed && !strcmp(role, "device") && !strncmp(udc, "not attached", 12))
 			probed = line_probe();
 		log_facts();
 		there_look(role);
-		write_state(&in, strcmp(want, "host") ? "device" : "host");
+		/* Publish the accepted role and its contact together. */
+		write_state(&in, strcmp(role, "host") ? "device" : "host");
 		return FACTS_MS;
 	}
 	in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
@@ -1640,6 +1668,8 @@ int main(void)
 	fixed_role = read_fixed();
 	demand_mode = fixed_role && !strcmp(fixed_role, "demand");
 	vbus_yield = ur_default(defaults, "VBUS_YIELD", yield, sizeof yield) && !strcmp(yield, "1");
+	if (fixed_role && !strcmp(fixed_role, "host") && !vbus_yield)
+		host_supply = ur_host_supply("/proc/device-tree");
 	if (!ur_default(defaults, "SUPPLY", supply, sizeof supply) || strchr(supply, '/'))
 		snprintf(supply, sizeof supply, "%s", SUPPLY_DEFAULT);
 	snprintf(vbus_in, sizeof vbus_in, "/sys/class/power_supply/%s/online", supply);
@@ -1696,6 +1726,8 @@ int main(void)
 		close(watch);
 		watch = -1;
 	}
+	if (host_supply == UR_SUPPLY_SWITCHED)
+		read_request();
 	unsigned again = follow_pin();
 	/* A DAC already in, if init restarted us. Card 0 is the RK817. */
 	for (int card = 1; card < 8; card++)

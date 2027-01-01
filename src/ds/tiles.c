@@ -187,7 +187,7 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f;
 	key_hint hints[KEYHINTS_MAX];
 	char hbuf[512], head[2][LB_LINE], sub[CHOICE_MAX][2][LB_LINE];
-	int nh, nhead, nsub[CHOICE_MAX], rh[CHOICE_MAX], i, k, y, inner, total = 0;
+	int room[CHOICE_MAX], nh, nhead, nsub[CHOICE_MAX], rh[CHOICE_MAX], i, k, y, inner, total = 0;
 	SDL_Rect panel, rule;
 
 	if (n > CHOICE_MAX) n = CHOICE_MAX;
@@ -198,9 +198,10 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 	nhead = ui_balance_lines(fh, heading, inner, 2, head);
 	if (nhead < 1) nhead = 1;
 	for (i = 0; i < n; i++) {
-		const int hold = marks && (marks[i] & DS_LIST_SWITCH) ? DS_LIST_SWITCH_ROOM : 0;
-
-		nsub[i] = ui_balance_lines(fs, rows[i].value, inner - text_x - 24 - hold, 2, sub[i]);
+		room[i] = inner - text_x - 24;
+		if (marks && (marks[i] & DS_LIST_SWITCH)) room[i] -= DS_LIST_SWITCH_ROOM;
+		if (marks && (marks[i] & DS_LIST_CHEVRON)) room[i] -= CHOICE_MARK + 16;
+		nsub[i] = ui_balance_lines(fs, rows[i].value, room[i], 2, sub[i]);
 		if (nsub[i] < 0) nsub[i] = 0;
 		rh[i] = CHOICE_PAD_Y + lm + nsub[i] * ls + CHOICE_PAD_Y;
 		if (rh[i] < 100) rh[i] = 100;
@@ -227,16 +228,19 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 		SDL_Color dim = on ? ink : UI_TEXT_DIM;
 		const char *label = rows[i].label ? rows[i].label : "";
 		int words = lm + nsub[i] * ls, ty = t.y + (t.h - words) / 2;
-		const int hold = marks && (marks[i] & DS_LIST_SWITCH) ? DS_LIST_SWITCH_ROOM : 0;
-		const bool disabled = marks && (marks[i] & DS_LIST_DISABLED);
-		TTF_Font *fn = ui_text_width(fm, label) <= inner - text_x - 24 - hold ? fm : fs;
+		const int mark = marks ? marks[i] : UI_GLYPH_COUNT;
+		const int icon = mark & ~DS_LIST_FLAGS;
+		const bool disabled = mark & DS_LIST_DISABLED;
+		TTF_Font *fn = ui_text_width(fm, label) <= room[i] ? fm : fs;
 
 		ui_round_rect(r, &t, DS_RADIUS_CARD, ui_col(on ? thm->accent : thm->raised, 255));
-		if (art && marks && marks[i] > UI_GLYPH_COUNT)
-			art(r, marks[i], t.x + 24 + 48, t.y + t.h / 2, on);
+		if (art && icon > UI_GLYPH_COUNT)
+			art(r, mark, t.x + 24 + 48, t.y + t.h / 2, on);
 		else
-			ui_glyph_draw(r, marks ? (ui_glyph)marks[i] : UI_GLYPH_COUNT, t.x + 24 + 48, t.y + t.h / 2,
-			              CHOICE_MARK, ink);
+			ui_glyph_draw(r, (ui_glyph)icon, t.x + 24 + 48, t.y + t.h / 2, CHOICE_MARK, ink);
+		if (mark & DS_LIST_CHEVRON)
+			ui_glyph_draw(r, UI_GLYPH_CHEVRON, t.x + t.w - 24 - CHOICE_MARK / 2, t.y + t.h / 2,
+			              CHOICE_MARK / 2, ink);
 		ui_text(r, fn, label, t.x + text_x, ui_line_y(fn == fm ? UI_F_MENU : UI_F_META, ty), -1,
 		        on ? ink : disabled ? UI_TEXT_DIM : UI_TEXT);
 		ui_fit_drawn(label);

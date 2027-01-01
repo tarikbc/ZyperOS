@@ -246,7 +246,7 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the line `zy_board=r36xx` in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it: ZyperOS Installer's **R36XX-V21** row writes it. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2), with Wi-Fi File Transfer while it is on a network.
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore, with **MENU** (FN) over them; the old-screen [shaders](#shaders); [Player 2](#player-2) on a friend's phone, over the adapter's network; and the [Link Cable](#link-cable) with a Pixel 2 over one USB-C cable, where the R36S gives the power and joins.
 - **Its light.** One light, red or green, in **MENU > LED Lights**: Charging Bar, Low Battery, Files and Covers and Achievements. One light cannot show the battery's level or the volume's steps. **Color**, under them, picks the light's color when nothing else shows, its own other color or `Red`, as the stock firmware's "Change LED to Red" does; each part then shows in the other color (with Red, the other color while it charges and red when full), and the color stays from one start to the next. That other color is green on some boards and blue on others: ZyperOS Installer names it for the board you pick where it is known (`Green` on an R36S-V21), and otherwise the row says `Green or Blue`. To name yours, take the `#` off `#zy_light=green` or `#zy_light=blue` in `r36s-boot.txt` on the card's `R36SBOOT` partition; a card for an R36S-V30 or V22 2534 made with 1.1.2 says `Blue`, and if your light is green, change its `zy_light=blue` line to `zy_light=green`. On a clone board whose light can go dark, **Color** has `Off` too: dark until the light has something to show. The genuine R36S's light is always one of its two colors, so it has no `Off`. Most clone boards have no Color row: their light is dark at rest. Some boards also have a red light that their charger lights by itself while it charges, handheld on or off: ZyperOS cannot turn it off, so it can show beside the green or blue.
-- **File Transfer over the USB cable.** Plug the computer in with a USB-A to USB-C cable and a message says so, as on the other handhelds ([how it tells](devices/r36s.md#what-the-port-can-tell)); **SELECT** then has **USB Cable**, with Web Portal and Flash Drive ([how](#plugging-into-a-computer)). **USB File Transfer** opened first works too, and asks which of the two once the computer is there; Player 2 and Developer Mode's SSH over the cable are reached that way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
+- **File Transfer over the USB cable.** Plug the computer in with a USB-A to USB-C cable and a message says so, as on the other handhelds ([how it tells](devices/r36s.md#what-the-port-can-tell)); **SELECT** then **A** on **USB** offers Web Portal and Flash Drive ([how](#plugging-into-a-computer)). **USB File Transfer** opened first works too, and asks which of the two once the computer is there; Player 2 and Developer Mode's SSH over the cable are reached that way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
   - On a board with a Wi-Fi chip of its own (the R36S-V22 and the R36S Plus), plug the computer's cable in before power-on for USB File Transfer, or use File Transfer over Wi-Fi with no cable in. The chip shares the port's lines, so with the cable in it is off, and Wi-Fi with it.
 - **A phone's [USB tethering](#plugging-something-in):** put a USB-C to USB-A adapter in the OTG port and the phone's own USB-A cable in that (a USB-C to USB-C cable does not connect the two). The R36S powers the phone without asking, and asks **Use the Phone's Internet** when its tethering comes on.
 - **What it does not have:** Bluetooth of its own ([some USB adapters bring it](#bluetooth-from-a-usb-adapter)), a rumble motor, Wi-Fi of its own on most boards, and a Charge Limit, since its DC port charges through a charger of its own that ZyperOS cannot stop. A charger going in while it is off does not turn it on.
@@ -579,7 +579,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld. A game or port pauses. The clock shows Zyper and the unlock keys. A playing video stays visible and dim. Press a button to see the unlock keys again. Hold **SELECT+START** to unlock. The ring around the padlock shows your progress on the clock. A video uses the hold bar. Change the lock shortcut or the hold time in **MENU > System > Hotkeys**. |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
-| **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music, a book or a video on the card, **A** right after it opens MP4, their player |
+| **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music on the card, **A** opens MP4 from the selected song tile. While Computer Connected offers **SELECT** for Files, that shortcut takes you to USB |
 | **MENU+SELECT** (in game) | pauses the game under Quick Settings; the game goes on as you close it |
 | **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved, so save in the port first. One [that has save states](#portmaster) is saved, and the next start goes straight back into it, paused with its menu up, as with a game. After any other port, the next start is the home. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
 
@@ -1029,13 +1029,55 @@ In a running game, SELECT belongs to the game. You can hold MENU and press
 SELECT together to go directly to Quick Settings. Closing it resumes play.
 Over a port or PICO-8, open the menu first. SELECT in the menu still works.
 
-At the top are the time, the date and the battery. Under them are the song, the brightness, the volume, and a tile for each thing you may want to change at once:
+On the G350, Pixel 2 and R36S family, **SELECT** opens on **Music**
+whenever the card has songs, even when playback is stopped. **A** opens
+MP4. **Y** plays or pauses music from any page. With nothing loaded, it
+starts at the first song and keeps your play mode. The cassette shows
+the title, artist, progress and what **Y** will do next.
 
-- **The song:** **A** opens [MP4](#mp4), and **Y** plays or pauses it from any tile. The cursor starts here, so SELECT, then A is the way to MP4. It is not there on a card with nothing to play.
+With music, **Night Mode** is beside Music and **Rumble** (or **Mute**)
+moves to page two. Without music, Night Mode and Rumble or Mute return
+to the top row. **SELECT** remembers the last tile you used and its page
+until you restart. If there is no previous selection or it is unavailable,
+the cursor starts on **USB** at home. Books and videos alone keep an
+**MP4** tile on a later page. While **Computer Connected** offers
+**SELECT** for Files, that shortcut takes you straight to USB.
+
+**Brightness** and **Volume** keep their full width on page one, above
+**USB** and **Share Screen** when installed. Every button takes half a
+row. Available controls fill the next free space, left to right, with
+six per page after the first. **R1** goes from the last page back to the
+first and **L1** from the first to the last. SSH stays in Developer Mode
+under **MENU > System**.
+
+- On the R36XX board without an external OTG port, the **Wi-Fi**
+  shortcut in the USB position opens the radio switch and **Wi-Fi File Transfer**.
+- Choose **USB → USB Accessories** to switch a supported port. Unplug
+  the computer before turning the port on. The menu stays open with
+  **USB Accessories** selected. Press **B** to return to Quick Settings.
+  Turning the port off disconnects
+  USB devices, including Bluetooth headphones using an adapter. Stop
+  File Transfer first.
+- The Pixel 2 keeps **Ask** and **Automatic**. **Fixed power** means
+  the board has no separate switch for accessory power.
+  Handhelds with built-in Wi-Fi skip the accessory control.
+- For wireless sharing, open **USB → File Transfer → Wi-Fi File Transfer**.
+  With a Wi-Fi adapter occupying the port, choose **Wi-Fi File Transfer**
+  directly under **USB**.
+- For a computer, remove the accessory and choose **USB → File Transfer
+  → USB Cable**. This turns off manual accessory power. Use a USB-A to
+  USB-C data cable and the OTG port if your handheld has a separate DC
+  port. If the handheld already sees a computer, **USB** opens the
+  connection choices directly.
+
+The clock, date and battery sit at the top. The tiles depend on the handheld.
+
+- **The song:** **A** opens [MP4](#mp4), and **Y** plays or pauses it from any tile. The tile appears only when the card has something to play.
 - **Brightness** and **Volume:** LEFT and RIGHT change them. At the top, RIGHT held for a second, or pressed three times, opens [the boost](#past-the-top-the-boost), as the brightness and volume keys do.
-- **Wi-Fi** and **Bluetooth:** **A** turns Wi-Fi on or off on a Pixel 2. On the other handhelds, and for Bluetooth on all of them, **A** opens the page with the switch at Home. That page stays closed over a game. On those handhelds, choose **Stop** in a paused game to end the listed connections. The saved Wi-Fi setting stays the same.
+- On the USB layout, **A** switches **Wi-Fi** or **Bluetooth**. At Home, **X** opens the radio’s settings. When only Wi-Fi is available, **Network** opens the same list. On handhelds that use a settings page to switch a radio, **A** opens that page at Home. Over a paused game, choose **Stop** to end the listed connections and keep the saved Wi-Fi setting.
   A hotspot has a dot with waves on both sides. The tile asks before it stops a game connection or a share. Choose **Cancel** or press **B** to keep it. Choose **Turn Off** to turn off Wi-Fi or the hotspot and end the listed connections. A USB game link stays open.
-- **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
+- Press **A** on **Night Mode** or **LED Lights** to turn it on or off. A filled square is on, an empty one is off. If Night Mode follows **By Hours**, turning it back on restores that schedule.
+- On handhelds with a separate **SSH** tile, **A** switches SSH over Wi-Fi and USB together once Developer Mode is on.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
 - **Record Screen**, over a game that your handheld records, and everywhere where it [records the whole screen](#controls-and-menus): **A** closes Quick Settings and starts a video of the screen, as MENU+L1 held does, over a game or a port too. Its line says Off, or how long the video has run. **A** again stops it.
@@ -1044,7 +1086,9 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
 - **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
-**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B** or **SELECT** returns to the same screen and row. **MENU** also closes the menu under Quick Settings. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game, Wi-Fi stays on the sheet. Bluetooth, File Transfer, Private Network and Share Games are absent. Every setting here is the same one as in MENU.
+Press **X** at Home to see details such as your networks, Bluetooth headsets or Night Mode hours. Over a paused game, Wi-Fi stays on the sheet. Bluetooth is available on handhelds with a tile switch. The settings pages, File Transfer, Private Network and Share Games stay closed.
+
+**L1** and **R1** change pages. **B** or **SELECT** returns to the same screen and row. **MENU** also closes the menu under Quick Settings. The tiles use the same settings as MENU. A handheld without a motor omits Rumble, and one without lights that can go dark omits LED Lights.
 
 ### A game that takes a moment to start
 
@@ -2369,7 +2413,7 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works with a Mac, Linux, or Windows 11; Windows 10 has no driver for this kind of connection.
 
-1. Plug the device into the computer with a USB cable. It only charges at first. Press **SELECT** for Quick Settings, **A** on **USB Cable**, and choose **Web Portal**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then `http://zyperos.local` in large type, the handheld's own address under it (each handheld has its own, such as `10.42.99.45`), and a PIN.
+1. Connect the handheld to the computer with a USB data cable. File Transfer waits for your choice. Press **SELECT** for Quick Settings, **A** on **USB** or **USB Cable**, and choose **Web Portal**. If you see File Transfer, choose **File Transfer → USB Cable** first. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then `http://zyperos.local` in large type, the handheld's own address under it (each handheld has its own, such as `10.42.99.45`), and a PIN.
 2. Open `http://zyperos.local` in a browser on that computer, and type the PIN. If it does not open, as on some Windows computers, type the number under it: it always works. With two handhelds on the computer, use the number each one shows.
 3. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen, or, with the transfer behind the shelf, a moment after they arrive.
 
@@ -2493,20 +2537,21 @@ the Pixel 2, it sees a network adapter, GKD Pixel 2, as soon as the cable
 goes in, for about a second: that adapter is how another ZyperOS handheld
 that powers the Pixel 2 knows it ([Link Cable](#link-cable)).
 
-When you plug in a computer, the handheld charges. Nothing opens, and nothing
-covers what you were doing. A message says **Computer Connected**, once for
+If the data port supports charging, connecting a computer also charges the
+handheld. You can keep using the current screen. A message says **Computer Connected**, once for
 each plug; during a game, it comes when you leave the game. To use the cable
-for your files, press **SELECT** for Quick Settings. **USB Cable**, beside the
-music, says what the cable does now, and **A** opens the list:
+for your files, press **SELECT** for Quick Settings. Choose **USB** on
+the G350, Pixel 2 or R36S family and **USB Cable** elsewhere. **A**
+opens the connection choices.
 
 | | |
 |---|---|
 | **Charge Only** | where each plug starts: nothing more |
 | **Web Portal** | opens USB File Transfer, the page in the computer's browser, with the link to the computer for as long as that screen is open |
 | **Flash Drive** | the card's ZYPEROS drive becomes a USB drive the computer opens like any other, with no driver (Windows 10 too). On the Smart Pro S from 1.1.3, in its bottom port. On the RG35XX SP from 1.1.3 too. It is ZYPEROS alone (games, music, saves), not the whole card: the computer sees "ZyperOS Games partition", and ZyperOS Installer lists it and never writes a system there: to install or erase, put the card in a card reader. It can put an update on it for [System Update](#system-update) to install, though: **Update over Flash Drive**, as the screen says under the eject line. ZyperOS steps aside: the screen says "Connected as a flash drive", with two tiles under it, Download (to the card) and Upload (from the card): each says, once a second, how fast it moves that way (its mark lit while it moves) and how much moved since the start (the handheld sees blocks, not files, so there is no time left). "Eject it on the computer to finish." When you eject it on the computer, or pull the cable, the card comes back (checked first if the computer left it unfinished) and ZyperOS starts again where it was. POWER meanwhile stops it and turns the handheld off safely, and B ejects it from the handheld (both hints at the foot); if the computer wrote to the card in the last few seconds, B asks first, since it may still be copying. Ejecting on the computer is still the best way. MENU and a volume key change the brightness there too, with the level on the side lights as on the shelf. If something still uses the card, nothing is shared and ZyperOS comes back. "The card is still shared" means that the drive did not let the card go: take the cable out, press POWER, and turn the handheld on again. ZyperOS never uses the card while a computer can write to it. With a second card in ([Storage](#storage)), the computer gets both cards, as two drives, and the screen says so: "The computer sees two drives: ZYPEROS and the second card." (or the card's own name) |
-| **Developer (SSH)** | development images only, beside Flash Drive: the link stays on until the cable comes out, for the image's own SSH |
+| **Developer (SSH)** | On development images, the link stays on until the cable comes out. The RK3326 Quick Settings menu omits this choice. |
 
-Unplugging always goes back to charging only. With Developer Mode on, SSH
+Unplugging ends the current cable session. With Developer Mode on, SSH
 stays on whatever you choose, and the message shows what to type
 (`ssh root@zyperos.local`). **Flash Drive** asks first then, since SSH stops
 while the computer has the card and comes back when you eject it.
@@ -2524,7 +2569,7 @@ Transfer, and that screen asks once the computer is there (below).
 USB-A to USB-C cable (a USB-C to USB-C one leaves the computer waiting for
 power), and **Computer Connected** comes within about two seconds, with the
 screen on. A computer does not charge the R36S, which charges from its other
-port: its **USB Cable** says **Off** in place of **Charge Only**. The R36S
+port. Its cable menu says **Off** in place of **Charge Only**. The R36S
 Plus, the R36H Pro Max, the R46H with the 1024x768 screen, the R36XX, the
 RGB20S and an R36S-V30 with a Wi-Fi chip soldered on have no message, nor has
 an R36S with a motor its owner added. Nobody has tried it on an R36S-V30 yet.
@@ -3768,7 +3813,7 @@ Press **Down** for **Music**, **Videos**, **Audiobooks** and **Search**.
 Only available categories appear. A card with only videos also gives direct
 access to its shows and films. **B** returns to the previous selection.
 
-**SELECT**, then **A** on the Quick Settings song tile, opens MP4 home.
+Press **SELECT** and then **A** on Music to open MP4 home. If the card holds only books or videos, look for **MP4** on the other pages.
 If a file is playing or paused, the shortcut opens **Now Playing** first.
 Press **B** to return to MP4 home. Press **B** again to return to your
 previous screen.
@@ -4055,8 +4100,10 @@ paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
 **Game Volume** sets the game level while MP4 plays music.
-Press **MENU** in a game. Press **MENU** again to open Quick Settings.
-The Volume row shows **Game Volume** beside the master volume.
+Press **MENU** in a game. Press **MENU** again or **SELECT** to open Quick Settings.
+On the two-column USB layout, move down past **Volume** and press
+**Right** to reach **Game Volume** in the bottom-right slot. On other
+layouts, Game Volume sits beside the master volume.
 Use **Left** and **Right** to adjust the game level.
 The initial setting is **Off**. ZyperOS saves the setting for all games.
 **VOL+** and **VOL-** change the master volume.

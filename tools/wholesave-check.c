@@ -415,6 +415,8 @@ int main(int argc, char **argv)
 	char root[400], p[600]; wholesave w; int total = 0;
 
 	if (argc == 3 && !strcmp(argv[1], "--mend")) { memset(fd_path, -1, sizeof fd_path); return mend(argv[2]) < 0; }
+	/* Let check-run see each completed set of cuts as it finishes. */
+	if (setvbuf(stdout, NULL, _IOLBF, 0) != 0) return 2;
 	if (argc > 1) rnd = (unsigned)atoi(argv[1]) + 1;
 	snprintf(card, sizeof card, "%s/wholesave.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
 	if (!mkdtemp(card)) return 2;

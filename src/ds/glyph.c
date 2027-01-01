@@ -140,6 +140,11 @@ static void g_build(ui_glyph g, g_shape *s)
 		g_line(s, 0.60f, 0.585f, 0.50f, 0.62f, w);
 		return;
 	}
+	if (g == UI_GLYPH_CHEVRON) {
+		g_line(s, 0.32f, 0.18f, 0.64f, 0.50f, 0.095f);
+		g_line(s, 0.64f, 0.50f, 0.32f, 0.82f, 0.095f);
+		return;
+	}
 	if (g == UI_GLYPH_ARROWS) {
 		/* Files both ways: an arrow up, and beside it one down */
 		g_line(s, 0.34f, 0.86f, 0.34f, 0.30f, G_W);

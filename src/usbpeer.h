@@ -51,6 +51,12 @@ bool plat_usb_power_grant(unsigned plug);   /* optional: false */
 bool plat_usb_power_mode(bool automatic);   /* optional: false */
 /* Demand-driven host mode toggle (ROLE=demand, usbpower_demand) */
 bool plat_usb_host_demand(bool on);         /* optional: false */
+/* The handheld has Wi-Fi of its own, even when its chip appears on the
+ * same USB bus as an adapter. Hide the accessory switch on that board. */
+bool plat_usb_internal_radio(void);         /* optional: built-in Wi-Fi in the profile */
+/* The USB data lines terminate at an internal radio, with no external
+ * data socket. A built-in radio alone does not imply this. */
+bool plat_usb_radio_only(void);             /* optional: false */
 /* A phone's USB tethering on the port (phonelink.h): true while a phone's
  * network interface is there, its name in `ifname` and its IPv4 address in
  * `ip` once the phone gave one (else ""). With `act`, for the plug the

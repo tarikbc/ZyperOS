@@ -214,29 +214,34 @@ def run(desk, tmp, card):
             # The level keys bring their bar alone, over the picture as it
             # is: no controls while it is up, which would outlast it. Any
             # other key brings them
-            def lit(rows):
-                """Whether anything but black is in those rows of the screen"""
+            def overlays():
+                """Read both bands from one frame. The bar can fade away
+                while we decode the rows down to the controls."""
                 path = tmp / 'level.png'
-                walk.ask(dsock, f'shot {path}')
-                bpp, img = quit_check.png.load(str(path), rows[1])
-                return any(any(img[y][x:x + 3]) for y in range(*rows) for x in range(0, len(img[y]), bpp))
+                if not walk.ask(dsock, f'shot {path}').get('ok'):
+                    raise RuntimeError('could not capture video overlays')
+                bpp, img = quit_check.png.load(str(path), KEYS[1])
+
+                def lit(rows):
+                    return any(any(img[y][x:x + 3]) for y in range(*rows) for x in range(0, len(img[y]), bpp))
+                return lit(BAR), lit(KEYS)
 
             if ok:
-                ok = waited(lambda: not lit(BAR) and not lit(KEYS), 'the controls gone: the picture alone')
+                ok = waited(lambda: overlays() == (False, False), 'the controls gone: the picture alone')
             for k in ('volup', 'brightdown'):
                 if ok:
-                    seen, under = [], []
+                    samples = []
                     key(k)
 
-                    def shown_and_gone(seen=seen, under=under):
-                        under.append(lit(KEYS))
-                        seen.append(lit(BAR))
-                        return any(seen) and not seen[-1]
+                    def shown_and_gone(samples=samples):
+                        bar, controls = overlays()
+                        samples.append((bar, controls))
+                        return not bar and any(shown for shown, _ in samples)
                     ok = waited(shown_and_gone, f'{k}: its bar, and gone again')
-                    check(ok and not any(under), f'{k}: the bar alone, the controls stay away')
+                    check(ok and not any(controls for _, controls in samples), f'{k}: the bar alone, the controls stay away')
             if ok:
                 key('left')
-                ok = waited(lambda: lit(KEYS), 'Left: the controls')
+                ok = waited(lambda: overlays()[1], 'Left: the controls')
                 check(ok, 'another key brings the controls')
             if ok:
                 goes_to(daemon.len - 12)
@@ -295,7 +300,7 @@ def run(desk, tmp, card):
                   f'the queue stops there, and the third keeps its place ({len(daemon.plays())} started)')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
-        except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+        except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as e:
             check(False, f'the launcher answered its socket ({e})')
         finally:
             if p.poll() is None:

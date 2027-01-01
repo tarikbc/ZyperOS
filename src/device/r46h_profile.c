@@ -60,6 +60,7 @@ extern const dev_default dev_coreopts_r36s[];
 	.n_buttons = (int)(sizeof r46h_buttons / sizeof r46h_buttons[0]), \
 	.model = &td_model_r46h, \
 	.bluetooth = false, \
+	.tile_switches = { .wifi = true, .bluetooth = true }, \
 	.gpu_shaders = true, \
 	.gpu_frames = true, \
 	.coreopts = dev_coreopts_r36s, \
@@ -82,7 +83,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * R36S's two */ \
 	.usb_shared_port = true, \
 	/* The R36S's OTG port and its policy (r36s_profile.c says why) */ \
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true }, \
+	.usb_port = { .quick_usb = true, .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true }, \
 	/* Two card slots, the R36S's: TF1-OS (sdmmc, the system card) and \
 	 * TF2-GAME (sdio), the words printed beside each on its bottom edge. \
 	 * Both boards' stock trees turn both controllers on with the R36S's \

@@ -1,15 +1,16 @@
 /* A Java game's save or load that fails, at every place it can (src/procstate.c):
  * CRIU says no, dies, hangs, or is not there, and the records cannot be put
  * back. After each the game that ran runs on, and its records are byte for
- * byte its own. CRIU is a script here, the game a child that counts into a
- * record; the real two are tried in a machine of their own. Linux alone:
+ * byte its own. CRIU is a script here, the game a child that answers on a
+ * socket; the real two are tried in a machine of their own. Linux alone:
  * /proc names the game's pipes. */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -28,7 +29,8 @@ int main(void)
 
 static int  fails;
 static char dir[] = "/tmp/procstate-XXXXXX", rms[256], work[256], script[256];
-static volatile unsigned *beat;   /* the game counts here */
+#define CASE_MS 3000
+static int game_fd;
 static pid_t game;
 static bool  let_go_ok = true, taken;
 
@@ -80,12 +82,19 @@ static bool is(const char *name, const char *text)
 	return !strcmp(got, text);
 }
 
-static bool runs(void)
+/* A fresh answer after the operation proves the game runs again. Sampling
+ * its counter 100 ms apart could miss a process still waiting for CPU. */
+static bool runs(int64_t until)
 {
-	const unsigned was = *beat;
+	struct pollfd p = { .fd = game_fd, .events = POLLIN };
+	static unsigned char request;
+	unsigned char answer;
+	const int64_t left = until - now_ms();
 
-	usleep(100000);
-	return *beat != was && waitpid(game, NULL, WNOHANG) == 0;
+	request++;
+	return left > 0 && send(game_fd, &request, 1, MSG_NOSIGNAL) == 1 &&
+	       poll(&p, 1, (int)left) == 1 && recv(game_fd, &answer, 1, MSG_DONTWAIT) == 1 &&
+	       answer == request && waitpid(game, NULL, WNOHANG) == 0;
 }
 
 /* What is in the work folder when a load begins: as ps_take leaves it */
@@ -99,22 +108,23 @@ static void state(void)
 static void one(diatom_core *c, bool load, const char *criu, const char *what)
 {
 	char said[256];
-	int64_t t0;
+	int64_t until;
 	bool did;
 
 	put(dir, "criu", criu, 0755);
 	if (load) state();
 	taken = false;
-	t0 = now_ms();
+	until = now_ms() + CASE_MS;
 	did = load ? ps_put(c, work) : ps_take(c, work);
 	snprintf(said, sizeof said, "a %s: %s", load ? "load" : "save", what);
-	ck(!did && !taken && runs() && is("index", "of the card") && is("one", "1") && now_ms() - t0 < 3000, said);
+	ck(!did && !taken && runs(until) && is("index", "of the card") && is("one", "1") && now_ms() < until, said);
 }
 
 int main(void)
 {
 	diatom_core c;
-	char p[512], victim[128];
+	char p[512], victim[512];
+	int pair[2];
 	pid_t half;
 
 	if (!mkdtemp(dir)) return 1;
@@ -133,9 +143,17 @@ int main(void)
 	put(rms, "index", "of the card", 0644);
 	put(rms, "one", "1", 0644);
 
-	beat = mmap(NULL, sizeof *beat, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-	if (!(game = fork()))
-		for (;;) { ++*beat; usleep(1000); }
+	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) || (game = fork()) < 0) return 1;
+	if (!game) {
+		unsigned char request;
+
+		close(pair[0]);
+		while (read(pair[1], &request, 1) == 1)
+			if (write(pair[1], &request, 1) != 1) _exit(1);
+		_exit(0);
+	}
+	close(pair[1]);
+	game_fd = pair[0];
 
 	memset(&c, 0, sizeof c);
 	c.proc_let_go = c_let_go;
@@ -149,7 +167,7 @@ int main(void)
 	one(&c, false, "#!/bin/sh\nkill -STOP $3\nexec sleep 30\n", "CRIU hangs with the game stopped");
 	ck(access(work, F_OK) != 0, "and no half of a save is left");
 	unlink(script);
-	ck(!ps_take(&c, work) && runs(), "a save: there is no CRIU");
+	ck(!ps_take(&c, work) && runs(now_ms() + CASE_MS), "a save: there is no CRIU");
 	let_go_ok = false;
 	one(&c, false, "#!/bin/sh\nexit 0\n", "the game does not let go");
 	one(&c, true, "#!/bin/sh\nexit 0\n", "the game does not let go");
@@ -189,6 +207,7 @@ int main(void)
 
 	kill(half, SIGKILL);
 	kill(game, SIGKILL);
+	close(game_fd);
 	while (wait(NULL) > 0) ;
 	snprintf(p, sizeof p, "rm -r '%s'", dir);
 	if (system(p)) fails++;

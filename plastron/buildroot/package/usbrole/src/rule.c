@@ -412,6 +412,69 @@ const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
 	return fixed_want(fixed, asked, 0, 0, role_now, udc_state, why);
 }
 
+/* A small property from /proc/device-tree, including any NULs. A boolean
+ * has size zero. Missing and unreadable must be distinguishable here. */
+static int property(const char *tree, const char *node, const char *key, void *out, size_t n)
+{
+	char path[512];
+	int k = snprintf(path, sizeof path, "%s%s/%s", tree, node, key);
+	FILE *f;
+
+	if (k < 0 || (size_t)k >= sizeof path) return -2;
+	f = fopen(path, "rb");
+	if (!f) return errno == ENOENT ? -1 : -2;
+	k = (int)fread(out, 1, n, f);
+	if (ferror(f)) k = -2;
+	if (fclose(f)) k = -2;
+	return k;
+}
+
+/* The R36S family's two trees put the regulator at different paths. Match
+ * the actual supply phandle, since a motor overlay leaves the old node in
+ * the tree but gives the controller a different, fixed supply. The four
+ * bytes of each phandle are in the same (DT) byte order. */
+enum ur_supply ur_host_supply(const char *tree)
+{
+	char ctrl[128], reg[128], status[16], gpio[16], supply[5], handle[5];
+	int n;
+
+	n = property(tree, "/__symbols__", "usb20_otg", ctrl, sizeof ctrl);
+	if (n < 2 || ctrl[0] != '/' || ctrl[n - 1] ||
+	    property(tree, ctrl, "vbus-supply", supply, sizeof supply) != 4)
+		return UR_SUPPLY_UNKNOWN;
+	n = property(tree, "/__symbols__", "vbus_otg", reg, sizeof reg);
+	if (n >= 2 && reg[0] == '/' && !reg[n - 1] &&
+	    property(tree, reg, "phandle", handle, sizeof handle) == 4 &&
+	    !memcmp(handle, supply, 4))
+		return UR_SUPPLY_FIXED;
+	n = property(tree, "/__symbols__", "vcc_host", reg, sizeof reg);
+	if (n < 2 || reg[0] != '/' || reg[n - 1] ||
+	    property(tree, reg, "phandle", handle, sizeof handle) != 4 ||
+	    memcmp(handle, supply, 4))
+		return UR_SUPPLY_UNKNOWN;
+	n = property(tree, reg, "status", status, sizeof status);
+	if (n != -1 && (n < 1 || status[n - 1] || (strcmp(status, "okay") && strcmp(status, "ok"))))
+		return UR_SUPPLY_UNKNOWN;
+	/* Rockchip GPIO specifier: controller, pin, flags. */
+	if (property(tree, reg, "gpio", gpio, sizeof gpio) != 12 ||
+	    property(tree, reg, "regulator-always-on", status, sizeof status) != -1)
+		return UR_SUPPLY_UNKNOWN;
+	return UR_SUPPLY_SWITCHED;
+}
+
+const char *ur_host_want(int on, int held, const char *role_now,
+                         const char *udc_state, const char **why)
+{
+	/* USB_ROLE_NONE would restore role-switch-default-mode = "host"
+	 * (Linux drivers/usb/dwc2/drd.c, dwc2_drd_role_sw_set). Request
+	 * device as for a cable hold, letting dwc2 switch the supply off. */
+	if (!on) {
+		if (why) *why = "accessory power off at the player's request";
+		return "device";
+	}
+	return ur_fixed_want("host", held, role_now, udc_state, why);
+}
+
 static size_t trim_len(const char *s)
 {
 	size_t n = s ? strlen(s) : 0;

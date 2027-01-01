@@ -2241,7 +2241,12 @@ usb_peer plat_usb_peer(void)
  * never in the computer's /run and /sys (deskcable.h). */
 const usb_port *plat_usb_port(void)
 {
-	return usbport_of(deskcable_on() ? plat_profile() : NULL);
+	/* Keep the profile's menu even without a simulated cable. The
+	 * computer's real USB bus and role files stay outside desk mode. */
+	static usb_port unplugged;
+	if (deskcable_on()) return usbport_of(plat_profile());
+	unplugged.quick_usb = plat_profile()->usb_port.quick_usb;
+	return &unplugged;
 }
 #endif
 bool plat_usb_link(int op)
@@ -2267,9 +2272,15 @@ bool plat_cable_sense(link_sense *out)
 	(void)out;
 	return false;
 }
+#ifdef ZYPEROS_DESK
+bool plat_usb_power(usb_power *out) { return deskcable_power(out); }
+bool plat_usb_host_demand(bool on) { return deskcable_demand(on); }
+bool plat_usb_power_mode(bool automatic) { return deskcable_mode(automatic); }
+#else
 bool plat_usb_power(usb_power *out) { (void)out; return false; }
-bool plat_usb_power_grant(unsigned plug) { (void)plug; return false; }
 bool plat_usb_power_mode(bool automatic) { (void)automatic; return false; }
+#endif
+bool plat_usb_power_grant(unsigned plug) { (void)plug; return false; }
 bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 {
 	(void)act; (void)ifname; (void)in; (void)ip; (void)n;

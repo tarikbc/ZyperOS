@@ -8,4 +8,4 @@ CHECKS += check-desk
 #| shot is 640x480, 1024x768 or 1280x720), a press held until let go, a tap timed to its frame, a
 #| late answer to a client gone dropped with the next client still answered, the zoom and the drawn
 #| handheld on and off, an unknown button refused, `state` naming the shelf's screen, cursor and
-#| focus, quit, and on Linux no signal at a first frame to a program of the computer named `splash`
+#| focus, quit, and an unrelated process named splash left alone at the first frame

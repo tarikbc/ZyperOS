@@ -1,4 +1,5 @@
 CHECKS += check-app-run
+#@ quiet
 #@ handhelds
 #| an app from the Apps shelf handed to launch.sh (`run_app`), on a copy with the card, /tmp and
 #| the system's /usr/lib/zyperos in a scratch folder and stand-ins for the launcher, zyapp, the app

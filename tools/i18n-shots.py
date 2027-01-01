@@ -943,6 +943,8 @@ for _v in ("on", "off"):
     EXTRA.setdefault("quick-turning-" + _v, ("demo", "PS1", [
         "--quick", "0", "turning=" + _v, "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 EXTRA.setdefault("quick-page-2", ("demo", "PS1", ["--quick", "1"]))
+for _v in ("on", "off", "power-on", "power-off", "fixed", "pc", "files", "unplug", "stop", "blocked"):
+    EXTRA.setdefault("quick-usb-" + _v, ("demo", "PS1", ["--quick", "0", "on=transfer", "usb=" + _v]))
 # Every page of it with Wi-Fi and with none, Share Games' tile there in both
 # (the desktop has no radio of its own to say so), and that tile's three words
 for _k in range(3):
@@ -954,7 +956,7 @@ for _k in range(3):
         "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 # and the tile's words with SSH over USB in a Wi-Fi adapter's way, as MENU's row
 EXTRA.setdefault("quick-wifi-ssh-usb", ("demo", "PS1", [
-    "--quick", "0", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
+    "--quick", "0", "on=wifi", "--port-kept", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
 # A computer on the cable: what the port does with it, and SSH over USB on
 EXTRA.setdefault("quick-cable", ("demo", "PS1", [
     "--quick", "0", "cable", "on=cable", "--status", "10:08 24h wifi=off batt=82 date=2026-03-04"]))
@@ -1006,18 +1008,18 @@ for _v in ("sending", "receiving", "waiting"):
 # bar's marks say, with a made-up name each; a song on the first tile, playing
 # and held; and the sheet over a paused game
 EXTRA.setdefault("quick-radios", ("demo", "PS1", [
-    "--quick", "0", "net=Home", "headset=Headphones", "--status", "10:08 24h wifi=3 bt batt=82 date=2026-03-04"]))
+    "--quick", "0", "on=wifi", "net=Home", "headset=Headphones", "--status", "10:08 24h wifi=3 bt batt=82 date=2026-03-04"]))
 # One name alone in each, so that the other's mark cannot hide the frame for it
 # (tools/private-pictures.py)
 EXTRA.setdefault("quick-network", ("demo", "PS1", [
-    "--quick", "0", "net=Home", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+    "--quick", "0", "on=wifi", "net=Home", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
 EXTRA.setdefault("quick-headset", ("demo", "PS1", [
     "--quick", "0", "headset=Headphones", "--status", "10:08 24h wifi=off bt batt=82 date=2026-03-04"]))
-EXTRA.setdefault("quick-song", ("demo", "PS1", ["--quick", "0", "--nowplaying", "0", "0", "83"]))
-EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplaying", "0", "0", "83", "--paused"]))
+EXTRA.setdefault("quick-song", ("demo", "PS1", ["--quick", "0", "on=song", "--nowplaying", "0", "0", "83"]))
+EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "on=song", "--nowplaying", "0", "0", "83", "--paused"]))
 # Share Screen's tile, with two who watch and with the TV it is on
-EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "--screen-share", "watching"]))
-EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "--screen-share", "tv"]))
+EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "on=share-screen", "--screen-share", "watching"]))
+EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "on=share-screen", "--screen-share", "tv"]))
 EXTRA.setdefault("quick-hotspot-game", ("demo", "SFC", ["--quick", "0", "game", "on=wifi", "--status", "10:08 24h wifi=hotspot batt=82"]))
 EXTRA.setdefault("quick-hotspot", ("demo", "PS1", ["--quick", "0", "on=wifi", "--status", "10:08 24h wifi=hotspot batt=82"]))
 EXTRA.setdefault("status-hotspot", ("demo", "PS1", ["--status", "10:08 24h wifi=hotspot batt=82"]))
@@ -1112,7 +1114,7 @@ CONFIRM_QUESTIONS = (
     "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
     "wifi-stop-users", "wifi-off-player", "wifi-off-link", "hot-off-player", "hot-off-link", "hot-off-xfer", "hot-off-share",
     "boardtest-stop", "boardtest-early", "boardtest-done",
-    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share", "share-show-all")
+    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share", "share-show-all", "usb-off")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to

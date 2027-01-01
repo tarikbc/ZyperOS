@@ -38,14 +38,16 @@ static int there_of(const char *w)
 bool usbpower_parse(const char *text, usb_power *o)
 {
 	char role[16] = "", fed[16] = "-", there[16] = "-";
-	int ask = 0, computer = 0, automatic = 0, paused = 0, got;
+	int ask = 0, computer = 0, automatic = 0, paused = 0, got, end = 0;
 
 	memset(o, 0, sizeof *o);
 	if (!text)
 		return false;
 	o->contact = -1;
-	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s there=%15s contact=%d",
-	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed, there, &o->contact);
+	got = sscanf(text, "plug=%u ask=%d pin=%d vbus=%d computer=%d role=%15s auto=%d paused=%d fed=%15s%n"
+	                   " there=%15s contact=%d%n",
+	             &o->plug, &ask, &o->pin, &o->vbus, &computer, role, &automatic, &paused, fed, &end,
+	             there, &o->contact, &end);
 	if (got < 7 || got > 11)
 		return false;
 	if (strcmp(role, "host") && strcmp(role, "device"))
@@ -57,13 +59,23 @@ bool usbpower_parse(const char *text, usb_power *o)
 	o->host = !strcmp(role, "host");
 	o->fed = fed_of(fed);
 	o->there = there_of(there);
+	/* A capability follows contact=, or fed= on a service without
+	 * contact sensing. Require one complete, separate word. */
+	if (end && (text[end] == ' ' || text[end] == '\t')) {
+		char cap[24], extra;
+		if (sscanf(text + end, "%23s %c", cap, &extra) == 1) {
+			if (!strcmp(cap, "manual=1")) o->control = USBPOWER_MANUAL;
+			if (!strcmp(cap, "fixed=1")) o->control = USBPOWER_FIXED;
+			if (!strcmp(cap, "pin_mode=1")) o->control = USBPOWER_PIN;
+		}
+	}
 	o->known = true;
 	return true;
 }
 
 bool usbpower_read(const char *dir, usb_power *o)
 {
-	char path[256], text[160];
+	char path[256], text[256];
 	ssize_t got;
 	int fd;
 
@@ -72,7 +84,7 @@ bool usbpower_read(const char *dir, usb_power *o)
 	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0) return false;
 	got = read(fd, text, sizeof text - 1);
 	close(fd);
-	if (got <= 0) return false;
+	if (got <= 0 || got == (ssize_t)sizeof text - 1) return false;
 	text[got] = '\0';
 	return usbpower_parse(text, o);
 }

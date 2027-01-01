@@ -2281,7 +2281,7 @@ button once):
 | X | **Details**: what is known of the item under the cursor and what can be done with it. Favorite, Forget, Remove, Delete and Sign Out are rows there, never a button, but for Favorite on a game's details and an app's, which is Y too (below). X again closes it. Where an item has nothing more, X plays **deny** and the foot does not name it |
 | Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Favorite on a game's details and an app's alone (below), and it deletes nothing |
 | START | the View on a shelf; Options, a list's order or Done on a page |
-| SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
+| SELECT | **Quick Settings** (11.99), in a game's menu too. With music on the card, A on the first tile opens MP4. A visible SELECT Files hint takes priority |
 | MENU | the settings of the place, then Quick Settings from that first menu. MENU on the sheet closes both. In a submenu it closes the stack |
 | L1/R1 | the tab, the page or the track before and after |
 | L2/R2 | the song before and after; on a Grid and in Album, its size |
@@ -2309,7 +2309,7 @@ It is another thing only where its reason stands:
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
 | Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
-| A question, the keyboard, a message and a short wait | SELECT opens nothing | it waits for its answer, or goes by itself |
+| A question (including the USB choices), the keyboard, a message and a short wait | SELECT opens nothing | it waits for its answer, or goes by itself |
 | Immich while an account is being connected | SELECT plays **deny**; on its first pages and its last, and on what a connected account shows, it opens as anywhere | the server waits for the choice, and a key it made is not kept yet |
 | Share Screen (11.96) | SELECT plays **deny** | its list looks for TVs only while it is up, and its pages say themselves how a share starts and ends |
 | A test while it runs, in Tests and Fixes (11.107) | SELECT opens nothing | the test has the lights and the sound that the sheet changes |
@@ -4627,15 +4627,15 @@ itself: nothing opens, and nothing covers what the player was doing. A toast
 stay as they were, the cursor too (`usb_computer_say`,
 src/usbdrive_screen.c): the cable's drawing, **Computer Connected**, and what
 the cable does now, "Charge Only". Where **SELECT** opens Quick Settings, the
-toast has its button: **SELECT** Files. The USB Cable tile there (11.99) says
-Charge Only at each plug, and its list has Web Portal and Flash Drive. No
+toast has its button: **SELECT** Files. The USB tile on RK3326 and the USB Cable
+tile elsewhere (11.99) open the list with Web Portal and Flash Drive. No
 button is on it over the sheet itself, on a page the sheet opened, on a page
 where SELECT opens nothing, and while File Transfer runs over Wi-Fi and has the
 tile's place. It stays for the long hold. On a port that does not charge (the
 R36S's, its profile's `no_charge`) the toast is its heading alone, and the
-list's first row and the tile say **Off**, with the cable's mark and no line
-of its own. While Developer Mode's SSH runs on that cable the first row is
-**Developer (SSH)**, with its mark and what to type.
+cable list uses **Off** for the idle connection. While SSH holds the
+cable, the full list shows **Developer (SSH)** and its address. The
+RK3326 quick menu leaves out that row.
 
 Said once per plug, on a lit screen (a computer plugged in while it is dark is
 said as it lights up), and never over a game, a port or File Transfer's own
@@ -17753,7 +17753,65 @@ it opens over MP4's own screens, its menu too; its song there is Now Playing,
 never a second MP4, POWER is MP4's, and a recording of the game under them,
 Record Screen's, closes MP4 and begins as the game goes on. The
 screens where SELECT waits are 11.4's table. MP4 is one press further than
-when SELECT was its own key, and the cursor begins on it for that.
+when SELECT was its own key. With music available, the cursor starts on the song.
+
+**RK3326 USB layout (Option A).** The profile selects it with `usb_port.quick_usb`.
+With songs on the card, SELECT focuses Music on every opening, including
+when playback is stopped. A opens MP4. Y starts the first song in the
+current play mode if nothing is loaded, or pauses or resumes playback
+from any tile. The cassette sits beside Music and Open MP4 when idle.
+During playback it shows the title, artist, Y action at the top right
+and progress along the bottom.
+
+Without songs, SELECT restores the last non-music selection by tile ID,
+including its page, for the life of the launcher. If unavailable it starts
+on USB, or the first tile when USB is absent. A card with only books or
+videos keeps the MP4 shortcut after Auto Off. A visible Computer Connected
+hint offering SELECT for Files takes priority while the cable is connected.
+
+The first row is Music and Night Mode with songs, Night Mode and Rumble
+(or Mute without a motor) otherwise. Only page one has Brightness and
+Volume, each on its own original full-width row. Next come USB and Share
+Screen. Over a game or port with a music mix, Game Volume takes the
+lower-right slot. Right from its neighbor reaches it, Left and Right adjust
+it and Up returns to Volume. Pausing music returns its cursor to Volume.
+
+Each button takes half a row, even alone. Filter by availability and fill
+left to right, four slots on page one and six on each following page.
+After USB and Share Screen come Wi-Fi, Bluetooth or Network, Lock Screen,
+Power Off, Rumble or Mute when Music is first, Appearance and Auto Off.
+LED Lights, Record Screen, Player 2, Private Network and Share Games fill
+the next available slots. R1 wraps from last to first, L1 from first to
+last. A switches a radio. At Home, X opens its settings and Network
+opens Wi-Fi settings when there is no Bluetooth controller. Over a
+paused game the Wi-Fi tile keeps its connection prompts, and the
+network list stays closed.
+
+On the R36XX board whose USB data lines end at the internal radio,
+the Wi-Fi shortcut occupies the USB slot. It offers the existing Wi-Fi
+switch and Wi-Fi File Transfer. Other built-in radios keep the USB slot.
+
+USB replaces the standalone File Transfer and USB Cable tiles. A opens a
+list using the existing pixel marks, a switch for manual power and a
+chevron for another list. A connected computer opens the file choices
+directly. The USB list preserves File Transfer while the port is free,
+with Wi-Fi File Transfer and USB Cable inside it. A Wi-Fi adapter on the
+bus gives direct access to the wireless page. USB Cable ends manual power.
+On a default host, File Transfer takes its usual hold before it can see a
+computer. On a device-first port the launcher waits for a computer and
+opens the choices without starting a transfer. SSH stays in Developer
+settings. Neither an SSH tile nor the Developer choice appears here.
+
+The service identifies the active supply. Switching manual power on or
+off keeps the USB list open with the cursor on USB Accessories, even
+as an adapter changes the transfer row. Fixed power has a status row
+that the cursor skips. Built-in Wi-Fi has no accessory row. A port that
+asks about each plug keeps Ask and Automatic. An unknown default-host
+supply has no switch. Turning off an occupied port asks first, with Cancel
+selected. An open transfer must end before a power change.
+
+The adaptive grid, split Volume row and separate cable and SSH tiles
+described below apply to other layouts.
 
 **The sheet.** The **ground**, the screen's width, down to **quick-peek**
 above the screen's foot, where the screen under it shows through the scrim
@@ -17779,7 +17837,7 @@ the sheet's sides **quick-margin**:
 | The song | a wide tile | MP4's small tape in the style of Now Playing's Cassette, its reels turning at the song's time; the title (game-title) and the artist (meta, **text-soft**); a rail of the played share; at its right **Y**, then the mark of what Y does (play or pause). **A** opens MP4, **Y** plays and pauses from every tile. With no song: "MP4" alone. Over a paused game too; not over a port, and not on a card with nothing to play. |
 | A wide tile | **quick-wide-w** at least | the drawing, the name (on two lines where one is too short), the state's line under it (meta, **text-soft**; a failure in **warning**; a switch with no line of its own says On or Off in MENU's words), and a switch's small switch at the top right |
 | A level | the page's width x **quick-pill-h** | Brightness and Volume as the keys' pill (11.6): the mark, one segment a step, no word and no number. Left and Right change the level at once; a held direction repeats and plays *edge* once at the end. Right is the level's own key past the top too: held a second there, or pressed three times, it opens the boost (11.6), where the key would. In its tile the steps draw in to make the room the pill grows for: the charging cell comes out of the tile's end first, then the boost's cells at the same heights and times, with the mark in **text-dim** before them; a press under the top gives the steps their room back in **exit**. The cells keep **warning**; under the cursor each stands in a frame of **on-accent**, thin (28%) while it is empty, so it reads on every accent. There is no flash of the rim and no push of the end: a press on a full boost plays *edge*. With the boost closed, and on a handheld or a screen with none, the tile is the level alone. |
-| Volume and Game Volume | the level's row in two halves, **quick-gap** between them | over a game, while a song plays in MP4 and the two share the output. The row is as high as before, so no tile moves and the pages stay as many. The left half is Volume as above, its boost too; the right half is the game's level under the song, 0 to 20, with the pad in front of a speaker as its mark: 16 cells, one wave to three. At 0, the default, no step is lit and **Off** (meta) stands in the steps' place, for the music alone. Each half takes Left and Right itself, so up and down go through both: Brightness, Volume, Game Volume, then the tiles, and back the same way. VOL+ and VOL- are Volume's from either half. When the song ends or pauses the row is whole again in that frame, a cursor on Game Volume goes to Volume, and nothing else moves. |
+| Volume and Game Volume on the adaptive grid | the level's row in two halves, **quick-gap** between them | over a game, while a song plays in MP4 and the two share the output. The row is as high as before, so no tile moves and the pages stay as many. The left half is Volume as above, its boost too; the right half is the game's level under the song, 0 to 20, with the pad in front of a speaker as its mark: 16 cells, one wave to three. At 0, the default, no step is lit and **Off** (meta) stands in the steps' place, for the music alone. Each half takes Left and Right itself, so up and down go through both: Brightness, Volume, Game Volume, then the tiles, and back the same way. VOL+ and VOL- are Volume's from either half. When the song ends or pauses the row is whole again in that frame, a cursor on Game Volume goes to Volume, and nothing else moves. |
 | A small tile | **quick-tile-w** at least x **quick-tile-h** | the mark at the top left; at the top right a switch's small switch, Rumble's meter (a step a level, **quick-meter-w** x **quick-meter-h**), or a value's word (meta, **text-soft**); the name at the foot |
 
 **The drawing says what a tile is, and its color that it is on.** Every tile
@@ -17832,15 +17890,16 @@ the foot (**quick-dot**, the page shown **quick-dot-now** wide in
 their two ends: the keys are on the thing they move. A turn slides both
 pages in **move**. With one page there are no dots.
 
-**No page has a hole** (src/quick_layout.c), and this wins over a tile's
-size: a row with fewer tiles than its columns shares the page's width, and
-the tiles are **quick-tile-tall** only where every page has room for it. The
+**The adaptive grid** (src/quick_layout.c) shares the page's width among
+the tiles in a short row. The USB grid leaves the last slot empty when
+there is no partner. Tiles are **quick-tile-tall** only where every page
+has room for it. The
 pages are as few as hold the tiles, and all begin at one height, the tallest
 in the middle of the room, so nothing jumps as a page turns.
 
 **No tile is left out.** Every tile that this handheld can use now has its
 place, always in the same order: a part put in or taken out moves the tiles
-after it, and its row's tiles share the width again. The same rules on all
+after it. The same rules on all
 four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
 912).
 
@@ -17914,7 +17973,7 @@ home and over a paused game, to start a share or to stop the one that runs; X
 is no Quit there, and B is the sheet again. Over a port the tile is there only
 while a share that went into it runs, as the in-game menu's row is.
 
-**USB Cable** stands beside the song, and Wi-Fi after it, while a computer is
+On the adaptive grid, **USB Cable** stands beside the song, and Wi-Fi after it, while a computer is
 on the cable; File Transfer has no tile then, unless it runs over Wi-Fi, which
 keeps its tile and leaves the cable without one. The line says what the cable
 does now: **Charge Only**, **Web Portal**, **Developer (SSH)**. **A** opens
@@ -17958,8 +18017,11 @@ pictures ahead.
 **Checks.** `check-quick`: every set of tiles on every screen shape, with
 short and long names and words (no hole, no cut name or word, no tile off
 its page, the cursor reaches every tile); then the launcher lays the real
-tiles out in each of the ten languages on every handheld
-(`--quick-fit`), and no name and no state's word is cut. `check-quick-slide`: a
+tiles out in each of the eleven languages on every handheld
+(`--quick-fit`), and no name and no state's word is cut. The USB layout
+also checks the first page with music, without it and with a film alone.
+`check-select-walk` checks focus across openings, playback and wraparound.
+`check-quick-slide` checks that a
 long line slides under the cursor and nowhere else, and no frame is drawn while
 nothing slides.
 

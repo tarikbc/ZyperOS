@@ -3,7 +3,7 @@
 """check-report-walk: logs that Report a Bug saved on the card go with the next
 ones, whichever way those leave the handheld (src/logpack.h, logpack_saved).
 
-The real launcher (build-native/zyperos, make native) in desk mode's dummy
+The transfer test launcher (build-native/zyperos-transfer) in desk mode's dummy
 window as the Pixel 2, with a pack of the day before in ZyperOS/logs and a
 log of now, over the page's own routes and Report a Bug's own screen:
 
@@ -18,7 +18,7 @@ log of now, over the page's own routes and Report a Bug's own screen:
 
 tools/portal-check.py has the page's own part of it.
 
-    python3 tools/report-walk-check.py          (make check-report-walk, after make native)
+    python3 tools/report-walk-check.py          (make check-report-walk, after make transfer-walk-launcher)
 """
 import http.client
 import importlib.machinery
@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 import scratch  # noqa: E402
 
-BINARY = ROOT / 'build-native/zyperos'
+BINARY = ROOT / 'build-native/zyperos-transfer'
 THEN = 'zyperos-logs-2026-12-28-2203'
 SAVED = {'zyperos.log': 'the crash of the 28th\n', 'kernel.log': 'the kernel at that moment\n'}
 LINK = 'https://zyperos.com/board/r?h=pixel2&v=1.1.2&r=K1W\n'
@@ -61,21 +61,11 @@ class Page:
     """File Transfer's page, past its PIN"""
 
     def __init__(self, w):
-        self.port, self.cookie = None, None
-        if not dw.until(lambda: 'PIN' in w.drawn(), 10):
-            return
-        for port in (80, 8080, 8081):
-            try:
-                r, _ = self.ask('POST', '/api/auth', dw.pin(w.sock), port)
-            except (OSError, http.client.HTTPException):
-                continue
-            if r.status == 200:
-                self.port, self.cookie = port, r.getheader('Set-Cookie').split(';')[0]
-                return
+        self.port, self.cookie = w.sign_in()
 
-    def ask(self, method, path, body=None, port=None):
-        h = http.client.HTTPConnection('127.0.0.1', port or self.port, timeout=dw.CEILING)
-        h.request(method, path, body, {'Cookie': self.cookie} if self.cookie else {})
+    def ask(self, method, path, body=None):
+        h = http.client.HTTPConnection('127.0.0.1', self.port, timeout=dw.CEILING)
+        h.request(method, path, body, {'Cookie': self.cookie})
         r = h.getresponse()
         data = r.read()
         h.close()
@@ -90,7 +80,7 @@ class Page:
 
 def main():
     if not BINARY.is_file():
-        print(f'check-report-walk: {BINARY} missing (make native)')
+        print(f'check-report-walk: {BINARY} missing (make transfer-walk-launcher)')
         return 1
     os.environ['COPYFILE_DISABLE'] = '1'     # a Mac's tar: no ._ files beside the logs
     walk = module('hdmi_walk', 'hdmi-walk-check.py')
@@ -127,19 +117,13 @@ def main():
         sock = Path(tempfile.gettempdir()) / f'zyrw-{os.getpid()}.sock'
         sock.unlink(missing_ok=True)
         out = tmp / (re.sub(r'\W+', '-', name) + '.log')
-        with out.open('w') as f:
-            p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=dict(env, ZYPEROS_DESK_SOCK=str(sock)),
-                                 stdout=f, stderr=subprocess.STDOUT)
-        w = dw.Walk(sock, p, out)
+        w = walk.TransferWalk(sock, out, env)
         was = len(fails)
         try:
             if check(w.up('systems'), 'the launcher is up'):
                 steps(w)
         finally:
-            if p.poll() is None:
-                p.kill()
-            p.wait()
-            sock.unlink(missing_ok=True)
+            w.close()
         if len(fails) > was:
             print(w.text()[-2500:])
 
