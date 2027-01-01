@@ -172,6 +172,23 @@ done
 grep -aq 'DX scan %s:' "$L" && grep -aq 'the DX delays do not read back' "$L" &&
 	ok "the Brick's committed boot loader scans and hands the values to the log" ||
 	bad "the Brick's committed boot loader has no DX scan: make brick-bootloader"
+# ...and it never costs a start: patch 0015 on in the Brick's defconfig alone,
+# with an end for each wait and the configured delays after any bad search
+E=$B/brick/u-boot/patches/0015-a133-dram-dx-scan-limits.patch
+if [ -f "$E" ] && awk 'index($0, "+++ b/configs/trimui-brick_defconfig") == 1 { on = 1; next } /^---/ { on = 0 } on' "$E" |
+	grep -qx '+CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS=y' && ! grep -rq 'DX_SCAN_LIMITS' $B/smartpro/u-boot/patches/; then
+	ok "the Brick's defconfig gives the scan an end, and the Smart Pro's boot loader has none of it"
+else
+	bad "the Brick's boot loader has no patch 0015 that ends its scan, or the Smart Pro's has it on"
+fi
+n=0
+for w in 'found, in use' 'a lane had too few good steps' 'the search ran into its time limit' 'the found ones failed the memory test' \
+	'the last start did not end' 'an earlier start did not end' 'mark none; ' 'mark trying; not searched' 'mark bad; not searched' dram_search; do
+	grep -aq "$w" "$L" && n=$((n + 1))
+done
+[ $n = 10 ] && ! grep -aq dram_search $B/smartpro/bootloader/u-boot-sunxi-with-spl.bin &&
+	ok "the Brick's committed boot loader says in the log how the scan ended" ||
+	bad "the Brick's committed boot loader does not have the scan's words for the log: make brick-bootloader"
 # 1.1.2's and 1.1.3-rc.1's file, with no scan, has started on real Bricks. One
 # with the scan takes this line only after a card freshly written with it has
 # started on a real Brick, twice from fully off

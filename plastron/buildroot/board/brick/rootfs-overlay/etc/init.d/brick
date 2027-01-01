@@ -26,6 +26,8 @@ CLOSED_NOTE=${CLOSED_NOTE:-/tmp/zyperos-no-start}
 CLOSED_ZYPEROS=${CLOSED_ZYPEROS:-/etc/init.d/zyperos}
 CLOSED_ASK=${CLOSED_ASK:-/run/zyperos-late.stop}
 
+BOOT_TIMES=${BOOT_TIMES:-/tmp/boot-times}
+
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /tmp/boot-times; }
 
 # The DRAM's clock and per-unit DX delays as the boot loader set them, from
@@ -37,6 +39,42 @@ dram_values() {
 	[ -r "$1/dram_tpr11" ] && [ -r "$1/dram_tpr12" ] && [ -r "$1/dram_clk" ] || return 0
 	cell() { od -An -tx1 "$1" | tr -d ' \n'; }
 	echo "$(printf %d "0x$(cell "$1/dram_clk")") MHz, dram_tpr11 0x$(cell "$1/dram_tpr11"), dram_tpr12 0x$(cell "$1/dram_tpr12")"
+}
+
+# How the boot loader's scan of the DX delays ended, U-Boot's own line in the
+# same node (dram_search, board/brick/u-boot/patches/0015): the mark that the
+# start found (none, trying, bad), the found delays in use or the fixed ones
+# and why, what the scan found with each byte lane's count of good steps, write
+# and read, and the fixed delays. Nothing when it gives none, as the Smart
+# Pro's. Its argument is the node's folder
+dram_search() {
+	[ -r "$1/dram_search" ] && tr -d '\0' < "$1/dram_search"
+}
+
+# SPL's mark in word 4 of the RTC's registers: "trying" (0x5dd5 in its low
+# half) from before its scan on. Left there, the next start takes the fixed
+# delays and makes it "bad", for good. So a start with the found delays that
+# came to its first picture clears it, and no other mark. Its arguments: the
+# scan's line, and the registers (hwdog keeps its word 7 there)
+RTC_WORDS=/sys/bus/nvmem/devices/sunxi-rtc-gpdata0/nvmem
+dram_mark_clear() {
+	case $1 in "mark none; found, in use"*) ;; *) return ;; esac
+	[ "$(dd if="$2" bs=4 skip=4 count=1 2> /dev/null | od -An -tx1 | awk '{ print $2 $1 }')" = 5dd5 ] || return
+	printf '\0\0\0\0' | dd of="$2" bs=4 seek=4 count=1 conv=notrunc 2> /dev/null &&
+		echo "dram search: mark cleared, the found delays came to a picture"
+}
+
+# That part of a start, on the Brick alone: ZyperOS's first frame is its own
+# line in the kernel's log (src/device/brick.c), which this waits for and reads
+# there, as the splash also ends by itself when none comes. The scan's line
+# goes into ZyperOS's log on the card too. Its arguments: the scan's line, the
+# registers, the system's file, the kernel's log, ZyperOS's log
+dram_search_end() {
+	[ -n "$1" ] && grep -q '^device brick$' "$3" 2> /dev/null || return
+	grep -q -m 1 'zyperos: first frame at ' "$4" || return
+	said=$(dram_mark_clear "$1" "$2")
+	[ -n "$said" ] && echo "$said" >> "$BOOT_TIMES"
+	{ echo "dram search: $1"; [ -n "$said" ] && echo "$said"; } >> "$5"
 }
 
 # U-Boot's own times, which it leaves in the kernel's device tree
@@ -309,6 +347,8 @@ start() {
 	# kept with the start's marks, so a tester's log pack has them
 	dram=$(dram_values /proc/device-tree/dram)
 	[ -n "$dram" ] && mark "dram: $dram"
+	search=$(dram_search /proc/device-tree/dram)
+	[ -n "$search" ] && mark "dram search: $search"
 
 	# The boot partition, read-only at /boot, before anything loads from it:
 	# the GPU's driver its firmware, ZyperOS's libraries the rest. System
@@ -323,9 +363,13 @@ start() {
 		closed_report "$missing" "$boot_status" "$boot_said" > /tmp/zyperos-no-start.txt 2>&1
 		echo "$missing" > /tmp/zyperos-no-start
 		closed_picture
+		# The found delays are not why: the system is up, and says so
+		dram_mark_clear "$search" $RTC_WORDS >> $BOOT_TIMES
 		return
 	fi
 	mark closed
+	[ -z "$search" ] || dram_search_end "$search" $RTC_WORDS /etc/zyperos/system /dev/kmsg \
+		/mnt/SDCARD/.userdata/brick/logs/zyperos.log 2> /dev/null &
 
 	# The boot at full speed: the performance governor until ZyperOS has
 	# drawn its first frame, then ondemand, which otherwise starts at 408 MHz
@@ -352,8 +396,9 @@ start() {
 		mark "governor: ondemand"
 		# What the boot loader did, for the log pack: here, as nothing
 		# waits for it once ZyperOS has drawn. A card whose boot loader is
-		# from before the scan (System Update leaves it) gives no /dram
-		[ -n "$dram" ] && dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times
+		# from before the scan (System Update leaves it) gives no /dram,
+		# and one that says how its scan ended keeps no record
+		[ -n "$dram" ] && [ -z "$search" ] && dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times
 		bootstage >> /tmp/boot-times
 	) &
 

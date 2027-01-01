@@ -1,0 +1,620 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico
+Subject: [PATCH] The A133's scan of the DX delays never costs a start: the
+ first wait for the hardware that takes over a second ends it, where the
+ driver restarts the board or waits without an end, and so do 4 seconds in
+ all. The found delays are used all together or not at all: with fewer than
+ 8 good steps in any lane, or after a failed DRAM test, every lane gets the
+ configured one, in the next starts too, and so after a start that stopped
+ before the first picture (a mark in the RTC's general purpose register 4,
+ which init.d/brick clears then). The configured delays go back into the PHY
+ after each step, and the start of DRAM is tested before its size is looked
+ for. The kernel's /dram node gets a line on it, dram_search: the mark that
+ this start found, how the scan ended, what it found, each lane's count of
+ good steps, and the configured delays.
+ DRAM_SUNXI_A133_DX_SCAN_LIMITS, in the Brick's defconfig only: the Smart
+ Pro's boot loader is the same with it as without
+---
+--- a/arch/arm/include/asm/arch-sunxi/dram_sun50i_a133.h
++++ b/arch/arm/include/asm/arch-sunxi/dram_sun50i_a133.h
+@@ -247,6 +247,103 @@ struct dram_config {
+ 	u8 bus_full_width;	/* 1 = x32, 0 = x16 */
+ };
+ 
++/*
++ * What SPL's search of the DX delays found, four words at the end of the
++ * string pool in SPL's header (struct boot_file_head), for U-Boot proper:
++ * the good steps of lanes 0 to 3, write then read; the delays from them,
++ * write with how the search ended above, read with the sum.
++ */
++#define DX_NOTE_WORD		9
++#define DX_NOTE_MAGIC		0xd0
++#define DX_NOTE_PACK(tpr)	(((tpr) & 0x3f) | ((tpr) >> 2 & 0xfc0) | \
++				 ((tpr) >> 4 & 0x3f000) | \
++				 ((tpr) >> 6 & 0xfc0000))
++#define DX_NOTE_UNPACK(n)	(((n) & 0x3f) | ((n) & 0xfc0) << 2 | \
++				 ((n) & 0x3f000) << 4 | ((n) & 0xfc0000) << 6)
++
++#define DX_NOTE_EARLIER		0x8	/* no search: the mark of an earlier start */
++
++enum dx_note_end {
++	DX_NOTE_USED = 1,
++	DX_NOTE_NO_RANGE,
++	DX_NOTE_LATE,
++	DX_NOTE_BAD,
++	DX_NOTE_TRYING,
++	DX_NOTE_STOPPED,
++};
++
++/*
++ * How a start with the found delays ended, for the next ones: in the RTC's
++ * general purpose register 4, which keeps its value with the handheld off, as
++ * SPL reads nothing from the card before the DRAM is up. 2, 3 and 6 are the
++ * vendor's, 5 is TRIMUI_CHARGER_STARTS's and 7 the system's watchdog's. Three
++ * states:
++ *
++ * - trying (DX_NOTE_TRYING): SPL sets it before the search.
++ * - none: the system clears it after its first picture (init.d/brick), and
++ *   only when it is "trying".
++ * - bad (any other end): SPL sets it when the search did not end well, or when
++ *   it finds "trying", as the last start did not come to a picture then. The
++ *   configured delays are set up at once, in this start and in all after it.
++ *
++ * It is this SPL's alone, by its checksum, so another boot loader starts with
++ * none.
++ */
++#define DX_MARK_REG		0x07000110
++#define DX_MARK(spl, end)	(readl(&(spl)->check_sum) << 16 | 0x5dd0 | (end))
++
++/* The state that SPL found, and how the search ended, in this start or not */
++static inline const char *dx_note_state(unsigned int end)
++{
++	if (!(end & DX_NOTE_EARLIER))
++		return "mark none; ";
++
++	switch (end & 0x7) {
++	case DX_NOTE_TRYING:
++		return "mark trying; not searched, ";
++	case DX_NOTE_STOPPED:
++		return "mark bad; not searched, ";
++	default:
++		return "mark bad; not searched, in an earlier start ";
++	}
++}
++
++static inline const char *dx_note_word(unsigned int end)
++{
++	switch (end & 0x7) {
++	case DX_NOTE_USED:
++		return "found, in use";
++	case DX_NOTE_NO_RANGE:
++		return "a lane had too few good steps";
++	case DX_NOTE_LATE:
++		return "the search ran into its time limit";
++	case DX_NOTE_BAD:
++		return "the found ones failed the memory test";
++	case DX_NOTE_TRYING:
++		return "the last start did not end";
++	case DX_NOTE_STOPPED:
++		return "an earlier start did not end";
++	default:
++		return NULL;
++	}
++}
++
++static inline u8 dx_note_sum(const u32 *note)
++{
++	u32 sum = 0;
++
++	for (int i = 0; i < 4; i++) {
++		u32 v = readl(&note[i]);
++
++		if (i == 3)
++			v &= 0xffffff;
++		sum += (v & 0xff) + (v >> 8 & 0xff) + (v >> 16 & 0xff) +
++		       (v >> 24);
++	}
++
++	return ~sum & 0xff;
++}
++
+ /* U-Boot proper: the DRAM values SPL set, into the kernel's /dram node */
+ int sunxi_dram_a133_ft_fixup(void *blob);
+ 
+--- a/arch/arm/mach-sunxi/Kconfig
++++ b/arch/arm/mach-sunxi/Kconfig
+@@ -186,6 +186,22 @@ config DRAM_SUNXI_TPR14
+ 	help
+ 	  TPR14 value from vendor DRAM settings.
+ 
++config DRAM_SUNXI_A133_DX_SCAN_LIMITS
++	bool "End the scan of the DX delays at a time limit, and log what it found"
++	depends on DRAM_SUNXI_A133_DX_SCAN
++	help
++	  A wait for the DRAM hardware that takes over a second ends the
++	  scan, where it would restart the board or never end, and the
++	  configured delays are set up. So they are when a byte lane has
++	  fewer than 8 good steps, or the found delays fail the DRAM test:
++	  the found delays are used all together or not at all. The next
++	  starts then set up the configured ones without a scan, and so they
++	  do after a start that stopped before the system cleared the mark
++	  in the RTC's general purpose register 4. U-Boot proper adds a
++	  line on the scan to the kernel's /dram node, dram_search: the mark
++	  that this start found, how the scan ended, the delays it found,
++	  the count of good steps of each lane and the configured delays.
++
+ config DRAM_SUNXI_A133_DX_SCAN
+ 	bool "Scan the DX delays of each unit on the A133 DRAM controller"
+ 	depends on DRAM_SUN50I_A133
+--- a/arch/arm/mach-sunxi/dram_sun50i_a133.c
++++ b/arch/arm/mach-sunxi/dram_sun50i_a133.c
+@@ -21,12 +21,14 @@
+ #include <asm/arch/cpu.h>
+ #include <asm/arch/dram.h>
+ #include <asm/arch/prcm.h>
++#include <asm/arch/spl.h>
+ #include <asm/io.h>
+ #include <init.h>
+ #include <linux/bitops.h>
+ #include <linux/delay.h>
+ #include <linux/kernel.h>
+ #include <linux/sizes.h>
++#include <sunxi_image.h>
+ #include <log.h>
+ #include <time.h>
+ 
+@@ -72,6 +74,72 @@ static const u8 phy_init[] = {
+ };
+ #endif
+ 
++/*
++ * The search of the DX delays with an end (DRAM_SUNXI_A133_DX_SCAN_LIMITS).
++ * While it runs, the first wait for the hardware that takes longer than
++ * DX_WAIT_US makes that set up fail and ends the search, where the driver's
++ * own waits restart the board or never end: the configured delays are set up
++ * then. The whole search has an end too, DX_SEARCH_US: a good one takes 1.3
++ * to 1.5 s.
++ * Outside of the search each wait is the driver's own.
++ *
++ * In .data, as SPL's .bss is in the DRAM that is being set up.
++ */
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++#define DX_WAIT_US		1000000		/* mctl_await_completion()'s */
++#define DX_SEARCH_US		4000000
++
++static ulong mctl_dx_since __section(".data");
++static bool mctl_dx_searching __section(".data");
++static bool mctl_dx_late __section(".data");
++static bool mctl_dx_clock_late __section(".data");
++
++static bool mctl_dx_wait_over(ulong start)
++{
++	ulong now = timer_get_us();
++
++	if (!mctl_dx_searching)
++		return false;
++	if (now - start > DX_WAIT_US || now - mctl_dx_since > DX_SEARCH_US)
++		mctl_dx_late = true;
++
++	return mctl_dx_late;
++}
++
++static bool mctl_dx_is_late(void)
++{
++	return mctl_dx_late;
++}
++
++static void mctl_dx_limits(bool on)
++{
++	mctl_dx_since = timer_get_us();
++	mctl_dx_searching = on;
++	mctl_dx_late = false;
++	mctl_dx_clock_late = false;
++}
++
++static void mctl_dx_await(u32 *reg, u32 mask, u32 val)
++{
++	ulong start = timer_get_us();
++
++	if (!mctl_dx_searching) {
++		mctl_await_completion(reg, mask, val);
++		return;
++	}
++	while ((readl(reg) & mask) != val)
++		if (mctl_dx_wait_over(start))
++			return;
++}
++
++#define mctl_await_completion(reg, mask, val) mctl_dx_await(reg, mask, val)
++
++static unsigned long mctl_dx_init_limited(struct dram_config *config);
++#else
++#define mctl_dx_is_late()		false
++#define mctl_dx_init_limited(config)	0
++#endif
++
+ static void mctl_clk_init(u32 clk)
+ {
+ 	void * const ccm = (void *)SUNXI_CCM_BASE;
+@@ -802,6 +870,9 @@ static bool mctl_phy_read_calibration(const struct dram_config *config)
+ {
+ 	bool result = true;
+ 	u32 val, tmp;
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++	ulong start = timer_get_us();
++#endif
+ 
+ 	clrsetbits_le32(SUNXI_DRAM_PHY0_BASE + 8, 0x30, 0x20);
+ 
+@@ -817,6 +888,12 @@ static bool mctl_phy_read_calibration(const struct dram_config *config)
+ 			result = false;
+ 			break;
+ 		}
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++		if (mctl_dx_wait_over(start)) {
++			result = false;
++			break;
++		}
++#endif
+ 	}
+ 
+ 	clrbits_le32(SUNXI_DRAM_PHY0_BASE + 8, 1);
+@@ -835,6 +912,12 @@ static bool mctl_phy_read_calibration(const struct dram_config *config)
+ 				result = false;
+ 				break;
+ 			}
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++			if (mctl_dx_wait_over(start)) {
++				result = false;
++				break;
++			}
++#endif
+ 		}
+ 
+ 		clrbits_le32(SUNXI_DRAM_PHY0_BASE + 8, 1);
+@@ -1004,13 +1087,20 @@ static bool mctl_calibrate_phy(const struct dram_para *para,
+ 	writel_relaxed(1, &mctl_ctl->swctl);
+ 	mctl_await_completion(&mctl_ctl->swstat, BIT(0), BIT(0));
+ 
+-	return true;
++	return !mctl_dx_is_late();
+ }
+ 
+ static bool mctl_core_init(const struct dram_para *para,
+ 			   const struct dram_config *config)
+ {
+ 	mctl_clk_init(para->clk);
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++	/* No clock: the controller and the PHY are not touched */
++	if (mctl_dx_late) {
++		mctl_dx_clock_late = true;
++		return false;
++	}
++#endif
+ 	mctl_com_init(para, config);
+ 	mctl_phy_init(para, config);
+ 	mctl_dfi_init(para);
+@@ -1099,6 +1189,8 @@ static void mctl_auto_detect_dram_size(const struct dram_para *para,
+ 	if (para->type == SUNXI_DRAM_TYPE_DDR4) {
+ 		config->bankgrps = 2;
+ 		mctl_core_init(para, config);
++		if (mctl_dx_is_late())
++			return;
+ 
+ 		/* store content so it can be restored later. */
+ 		memcpy(buffer, (u32 *)CFG_SYS_SDRAM_BASE, sizeof(buffer));
+@@ -1117,6 +1209,8 @@ static void mctl_auto_detect_dram_size(const struct dram_para *para,
+ 	/* reconfigure to make sure all active columns are accessible */
+ 	config->cols = 12;
+ 	mctl_core_init(para, config);
++	if (mctl_dx_is_late())
++		return;
+ 
+ 	/* store data again as it might be moved */
+ 	memcpy(buffer, (u32 *)CFG_SYS_SDRAM_BASE, sizeof(buffer));
+@@ -1136,6 +1230,8 @@ static void mctl_auto_detect_dram_size(const struct dram_para *para,
+ 	/* reconfigure to make sure that all active banks are accessible */
+ 	config->banks = 3;
+ 	mctl_core_init(para, config);
++	if (mctl_dx_is_late())
++		return;
+ 
+ 	memcpy(buffer, (u32 *)CFG_SYS_SDRAM_BASE, sizeof(buffer));
+ 	mctl_write_pattern();
+@@ -1151,6 +1247,8 @@ static void mctl_auto_detect_dram_size(const struct dram_para *para,
+ 	/* reconfigure to make sure that all active rows are accessible */
+ 	config->rows = 18;
+ 	mctl_core_init(para, config);
++	if (mctl_dx_is_late())
++		return;
+ 
+ 	memcpy(buffer, (u32 *)CFG_SYS_SDRAM_BASE, sizeof(buffer));
+ 	mctl_write_pattern();
+@@ -1225,7 +1323,13 @@ static const struct dram_para para = {
+  */
+ #define DX_SCAN_WORDS		512		/* 2 KiB a step */
+ #define DX_CHECK_BYTES		(64 * 1024)	/* at each end of DRAM */
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++/* Three good steps at least on each side of the middle: a unit's range moves
++ * by a step from start to start */
++#define DX_SCAN_MIN_WIDTH	8
++#else
+ #define DX_SCAN_MIN_WIDTH	4		/* steps; the check decides */
++#endif
+ 
+ static u32 dx_pattern(unsigned int pat, unsigned int i, ulong addr, u32 *x)
+ {
+@@ -1289,11 +1393,61 @@ static void mctl_dx_set(struct dram_para *p, bool write, unsigned int lane,
+ 	*tpr = (*tpr & ~(0xffu << (lane * 8))) | (u32)val << (lane * 8);
+ }
+ 
++/*
++ * What the search found, for the log: the count of good steps of each lane's
++ * range and the delays from them, in the last 16 bytes of SPL's header in
++ * SRAM, behind the device tree's name, where U-Boot proper finds DRAM's size
++ * too (sunxi_dram_a133_ft_fixup() reads it).
++ */
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++static void mctl_dx_note_sweep(const struct dram_para *p, bool write,
++			       const u8 *steps)
++{
++	struct boot_file_head *spl = (void *)(ulong)SPL_ADDR;
++	u32 *note = &spl->string_pool[DX_NOTE_WORD];
++
++	BUILD_BUG_ON(sizeof(CONFIG_DEFAULT_DEVICE_TREE) > DX_NOTE_WORD * 4);
++	writel(steps[0] | steps[1] << 8 | steps[2] << 16 | (u32)steps[3] << 24,
++	       &note[write ? 0 : 1]);
++	writel(DX_NOTE_PACK(write ? p->tpr11 : p->tpr12),
++	       &note[write ? 2 : 3]);
++}
++
++static void mctl_dx_note_end(unsigned int end)
++{
++	struct boot_file_head *spl = (void *)(ulong)SPL_ADDR;
++	u32 *note = &spl->string_pool[DX_NOTE_WORD];
++
++	clrsetbits_le32(&note[2], 0xff000000, (u32)(DX_NOTE_MAGIC | end) << 24);
++	clrbits_le32(&note[3], 0xff000000);
++	setbits_le32(&note[3], (u32)dx_note_sum(note) << 24);
++}
++
++/*
++ * The configured delays back into the PHY after a step of the search, as
++ * mctl_calibrate_phy() writes them. The next set up runs its read calibration
++ * before it writes any, so should the PHY keep them over its reset, that one
++ * starts from what a start without the search leaves, not from a bad step.
++ */
++static void mctl_dx_put_back(void)
++{
++	if (mctl_dx_clock_late)
++		return;
++	mctl_phy_dx_delay_compensation(&para);
++	clrbits_le32(SUNXI_DRAM_PHY0_BASE + 0x60, BIT(0));
++	clrbits_le32(SUNXI_DRAM_PHY0_BASE + 0x54, 7);
++}
++#else
++#define mctl_dx_note_sweep(p, write, steps) do { } while (0)
++#define mctl_dx_put_back() do { } while (0)
++#endif
++
+ /*
+  * Sweeps TPR11 (write) or TPR12 (read) from 0 to DX_DELAY_MAX in every lane
+  * at once, the other held, and sets each lane to the middle of its longest
+  * run of passing steps. A lane whose run is shorter than DX_SCAN_MIN_WIDTH
+- * keeps its value. Returns those lanes.
++ * keeps its value. Returns those lanes. A set up that a late wait ended ends
++ * the sweep, with the steps up to there.
+  */
+ static u32 mctl_dx_sweep(struct dram_para *p, const struct dram_config *config,
+ 			 bool write)
+@@ -1314,6 +1468,9 @@ static u32 mctl_dx_sweep(struct dram_para *p, const struct dram_config *config,
+ 						  DX_SCAN_WORDS, lanes);
+ 		else
+ 			bad = GENMASK(lanes - 1, 0);
++		mctl_dx_put_back();
++		if (mctl_dx_is_late())
++			break;
+ 
+ 		for (l = 0; l < lanes; l++) {
+ 			if (bad & BIT(l)) {
+@@ -1341,6 +1498,7 @@ static u32 mctl_dx_sweep(struct dram_para *p, const struct dram_config *config,
+ 			       best_lo[l] + best_len[l] - 1);
+ 		}
+ 	}
++	mctl_dx_note_sweep(p, write, best_len);
+ 
+ 	return failed;
+ }
+@@ -1360,9 +1518,9 @@ static u32 mctl_dx_scan(struct dram_para *p, const struct dram_config *config)
+ 
+ 	if (rd)
+ 		rd_failed = mctl_dx_sweep(p, config, false);
+-	if (wr)
++	if (wr && !mctl_dx_is_late())
+ 		wr_failed = mctl_dx_sweep(p, config, true);
+-	if (rd && wr)
++	if (rd && wr && !mctl_dx_is_late())
+ 		rd_failed = mctl_dx_sweep(p, config, false);
+ 
+ 	return rd_failed | wr_failed;
+@@ -1376,6 +1534,20 @@ static unsigned long mctl_dx_init_checked(const struct dram_para *p,
+ 	unsigned long size;
+ 	ulong top;
+ 
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++	/*
++	 * The start of DRAM first, set up as in the search: the size detection
++	 * reads far past the memory's end when what it wrote does not read back
++	 */
++	config->cols = 9;
++	config->rows = 14;
++	config->banks = 2;
++	config->bankgrps = 0;
++	if (!mctl_core_init(p, config) ||
++	    mctl_dx_lane_errors(CFG_SYS_SDRAM_BASE, words,
++				config->bus_full_width ? 4 : 2))
++		return 0;
++#endif
+ 	mctl_auto_detect_dram_size(p, config);
+ 	if (!mctl_core_init(p, config))
+ 		return 0;
+@@ -1404,6 +1576,9 @@ static unsigned long mctl_dx_init(struct dram_config *config)
+ 	ulong start;
+ 	u32 failed;
+ 
++	if (IS_ENABLED(CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS))
++		return mctl_dx_init_limited(config);
++
+ 	start = timer_get_us();
+ 	auto_detect_ranks(&p, config);
+ 	failed = mctl_dx_scan(&p, config);
+@@ -1459,3 +1634,68 @@ unsigned long sunxi_dram_init(void)
+ 
+ 	return calculate_dram_size(&config);
+ }
++
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++/*
++ * mctl_dx_init() with an end: the found delays only when every lane has a
++ * range and they pass the check, else all of them the configured ones, never
++ * some of each, and in the next starts too (DX_MARK_REG). When the configured
++ * ones do not pass the check either, they are set up as without the search,
++ * with the driver's own waits.
++ */
++static unsigned long mctl_dx_init_limited(struct dram_config *config)
++{
++	const struct boot_file_head *spl = (void *)(ulong)SPL_ADDR;
++	u32 mark = readl(DX_MARK_REG);
++	unsigned int end = DX_NOTE_USED;
++	struct dram_para p = para;
++	unsigned long size = 0;
++	ulong start;
++
++	start = timer_get_us();
++	auto_detect_ranks(&p, config);
++
++	if ((mark & ~0x7) == DX_MARK(spl, 0) && dx_note_word(mark)) {
++		end = DX_NOTE_EARLIER | (mark & 0x7);
++		/* The last start did not come to a picture: never again */
++		if ((mark & 0x7) == DX_NOTE_TRYING)
++			writel(DX_MARK(spl, DX_NOTE_STOPPED), DX_MARK_REG);
++	} else {
++		writel(DX_MARK(spl, DX_NOTE_TRYING), DX_MARK_REG);
++		mctl_dx_limits(true);
++		if (mctl_dx_scan(&p, config))
++			end = DX_NOTE_NO_RANGE;
++		else if (!mctl_dx_is_late())
++			size = mctl_dx_init_checked(&p, config);
++		if (mctl_dx_is_late())
++			end = DX_NOTE_LATE;
++		else if (end == DX_NOTE_USED && !size)
++			end = DX_NOTE_BAD;
++		if (end != DX_NOTE_USED)
++			writel(DX_MARK(spl, end), DX_MARK_REG);
++	}
++
++	if (end != DX_NOTE_USED) {
++		p.tpr11 = para.tpr11;
++		p.tpr12 = para.tpr12;
++		mctl_dx_put_back();
++		mctl_dx_limits(true);
++		size = mctl_dx_init_checked(&p, config);
++	}
++	mctl_dx_limits(false);
++	mctl_dx_note_end(end);
++
++	printf("\nDRAM: %u MHz, dram_tpr11 = 0x%08x, dram_tpr12 = 0x%08x, %s%s%s (%lu ms)\nDRAM:",
++	       p.clk, p.tpr11, p.tpr12, dx_note_state(end), dx_note_word(end),
++	       size ? "" : ", and no delays passed the check",
++	       (timer_get_us() - start) / 1000);
++	if (size)
++		return size;
++
++	mctl_auto_detect_dram_size(&p, config);
++	if (!mctl_core_init(&p, config))
++		return 0;
++
++	return calculate_dram_size(config);
++}
++#endif
+--- a/arch/arm/mach-sunxi/dram_sun50i_a133_fdt.c
++++ b/arch/arm/mach-sunxi/dram_sun50i_a133_fdt.c
+@@ -8,10 +8,12 @@
+  */
+ 
+ #include <fdt_support.h>
++#include <sunxi_image.h>
+ #include <linux/libfdt.h>
+ #include <asm/arch/clock.h>
+ #include <asm/arch/cpu.h>
+ #include <asm/arch/dram.h>
++#include <asm/arch/spl.h>
+ #include <asm/io.h>
+ 
+ static const u16 dx_delay1[] = {
+@@ -47,6 +49,42 @@ static bool dx_read(const u16 *lane, u32 *tpr)
+ 	return true;
+ }
+ 
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++/*
++ * What SPL's search found beside the delays in use, one line for the log: the
++ * mark that the start found, how the search ended, the delays and each lane's
++ * good steps, and the fixed delays of this configuration. SPL's note is in its header in SRAM.
++ */
++static void dx_search_line(char *line, size_t size)
++{
++	const struct boot_file_head *spl = (void *)(ulong)SPL_ADDR;
++	const u32 *note = &spl->string_pool[DX_NOTE_WORD];
++	const char *word = NULL;
++	u32 wr = readl(&note[0]), rd = readl(&note[1]);
++	u32 end = readl(&note[2]) >> 24;
++
++	if ((end & 0xf0) == DX_NOTE_MAGIC &&
++	    readl(&note[3]) >> 24 == dx_note_sum(note))
++		word = dx_note_word(end);
++	if (!word || end & DX_NOTE_EARLIER) {
++		snprintf(line, size, "%s%s; fixed 0x%08x 0x%08x",
++			 word ? dx_note_state(end) : "",
++			 word ? word : "no note",
++			 CONFIG_DRAM_SUNXI_TPR11, CONFIG_DRAM_SUNXI_TPR12);
++		return;
++	}
++	snprintf(line, size,
++		 "%s%s%s; found 0x%08x 0x%08x, good steps write %u %u %u %u read %u %u %u %u; fixed 0x%08x 0x%08x",
++		 dx_note_state(end),
++		 (end & 0x7) == DX_NOTE_USED ? "" : "fixed, ", word,
++		 DX_NOTE_UNPACK(readl(&note[2])),
++		 DX_NOTE_UNPACK(readl(&note[3])),
++		 wr & 0xff, wr >> 8 & 0xff, wr >> 16 & 0xff, wr >> 24,
++		 rd & 0xff, rd >> 8 & 0xff, rd >> 16 & 0xff, rd >> 24,
++		 CONFIG_DRAM_SUNXI_TPR11, CONFIG_DRAM_SUNXI_TPR12);
++}
++#endif
++
+ int sunxi_dram_a133_ft_fixup(void *blob)
+ {
+ 	u32 tpr11, tpr12, pll5, clk;
+@@ -68,6 +106,12 @@ int sunxi_dram_a133_ft_fixup(void *blob)
+ 	fdt_setprop_u32(blob, node, "dram_clk", clk);
+ 	fdt_setprop_u32(blob, node, "dram_tpr11", tpr11);
+ 	fdt_setprop_u32(blob, node, "dram_tpr12", tpr12);
++#ifdef CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS
++	char line[200];
++
++	dx_search_line(line, sizeof(line));
++	fdt_setprop_string(blob, node, "dram_search", line);
++#endif
+ 
+ 	return 0;
+ }
+--- a/configs/trimui-brick_defconfig
++++ b/configs/trimui-brick_defconfig
+@@ -18,6 +18,7 @@ CONFIG_DRAM_SUNXI_TPR14=0x1e1e2020
+ CONFIG_MACH_SUN50I_A133=y
+ CONFIG_SUNXI_DRAM_A133_LPDDR3=y
+ CONFIG_DRAM_SUNXI_A133_DX_SCAN=y
++CONFIG_DRAM_SUNXI_A133_DX_SCAN_LIMITS=y
+ CONFIG_R_I2C_ENABLE=y
+ CONFIG_ENV_VARS_UBOOT_CONFIG=y
+ # CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set

@@ -351,16 +351,54 @@ those two values and the clock stays 672 MHz. The code is the Smart Pro's:
 each step is the same cold reset of the memory block and the same setup, with
 LPDDR3's mode registers. It runs at every start, as on the Smart Pro, and
 takes about as long. The record on the card (patch 0003) stays the Smart
-Pro's: SPL starts no card before the DRAM is up here. The log pack has the
-`dram:` line, and `dram record: none, this start scanned`.
+Pro's: SPL starts no card before the DRAM is up here.
+
+Patch 0015 (`DRAM_SUNXI_A133_DX_SCAN_LIMITS`, the Brick's defconfig only)
+makes sure that the scan never costs a start:
+
+- The first wait for the hardware that takes over a second ends the scan, and
+  so do 4 seconds in all. The driver's own waits restart the board
+  (`mctl_await_completion()`) or have no end (the read calibration). Where the
+  DRAM's clock does not lock for the configured delays either, the driver does
+  restart it, and that start sets them up at once.
+- The found delays are used all together or not at all. With fewer than 8 good
+  steps in any lane, or when they fail the DRAM test, every lane gets the
+  configured delay. 8, as a unit's window moves by a step from start to start.
+- After each step the configured delays go back into the PHY. The next setup
+  calibrates before it writes any, and whether the PHY clears them at its
+  reset is not known.
+- The start of DRAM is tested before its size is looked for: the size
+  detection reads far past the end when a lane is bad.
+- A mark in the RTC's general purpose register 4 tells the next start how this
+  one ended. SPL sets "trying" before the search. `init.d/brick` clears it
+  after ZyperOS's first frame (`dram_search_end()`), and when it shows that the
+  closed files are missing. A start that finds "trying" sets up the configured
+  delays at once and makes it "bad", as the last start did not come to a
+  picture. So does a search that ends badly. "bad" stays, and no later start
+  searches again. The mark stays with the handheld off, is gone when the
+  battery was out, and holds for this boot loader alone, by its checksum. So a
+  player who turns the Brick off in its first seconds gets the configured
+  delays from then on. TrimUI's own firmware uses words 2, 3 and 6.
+
+The log pack has two lines: the delays in use, and the scan's (`dram_search` in
+`/dram`, `dram_search()` in `init.d/brick`), which ZyperOS's log on the card
+has too. The second has the mark that the start found, how the scan ended with
+what it found, each lane's count of good steps (write, then read) and the
+configured delays:
+
+    dram: 672 MHz, dram_tpr11 0x18160c0e, dram_tpr12 0x0f10100f
+    dram search: mark none; found, in use; found 0x18160c0e 0x0f10100f, good steps write 21 21 21 21 read 21 21 21 21; fixed 0x18160b0e 0x0f10100f
+
+After a bad search it goes on with `fixed,` and why. Without a search it is, for
+example, `mark trying; not searched, the last start did not end`.
 
 The scan has not run on a real LPDDR3 unit yet. A first start on a Brick has
 to show values near the running unit's above, each later start values within a
-step or two of them, and a memory test no error. One thing to know when a
-first start stays dark: each step also runs the PHY's read calibration, before
-it writes the delays, and this driver waits for that one without an end, as it
-always has. `make check-smartpro-dxrec` stays red until a card freshly written
-with this boot loader has started on a real Brick.
+step or two of them, and a memory test no error. What no limit in the software
+ends is a read of the DRAM that the chip never answers: that start stays dark,
+and the next one sets up the configured delays. `make check-smartpro-dxrec`
+stays red until a card freshly written with this boot loader has started on a
+real Brick.
 
 ## Testing a build
 

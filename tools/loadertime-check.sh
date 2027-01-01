@@ -51,6 +51,50 @@ late=$(awk '/mark "governor: ondemand"/ { on = 1 } on && /^	\) &$/ { exit } on {
 echo "$late" | grep -q 'bootstage >> /tmp/boot-times' && echo "$late" | grep -q 'dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times' &&
 	ok "the Brick's script writes both after the first frame" || bad "the Brick's script does not write U-Boot's times and the DRAM record after the first frame"
 
+# The scan's line, U-Boot's own words from its node, and nothing without it
+SEARCH="mark none; fixed, the found ones failed the memory test; found 0x18160c0e 0x0f10100f, good steps write 21 21 21 21 read 21 21 21 21; fixed 0x18160b0e 0x0f10100f"
+mkdir -p "$T/node"; printf '%s\0' "$SEARCH" > "$T/node/dram_search"
+is "the scan's line as U-Boot wrote it" "$(run dram_search "$T/node")" "$SEARCH"
+is "no line where the boot loader gives none" "$(run dram_search "$T/no")" ""
+# The boot loader's mark in the RTC's word 4 ("trying", 0x5dd5): gone after the
+# first frame of a start with the found delays, on the Brick alone
+reg() { python3 -I -c 'import sys; open(sys.argv[1], "wb").write(b"A" * 16 + bytes.fromhex(sys.argv[2]) + b"A" * 12)' "$T/rtc" "$1"; }
+left() { od -An -v -tx1 "$T/rtc" | tr -d ' \n' | cut -c33-40; }
+USED="mark none; found, in use; found 0x18160c0e 0x0f10100f, good steps write 21 21 21 21 read 21 21 21 21; fixed 0x18160b0e 0x0f10100f"
+GONE="dram search: mark cleared, the found delays came to a picture"
+FRAME="4,391,5210344,-;zyperos: first frame at 5.210 s"
+# end LINE DEVICE KERNEL'S LOG: what came to the start's marks and to ZyperOS's log
+end() {
+	echo "device $2" > "$T/system"; : > "$T/times"; : > "$T/card.log"
+	echo "$3" > "$T/kmsg"
+	BRICK_INIT_TEST=1 BOOT_TIMES=$T/times SHELL_FILE=$I sh -c '. "$SHELL_FILE"; dram_search_end "$@"' - "$1" "$T/rtc" "$T/system" "$T/kmsg" "$T/card.log" 2> /dev/null
+	echo "$(left) [$(cat "$T/times")] [$(tr '\n' '|' < "$T/card.log")]"
+}
+reg d55df58a
+is "the first frame with the found delays clears the mark, and the log on the card says it" "$(end "$USED" brick "$FRAME")" \
+	"00000000 [$GONE] [dram search: $USED|$GONE|]"
+is "  ...and no other word" "$(tr -d '\0' < "$T/rtc")" "AAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+reg d55df58a
+is "a start with no first frame leaves it" "$(end "$USED" brick "4,390,5110344,-;splash: gave up")" "d55df58a [] []"
+is "the Smart Pro has none of it" "$(end "$USED" smartpro "$FRAME")" "d55df58a [] []"
+is "a boot loader with no scan's line neither" "$(end "" brick "$FRAME")" "d55df58a [] []"
+for bad in "mark trying; not searched, the last start did not end" "mark bad; not searched, an earlier start did not end" \
+	"mark none; fixed, a lane had too few good steps; found 0x18160c0e 0x0f10100f"; do
+	reg d65df58a
+	is "a start with the fixed delays leaves it and says why ($bad)" "$(end "$bad; fixed 0x18160b0e 0x0f10100f" brick "$FRAME")" \
+		"d65df58a [] [dram search: $bad; fixed 0x18160b0e 0x0f10100f|]"
+done
+reg d65df58a
+is "the mark bad stays, whatever the line says" "$(end "$USED" brick "$FRAME")" "d65df58a [] [dram search: $USED|]"
+is "no registers, no word" "$(run dram_mark_clear "$USED" "$T/none")" ""
+closed=$(awk '/^	if ! missing=/ { on = 1 } on { print } on && /^	fi$/ { exit }' "$I")
+echo "$closed" | grep -A 3 'closed_picture' | grep -q '^		dram_mark_clear "$search" $RTC_WORDS >> $BOOT_TIMES$' &&
+	ok "a card without the closed files leaves no mark" || bad "a start that ends at the closed files' picture leaves the mark"
+grep -q '^	\[ -z "$search" \] || dram_search_end "$search" $RTC_WORDS /etc/zyperos/system /dev/kmsg' "$I" &&
+	ok "the Brick's script does it, beside the start" || bad "the Brick's script does not clear the scan's mark after the first frame"
+grep -q '^	\[ -n "$search" \] && mark "dram search: $search"$' "$I" &&
+	ok "the Brick's script writes it beside the delays in use" || bad "the Brick's script does not write the scan's line"
+
 # The most there can be: every record U-Boot has room for, its name longer
 # than any, between the start's other lines. The log pack's report has the
 # last line, which the marks' room (src/hwreport.h) once cut
@@ -64,9 +108,11 @@ while [ $i -lt 60 ]; do
 done
 {
 	# The start's own marks, one of each line the scripts write, a panel's
-	# name and a DRAM record as long as they come
+	# name, a DRAM scan's line and a DRAM record as long as they come (no
+	# start has both of these)
 	cat "$T/marks"
-	grep -h -o 'mark ["a-z][^&|;]*' "$I" "$S" "${I%/*}/datapart" "${I%/*}/usbgadget" | sed 's/^mark /1234.56 /; s/\$panel/the longest name of a panel there is/; s/\$dram/1234 MHz, dram_tpr11 0x12345678, dram_tpr12 0x12345678/'
+	grep -h -o 'mark ["a-z][^&|;]*' "$I" "$S" "${I%/*}/datapart" "${I%/*}/usbgadget" | sed 's/^mark /1234.56 /; s/\$panel/the longest name of a panel there is/; s/\$dram/1234 MHz, dram_tpr11 0x12345678, dram_tpr12 0x12345678/; s/\$search/'"$SEARCH"/
+	echo "$GONE"
 	echo "dram record: another boot loader's, not in use (dram_tpr11 0x1a141118, dram_tpr12 0x13141313)"
 	run bootstage "$T/all"
 	echo "1234.56 the last line"
