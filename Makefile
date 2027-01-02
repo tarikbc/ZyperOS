@@ -1233,6 +1233,12 @@ design-values: native
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design-values: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/values-art.py
 
+# The pictures of docs/system/communication.md: the launcher's frames, unchanged
+.PHONY: communication-art
+communication-art: native
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "communication-art: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/communication-art.py
+
 .PHONY: check-genbootslow-drift
 check-genbootslow-drift:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genbootslow-drift: needs Pillow; set PYIMG" >&2; exit 1; }; \

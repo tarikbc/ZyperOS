@@ -57,8 +57,8 @@ FRAMES = {
 README = {'empty': 'empty', 'delete': 'delete-ask', 'downloads': 'downloads'}
 
 
-def take_frames(folder, names):
-    """{name: the launcher's frame}, 1024x768, in Light"""
+def take_frames(folder, names, more=None):
+    """{name: the launcher's frame}, 1024x768, in Light. `more` has frames as FRAMES does"""
     shots = module('readme_shots', ROOT / 'tools/readme-shots.py')
     cards = {'demo': folder / 'demo', 'empty': folder / 'empty'}
     shots.demo_card(cards['demo'], None, {'artwork': {}, 'screenshots': []})
@@ -68,7 +68,7 @@ def take_frames(folder, names):
         if name in README:
             card, _, flags = shots.SHOTS[README[name]]
         else:
-            card, flags = FRAMES[name]
+            card, flags = {**FRAMES, **(more or {})}[name]
         (cards[card] / 'ZyperOS/.last').write_text('PS1\n' + shots.FOCUS + '.chd\n')
         target = folder / (name + '.png')
         run = subprocess.run([str(BINARY), '--shot', str(target), '--theme', 'light', '--screen', 'systems',

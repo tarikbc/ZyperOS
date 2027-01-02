@@ -147,5 +147,6 @@
  "Run it in a language with long words (<code class=\"nb\">ZY_LANG=de</code>). No text is cut.": "長い単語のある言語（<code class=\"nb\">ZY_LANG=de</code>）で実行します。文字が切れないことを確認します。",
  "Hold a direction in every list. It goes faster and stops at the end.": "すべてのリストで方向キーを押し続けます。だんだん速くなり、端で止まります。",
  "Open the system's menu over it (a script's <code class=\"nb\">pause</code> and <code class=\"nb\">resume</code>) and leave it. It comes back where it was.": "アプリの上でシステムメニューを開き（スクリプトの <code class=\"nb\">pause</code> と <code class=\"nb\">resume</code>）、閉じます。元の場所に戻ります。",
- "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "すべての操作ガイドを読みます。X は詳細と表示され、専用のボタンで削除や印付けをするものはありません。"
+ "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "すべての操作ガイドを読みます。X は詳細と表示され、専用のボタンで削除や印付けをするものはありません。",
+ "These serve the <a href=\"/docs/system/design-values/\">design values</a> of ZyperOS, and your app is a part of it. That page shows each value with pictures of what to do and what not to do.": "これらのルールは、ZyperOS が<a href=\"/docs/system/design-values/\">デザインで大切にしていること</a>を実現するためのもので、あなたのアプリも ZyperOS の一部です。このページでは、それぞれの価値を良い例と悪い例の画像で示しています。"
 }

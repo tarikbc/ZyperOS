@@ -147,5 +147,6 @@
  "Run it in a language with long words (<code class=\"nb\">ZY_LANG=de</code>). No text is cut.": "단어가 긴 언어(<code class=\"nb\">ZY_LANG=de</code>)로 실행해 보세요. 잘리는 글이 없어야 해요.",
  "Hold a direction in every list. It goes faster and stops at the end.": "모든 목록에서 방향키를 길게 눌러 보세요. 점점 빨라지고 끝에서 멈춰야 해요.",
  "Open the system's menu over it (a script's <code class=\"nb\">pause</code> and <code class=\"nb\">resume</code>) and leave it. It comes back where it was.": "앱 위에 시스템 메뉴를 열었다가(스크립트의 <code class=\"nb\">pause</code>와 <code class=\"nb\">resume</code>) 닫아 보세요. 있던 위치로 돌아와야 해요.",
- "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "모든 조작 안내를 읽어 보세요. X는 상세 정보라고 표시되고, 별도의 버튼으로 삭제하거나 표시하는 것은 없어야 해요."
+ "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "모든 조작 안내를 읽어 보세요. X는 상세 정보라고 표시되고, 별도의 버튼으로 삭제하거나 표시하는 것은 없어야 해요.",
+ "These serve the <a href=\"/docs/system/design-values/\">design values</a> of ZyperOS, and your app is a part of it. That page shows each value with pictures of what to do and what not to do.": "이 규칙들은 ZyperOS의 <a href=\"/docs/system/design-values/\">디자인 가치</a>를 위한 것이고, 여러분의 앱도 ZyperOS의 일부예요. 그 페이지에서 가치마다 해야 할 것과 하지 말아야 할 것을 그림으로 보여 줘요."
 }
