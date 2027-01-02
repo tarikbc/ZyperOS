@@ -25,7 +25,7 @@ FRAMES = {
     'row': ('demo', ['--menu-tab', '3', '--menu', 'Wi-Fi']),
     'page': ('demo', ['--downloads', '1']),
     'keyboard': ('demo', ['--keyboard']),
-    'zyper-waits': ('demo', ['--lastboot', 'stage=L1;reason=W;kernel_time=118.4', '--heatpop', '1500']),
+    'zyper-waits': ('demo', ['--lastboot', 'stage=L1;reason=W;kernel_time=118.4']),
     'toast-done': ('demo', ['--immich', 'said-saved']),
     'toast-failed': ('demo', ['--screen', 'games', '--gm-said', '2']),
     'toast-first': ('demo', ['--screen', 'games', '--said', 'scrape-room']),
