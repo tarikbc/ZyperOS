@@ -117,7 +117,7 @@ bool plat_resident_has_picture(void) { return d_has_picture; }
  * beside this launcher in a folder whose copy was cut short, never does: its
  * RUNNING is taken instead, or a recording would keep the game black. */
 static bool d_says_shown;
-static bool d_temporary, d_radio, d_match;
+static bool d_temporary, d_radio, d_match, d_battery;
 static bool d_begins;                 /* READY's begins=1 (plat_resident_begins) */
 static bool d_left_none;         /* its EXIT said state=none */
 static bool d_stylus, d_swap;
@@ -354,6 +354,8 @@ static bool dconnect(void)
 			d_radio = radio && (radio[8] == 0 || radio[8] == '\t');
 			const char *match = strstr(l, "\tmatch=1");
 			d_match = match && (match[8] == 0 || match[8] == '\t');
+			const char *battery = strstr(l, "\tbattery=1");
+			d_battery = battery && (battery[10] == 0 || battery[10] == '\t');
 			d_begins = strstr(l, "\tbegins=1") != NULL;
 			if (strstr(l, "state=running")) {
 				unsigned t0 = plat_now_ms();
@@ -875,7 +877,8 @@ bool plat_resident_send(const plat_game_run *run)
 		/* The drain above can replace a dead resident. A new connection
 		 * must itself promise save isolation, even if the old one did. */
 		if ((strstr(d_run_keys, "temporary=1") && !plat_resident_temporary()) ||
-		    (strstr(d_run_keys, "\tradio=") && !plat_resident_radio())) {
+		    (strstr(d_run_keys, "\tradio=") && !plat_resident_radio()) ||
+		    (strstr(d_run_keys, "\tbattery=") && !plat_resident_battery())) {
 			d_run_keys[0] = '\0';
 			return false;
 		}
@@ -1324,6 +1327,7 @@ bool plat_resident_refused(char *out, size_t n)
 
 bool plat_resident_radio(void) { return dsock >= 0 && d_radio; }
 bool plat_resident_match(void) { return dsock >= 0 && d_match; }
+bool plat_resident_battery(void) { return dsock >= 0 && d_battery; }
 bool plat_resident_temporary(void) { return dsock >= 0 && d_temporary; }
 bool plat_resident_begins(void) { return d_begins; }
 long plat_resident_rec_ms(void) { return d_rec_ms; }

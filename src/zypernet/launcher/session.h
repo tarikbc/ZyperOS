@@ -71,9 +71,10 @@ typedef struct {
 	bool host, internet, phone;
 	bool streamed;      /* mp_stream's: the game's share says when it is over */
 	int link;
-	/* Two Game Boys: each plays a game of its own. `own`: which one this is,
-	 * the one that mp_begin had (MP_OWN), a line of this session's list
-	 * (mp_found), or MP_COPY, a copy of the host's for this match. From
+	/* Two Game Boys, and two DS: each player has their own save
+	 * (zn_own_saves). `own`: which game this is, the one that mp_begin had
+	 * (MP_OWN), a line of this session's list (mp_found), or MP_COPY, a copy
+	 * of the host's for this match. Two Game Boys play a game each. From
 	 * MP_CABLED the cable's end is in `link`; Diatom gets a copy, and this one
 	 * stays for mp_end, which ends the cable for both. */
 	bool up;
@@ -156,7 +157,8 @@ typedef struct {
 extern mp_system_calls mp_sys;
 
 /* The copy made for a match: no resume path, library save or persistent
- * options. `socket` is empty for a linked Game Boy, whose cable is `link`;
+ * options. A DS runs that file with the player's own game too, and its save
+ * is the launcher's to add. `socket` is empty for a linked Game Boy, whose cable is `link`;
  * false for one that plays a game of its own. */
 typedef struct {
 	char core[1024], game[128], socket[128];

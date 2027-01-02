@@ -189,7 +189,8 @@ ZN_RADIO_STUB := $(BUILD)/radio/dsperate_zypernet_libretro.so
 $(ZN_RADIO_STUB): test/zypernet-radio.c test/stubcore.c src/diatom_rate.h src/libretro.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -Isrc -shared -fPIC -o $@ $< -lm $(STUB_LIBS)
-.PHONY: check-zypernet-radio
+.PHONY: check-zypernet-radio radio-stub
+radio-stub: $(ZN_RADIO_STUB)
 check-zypernet: check-zypernet-radio
 check-zypernet-radio: $(BIN) $(STUB) $(ZN_RADIO_STUB)
 	@python3 test/zypernet-radio.py $(BIN) $(STUB) $(ZN_RADIO_STUB)

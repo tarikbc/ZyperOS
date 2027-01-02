@@ -1052,55 +1052,78 @@ void sync_row_open(app *a)
 /* ---- a game's start ----------------------------------------------------- */
 
 /* The game's stem (its file less its extension) and its states' base */
-static bool game_names(app *a, int sys, int cursor, const system_cfg **s, const game_entry **ge, char *stem,
-                       size_t sn, char *rel_state, size_t rn)
+static void names_of(app *a, int owner, const game_entry *ge, char *stem, size_t sn, char *rel_state, size_t rn)
 {
-	sysview *v = &a->view[sys];
 	char st[1024];
 	const char *base, *dot, *folder;
-	int o;
 
-	if (cursor < 0 || cursor >= v->list.count) return false;
-	o = shelf_owner(a, sys, cursor);
-	*s = &a->sys.systems[o];
-	*ge = sv_game(v, cursor);
-	base = strrchr((*ge)->file, '/');
-	base = base ? base + 1 : (*ge)->file;
+	base = strrchr(ge->file, '/');
+	base = base ? base + 1 : ge->file;
 	dot = strrchr(base, '.');
 	snprintf(stem, sn, "%.*s", (int)(dot && dot != base ? dot - base : (long)strlen(base)), base);
 	/* The auto state's path under the states' folder (.zyperos/) */
-	state_path(a, o, *ge, st, sizeof st);
+	state_path(a, owner, ge, st, sizeof st);
 	folder = strstr(st, "/.zyperos/");
 	snprintf(rel_state, rn, "%s", folder ? folder + 10 : "");
+}
+
+/* The game under a shelf's cursor and the system it belongs to */
+static const game_entry *at_cursor(app *a, int sys, int cursor, int *owner)
+{
+	const sysview *v = &a->view[sys];
+
+	if (cursor < 0 || cursor >= v->list.count) return NULL;
+	*owner = shelf_owner(a, sys, cursor);
+	return sv_game(v, cursor);
+}
+
+static bool game_names(app *a, int sys, int cursor, const system_cfg **s, const game_entry **ge, char *stem,
+                       size_t sn, char *rel_state, size_t rn)
+{
+	int owner;
+
+	if (!(*ge = at_cursor(a, sys, cursor, &owner))) return false;
+	*s = &a->sys.systems[owner];
+	names_of(a, owner, *ge, stem, sn, rel_state, rn);
 	return true;
+}
+
+void sync_entry_dir(app *a, int owner, const game_entry *ge, char *out, size_t n)
+{
+	char stem[512], rel[1024];
+
+	names_of(a, owner, ge, stem, sizeof stem, rel, sizeof rel);
+	syncd_save_dir(game_folder(&a->sys.systems[owner], ge), stem, out, n);
 }
 
 void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n)
 {
-	const system_cfg *s;
-	const game_entry *ge;
-	char stem[512], rel[1024];
+	int owner;
+	const game_entry *ge = at_cursor(a, sys, cursor, &owner);
 
-	if (!game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) {
-		snprintf(out, n, "%s/Saves", P_CARD);
-		return;
-	}
-	syncd_save_dir(game_folder(s, ge), stem, out, n);
+	if (ge) sync_entry_dir(a, owner, ge, out, n);
+	else snprintf(out, n, "%s/Saves", P_CARD);
+}
+
+void sync_entry_note(app *a, int owner, const game_entry *ge)
+{
+	static const char END[] = ".auto.state";
+	char stem[512], rel[1024];
+	size_t l;
+
+	names_of(a, owner, ge, stem, sizeof stem, rel, sizeof rel);
+	l = strlen(rel);
+	if (l > sizeof END - 1 && !strcmp(rel + l - (sizeof END - 1), END)) rel[l - (sizeof END - 1)] = '\0';
+	else rel[0] = '\0';
+	syncd_game_note(game_folder(&a->sys.systems[owner], ge), stem, rel);
 }
 
 void sync_game_note(app *a, int sys, int cursor)
 {
-	static const char END[] = ".auto.state";
-	const system_cfg *s;
-	const game_entry *ge;
-	char stem[512], rel[1024];
-	size_t l;
+	int owner;
+	const game_entry *ge = at_cursor(a, sys, cursor, &owner);
 
-	if (!game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return;
-	l = strlen(rel);
-	if (l > sizeof END - 1 && !strcmp(rel + l - (sizeof END - 1), END)) rel[l - (sizeof END - 1)] = '\0';
-	else rel[0] = '\0';
-	syncd_game_note(game_folder(s, ge), stem, rel);
+	if (ge) sync_entry_note(a, owner, ge);
 }
 
 /* Two Saves (DESIGN.md 11.83): each version by the handheld that played
@@ -1369,14 +1392,23 @@ bool sync_starts(app *a, const char *title)
 
 bool sync_before_game(app *a, int sys, int cursor)
 {
-	const system_cfg *s;
-	const game_entry *ge;
+	int owner;
+	const game_entry *ge = at_cursor(a, sys, cursor, &owner);
+
+	g_two = (two_saves){ .found = 0 };
+	return !ge || sync_before_entry(a, owner, ge);
+}
+
+bool sync_before_entry(app *a, int owner, const game_entry *ge)
+{
+	const system_cfg *s = &a->sys.systems[owner];
 	char stem[512], rel[1024], base[1024], tag[16], bios[512];
 	const char *folder, *slash;
 	const unsigned t0 = plat_now_ms();
 
 	g_two = (two_saves){ .found = 0 };
-	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
+	if (!syncd_on()) return true;
+	names_of(a, owner, ge, stem, sizeof stem, rel, sizeof rel);
 	folder = game_folder(s, ge);
 	game_bios(s, bios, sizeof bios);
 	slash = strrchr(rel, '/');

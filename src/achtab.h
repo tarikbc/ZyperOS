@@ -40,6 +40,7 @@ typedef enum {
 	AT_PAUSED,        /* a cheat has been on in this game: they wait for the
 	                   * next start with none (src/cheats_screen.h) */
 	AT_MATCH,         /* a match is played: nothing in it is earned */
+	AT_MATCH_OFF,     /* the same, in a match that goes on in the player's own save */
 	AT_STATES
 } at_state;
 
@@ -55,7 +56,8 @@ typedef struct {
 	chv_state set;         /* chv_state_of the game's set path */
 	ra_hash_kind no_hash;  /* ra_hash_support of the game's file */
 	bool cheats_paused;    /* a cheat has been on since the game started */
-	bool match;            /* a match is played (src/multiplayer_local.h) */
+	bool match;            /* a match is played (src/multiplayer_local.h)... */
+	bool own_battery;      /* ...from the player's own in-game save */
 	chv_popups popups;     /* what is said over this game (chv_popups_here) */
 	bool popups_own;       /* ...by a choice of its own (chv_popups_here_own) */
 } at_facts;

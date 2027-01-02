@@ -853,6 +853,7 @@ void gm_gather(app *a, gm_ui *out)
 		if (match_playing()) {
 			u.match = match_playing()->match;
 			u.own_saves = match_playing()->own_saves;
+			u.own_battery = match_playing()->own_battery;
 		}
 		u.multiplayer = p.page;
 		if (p.page) u.multiplayer_value = gm_players_value(&p, &on);
@@ -1737,6 +1738,7 @@ void gm_at_facts(at_facts *f)
 	memset(f, 0, sizeof *f);
 	/* What is kept is the game's before the match */
 	f->match = match_temporary();
+	f->own_battery = f->match && match_playing()->own_battery;
 	if (f->match) return;
 	if (shot_path && shot_achtab >= 0) {
 		f->signed_in = shot_achtab != AT_SIGNED_OUT;

@@ -133,18 +133,18 @@ ko = 먼저 게임을 저장하고 종료해요.
 ru = Сначала игра сохранится и закроется.
 
 [multiplayer.either]
-note = Under Join's two ways (Wireless, USB Cable) while no game is open and the host is not known yet: a match of two Game Boys is played on the players' own saves, every other one is temporary. Game Boy is the console's name.
-en = Your own saves on Game Boy. Other matches are temporary.
-zh-Hans = Game Boy 用各自的存档。其他对局是临时的。
-es = En Game Boy, tu partida. Lo demás es temporal.
-pt-BR = No Game Boy, seus saves. O resto é temporário.
-fr = Game Boy : vos sauvegardes. Le reste est temporaire.
-de = Game Boy: eigene Spielstände. Sonst temporär.
-ja = Game Boy は自分のセーブ。ほかは一時的な対戦です。
-it = Su Game Boy i tuoi salvataggi. Il resto è temporaneo.
-vi = Game Boy dùng bản lưu riêng. Trận khác là tạm thời.
-ko = Game Boy는 내 저장 데이터로, 그 외는 임시 대전이에요.
-ru = На Game Boy — свои сохранения. Остальное временно.
+note = Under Join's two ways (Wireless, USB Cable) while no game is open and the host is not known yet: a match of two Game Boys or two Nintendo DS is played on the players' own saves, every other one is temporary. Game Boy and DS are the consoles' names.
+en = Game Boy and DS games use your own save. Other matches are temporary.
+zh-Hans = Game Boy 和 DS 游戏用你自己的存档，其他对局是临时的。
+es = En Game Boy y DS usas tu partida guardada. Las demás partidas son temporales.
+pt-BR = Jogos de Game Boy e DS usam o seu save. Outras partidas são temporárias.
+fr = Les jeux Game Boy et DS utilisent votre sauvegarde. Le reste est temporaire.
+de = Game Boy und DS nutzen deinen Spielstand. Andere Partien sind temporär.
+ja = Game Boy と DS は自分のセーブデータで遊びます。ほかは一時的な対戦です。
+it = I giochi Game Boy e DS usano il tuo salvataggio. Le altre partite sono temporanee.
+vi = Trò chơi Game Boy và DS dùng bản lưu của bạn. Trận khác chỉ chơi tạm.
+ko = Game Boy와 DS 게임은 내 저장 데이터를 써요. 다른 대전은 임시예요.
+ru = Игры Game Boy и DS идут с вашим сохранением. Другие матчи разовые.
 
 [multiplayer.own_saves]
 note = What a match between two Game Boy games does to the saves (multiplayer.match is the other kind): each player has their own game and their own save, and what they trade is in it after. One line, two where a language needs them.

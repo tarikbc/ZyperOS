@@ -237,6 +237,7 @@ typedef struct diatom_session {
 	/* RUN paused=1: the game starts paused on its first frame (start_paused) */
 	bool          paused;
 	bool          temporary;
+	const char   *battery;    /* RUN battery=: the player's own save in a temporary game */
 	const char   *radio;      /* local DS radio broker */
 	const char   *match;      /* a match's broker (netplay.h), and its system */
 	const char   *system;
@@ -6666,7 +6667,11 @@ static int run_session_inner(const diatom_session *sn)
 	 * belongs to. Diatom never guesses this. */
 	diatom_cheevos_set_console((unsigned)sn->console);
 
-	diatom_save_find(sn->saves ? sn->saves : g_policy.save_dir, g_temporary ? NULL : sn->rom);
+	/* A temporary game has no battery file, unless it is the player's own */
+	const char *saves = sn->battery ? sn->battery : sn->saves ? sn->saves : g_policy.save_dir;
+	const char *battery = !g_temporary || sn->battery ? sn->rom : NULL;
+
+	diatom_save_find(saves, battery);
 	diatom_lastdisc_find(sn->saves ? sn->saves : g_policy.save_dir, g_temporary ? NULL : sn->rom, sn->first_disc);
 	if (g_match) {
 		/* The other handheld first, with the launcher's page still up: what
@@ -6756,7 +6761,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * the launcher asked for one, is layered on top - and a state that fails
 	 * to load is not an error, it just means the game starts normally. That
 	 * fallback is what makes resume-by-default safe across a core update. */
-	diatom_save_init(g_core, sn->saves ? sn->saves : g_policy.save_dir, g_temporary ? NULL : sn->rom);
+	diatom_save_init(g_core, saves, battery);
 	/* Not yet for a core that draws with the GPU: flycast2021 runs its
 	 * machine on a thread that starts with the first frame, and refuses a
 	 * state before then, so a game never resumed. Its state goes in after the
@@ -8499,7 +8504,9 @@ static int run_session(const diatom_session *sn)
 	 * core starts as on a handheld that has played nothing; and what the
 	 * match did to it is gone before the player's own game runs on it */
 	if (g_match) diatom_core_close(sn->core);
-	if (g_temporary) g_policy.system_dir = g_policy.save_dir = sn->saves;
+	/* With the player's own save, the console is the one they play alone, so
+	 * the core asks for the same folders as there */
+	if (g_temporary && !sn->battery) g_policy.system_dir = g_policy.save_dir = sn->saves;
 	diatom_env_save_dir_now();
 	rc = run_session_inner(sn);
 	g_multiplayer_event = NULL;
@@ -8900,7 +8907,7 @@ int main(int argc, char **argv)
 			if (m.match[0]) {
 				/* What the two must have alike is not this player's to
 				 * choose (run_session_inner has the rest) */
-				if (m.temporary != 1 || m.radio[0] || m.seat < 0 || !sn.rom || m.screens == 2 ||
+				if (m.temporary != 1 || m.radio[0] || m.battery[0] || m.seat < 0 || !sn.rom || m.screens == 2 ||
 				    sn.usb2 || !diatom_match_system(m.system)) {
 					load_refused();
 					diatom_proto_send("ERROR\tcode=match");
@@ -8914,7 +8921,7 @@ int main(int argc, char **argv)
 				sn.late_skip = sn.late_steady = sn.pace_smooth = false;
 				sn.framerate = 60;
 				diatom_sgb_set(diatom_sgb_parse(""));
-			} else if (m.radio[0] || m.seat != -1) {
+			} else if (m.radio[0] || m.battery[0] || m.seat != -1) {
 				if (m.temporary != 1 || !m.radio[0] || m.seat < 0 || m.screens != 2 || sn.usb2) {
 					load_refused();
 					diatom_proto_send("ERROR\tcode=radio");
@@ -8923,6 +8930,7 @@ int main(int argc, char **argv)
 				}
 				sn.radio = m.radio;
 				sn.seat = (unsigned)m.seat;
+				sn.battery = m.battery[0] ? m.battery : NULL;
 			}
 			if (m.temporary) {
 				struct stat st;

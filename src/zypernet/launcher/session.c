@@ -379,7 +379,7 @@ static void line(mp_session *s, const char *msg)
 		s->stage = s->phone ? MP_SEND : MP_TRANSFER;
 	} else if (!s->phone && s->stage == MP_TRANSFER && !strncmp(msg, "COPIED ", 7)) {
 		if (!size(msg + 7, s->bytes, &s->copied)) { fail(s, MP_FAILED); return; }
-	} else if (!s->host && s->stage == MP_CHECK && s->profile->cable && s->own == MP_COPY && !strncmp(msg, "OWN ", 4)) {
+	} else if (!s->host && s->stage == MP_CHECK && zn_own_saves(s->profile) && s->own == MP_COPY && !strncmp(msg, "OWN ", 4)) {
 		unsigned at;
 		if (!size(msg + 4, 1u << 24, &at)) { fail(s, MP_FAILED); return; }
 		s->own = (int)at;

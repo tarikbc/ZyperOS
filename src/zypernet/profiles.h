@@ -35,6 +35,11 @@ static const mp_profile zn_profiles[] = {
 /* The core of two handhelds' match, without its path and its _libretro.so */
 static inline const char *zn_match_core(const mp_profile *p) { return p->cable ? p->cable : p->core; }
 
+/* Two handhelds of this system each run a console of their own, so each player
+ * has their own save in it. In every other match both consoles are one, and
+ * start alike on both handhelds. */
+static inline bool zn_own_saves(const mp_profile *p) { return p && (p->cable || p->transport == MP_RADIO); }
+
 static inline bool zn_extension(const mp_profile *p, const char *ext)
 {
 	return p && ext && *ext == '.' && (!strcasecmp(ext + 1, p->ext) ||

@@ -240,6 +240,9 @@ static void session(unsigned i, enum pick pick, enum abort_at leave)
 		CHECK(!strcmp(s->other, k ? HOST : GUEST) && !s->version && !*s->code);
 	}
 	CHECK(!strcmp(guest.title, titles[reverse]) && guest.profile == mp_system(tag));
+	/* A DS guest with the same game plays its own, from its own save. Every
+	 * other match is a temporary one, whoever has the game. */
+	CHECK(host.own == MP_OWN && guest.own == (pick == SAME && guest.profile->transport == MP_RADIO ? MP_OWN : MP_COPY));
 	CHECK(strcmp(guest.dir, host.dir));
 	launch(&host, i, reverse ? 2 : 1);
 	launch(&guest, i, reverse ? 2 : 1);
@@ -331,7 +334,8 @@ static void wrong_words(void)
 		{ true, "PEER a\t\t\nCOPY 9\nREADY NES\n" }, { true, "PEER a\t\t\nCOPY 9\nCOPIED 10\n" }, { true, "PEER a\t\t\nCOPY 0\n" },
 		{ true, "PEER a\t\t\nCOPY 9\nCOPIED x\n" }, { true, "PEER a\t\t\nCOPIED 1\n" }, { true, "PEER a\t\t\nLOBBY NES\n" },
 		{ false, "PEER a\t\tgame\n" }, { false, "PEER a\tPSP\tgame\n" }, { false, "PEER a\tNES\t\n" },
-		{ false, "PEER a\tNES\tgame\nOWN 0\n" }, { false, "PEER a\tGB\tgame\nOWN x\n" }, { false, "PEER a\tGB\tgame\nOWN 1\nOWN 2\n" },
+		{ false, "PEER a\tNES\tgame\nOWN 0\n" }, { false, "PEER a\tNDS\tgame\nOWN x\n" }, { false, "PEER a\tNDS\tgame\nOWN 1\nOWN 2\n" },
+		{ false, "PEER a\tNDS\tgame\nCOPY 9\nOWN 0\n" }, { true, "PEER a\t\t\nOWN 0\n" }, { false, "PEER a\tGB\tgame\nOWN x\n" }, { false, "PEER a\tGB\tgame\nOWN 1\nOWN 2\n" },
 		{ false, "PEER a\tGB\tgame\nOWN 0\nREADY GB\nLINKED\n" }, { true, "PEER a\t\t\nREADY NES\nLINKED\n" },
 		{ false, "PEER a\tNES\tgame\nREADY SFC\n" }, { false, "FOUND 001 NES\ta\n" }, { false, "VERSION 2\n" },
 	};
@@ -345,6 +349,20 @@ static void wrong_words(void)
 		CHECK(s.stage == MP_ERROR);
 		close(pair[1]);
 		mp_end(&s);
+	}
+	/* Whose game a DS plays, which the match is started from */
+	for (int own = 0; own < 3; own += 2) {
+		int near[2];
+		CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, near));
+		mp_session ds = { .fd = near[0], .own = MP_COPY };
+		CHECK(dprintf(near[1], "PEER a\tNDS\tgame\nOWN %d\n", own) > 0);
+		mp_poll(&ds);
+		CHECK(ds.stage == MP_CHECK && ds.own == own);
+		CHECK(dprintf(near[1], "READY NDS\n") > 0);
+		mp_poll(&ds);
+		CHECK(ds.stage == MP_READY && ds.own == own);
+		close(near[1]);
+		mp_end(&ds);
 	}
 	/* Another version near, until the right one is in */
 	int pair[2];

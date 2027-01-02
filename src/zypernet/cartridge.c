@@ -285,8 +285,10 @@ static int64_t now_ms(void)
 	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+/* `row`: which of the list's lines it was, from 1, as the launcher counts them
+ * (mp_found) */
 static enum found find_game(const char *dir, const char *list, const char *title,
-                            const identity *want, identity *id)
+                            const identity *want, identity *id, int *row)
 {
 	char expected[PATH_MAX], line[PATH_MAX + 8];
 	if (!list || snprintf(expected, sizeof expected, "%s/library", dir) >= (int)sizeof expected ||
@@ -304,7 +306,7 @@ static enum found find_game(const char *dir, const char *list, const char *title
 	int64_t end = now_ms() + 5000;
 	for (int pass = 0; pass < 2 && found != AVAILABLE; pass++) {
 		if (pass) rewind(f);
-		while (now_ms() < end && fgets(line, sizeof line, f)) {
+		for (int at = 1; now_ms() < end && fgets(line, sizeof line, f); at++) {
 			char *p = line + 4, *eol = strchr(line, '\n');
 			if (!eol) {
 				int c;
@@ -322,7 +324,7 @@ static enum found find_game(const char *dir, const char *list, const char *title
 			char canonical[PATH_MAX];
 			if (!realpath(p, canonical) || strcmp(p, canonical)) continue;
 			enum found r = source(p, want, id);
-			if (r == AVAILABLE) { found = r; break; }
+			if (r == AVAILABLE) { found = r; *row = at; break; }
 			if (r == NO_ROOM) found = r;
 		}
 	}
@@ -366,7 +368,7 @@ static const char *send_game(const char *rom, bool (*approve)(bool, size_t), voi
 }
 
 static const char *take_game(const char *dir, const char *rom, const char *library,
-                             const char *title, bool (*approve)(bool, size_t), void (*moved)(size_t))
+                             const char *title, bool (*approve)(bool, size_t), void (*moved)(size_t), int *own)
 {
 	identity want = {0}, id = {0};
 	uint8_t reply, proof[32];
@@ -378,7 +380,11 @@ static const char *take_game(const char *dir, const char *rom, const char *libra
 	want.crc = ntohl(meta[1]);
 	want.prefix = ntohl(meta[2]);
 	if (!fits(want.size)) return "rom";
-	enum found found = rom ? source(rom, &want, &id) : find_game(dir, library, title, &want, &id);
+	/* The game that the player opened this from comes first: another file of
+	 * the same game can have another save */
+	enum found found = rom ? source(rom, &want, &id) : NONE;
+	if (found == AVAILABLE) *own = RADIO_OWN;
+	else if (found == NONE) found = find_game(dir, library, title, &want, &id, own);
 	if (found == AVAILABLE) {
 		if (!say('H')) return "connection";
 	} else {
@@ -434,7 +440,7 @@ const char *radio_cartridge_local(const char *dir, const char *rom, int *fd,
 
 const char *radio_cartridge(bool host, const char *dir, const char *rom, const char *library,
                             const char *title, const uint8_t core[32], bool (*approval)(bool, size_t),
-                            void (*moved)(size_t))
+                            void (*moved)(size_t), int *own)
 {
 	uint8_t hello[37] = { 'Z', 'D', 'C', 1, host ? 0 : 1 }, other[37];
 	if (!core || !dir || *dir != '/' || directory >= 0) return "config";
@@ -443,7 +449,8 @@ const char *radio_cartridge(bool host, const char *dir, const char *rom, const c
 	hello[4] ^= 1;
 	if (memcmp(hello, other, sizeof hello)) return "incompatible";
 	if (!open_directory(dir)) return "storage";
-	const char *err = host ? send_game(rom, approval, moved) : take_game(dir, rom, library, title, approval, moved);
+	*own = host ? RADIO_OWN : RADIO_COPY;
+	const char *err = host ? send_game(rom, approval, moved) : take_game(dir, rom, library, title, approval, moved, own);
 	if (err) radio_cartridge_close();
 	return err;
 }
