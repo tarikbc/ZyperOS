@@ -3699,12 +3699,16 @@ int port_why(app *a, const char *word)
 	snprintf(line, sizeof line, "no %s", word);
 	plat_input_flush();
 	port_work_said(TOAST_FAILED, ps_code_of(line), false);
-	/* The port waits for the display meanwhile: a press gives it back now */
+	/* The port waits for the display meanwhile: a press gives it back now,
+	 * but for the volume's and the brightness's, which do their own */
 	while (hometoast_on() && a->running && !want_quit) {
+		bool level;
+
 		plat_input_poll(&a->in);
+		level = levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.quit_requested) break;
 		if (a->in.pressed[IN_POWER]) { gm_power(a, NULL); break; }
-		if (a->in.presses) break;
+		if (a->in.presses && !level) break;
 		paused_backdrop(a, bg, 0.0f);
 		plat_draw_osd(a->r);
 		plat_present();
