@@ -355,16 +355,16 @@ static const uint8_t *grain_row(int at, int x, int n, int each)
  *
  * Never crisp: a tape holds little detail across, so each line of them is
  * smeared sideways, its red and blue lie a little to each side, a faint ghost
- * follows and there is grain. A dark edge around them, and the bright
+ * follows and there is grain. Their light is even: they never dim and come
+ * back. A dark edge around them, and the bright
  * parts of the picture behind them dimmed, keep them readable on a white
  * game (a Game Boy's); a dark picture is left as it is. Put in the picture before the lines, which
  * bend them with it. */
 static void words(const sheet *S, run *r, int n, bool right, int y, int s, uint64_t ms, double gone, bool recap, int times)
 {
 	const int w = S->w, h = S->h;
-	const int tick = (int)(ms / 50), shake = (int)(ms / 70);
-	const int f = T.noise[shake & (NOISE - 1)];
-	const float a = (f < 31 ? 0.45f : 0.8f + 0.2f * (float)f / 255.0f) * (float)(1.0 - clamp(gone, 0.0, 1.0));
+	const int tick = (int)(ms / 50);
+	const float a = 0.9f * (float)(1.0 - clamp(gone, 0.0, 1.0));
 	int i, j, q, u, v, x, yy, ch, drawn = 0, wide, left, at;
 	double cap = 14.0 * s;
 	static const int SMEAR[4] = { TR_QB(.22), TR_QB(.36), TR_QB(.2), TR_QB(.22) };
@@ -767,16 +767,16 @@ static bool slowed(const sheet *S, uint32_t *out, const tape_look *l, uint64_t m
 }
 
 /* The time bar: straight whatever the tape does, and lit as the words are
- * (words): smeared sideways, red and blue to each side, a ghost,
- * grain, and their flicker at the same moment */
+ * (words): smeared sideways, red and blue to each side, a ghost and
+ * grain */
 #define BAR_H 24
 #define BAR_V(V) ((int)((V) * 200.0 + .5))      /* of a byte: its brightest is over 1 */
 #define BAR_Q(V) TR_Q((V) * .64)                 /* and back, to half of Q15's, for a sum over 1 */
 static void lit_bar(const sheet *S, int Y, int x0, int x1, double a0, double a1, double a2, double on, uint64_t ms)
 {
 	static const int SMEAR[4] = { BAR_Q(.26), BAR_Q(.36), BAR_Q(.2), BAR_Q(.24) };
-	const int w = S->w, tick = (int)(ms / 50), f = T.noise[(int)(ms / 70) & (NOISE - 1)], len = x1 - x0;
-	const double a = (f < 31 ? .6 : .82 + .18 * f / 255.) * on;
+	const int w = S->w, tick = (int)(ms / 50), len = x1 - x0;
+	const double a = .91 * on;
 	const int at = x0 + (int)(clamp(a0, 0, 1) * len);
 	const int from = x0 + (int)(clamp(a1, 0, 1) * len), to = x0 + (int)(clamp(a2, 0, 1) * len);
 	const size_t across = (size_t)(T.wide + 2 * PAD);

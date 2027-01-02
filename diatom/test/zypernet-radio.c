@@ -5,11 +5,13 @@
 #define retro_deinit radio_stub_deinit
 #define retro_get_system_info radio_stub_info
 #define retro_load_game radio_stub_load
+#define retro_unload_game radio_stub_unload
 #include "stubcore.c"
 #undef retro_init
 #undef retro_deinit
 #undef retro_get_system_info
 #undef retro_load_game
+#undef retro_unload_game
 
 #include <fcntl.h>
 #include <poll.h>
@@ -81,4 +83,12 @@ bool retro_load_game(const struct retro_game_info *game)
 	    !env(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system) ||
 	    !want || strcmp(save, want) || strcmp(system, want)) return false;
 	return radio_stub_load(game);
+}
+
+/* The real core's one line about the match, said as it goes */
+void retro_unload_game(void)
+{
+	struct retro_log_callback log = { 0 };
+	if (env(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log) && log.log) log.log(RETRO_LOG_INFO, "zypernet: DS: the match\n");
+	radio_stub_unload();
 }

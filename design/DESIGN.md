@@ -38,6 +38,8 @@ settles something the lab did not ask about, it says so and gives the reason.
 
 ## 1. Principles
 
+[Design values: what every screen aims at, with pictures of what to do and what not to do](../docs/system/design-values.md)
+
 1. **The games are the content; the system is the frame.** Color, light and
    motion belong first to the shelf of covers. The chrome around them is
    quiet greys and one accent, so a cover never competes with a button.

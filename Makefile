@@ -1220,6 +1220,13 @@ genbootslow genfirststart genloading genclosed genhudglyphs:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "$@: needs Pillow; set PYIMG" >&2; exit 1; }; \
 	"$$py" -B design/tools/$@.py
 
+# The do and don't pictures of docs/system/design-values.md, from frames the
+# host launcher draws headless (design/tools/values-art.py)
+.PHONY: design-values
+design-values: native
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "design-values: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/values-art.py
+
 .PHONY: check-genbootslow-drift
 check-genbootslow-drift:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genbootslow-drift: needs Pillow; set PYIMG" >&2; exit 1; }; \

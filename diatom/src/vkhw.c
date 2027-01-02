@@ -379,7 +379,7 @@ static volatile sig_atomic_t g_trying;   /* in the check or in a core's start */
 void diatom_vk_allow(bool on)
 {
 	g_allowed = on;
-	if (!on) logf_(DIATOM_LOG_INFO, "vk: this game's Vulkan start crashed before; it draws with OpenGL ES");
+	if (!on) logf_(DIATOM_LOG_INFO, "vk: off for this game, a match or one whose Vulkan start crashed before; it draws with OpenGL ES");
 }
 
 bool diatom_vk_offered(const diatom_port_caps *caps)
