@@ -29,6 +29,8 @@ static struct {
 
 void clipfoot_close(void)
 {
+	const uint64_t covered = F.covered;   /* a notice is up with or without a file */
+
 	if (F.up) diatom_port_controls(NULL, 0, 0, 0, 0);
 	free(F.file);
 	free(F.canvas);
@@ -36,6 +38,7 @@ void clipfoot_close(void)
 	free(F.out[0]);
 	free(F.out[1]);
 	memset(&F, 0, sizeof F);
+	F.covered = covered;
 }
 
 static bool inside(const foot_rect *r, const foot_head *h)
@@ -56,7 +59,7 @@ static bool parts(size_t n)
 	    h->bar_h < 1 || h->gap < 0 || h->gap > h->w)
 		return false;
 	for (i = 0; i < FOOT_STATES; i++)
-		if (!inside(&h->band[i], h) || !inside(&h->row[i], h) || h->bar_h > h->row[i].h) return false;
+		if (!inside(&h->band[i], h) || !inside(&h->row[i], h) || (h->row[i].h && h->bar_h > h->row[i].h)) return false;
 	for (i = 0; i < FOOT_GLYPHS; i++)
 		if (!(h->advance[i] >= 0 && h->advance[i] <= (float)h->w)) return false;   /* nor a number that is none */
 	for (i = 0; i < FOOT_PARTS; i++) {
@@ -206,7 +209,7 @@ void clipfoot_time(double sec, char out[24])
 	snprintf(out, 24, "%d:%02d", t / 60, t % 60);
 }
 
-/* The times and the bar: the row that moves */
+/* The times and the bar: the row that moves, where there is one */
 static void row(const clipfoot_look *l)
 {
 	const foot_rect *r = &F.h.row[l->keys];
@@ -215,6 +218,7 @@ static void row(const clipfoot_look *l)
 	double x0, x1;
 	int w, full;
 
+	if (!r->h) return;
 	fill(r, times(F.h.ground, l->ctl));
 	clipfoot_time(l->at, at);
 	clipfoot_time(l->len - l->at, left);

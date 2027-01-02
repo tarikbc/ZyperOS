@@ -62,7 +62,7 @@ The player who pressed **MENU** sees the in-game menu. What a match cannot do is
 That player can change the volume and the brightness, open a menu with **MENU**, or end the match with **X**.
 When both menus are open, the game goes on after both players continue.
 A closed lid pauses the match too. POWER turns off that handheld and ends the match.
-The other handheld then says **Link lost**. It says the same after five seconds with no word from the first one.
+The other handheld then says **The other player left.** It says **Link lost** after five seconds with no word from the first one.
 On Nintendo DS, a pause stops only that player's console.
 
 ## What runs on each side

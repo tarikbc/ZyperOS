@@ -2536,18 +2536,18 @@ ko = 자동
 ru = Автоматически
 
 [sysmenu.usb_auto_said]
-note = A message when USB Accessories is turned to Automatic: what it does, and its one risk, plainly. Up to four balanced lines.
-en = Accessories get power right away. A computer not connected yet gets about 2 seconds of power until it is seen.
-zh-Hans = 配件会立即供电。尚未连接的电脑会先得到约 2 秒电力，直到被识别。
-es = Los accesorios reciben energía al momento. Una computadora sin conectar recibe unos 2 segundos de energía hasta detectarse.
-pt-BR = Acessórios recebem energia na hora. Um computador ainda não conectado recebe uns 2 segundos de energia até ser detectado.
-fr = Les accessoires sont alimentés aussitôt. Un ordinateur non connecté reçoit 2 secondes de courant avant d'être vu.
-de = Zubehör bekommt sofort Strom. Ein noch nicht verbundener Computer bekommt etwa 2 Sekunden Strom, bis er erkannt wird.
-ja = アクセサリーにはすぐ給電します。まだ接続していないパソコンには、検出されるまで約 2 秒給電されます。
-it = Gli accessori ricevono subito corrente. Un computer non collegato riceve circa 2 secondi di corrente prima di essere rilevato.
-vi = Phụ kiện được cấp điện ngay. Máy tính chưa kết nối sẽ được cấp điện khoảng 2 giây cho đến khi được nhận ra.
-ko = 주변기기에 즉시 전원을 공급합니다. PC도 인식되기 전 약 2초간 전원을 받을 수 있습니다.
-ru = Аксессуары получают питание сразу. Неподключённый компьютер получает его около 2 секунд, пока не распознан.
+note = When USB Accessories is turned to Automatic: what it does, and its one risk, plainly. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = Accessories get power right away. A computer gets it too, for about 2 seconds, until it is seen.
+zh-Hans = 配件会立即供电。电脑在被识别前也会得到约 2 秒电力。
+es = Los accesorios reciben energía al momento. Una computadora también la recibe, unos 2 segundos, hasta detectarse.
+pt-BR = Acessórios recebem energia na hora. Um computador também recebe, por uns 2 segundos, até ser detectado.
+fr = Les accessoires sont alimentés aussitôt. Un ordinateur l'est aussi, environ 2 secondes, le temps d'être reconnu.
+de = Zubehör bekommt sofort Strom. Ein Computer bekommt ihn auch, etwa 2 Sekunden lang, bis er erkannt wird.
+ja = アクセサリーにはすぐ給電します。パソコンにも、検出されるまで約 2 秒給電されます。
+it = Gli accessori hanno subito corrente. Anche un computer la riceve, per circa 2 secondi, finché non è rilevato.
+vi = Phụ kiện được cấp điện ngay. Máy tính cũng được cấp điện khoảng 2 giây, cho đến khi được nhận ra.
+ko = 액세서리에는 바로 전원이 공급돼요. 컴퓨터에도 인식되기 전까지 약 2초 동안 공급돼요.
+ru = Аксессуары получают питание сразу. Компьютер тоже получает его, около 2 секунд, пока не распознан.
 
 [sysmenu.usb_device]
 note = A MENU row at the top while something on the USB port waits for an answer: A asks "What did you plug in?" again for it, so an answer given wrong, or a plug made during a game, can be answered. Title Case in English.

@@ -32,12 +32,17 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *room, const char *dir);
 
 /* The other one's menu is open, and this game waits for it (PAUSED for=link) */
 void linked_held(app *a);
+/* This game is at a transfer, and the other one's is not in its two-player
+ * mode yet (for=linkwait) */
+void linked_waits(app *a);
 /* The other one's game is gone (for=linklost): again, alone, or over */
 void linked_lost(app *a);
 
-/* For a shot: "held", "lost", or "lost-copy", with the other one's name */
+/* For a shot: "held", "wait", "lost", or "lost-copy", with the other one's name */
 void linked_shot(app *a, const char *kind, const char *other);
 
+/* A copy's match is over, as the other player left it: until linked_end */
+bool linked_left(void);
 /* The game is over, however it ended */
 void linked_end(app *a);
 

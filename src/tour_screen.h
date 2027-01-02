@@ -20,6 +20,8 @@ void tour_settings(const app *a, int at[TOUR_CHOICES]);
 /* Whether Settings offers another button than MENU, and which (src/tour.h) */
 void tour_other_from(tour *t);
 /* The tutorial, from its start (`first`, the first start's) or MENU */
+/* Where the tutorial is, said after a skip at the first start */
+void tour_skip_say(void);
 void tour_run(app *a, bool first);
 
 #endif

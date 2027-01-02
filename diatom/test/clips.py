@@ -71,7 +71,7 @@ check("a clip that is late gets more power", "power up to full after a late fram
 
 # A film's controls, from the launcher's parts: up as the clip starts, off some
 # seconds after the last key, there again at the next, and none with VHS Effect
-# on, whose controls are in the picture. No game has them, nor asks for any
+# on, whose controls are in the picture
 PARTS, UP = f"{TMP}/a/parts.dtcf", "desktop: a clip's controls "
 subprocess.run([f"{ROOT}/build/desktop/clipfoot-test", "--sample", PARTS, "1024", "768"], check=True)
 over = lambda p: re.findall(re.escape(UP) + r"(\w+)", p.text)
@@ -79,10 +79,54 @@ p = show("300:a;304:;", -1, f"clipvhs=0\tclipfoot={PARTS}", then=[(lambda p, ran
 check("a film's controls are up, go, and are back at a key", over(p)[:3] == ["on", "off", "on"], (over(p), p.text[-500:]))
 p = show("", -1, f"clipvhs=1\tclipfoot={PARTS}", then=[(lambda p, ran, out: len(ran) >= 250, b"STOP\n"), (says(b"EXIT"), b"")])
 check("none of them with VHS Effect on", not over(p), over(p))
-p = Play("foot", 400, f"100:select;103:{H};200:;", f"{SHOTS}\tclipfoot={PARTS}")
-check("and none over a game", not over(p), over(p))
+
+# The key that saves a clip, at the foot of a rewind for as long as it is held:
+# there where X saves one, and only there. The answer to X has its place
+KEY = f"{TMP}/a/key.dtcf"
+subprocess.run([f"{ROOT}/build/desktop/clipfoot-test", "--sample-key", KEY, "1024", "768"], check=True)
+FOOT = f"shots={TMP}/foot/shots/Game\tclipfoot={KEY}"
+OF = "\tclipof=GB/game.gb"
+def key(script, words=FOOT + OF, **k): return Play("foot", 300, script, words, **k)
+p = key(f"100:select;103:{H};200:;")
+check("a rewind has the key that saves a clip, and the game has none", over(p) == ["on", "off"], over(p))
+p = key(f"100:select;103:{H};106:;")
+check("nor has a tap, which is slow motion's", not over(p), over(p))
+p = key(f"100:select;103:{H};160:{H}+x;163:{H};400:;")
+check("it goes while X is answered, and is back after that", over(p) == ["on", "off", "on", "off"] and len(files("foot", "clip")) == 1, (over(p), files("foot", "clip")))
+p = key(f"100:select;103:{H};160:{H}+a;163:{H};400:;")
+check("and stays beside another key's answer", over(p) == ["on", "off"], over(p))
+p = key(f"100:select;103:{H};200:;", FOOT)
+check("none where X saves nothing: a game with no name to save one of", not over(p), over(p))
+p = key(f"100:select;103:{H};200:;", f"clipfoot={KEY}" + OF)
+check("nor with no folder to save it in", not over(p), over(p))
+open(f"{TMP}/foot.cheats", "w").write("01FF00C0\n")
+p = key(f"100:select;103:{H};200:;", f"{FOOT}{OF}\tcheats={TMP}/foot.cheats")
+check("nor with a cheat on", "cheats" in p.text and not over(p), (over(p), p.text[-600:]))
+p = key("100:select;103:select+x;200:;", FOOT + OF + "\thotkeys=rewind:x")
+check("nor where X is the key that is held", "rewind held" in p.text and not over(p), (over(p), p.text[-400:]))
+
+# With VHS Effect on it is on the tape's picture, in the recorder's letters,
+# and nothing is over that: the picture of a rewind held to its start
+def foot(words):
+    fb, seen = f"{TMP}/foot.fb", []
+    def held(p, ran, out):
+        try: b = open(fb, "rb").read()
+        except OSError: return False
+        if len(b) < 64: return False
+        w, h, seq = struct.unpack_from("<III", b, 8)
+        if struct.unpack_from("<I", b, 28)[0] < 700 or seq & 1: return False
+        rows = range(h * 190 // 224, h * 204 // 224)
+        seen[:] = [sum(b[64 + 4 * (y * w + x) + 1] > 150 for y in rows for x in range(w * 110 // 256, w))]
+        return True
+    os.environ.update(DIATOM_DESKFB=fb, DIATOM_SURFACE="640x480")
+    p = Play("foot", -1, f"100:select;103:{H};", words, most=12, then=[(held, b"STOP\n"), (says(b"EXIT"), b"")])
+    del os.environ["DIATOM_DESKFB"], os.environ["DIATOM_SURFACE"]
+    os.remove(fb)
+    return seen[0] if seen else -1, over(p)
+(lit, up), (dark, none) = foot(f"vhs=1\t{FOOT}{OF}"), foot(f"vhs=1\t{FOOT}")
+check("with VHS Effect on it is in the picture", lit > dark + 1000 and dark >= 0 and not up and not none, (lit, dark, up, none))
 src = {f: open(f).read() for f in glob.glob(f"{ROOT}/src/*.c")}
-check("nor can it have: only a clip's loop has them", [os.path.basename(f) for f, s in src.items() if "diatom_port_controls(" in s] == ["clipfoot.c"], list(src)[:3])
+check("one file alone puts them up", [os.path.basename(f) for f, s in src.items() if "diatom_port_controls(" in s] == ["clipfoot.c"], list(src)[:3])
 
 # The menu, and what it asks for
 def menu(first, *rest, script="100:x;104:;", frames=-1, words="", **k):
@@ -158,9 +202,10 @@ for name, sum_, want, what in ((plays[0], plays[1], 1, "a core that was measured
     with open(f"{z}/.files", "w") as f:
         f.write(f"{'1' * 64} 456 res/web/index.html\n" + (f"{sum_} {os.path.getsize(so)} cores/{name}_libretro.so\n" if sum_ else ""))
     folder = os.path.relpath(os.path.dirname(z), TMP)
-    p = Play(folder, 400, f"200:select;203:{H};215:{H}+x;218:{H};230:;", f"shots={TMP}/{folder}/shots/Game\tclipof=GB/game.gb", core=so)
+    p = Play(folder, 400, f"200:select;203:{H};235:{H}+x;238:{H};250:;", f"shots={TMP}/{folder}/shots/Game\tclipof=GB/game.gb\tclipfoot={KEY}", core=so)
     got = files(folder, "clip")
     check(what, len(got) == want and ("no clip: this core" in p.text) == (not want) and (f"CLIP\tpath=" in p.said) == bool(want), (name, got, p.text[-400:]))
+    check("and its rewind has the key for it" if want else "and no key for it in its rewind", over(p)[:1] == ["on"] * want, over(p))
 
 # The game resumed after all that, as if nothing had been
 p = Play("a", 60, words=f"resume={TMP}/a/game.auto.state")

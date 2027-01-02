@@ -36,7 +36,7 @@ from types import SimpleNamespace
 helpers = runpy.run_path(str(Path(__file__).with_name('hint-desk.py')))
 root, request = helpers['root'], helpers['request']
 pictures = Path(sys.argv[1]).resolve() if sys.argv[1:] and __name__ == '__main__' else None
-LOST = '(message)|Link lost'
+LOST, LEFT = '(message)|Link lost', '(message)|The other player left'
 SHELVES = ('systems', 'games')
 HOME = '192.168.7.7'        # on a Wi-Fi network that no match may use: nothing binds it here
 ACCENT = (0xbe, 0xf2, 0x3c)     # design/mock/tokens.js
@@ -242,9 +242,9 @@ def open_page(h, host, over):
 
 WAITS, LOOKS = 'Waiting for the other ZyperOS handheld', 'Looking for ZyperOS handhelds'
 LIST = 'Wireless', 'Choose the handheld to join'
-NO_NETWORK = '(message)|Wireless did not start.'
+NO_NETWORK = '(message)|Wireless did not start'
 NES_MATCH = 'A temporary match.'
-OWN_COPY = 'Your own copy starts from its save. For another edition, open it first.'
+OWN_COPY = 'Your copy of the game uses its own save. For another edition, open that one first.'
 
 
 def networks(h):
@@ -372,14 +372,15 @@ def levels(h):
     h.wait(lambda: h.state()['osd'][0] and h.state()['osd'] != before, 'the level bar')
 
 
-def told(h):
-    """The one that did not end the match is told why it is over. The message
-    goes by itself, also while this test waits for the other one, so it is
-    read from what the panel showed"""
+def told(h, why=LEFT):
+    """The one that did not end the match is told why it is over: that player
+    left, which is no lost link. The message goes by itself, also while this
+    test waits for the other one, so it is read from what the panel showed"""
     def since():
         shown = h.shown.read_text().splitlines()
         return shown[len(shown) - shown[::-1].index('(game)'):]
-    h.wait(lambda: LOST in since(), 'word of the end')
+    h.wait(lambda: LOST in since() or LEFT in since(), 'word of the end')
+    assert why in since(), (h.name, since())
 
 
 def quit_menu(host, guest):
@@ -409,7 +410,7 @@ def power(host, guest):
 def silence(host, guest):
     """The other one is there no more, and nothing says so"""
     guest.diatom.send_signal(signal.SIGSTOP)
-    told(host)
+    told(host, LOST)
     guest.diatom.send_signal(signal.SIGCONT)
     told(guest)
 

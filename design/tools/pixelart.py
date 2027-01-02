@@ -12,6 +12,7 @@ module reads a sprite and its palette and writes it out for each of them:
 
     python3 design/tools/pixelart.py c glyphs/bug things/laptop > src/foo.h
     python3 design/tools/pixelart.py c --guard ZYPEROS_FOO_H glyphs/bug > src/foo.h
+    python3 design/tools/pixelart.py c --outline color/hot store/torn > src/foo.h
     python3 design/tools/pixelart.py svg things/laptop --outline > laptop.svg
     python3 design/tools/pixelart.py clock > src/clockart.h
     python3 design/tools/pixelart.py clock-rules > src/clockrules.h
@@ -182,12 +183,13 @@ def png(rows, cell, ink=None):
             + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
 
 
-def c_header(names, guard="ZYPEROS_PIXELART_H", sets=()):
+def c_header(names, guard="ZYPEROS_PIXELART_H", sets=(), outline=False):
     """The sprites as C: each a row-string array, and the palette as 0xRRGGBB
     (one-color art's letters as -1, the text's color, and -2, it at 55%).
     `sets` are folders whose sprites were all named: the colored ones
     (OUTLINED) have their cell of outline with them, and each gets its grid,
-    the cells of its widest or tallest sprite. Any other sprite is as drawn.
+    the cells of its widest or tallest sprite. Any other sprite is as drawn,
+    unless `outline` gives a colored folder's its outline too.
     `guard` is the header's own, so one file can include two of these
     headers; the palette is the same in each and has a guard of its own."""
     pal = palette()
@@ -206,7 +208,7 @@ def c_header(names, guard="ZYPEROS_PIXELART_H", sets=()):
     for name in names:
         folder = name.split("/")[0]
         rows = load(name)
-        edged = folder in sets and folder in OUTLINED
+        edged = folder in OUTLINED and (outline or folder in sets)
         if edged:
             rows = outlined(rows)
         grid[folder] = max(grid.get(folder, 0), len(rows[0]), len(rows))
@@ -416,13 +418,14 @@ def main(argv):
     if len(argv) < 3 or argv[1] not in ("c", "svg"):
         raise SystemExit(__doc__)
     if argv[1] == "c":
-        names = argv[2:]
+        outline = "--outline" in argv[2:]
+        names = [a for a in argv[2:] if a != "--outline"]
         if names[0] == "--guard":
             if len(names) < 3 or not re.fullmatch(r"[A-Z_][A-Z0-9_]*", names[1]):
                 raise SystemExit("pixelart: c --guard NAME SPRITE...: NAME is the header's guard, capitals")
-            sys.stdout.write(c_header(names[2:], names[1]))
+            sys.stdout.write(c_header(names[2:], names[1], outline=outline))
         else:
-            sys.stdout.write(c_header(names))
+            sys.stdout.write(c_header(names, outline=outline))
     else:
         rows = load(argv[2])
         sys.stdout.write(svg(outlined(rows) if "--outline" in argv else rows))

@@ -282,7 +282,7 @@ def sign_ins(tmp):
         must(w.step('x', TS, 'Sign Out') and w.step('a', 'Sign Out', 'Cancel'), 'X, Sign Out: it asks')
         must(w.to('right', 'Sign Out', 'Sign Out', 2), 'Sign Out beside Cancel')
         w.press('a')
-        must(dw.until(lambda: 'Signed out.' in w.drawn()) and w.step('a', TS, 'intro'), 'signed out: the first page')
+        must(dw.until(lambda: 'Signed out' in w.drawn() and w.at(TS, 'intro')), 'signed out: the first page')
         must(dw.until(lambda: not folder.exists()), 'and nothing of it is on the card')
         must(not (card / 'userdata/mesh/tailscale.signed-out').exists(), 'the mark of the sign-out is gone too')
         must(w.step('b', None, 'pick') and w.step('b', 'Connections', 'Private Network'), 'B, B: the row')

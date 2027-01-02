@@ -20,14 +20,22 @@ void peer_setup(void);
  * The deadline is in milliseconds on CLOCK_MONOTONIC. */
 bool peer_wait_answer(int64_t end);
 int peer_attach(int listener);
+/* The games come now. From here on a player who leaves says so to the other
+ * one, and peer_close returns once that word is there, whatever ended this
+ * side: its game, its launcher, or peer_leave, which a signal handler may call.
+ * So the launcher can take the network away as soon as this program is gone. */
+bool peer_match(void);
+bool peer_leave(void);      /* false before peer_match: nobody is there to be told */
+int peer_leaving(void);     /* readable once it was called, for another wait than these */
+bool peer_left(void);       /* the other one's word is here */
 bool peer_relay(int local);
 /* Both launchers are ready to go on: this one has said so. */
 bool peer_both(void);
 /* The cable between two Game Boys, for as long as both are there (heard.h).
  * `local` is this program's end of the game's own, and what is said there goes
  * through. With -1 the two games have a connection of their own beside this
- * one. True when this side ended it. */
-bool peer_link(int local);
+ * one, `games`, and its end is the match's. False when the link broke. */
+bool peer_link(int local, int games);
 /* Where the other one is, for a second connection to it */
 struct sockaddr_in;
 bool peer_address(struct sockaddr_in *out);

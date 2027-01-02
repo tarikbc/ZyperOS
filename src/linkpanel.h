@@ -5,12 +5,11 @@
 #include "app.h"
 #include "panel.h"
 
-/* A page of two handhelds that meet (DESIGN.md 11.72): Share Games' and Sync's,
- * and a linked game's while the other one's menu is open. A panel over what is
- * behind it, as the in-game menu's pages are (11.3): the heading over a rule,
- * one large line in the middle, a code under it, the lines under it that say
- * what to do, three dots while it waits, the handhelds found as rows to choose
- * from, and the key legend at the foot. */
+/* A page of two handhelds that meet (DESIGN.md 11.72): Share Games' and Sync's.
+ * A panel over what is behind it, as the in-game menu's pages are (11.3): the
+ * heading over a rule, one large line in the middle, a code under it, the
+ * lines under it that say what to do, three dots while it waits, the
+ * handhelds found as rows to choose from, and the key legend at the foot. */
 
 /* The lines under the large one, at most: Share Games' Send To for an app has
  * five on a handheld with the cable's ends, once it has looked long */
@@ -50,8 +49,5 @@ void linkpanel_draw(SDL_Renderer *r, const linkpanel *p, bool lift, unsigned now
  * them, and its handhelds before the last one), at `pose` */
 void linkpanel_rows(app *a, const char *heading, const menu_row *rows, int n, int sel,
                     unsigned accent, mm_pose pose);
-/* The other one's menu is open and this game waits for it: `big` says so, and
- * X is Quit */
-void linkpanel_held(app *a, const char *big);
 
 #endif

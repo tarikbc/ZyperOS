@@ -960,6 +960,20 @@ vi = Có thể rút thẻ thứ hai ra
 ko = 두 번째 카드를 빼도 돼요
 ru = Вторую карту можно вынуть
 
+[storage.said_ejected]
+note = A toast after Eject.
+en = Second card ejected. You can take it out now.
+zh-Hans = 第二存储卡已弹出。现在可以取出了。
+es = Segunda tarjeta expulsada. Ya puedes sacarla.
+pt-BR = Segundo cartão ejetado. Agora você pode retirá-lo.
+fr = Deuxième carte éjectée. Vous pouvez la retirer.
+de = Zweite Karte ausgeworfen. Du kannst sie jetzt entnehmen.
+ja = 2枚目のカードを取り出しました。もう抜いても大丈夫です。
+it = Seconda scheda espulsa. Ora puoi estrarla.
+vi = Đã tháo thẻ thứ hai. Bạn có thể rút thẻ ra.
+ko = 두 번째 카드를 꺼냈어요. 이제 빼도 돼요.
+ru = Вторая карта извлечена. Теперь её можно вынуть.
+
 [storage.card2_ejected_sub]
 note = Under storage.card2_ejected on the second card's tab: an ejected card is read again only when it is pulled out and put back. A sentence.
 en = To read it again, pull it out and put it back.
@@ -975,18 +989,18 @@ ko = 다시 읽으려면 카드를 뺐다가 넣어 주세요.
 ru = Чтобы прочитать её снова, выньте и вставьте обратно.
 
 [storage.card2_busy]
-note = A message after Eject could not be done: a program still has a file open on the card, so it stays mounted. Short; a sentence.
-en = It is still in use, so it stays in.
-zh-Hans = 它仍在使用中，所以没有弹出。
-es = Todavía está en uso, así que se queda.
-pt-BR = Ainda está em uso, então fica onde está.
-fr = Elle est encore utilisée, elle reste donc en place.
-de = Sie wird noch benutzt und bleibt deshalb drin.
-ja = まだ使用中のため、取り出せませんでした。
-it = È ancora in uso, quindi resta dentro.
-vi = Thẻ vẫn đang được dùng, nên chưa tháo.
-ko = 아직 사용 중이라 꺼낼 수 없어요.
-ru = Она ещё используется, поэтому остаётся в слоте.
+note = A toast: Eject did not work because something still reads the second card.
+en = The card was not ejected. It is still in use.
+zh-Hans = 存储卡未弹出。它仍在使用中。
+es = No se expulsó la tarjeta. Todavía está en uso.
+pt-BR = O cartão não foi ejetado. Ele ainda está em uso.
+fr = La carte n'a pas été éjectée. Elle est encore utilisée.
+de = Die Karte wurde nicht ausgeworfen. Sie wird noch benutzt.
+ja = カードを取り出せませんでした。まだ使用中です。
+it = La scheda non è stata espulsa. È ancora in uso.
+vi = Chưa tháo thẻ. Thẻ vẫn đang được dùng.
+ko = 카드를 꺼내지 않았어요. 아직 사용 중이에요.
+ru = Карта не извлечена. Она ещё используется.
 
 [storage.card2_both]
 note = A recommendation's row on the second card: the games that are on both cards, whose second-card copy can be deleted (the library plays the system card's). A row, Title Case in English.
@@ -1220,67 +1234,67 @@ ko = 복구했어요. 모든 폴더를 읽을 수 있어요.
 ru = Восстановлено. Все папки читаются.
 
 [storage.card2_repaired_some]
-note = Said after the repair when its check still finds something wrong. A sentence.
-en = Repaired, but some of it is still damaged.
-zh-Hans = 已修复，但仍有部分损坏。
-es = Reparada, pero una parte sigue dañada.
-pt-BR = Reparado, mas uma parte ainda está danificada.
-fr = Réparée, mais une partie reste endommagée.
-de = Repariert, aber ein Teil ist noch beschädigt.
-ja = 修復しましたが、まだ一部が壊れています。
-it = Riparata, ma una parte è ancora danneggiata.
-vi = Đã sửa, nhưng vẫn còn chỗ bị hỏng.
-ko = 복구했지만 일부는 아직 손상되어 있어요.
-ru = Восстановлено, но часть данных всё ещё повреждена.
+note = A toast after Repair: some of the card still has errors.
+en = Not everything was repaired. Some of the card is still damaged.
+zh-Hans = 未能全部修复。存储卡仍有部分损坏。
+es = No se reparó todo. Una parte de la tarjeta sigue dañada.
+pt-BR = Nem tudo foi reparado. Parte do cartão ainda está danificada.
+fr = Tout n'a pas été réparé. Une partie de la carte reste endommagée.
+de = Nicht alles wurde repariert. Ein Teil der Karte ist noch beschädigt.
+ja = 一部は修復できませんでした。カードの一部がまだ壊れています。
+it = Non è stato riparato tutto. Parte della scheda è ancora danneggiata.
+vi = Chưa sửa được hết. Thẻ vẫn còn chỗ bị hỏng.
+ko = 모두 복구되지는 않았어요. 카드 일부가 아직 손상되어 있어요.
+ru = Восстановлено не всё. Часть карты всё ещё повреждена.
 
 [storage.card2_repaired_unread]
-note = Said after the repair when folders still cannot be read: %d is how many. Two sentences.
-en.one = Repaired, but some of it is still damaged. %d folder still cannot be read.
-en.other = Repaired, but some of it is still damaged. %d folders still cannot be read.
-zh-Hans = 已修复，但仍有部分损坏。仍有 %d 个文件夹无法读取。
-es.one = Reparada, pero una parte sigue dañada. %d carpeta aún no se puede leer.
-es.other = Reparada, pero una parte sigue dañada. %d carpetas aún no se pueden leer.
-pt-BR.one = Reparado, mas uma parte ainda está danificada. %d pasta ainda não pode ser lida.
-pt-BR.other = Reparado, mas uma parte ainda está danificada. %d pastas ainda não podem ser lidas.
-fr.one = Réparée, mais une partie reste endommagée. %d dossier ne peut toujours pas être lu.
-fr.other = Réparée, mais une partie reste endommagée. %d dossiers ne peuvent toujours pas être lus.
-de.one = Repariert, aber ein Teil ist noch beschädigt. %d Ordner ist noch nicht lesbar.
-de.other = Repariert, aber ein Teil ist noch beschädigt. %d Ordner sind noch nicht lesbar.
-ja = 修復しましたが、まだ一部が壊れています。%d 個のフォルダをまだ読み取れません。
-it.one = Riparata, ma una parte è ancora danneggiata. %d cartella non si può ancora leggere.
-it.other = Riparata, ma una parte è ancora danneggiata. %d cartelle non si possono ancora leggere.
-vi = Đã sửa, nhưng vẫn còn chỗ bị hỏng. Vẫn không đọc được %d thư mục.
-ko = 복구했지만 폴더 %d개는 아직 읽을 수 없어요.
-ru.one = Восстановлено, но часть данных всё ещё повреждена. %d папка всё ещё не читается.
-ru.other = Восстановлено, но часть данных всё ещё повреждена. Папок не читается: %d.
+note = A toast after Repair: %d is how many folders of the card still cannot be read.
+en.one = Not everything was repaired. %d folder still cannot be read.
+en.other = Not everything was repaired. %d folders still cannot be read.
+zh-Hans = 未能全部修复。仍有 %d 个文件夹无法读取。
+es.one = No se reparó todo. Aún no se puede leer %d carpeta.
+es.other = No se reparó todo. Aún no se pueden leer %d carpetas.
+pt-BR.one = Nem tudo foi reparado. %d pasta ainda não pode ser lida.
+pt-BR.other = Nem tudo foi reparado. %d pastas ainda não podem ser lidas.
+fr.one = Tout n'a pas été réparé. %d dossier reste illisible.
+fr.other = Tout n'a pas été réparé. %d dossiers restent illisibles.
+de.one = Nicht alles wurde repariert. %d Ordner ist noch nicht lesbar.
+de.other = Nicht alles wurde repariert. %d Ordner sind noch nicht lesbar.
+ja = 一部は修復できませんでした。%d 個のフォルダをまだ読み取れません。
+it.one = Non è stato riparato tutto. %d cartella è ancora illeggibile.
+it.other = Non è stato riparato tutto. %d cartelle sono ancora illeggibili.
+vi = Chưa sửa được hết. Vẫn không đọc được %d thư mục.
+ko = 모두 복구되지는 않았어요. 폴더 %d개는 아직 읽을 수 없어요.
+ru.one = Восстановлено не всё. %d папка всё ещё не читается.
+ru.other = Восстановлено не всё. Всё ещё не читается папок: %d.
 
 [storage.card2_repair_busy]
-note = Said when cardslot refused the repair because a program still has a file open on the card. A sentence.
-en = It is still in use, so it was not repaired.
-zh-Hans = 它仍在使用中，所以没有修复。
-es = Todavía está en uso, así que no se reparó.
-pt-BR = Ele ainda está em uso, então não foi reparado.
-fr = Elle est encore utilisée, donc elle n'a pas été réparée.
-de = Sie wird noch benutzt, daher wurde sie nicht repariert.
-ja = まだ使用中のため、修復しませんでした。
-it = È ancora in uso, quindi non è stata riparata.
-vi = Thẻ vẫn đang được dùng, nên chưa sửa.
-ko = 아직 사용 중이라 복구하지 않았어요.
-ru = Она ещё используется, поэтому не восстановлена.
+note = A toast: Repair did not start because something still reads the second card.
+en = The card was not repaired. It is still in use.
+zh-Hans = 存储卡未修复。它仍在使用中。
+es = No se reparó la tarjeta. Todavía está en uso.
+pt-BR = O cartão não foi reparado. Ele ainda está em uso.
+fr = La carte n'a pas été réparée. Elle est encore utilisée.
+de = Die Karte wurde nicht repariert. Sie wird noch benutzt.
+ja = カードは修復されませんでした。まだ使用中です。
+it = La scheda non è stata riparata. È ancora in uso.
+vi = Chưa sửa thẻ. Thẻ vẫn đang được dùng.
+ko = 카드를 복구하지 않았어요. 아직 사용 중이에요.
+ru = Карта не восстановлена. Она ещё используется.
 
 [storage.card2_repair_refused]
-note = Said when cardslot refused the repair for another reason (no filesystem to repair). A sentence.
-en = It could not be repaired.
-zh-Hans = 无法修复。
-es = No se pudo reparar.
-pt-BR = Não foi possível reparar.
-fr = Elle n'a pas pu être réparée.
-de = Sie konnte nicht repariert werden.
-ja = 修復できませんでした。
-it = Non è stato possibile ripararla.
-vi = Không sửa được.
-ko = 복구할 수 없었어요.
-ru = Не удалось восстановить.
+note = A toast: Repair could not do it.
+en = The card could not be repaired. Check it on a computer.
+zh-Hans = 无法修复存储卡。请在电脑上检查。
+es = No se pudo reparar la tarjeta. Revísala en una computadora.
+pt-BR = Não foi possível reparar o cartão. Verifique-o em um computador.
+fr = Réparation de la carte impossible. Vérifiez-la sur un ordinateur.
+de = Die Karte ließ sich nicht reparieren. Prüfe sie an einem Computer.
+ja = カードを修復できませんでした。パソコンで確認してください。
+it = Impossibile riparare la scheda. Controllala su un computer.
+vi = Không sửa được thẻ. Hãy kiểm tra thẻ trên máy tính.
+ko = 카드를 복구할 수 없었어요. 컴퓨터에서 확인하세요.
+ru = Не удалось восстановить карту. Проверьте её на компьютере.
 
 [storage.card2_none]
 note = The second card's tab when its slot is empty; %s is the slot's name as printed ("TF2"). Sentence case, no full stop (it stands alone over its line).

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "signin_screen.h"
+#include "hometoast.h"
 #include "wipe.h"
 
 #include "aout_route.h"
@@ -72,15 +73,13 @@ menu_result ra_signin_screen(app *a)
 {
 	char user[RA_USER_MAX] = "", pass[96] = "", err[160] = "";
 	kb_field f[2];
-	menu_row row;
 	kb_result kr;
 	bool ok, had = ra_signed_in();
 
 	snprintf(user, sizeof user, "%s", ra_user());
 
 	if (!net_online()) {
-		row = (menu_row){ MSG_NEEDS_WIFI, NULL, false };
-		timed_message(a, "RetroAchievements", &row, 1, 0, MENU_ZYPEROS);
+		say_needs_wifi();
 		return MENU_FAILED;
 	}
 
@@ -90,7 +89,7 @@ menu_result ra_signin_screen(app *a)
 	if (kr == KB_POWER) { wipe(pass, sizeof pass); power_off(a); return MENU_STAY; }
 	if (kr != KB_ACCEPT || !user[0] || !pass[0]) { wipe(pass, sizeof pass); return MENU_STAY; }
 
-	wait_panel(a, "RetroAchievements", T(S_PANEL_SIGNING_IN));
+	wait_toast(a, TOASTART_TROPHY, T(S_PANEL_SIGNING_IN));
 	ok = ra_sign_in(user, pass, err, sizeof err);
 	/* Wiped the moment it has been used, the same as the Wi-Fi passphrase.
 	 * The token it bought is the thing worth keeping. */
@@ -102,9 +101,7 @@ menu_result ra_signin_screen(app *a)
 		if (!had) ra_playing_signed_in();
 		return MENU_CHANGED;
 	}
-	if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
-	row = (menu_row){ err, NULL, false };
-	timed_message(a, "RetroAchievements", &row, 1, 0, MENU_ZYPEROS);
+	hometoast_about(TOASTART_TROPHY, TOAST_FAILED, T(S_PANEL_SIGN_IN_FAILED), err[0] ? err : T(S_RA_SIGN_IN_REFUSED), true);
 	return MENU_FAILED;
 }
 
@@ -127,17 +124,17 @@ menu_result ss_signin_screen(app *a)
 {
 	char user[SS_USER_MAX] = "", pass[SS_PASS_MAX] = "", err[160] = "";
 	kb_field f[2];
-	menu_row row;
 	kb_result kr;
 	bool ok;
 
 	snprintf(user, sizeof user, "%s", ss_user());
 
-	if (!ss_have_dev() || !net_online()) {
-		row = (menu_row){ !ss_have_dev()
-		                  ? T(S_SCRAPER_SS_NO_KEY)
-		                  : MSG_NEEDS_WIFI, NULL, false };
-		timed_message(a, "ScreenScraper", &row, 1, 0, MENU_ZYPEROS);
+	if (!ss_have_dev()) {
+		hometoast_sentences(TOASTART_KEY, TOAST_WARNING, T(S_SCRAPER_SS_NO_KEY), true);
+		return MENU_FAILED;
+	}
+	if (!net_online()) {
+		say_needs_wifi();
 		return MENU_FAILED;
 	}
 
@@ -147,7 +144,7 @@ menu_result ss_signin_screen(app *a)
 	if (kr == KB_POWER) { wipe(pass, sizeof pass); power_off(a); return MENU_STAY; }
 	if (kr != KB_ACCEPT || !user[0] || !pass[0]) { wipe(pass, sizeof pass); return MENU_STAY; }
 
-	wait_panel(a, "ScreenScraper", T(S_PANEL_SIGNING_IN));
+	wait_toast(a, TOASTART_GLOBE, T(S_PANEL_SIGNING_IN));
 	ok = ss_sign_in(user, pass, err, sizeof err);
 	wipe(pass, sizeof pass);
 
@@ -155,9 +152,7 @@ menu_result ss_signin_screen(app *a)
 	 * whether the reply was real. Nothing to save here. */
 	g_ss_again = !ok;
 	if (ok) return MENU_CHANGED;
-	if (!err[0]) snprintf(err, sizeof err, "%s", T(S_PANEL_SIGN_IN_FAILED));
-	row = (menu_row){ err, NULL, false };
-	timed_message(a, "ScreenScraper", &row, 1, 0, MENU_ZYPEROS);
+	hometoast_about(TOASTART_GLOBE, TOAST_FAILED, T(S_PANEL_SIGN_IN_FAILED), err[0] ? err : T(S_SS_SIGN_IN_FAILED), true);
 	return MENU_FAILED;
 }
 
@@ -227,7 +222,7 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (ids[sel] == RAP_PLAYING) {
 		if (ra_playing_set(!ra_playing_shown())) return MENU_STAY;
-		result_message(a, "RetroAchievements", T(S_SYSMENU_SETTING_NOT_CHANGED));
+		hometoast_sentences(TOASTART_TROPHY, TOAST_FAILED, T(S_SYSMENU_SETTING_NOT_CHANGED), true);
 		return MENU_FAILED;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
@@ -309,7 +304,7 @@ static int sgdb_build(void *ctx, menu_row *rows, int max, const char **heading)
 	                          rows, ids);
 }
 
-/* The check, while it runs: the wait panel every frame and the power button
+/* The check, while it runs: its toast said every frame and the power button
  * read, which a blocking request would not. Still RUNNING when the device
  * was turned off under it. */
 static sgdb_try sgdb_wait(app *a)
@@ -322,7 +317,7 @@ static sgdb_try sgdb_wait(app *a)
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER]) { power_off(a); break; }
 		levels_keys(&a->in, BOOST_HIDE);
-		wait_panel(a, "SteamGridDB", sgdb_try_said());
+		wait_toast(a, TOASTART_KEY, sgdb_try_said());
 		ui_frame_rest(16);
 	}
 	memset(&a->in, 0, sizeof a->in);
@@ -335,7 +330,7 @@ static menu_result sgdb_enter(app *a)
 	menu_result said = MENU_STAY;
 
 	if (!net_online()) {
-		result_message(a, "SteamGridDB", MSG_NEEDS_WIFI);
+		say_needs_wifi();
 		return MENU_FAILED;
 	}
 	for (;;) {
@@ -347,7 +342,9 @@ static menu_result sgdb_enter(app *a)
 		t = sgdb_try_begin(key);
 		if (t == SGDB_TRY_RUNNING) t = sgdb_wait(a);
 		if (t == SGDB_TRY_RUNNING || !a->running || want_quit) break;
-		if (!result_message(a, "SteamGridDB", sgdb_try_said())) break;
+		hometoast_sentences(TOASTART_KEY, t == SGDB_TRY_WORKS ? TOAST_DONE : t == SGDB_TRY_KEPT ? TOAST_PLAIN :
+		                    t == SGDB_TRY_BAD || t == SGDB_TRY_BUSY ? TOAST_WARNING : TOAST_FAILED,
+		                    sgdb_try_said(), true);
 		if (t == SGDB_TRY_WORKS || t == SGDB_TRY_KEPT) { said = MENU_CHANGED; break; }
 		/* Refused, or not a key: the keyboard again, with what was typed */
 		said = MENU_FAILED;
@@ -370,7 +367,7 @@ static menu_result sgdb_key(app *a, void *ctx, in_button key, int sel)
 		r = sgdb_enter(a);
 	} else if (ids[sel] == SG_REMOVE && confirm_ask(a, CQ_SGDB_UNLINK, T(S_SCRAPER_UNLINK_KEY_ASK))) {
 		sgdb_key_forget();
-		result_message(a, "SteamGridDB", T(S_SCRAPER_UNLINKED));
+		hometoast_sentences(TOASTART_KEY, TOAST_PLAIN, T(S_SCRAPER_UNLINKED), true);
 		r = MENU_CHANGED;
 	}
 	if (r == MENU_CHANGED || r == MENU_FAILED) *said = r;

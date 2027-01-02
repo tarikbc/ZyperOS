@@ -189,45 +189,45 @@ ko = PICO-8 준비 완료.
 ru = Ваш PICO-8 готов.
 
 [pico8.not_raspi]
-note = A message when the zip in Bios/PICO-8 is not the PICO-8 for Raspberry Pi download (another platform's, an old one, or another file): %s is the zip's file name
-en = %s is not the PICO-8 for Raspberry Pi zip.
-zh-Hans = %s 不是 Raspberry Pi 版 PICO-8 的 zip。
-es = %s no es el zip de PICO-8 para Raspberry Pi.
-pt-BR = %s não é o zip do PICO-8 para Raspberry Pi.
-fr = %s n'est pas le zip de PICO-8 pour Raspberry Pi.
-de = %s ist nicht das Zip von PICO-8 für Raspberry Pi.
-ja = %s は Raspberry Pi 版 PICO-8 の zip ではありません。
-it = %s non è lo zip di PICO-8 per Raspberry Pi.
-vi = %s không phải tệp zip PICO-8 cho Raspberry Pi.
-ko = %s 파일은 Raspberry Pi용 PICO-8 ZIP이 아닙니다.
-ru = %s — это не zip-архив PICO-8 для Raspberry Pi.
+note = A toast: the zip copied to the card is another PICO-8 (for Windows, Mac). %s is the zip's file name, last but never first in the text.
+en = This is not the right zip. The PICO-8 for Raspberry Pi is needed, not %s.
+zh-Hans = 这个 zip 不对。需要 Raspberry Pi 版 PICO-8，而不是 %s。
+es = Este no es el zip correcto. Se necesita PICO-8 para Raspberry Pi, no %s.
+pt-BR = Este não é o zip certo. É preciso o PICO-8 para Raspberry Pi, não %s.
+fr = Ce n'est pas le bon zip. Il faut PICO-8 pour Raspberry Pi, pas %s.
+de = Das ist nicht das richtige Zip. Nötig ist PICO-8 für Raspberry Pi, nicht %s.
+ja = この zip は違います。必要なのは Raspberry Pi 版 PICO-8 で、%s ではありません。
+it = Non è lo zip giusto. Serve PICO-8 per Raspberry Pi, non %s.
+vi = Tệp zip này không đúng. Cần PICO-8 cho Raspberry Pi, không phải %s.
+ko = 맞는 ZIP이 아닙니다. Raspberry Pi용 PICO-8이 필요하며 %s 파일은 안 됩니다.
+ru = Это не тот zip-архив. Нужен PICO-8 для Raspberry Pi, а не %s.
 
 [pico8.take_failed]
-note = A message when the launcher could not take PICO-8's files out of the zip in Bios/PICO-8 (the card refused a write, or the zip is damaged): %s is the zip's file name
-en = Your PICO-8 could not be taken out of %s.
-zh-Hans = 无法从 %s 中取出你的 PICO-8。
-es = No se pudo sacar tu PICO-8 de %s.
-pt-BR = Não foi possível tirar seu PICO-8 de %s.
-fr = Impossible d'extraire votre PICO-8 de %s.
-de = Dein PICO-8 ließ sich nicht aus %s entpacken.
-ja = %s から PICO-8 を取り出せませんでした。
-it = Impossibile estrarre il tuo PICO-8 da %s.
-vi = Không lấy được PICO-8 ra khỏi %s.
-ko = %s에서 PICO-8을 추출하지 못했습니다.
-ru = Не удалось извлечь ваш PICO-8 из %s.
+note = A toast: the zip could not be read. %s is its file name.
+en = Your PICO-8 was not installed. Copy %s to the card again.
+zh-Hans = 你的 PICO-8 未安装。请将 %s 重新复制到存储卡。
+es = Tu PICO-8 no se instaló. Copia %s a la tarjeta otra vez.
+pt-BR = Seu PICO-8 não foi instalado. Copie %s para o cartão de novo.
+fr = Votre PICO-8 n'a pas été installé. Copiez à nouveau %s sur la carte.
+de = Dein PICO-8 wurde nicht installiert. Kopiere %s erneut auf die Karte.
+ja = PICO-8 を入れられませんでした。%s をもう一度カードにコピーしてください。
+it = Il tuo PICO-8 non è stato installato. Copia di nuovo %s sulla scheda.
+vi = PICO-8 của bạn chưa được cài. Hãy chép lại %s vào thẻ nhớ.
+ko = PICO-8이 설치되지 않았습니다. %s 파일을 카드에 다시 복사하세요.
+ru = Ваш PICO-8 не установлен. Снова скопируйте %s на карту.
 
 [pico8.splore_stays]
 note = A message when the player asks to delete Splore's entry on the PICO-8 shelf: it is no file of theirs but PICO-8's own browser, so it stays (as gamemenu.delete_runtime says of PortMaster)
 en = Splore is part of your PICO-8. It stays.
-zh-Hans = Splore 是你的 PICO-8 的一部分，会保留。
+zh-Hans = Splore 是你的 PICO-8 的一部分。它会保留。
 es = Splore es parte de tu PICO-8. Se queda.
 pt-BR = O Splore faz parte do seu PICO-8. Ele fica.
 fr = Splore fait partie de votre PICO-8. Il reste.
 de = Splore gehört zu deinem PICO-8. Es bleibt.
-ja = Splore は PICO-8 の一部なので、残ります。
+ja = Splore は PICO-8 の一部です。削除されません。
 it = Splore fa parte del tuo PICO-8. Resta.
 vi = Splore là một phần của PICO-8. Không xóa được.
-ko = Splore는 PICO-8의 일부이므로 유지됩니다.
+ko = Splore는 PICO-8의 일부입니다. 그대로 유지됩니다.
 ru = Splore — часть вашего PICO-8. Он остаётся.
 
 [pico8.restart_ask]

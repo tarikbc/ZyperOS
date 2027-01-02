@@ -24,8 +24,8 @@ typedef struct { app *a; char warmth[4], from[24], until[24]; } night_view;
 enum { LK_ACCENT, LK_LIGHT, LK_DARK, LK_FOLDERS, LK_CORNERS, LK_HIGHLIGHT, LK_ZYPER, LK_RESET, LK_ROWS };
 
 /* What main.c uses of it; each is described where it is defined */
-int usb_auto_lines(app *a, char lines[4][LB_LINE], menu_row rows[4]);
-void cheevos_unchecked_message(app *a);
+void usb_auto_say(void);
+void cheevos_unchecked_say(void);
 int menu_build(app *a, screen_id screen, int sys,
                menu_row *out, menu_bufs *b, const char **heading);
 void look_bar_colors(void);

@@ -45,8 +45,8 @@ static float soft_at(const uint8_t *row, int x)
 /* One dot of a line that stands from X0 to X1 and Y0 to Y1 */
 static uint32_t word_dot(uint32_t c, int x, int y, int X0, int X1, int Y0, int Y1, uint64_t ms, float gone)
 {
-	const int tick = (int)(ms / 50), f = T.noise[(int)(ms / 70) & (NOISE - 1)], g = T.noise[(y * 31 + tick * 197) & (NOISE - 1)];
-	const float a = (f < 31 ? .45f : .8f + .2f * (float)f / 255.f) * (1 - gone);
+	const int tick = (int)(ms / 50), g = T.noise[(y * 31 + tick * 197) & (NOISE - 1)];
+	const float a = .9f * (1 - gone);
 	const size_t across = (size_t)(T.wide + 2 * PAD);
 	const uint8_t *row = text_row(y - Y0 + 2), *up2 = row - 2 * across, *dn2 = row + 2 * across;
 	const int X = x + (g < 26 ? -1 : g > 229 ? 1 : 0);
@@ -141,8 +141,8 @@ static void bar_rule(void)
 	for (int t = 0; t < 30; t++) {
 		const double a0 = t / 29., a1 = t % 3 ? 0 : .2, a2 = t % 3 ? 0 : .6, on = t % 4 ? 1 : .4;
 		const uint64_t ms = 4000 + (uint64_t)t * 61;
-		const int tick = (int)(ms / 50), f = T.noise[(int)(ms / 70) & (NOISE - 1)];
-		const float a = (f < 31 ? .6f : .82f + .18f * (float)f / 255.f) * (float)on;
+		const int tick = (int)(ms / 50);
+		const float a = .91f * (float)on;
 		const int at = x0 + (int)(a0 * len), from = x0 + (int)(a1 * len), to = x0 + (int)(a2 * len);
 		const sheet S = { g_page, DECK_W, DECK_H, 1 };
 
@@ -284,7 +284,8 @@ static void pictures(FILE *f)
 		tape_begin();
 		for (int i = 0; i < 80; i++) {
 			const tape_look l = { .k = i % 4 == 3 ? 1 : .7, .worn = i % 30 / 29., .forward = i % 5 == 4, .slow = i % 4 == 3, .still = i % 8 == 7 ? 1000 : 0, .still_y = .5,
-			                      .slow_ms = (uint64_t)i * 25, .top = "REW <<", .under = "-0:17", .foot = "A GAME", .recap = i % 6 == 5, .bar = .5, .at = i / 90. };
+			                      .slow_ms = (uint64_t)i * 25, .top = "REW <<", .under = "-0:17", .foot = "A GAME", .recap = i % 6 == 5, .bar = .5, .at = i / 90.,
+			                      .key = i % 2 ? "X SAVE A CLIP" : NULL, .key_gone = i % 5 / 5. };
 			const uint32_t *o = tape_draw(g_game, SIZE[k][0], SIZE[k][1], (size_t)SIZE[k][0] * 4, 4, &l, 7000 + (uint64_t)i * 37, &ow, &oh);
 
 			sum(f, "in a game", k * 100 + i, o, ow * oh);

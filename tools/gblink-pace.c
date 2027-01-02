@@ -95,6 +95,7 @@
 
 #define ENV_LINK_HOLD (RETRO_ENVIRONMENT_PRIVATE | 0x5A4C)
 #define ENV_LINK_LOST (RETRO_ENVIRONMENT_PRIVATE | 0x5A4D)
+#define ENV_LINK_WAIT (RETRO_ENVIRONMENT_PRIVATE | 0x5A4E)
 
 struct link_hold {
 	int fd;
@@ -125,7 +126,8 @@ typedef struct {
 	 * game was ready for: left to the frame (no thread of the core's own),
 	 * or answered before it by the core's own thread */
 	long waited, answered_first;
-	long long syscalls;               /* the client's core's in its frames; -1 not counted */
+	long long syscalls[2];            /* each core's in its frames; -1 not counted */
+	long ended[2];                    /* calls that ended at a transfer not answered yet */
 	/* The Wi-Fi's view: from a request reaching the client to its answer
 	 * leaving it, in the measure */
 	double answer_us;
@@ -137,6 +139,7 @@ static shared *g_sh;
 static bool g_server;
 static const char *g_role;
 static int g_link = -1;               /* this side's end of the link; the core has a copy */
+static int g_waits = -1;              /* its socket, where the core's last call ended at a transfer */
 static int g_k = 1;                   /* the master's transfers a frame */
 static long long g_delay_us = 1500;   /* the Wi-Fi, each way */
 static long long g_present_us = 6000; /* a Brick's present */
@@ -263,6 +266,11 @@ static bool env(unsigned cmd, void *data)
 		((struct link_hold *)data)->result = 0;
 		return true;
 	}
+	/* As Diatom's: the frame ends there, and goes on once the socket has
+	 * something */
+	case ENV_LINK_WAIT:
+		g_waits = ((struct link_hold *)data)->fd;
+		return true;
 	default:
 		return false;
 	}
@@ -481,18 +489,28 @@ static int side(const char *core)
 
 			if (a >= from && first > 0) g_sh->answered_first++;
 			if (a >= from && first < 0) g_sh->waited++;
-			s0 = syscalls();
 		}
+		s0 = syscalls();
 		r = now_us();
-		run();
+		for (;;) {
+			struct pollfd p = { -1, POLLIN, 0 };
+
+			g_waits = -1;
+			run();
+			if (g_waits < 0) break;
+			if (a >= from) g_sh->ended[me]++;
+			p.fd = g_waits;
+			while (poll(&p, 1, 16) == 0 && now_us() < to) { }
+			if (now_us() >= to) break;
+		}
 		b = now_us();
-		if (!g_server) s1 = syscalls();
+		s1 = syscalls();
 		if (a >= from) {
 			g_sh->frames[me]++;
 			g_sh->run_us[me] += (double)(b - r);
 			if (b - r > g_sh->run_max[me]) g_sh->run_max[me] = b - r;
-			if (!g_server && g_sh->syscalls >= 0)
-				g_sh->syscalls = s0 < 0 || s1 < 0 ? -1 : g_sh->syscalls + ((s1 - s0) & 0xFFFFFFFFLL);
+			if (g_sh->syscalls[me] >= 0)
+				g_sh->syscalls[me] = s0 < 0 || s1 < 0 ? -1 : g_sh->syscalls[me] + ((s1 - s0) & 0xFFFFFFFFLL);
 		}
 		/* Its present, then the display's next refresh: a frame past
 		 * one waits for the one after */
@@ -580,7 +598,7 @@ static void wifi(int c, int s, long long end)
 typedef struct {
 	double fps[2], run_ms[2], max_ms[2];
 	long frames[2], made, taken, waited, first;
-	double sys_frame;                 /* the client's core's system calls a frame; -1 not counted */
+	double sys_frame, sys_server;     /* each core's system calls a frame; -1 not counted */
 	int held;
 } result;
 
@@ -643,20 +661,23 @@ static int one_run(const char *core, int k, long long delay_us, long long presen
 	r->taken = g_sh->transfers[1];
 	r->waited = g_sh->waited;
 	r->first = g_sh->answered_first;
-	r->sys_frame = g_sh->syscalls < 0 || !g_sh->frames[1] ? -1 : (double)g_sh->syscalls / g_sh->frames[1];
+	r->sys_frame = g_sh->syscalls[1] < 0 || !g_sh->frames[1] ? -1 : (double)g_sh->syscalls[1] / g_sh->frames[1];
+	r->sys_server = g_sh->syscalls[0] < 0 || !g_sh->frames[0] ? -1 : (double)g_sh->syscalls[0] / g_sh->frames[0];
 	r->held = g_sh->held[0] + g_sh->held[1];
 	printf("  %d a frame, slave on %s, Wi-Fi %.1f ms each way, present %.1f ms: %ld transfers made, %ld taken;"
 	       " of the client's %ld frames, %ld met a request its game was ready for and no thread of the core's"
 	       " own to answer it (%ld had one answered first); ",
 	       k, halt ? "HALT" : "SC", delay_us / 1000.0, present_us / 1000.0, r->made, r->taken, r->frames[1],
 	       r->waited, r->first);
-	if (r->sys_frame >= 0) printf("the client's core %.1f system calls a frame", r->sys_frame);
+	if (r->sys_frame >= 0) printf("the client's core %.1f system calls a frame, the server's %.1f", r->sys_frame, r->sys_server);
 	else printf("system calls not counted on this system");
 	printf("%s\n", r->held ? " (a hold!)" : "");
 	printf("    said: server %.1f fps, its core %.2f ms a frame (longest %.1f); client %.1f fps, %.2f ms;"
-	       " the client answered %.2f ms after a request reached it (longest %.1f)\n",
+	       " the client answered %.2f ms after a request reached it (longest %.1f); %ld calls of the server's"
+	       " core and %ld of the client's ended at a transfer whose answer took over a frame\n",
 	       r->fps[0], r->run_ms[0], r->max_ms[0], r->fps[1], r->run_ms[1],
-	       g_sh->answers ? g_sh->answer_us / g_sh->answers / 1000.0 : 0, g_sh->answer_max / 1000.0);
+	       g_sh->answers ? g_sh->answer_us / g_sh->answers / 1000.0 : 0, g_sh->answer_max / 1000.0,
+	       g_sh->ended[0], g_sh->ended[1]);
 	return st;
 }
 

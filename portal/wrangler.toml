@@ -79,6 +79,7 @@ ZYPERBOT_BATCH_WAIT = "120"
 ZYPERBOT_BATCH_LIMIT = "180"
 ZYPERBOT_WAIT_MAX = "360"
 ZYPERBOT_CONFIDENCE = "high"
+ZYPERBOT_CONFIDENCE_ACCEPT = "medium"
 # Apps (src/apps.js; README.md, "Apps"): the Board's side of the app store.
 # Off until APPS is "on": no route answers, the timer does nothing. The
 # catalog's repository, and the Board's GitHub App on it (its id and its

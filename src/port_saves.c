@@ -202,13 +202,17 @@ const char *port_saves_why(ps_code code, bool saving)
 
 const char *port_saves_why_ends(ps_code code, char *out, size_t n)
 {
-	static const char wide[] = "\xe3\x80\x82"; /* the Chinese and Japanese full stop */
-	const char *w = port_saves_why(code, true);
-	const size_t k = strlen(w);
+	return i18n_sentence(port_saves_why(code, true), out, n);
+}
 
-	if ((k && w[k - 1] == '.') || (k >= 3 && !strcmp(w + k - 3, wide))) snprintf(out, n, "%s", w);
-	else snprintf(out, n, T(S_PORTSAVE_SENTENCE), w);
-	return out;
+const char *port_saves_then(ps_code code, bool saving)
+{
+	const str_id plain = saving ? S_PORTSAVE_FAILED : S_PORTSAVE_FAILED_LOAD;
+	const char *why = port_saves_why(code, saving);
+
+	/* No reason but that it did not: what to do */
+	if (!strcmp(why, T(plain))) return saving ? T(S_PORTSAVE_FAILED_DO) : T(S_PORTSAVE_FAILED_LOAD_DO);
+	return why;
 }
 
 /* One ask, drawn through. True when the answer starts with `good` */

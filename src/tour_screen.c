@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "tour_screen.h"
+#include "hometoast.h"
 #include "menukeys_screen.h"
 #include "record.h"
 
@@ -164,45 +165,10 @@ static void sticks_frame(tour *t, const bool pressed[IN_COUNT], uint32_t now)
 	}
 }
 
-/* "Show Tutorial is in MENU." over the shelf, after a skip at the first
- * start: for hold-short, in in move and out in fade-out, as a one-line
- * message is (8.2, 11.8). Any press but the levels' puts it away at once,
- * from where it is, and is taken by it: nothing waits on a message. */
-static void tour_skip_message(app *a)
+/* "Show Tutorial is in MENU.", after a skip at the first start */
+void tour_skip_say(void)
 {
-	const char *s = T(S_TOURRUN_SKIP_MESSAGE);
-	const uint32_t at = plat_now_ms();
-	uint32_t out = at + DS_MS_HOLD_SHORT, now;
-
-	while (a->running && !want_quit &&
-	       (int32_t)((now = plat_now_ms()) - out) < DS_MS_FADE_OUT) {
-		float op;
-		int b;
-
-		plat_input_poll(&a->in);
-		/* As tour_run follows them, and menu_run_body */
-		mp4_poll();
-		aout_apply(false);
-		if (a->in.quit_requested) { a->running = false; return; }
-		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
-		levels_keys(&a->in, BOOST_HIDE);
-		for (b = 0; b < IN_COUNT; b++)
-			if (a->in.pressed[b] && b != IN_VOLUP && b != IN_VOLDN &&
-			    b != IN_BRIGHTUP && b != IN_BRIGHTDN && (int32_t)(now - out) < 0) {
-				uisound_play(DS_SOUND_BACK);
-				out = now;
-			}
-		op = tour_ease(TC_OUT, now, at, DS_MS_MOVE)
-		   * (1.0f - fminf(1.0f, fmaxf(0.0f, (float)(int32_t)(now - out) / DS_MS_FADE_OUT)));
-		tick_tint(a);
-		tick_theme(a);
-		draw_shelf(a);
-		tour_message(a->r, s, op);
-		plat_draw_osd(a->r);
-		plat_present();
-		ui_frame_rest(6);
-	}
-	redraw_now();
+	hometoast_sentences(TOASTART_HANDHELD, TOAST_PLAIN, T(S_TOURRUN_SKIP_MESSAGE), true);
 }
 
 /* The tutorial, from its welcome until it is finished or skipped, or POWER
@@ -499,6 +465,6 @@ void tour_run(app *a, bool first)
 	record_pill_free();
 	tour_draw_free();
 	if (!saved) tour_save(db_dev(), &t);
-	if (t.over && t.skipped && first) tour_skip_message(a);
+	if (t.over && t.skipped && first) tour_skip_say();
 	redraw_now();
 }

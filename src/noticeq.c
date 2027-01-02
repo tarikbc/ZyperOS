@@ -51,6 +51,14 @@ void nq_push(noticeq *q, const nq_item *it)
 	q->n++;
 }
 
+void nq_drop(noticeq *q, bool (*of)(const nq_item *it))
+{
+	int i;
+
+	for (i = q->n - 1; i >= 0; i--)
+		if (of(&q->q[i])) drop(q, i);
+}
+
 bool nq_next(noticeq *q, unsigned now, nq_item *out)
 {
 	if (!q->n || (int)(now - q->busy_until) < 0) return false;

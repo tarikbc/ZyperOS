@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ingame_screen.h"
+#include "hometoast.h"
 #include "shareview_screen.h"
 #include "menukeys_screen.h"
 #include "hkstore.h"
@@ -336,6 +337,14 @@ static void port_work_draw(void *ctx)
 	ui_frame_rest(8);
 }
 
+/* A port's save or load that is not done: that, and why or what to do */
+static void port_work_said(toast_tone tone, ps_code code, bool saving)
+{
+	uisound_play(DS_SOUND_DENY);
+	hometoast_about(TOASTART_FLOPPY, tone, saving ? T(S_PORTSAVE_FAILED) : T(S_PORTSAVE_FAILED_LOAD),
+	                port_saves_then(code, saving), true);
+}
+
 /* Save to, or Load from, `slot`, seen through to its end. The reason said
  * when it is not done. True: the game goes on, from there. */
 static bool port_work_do(port_work *w, int slot)
@@ -354,10 +363,7 @@ static bool port_work_do(port_work *w, int slot)
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	if (w->power) plat_note_power_pressed();
-	else if (!ok) {
-		uisound_play(DS_SOUND_DENY);
-		result_message(a, w->saving ? T(S_GAMEMENU_SAVE) : T(S_GAMEMENU_LOAD), port_saves_why(code, w->saving));
-	}
+	else if (!ok) port_work_said(TOAST_FAILED, code, w->saving);
 	return ok;
 }
 
@@ -928,12 +934,19 @@ void gm_gather(app *a, gm_ui *out)
  * -1 means none (first row of that tab). */
 gm_mem_state g_gm_mem;
 
+/* A row of any tab by identity: gm_row, ct_row, or an achievement
+ * (AT_ID0 + i, its pop-ups' row just under it) - apart from -1, the kept
+ * row's "none" (g_gm_mem) */
+#define AT_ID0 1000
+
 void gm_mem_reset(void)
 {
 	int t;
 
 	g_gm_mem.tab = GT_GAME;
 	for (t = 0; t < GT_TABS; t++) g_gm_mem.row[t] = -1;
+	/* Achievements opens on the first one, its pop-ups' row over it */
+	g_gm_mem.row[GT_ACHIEVEMENTS] = AT_ID0;
 	g_gm_mem.scope_all = false;
 }
 
@@ -1711,12 +1724,10 @@ static bool gm_screens(app *a, gm_row id, int d)
 	return plat_resident_sync_screens(300);
 }
 
-/* A row of any tab by identity: gm_row, ct_row, or an achievement
- * (AT_ID0 + i) - apart from -1, the kept row's "none" (g_gm_mem) */
-#define AT_ID0 1000
-#define GM_IDS_MAX (CHV_MAX > CT_MAX_ROWS ? CHV_MAX : CT_MAX_ROWS)
+#define GM_IDS_MAX (AT_ROWS_MAX > CT_MAX_ROWS ? AT_ROWS_MAX : CT_MAX_ROWS)
 
 int shot_achtab = -1;      /* --achtab STATE: the tab's state in a shot */
+int shot_achtab_popups = -1;   /* --achtab-popups: this game's (chv_popups) */
 
 /* What the Achievements tab needs to know about the game running
  * (src/achtab.h): its set, the account, the fetch behind it, its hash. A
@@ -1734,6 +1745,9 @@ void gm_at_facts(at_facts *f)
 		f->no_hash = shot_achtab == AT_NOT_SYSTEM ? RA_HASH_NO_SYSTEM
 		             : shot_achtab == AT_NOT_FILE ? RA_HASH_NO_FILE : RA_HASH_OK;
 		f->cheats_paused = shot_achtab == AT_PAUSED;
+		f->popups = shot_achtab_popups >= 0 ? (chv_popups)shot_achtab_popups : chv_game_popups_fallback();
+		/* Progress is what every game has, and no game's own */
+		f->popups_own = shot_achtab_popups >= 0 && f->popups < CHV_POPUPS_CHOICES;
 		if (shot_achtab == AT_LIST || shot_achtab == AT_STATES) {
 			int i;
 
@@ -1760,6 +1774,51 @@ void gm_at_facts(at_facts *f)
 	f->set = chv_state_of(g_game_set, f->signed_in);
 	f->no_hash = g_port_menu ? RA_HASH_OK : g_game_no_hash;
 	f->cheats_paused = !g_port_menu && cheats_game_paused();
+	f->popups = chv_popups_here();
+	f->popups_own = chv_popups_here_own();
+}
+
+/* Pop-ups in This Game's three choices. Its list is its own (gm_at_pick): the
+ * runner would get to a choice by stepping to it, keeping each on the way,
+ * and Progress, which every game can have, is no place to step from */
+const menu_choice *gm_at_choice(void)
+{
+	static const char *lab[CHV_POPUPS_CHOICES];
+	static menu_choice c;
+	at_facts f;
+	int i;
+
+	gm_at_facts(&f);
+	for (i = 0; i < CHV_POPUPS_CHOICES; i++) lab[i] = T(at_popups_word((chv_popups)i));
+	c = (menu_choice){ .n = CHV_POPUPS_CHOICES, .own = true, .labels = lab,
+	                   .none = f.popups >= CHV_POPUPS_CHOICES };
+	c.cur = c.none ? 0 : (unsigned char)f.popups;
+	return &c;
+}
+
+/* A notice waiting that this game no longer says: a count moving, or an
+ * unlock or the set's own, which has the trophy (src/noticeq.h's NQ_SET is
+ * others' too) */
+static bool cheevo_unsaid(const nq_item *it)
+{
+	if (it->kind == NQ_PROGRESS) return !chv_steps_said();
+	return (it->kind == NQ_UNLOCK || (it->kind == NQ_SET && it->art == TOASTART_TROPHY)) &&
+	       !chv_unlock_said();
+}
+
+/* Pop-ups in This Game put on `p`: kept, and the game's from now on, with
+ * what waits behind the menu and is no longer said dropped */
+static void gm_at_put(app *a, chv_popups p)
+{
+	static const char *const WORD[] = { "all", "unlocks only", "off", "progress only" };
+	const game_entry *e = under_game(a);
+	const char *tag = a->sys.systems[under_sys(a)].tag;
+
+	if (!e) return;
+	chv_game_popups_put(tag, e->file, p);
+	chv_popups_game(tag, e->file);
+	nq_drop(&g_nq, cheevo_unsaid);
+	fprintf(stderr, "cheevos: pop-ups %s in %s/%s\n", WORD[chv_popups_here()], tag, e->file);
 }
 
 at_source gm_at_source(void)
@@ -1831,16 +1890,18 @@ static int gm_ids(app *a, gm_ctx *c, const gm_ui *u, int tab, int *ids, int max)
 		for (i = 0; i < n; i++) ids[i] = ct[i];
 		return n;
 	}
-	/* The Achievements tab: an achievement's place, or the one row of a
-	 * sentence, which the cursor cannot leave. A set can be CHV_MAX long,
-	 * far more than any other tab's rows */
+	/* The Achievements tab: its pop-ups' row, then an achievement's place,
+	 * or the one row of a sentence, which the cursor cannot leave. A set
+	 * can be CHV_MAX long, far more than any other tab's rows */
 	if (!u->port && tab == GT_ACHIEVEMENTS) {
 		at_facts f;
+		int first;
 
 		gm_at_facts(&f);
-		n = at_state_of(&f) == AT_LIST ? (f.count < CHV_MAX ? f.count : CHV_MAX) : 1;
+		first = at_state_of(&f) == AT_LIST ? AT_FIRST_ROW : 0;
+		n = first ? first + (f.count < CHV_MAX ? f.count : CHV_MAX) : 1;
 		if (n > max) n = max;
-		for (i = 0; i < n; i++) ids[i] = AT_ID0 + i;
+		for (i = 0; i < n; i++) ids[i] = AT_ID0 - first + i;
 		return n;
 	}
 	n = gm_tab_rows(u, (gm_tab)tab, r);
@@ -2319,12 +2380,17 @@ static int gm_menu_build(void *ctx, menu_row *rows, int max,
 	 * (src/achtab_screen.h), which sets the style its rows want */
 	if (!u.port && c->tabs.at == GT_ACHIEVEMENTS) {
 		at_facts f;
+		const bool said_why = c->ach.n && c->ach.state != AT_LIST;
 
 		gm_at_facts(&f);
 		c->st.choices = NULL;
 		c->st.sel_out = &c->seen;
-		return achtab_rows(c->a, &f, gm_at_source(), &c->ach, rows, max,
-		                   c->st.fixed_w, &c->st);
+		n = achtab_rows(c->a, &f, gm_at_source(), &c->ach, rows, max,
+		                c->st.fixed_w, &c->st);
+		/* The list came in the sentence's place, the tab open: on its
+		 * first achievement, as it opens */
+		if (said_why && c->ach.state == AT_LIST) menu_cursor_to(AT_FIRST_ROW);
+		return n;
 	}
 	c->st.header = NULL;
 	c->st.header_h = 0;
@@ -2491,6 +2557,19 @@ bool port_restart_write(app *a, int k)
 	fprintf(stderr, "port menu: Display %s for %s, %s\n", DMODES[k].name, s->tag,
 	        ok ? "the program starts again in it" : "but no restart file; it goes on as it was");
 	return ok;
+}
+
+/* A on Pop-ups in This Game: its three, the one that is on ticked; B leaves
+ * it as it was */
+static menu_result gm_at_pick(app *a, gm_ctx *c)
+{
+	const menu_choice *ch = gm_at_choice();
+	const int k = menu_pick(a, &c->st, c, T(S_ACHTAB_POPUPS), ch->labels, NULL, ch->n,
+	                        ch->none ? -1 : ch->cur, ch->cur);
+
+	if (k == MENU_PICK_POWER) return MENU_DONE;
+	if (k >= 0 && k < ch->n && (ch->none || k != ch->cur)) gm_at_put(a, (chv_popups)k);
+	return MENU_STAY;
 }
 
 /* A on Display over your PICO-8: its list, each mode's picture beside it; a
@@ -2695,8 +2774,15 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			return MENU_STAY;
 		}
 		/* The Achievements tab: A on an achievement opens it, as the list
-		 * over the shelf does; nothing else but X, which quits from any tab */
+		 * over the shelf does, and on its pop-ups' row the choices, which
+		 * Left and Right step; nothing else but X, which quits from any tab */
 		if (!u.port && c->tabs.at == GT_ACHIEVEMENTS && key != IN_X) {
+			if (c->ach.state == AT_LIST && sel == AT_POPUPS_ROW) {
+				if (key == IN_ACCEPT) return gm_at_pick(a, c);
+				if (key == IN_LEFT || key == IN_RIGHT)
+					gm_at_put(a, chv_popups_step(chv_popups_here(), key == IN_LEFT ? -1 : 1));
+				return MENU_STAY;
+			}
 			const cheevo *ch = key == IN_ACCEPT ? achtab_pick(&c->ach, gm_at_source(), sel)
 			                                    : NULL;
 
@@ -2861,9 +2947,8 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			/* Not now, a port that starts, loads or plays a video:
 			 * the reason at once, and the menu stays */
 			if (!port_saves_can(&code)) {
-				uisound_play(DS_SOUND_DENY);
-				result_message(a, T(S_GAMEMENU_SAVE), port_saves_why(code, true));
-				return plat_run_power_pressed() ? MENU_DONE : MENU_STAY;
+				port_work_said(TOAST_WARNING, code, true);
+				return MENU_STAY;
 			}
 		}
 		slot = slot_strip(a, c->bg, sel == GM_SAVE);
@@ -3688,20 +3773,28 @@ int port_end_save(app *a, int how)
  * the game before it plays on, and this says why, over its frame */
 int port_why(app *a, const char *word)
 {
-	gm_ctx c = { 0 };
+	SDL_Texture *bg = port_still();
 	char line[64];
 
-	c.a = a;
-	c.bg = port_still();
 	snprintf(line, sizeof line, "no %s", word);
 	plat_input_flush();
-	paused_backdrop(a, c.bg, 1.0f);
-	c.st.follow_tint = true;
-	c.st.backdrop = gm_backdrop;
-	c.st.on_power = gm_power;
-	uisound_play(DS_SOUND_DENY);
-	result_message_over(a, T(S_GAMEMENU_LOAD), port_saves_why(ps_code_of(line), false), &c.st, &c);
-	if (c.bg) SDL_DestroyTexture(c.bg);
+	port_work_said(TOAST_FAILED, ps_code_of(line), false);
+	/* The port waits for the display meanwhile: a press gives it back now,
+	 * but for the volume's and the brightness's, which do their own */
+	while (hometoast_on() && a->running && !want_quit) {
+		bool level;
+
+		plat_input_poll(&a->in);
+		level = levels_keys(&a->in, BOOST_HIDE);
+		if (a->in.quit_requested) break;
+		if (a->in.pressed[IN_POWER]) { gm_power(a, NULL); break; }
+		if (a->in.presses && !level) break;
+		paused_backdrop(a, bg, 0.0f);
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(8);
+	}
+	if (bg) SDL_DestroyTexture(bg);
 	return plat_run_power_pressed() ? PORT_MENU_POWER : PORT_MENU_CONTINUE;
 }
 
@@ -3718,4 +3811,13 @@ void gm_rows_report(app *a)
 	menu_rows_print("ingame-game", rows, n, b.sound, b.choice);
 	n = gm_rows(&u, GT_DISPLAY, rows, &b);
 	menu_rows_print("ingame-display", rows, n, b.sound, b.choice);
+	/* The Achievements tab's one option row, which comes with its list */
+	{
+		const unsigned char ring = MENU_SND_RING;
+		at_facts f;
+
+		gm_at_facts(&f);
+		at_popups_row(&f, rows, NULL);
+		menu_rows_print("ingame-achievements", rows, 1, &ring, gm_at_choice());
+	}
 }

@@ -256,35 +256,21 @@ ko = 자동 전원 공급
 ru = Автоматическое питание
 
 [xfer.replug_computer]
-note = A computer on the USB cable has not connected (its port took the side that waits for power, which the handheld never gives a computer). Which side a port takes is a coin toss at each plug, so it can take a few tries: say so, without blaming the player or the cable. Over any screen but a game, after the player answers Computer, or when a computer showed up on the port during the plug, until the cable comes out; and under USB File Transfer's Cable step. A replug at once is a new plug, so no wait is asked. Never say "power" here. Up to three balanced lines.
-en = Your computer didn't connect. It can take a few tries: unplug the cable and plug it back in.
-zh-Hans = 电脑没有连接。可能要试几次：请拔出数据线，再重新插入。
-es = La computadora no se conectó. Puede tomar unos intentos: desconecta el cable y reconéctalo.
-pt-BR = O computador não conectou. Pode levar umas tentativas: tire o cabo e conecte de novo.
-fr = L'ordinateur ne s'est pas connecté. Il faut parfois plusieurs essais : rebranchez le câble.
-de = Computer nicht verbunden. Es kann ein paar Versuche dauern: Zieh das Kabel ab und steck es wieder ein.
-ja = パソコンが接続されませんでした。ケーブルを抜き差ししてください。何度かかかる場合があります。
-it = Il computer non si è collegato. Possono servire alcuni tentativi: scollega il cavo e ricollegalo.
-vi = Máy tính chưa kết nối. Có thể phải thử vài lần: hãy rút cáp ra rồi cắm lại.
-ko = PC에 연결되지 않았습니다. 몇 번 시도해야 할 수 있으니 케이블을 뺐다 다시 꽂으세요.
-ru = Компьютер не подключился. Может понадобиться несколько попыток: отсоедините кабель и вставьте снова.
-
-[xfer.replug_tip]
-note = Under xfer.replug_computer, smaller and dimmer: the way that always works. Some computers' USB-C ports take the side that waits for power at every plug, as a phone's does (a Windows 11 laptop on Discord, 2026-11-13), and then plugging in again never helps. A cable with USB-A at the computer's end always works: a USB-A port is always the side that gives power. Name the cable as xfer.phone_said does. Never say "power" here. Up to two balanced lines at the smaller size.
-en = A USB-A to USB-C cable connects every time.
-zh-Hans = 用 USB-A 转 USB-C 数据线每次都能连上。
-es = Con un cable USB-A a USB-C se conecta siempre.
-pt-BR = Com um cabo USB-A para USB-C, conecta sempre.
-fr = Avec un câble USB-A vers USB-C, ça marche à chaque fois.
-de = Mit einem Kabel von USB-A auf USB-C klappt es jedes Mal.
-ja = USB-A - USB-C ケーブルなら毎回接続できます。
-it = Con un cavo da USB-A a USB-C si collega sempre.
-vi = Cáp USB-A sang USB-C lần nào cũng kết nối được.
-ko = USB-A–USB-C 케이블은 안정적으로 연결됩니다.
-ru = Кабель USB-A — USB-C подключается всегда.
+note = A computer on the USB cable has not connected (its port took the side that waits for power, which the handheld never gives a computer). Which side a port takes is a coin toss at each plug, so it can take a few tries: say so, without blaming the player or the cable. Over any screen but a game, after the player answers Computer, or when a computer showed up on the port during the plug, until the cable comes out. A replug at once is a new plug, so no wait is asked. Never say "power" here. On a toast that stands until then: its first sentence is the news, bold, and no more than 60 letters. The rest: plug the cable in again, maybe a few times, or a cable with USB-A at the computer's end, which always works (a USB-A port is always the side that gives power; some computers' USB-C ports take the other side at every plug, 2026-11-13). All of it is three lines in English, four at most in any language.
+en = Your computer didn't connect. Plug it in again a few times, or use a USB-A to USB-C cable.
+zh-Hans = 电脑没有连接。请多插拔几次，或改用 USB-A 转 USB-C 数据线。
+es = La computadora no se conectó. Reconecta el cable unas veces, o usa un cable USB-A a USB-C.
+pt-BR = O computador não conectou. Reconecte o cabo umas vezes, ou use um cabo USB-A para USB-C.
+fr = L'ordinateur ne s'est pas connecté. Rebranchez le câble quelques fois, ou prenez un câble USB-A vers USB-C.
+de = Computer nicht verbunden. Steck das Kabel ein paarmal neu ein oder nimm ein Kabel USB-A auf USB-C.
+ja = パソコンが接続されませんでした。何度か抜き差しするか、USB-A - USB-C ケーブルを使ってください。
+it = Il computer non si è collegato. Ricollega il cavo qualche volta, o usa un cavo da USB-A a USB-C.
+vi = Máy tính chưa kết nối. Cắm lại cáp vài lần, hoặc dùng cáp USB-A sang USB-C.
+ko = PC에 연결되지 않았습니다. 케이블을 몇 번 다시 꽂거나 USB-A–USB-C 케이블을 쓰세요.
+ru = Компьютер не подключился. Переподключите кабель несколько раз или возьмите кабель USB-A — USB-C.
 
 [xfer.hint_replug]
-note = Under File Transfer's steps when the Cable step has waited 5 s with a computer on the cable that has not connected (xfer.replug_computer says why), its row "Cable: waiting" over it: plug the cable in again, a few tries if need be, or the cable that always works (xfer.replug_tip). Never say "power" here. Up to three balanced lines in the panel's inner width at menu size; say it short.
+note = Under File Transfer's steps when the Cable step has waited 5 s with a computer on the cable that has not connected (xfer.replug_computer says why), its row "Cable: waiting" over it: plug the cable in again, a few tries if need be, or the cable that always works (xfer.replug_computer). Never say "power" here. Up to three balanced lines in the panel's inner width at menu size; say it short.
 en = Unplug the cable and plug it back in, or use a USB-A to USB-C cable: it connects every time.
 zh-Hans = 请重新插入数据线，或改用 USB-A 转 USB-C 数据线：每次都能连上。
 es = Vuelve a conectar el cable, o usa un cable USB-A a USB-C: se conecta siempre.
@@ -298,74 +284,60 @@ ko = 케이블을 뺐다 꽂거나 USB-A–USB-C 케이블을 사용하세요.
 ru = Переподключите кабель или используйте USB-A — USB-C: он подключается всегда.
 
 [xfer.phone_said]
-note = After the player answers Phone: the handheld now powers the phone and is its USB host (a phone takes the side of a USB-C to USB-C cable that waits for power, so the handheld gives it, 2026-11-13), and what the phone must do: turn on its USB tethering, which shares the phone's network over the cable. Then the handheld goes online through the phone (the top bar's link mark shows it); USB File Transfer no longer opens by itself (#481, 2026-11-30). Android's own names: Settings > Network & internet > Hotspot & tethering > USB tethering (Samsung: Connections > Mobile Hotspot and Tethering); use each language's Android word for tethering. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out or the phone's network has its address. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
-en = On the phone, turn on USB tethering (Settings, Hotspot and tethering). The handheld then goes online through the phone.
-zh-Hans = 请在手机上打开“USB 网络共享”（设置 > 热点和网络共享）。之后掌机会通过手机上网。
-es = En el celular, activa la conexión USB compartida (Ajustes, Hotspot y conexión compartida). Después la consola se conecta a internet a través del celular.
-pt-BR = No celular, ative o tethering USB (Configurações, Ponto de acesso e tethering). Em seguida, o console fica online pelo celular.
-fr = Sur le téléphone, activez le partage de connexion USB (Paramètres, Point d'accès et partage de connexion). La console se connecte ensuite à internet par le téléphone.
-de = Schalte am Handy USB-Tethering ein (Einstellungen, Hotspot und Tethering). Danach ist die Konsole über das Handy online.
-ja = スマートフォンで「USB テザリング」をオンにしてください（設定 > アクセス ポイントとテザリング）。そのあと、本体はスマートフォン経由でインターネットにつながります。
-it = Sul telefono, attiva il tethering USB (Impostazioni, Hotspot e tethering). Poi la console va online tramite il telefono.
-vi = Trên điện thoại, hãy bật chia sẻ kết nối qua USB (Cài đặt, Điểm phát sóng và chia sẻ kết nối). Máy sẽ vào mạng qua điện thoại.
-ko = 휴대폰 설정의 핫스폿·테더링에서 USB 테더링을 켜세요. 휴대폰을 통해 인터넷에 연결됩니다.
-ru = На телефоне включите USB-модем (Настройки, Точка доступа и модем). После этого консоль выйдет в сеть через телефон.
-
-[xfer.phone_tip]
-note = Under xfer.phone_said, smaller and dimmer: what a phone with no USB tethering does, and Flash Drive. Some Android devices have no USB tethering at all (the AYN Thor, an Android gaming handheld, has it neither in Settings nor in its USB notification, 2026-11-13): for them, Wi-Fi File Transfer, or the adapter. Flash Drive does not work on this cable, as the phone is the USB device here, not the computer that opens a drive: a USB-C to USB-A adapter (an OTG adapter) on the phone and a USB-A to USB-C cable make the phone the side that gives power and opens the drive. Name Wi-Fi File Transfer and the adapter as xfer.iphone_said does. Never say "power" here. Up to three balanced lines at the smaller size.
-en = No USB tethering? Use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for Flash Drive.
-zh-Hans = 没有 USB 网络共享？请使用 Wi-Fi 文件传输，或在手机上接 USB-C 转 USB-A 转接头用作 U 盘。
-es = ¿Sin conexión USB compartida? Usa Transferir Wi-Fi, o un adaptador USB-C a USB-A en el celular para Memoria USB.
-pt-BR = Sem tethering USB? Use o Transferir Wi-Fi, ou um adaptador USB-C para USB-A no celular para o Pen drive.
-fr = Pas de partage de connexion USB\u00a0? Utilisez le Transfert Wi-Fi, ou un adaptateur USB-C vers USB-A sur le téléphone pour Clé USB.
-de = Kein USB-Tethering? Nimm den WLAN-Transfer, oder für USB-Stick einen Adapter von USB-C auf USB-A am Handy.
-ja = USB テザリングがない場合は、Wi-Fi ファイル転送を使うか、スマートフォンに USB-C - USB-A アダプタを付けて USBメモリにします。
-it = Niente tethering USB? Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sul telefono per Chiavetta USB.
-vi = Không có chia sẻ qua USB? Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên điện thoại để dùng Ổ USB.
-ko = USB 테더링이 없다면 Wi-Fi 파일 전송이나 휴대폰의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
-ru = Нет USB-модема? Используйте «Передачу файлов по Wi-Fi» или адаптер USB-C — USB-A на телефоне для режима «Флешка».
+note = After the player answers Phone: the handheld now powers the phone and is its USB host (a phone takes the side of a USB-C to USB-C cable that waits for power, so the handheld gives it, 2026-11-13), and what the phone must do: turn on its USB tethering, which shares the phone's network over the cable. Then the handheld goes online through the phone (the top bar's link mark shows it); USB File Transfer no longer opens by itself (#481, 2026-11-30). Android's own names: Settings > Network & internet > Hotspot & tethering > USB tethering (Samsung: Connections > Mobile Hotspot and Tethering); use each language's Android word for tethering. Over any screen but a game, until the cable comes out or the phone's network has its address. Never say "power" here. On a toast that stands until then: its first sentence is what to do, bold, and no more than 60 letters; then where the phone has it, and what a phone with no USB tethering does (some Android devices have none, the AYN Thor among them, 2026-11-13): Wi-Fi File Transfer, named as sysmenu.xfer_wifi is. All of it is three lines in English, four at most in any language: keep it short.
+en = Turn on USB tethering. It is in the phone's hotspot settings. Not there? Use Wi-Fi File Transfer.
+zh-Hans = 请打开“USB 网络共享”。它在手机的热点设置里。没有这一项？请用 Wi-Fi 文件传输。
+es = Activa la conexión USB compartida. Está en los ajustes de hotspot del celular. ¿No está? Usa Transferir Wi-Fi.
+pt-BR = Ative o tethering USB. Fica nos ajustes de ponto de acesso do celular. Não tem? Use Transferir Wi-Fi.
+fr = Activez le partage USB. Il est dans les réglages de point d'accès du téléphone. Absent ? Utilisez le Transfert Wi-Fi.
+de = Schalte USB-Tethering ein. Es steht am Handy bei den Hotspot-Einstellungen. Nicht da? Nimm den WLAN-Transfer.
+ja = USB テザリングをオンに。スマホのテザリング設定にあります。ない？Wi-Fi ファイル転送を使ってください。
+it = Attiva il tethering USB. È nelle impostazioni hotspot del telefono. Non c'è? Usa Trasferisci Wi-Fi.
+vi = Hãy bật chia sẻ qua USB. Mục này ở cài đặt điểm phát sóng của điện thoại. Không có? Dùng Truyền tệp qua Wi-Fi.
+ko = USB 테더링을 켜세요. 휴대폰의 핫스팟 설정에 있어요. 없나요? Wi-Fi 파일 전송을 쓰세요.
+ru = Включите USB-модем. Он в настройках точки доступа на телефоне. Нет его? Есть передача по Wi-Fi.
 
 [xfer.iphone_net_said]
-note = After the player answers Phone, when the phone on the cable is an iPhone and the handheld can share its internet (DESIGN.md 11.36): what to do on the iPhone. "Trust" is the button of iOS's "Trust This Computer?" alert and "Personal Hotspot" its setting: use iOS's own words in each language. Under it, smaller, stands xfer.iphone_net_tip, the way to the files. Over any screen but a game, under the heading xfer.tile_phone, until the iPhone's network has its address or the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
-en = On the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld then goes online through it. The iPhone asks again each time the handheld starts.
-zh-Hans = 请在 iPhone 上轻点“信任”，然后在“设置”中打开“个人热点”。之后掌机会通过它上网。掌机每次启动，iPhone 都会再次询问。
-es = En el iPhone, toca «Confiar» y activa «Compartir Internet» en Configuración. Después la consola se conecta a internet a través de él. El iPhone vuelve a preguntar cada vez que la consola se enciende.
-pt-BR = No iPhone, toque em “Confiar” e ative o Acesso Pessoal em Ajustes. Em seguida, o console fica online por ele. O iPhone pergunta de novo sempre que o console liga.
-fr = Sur l'iPhone, touchez «\u00a0Se fier\u00a0», puis activez le partage de connexion dans Réglages. La console se connecte ensuite à internet par lui. L'iPhone redemande à chaque démarrage de la console.
-de = Tippe am iPhone auf „Vertrauen“ und schalte in den Einstellungen „Persönlicher Hotspot“ ein. Danach ist die Konsole darüber online. Das iPhone fragt bei jedem Start der Konsole erneut.
-ja = iPhone で「信頼」をタップし、「設定」で「インターネット共有」をオンにしてください。そのあと、本体はそれを経由してインターネットにつながります。本体を起動するたびに、iPhone で再び確認が表示されます。
-it = Sull'iPhone, tocca «Autorizza», poi attiva «Hotspot personale» in Impostazioni. Poi la console va online tramite l'iPhone. L'iPhone lo richiede a ogni avvio della console.
-vi = Trên iPhone, hãy chạm vào “Tin cậy”, rồi bật Điểm truy cập cá nhân trong Cài đặt. Máy sẽ vào mạng qua iPhone. Mỗi lần máy khởi động, iPhone sẽ hỏi lại.
-ko = iPhone에서 “신뢰”를 탭한 다음 설정에서 개인용 핫스팟을 켜세요. iPhone을 통해 인터넷에 연결됩니다. 기기를 켤 때마다 iPhone에서 다시 묻습니다.
-ru = На iPhone нажмите «Доверять», затем включите «Режим модема» в Настройках — после этого консоль выйдет через него в сеть. При каждом запуске консоли iPhone спрашивает снова.
+note = After the player answers Phone, when the phone on the cable is an iPhone and the handheld can share its internet (DESIGN.md 11.36): what to do on the iPhone. "Trust" is the button of iOS's "Trust This Computer?" alert and "Personal Hotspot" its setting: use iOS's own words in each language. The way to the files is on USB File Transfer's page (xfer.iphone_net_tip). Over any screen but a game, until the iPhone's network has its address or the cable comes out. Never say "power" here. On a toast that stands until then: its first sentence is the news, bold, and no more than 60 letters. All of it is three lines in English, four at most in any language: keep it short.
+en = On the iPhone, tap Trust. Then turn on Personal Hotspot in Settings. It asks again at each start.
+zh-Hans = 请在 iPhone 上轻点“信任”。然后在“设置”中打开“个人热点”。每次启动都会再次询问。
+es = En el iPhone, toca «Confiar». Luego activa «Compartir Internet» en Configuración. Lo pide en cada arranque.
+pt-BR = No iPhone, toque em “Confiar”. Depois ative o Acesso Pessoal em Ajustes. Ele pergunta a cada vez que liga.
+fr = Sur l'iPhone, touchez « Se fier ». Activez le partage de connexion dans Réglages. Il redemande à chaque démarrage.
+de = Tippe am iPhone auf „Vertrauen“. Schalte dann „Persönlicher Hotspot“ in den Einstellungen ein. Es fragt bei jedem Start neu.
+ja = iPhone で「信頼」をタップ。次に「設定」で「インターネット共有」をオンにします。起動のたびに確認されます。
+it = Sull'iPhone, tocca «Autorizza». Poi attiva «Hotspot personale» in Impostazioni. Lo richiede a ogni avvio.
+vi = Trên iPhone, chạm “Tin cậy”. Rồi bật Điểm truy cập cá nhân trong Cài đặt. Mỗi lần khởi động sẽ hỏi lại.
+ko = iPhone에서 “신뢰”를 탭하세요. 그다음 설정에서 개인용 핫스팟을 켜세요. 기기를 켤 때마다 다시 물어요.
+ru = На iPhone нажмите «Доверять». Включите «Режим модема» в Настройках. Вопрос будет при каждом запуске.
 
 [xfer.iphone_net_tip]
-note = Under xfer.iphone_net_said, smaller and dimmer: the way to the files, as xfer.phone_tip says it for a phone: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone, which makes it the side that gives power and opens Flash Drive. Never say "power" here. Up to three balanced lines at the smaller size.
-en = For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone for Flash Drive.
-zh-Hans = 传文件请使用 Wi-Fi 文件传输，或在 iPhone 上接 USB-C 转 USB-A 转接头用作 U 盘。
-es = Para archivos, usa Transferir Wi-Fi, o un adaptador USB-C a USB-A en el iPhone para Memoria USB.
-pt-BR = Para arquivos, use o Transferir Wi-Fi, ou um adaptador USB-C para USB-A no iPhone para o Pen drive.
-fr = Pour les fichiers, utilisez le Transfert Wi-Fi, ou un adaptateur USB-C vers USB-A sur l'iPhone pour Clé USB.
-de = Für Dateien nimm den WLAN-Transfer, oder für USB-Stick einen Adapter von USB-C auf USB-A am iPhone.
-ja = ファイルのやり取りには、Wi-Fi ファイル転送を使うか、iPhone に USB-C - USB-A アダプタを付けて USBメモリにします。
-it = Per i file, usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone per Chiavetta USB.
-vi = Để chuyển tệp, hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone để dùng Ổ USB.
-ko = 파일을 옮기려면 Wi-Fi 파일 전송이나 iPhone의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
-ru = Для копирования используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на iPhone для режима флешки.
+note = USB File Transfer on an iPhone's shared internet, beside the code, where another phone's page says to scan it (mesh.step_phone): an iPhone's browser does not open the handheld's files over the cable. What does: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone, which makes it the side that gives power and opens Flash Drive. Never say "power" here. Two lines, three at most.
+en = For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter for Flash Drive.
+zh-Hans = 传文件请用 Wi-Fi 文件传输，或接 USB-C 转 USB-A 转接头用作 U 盘。
+es = Para archivos, usa Transferir Wi-Fi, o un adaptador USB-C a USB-A para Memoria USB.
+pt-BR = Para arquivos, use Transferir Wi-Fi, ou um adaptador USB-C para USB-A para Pen drive.
+fr = Fichiers : Transfert Wi-Fi, ou un adaptateur USB-C vers USB-A pour Clé USB.
+de = Für Dateien: WLAN-Transfer, oder USB-Stick mit einem Adapter auf USB-A.
+ja = ファイルには Wi-Fi ファイル転送か、USB-C - USB-A アダプタで USBメモリを使います。
+it = Per i file, usa Trasferisci Wi-Fi, o un adattatore USB-C/USB-A per Chiavetta USB.
+vi = Để chuyển tệp, dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A cho Ổ USB.
+ko = 파일은 Wi-Fi 파일 전송을 쓰거나, USB-C–USB-A 어댑터로 USB 저장 장치를 쓰세요.
+ru = Для файлов: передача по Wi-Fi или «Флешка» с адаптером USB-C — USB-A.
 
 [xfer.iphone_said]
-note = After the player answers Phone, when the phone on the cable is an iPhone (Apple's, on the handheld's USB bus): an iPhone shares its network over USB only with a computer it trusts (paired), which the handheld cannot be, so its files do not open this way. What works: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone and a USB-A to USB-C cable to the handheld, which makes the iPhone the side that gives power, and then Flash Drive. Say "the handheld" as the other strings do. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
-en = An iPhone can't open the handheld's files on a USB-C to USB-C cable. Use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable.
-zh-Hans = 用 USB-C 对 USB-C 数据线，iPhone 无法打开掌机的文件。请使用 Wi-Fi 文件传输，或在 iPhone 上接 USB-C 转 USB-A 转接头，再用 USB-A 转 USB-C 数据线连接。
-es = Un iPhone no puede abrir los archivos de la consola con un cable USB-C a USB-C. Usa Transferir Wi-Fi, o un adaptador USB-C a USB-A en el iPhone y un cable USB-A a USB-C.
-pt-BR = Um iPhone não abre os arquivos do console com um cabo USB-C para USB-C. Use o Transferir Wi-Fi, ou um adaptador USB-C para USB-A no iPhone e um cabo USB-A para USB-C.
-fr = Un iPhone ne peut pas ouvrir les fichiers de la console avec un câble USB-C vers USB-C. Utilisez le Transfert Wi-Fi, ou un adaptateur USB-C vers USB-A sur l'iPhone et un câble USB-A vers USB-C.
-de = Ein iPhone kann die Dateien der Konsole über ein Kabel von USB-C auf USB-C nicht öffnen. Nimm den WLAN-Transfer, oder einen Adapter von USB-C auf USB-A am iPhone und ein Kabel von USB-A auf USB-C.
-ja = USB-C - USB-C ケーブルでは、iPhone から本体のファイルを開けません。Wi-Fi ファイル転送を使うか、iPhone に USB-C - USB-A アダプタを付けて、USB-A - USB-C ケーブルでつないでください。
-it = Un iPhone non può aprire i file della console con un cavo da USB-C a USB-C. Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone e un cavo da USB-A a USB-C.
-vi = iPhone không mở được tệp của máy qua cáp USB-C sang USB-C. Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone và cáp USB-A sang USB-C.
-ko = iPhone은 USB-C–USB-C 케이블로 기기 파일을 열 수 없습니다. Wi-Fi 파일 전송이나 USB-C–USB-A 어댑터와 USB-A–USB-C 케이블을 사용하세요.
-ru = iPhone не может открыть файлы консоли по кабелю USB-C — USB-C. Используйте «Передачу файлов по Wi-Fi» или адаптер USB-C — USB-A на iPhone и кабель USB-A — USB-C.
+note = After the player answers Phone, when the phone on the cable is an iPhone (Apple's, on the handheld's USB bus): an iPhone shares its network over USB only with a computer it trusts (paired), which the handheld cannot be, so its files do not open this way. What works is Wi-Fi File Transfer; the other way, Flash Drive with an adapter, is in the guide. Over any screen but a game, until the cable comes out. Never say "power" here. On a toast that stands until then: its first sentence is the news, bold, and no more than 60 letters. All of it is three lines in English, four at most in any language.
+en = An iPhone can't open files over USB-C. Use Wi-Fi File Transfer.
+zh-Hans = iPhone 无法经 USB-C 打开文件。请用 Wi-Fi 文件传输。
+es = Un iPhone no abre archivos por USB-C. Usa Transferir Wi-Fi.
+pt-BR = O iPhone não abre arquivos via USB-C. Use Transferir Wi-Fi.
+fr = Un iPhone n'ouvre pas de fichiers en USB-C. Utilisez le Transfert Wi-Fi.
+de = Ein iPhone öffnet über USB-C keine Dateien. Nimm den WLAN-Transfer.
+ja = iPhone は USB-C でファイルを開けません。Wi-Fi ファイル転送を使ってください。
+it = L'iPhone non apre i file via USB-C. Usa Trasferisci Wi-Fi.
+vi = iPhone không mở được tệp qua USB-C. Hãy dùng Truyền tệp qua Wi-Fi.
+ko = iPhone은 USB-C로 파일을 못 열어요. Wi-Fi 파일 전송을 쓰세요.
+ru = iPhone не открывает файлы по USB-C. Есть передача по Wi-Fi.
 
 [xfer.away]
 note = Wi-Fi File Transfer while Private Network is up: under the address for this Wi-Fi, the one for a computer or a phone on any other. %s is an address like 100.64.0.7, up to 100.127.255.255. One line in the panel's inner width (784 units): at the menu's size, or a step down where it needs more.
@@ -478,6 +450,20 @@ it = Impossibile avviare l'hotspot.
 vi = Không bật được điểm phát sóng.
 ko = 핫스폿을 시작하지 못했습니다.
 ru = Не удалось запустить точку доступа.
+
+[xfer.said_hotspot_failed]
+note = A toast: this handheld's own hotspot did not come up. First sentence its title (as xfer.hotspot_failed), second what to do.
+en = Could not start the hotspot. Try again, or use Wi-Fi.
+zh-Hans = 无法开启热点。请重试，或使用 Wi-Fi。
+es = No se pudo iniciar el hotspot. Inténtalo de nuevo o usa Wi-Fi.
+pt-BR = Não foi possível ligar o hotspot. Tente de novo ou use o Wi-Fi.
+fr = Échec du point d'accès. Réessayez ou utilisez le Wi-Fi.
+de = Hotspot startet nicht. Erneut versuchen oder WLAN nutzen.
+ja = ホットスポットを起動できませんでした。再試行するか、Wi-Fi を使ってください。
+it = Impossibile avviare l'hotspot. Riprova o usa il Wi-Fi.
+vi = Không bật được điểm phát sóng. Hãy thử lại hoặc dùng Wi-Fi.
+ko = 핫스폿을 시작하지 못했습니다. 다시 시도하거나 Wi-Fi를 사용하세요.
+ru = Не удалось запустить точку доступа. Повторите или используйте Wi-Fi.
 
 [xfer.could_not_start]
 note = The message when File Transfer's server did not start.
@@ -697,7 +683,7 @@ ko = PC를 찾지 못했습니다. 충전 전용 케이블일 수 있으니 다�
 ru = Компьютер не найден. Некоторые кабели только заряжают: попробуйте другой.
 
 [xfer.cable_a_to_c]
-note = On File Transfer's way in over the cable, under the loading bar while no computer has taken the handheld, on a handheld whose USB port is a host until File Transfer opens (its plat_usb_port's cable_hint): which cable works. A USB-C to USB-C cable makes such a port the power source and the computer waits; a cable with a USB-A end, which goes in the computer, works. Name the cable as xfer.replug_tip does. One short line at the smaller size in the panel's inner width; keep USB-A and USB-C as they are. Never say "power" here.
+note = On File Transfer's way in over the cable, under the loading bar while no computer has taken the handheld, on a handheld whose USB port is a host until File Transfer opens (its plat_usb_port's cable_hint): which cable works. A USB-C to USB-C cable makes such a port the power source and the computer waits; a cable with a USB-A end, which goes in the computer, works. Name the cable as xfer.replug_computer does. One short line at the smaller size in the panel's inner width; keep USB-A and USB-C as they are. Never say "power" here.
 en = Use a USB-A to USB-C cable.
 zh-Hans = 请使用 USB-A 转 USB-C 数据线。
 es = Usa un cable USB-A a USB-C.
@@ -1101,6 +1087,20 @@ it = L'hotspot si è fermato.
 vi = Điểm phát sóng đã dừng.
 ko = 핫스폿이 중단되었습니다.
 ru = Точка доступа остановлена.
+
+[xfer.said_hotspot_stopped]
+note = A toast: the hotspot of File Transfer ended by itself. First sentence its title (as xfer.hotspot_stopped); File Transfer is the page's name (as MENU has it).
+en = The hotspot stopped. Start File Transfer again.
+zh-Hans = 热点已停止。请重新开启文件传输。
+es = El hotspot se detuvo. Vuelve a abrir Transferir archivos.
+pt-BR = O hotspot parou. Abra Transferir arquivos de novo.
+fr = Le point d'accès s'est arrêté. Relancez le transfert de fichiers.
+de = Der Hotspot wurde beendet. Starte die Dateiübertragung neu.
+ja = ホットスポットが停止しました。ファイル転送をもう一度始めてください。
+it = L'hotspot si è fermato. Riavvia il trasferimento file.
+vi = Điểm phát sóng đã dừng. Hãy mở lại Truyền tệp.
+ko = 핫스폿이 중단되었습니다. 파일 전송을 다시 시작하세요.
+ru = Точка доступа остановлена. Снова запустите «Передачу файлов».
 
 [xfer.key_removed]
 note = Shown on the File Transfer web page after its SteamGridDB key is removed.

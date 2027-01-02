@@ -445,21 +445,21 @@ static const char *const PIXEL_COLOR_CAMERA[] = {
 	"....................",
 	"....................",
 	"....................",
-	"......ssssss........",
-	".....sdddddds.ss....",
-	"..ssssddddddssHHss..",
-	".sdddddddddddddddds.",
-	".sdddddddddddddddds.",
-	".s2222111111112222s.",
-	".s22221kkkkkk12WW2s.",
-	".s22221k33llk12222s.",
-	".s22221k33llk12222s.",
-	".s22221kllllk12222s.",
-	".s22221kllllk12222s.",
-	".s22221kkkkkk12222s.",
-	".s2222111111112222s.",
-	".s2222222222222222s.",
-	"..ssssssssssssssss..",
+	"......sssssss.......",
+	".....sWWWWWWWs.ss...",
+	".....s1111111ssHJs..",
+	".sssss1111111ssssss.",
+	"sWWWWWWWssssWWWWWWWs",
+	"s1ss111slllls111111s",
+	"ssWCs1slllllls11111s",
+	"s1ss1sllWuVVlls1111s",
+	"s1111slluVVVl4s1111s",
+	"s1111sllVVVV44s1111s",
+	"s1111sllVVVV44s1111s",
+	"s11111slll444s11111s",
+	"s111111sl444s111111s",
+	"s0000000ssss0000000s",
+	".ssssssssssssssssss.",
 	"....................",
 	"....................",
 };
@@ -596,6 +596,447 @@ static const char *const PIXEL_COLOR_POWER[] = {
 	"....................",
 };
 
+/* color/wifi-0: 20 x 20 cells */
+#define PIXEL_COLOR_WIFI_0_W 20
+#define PIXEL_COLOR_WIFI_0_H 20
+static const char *const PIXEL_COLOR_WIFI_0[] = {
+	"....................",
+	"....................",
+	"....................",
+	"....................",
+	"......77777777......",
+	"....771111111177....",
+	"...71111111111117...",
+	"..7111777777771117..",
+	".711177111111771117.",
+	".717711111111117717.",
+	"..7711117777111177..",
+	"...71177111177117...",
+	"....777111111777....",
+	"......71177117......",
+	".......77ll77.......",
+	".......7l33l7.......",
+	".......7llll7.......",
+	"........7ll7........",
+	".........77.........",
+	"....................",
+};
+
+/* color/hotspot: 20 x 20 cells */
+#define PIXEL_COLOR_HOTSPOT_W 20
+#define PIXEL_COLOR_HOTSPOT_H 20
+static const char *const PIXEL_COLOR_HOTSPOT[] = {
+	"....................",
+	"...777........777...",
+	"...7l7........7l7...",
+	"..7l77........77l7..",
+	"..7l7..........7l7..",
+	".7l77.777..777.77l7.",
+	".7l7..7l7..7l7..7l7.",
+	"7l77.7l7.77.7l7.77l7",
+	"7l7..7l777777l7..7l7",
+	"7l7..7l77ll77l7..7l7",
+	"7l7..7l77ll77l7..7l7",
+	"7l7..7l777777l7..7l7",
+	"7l77.7l7.77.7l7.77l7",
+	".7l7..7l7..7l7..7l7.",
+	".7l77.777..777.77l7.",
+	"..7l7..........7l7..",
+	"..7l77........77l7..",
+	"...7l7........7l7...",
+	"...777........777...",
+	"....................",
+};
+
+/* color/network: 20 x 20 cells */
+#define PIXEL_COLOR_NETWORK_W 20
+#define PIXEL_COLOR_NETWORK_H 20
+static const char *const PIXEL_COLOR_NETWORK[] = {
+	"..........ssss......",
+	"........ssZZZZss....",
+	".......sZZllllaas...",
+	"......sZllllllaaas..",
+	".....sZalllllaaaaas.",
+	"....sZaaalllaaaaaacs",
+	"....sZllaaaaallllaas",
+	"....slllaaaallllllas",
+	"....saaaaaaaalllllas",
+	".sssssssaaaaalllllcs",
+	"sWWWWWW1saaaaalllacs",
+	"sW222221saaaaallaacs",
+	"sW2lll21saaaaaaaacs.",
+	"sW2lll21saaaaaaacs..",
+	"sW222221saaaaaccs...",
+	"sWWWWWW1ssccccss....",
+	"sW22WWH1s.ssss......",
+	"sWWWWWW1s...........",
+	"s1111111s...........",
+	".sssssss............",
+};
+
+/* color/globe: 19 x 19 cells */
+#define PIXEL_COLOR_GLOBE_W 19
+#define PIXEL_COLOR_GLOBE_H 19
+static const char *const PIXEL_COLOR_GLOBE[] = {
+	".......77777.......",
+	".....773383477.....",
+	"....7338l8l8347....",
+	"...73l8ll8ll8l47...",
+	"..73ll8ll8ll8ll47..",
+	".78888888888888887.",
+	".73ll8lll8lll8ll47.",
+	"73lll8lll8lll8lll47",
+	"73lll8lll8lll8lll47",
+	"7888888888888888887",
+	"73lll8lll8lll8lll47",
+	"74lll8lll8lll8lll47",
+	".73ll8lll8lll8ll47.",
+	".78888888888888887.",
+	"..74ll8ll8ll8ll47..",
+	"...74l8ll8ll8l47...",
+	"....7448l8l8447....",
+	".....774484477.....",
+	".......77777.......",
+};
+
+/* color/padlock: 20 x 20 cells */
+#define PIXEL_COLOR_PADLOCK_W 20
+#define PIXEL_COLOR_PADLOCK_H 20
+static const char *const PIXEL_COLOR_PADLOCK[] = {
+	"....................",
+	".......ffffff.......",
+	"......fWWWWW1f......",
+	".....fW1111111f.....",
+	".....fW1ffff10f.....",
+	".....fW1f..f10f.....",
+	".....fW1f..f10f.....",
+	".....fW1f..f10f.....",
+	"...fffW1ffff10fff...",
+	"..fCCCCCCCCCCCCCCf..",
+	"..fCDDDDDDDDDDDDAf..",
+	"..fCDDDDDffDDDDDAf..",
+	"..fCDDDDffffDDDDAf..",
+	"..fCDDDDDffDDDDDAf..",
+	"..fCDDDDDffDDDDDAf..",
+	"..fCDDDDDffDDDDDAf..",
+	"..fCDDDDDDDDDDDDAf..",
+	"..fDAAAAAAAAAAAAAf..",
+	"...ffffffffffffff...",
+	"....................",
+};
+
+/* color/ssh: 20 x 20 cells */
+#define PIXEL_COLOR_SSH_W 20
+#define PIXEL_COLOR_SSH_H 20
+static const char *const PIXEL_COLOR_SSH[] = {
+	"....................",
+	"....................",
+	"..ssssssssssssssss..",
+	".sWWWWWWWWWWWWWWWWs.",
+	".s11H1D14111111111s.",
+	".s1111111111111111s.",
+	".sdkkkkkkkkkkkkkkds.",
+	".sdkkkkkkkkkkkkkkds.",
+	".sdkklkkkkkkkkkkkds.",
+	".sdkkklkkkkkkkkkkds.",
+	".sdkkkklkkkkkkkkkds.",
+	".sdkkklkkkkkkkkkkds.",
+	".sdkklkkkkkkkkkkkds.",
+	".sdkkkkkklllllkkkds.",
+	".sdkkkkkkkkkkkkkkds.",
+	".sdkkkkkkkkkkkkkkds.",
+	".s2222222222222222s.",
+	"..ssssssssssssssss..",
+	"....................",
+	"....................",
+};
+
+/* color/chip: 20 x 20 cells */
+#define PIXEL_COLOR_CHIP_W 20
+#define PIXEL_COLOR_CHIP_H 20
+static const char *const PIXEL_COLOR_CHIP[] = {
+	"....................",
+	"......ss.ss.ss......",
+	".....s10s10s10s.....",
+	".....s11s11s11s.....",
+	".....s11s11s11s.....",
+	"..sssdddddddddksss..",
+	".s111d22222222k111s.",
+	".s011d22222222k110s.",
+	"..sssd22333422ksss..",
+	".s111d223ll422k111s.",
+	".s011d223ll422k110s.",
+	"..sssd22444422ksss..",
+	".s111d22222222k111s.",
+	".s011d22222222k110s.",
+	"..ssskkkkkkkkkksss..",
+	".....s11s11s11s.....",
+	".....s11s11s11s.....",
+	".....s10s10s10s.....",
+	"......ss.ss.ss......",
+	"....................",
+};
+
+/* color/folder: 20 x 20 cells */
+#define PIXEL_COLOR_FOLDER_W 20
+#define PIXEL_COLOR_FOLDER_H 20
+static const char *const PIXEL_COLOR_FOLDER[] = {
+	"....................",
+	"....................",
+	"....................",
+	"..7777777...........",
+	".7WWWWWW07..........",
+	".7W111110777777777..",
+	".711111111111111107.",
+	".710000000000000007.",
+	".733333333333333347.",
+	".73llllllllllllll47.",
+	".73llllllllllllll47.",
+	".73llllllllllllll47.",
+	".73llllllllllllll47.",
+	".73llllllllllllll47.",
+	".73llllllllllllll47.",
+	".73llllllllllllll47.",
+	".744444444444444447.",
+	"..7777777777777777..",
+	"....................",
+	"....................",
+};
+
+/* color/clock: 20 x 20 cells */
+#define PIXEL_COLOR_CLOCK_W 20
+#define PIXEL_COLOR_CLOCK_H 20
+static const char *const PIXEL_COLOR_CLOCK[] = {
+	"....................",
+	"......ssssssss......",
+	".....s0000dd00s.....",
+	"....s00dddddddds....",
+	"...s0ddWW00WWddds...",
+	"..s0ddWWWkkWWWddds..",
+	".s00dWWWWkkWWWWddds.",
+	".s0dWWWWWkkWWWW1dds.",
+	".s0dWWWWWkkWWWW1dds.",
+	".s0d0WWWWHHkkkW0dds.",
+	".sdd0WWWWHHkkkW0dds.",
+	".sddWWWWWWWWWWW1dds.",
+	".s0dWWWWWWWWWWW1dds.",
+	".s0ddWWWWWWWWW1ddds.",
+	"..sdddWWWWWWW1ddds..",
+	"...sddd110011ddds...",
+	"....sdddddddddds....",
+	".....sdddddddds.....",
+	"......ssssssss......",
+	"....................",
+};
+
+/* color/record: 20 x 20 cells */
+#define PIXEL_COLOR_RECORD_W 20
+#define PIXEL_COLOR_RECORD_H 20
+static const char *const PIXEL_COLOR_RECORD[] = {
+	"....................",
+	"....................",
+	"...sssss............",
+	"..sddddds...........",
+	".ssdddddssssss....s.",
+	"sd000000000000s..s0s",
+	"sddddddddddddds.s10s",
+	"sd2222HHHH2222ssWW0s",
+	"sd222HIIHHH222sd110s",
+	"sd22HIHHHHHH22sd110s",
+	"sd22HIHHHHHH22sd110s",
+	"sd22HHHHHHJH22sd110s",
+	"sd22HHHHHJJH22sd110s",
+	"sd222HHHJJH222ss110s",
+	"sd2222HHHH2222s.s10s",
+	"skkkkkkkkkkkkks..s0s",
+	".sssssssssssss....s.",
+	"....................",
+	"....................",
+	"....................",
+};
+
+/* color/share-screen: 20 x 20 cells */
+#define PIXEL_COLOR_SHARE_SCREEN_W 20
+#define PIXEL_COLOR_SHARE_SCREEN_H 20
+static const char *const PIXEL_COLOR_SHARE_SCREEN[] = {
+	"....................",
+	"....sssssssssssssss.",
+	"...s000000000000000s",
+	"...sddddddddddddddds",
+	"...sdd33333333333dds",
+	"...sddllllllllllldds",
+	"...sddllllllllllldds",
+	".sssssssslllllllldds",
+	"sWWWWWWW1sllllllldds",
+	"sW2222221sllllllldds",
+	"sW2333321s4444444dds",
+	"sW2llll21sddddddddds",
+	"sW2llll21sddddddddds",
+	"sW2222221s2222sssss.",
+	"sWWWWWWW1s2222sss...",
+	"sWW2WWHW1sddddddds..",
+	"sW222WWH1ssssssss...",
+	"sWW2WWWW1s..........",
+	"s11111111s..........",
+	".ssssssss...........",
+};
+
+/* color/rumble: 20 x 20 cells */
+#define PIXEL_COLOR_RUMBLE_W 20
+#define PIXEL_COLOR_RUMBLE_H 20
+static const char *const PIXEL_COLOR_RUMBLE[] = {
+	"....................",
+	"....................",
+	"....ee........ee....",
+	"....................",
+	".....2222..2222.....",
+	"....2WWWW22WWWW2....",
+	"e..2WWWWWWWWWWWW2..e",
+	"e.2WWW2WWWWWWllWW2.e",
+	"e.2WW222WWWWWllWW2.e",
+	"..2WWW2WWW1WWWWWW2..",
+	"..2WWWWWWWWWWWWW12..",
+	"e.2WWWW111111WWW12.e",
+	"e.2WWW12222221WW12.e",
+	"e.2WW12......21W12.e",
+	"...212........212...",
+	"....2..........2....",
+	"....................",
+	"....................",
+	"....................",
+	"....................",
+};
+
+/* color/lights: 20 x 20 cells */
+#define PIXEL_COLOR_LIGHTS_W 20
+#define PIXEL_COLOR_LIGHTS_H 20
+static const char *const PIXEL_COLOR_LIGHTS[] = {
+	"....................",
+	"..D..............D..",
+	"...D....TTTT....D...",
+	".......TDDDDT.......",
+	"......TCCCDDDT......",
+	".....TCCDDDDDDT.....",
+	"....TDCCDDDDDDDT....",
+	"....TDCCDDDDDADT....",
+	".DD.TDDDDeeDDADT.DD.",
+	"....TDDDeDDeDADT....",
+	"....TDDDDeeDDADT....",
+	".....TDDDeeDDDT.....",
+	"......TDDeeAAT......",
+	"......TDDeeAAT......",
+	"...D..T000000T..D...",
+	"......T111111T......",
+	"......T000000T......",
+	".......TddddT.......",
+	"........TTTT........",
+	"....................",
+};
+
+/* color/take-turns: 20 x 20 cells */
+#define PIXEL_COLOR_TAKE_TURNS_W 20
+#define PIXEL_COLOR_TAKE_TURNS_H 20
+static const char *const PIXEL_COLOR_TAKE_TURNS[] = {
+	"..........s.........",
+	".........sls........",
+	"...ssssssslss.......",
+	"..slllllllllls......",
+	"..slsssssslss.......",
+	"..sls.ssssssss......",
+	"....sWWWWWWWW1s.....",
+	"....sWsssssss1s.....",
+	"....sWslWllls1s.....",
+	"....sWsllllls1s.....",
+	"....sWs44444s1s.....",
+	"....sWsssssss1s.sss.",
+	"....sWW2WWWHW1s.sls.",
+	"....sW222WHWW1s.sls.",
+	"....sWW2WssWW1sssls.",
+	".....sssslsssssslls.",
+	".......sllllllllls..",
+	"........sslssssss...",
+	".........sls........",
+	"..........s.........",
+};
+
+/* color/two-handhelds: 20 x 20 cells */
+#define PIXEL_COLOR_TWO_HANDHELDS_W 20
+#define PIXEL_COLOR_TWO_HANDHELDS_H 20
+static const char *const PIXEL_COLOR_TWO_HANDHELDS[] = {
+	"........ssss........",
+	"......ssllllss......",
+	".....slssssssls.....",
+	"......s.slls.s......",
+	"........ssss........",
+	".sssssss.ss.sssssss.",
+	"sWWWWWW1s..s000000ds",
+	"sWsssss1s..s0sssssds",
+	"sWsllls1s..s0slllsds",
+	"sWslWWs1s..s0sWWlsds",
+	"sWs444s1s..s0s444sds",
+	"sWsssss1s..s0sssssds",
+	"sWWWWWW1s..s000000ds",
+	"sW2WWWH1s..s0s000Hds",
+	"s222WHW1s..ssss0H0ds",
+	"sW2WWWW1s..s0s0000ds",
+	"sWWddWW1s..s00ss00ds",
+	"s1111111s..sddddddds",
+	".sssssss....sssssss.",
+	"....................",
+};
+
+/* color/transfer: 20 x 20 cells */
+#define PIXEL_COLOR_TRANSFER_W 20
+#define PIXEL_COLOR_TRANSFER_H 20
+static const char *const PIXEL_COLOR_TRANSFER[] = {
+	"....................",
+	"....................",
+	"....................",
+	"..7777777...........",
+	".7WWWWWW07..........",
+	".7W111110777777777..",
+	".711111111111111107.",
+	".710000000000000007.",
+	".733333333s33333347.",
+	".73llllllsWslllll47.",
+	".73lllllsWWWsllll47.",
+	".73llllsWWWWWslll47.",
+	".73llllsssWssslll47.",
+	".73llllllsWslllll47.",
+	".73llllllsWslllll47.",
+	".73llllllssslllll47.",
+	".744444444444444447.",
+	"..7777777777777777..",
+	"....................",
+	"....................",
+};
+
+/* color/laptop: 20 x 20 cells */
+#define PIXEL_COLOR_LAPTOP_W 20
+#define PIXEL_COLOR_LAPTOP_H 20
+static const char *const PIXEL_COLOR_LAPTOP[] = {
+	"....................",
+	"....................",
+	"...ssssssssssssss...",
+	"..sdddddddddddddks..",
+	"..sd222222222222ks..",
+	"..sd2WWWWllWWWW2ks..",
+	"..sd2WWWWllWWWW2ks..",
+	"..sd2WWWWllWWWW2ks..",
+	"..sd2WllllllllW2ks..",
+	"..sd2WWllllllWW2ks..",
+	"..sd2WWWllllWWW2ks..",
+	"..sd2WWWWllWWWW2ks..",
+	"..sd222222222222ks..",
+	".sskkkkkkkkkkkkkkss.",
+	"sWWWWWWWWWWWWWWWWW0s",
+	"sW11111100001111110s",
+	"s000000000000000000s",
+	".ssssssssssssssssss.",
+	"....................",
+	"....................",
+};
+
 /* color/s-ok: 9 x 9 cells */
 #define PIXEL_COLOR_S_OK_W 9
 #define PIXEL_COLOR_S_OK_H 9
@@ -639,6 +1080,288 @@ static const char *const PIXEL_COLOR_S_WARN[] = {
 	".fDDDDDf.",
 	"fDDDsDDDf",
 	"fffffffff",
+};
+
+/* store/stopped: 22 x 20 cells, its outline with it */
+#define PIXEL_STORE_STOPPED_W 22
+#define PIXEL_STORE_STOPPED_H 20
+static const char *const PIXEL_STORE_STOPPED[] = {
+	"...kkkkkkkkkkk........",
+	"..kgggggggggggk.......",
+	".kgwwwwwwwwwwwgk......",
+	"kgggggggggggggggk.....",
+	"kgggggggggggggggk.....",
+	"kgggggggggggggggk.....",
+	"kggggggggggggkkkkk....",
+	"kgggggggggggkkWWWWk...",
+	"kgggggggggggkWWkkWWk..",
+	"kgggggggggggkWWkkWWk..",
+	"kgggggggggggkWWkkWWk..",
+	"kgggggggggkkkWWkkWWkk.",
+	"kgggggggggkyyyyyyyyyyk",
+	"kgggggggggkyyyyyyyyyyk",
+	"kgggggggggkyyyyssyyyyk",
+	".kddddddddkyyyyssyyyyk",
+	"..kkkkkkkkkyyyyyyyyyyk",
+	"..........kyyyyyyyyyyk",
+	"..........kYYYYYYYYYYk",
+	"...........kkkkkkkkkk.",
+};
+
+/* store/torn: 17 x 21 cells, its outline with it */
+#define PIXEL_STORE_TORN_W 17
+#define PIXEL_STORE_TORN_H 21
+static const char *const PIXEL_STORE_TORN[] = {
+	".kkkkkkkkkkk.....",
+	"kWWWWWWWWWWgk....",
+	"kWWWWWWWWWWWgk...",
+	"kWWggggggWWWWgk..",
+	"kWWWWWWWWWWWWWWk.",
+	"kWWgggggggggWWWk.",
+	"kWWWWWWWWWWWWWWk.",
+	"kWWggggggWWWWWWk.",
+	"kWWWWWWWWWWWWWWk.",
+	"kWWkkWWWWkkWWWWk.",
+	"kWk..kWWk..kWWk..",
+	".k.kk.kk.kk.kk.k.",
+	"..kWWk..kWWk..kWk",
+	".kWWWWkkWWWWkkWWk",
+	".kWWWWWWWWWWWWWWk",
+	".kWWggggggggWWWWk",
+	".kWWWWWWWWWWWWWWk",
+	".kWWggggggWWWWWWk",
+	".kWWWWWWWWWWWWWWk",
+	".kwwwwwwwwwwwwwwk",
+	"..kkkkkkkkkkkkkk.",
+};
+
+/* store/update: 16 x 21 cells, its outline with it */
+#define PIXEL_STORE_UPDATE_W 16
+#define PIXEL_STORE_UPDATE_H 21
+static const char *const PIXEL_STORE_UPDATE[] = {
+	"..kkkkkkkkkkkk..",
+	".kwwwwwwwwwwwwk.",
+	"kggggggggggggggk",
+	"kgssssssssssssgk",
+	"kgsssssllsssssgk",
+	"kgssssllllssssgk",
+	"kgsssllllllsssgk",
+	"kgssllllllllssgk",
+	"kgssssllllssssgk",
+	"kgssssLLLLssssgk",
+	"kgssssssssssssgk",
+	"kggggggggggggggk",
+	"kggggggggggggggk",
+	"kgggdgggggggWWgk",
+	"kggdddggggggWWgk",
+	"kgggdggggWWggggk",
+	"kggggggggWWggggk",
+	"kggggggggggggggk",
+	"kggggggggggggggk",
+	"kddddddddddddddk",
+	".kkkkkkkkkkkkkk.",
+};
+
+/* store/shut: 22 x 20 cells, its outline with it */
+#define PIXEL_STORE_SHUT_W 22
+#define PIXEL_STORE_SHUT_H 20
+static const char *const PIXEL_STORE_SHUT[] = {
+	"...kkkkkkkkkkkkkkkk...",
+	"..kddddddddddddddddk..",
+	".klllWWWlllWWWlllWWWk.",
+	"kllllWWWlllWWWlllWWWWk",
+	"kllllWWWlllWWWlllWWWWk",
+	"kLLLLwwwLLLwwwLLLwwwwk",
+	".kkbbbbbbbbbbbbbbbbkk.",
+	"..kbggggggggggggggbk..",
+	"..kbddddddddddddddbk..",
+	"..kbggggggggggggggbk..",
+	"..kbddddddddddddddbk..",
+	"..kbggggggggggggggbk..",
+	"..kbddddddddddddddbk..",
+	"..kbgggggWWWWgggggbk..",
+	"..kbdddddWddWdddddbk..",
+	"..kbggggyyyyyyggggbk..",
+	"..kbddddyysyyyddddbk..",
+	"..kbggggYYYYYYggggbk..",
+	"..kBBBBBBBBBBBBBBBBk..",
+	"...kkkkkkkkkkkkkkkk...",
+};
+
+/* store/offline: 22 x 22 cells, its outline with it */
+#define PIXEL_STORE_OFFLINE_W 22
+#define PIXEL_STORE_OFFLINE_H 22
+static const char *const PIXEL_STORE_OFFLINE[] = {
+	"........kkkkkk........",
+	"......kkggggggkk......",
+	".....kggwwgdddggk.....",
+	"....kgWwwwwgdddwwk....",
+	"...kgWwwwwwgddwwwgk...",
+	"..kgdwwwwwwgddwwwwgk..",
+	"..kgdwwwwwgddddwwwgk..",
+	".kgdddwwwwgddddwwwwgk.",
+	"kgdddddwwgddddddwwwggk",
+	"kgddddddwwgddddddwwggk",
+	"kgdddddwwwwwgdddddgkgk",
+	"kgdddddwwwwwwgdddkkkgk",
+	"kgddddddwwwwwgdddkkkgk",
+	"kgddddddwwwwgdddkkkkgk",
+	".kgddddddwwwgddkkkkgk.",
+	"..kgdddddwwgddkkkkgk..",
+	"..kgdddddwgddkkkkkgk..",
+	"...kgddddgddkkkkkgk...",
+	"....kgddddkkkkkkgk....",
+	".....kggkkkkkkggk.....",
+	"......kkggggggkk......",
+	"........kkkkkk........",
+};
+
+/* things/key: 18 x 10 cells, its outline with it */
+#define PIXEL_THINGS_KEY_W 18
+#define PIXEL_THINGS_KEY_H 10
+static const char *const PIXEL_THINGS_KEY[] = {
+	"....kkkk..........",
+	"...kyyyyk.........",
+	"..kyyyyyyk........",
+	".kyyykkyyykkkkkkk.",
+	".kyyk..kyyyyyyyyyk",
+	".kyyk..kyyyyyyyyyk",
+	".kyyykkyyykkyykyyk",
+	"..kyyyyyyk.kyykyyk",
+	"...kYYYYk..kYYkYYk",
+	"....kkkk....kk.kk.",
+};
+
+/* things/immich-server: 22 x 16 cells, its outline with it */
+#define PIXEL_THINGS_IMMICH_SERVER_W 22
+#define PIXEL_THINGS_IMMICH_SERVER_H 16
+static const char *const PIXEL_THINGS_IMMICH_SERVER[] = {
+	".kkkkkkkkkkkkkkkkkkkk.",
+	"kddddddddddddddddddddk",
+	"kddddddddddddddddddddk",
+	"kddlldddggggggggggdddk",
+	"kddllddddddddddddddddk",
+	"kdddddddggggggdddddddk",
+	"kddddddddddddddddddddk",
+	".kkkkkkkkkkkkkkkkkkkk.",
+	"kddddddddddddddddddddk",
+	"kddddddddddddddddddddk",
+	"kddlldddggggggggggdddk",
+	"kddllddddddddddddddddk",
+	"kdddddddggggggdddddddk",
+	"kddddddddddddddddddddk",
+	".kkdddkkkkkkkkkkdddkk.",
+	"...kkk..........kkk...",
+};
+
+/* things/phone: 12 x 17 cells, its outline with it */
+#define PIXEL_THINGS_PHONE_W 12
+#define PIXEL_THINGS_PHONE_H 17
+static const char *const PIXEL_THINGS_PHONE[] = {
+	".kkkkkkkkkk.",
+	"kddddddddddk",
+	"kdssssssssdk",
+	"kdsllssgssdk",
+	"kdsllsgggsdk",
+	"kdssssssssdk",
+	"kdsggggggsdk",
+	"kdsggggssddk",
+	"kdssssssssdk",
+	"kdsllllllsdk",
+	"kdsllllllsdk",
+	"kdssssssssdk",
+	"kdsggggggsdk",
+	"kdssssssssdk",
+	"kddddggddddk",
+	"kddddddddddk",
+	".kkkkkkkkkk.",
+};
+
+/* things/album-deleted: 14 x 14 cells, its outline with it */
+#define PIXEL_THINGS_ALBUM_DELETED_W 14
+#define PIXEL_THINGS_ALBUM_DELETED_H 14
+static const char *const PIXEL_THINGS_ALBUM_DELETED[] = {
+	".....kkkk.....",
+	".kkkkddddkkkk.",
+	"kddddddddddddk",
+	"kddddddddddddk",
+	".kggggggggggk.",
+	".kgdggdggdggk.",
+	".kgdggdggdggk.",
+	".kgdggdggdggk.",
+	".kgdggdggdggk.",
+	".kgdggdggdggk.",
+	".kgdggdggdggk.",
+	".kggggggggggk.",
+	"..kggggggggk..",
+	"...kkkkkkkk...",
+};
+
+/* parts/mp4-songs: 16 x 17 cells */
+#define PIXEL_PARTS_MP4_SONGS_W 16
+#define PIXEL_PARTS_MP4_SONGS_H 17
+static const char *const PIXEL_PARTS_MP4_SONGS[] = {
+	".............ss.",
+	"..........sss5s.",
+	".......sss55DDs.",
+	"....sss55DDDD6s.",
+	"....s5DDDD666As.",
+	"....s5D6AAssDAs.",
+	"....s5ss...sDAs.",
+	"....s5s....sDAs.",
+	"....s5s....sDAs.",
+	"....s5s..sssDAs.",
+	"....s5s.s55DDAs.",
+	"..sssDs.s5DDDAs.",
+	".s55DDs.s6DD6As.",
+	"s5DDDDs..sssss..",
+	"s6DDD6s.........",
+	".s66As..........",
+	"..sss...........",
+};
+
+/* parts/mp4-lyrics: 18 x 16 cells */
+#define PIXEL_PARTS_MP4_LYRICS_W 18
+#define PIXEL_PARTS_MP4_LYRICS_H 16
+static const char *const PIXEL_PARTS_MP4_LYRICS[] = {
+	"..ssssssssssssss..",
+	".sWWWWWWWWWWWWW1s.",
+	"sWWZZZZZZZZZZZZ10s",
+	"sWZaaaaaaaaaaaa10s",
+	"sWaaWWWWWWWWWWa10s",
+	"sWaaaaaaaaaaaaa10s",
+	"sWaaWWWWWWWaaaa10s",
+	"sWaaaaaaaaaaaaa10s",
+	"sWaaWWWWWWWWWWa10s",
+	"sWaaaaaaaaaaaaa10s",
+	"s1ccccccccccccc10s",
+	".s0000cccc000000s.",
+	"..sssscaasssssss..",
+	"....s1cas.........",
+	"....s1as..........",
+	"....sss...........",
+};
+
+/* parts/mp4-search: 18 x 16 cells */
+#define PIXEL_PARTS_MP4_SEARCH_W 18
+#define PIXEL_PARTS_MP4_SEARCH_H 16
+static const char *const PIXEL_PARTS_MP4_SEARCH[] = {
+	"....sssssss.......",
+	"..ss1111110ss.....",
+	".s1WZZZZZZZ10s....",
+	".s1ZWWZaaaaZ0s....",
+	"s1ZWZZaaaaaaZ0s...",
+	"s1ZWZaaaaaaaZ0s...",
+	"s1ZZaaaaaaacZ0s...",
+	"s1ZaaaaaaaccZ0s...",
+	"s0ZaaaaaacccZ0s...",
+	".s0ZaaaacccZ0s....",
+	".s00ZZZZZZZ00ss...",
+	"..ss0000000ss6As..",
+	"....sssssss.s5DAs.",
+	".............s5DAs",
+	"..............s6As",
+	"...............ss.",
 };
 
 #endif /* ZYPEROS_TOASTART_PIXELS_H */

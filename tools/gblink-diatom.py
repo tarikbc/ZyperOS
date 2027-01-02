@@ -32,6 +32,17 @@ game's own screen (SAVE's preview=, the frame as Diatom has it).
              never held again
           F  a connection where there is no game is closed at once (LINK
              on=0), and the next game begins with no link
+          G  the joiner's game at its title, off the link, and the host's
+             clocks a transfer: the host's Diatom has its turns. PAUSED
+             for=linkwait once the wait is as long as RUN's loadhold=, the
+             joiner's game running on; a save in the wait, the player's own
+             menu (PAUSE over that pause) and the pause again after it;
+             LINKBACK as the joiner's game listens, and every byte good on
+             both sides
+          H  the same with no loadhold=: a menu opens in the wait within a
+             second, and STOP ends the game within two
+          I  the joiner's game ends in the wait: the host's is let go and
+             held for the link lost within a second
         skips (exit 0, "skipped") with no core built for this computer:
         tools/gblink-core.sh builds it
 
@@ -146,8 +157,8 @@ class Diatom:
             self.buf += d
         return None
 
-    def run(self, core, rom):
-        self.send(f"RUN\tcore={core}\trom={rom}\tpreview={self.tmp}/pause.bmp")
+    def run(self, core, rom, more=""):
+        self.send(f"RUN\tcore={core}\trom={rom}\tpreview={self.tmp}/pause.bmp{more}")
         return self.wait("RUNNING", 10) is not None
 
     def lines(self):
@@ -254,6 +265,77 @@ def ck(ok, what, got=None):
 
 
 def passed(v): return v and v.get("STATUS") == "PASS"
+
+
+def let_go(d):
+    """As d's launcher does for the other one's menu: RESUME at LINKBACK"""
+    if d.wait("PAUSED\tfor=link", 0.2) and d.wait("LINKBACK", 3): d.send("RESUME")
+
+
+def waits(core, binary, tmp):
+    """G, H and I: the host's game clocks, the joiner's is at its title"""
+    roms = {}
+    for name in ("host", "joiner"):
+        roms[name] = os.path.join(tmp, f"{name}-waits.gb")
+        with open(roms[name], "wb") as f: f.write(gbrom.rom(title_screen=name == "joiner"))
+    for case in "GHI":
+        # START a second in. The joiner's SELECT some twelve after that, in G.
+        srv = Diatom(f"host{case}", binary, tmp, {"DIATOM_INPUT_SCRIPT": "60:start;66:"})
+        cli = Diatom(f"joiner{case}", binary, tmp, {"DIATOM_INPUT_SCRIPT": "800:select;806:"} if case == "G" else None)
+        a, b = pair()
+        try:
+            for d in (srv, cli): d.wait("READY", 5)
+            ck(cli.run(core, roms["joiner"]) and srv.run(core, roms["host"], "\tloadhold=500" if case != "H" else "")
+               and cli.link(b) and srv.link(a), f"{case}  both games run, linked")
+            a.close(); b.close()        # the last copies but the two Diatoms'
+            if case == "H":
+                time.sleep(3)
+                t = time.time()
+                srv.send("PAUSE")
+                ck(srv.wait("PAUSED", 3) and time.time() - t <= 1.0,
+                   "H  a menu opens while the game waits (PAUSED within a second)", round(time.time() - t, 2))
+                srv.send("RESUME")
+                time.sleep(0.5)
+                t = time.time()
+                srv.send("STOP")
+                srv.exited = srv.wait("EXIT", 5) is not None
+                ck(srv.exited and time.time() - t <= 2.0, "H  STOP ends the game while it waits, within two seconds",
+                   round(time.time() - t, 2))
+                continue
+            held = srv.wait("PAUSED\tfor=linkwait", 5)
+            ck(held is not None, f"{case}  the host's game waits for the joiner's (PAUSED for=linkwait)")
+            if not held: continue
+            if case == "I":
+                cli.send("STOP")
+                t = time.time()
+                back = srv.wait("LINKBACK", 3)
+                srv.send("RESUME")
+                lost = srv.wait("PAUSED\tfor=linklost", 3)
+                ck(back and lost and time.time() - t <= 1.0,
+                   "I  the joiner's game ended in the wait: the host's held for the link lost within a second",
+                   (back, lost, round(time.time() - t, 2)))
+                continue
+            srv.send(f"SAVE\tpath={srv.tmp}/wait.state")
+            ck(srv.wait("SAVED", 5) is not None, "G  a save in the wait")
+            ck(not [l for l in cli.lines() if l.startswith("PAUSED")], "G  the joiner's game runs on")
+            srv.send("PAUSE")           # the launcher's, for MENU over its page
+            let_go(cli)
+            srv.send("RESUME")
+            let_go(cli)
+            ck(srv.wait("PAUSED\tfor=linkwait", 3) is not None, "G  the player's own menu over it, and the wait again after")
+            ck(srv.wait("LINKBACK", 1) is None, "G  it waits on while the joiner's is at its title")
+            ck(srv.wait("LINKBACK", 20) is not None, "G  let go as the joiner's game listens (LINKBACK)")
+            srv.send("RESUME")
+            end, vs, vc = time.time() + 30, None, None
+            while time.time() < end and not (passed(vs) and passed(vc)):
+                time.sleep(1)
+                vs, _ = srv.look()
+                vc, _ = cli.look()
+            ck(passed(vs) and passed(vc) and vs["BAD"] == 0 and vc["BAD"] == 0,
+               "G  both screens say PASS: no byte lost, made twice or made up", (vs, vc))
+        finally:
+            for d in (srv, cli): d.end()
+            for s in (a, b): s.close()
 
 
 def check(args):
@@ -397,6 +479,7 @@ def check(args):
                             os.path.join(args.keep, f"{d.name}.bmp"))
                 shutil.copy(os.path.join(d.tmp, "diatom.log"),
                             os.path.join(args.keep, f"{d.name}.log"))
+        waits(core, binary, tmp)
     finally:
         for d in sides: d.end()
         for c in cables: c.end()
@@ -405,7 +488,7 @@ def check(args):
         print(f"gblink: {len(fails)} failed")
         return 1
     print("gblink: two Diatoms linked: bytes cross both ways on both clocks, a menu on one pauses both, "
-          "a link lost holds both until Link Again or Keep Playing")
+          "a link lost holds both until Link Again or Keep Playing, and a wait for the other game keeps menus and quit")
     return 0
 
 

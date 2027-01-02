@@ -121,7 +121,7 @@ void usb_computer_toast(const char *line, bool key);
  * asked about, so it stayed unpowered). True when one was asked: the
  * caller's screen is to be drawn again and its input is stale. */
 bool usb_questions(app *a);
-void replug_draw_at(SDL_Renderer *r);
+void replug_say(void);
 void replug_overlay(SDL_Renderer *r);
 void replug_game_tick(void);
 

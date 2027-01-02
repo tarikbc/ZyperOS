@@ -255,14 +255,13 @@ typedef struct {
 	unsigned    lib;  /* shelves_gen as `g` was found (info_here) */
 	game_info   gi;
 	menu_style  st;   /* the accent follows the OWNING system, which can move */
-	/* Delete Game took the game: the page closes, and this is said after */
+	/* Delete Game took the game: the page closes */
 	bool        deleted;
 	/* Y, or A on Favorite, changed the favorite: the Favorites
 	 * shelf is rebuilt once the page has closed */
 	bool        fav_changed;
 	/* Add to Collection changed a collection: Collections the same */
 	bool        coll_changed;
-	char        said[192];
 	/* The Core row's choices by place (menu.h's menu_choice): the shelf's,
 	 * then each core the shelf offers, those that open the game, in the
 	 * order Left and Right step them (core_game_choices, core_game_step);
@@ -497,7 +496,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		 * one, so the list has what it needs without reloading it. Over the
 		 * shelf rather than a paused frame: no game is running here. */
 		if (c->gi.has_cheevos) cheevos_screen(a, NULL, true);
-		else if (c->gi.cheevos_unchecked) cheevos_unchecked_message(a);
+		else if (c->gi.cheevos_unchecked) cheevos_unchecked_say();
 		return MENU_STAY;
 	}
 
@@ -509,13 +508,11 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		bool here = true;
 
 		snprintf(was, sizeof was, "%s", c->g->file);
-		c->said[0] = '\0';
-		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said, c->file, sizeof c->file)) {
+		if (game_rename(a, c->owner, c->g, c->file, sizeof c->file)) {
 			here = info_find(c);
 			c->st.accent = a->sys.systems[c->owner].accent;
 			share_pick_follow(a, owner, was, card, sib, here ? c->g : NULL);
 		}
-		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
 		if (!here) return MENU_DONE;
 		gi_gather(a, c->owner, c->g, &c->gi);
 		plat_input_flush();
@@ -540,19 +537,17 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_DELETE))) {
 		/* Gone: this page describes a game that is not there, so it closes
-		 * onto the shelf as it is now, and the message follows it. Still
+		 * onto the shelf as it is now, under the toast that says so. Still
 		 * here (Cancel, a BIOS, a refusal): the page stays, as it was. */
 		char was[LIB_PATH];
 		const int owner = c->owner, card = c->g->card, sib = c->g->sib;
 
 		snprintf(was, sizeof was, "%s", c->g->file);
-		c->said[0] = '\0';
-		if (game_delete(a, c->owner, c->g, c->said, sizeof c->said)) {
+		if (game_delete(a, c->owner, c->g)) {
 			c->deleted = true;
 			share_pick_follow(a, owner, was, card, sib, NULL);
 			return MENU_DONE;
 		}
-		if (c->said[0]) result_message(a, T(S_GAMEMENU_DELETE), c->said);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
 		return MENU_STAY;
@@ -614,8 +609,6 @@ static void info_run(info_ctx *c)
 	if (snapshelf_media_gen() != media) free_all_textures(a);
 	if (c->fav_changed) refresh_favorites_shelf(a);
 	if (c->coll_changed && !c->deleted) refresh_collections_shelf(a);
-	if (c->deleted && c->said[0] && a->running)
-		result_message(a, T(S_GAMEMENU_DELETE), c->said);
 }
 
 void game_info_screen(app *a)

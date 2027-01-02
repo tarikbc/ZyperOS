@@ -60,6 +60,9 @@ void mm_reset(void);
 /* How many screens are open, MP4's shelf counted; the level of the top one. */
 int mm_depth(void);
 
+/* The top one has no panel: a base, or the shelf with nothing open. */
+bool mm_on_base(void);
+
 /* A screen with a panel opens at `now`. On a base its panel and the scrim
  * arrive together, and a leave still going over the base is cut. Over a
  * panel, the panel on screen leaves first when there is one (`shown`), then

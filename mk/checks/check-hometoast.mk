@@ -2,8 +2,9 @@ CHECKS += check-hometoast
 #| the top bar under a toast of the launcher's own (src/hometoast.c), frame by frame on a clock of its
 #| own: the clock and the battery go as a long toast comes, a short one leaves them, and they are whole
 #| in the last frame drawn after one toast, two and three in a row, one in another's place, one taken
-#| away early at any moment, the level bar over it, and a song's or the library's cut off (skips
-#| without SDL2)
+#| away early at any moment, the level bar over it, and a song's or the library's cut off. And its
+#| words: a text's first sentence the news, the rest the detail, a name whole; one that stands for as
+#| long as its cause does; one said before work that draws nothing (skips without SDL2)
 
 HOMETOAST_PKG := sdl2 SDL2_ttf
 

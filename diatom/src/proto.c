@@ -975,6 +975,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * the game (STOP, QUIT). SAVE, LOAD and RESET are refused, as in
 		 * the other hold. Additive, so proto stays 14: an old launcher
 		 * shows its menu for a pause it does not know. */
+		/* PAUSED for=linkwait: a transfer of this game's went out on the
+		 * Link Cable, and the other one's game has not answered it for as
+		 * long as RUN's loadhold=, its player not in the two-player mode
+		 * yet. Paused between two turns, not inside the core, so SAVE, LOAD
+		 * and RESET are taken, and the other game runs on (no HOLD), which
+		 * it has to for this. LINKBACK once the link has something, as in
+		 * the holds; PAUSE makes it this player's own menu. Additive. */
 		/* RUN paused=1: the game starts paused on its first frame. The
 		 * warmup is not shown, a GPU core's state goes in, the launcher's
 		 * lines up to its PAUSE are taken, then the one frame the game is

@@ -5,6 +5,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "devmode.h"
+#include "hometoast.h"
 #include "keyhints.h"
 #include "mdns.h"
 #include "share_screen.h"
@@ -382,42 +383,31 @@ int dev_rows(menu_row rows[DEV_ROWS], char lines[DEV_LINES][DEV_LINE], bool over
 	return n;
 }
 
-/* SSH over Wi-Fi's message, as it is turned on: only a key signs in over
- * Wi-Fi, and how the first key gets on; up to four balanced lines, as
- * Automatic's, and the one key that closes it under them, B as a message
- * is dismissed (DESIGN.md 11.8) and as the launcher's one-button legends
- * say it (b_legend) */
-int dev_wifi_lines(app *a, char lines[4][LB_LINE], menu_row rows[5])
+/* As SSH over Wi-Fi is turned on: only a key signs in over it, and how the
+ * first key gets on */
+void dev_wifi_say(void)
 {
-	int w = menu_std_width(a), i;
-	int n = ui_balance_lines(ui_font(UI_F_MENU), T(S_DEVMODE_WIFI_SAID), w, 4, lines);
-
-	ui_fit_drawn(T(S_DEVMODE_WIFI_SAID));
-	for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
-	rows[n++] = MENU_NOTE(b_legend(S_KEYHINT_CLOSE));
-	return n;
+	hometoast_sentences(TOASTART_KEY, TOAST_PLAIN, T(S_DEVMODE_WIFI_SAID), true);
 }
 
-/* SSH over USB's message, as it is turned on: what the port gives up while
- * it is on, and the cable to use; as SSH over Wi-Fi's */
-int dev_usb_lines(app *a, char lines[4][LB_LINE], menu_row rows[5])
+/* As SSH over USB is turned on: what the port gives up while it is on, and the
+ * cable to use */
+void dev_usb_say(void)
 {
-	int w = menu_std_width(a), i;
-	int n = ui_balance_lines(ui_font(UI_F_MENU), T(S_DEVMODE_USB_SAID), w, 4, lines);
-
-	ui_fit_drawn(T(S_DEVMODE_USB_SAID));
-	for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
-	rows[n++] = MENU_NOTE(b_legend(S_KEYHINT_CLOSE));
-	return n;
+	hometoast_sentences(TOASTART_CABLE, TOAST_PLAIN, T(S_DEVMODE_USB_SAID), true);
 }
 
-static void dev_usb_message(app *a)
+/* SSH over USB asked for with something in the port, which it waits for */
+void dev_usb_later_say(void)
 {
-	char lines[4][LB_LINE];
-	menu_row rows[5];
-	int n = dev_usb_lines(a, lines, rows);
+	hometoast_sentences(TOASTART_CABLE, TOAST_WARNING, T(S_DEVMODE_USB_LATER), true);
+}
 
-	timed_message(a, T(S_DEVMODE_USB), rows, n, menu_std_width(a), MENU_ZYPEROS);
+/* Developer Mode turned on or off, from About */
+void dev_mode_say(bool on)
+{
+	if (on) hometoast_about(TOASTART_SSH, TOAST_DONE, T(S_DEVMODE_IS_ON), T(S_DEVMODE_WHERE), true);
+	else hometoast_say(TOASTART_SSH, TOAST_PLAIN, T(S_DEVMODE_IS_OFF), true);
 }
 
 bool dev_usb_on(void)
@@ -501,15 +491,6 @@ bool dev_usb_cable_ask(app *a, const menu_style *over, void *ctx)
 	return true;
 }
 
-static void dev_wifi_message(app *a)
-{
-	char lines[4][LB_LINE];
-	menu_row rows[5];
-	int n = dev_wifi_lines(a, lines, rows);
-
-	timed_message(a, T(S_DEVMODE_WIFI), rows, n, menu_std_width(a), MENU_ZYPEROS);
-}
-
 typedef struct {
 	int           nkeys;                 /* the keys SSH takes, read as the page opens */
 	char          lines[DEV_LINES][DEV_LINE];
@@ -546,7 +527,7 @@ static menu_result dev_key(app *a, void *ctx, in_button key, int sel)
 		fprintf(stderr, "devmode: SSH over Wi-Fi %s\n", on ? "on" : "off");
 		g_dv.at = 0;                             /* followed at once */
 		dev_ssh_tick();
-		if (on) dev_wifi_message(a);
+		if (on) dev_wifi_say();
 		return MENU_CHANGED;
 	}
 	if (sel == DEV_ROW_USB) {
@@ -554,7 +535,7 @@ static menu_result dev_key(app *a, void *ctx, in_button key, int sel)
 
 		dev_usb_set(on);
 		/* What the port gives up, where it gives something up */
-		if (on && plat_usb_port()->host_default) dev_usb_message(a);
+		if (on && plat_usb_port()->host_default) dev_usb_say();
 		return MENU_CHANGED;
 	}
 	return MENU_STAY;

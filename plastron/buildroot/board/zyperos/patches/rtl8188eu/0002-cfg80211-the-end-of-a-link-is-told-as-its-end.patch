@@ -1,0 +1,106 @@
+From: ZyperOS
+Subject: [PATCH] cfg80211: the end of a link is told as its end
+
+A network that goes away with no deauth (a router that restarts, a handheld
+that hosted a match and was switched off) left the adapter unable to join any
+network until it was taken out.
+
+The driver looks for the network again by itself (CONFIG_LAYER2_ROAMING), and
+rtw_indicate_disconnect() clears _FW_LINKED as that begins, with nothing told.
+When it gives up, rtw_cfg80211_indicate_disconnect() asks _FW_LINKED whether
+there was a link, finds none, and reports a failed connect in place of a
+disconnect. Until Linux 5.19 that was of no matter: a failed connect let go of
+the link too. Since 6.0 cfg80211 keeps the link in wdev->connected, which
+cfg80211_disconnected() clears and a failed connect does not. It stays set:
+each connect after it gets -EALREADY from cfg80211_connect() and never reaches
+the driver, and with no SSID held cfg80211_disconnect() does not either. A
+disconnect that is asked for while the driver roams ends the same way.
+
+So the driver keeps what cfg80211 was last told, and that decides. The report
+and its mark are one step under a lock, since the driver's thread, its timer
+and an ioctl can each report. brcmfmac keeps the same mark
+(BRCMF_VIF_STATUS_CONNECTED), and Realtek's newer drivers ask for a connect
+under way, with its own lock, and no longer _FW_LINKED. Roaming stays as it is.
+---
+--- a/ioctl_cfg80211.c
++++ b/ioctl_cfg80211.c
+@@ -629,6 +629,8 @@ void rtw_cfg80211_indicate_connect(_adapter *padapter)
+ 	struct mlme_priv *pmlmepriv = &padapter->mlmepriv;
+ 	struct wlan_network  *cur_network = &(pmlmepriv->cur_network);
+ 	struct wireless_dev *pwdev = padapter->rtw_wdev;
++	struct rtw_wdev_priv *pwdev_priv = adapter_wdev_data(padapter);
++	unsigned long irqL;
+ #ifdef CONFIG_P2P
+ 	struct wifidirect_info *pwdinfo = &(padapter->wdinfo);
+ #endif
+@@ -739,12 +741,15 @@ check_bss:
+ 		#if LINUX_VERSION_CODE < KERNEL_VERSION(3, 11, 0) || defined(COMPAT_KERNEL_RELEASE)
+ 		RTW_INFO("pwdev->sme_state(b)=%d\n", pwdev->sme_state);
+ 		#endif
++		_enter_critical_bh(&pwdev_priv->link_told_lock, &irqL);
++		pwdev_priv->link_told = true;
+ 		cfg80211_connect_result(padapter->pnetdev, cur_network->network.MacAddress
+ 			, pmlmepriv->assoc_req + sizeof(struct rtw_ieee80211_hdr_3addr) + 2
+ 			, pmlmepriv->assoc_req_len - sizeof(struct rtw_ieee80211_hdr_3addr) - 2
+ 			, pmlmepriv->assoc_rsp + sizeof(struct rtw_ieee80211_hdr_3addr) + 6
+ 			, pmlmepriv->assoc_rsp_len - sizeof(struct rtw_ieee80211_hdr_3addr) - 6
+ 			, WLAN_STATUS_SUCCESS, GFP_ATOMIC);
++		_exit_critical_bh(&pwdev_priv->link_told_lock, &irqL);
+ 		#if LINUX_VERSION_CODE < KERNEL_VERSION(3, 11, 0) || defined(COMPAT_KERNEL_RELEASE)
+ 		RTW_INFO("pwdev->sme_state(a)=%d\n", pwdev->sme_state);
+ 		#endif
+@@ -755,6 +760,8 @@ void rtw_cfg80211_indicate_disconnect(_adapter *padapter, u16 reason, u8 locally
+ {
+ 	struct mlme_priv *pmlmepriv = &padapter->mlmepriv;
+ 	struct wireless_dev *pwdev = padapter->rtw_wdev;
++	struct rtw_wdev_priv *pwdev_priv = adapter_wdev_data(padapter);
++	unsigned long irqL;
+ #ifdef CONFIG_P2P
+ 	struct wifidirect_info *pwdinfo = &(padapter->wdinfo);
+ #endif
+@@ -811,7 +818,14 @@ void rtw_cfg80211_indicate_disconnect(_adapter *padapter, u16 reason, u8 locally
+ 		RTW_INFO("pwdev->sme_state(a)=%d\n", pwdev->sme_state);
+ 		#else
+ 
+-		if (check_fwstate(&padapter->mlmepriv, _FW_LINKED)) {
++		/*
++		 * What cfg80211 was told decides, not _FW_LINKED: roaming
++		 * clears that one before it knows if it finds the network
++		 * again, and a failed connect ends no link for cfg80211.
++		 */
++		_enter_critical_bh(&pwdev_priv->link_told_lock, &irqL);
++		if (pwdev_priv->link_told) {
++			pwdev_priv->link_told = false;
+ 			#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 2, 0))
+ 			RTW_INFO(FUNC_ADPT_FMT" call cfg80211_disconnected\n", FUNC_ADPT_ARG(padapter));
+ 			cfg80211_disconnected(padapter->pnetdev, reason, NULL, 0, locally_generated, GFP_ATOMIC);
+@@ -824,6 +838,7 @@ void rtw_cfg80211_indicate_disconnect(_adapter *padapter, u16 reason, u8 locally
+ 			cfg80211_connect_result(padapter->pnetdev, NULL, NULL, 0, NULL, 0,
+ 				WLAN_STATUS_UNSPECIFIED_FAILURE, GFP_ATOMIC);
+ 		}
++		_exit_critical_bh(&pwdev_priv->link_told_lock, &irqL);
+ 		#endif
+ 	}
+ }
+@@ -7017,6 +7032,8 @@ int rtw_wdev_alloc(_adapter *padapter, struct wiphy *wiphy)
+ 	pwdev_priv->padapter = padapter;
+ 	pwdev_priv->scan_request = NULL;
+ 	spin_lock_init(&pwdev_priv->scan_req_lock);
++	pwdev_priv->link_told = false;
++	spin_lock_init(&pwdev_priv->link_told_lock);
+ 
+ 	pwdev_priv->p2p_enabled = false;
+ 	pwdev_priv->probe_resp_ie_update_time = jiffies;
+--- a/ioctl_cfg80211.h
++++ b/ioctl_cfg80211.h
+@@ -113,6 +113,10 @@ struct rtw_wdev_priv {
+ 	struct cfg80211_scan_request *scan_request;
+ 	_lock scan_req_lock;
+ 
++	/* cfg80211 was last told of a link, and not yet of its end */
++	bool link_told;
++	_lock link_told_lock;
++
+ 	struct net_device *pmon_ndev;/* for monitor interface */
+ 	char ifname_mon[IFNAMSIZ + 1]; /* interface name for monitor interface */
+ 
