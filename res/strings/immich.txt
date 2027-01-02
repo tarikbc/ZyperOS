@@ -714,12 +714,12 @@ ru = Удалите этот ключ в Immich, чтобы отключить �
 [immich.video_stalled]
 note = Album. The requested video stopped making progress. A reply can still have arrived.
 en = Video stalled
-zh-Hans = 视频加载停止
-es = El vídeo se detuvo
-pt-BR = O vídeo parou
+zh-Hans = 视频卡住了
+es = El video se detuvo
+pt-BR = O vídeo travou
 fr = Vidéo bloquée
 de = Video stockt
-ja = 動画が停止しました
+ja = 動画の読み込みが止まりました
 it = Video bloccato
 vi = Video bị dừng
 ko = 동영상 멈춤

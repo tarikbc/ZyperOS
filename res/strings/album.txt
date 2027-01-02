@@ -1018,7 +1018,7 @@ zh-Hans = 保存这一帧
 es = Guardar este cuadro
 pt-BR = Salvar este quadro
 fr = Enregistrer cette image
-de = Dieses Bild sichern
+de = Dieses Bild speichern
 ja = このコマを保存
 it = Salva questo fotogramma
 vi = Lưu khung hình này
@@ -1077,7 +1077,7 @@ fr = Le jeu de ce clip n'est pas sur cette carte.
 de = Das Spiel dieses Clips ist nicht auf dieser Karte.
 ja = このクリップのゲームはこのカードにありません。
 it = Il gioco di questa clip non è su questa scheda.
-vi = Trò chơi của đoạn này không có trên thẻ này.
+vi = Trò chơi của clip này không có trên thẻ này.
 ko = 이 클립의 게임이 이 카드에 없어요.
 ru = Игры этого клипа нет на этой карте.
 
@@ -1091,7 +1091,7 @@ fr = Ce clip vient d'une autre version de l'émulateur. Il ne peut pas être lu.
 de = Dieser Clip stammt von einer anderen Version des Emulators. Er lässt sich nicht abspielen.
 ja = このクリップは別のバージョンのエミュレーターで作られたため、再生できません。
 it = Questa clip è stata creata con un'altra versione dell'emulatore. Non si può riprodurre.
-vi = Đoạn này được tạo bằng phiên bản giả lập khác nên không phát được.
+vi = Clip này được tạo bằng phiên bản giả lập khác nên không phát được.
 ko = 이 클립은 다른 버전의 에뮬레이터로 만들어져 재생할 수 없어요.
 ru = Этот клип сделан в другой версии эмулятора. Его нельзя воспроизвести.
 
@@ -1105,7 +1105,7 @@ fr = Cet émulateur ne peut pas lire les clips.
 de = Dieser Emulator kann keine Clips abspielen.
 ja = このエミュレーターはクリップを再生できません。
 it = Questo emulatore non può riprodurre le clip.
-vi = Giả lập này không phát được đoạn cắt.
+vi = Giả lập này không phát được clip.
 ko = 이 에뮬레이터는 클립을 재생할 수 없어요.
 ru = Этот эмулятор не воспроизводит клипы.
 
@@ -1119,7 +1119,7 @@ fr = Ce clip est endommagé. Il ne peut pas être lu.
 de = Dieser Clip ist beschädigt. Er lässt sich nicht abspielen.
 ja = このクリップは壊れているため、再生できません。
 it = Questa clip è danneggiata. Non si può riprodurre.
-vi = Đoạn này bị hỏng nên không phát được.
+vi = Clip này bị hỏng nên không phát được.
 ko = 이 클립은 손상되어 재생할 수 없어요.
 ru = Этот клип повреждён. Его нельзя воспроизвести.
 
@@ -1196,7 +1196,7 @@ ru = Название игры
 [album.sort_largest]
 note = A choice of Sort By in Album: the file that takes the most room on the card first.
 en = Largest First
-zh-Hans = 最大在前
+zh-Hans = 从大到小
 es = Primero las más grandes
 pt-BR = Maiores primeiro
 fr = Plus lourdes d'abord
@@ -1204,7 +1204,7 @@ de = Größte zuerst
 ja = サイズの大きい順
 it = Prima le più grandi
 vi = Lớn nhất trước
-ko = 큰 순서
+ko = 큰 용량순
 ru = Сначала большие
 
 [album.hint_sort]
@@ -1252,7 +1252,7 @@ ru = Выбрать
 [album.unselect]
 note = The word by A while several are picked, on one that is picked: it is picked no more. A verb, as short as it can be. tight
 en = Clear
-zh-Hans = 取消
+zh-Hans = 取消选择
 es = Quitar
 pt-BR = Tirar
 fr = Retirer
@@ -1280,7 +1280,7 @@ ru = Выбрать все
 [album.unselect_all]
 note = The word by START when every picture is picked, and a row of the menu then: none is picked any more. tight
 en = Clear All
-zh-Hans = 全部取消
+zh-Hans = 取消全选
 es = Ninguna
 pt-BR = Nenhuma
 fr = Tout retirer

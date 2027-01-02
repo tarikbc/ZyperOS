@@ -244,7 +244,7 @@ WAITS, LOOKS = 'Waiting for the other ZyperOS handheld', 'Looking for ZyperOS ha
 LIST = 'Wireless', 'Choose the handheld to join'
 NO_NETWORK = '(message)|Wireless did not start.'
 NES_MATCH = 'A temporary match.'
-OWN_COPY = 'Your own copy starts from its save. For another edition, open it first.'
+OWN_COPY = 'Your copy of the game uses its own save. For another edition, open that one first.'
 
 
 def networks(h):

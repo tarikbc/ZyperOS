@@ -156,21 +156,21 @@ ru = Эта страница старее, чем ZyperOS на консоли. �
 [play.ds.declined]
 note = The host declined the request for a temporary copy. The guest received no game.
 en = The host declined to share the game.
-zh-Hans = 主机拒绝了分享游戏的请求。
+zh-Hans = 房主拒绝了分享游戏的请求。
 es = El anfitrión ha rechazado compartir el juego.
 pt-BR = O anfitrião recusou o compartilhamento do jogo.
 fr = L’hôte a refusé de partager le jeu.
-de = Der Gastgeber hat die Freigabe des Spiels abgelehnt.
+de = Der Gastgeber will das Spiel nicht teilen.
 ja = ホストがゲームの共有を断りました。
 it = L’host ha rifiutato di condividere il gioco.
 vi = Chủ phòng đã từ chối chia sẻ trò chơi.
 ko = 방장이 게임 공유를 거절했습니다.
-ru = Ведущий отказался поделиться игрой.
+ru = Хост отказался поделиться игрой.
 
 [play.ds.canceled]
 note = The host canceled the session after the game transfer, before the countdown.
 en = The host canceled the game.
-zh-Hans = 主机取消了游戏。
+zh-Hans = 房主取消了游戏。
 es = El anfitrión ha cancelado la partida.
 pt-BR = O anfitrião cancelou a partida.
 fr = L’hôte a annulé la partie.
@@ -179,7 +179,7 @@ ja = ホストがゲームをキャンセルしました。
 it = L’host ha annullato la partita.
 vi = Chủ phòng đã hủy trò chơi.
 ko = 방장이 게임을 취소했습니다.
-ru = Ведущий отменил игру.
+ru = Хост отменил игру.
 
 [play.ds.checksum]
 note = The guest calculated a different SHA-256 from the host. No game starts.
