@@ -3,16 +3,16 @@
 [play.ds.approve]
 note = The browser asks for the game automatically. Only the host decides whether to share it.
 en = Waiting for the host to share the game.
-zh-Hans = 正在等待主机分享游戏。
+zh-Hans = 正在等待房主分享游戏。
 es = Esperando a que el anfitrión comparta el juego.
 pt-BR = Aguardando o anfitrião compartilhar o jogo.
 fr = En attente du partage du jeu par l’hôte.
-de = Warten auf die Spielfreigabe durch den Gastgeber.
+de = Warten, bis der Gastgeber das Spiel teilt.
 ja = ホストがゲームを共有するのを待っています。
 it = In attesa che l’host condivida il gioco.
 vi = Đang chờ chủ phòng chia sẻ trò chơi.
-ko = 호스트가 게임을 공유할 때까지 기다리는 중입니다.
-ru = Ожидание передачи игры от ведущего.
+ko = 방장이 게임을 공유할 때까지 기다리는 중입니다.
+ru = Ждём, пока хост поделится игрой.
 
 [play.ds.loading]
 note = The browser receives the host's temporary copy into memory.
@@ -45,7 +45,7 @@ ru = Запуск игры
 [play.ds.error]
 note = Connection, transfer verification or core setup failed. Invite tokens are never saved.
 en = Could not start the game. Ask the host for a new code.
-zh-Hans = 无法启动游戏。请向主机索取新代码。
+zh-Hans = 无法启动游戏。请向房主要一个新代码。
 es = No se pudo iniciar el juego. Pide un código nuevo al anfitrión.
 pt-BR = Não foi possível iniciar o jogo. Peça um novo código ao anfitrião.
 fr = Impossible de lancer le jeu. Demandez un nouveau code à l’hôte.
@@ -53,8 +53,8 @@ de = Das Spiel konnte nicht gestartet werden. Bitte den Gastgeber um einen neuen
 ja = ゲームを開始できません。ホストに新しいコードを依頼してください。
 it = Impossibile avviare il gioco. Chiedi un nuovo codice all’host.
 vi = Không thể bắt đầu trò chơi. Hãy xin chủ phòng mã mới.
-ko = 게임을 시작할 수 없습니다. 호스트에게 새 코드를 요청하세요.
-ru = Не удалось запустить игру. Попросите у ведущего новый код.
+ko = 게임을 시작할 수 없습니다. 방장에게 새 코드를 요청하세요.
+ru = Не удалось запустить игру. Попросите у хоста новый код.
 
 [play.ds.held]
 note = In the place of "Player 2" while this DS stands still for the other one, whose menu is open. The words of multiplayer.held. No full stop.
@@ -68,7 +68,7 @@ ja = 相手が一時停止しました
 it = L'altro giocatore ha messo in pausa
 vi = Người chơi kia đã tạm dừng
 ko = 상대방이 일시 정지했습니다
-ru = Другой игрок поставил на паузу
+ru = Другой игрок поставил паузу
 
 [play.ds.blow]
 note = Accessible name for the virtual MIC button. It generates a blow while held. No device microphone.
@@ -179,5 +179,5 @@ de = Öffnet im Spiel den lokalen Funkmodus. Einer erstellt die Partie, der ande
 ja = ゲーム内でローカル通信を選びます。片方が部屋を作り、もう片方が参加します。
 it = Aprite la modalità wireless locale nel gioco. Un giocatore crea la partita, l’altro si unisce.
 vi = Chọn chế độ không dây cục bộ trong trò chơi. Một người tạo phòng, người kia tham gia.
-ko = 게임에서 로컬 통신을 여세요. 한 명이 방을 만들고 다른 한 명이 참가하세요.
+ko = 게임에서 로컬 통신을 선택하세요. 한 명이 방을 만들고 다른 한 명이 참여하세요.
 ru = В игре откройте локальную беспроводную связь. Один игрок создаёт игру, другой присоединяется.

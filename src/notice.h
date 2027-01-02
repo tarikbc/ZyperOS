@@ -44,8 +44,9 @@ typedef struct {
 	bool quiet;              /* no sound: it answers a press that had one */
 	bool whole;              /* words of the UI's own, never cut: a line too
 	                          * long is two, balanced, and a '\n' in `body` is
-	                          * a further fact on a line of its own. The
-	                          * launcher's own screens alone. */
+	                          * a further fact on a line of its own:
+	                          * TOAST_LINES at most, NOTICE_GAME_LINES over a
+	                          * game or a port */
 	bool secret;             /* what it shows may not be in a recording: the
 	                          * frame it is drawn in is marked, as for a name
 	                          * in its words (src/private.h). The launcher's
@@ -61,19 +62,22 @@ typedef struct {
 /* A button's glyph on a toast, units tall */
 #define NOTICE_KEY_SIZE 36
 
+/* Lines at most over a game or a port, which goes on under the toast */
+#define NOTICE_GAME_LINES 3
+
 /* Writes `path` in Diatom's overlay format: "DTOV", uint16 w, uint16 h, then
  * w*h BGRA rows, and with `slot` the square's place after them: "SLOT", then
  * x, y, the side and 0 as uint16. All little-endian, and in the PANEL'S
  * pixels: whoever shows it lays it one to one, or its cells blur. Where it
- * goes is src/toastplace.h's. False if there is no font or the file cannot
- * be written, and for a private name in its words: the file is drawn over a
+ * goes is src/toastplace.h's. How many lines it has, and 0 if there is no font
+ * or the file cannot be written, and for a private name in its words: the file is drawn over a
  * game, where no mark hides it from a recording (src/private.h).
  *
  * Drawn in theme `theme_ix`, DS_LIGHT or DS_DARK, which the caller reads as
  * it asks: a notice is rendered while a game runs, and Auto can have turned
  * the theme at the Night Hours since the game started, so the theme is the
  * one on at this moment and never one this file kept. */
-bool notice_render(const notice *n, const char *path, int theme_ix);
+int notice_render(const notice *n, const char *path, int theme_ix);
 
 /* Panel pixels a unit on this handheld */
 float notice_scale(void);

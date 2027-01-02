@@ -246,8 +246,9 @@ From a new post to its row in the Control Room (For you, below):
    `ZYPERBOT_BATCH_WAIT` minutes. The rules, the decisions and the index are
    one cached prefix the batch's posts share. A later tick reads the results.
 3. Then ZyperBot takes its step when it is sure of it: its answer says how
-   sure (high, medium or low), and only a step at `ZYPERBOT_CONFIDENCE`
-   (high) or above runs. Any other is **Needs your call**, with its step
+   sure (high, medium or low). An accept runs at `ZYPERBOT_CONFIDENCE_ACCEPT`
+   (medium) or above, for its Undo puts the post back as it was; every other step
+   at `ZYPERBOT_CONFIDENCE` (high). Any other is **Needs your call**, with its step
    and why on the row.
    - **Accept, merge, or close** (with a comment): ZyperBot takes the step
      itself, at once, in its own name, and the reporter hears it as from a
@@ -349,6 +350,8 @@ itself when the oldest of them is a day old.
 
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
   (`high`; `medium` lets more through); below it, the post is a maintainer's.
+- `ZYPERBOT_CONFIDENCE_ACCEPT`: the same for an accept alone (`medium`; not set,
+  it is `ZYPERBOT_CONFIDENCE`). Test reports never use it.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most, of posts and
   test reports together (100; `"0"` turns it off); a post or a report stops
   being tried after 3 calls with no answer.
@@ -1386,7 +1389,7 @@ for the lane:
 | `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; after one minute of waiting (`ALARM.rowMin`), so a permission given at once is no row; not while a decision it posted says the same | in the session |
 | `item-<id>`, `draft-<id>` | their tools' drafts, one row an item, a new post's by itself | on the row, as on `/board/inbox/sessions` |
 | `post-<id>` | a New post that is ready for a maintainer; a draft of theirs on it is in the same row, as its first answer | on the row: accept, merge, close, hide, and block after 3 posts in 10 minutes |
-| `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
+| `close-<id>` | a reporter who asks to close what somebody works on, or what others share and was opened again (any other take-down closes at once, `src/takedown.js`) | on the row, as on the item's page |
 | `claim-<id>` | somebody who asks to work on an item whose design is agreed | on the row, as on the item's page |
 | `prlink-<number>` | a contributor's pull request with no Board item (`unlinked_prs`) | on the row: Link, Make an item, Not needed |
 | `report-<id>` | a test report without logs of its build that ZyperBot did not count, with its line | on the report's own page, or with `check_report` |

@@ -21,8 +21,18 @@ with tempfile.TemporaryDirectory(prefix='d-radio-') as tmp:
     save = root / 'game.srm'
     save.write_bytes(b'keep')
     log = root / 'runtime.log'
+    clocks = root / 'clocks'
+    clocks.mkdir()
+
+    def top(held):
+        # The desktop port writes here what it asks of the CPU's clock
+        until = time.monotonic() + 4
+        while (now := (clocks / 'cpu_hold').read_text()) != held:
+            assert time.monotonic() < until, f'the CPU held at its top: {now}, not {held}'
+            time.sleep(.01)
+
     env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software',
-               DIATOM_RADIO_TEST_DIR=str(private), DIATOM_DESKFB=str(root / 'panel'))
+               DIATOM_RADIO_TEST_DIR=str(private), DIATOM_DESKFB=str(root / 'panel'), DIATOM_POWER_DIR=str(clocks))
     with log.open('w') as output:
         p = subprocess.Popen([binary, '--socket', path, '--save', root, '--system', root], env=env, cwd=root,
                              stdin=subprocess.DEVNULL, stdout=output, stderr=output)
@@ -73,7 +83,9 @@ with tempfile.TemporaryDirectory(prefix='d-radio-') as tmp:
                                     client.send(b'\0')
                                     ask('', 'LINKBACK')
                                     ask('RESUME', 'RUNNING')
+                                top('1')
                                 ask('PAUSE', 'PAUSED')
+                                top('0')
                                 assert 'dual=1' in ask('SCREENS', 'SCREENS')
                                 for mode in ('single', 'stacked', 'focus'):
                                     for swap in (0, 1):
@@ -97,8 +109,11 @@ with tempfile.TemporaryDirectory(prefix='d-radio-') as tmp:
                     ask('STOP', 'EXIT\treason=user')
                     launcher.sendall(b'QUIT\n')
             assert p.wait(timeout=5) == 0
+            if not cartridge:
+                # What a core says of a match as it ends, once for each of the three
+                assert log.read_text().count('zypernet: DS: the match') == 3, 'the match is not in the log'
             assert save.read_bytes() == b'keep'
-            print('Diatom DS radio: setup, seat, isolation, a hold, stylus, stop and disconnect passed')
+            print('Diatom DS radio: setup, seat, isolation, a hold, the clock of the CPU, stylus, stop and disconnect passed')
         except Exception:
             print(log.read_text()[-1800:], file=sys.stderr)
             raise

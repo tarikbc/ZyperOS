@@ -693,45 +693,45 @@ ru = Запись прервалась раньше
 
 [hotkeys.rec_cut_line]
 note = The second line of the pop-up, under hotkeys.rec_cut: ZyperOS repairs the video by itself once the player is back on the home (the launcher's main screen) and has let it rest a moment. Nothing is for the player to do. Short: a pop-up cuts what is longer than 28 letters (14 in Chinese, Japanese and Korean).
-en = The home screen repairs it
-zh-Hans = 会在主屏幕上自动修复
-es = Se reparará en el inicio
-pt-BR = Será reparada na tela inicial
-fr = Réparation à l'accueil
-de = Wird auf Start repariert
-ja = ホーム画面で修復します
-it = Si ripara nella Home
-vi = Sẽ được sửa ở màn hình chính
-ko = 홈 화면에서 고칩니다
-ru = Починится на главном экране
+en = The home screen repairs it.
+zh-Hans = 会在主屏幕上自动修复。
+es = Se reparará en el inicio.
+pt-BR = Será reparada na tela inicial.
+fr = Réparation à l'accueil.
+de = Wird auf Start repariert.
+ja = ホーム画面で修復します。
+it = Si ripara nella Home.
+vi = Sẽ được sửa ở màn hình chính.
+ko = 홈 화면에서 고칩니다.
+ru = Починится на главном экране.
 
 [hotkeys.rec_full]
-note = The second line of the pop-up over the game, under hotkeys.rec_saved or hotkeys.rec_failed: why the recording ended, or why there is none. The memory card has less than 200 MB free. Also a pill over Album's Immich pictures, when it has no room to keep them. Short.
-en = The card is almost full
-zh-Hans = 存储卡快满了
-es = La tarjeta está casi llena
-pt-BR = O cartão está quase cheio
-fr = La carte est presque pleine
-de = Die Karte ist fast voll
-ja = カードがほぼいっぱいです
-it = La scheda è quasi piena
-vi = Thẻ nhớ sắp đầy
-ko = 카드가 거의 가득 찼습니다
-ru = Карта почти заполнена
+note = The second line of the pop-up over the game, under hotkeys.rec_saved or hotkeys.rec_failed: why the recording ended, or why there is none. The memory card has less than 200 MB free. Short. Album's pill has the same without a full stop (album.card_low).
+en = The card is almost full.
+zh-Hans = 存储卡快满了。
+es = La tarjeta está casi llena.
+pt-BR = O cartão está quase cheio.
+fr = La carte est presque pleine.
+de = Die Karte ist fast voll.
+ja = カードがほぼいっぱいです。
+it = La scheda è quasi piena.
+vi = Thẻ nhớ sắp đầy.
+ko = 카드가 거의 가득 찼습니다.
+ru = Карта почти заполнена.
 
 [hotkeys.rec_big]
 note = As hotkeys.rec_full, under hotkeys.rec_saved: the video ended by itself, as its file came to 4 GB, the largest one can be. Hours of it. Short.
-en = The video reached 4 GB
-zh-Hans = 视频已达到 4 GB
-es = El video llegó a 4 GB
-pt-BR = O vídeo chegou a 4 GB
-fr = La vidéo a atteint 4 Go
-de = Video: 4 GB erreicht
-ja = ビデオが 4 GB に達しました
-it = Il video ha raggiunto 4 GB
-vi = Video đã đạt 4 GB
-ko = 동영상이 4 GB에 도달했습니다
-ru = Видео достигло 4 ГБ
+en = The video reached 4 GB.
+zh-Hans = 视频已达到 4 GB。
+es = El video llegó a 4 GB.
+pt-BR = O vídeo chegou a 4 GB.
+fr = La vidéo a atteint 4 Go.
+de = Video: 4 GB erreicht.
+ja = ビデオが 4 GB に達しました。
+it = Il video ha raggiunto 4 GB.
+vi = Video đã đạt 4 GB.
+ko = 동영상이 4 GB에 도달했습니다.
+ru = Видео достигло 4 ГБ.
 
 [hotkeys.rec_half]
 note = The recording's pill at the top right (hotkeys.rec_stop), a moment after it began over a game that needs all of the handheld's graphics chip, for three seconds: the video gets fewer pictures (frames) a second, so that the game itself runs smoothly. Not an error. One line, at most 42 letters (22 in Chinese, Japanese and Korean).
@@ -777,17 +777,17 @@ ru = Идёт показ экрана
 
 [hotkeys.rec_shared_line]
 note = Under "Your screen is shared" (hotkeys.rec_shared), a pop-up when the player holds the hotkey to record while Share Screen runs. Holding it again ends the sharing and starts the recording in its place: the line says "hold again" and "record", so that nobody reads it as the end of a recording. One line: at most 30 letters (14 in Chinese, Japanese and Korean).
-en = Hold again to record it instead
-zh-Hans = 再次按住：改为录像
-es = Mantén otra vez para grabar
-pt-BR = Segure de novo para gravar
-fr = Maintenez encore : enregistrer
-de = Erneut halten: nur aufnehmen
-ja = もう一度長押しで録画に切替
-it = Tieni ancora: registra invece
-vi = Giữ lần nữa: ghi thay vào
-ko = 다시 길게 눌러 대신 녹화
-ru = Удержите снова для записи
+en = Hold again to record it instead.
+zh-Hans = 再次按住：改为录像。
+es = Mantén otra vez para grabar.
+pt-BR = Segure de novo para gravar.
+fr = Maintenez encore : enregistrer.
+de = Erneut halten: nur aufnehmen.
+ja = もう一度長押しで録画に切替。
+it = Tieni ancora: registra invece.
+vi = Giữ lần nữa: ghi thay vào.
+ko = 다시 길게 눌러 대신 녹화.
+ru = Удержите снова для записи.
 
 [hotkeys.rec_card_head]
 note = A card in a video of the handheld's screen, in place of a screen with something private on it (a password, a code, an account), with Zyper over it. Big heading: whoever watches the video waits until it is over. Not an error, nothing loads. Short, at most 18 letters (8 in Chinese, Japanese and Korean).
@@ -844,3 +844,17 @@ it = ZyperOS non registra questo sistema
 vi = ZyperOS không quay hệ máy này
 ko = 이 기종은 녹화할 수 없습니다
 ru = Эта система не записывается
+
+[hotkeys.rec_not_on_line]
+note = The line under hotkeys.rec_not_on in a toast: the button held to record took a screenshot, because this system's games are not recorded.
+en = It took a screenshot instead.
+zh-Hans = 已改为截图。
+es = Se hizo una captura de pantalla.
+pt-BR = Em vez disso, foi feita uma captura.
+fr = Une capture a été prise à la place.
+de = Es wurde ein Screenshot gemacht.
+ja = 代わりにスクリーンショットを撮りました。
+it = Invece è stata fatta una schermata.
+vi = Máy đã chụp màn hình thay vào đó.
+ko = 대신 스크린샷을 찍었습니다.
+ru = Вместо этого сделан снимок экрана.

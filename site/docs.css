@@ -200,6 +200,10 @@ figcaption { font-size: 14.5px; color: var(--text-dim); line-height: 1.45; max-w
 .screens { display: grid; grid-template-columns: minmax(0, 480fr) minmax(0, 640fr) minmax(0, 360fr); gap: 20px; align-items: end; }
 .screens figure img { width: 100%; }
 
+/* Two pictures to compare, a "do" beside a "don't" */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.pair figure.screen img { width: 100%; }
+
 /* ---- A tutorial: numbered steps down a rail, the screen beside the code ---- */
 .kind-tutorial .prose { counter-reset: step; }
 .step { position: relative; margin-top: 40px !important; padding: 34px 0 6px 62px; border-top: 2px solid var(--edge); }
@@ -421,6 +425,7 @@ dialog.search::backdrop { background: var(--scrim); }
   .step-top > figure { position: static; margin-top: 18px; }
   .screens { grid-template-columns: 1fr; }
   .screens figure img { width: min(100%, 420px); }
+  .pair { grid-template-columns: 1fr; }
   .legend { grid-template-columns: 1fr; }
   .legend .legend-next { justify-content: space-between; }
   .legend .legend-prev { order: 2; }

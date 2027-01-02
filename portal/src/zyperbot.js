@@ -71,7 +71,7 @@ First, find what on the Board already covers the post. Judge the goal the post w
 The maintainers' standing decisions. Follow them, and name their item in "why" and "related":
 ${DECISIONS.map(d => `- ${d}`).join("\n")}
 
-Pick one action, and say in "confidence" how sure you are of it. Your step runs at once only when "confidence" is "high"; with "medium" or "low" it goes to the maintainers as Needs your call, with your step and your "why". They want to decide only what you cannot: say "high" whenever you would take the step yourself with no one to check it, and "medium" or "low" only for a real doubt you name in "why" (an item that may already give the post's goal, a reason that may not fit). An item that only touches the same topic is no doubt. For each step, "high" when:
+Pick one action, and say in "confidence" how sure you are of it. An accept runs at once when "confidence" is "high" or "medium"; every other step only when it is "high". The rest goes to the maintainers as Needs your call, with your step and your "why". They want to decide only what you cannot: say "high" whenever you would take the step yourself with no one to check it, and "medium" or "low" only for a real doubt you name in "why" (an item that may already give the post's goal, a reason that may not fit). An accept with a small doubt is "medium": it is easy to take back. Say "low" when the doubt is one only a maintainer can settle. An item that only touches the same topic is no doubt. For each step, "high" when:
 - accept: the post is clear, and no item has its goal;
 - merge: the item wants the same goal, even in other words;
 - close: its reason plainly fits;
@@ -225,9 +225,12 @@ export const seenOf = (index, input) => new Map([...index.rows, ...input.nearest
 // Claude's answer, held to what the Board can run; anything else is a maintainer's
 // call. seen: the items it was shown, by id
 // second: its read after the reporter answered (no second ask)
-// How sure it is; a step below ZYPERBOT_CONFIDENCE (high unless set) is a maintainer's
+// How sure it is; a step below ZYPERBOT_CONFIDENCE (high unless set) is a maintainer's.
+// An accept has a bar of its own, ZYPERBOT_CONFIDENCE_ACCEPT (the same one unless set):
+// it takes nothing from anybody, and its Undo puts the post back as it was
 export const LEVELS = ["low", "medium", "high"];
 export const barOf = env => LEVELS.includes(env.ZYPERBOT_CONFIDENCE) ? env.ZYPERBOT_CONFIDENCE : "high";
+export const acceptBarOf = env => LEVELS.includes(env.ZYPERBOT_CONFIDENCE_ACCEPT) ? env.ZYPERBOT_CONFIDENCE_ACCEPT : barOf(env);
 export function decide(msg, seen, opts = {}) {
   const d = read(msg, seen, opts);
   if (d.action === "flag" || d.sure) { delete d.sure; return d; }
@@ -236,7 +239,7 @@ export function decide(msg, seen, opts = {}) {
   return { ...flag(`Not sure enough to ${what} (${d.confidence || "no confidence given"}). ${d.why}`), confidence: d.confidence,
     related: [...new Set([...(d.into ? [d.into] : []), ...d.related])].slice(0, RELATED_MAX) };
 }
-function read(msg, seen, { second = false, bar = "high" } = {}) {
+function read(msg, seen, { second = false, bar = "high", acceptBar = bar } = {}) {
   if (msg.stop_reason === "refusal") return flag("Claude declined to review this post.");
   if (msg.stop_reason === "max_tokens") return flag("The review was cut short.");
   const text = (msg.content || []).filter(b => b.type === "text").map(b => b.text).join("");
@@ -246,7 +249,7 @@ function read(msg, seen, { second = false, bar = "high" } = {}) {
   const why = line(a.why, WHY_MAX) || "No reason given.";
   const related = [...new Set(Array.isArray(a.related) ? a.related : [])].filter(id => seen.has(id)).slice(0, RELATED_MAX);
   const confidence = LEVELS.includes(a.confidence) ? a.confidence : null;
-  const sure = !!confidence && LEVELS.indexOf(confidence) >= LEVELS.indexOf(bar);
+  const sure = !!confidence && LEVELS.indexOf(confidence) >= LEVELS.indexOf(a.action === "accept" ? acceptBar : bar);
   const flagged = w => ({ ...flag(w), related, confidence });
   if (a.action === "accept") return { action: "accept", why, related, confidence, sure };
   if (a.action === "merge") {
@@ -350,7 +353,7 @@ export async function reviewPost(env, ctx, id, { client } = {}) {
 async function finish(env, ctx, r, msg, { input, index, model, batch = false }) {
   const second = !!(await env.DB.prepare("SELECT 1 FROM bot_reviews WHERE request_id = ? AND requeued_at IS NOT NULL").bind(r.id).first());
   const own = !!input.post.by_maintainer;
-  let d = decide(msg, seenOf(index, input), { second, bar: barOf(env) });
+  let d = decide(msg, seenOf(index, input), { second, bar: barOf(env), acceptBar: acceptBarOf(env) });
   // A maintainer's own post is accepted already: only a merge or a flag is kept as one
   if (own && !["merge", "flag"].includes(d.action)) d = { action: "accept", why: d.why, related: d.related, confidence: d.confidence };
   const u = msg.usage || {};

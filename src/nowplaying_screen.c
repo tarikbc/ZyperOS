@@ -979,7 +979,7 @@ mp4_exit mp4_menu(app *a, sm_mp4_place place)
 		g_lock_asked = false;
 		if (lock_allowed()) mp4_locked(a);
 	}
-	if (want_quit || !a->running || g_message_stopped) return MP4_CLOSE;
+	if (want_quit || !a->running) return MP4_CLOSE;
 	if (g_quit_asked) {
 		g_quit_asked = false;
 		if (mp4c_now()->state == MU_PAUSED) mp4_quit();

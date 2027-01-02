@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check battery-level-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check rtl8188eu-link-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check battery-level-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -747,6 +747,25 @@ battery-level-check:
 			-I$(BATTERY_LEVEL_OUT) -o $(BATTERY_LEVEL_OUT)/check \
 			$(BATTERY_LEVEL_BOARD)/battery-level-check.c && \
 		$(BATTERY_LEVEL_OUT)/check
+
+# What the RTL8188EU adapters' driver tells cfg80211 of its link
+# (board/zyperos/rtl8188eu-link-check.c): the driver's own functions as they
+# stand with the package's 0001 (rtl8188eu-link-driver.c), the package's other
+# patches put on them as the image build does, with no line guessed, and what
+# comes out run on this computer against Linux 7.1.2's own
+# (rtl8188eu-link-sme.c). `make rtl8188eu-link-check RTL8188EU_LINK_PATCHES=`
+# is the driver without them. No Docker, no kernel, no adapter. Into out/.
+RTL8188EU_LINK_BOARD := buildroot/board/zyperos
+RTL8188EU_LINK_PATCHES = $(filter-out %/0001-Fix-build-for-kernel-7.1.patch,$(sort $(wildcard $(RTL8188EU_LINK_BOARD)/patches/rtl8188eu/*.patch)))
+RTL8188EU_LINK_OUT := out/rtl8188eu-link-check
+rtl8188eu-link-check:
+	@rm -rf $(RTL8188EU_LINK_OUT) && mkdir -p $(RTL8188EU_LINK_OUT) && \
+		awk -v out=$(RTL8188EU_LINK_OUT)/ '/^\/\* FILE / { f = out $$3; next } f { print > f }' \
+			$(RTL8188EU_LINK_BOARD)/rtl8188eu-link-driver.c && \
+		for p in $(RTL8188EU_LINK_PATCHES); do patch -s -p1 -F0 -d $(RTL8188EU_LINK_OUT) < "$$p" || exit 1; done && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(RTL8188EU_LINK_OUT) -o $(RTL8188EU_LINK_OUT)/check \
+			$(RTL8188EU_LINK_BOARD)/rtl8188eu-link-check.c && \
+		$(RTL8188EU_LINK_OUT)/check
 
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its

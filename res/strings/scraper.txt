@@ -115,18 +115,18 @@ ko = 이메일이 아닌 사용자 이름
 ru = Имя пользователя, не email
 
 [scraper.ss_no_key]
-note = A message: this build of ZyperOS was made without the key ScreenScraper gives developers, so no account can be linked.
-en = This build has no ScreenScraper key.
-zh-Hans = 此版本没有 ScreenScraper 密钥。
-es = Esta versión no tiene clave de ScreenScraper.
-pt-BR = Esta versão não tem chave do ScreenScraper.
-fr = Cette version n'a pas de clé ScreenScraper.
-de = Diese Version hat keinen ScreenScraper-Schlüssel.
-ja = このビルドには ScreenScraper のキーがありません。
-it = Questa versione non ha la chiave di ScreenScraper.
-vi = Bản dựng này không có khóa ScreenScraper.
-ko = 이 빌드에는 ScreenScraper 키가 없습니다.
-ru = В этой сборке нет ключа ScreenScraper.
+note = A toast where the player wants to sign in to ScreenScraper and this copy of ZyperOS was built without its key.
+en = ScreenScraper is unavailable. This build has no key for it.
+zh-Hans = ScreenScraper 无法使用。此版本没有它的密钥。
+es = ScreenScraper no está disponible. Esta versión no tiene su clave.
+pt-BR = ScreenScraper indisponível. Esta versão não tem a chave dele.
+fr = ScreenScraper est indisponible. Cette version n'a pas sa clé.
+de = ScreenScraper ist nicht verfügbar. Diese Version hat keinen Schlüssel.
+ja = ScreenScraper は使えません。このビルドにはキーがありません。
+it = ScreenScraper non è disponibile. Questa versione non ha la chiave.
+vi = Không dùng được ScreenScraper. Bản dựng này không có khóa.
+ko = ScreenScraper 사용 불가. 이 빌드에는 키가 없습니다.
+ru = ScreenScraper недоступен. В этой сборке нет ключа.
 
 [scraper.ss_left_today]
 note = ScreenScraper's page: the account's status, how many requests it has left today. A value, begun with a capital.
@@ -587,6 +587,20 @@ it = Spazio insufficiente sulla scheda
 vi = Thẻ nhớ không đủ chỗ
 ko = 카드 공간 부족
 ru = Не хватает места на карте
+
+[scraper.no_room_do]
+note = The line under scraper.no_room in a toast.
+en = Delete something, then try again.
+zh-Hans = 请删除一些内容后重试。
+es = Borra algo e inténtalo de nuevo.
+pt-BR = Apague alguma coisa e tente de novo.
+fr = Supprimez quelque chose, puis réessayez.
+de = Lösche etwas und versuche es erneut.
+ja = 何か削除してから、もう一度お試しください。
+it = Elimina qualcosa e riprova.
+vi = Hãy xóa bớt rồi thử lại.
+ko = 무언가를 삭제한 뒤 다시 시도하세요.
+ru = Удалите что-нибудь и повторите.
 
 [scraper.about_time]
 note = The plan's second line under its heading, beside a clock: how long the run will take, roughly; %s is a time ("40 min", "1 h 20 min"). Lowercase, short

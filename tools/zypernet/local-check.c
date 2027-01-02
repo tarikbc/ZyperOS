@@ -37,7 +37,7 @@
 const char *P_ROOT = "/fake";
 static const uint32_t offsets[S_COUNT] = {
 	[S_MULTIPLAYER_PROGRESS] = 5, [S_MULTIPLAYER_RADIO_TIP] = 11, [S_MULTIPLAYER_TEMPORARY] = 15,
-	[S_LINK_LOST] = 25, [S_MULTIPLAYER_SYNC] = 30, [S_MULTIPLAYER_CORE] = 35, [S_MULTIPLAYER_CONTENT] = 40
+	[S_LINK_SAID_LOST] = 25, [S_MULTIPLAYER_SYNC] = 30, [S_MULTIPLAYER_SAID_CORE] = 35, [S_MULTIPLAYER_SAID_CONTENT] = 40
 };
 const uint32_t *i18n_off = offsets;
 const char *i18n_blob = "text\0radio\0tip\0temporary\0lost\0sync\0core\0content";
@@ -72,6 +72,7 @@ static struct {
 	const mp_profile *system;
 	char sent[64];
 	const char *body;
+	toast_tone tone;
 	int helds, aways, wire;
 	unsigned now, lost_at;
 	bool other_menu;
@@ -327,7 +328,7 @@ void plat_input_poll(in_state *in)
 void plat_note_power_pressed(void) { t.power = true; }
 bool plat_run_power_pressed(void) { return t.power; }
 void power_off(app *a) { CHECK(!t.busy && t.end && access(t.dir, F_OK) != 0); t.off = true; }
-bool result_message(app *a, const char *h, const char *body) { t.body = body; t.errors++; return true; }
+void hometoast_sentences(toastart_id art, toast_tone tone, const char *body, bool quiet) { t.body = body; t.tone = tone; t.errors++; }
 bool idle_due(app *a) { return false; }
 bool g_tiles_hints = true;
 void ask_guard_start(app *a, usbpower_guard *g) { CHECK(t.pair && t.paused); }
@@ -473,28 +474,28 @@ static const pair_case pairs[] = {
 	{ "lost, MENU, Resume, back", { START, { RES_PAUSED, "link" }, { RES_PAUSED, "link" }, END }, "lss.M.B.r.b", NULL,
 	  .sent = "PAUSE RESUME PAUSE RESUME RESUME", .menus = 2, .away = 4 },
 	{ "lost, and nobody came", { START, { RES_PAUSED, "link" }, END }, "lss..o", NULL, .lost = true,
-	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .away = 2 },
+	  .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST, .away = 2 },
 	/* Under two seconds: nothing of it shows, and no button is for a page that is not there */
 	{ "lost for a moment", { START, { RES_PAUSED, "link" }, END }, "lXsr.b", NULL, .sent = "PAUSE RESUME RESUME" },
 	/* The other one leaves, under each panel: no press is waited for, and
 	 * nothing is said to a Diatom whose game is over */
-	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_LOST },
+	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST },
 	{ "left in play", { START, END }, "", NULL, .lost = true, .left = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CLOSED },
 	{ "left while held", { START, { RES_PAUSED, "link" }, END }, "..o", NULL, .lost = true, .left = true,
 	  .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CLOSED, .held = 1 },
 	{ "both left", { START, END }, "", NULL, .left = true, .sent = "PAUSE RESUME" },
 	{ "gone under the menu", { START, { RES_PAUSED, "" }, END }, "..o", NULL, .lost = true,
-	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .menus = 3 },
+	  .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST, .menus = 3 },
 	{ "gone while held", { START, { RES_PAUSED, "link" }, END }, "..o", NULL, .lost = true,
-	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .held = 1 },
+	  .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST, .held = 1 },
 	{ "apart", { START, END }, "", NULL, .differs = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_SYNC },
-	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CONTENT },
+	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_SAID_CONTENT },
 	/* No match came of it */
-	{ "another core", { { RES_DEAD, "" } }, "", "differs", .sent = "PAUSE", .said = S_MULTIPLAYER_CORE },
-	{ "gone before it", { { RES_DEAD, "" } }, "", "linklost", .sent = "PAUSE", .said = S_LINK_LOST },
+	{ "another core", { { RES_DEAD, "" } }, "", "differs", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CORE },
+	{ "gone before it", { { RES_DEAD, "" } }, "", "linklost", .sent = "PAUSE", .said = S_LINK_SAID_LOST },
 	{ "the other one left before it", { { RES_DEAD, "" } }, "", "linklost", .left = true, .sent = "PAUSE", .said = S_MULTIPLAYER_CLOSED },
 	{ "left before it", { { RES_DEAD, "" } }, "", "left", .sent = "PAUSE" },
-	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_CONTENT },
+	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CONTENT },
 };
 
 /* A DS's radio says no menu: a good link where the other game stands for a second */
@@ -520,8 +521,8 @@ static const pair_case copies[] = {
 	{ "MENU, X", { START, { RES_PAUSED, "" }, END }, ".X", NULL, .sent = "PAUSE RESUME STOP", .menus = 2, .opened = "cable" },
 	{ "MENU, POWER", { START, { RES_PAUSED, "" }, END }, ".P", NULL, .sent = "PAUSE RESUME STOP", .menus = 2, .opened = "cable" },
 	{ "MENU+START", { START, { RES_PAUSED, "quit" }, END }, "", NULL, .sent = "PAUSE RESUME STOP", .opened = "cable" },
-	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CONTENT, .opened = "cable" },
-	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_CONTENT },
+	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_SAID_CONTENT, .opened = "cable" },
+	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CONTENT },
 };
 
 static void with_another(const pair_case *c, const char *tag, bool host, bool away)
@@ -553,7 +554,8 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	const bool played = multiplayer_wireless(&a, &room, &own);
 	const bool ok = played == !(c->error || c->alone) && !strcmp(t.sent, c->sent) && !strcmp(t.opened, c->opened ? c->opened : "") && !c->keys[t.input + (c->keys[t.input] == 'b' || c->keys[t.input] == 'o')] &&
 	                t.menus == c->menus && t.helds == c->held && t.aways == c->away && g_tiles_hints && t.errors == (c->said != 0) &&
-	                (!c->said || t.body == T(c->said));
+	                (!c->said || (t.body == T(c->said) &&
+	                              t.tone == (c->said == S_MULTIPLAYER_CLOSED ? TOAST_PLAIN : TOAST_FAILED)));
 	if (!ok)
 		fprintf(stderr, "%s, %s, seat %d: played %d, sent \"%s\", menus %d, held %d, away %d, said \"%s\"\n",
 		        c->name, tag, host ? 0 : 1, played, t.sent, t.menus, t.helds, t.aways, t.body ? t.body : "");
@@ -635,7 +637,7 @@ int main(void)
 	t.test = NO_SUPPORT;
 	room.session.phone = false;
 	room.session.profile = mp_system("NES");
-	CHECK(!multiplayer_wireless(&a, &room, NULL) && !t.run && t.errors == 1 && t.body == T(S_MULTIPLAYER_CORE));
+	CHECK(!multiplayer_wireless(&a, &room, NULL) && !t.run && t.errors == 1 && t.body == T(S_MULTIPLAYER_SAID_CORE));
 	exercise("NES", MP_PHONE, OK); /* no leftover tip from the DS */
 	puts("zypernet local: ok");
 	return 0;

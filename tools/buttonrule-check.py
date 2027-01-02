@@ -157,14 +157,13 @@ STAYS = {
     "types": {"src/keyboard.c:kb_prompt_digits", "src/keyboard.c:kb_prompt_fields"},
     # A Board Test is on: it has the lights and the sound the sheet changes
     "test": {"src/boardtest_screen.c:run_screen"},
-    # A message or a short wait, which goes by itself or by B
+    # A short wait, which goes by itself or by B
     "wait": {
-        "src/immich_screen.c:disconnect", "src/main.c:panel_leave_run", "src/menu_runner.c:timed_message", "src/menu_runner.c:wifi_join_saved",
-        "src/menu_runner.c:wifi_fresh", "src/ingame_screen.c:port_work_draw",
+        "src/immich_screen.c:disconnect", "src/main.c:panel_leave_run", "src/menu_runner.c:wifi_join_saved",
+        "src/menu_runner.c:wifi_fresh", "src/ingame_screen.c:port_work_draw", "src/ingame_screen.c:port_why",
         "src/store_screen.c:store_list_reload", "src/store_screen.c:store_stopped_ask",
         "src/mp4_screen.c:album_art", "src/music_screen.c:lyrics_get", "src/shelf_draw.c:empty_cheer",
         "src/signin_screen.c:sgdb_wait", "src/syncstart.c:sync_start_wait", "src/sync_screen.c:sync_state_from",
-        "src/tour_screen.c:tour_skip_message",
     },
     # Two handhelds wait for each other
     "pair": {

@@ -111,7 +111,7 @@ static void failed(bool over, const char *path)
 	snprintf(name, sizeof name, "%s", base ? base + 1 : "");
 	k = strlen(name);
 	if (k > SHOT_TAIL_LEN) name[k - SHOT_TAIL_LEN] = '\0';
-	say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), name[0] ? name : NULL, NULL);
+	say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), name[0] ? name : T(S_ALBUM_CHECK_CARD), NULL);
 }
 
 static void held(bool over, const char *base)
@@ -208,7 +208,7 @@ void sysrec_kept(void)
 
 	/* After the home stood for a while, and never behind a game (src/latework.h) */
 	if (late_work_may()) albmend_go(P_CARD);
-	if (albmend_full(rel, sizeof rel)) mk_note_long(TOAST_WARNING, T(S_ALBUM_MEND_FULL), T(S_ALBUM_MEND_WAIT), NULL);
+	if (albmend_full(rel, sizeof rel)) mk_note_long(TOAST_WARNING, T(S_ALBUM_MEND_FULL), T(S_ALBUM_MEND_DO), NULL);
 	if (!albmend_next(&seen, rel, sizeof rel)) return;
 	/* Of more at once the first is said, and the home counts them all */
 	seen = albmend_count();

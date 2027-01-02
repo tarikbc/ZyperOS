@@ -202,6 +202,7 @@ np_look_shot
 np_tape_shot
 npl_tape_said
 on_charger
+p8_say what became of a PICO-8 zip: only after a frame of the home (last_render), so never before the first
 p8_take_now
 ownnet_left the same for another handheld's network that it joined
 page_fonts_init
@@ -298,7 +299,6 @@ redraw_now
 render
 restart_said_keys a key of the home, no work
 restore_place
-result_message
 saver_load
 saver_memory_slow two flags read, once the screensaver took the pass
 saver_pass

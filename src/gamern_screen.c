@@ -12,6 +12,7 @@
 #include "gamern.h"
 #include "gamern_ask.h"
 #include "hare.h"
+#include "hometoast.h"
 #include "keyboard.h"
 #include "panel.h"
 #include "shelfbuild.h"
@@ -30,6 +31,11 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+static void rename_say(toast_tone tone, str_id text)
+{
+	hometoast_sentences(TOASTART_CARD, tone, T(text), true);
+}
+
 /* ---- Rename (DESIGN.md 11.41, src/gamern.h) --------------------------------
  *
  * The details page's row above Delete Game. A opens the keyboard on the
@@ -39,7 +45,7 @@
  * against every other game on the shelves as Delete Game's is, is run, the
  * library's rows follow, and the shelf puts the game in its place under its
  * new name, its title emptied so the new name is what shows. True when it
- * was renamed; `said` the message either way, empty for none.
+ * was renamed; a toast says what went wrong.
  *
  * A game whose file keeps its name (gr_shown_only: an arcade set, a port)
  * has the same keyboard on the name it shows, under its own title, its
@@ -48,7 +54,7 @@
  * name every screen shows (gr_shown_set), an empty field the one it had
  * back, and the shelves show it at once (refresh_game_titles). No file is
  * touched. */
-static bool rename_shown(app *a, int owner, const game_entry *g, char *said, size_t n)
+static bool rename_shown(app *a, int owner, const game_entry *g)
 {
 	const system_cfg *s = &a->sys.systems[owner];
 	char folder[CFG_STR], file[LIB_PATH], name[LIB_NAME], typed[LIB_NAME], plain[LIB_NAME];
@@ -60,7 +66,6 @@ static bool rename_shown(app *a, int owner, const game_entry *g, char *said, siz
 	snprintf(file, sizeof file, "%s", g->file);
 	snprintf(name, sizeof name, "%s", g->name);
 	snprintf(typed, sizeof typed, "%s", g->title[0] ? g->title : g->name);
-	said[0] = '\0';
 	gr_shown_plain(folder, file, name, plain, sizeof plain);
 	kb_note_next(T(S_GAMEMENU_RENAME_SHOWN_NOTE));
 	kb_placeholder_next(plain);
@@ -71,7 +76,7 @@ static bool rename_shown(app *a, int owner, const game_entry *g, char *said, siz
 	fprintf(stderr, "rename: %s %s shown as \"%s\" (%d)\n", s->tag, file, typed, (int)why);
 	if (why == GR_SAME) return false;
 	if (why != GR_OK) {
-		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_FAILED));
+		rename_say(TOAST_FAILED, S_GAMEMENU_RENAME_FAILED);
 		return false;
 	}
 	/* Every shelf with the game on it, Favorites, Recents and the
@@ -122,7 +127,7 @@ static void starter_follow(const char *folder, const char *file, const char *new
 	if (starter_rename(list, folder, file, new_file)) starter_read(list, P_ROMS);
 }
 
-bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, char *now, size_t nown)
+bool game_rename(app *a, int owner, const game_entry *g, char *now, size_t nown)
 {
 	const system_cfg *s = &a->sys.systems[owner];
 	char tag[sizeof s->tag], folder[CFG_STR], core[CFG_STR], exts[CFG_STR], roms[LIB_PATH];
@@ -139,12 +144,12 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 
 	/* What was left open is held first: what is held waits (src/gamern.c) */
 	if (!syncd_hold_open()) {
-		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_WAITS));
+		rename_say(TOAST_WARNING, S_GAMEMENU_RENAME_WAITS);
 		return false;
 	}
 	/* Its file after: the same, but for a rename of the file itself */
 	if (now) snprintf(now, nown, "%s", g->file);
-	if (gr_shown_only(s->core, g->file, g->dir)) return rename_shown(a, owner, g, said, n);
+	if (gr_shown_only(s->core, g->file, g->dir)) return rename_shown(a, owner, g);
 	/* Copies: the shelf's entries move once the game takes its name */
 	snprintf(tag, sizeof tag, "%s", s->tag);
 	/* The folder it is in on its own card (src/card2_shelf.h): a second
@@ -158,7 +163,6 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	snprintf(typed, sizeof typed, "%s", g->name);
 	snprintf(card_saves, sizeof card_saves, "%s/Saves", P_CARD);
 	snprintf(card_states, sizeof card_states, "%s/.zyperos", P_SHARED);
-	said[0] = '\0';
 
 	/* Every other game of every system, at every depth of its folders
 	 * (sys_games), the systems off the home too (app.parked): what one
@@ -191,7 +195,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
 		free(others);
 		free(plan);
-		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_FAILED));
+		rename_say(TOAST_FAILED, S_GAMEMENU_RENAME_FAILED);
 		return false;
 	}
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
@@ -220,15 +224,14 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		        (int)plan->why, plan->bad);
 		if (plan->why == GR_SAME) { free(others); free(plan); return false; }
 		if (plan->why != GR_BAD_NAME && plan->why != GR_TAKEN) {
-			snprintf(said, n, "%s", T(plan->why == GR_WAITS ? S_GAMEMENU_RENAME_WAITS : S_GAMEMENU_RENAME_FAILED));
+			if (plan->why == GR_WAITS) rename_say(TOAST_WARNING, S_GAMEMENU_RENAME_WAITS);
+			else rename_say(TOAST_FAILED, S_GAMEMENU_RENAME_FAILED);
 			free(others);
 			free(plan);
 			return false;
 		}
 		/* Said, and the keyboard again on what was typed, tidied */
-		result_message(a, T(S_GAMEMENU_RENAME),
-		               T(plan->why == GR_TAKEN ? S_GAMEMENU_RENAME_TAKEN : S_GAMEMENU_RENAME_INVALID));
-		if (!a->running) { free(others); free(plan); return false; }
+		rename_say(TOAST_WARNING, plan->why == GR_TAKEN ? S_GAMEMENU_RENAME_TAKEN : S_GAMEMENU_RENAME_INVALID);
 		if (gr_name_ok(typed, clean, sizeof clean)) snprintf(typed, sizeof typed, "%s", clean);
 	}
 	free(others);
@@ -245,7 +248,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	        done.es_list ? "followed" : "untouched");
 	if (!done.game_moved) {
 		free(plan);
-		snprintf(said, n, "%s", T(done.full ? S_GAMEMENU_SYSTEM_FULL : S_GAMEMENU_RENAME_FAILED));
+		rename_say(TOAST_FAILED, done.full ? S_GAMEMENU_SYSTEM_FULL : S_GAMEMENU_RENAME_FAILED);
 		return false;
 	}
 	fprintf(stderr, "rename: %d library rows, %d collections followed\n", rows, colls);
@@ -257,7 +260,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	        card2_game_twice(s, P_ROMS, roms, folder, file);
 	shelf_follow(a, tag, file, plan->new_file, plan->new_name, twice);
 	if (done.failed || done.unsynced || colls < 0)
-		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
+		rename_say(TOAST_WARNING, S_GAMEMENU_RENAME_PARTLY);
 	free(plan);
 	return true;
 }

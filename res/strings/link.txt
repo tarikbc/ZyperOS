@@ -131,6 +131,20 @@ vi = Mất kết nối
 ko = 통신 연결 끊김
 ru = Связь потеряна
 
+[link.said_lost]
+note = A toast after a match whose other handheld stopped answering (out of range). First sentence its title (as link.lost), second what to do.
+en = Link lost. Bring both handhelds closer, then start again.
+zh-Hans = 联机已断开。请让两台掌机靠近，然后重新开始。
+es = Enlace perdido. Acerca las dos consolas y empieza de nuevo.
+pt-BR = Conexão perdida. Aproxime os dois portáteis e comece de novo.
+fr = Liaison perdue. Rapprochez les deux consoles, puis recommencez.
+de = Verbindung verloren. Rückt beide Handhelds näher und startet neu.
+ja = 通信が切れました。2 台を近づけて、もう一度始めてください。
+it = Collegamento perso. Avvicina le due console e ricomincia.
+vi = Mất kết nối. Đưa hai máy lại gần nhau rồi bắt đầu lại.
+ko = 통신 연결이 끊겼습니다. 두 기기를 가까이 두고 다시 시작하세요.
+ru = Связь потеряна. Поднесите консоли ближе и начните заново.
+
 [link.again]
 note = A row of link.lost's question, the one the cursor starts on and B's: the two handhelds come together again over the held game, and it goes on where it was. A row's name, Title Case.
 en = Link Again
@@ -215,6 +229,20 @@ vi = Đang bật lại Wi-Fi
 ko = Wi-Fi 복원 중
 ru = Восстановление Wi-Fi
 
+[link.stopping_wait]
+note = link.stopping on a toast, where nothing draws moving dots after it.
+en = Bringing the Wi-Fi back...
+zh-Hans = 正在恢复 Wi-Fi…
+es = Recuperando el Wi-Fi...
+pt-BR = Restaurando o Wi-Fi...
+fr = Rétablissement du Wi-Fi...
+de = WLAN wird wiederhergestellt ...
+ja = Wi-Fi を元に戻しています…
+it = Ripristino del Wi-Fi...
+vi = Đang bật lại Wi-Fi...
+ko = Wi-Fi 복원 중...
+ru = Восстановление Wi-Fi…
+
 [link.code_ask]
 note = The keyboard's title on the handheld that joins in Share Games, after a host is chosen: type the code the host's page shows, %s the host's name "Pixel 2 7F2A". A title: no full stop.
 en = Code shown on %s
@@ -230,15 +258,15 @@ ko = %s에 표시된 코드
 ru = Код на %s
 
 [link.fail_code]
-note = Under the tiles when what was typed for the code is not four digits.
-en = A code is four digits, as the other handheld shows it.
-zh-Hans = 代码是 4 位数字，与另一台掌机上显示的一致。
-es = Un código tiene cuatro dígitos, como lo muestra la otra consola.
-pt-BR = O código tem quatro dígitos, como o outro portátil mostra.
-fr = Un code compte quatre chiffres, comme l'affiche l'autre console.
-de = Ein Code hat vier Ziffern, wie der andere Handheld ihn zeigt.
-ja = コードは 4 桁の数字で、もう一台の本体に表示されています。
-it = Un codice ha quattro cifre, come lo mostra l'altra console.
-vi = Mã gồm bốn chữ số, như máy kia hiển thị.
-ko = 상대 기기에 표시된 숫자 4자리를 입력하세요.
-ru = Код состоит из четырёх цифр, как показано на другой консоли.
+note = A toast: the code typed to join the other handheld is not four digits.
+en = That code is not complete. Type the four digits that the other handheld shows.
+zh-Hans = 代码不完整。请输入另一台掌机显示的四位数字。
+es = El código está incompleto. Escribe los cuatro dígitos de la otra consola.
+pt-BR = O código está incompleto. Digite os quatro dígitos do outro portátil.
+fr = Ce code est incomplet. Saisissez les quatre chiffres de l'autre console.
+de = Der Code ist unvollständig. Gib die vier Ziffern vom anderen Handheld ein.
+ja = コードが足りません。もう一台に表示された 4 桁を入力してください。
+it = Codice incompleto. Scrivi le quattro cifre mostrate dall'altra console.
+vi = Mã chưa đủ số. Hãy nhập bốn chữ số mà máy kia hiển thị.
+ko = 코드가 완전하지 않습니다. 상대 기기에 표시된 숫자 4자리를 입력하세요.
+ru = Код неполный. Введите четыре цифры с другой консоли.

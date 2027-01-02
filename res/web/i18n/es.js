@@ -103,7 +103,7 @@ window.ZYPEROS_STRINGS = {
   "act.open": "Abrir",
   "act.download": "Descargar",
   "video.preview": "Vista previa de %s",
-  "video.unavailable": "Este navegador no puede reproducir el vídeo. Descarga el archivo original.",
+  "video.unavailable": "Este navegador no puede reproducir el video. Descarga el archivo original.",
   "act.rename": "Renombrar",
   "act.delete": "Eliminar",
   "rename.folder": "Renombrar carpeta",

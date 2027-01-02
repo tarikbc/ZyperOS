@@ -824,32 +824,32 @@ ko = 저장 공간 집계에도 포함됩니다.
 ru = «Хранилище» тоже их учитывает.
 
 [downloads.cover_where]
-note = A message on A on On the Card's Covers: covers are not deleted all at once; one cover is changed on its game's Cover and Video page (media.row).
-en = A cover goes on its game's Cover and Video page.
-zh-Hans = 封面在游戏的“封面和视频”页更换。
-es = Una carátula se cambia en la página Carátula y video del juego.
-pt-BR = Uma capa se troca na página Capa e vídeo do jogo.
-fr = Une jaquette se change sur la page Jaquette et vidéo du jeu.
-de = Ein Cover änderst du auf der Seite „Cover und Video“ des Spiels.
-ja = パッケージ画像はゲームの「パッケージ画像と動画」で変えます。
-it = Una copertina si cambia nella pagina Copertina e video del gioco.
-vi = Ảnh bìa nằm ở trang Ảnh bìa và video của trò chơi.
-ko = 표지는 게임의 표지·영상 화면에 표시됩니다.
-ru = Обложка меняется на странице игры «Обложка и видео».
+note = A toast when A is pressed on Covers in Downloads' list of what is on the card. Cover and Video is a page's name.
+en = Covers are not deleted here. Delete one on its game's Cover and Video page.
+zh-Hans = 封面不在这里删除。请在游戏的“封面和视频”页删除。
+es = Aquí no se borran carátulas. Hazlo en Carátula y video del juego.
+pt-BR = Capas não são apagadas aqui. Apague na página Capa e vídeo do jogo.
+fr = Pas de suppression ici. Passez par Jaquette et vidéo, sur le jeu.
+de = Cover löschst du nicht hier. Nutze „Cover und Video“ beim Spiel.
+ja = ここでは削除できません。ゲームの「パッケージ画像と動画」で削除します。
+it = Qui non si eliminano copertine. Usa Copertina e video del gioco.
+vi = Không xóa ảnh bìa ở đây. Xóa ở trang Ảnh bìa và video của trò chơi.
+ko = 여기서는 표지를 지울 수 없습니다. 게임의 표지·영상 화면에서 지우세요.
+ru = Здесь обложки не удаляются. Удалите на странице «Обложка и видео».
 
 [downloads.names_stay]
-note = A message on A on On the Card's Names and Details: names are not deleted.
-en = Names stay with the games.
-zh-Hans = 名称会保留在游戏上。
-es = Los nombres se quedan con los juegos.
-pt-BR = Os nomes ficam com os jogos.
-fr = Les noms restent avec les jeux.
-de = Die Namen bleiben bei den Spielen.
-ja = 名前はゲームに残ります。
-it = I nomi restano con i giochi.
-vi = Tên vẫn đi cùng trò chơi.
-ko = 이름은 게임과 함께 보관됩니다.
-ru = Названия остаются с играми.
+note = A toast when A is pressed on Names in Downloads' list of what is on the card.
+en = Names are not deleted here. They stay with the games.
+zh-Hans = 名称不在这里删除。它们会保留在游戏上。
+es = Aquí no se borran los nombres. Se quedan con los juegos.
+pt-BR = Nomes não são apagados aqui. Eles ficam com os jogos.
+fr = Les noms ne se suppriment pas ici. Ils restent avec les jeux.
+de = Namen werden hier nicht gelöscht. Sie bleiben bei den Spielen.
+ja = 名前はここでは削除できません。ゲームに残ります。
+it = I nomi non si eliminano qui. Restano con i giochi.
+vi = Không xóa tên ở đây. Tên vẫn đi cùng trò chơi.
+ko = 이름은 여기서 지울 수 없습니다. 게임과 함께 보관됩니다.
+ru = Названия здесь не удаляются. Они остаются с играми.
 
 [downloads.delete_videos_ask]
 note = The question on A on On the Card's Videos, and on Delete on the Video Snaps page, under storage.delete_snaps as the heading; downloads.delete_videos_body follows it (panel.join).

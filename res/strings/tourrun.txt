@@ -3,15 +3,15 @@
 # src/tour.c's and src/tourdraw.c's.
 
 [tourrun.skip_message]
-note = A one-line message over the shelf after the first start's tutorial is skipped: where to see it again (Show Tutorial, a MENU row)
-en = Show Tutorial is in MENU.
-zh-Hans = “查看教程”在 MENU 中。
-es = Ver tutorial está en MENU.
-pt-BR = Ver tutorial está no MENU.
-fr = Voir le tutoriel se trouve dans MENU.
-de = Tutorial ansehen findest du im MENU.
-ja = チュートリアルは MENU にあります。
-it = Trovi Mostra tutorial in MENU.
-vi = Xem hướng dẫn có trong MENU.
-ko = MENU에서 사용 안내를 다시 볼 수 있어요.
-ru = Обучение — в MENU.
+note = A toast as the tutorial is skipped. Show Tutorial is a row's name, and MENU the button's.
+en = Tutorial skipped. Show Tutorial is in MENU.
+zh-Hans = 已跳过教程。“查看教程”在 MENU 中。
+es = Tutorial omitido. Ver tutorial está en MENU.
+pt-BR = Tutorial pulado. Ver tutorial está no MENU.
+fr = Tutoriel passé. Voir le tutoriel est dans MENU.
+de = Tutorial übersprungen. Tutorial ansehen steht im MENU.
+ja = チュートリアルをスキップしました。MENU でいつでも見られます。
+it = Tutorial saltato. Trovi Mostra tutorial in MENU.
+vi = Đã bỏ qua hướng dẫn. Xem hướng dẫn có trong MENU.
+ko = 사용 안내를 건너뛰었어요. MENU에서 다시 볼 수 있어요.
+ru = Обучение пропущено. Оно есть в MENU.

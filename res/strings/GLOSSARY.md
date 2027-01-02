@@ -92,8 +92,14 @@ then everywhere it is used.
   - *A hint or a legend* (`Left/Right: move   A: choose`) has the panel's
     inner width, and breaks between its keys, at the three spaces, onto a
     second line. Keep the three spaces: they are where it may break.
-  - *A message* is one line in the message panel; a long one is a sentence
-    of its own with a short form, never a marquee.
+  - *A message* is a toast (DESIGN.md 11.8). Its first sentence is the title, in
+    bold: keep it short (36 letters at best, 60 at most; half of that in Chinese,
+    Japanese and Korean), with a full stop or a question mark after it and no
+    other before (no *z. B.*); the toast leaves that full stop out. The sentences
+    after it are the description under it: why, or what to do. A text with one
+    sentence alone in English is one alone in every language, and one with two
+    has two. Work that goes on is a title alone that ends in three dots ("Deleting...").
+    Six lines in all at most.
   - *The corner, the footer and the legend line* have the screen between its
     insets, and their parts must not meet.
 

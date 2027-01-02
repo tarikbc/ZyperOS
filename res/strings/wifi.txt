@@ -85,6 +85,20 @@ vi = Không xóa được %s
 ko = %s 삭제 실패
 ru = Не удалось забыть сеть %s
 
+[wifi.forget_failed_do]
+note = The line under wifi.forget_failed in a toast.
+en = Turn Wi-Fi off and on, then try again.
+zh-Hans = 请关闭再开启 Wi-Fi，然后重试。
+es = Apaga y enciende el Wi-Fi e inténtalo de nuevo.
+pt-BR = Desligue e ligue o Wi-Fi e tente de novo.
+fr = Désactivez et réactivez le Wi-Fi, puis réessayez.
+de = Schalte WLAN aus und ein und versuche es erneut.
+ja = Wi-Fi をオフにしてからオンにして、もう一度お試しください。
+it = Disattiva e riattiva il Wi-Fi, poi riprova.
+vi = Hãy tắt rồi bật Wi-Fi, sau đó thử lại.
+ko = Wi-Fi를 껐다가 켠 뒤 다시 시도하세요.
+ru = Выключите и включите Wi-Fi и повторите.
+
 [wifi.turning_on]
 note = The toast while the radio comes up, and one line on a panel.
 en = Turning Wi-Fi on...
@@ -112,6 +126,20 @@ it = Il Wi-Fi non si è attivato
 vi = Wi-Fi không bật được
 ko = Wi-Fi를 켜지 못했습니다
 ru = Не удалось включить Wi-Fi
+
+[wifi.did_not_come_up_do]
+note = The line under wifi.did_not_come_up in a toast.
+en = Try again, or restart the handheld.
+zh-Hans = 请重试，或重启掌机。
+es = Inténtalo de nuevo o reinicia la consola.
+pt-BR = Tente de novo ou reinicie o portátil.
+fr = Réessayez ou redémarrez la console.
+de = Versuche es erneut oder starte neu.
+ja = もう一度試すか、本体を再起動してください。
+it = Riprova o riavvia la console.
+vi = Hãy thử lại hoặc khởi động lại máy.
+ko = 다시 시도하거나 기기를 다시 시작하세요.
+ru = Повторите или перезапустите консоль.
 
 [wifi.not_off]
 note = On Quick Settings' Wi-Fi tile when Wi-Fi was switched off and it did not go off. As wifi.did_not_come_up
@@ -168,3 +196,17 @@ it = Impossibile connettersi a %s
 vi = Không kết nối được với %s
 ko = %s 연결 실패
 ru = Не удалось подключиться к %s
+
+[wifi.connect_failed_do]
+note = The line under wifi.connect_failed in a toast.
+en = Check the password and the signal, then try again.
+zh-Hans = 请检查密码和信号后重试。
+es = Revisa la contraseña y la señal e inténtalo de nuevo.
+pt-BR = Verifique a senha e o sinal e tente de novo.
+fr = Vérifiez le mot de passe et le signal, puis réessayez.
+de = Prüfe Passwort und Signal und versuche es erneut.
+ja = パスワードと電波を確認して、もう一度お試しください。
+it = Controlla password e segnale, poi riprova.
+vi = Hãy kiểm tra mật khẩu và sóng rồi thử lại.
+ko = 비밀번호와 신호를 확인한 뒤 다시 시도하세요.
+ru = Проверьте пароль и сигнал и повторите.

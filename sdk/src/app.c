@@ -183,10 +183,18 @@ static bool screen_open(zy_app *app, const char *title)
 	} else {
 		/* OpenGL ES 2, the driver every handheld's GPU has, unless the
 		 * environment names another (SDL_RENDER_DRIVER); a computer with
-		 * no such driver gets the one SDL picks */
+		 * no such driver gets the one SDL picks. SDL 2 takes the name as
+		 * a wish and picks another by itself. SDL 2 on top of SDL 3
+		 * (sdl2-compat, Homebrew's sdl2) takes it as the only one, and
+		 * a Mac has no OpenGL ES 2: so the name is taken back */
 		SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "opengles2", SDL_HINT_DEFAULT);
 		app->renderer = SDL_CreateRenderer(app->window, -1,
 		                                   SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+		if (!app->renderer) {
+			SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, NULL, SDL_HINT_DEFAULT);
+			app->renderer = SDL_CreateRenderer(app->window, -1,
+			                                   SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+		}
 		/* No GPU at all (a build machine): SDL's own drawing */
 		if (!app->renderer) app->renderer = SDL_CreateRenderer(app->window, -1, SDL_RENDERER_SOFTWARE);
 		if (!app->renderer) {

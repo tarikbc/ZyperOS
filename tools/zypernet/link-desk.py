@@ -621,7 +621,7 @@ def copy_goes(host, guest, wire):
     host.quit()
     host.shelf()
     # The copy is for the match, which is over: no question
-    guest.message(LEFT)
+    guest.message(LEFT.rstrip('.'))       # a toast's title, with no full stop
     guest.shelf()
     same([host.kept(), host.took()])
     assert not copies(), copies()

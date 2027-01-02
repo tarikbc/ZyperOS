@@ -3,6 +3,7 @@
  * screen between RESUME and PAUSED/EXIT. No path from a single-player session
  * is reused. */
 #include "multiplayer_local.h"
+#include "hometoast.h"
 #include "multiplayer_panel.h"
 #include "multiplayer_screen.h"
 #include "aout_route.h"
@@ -233,13 +234,13 @@ static bool setup(app *a, const system_cfg *s, const game_entry *g, const mp_pro
 }
 
 /* This one's game says that the other one is gone: by its player, or the link */
-static const char *gone(mp_session *pair) { return T(mp_left(pair) ? S_MULTIPLAYER_CLOSED : S_LINK_LOST); }
+static const char *gone(mp_session *pair) { return T(mp_left(pair) ? S_MULTIPLAYER_CLOSED : S_LINK_SAID_LOST); }
 
 /* Why there is no match, or no more: for a message, NULL for none */
 static const char *ended(int result, mp_session *pair)
 {
 	if (result == RES_EXIT) {
-		if (plat_resident_crashed()) return T(S_MULTIPLAYER_CONTENT);
+		if (plat_resident_crashed()) return T(S_MULTIPLAYER_SAID_CONTENT);
 		if (!pair) return NULL;
 		if (linked_left()) return T(S_MULTIPLAYER_CLOSED);
 		return plat_resident_linklost() ? gone(pair) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
@@ -248,7 +249,7 @@ static const char *ended(int result, mp_session *pair)
 	const char *code = pair ? plat_resident_error() : "";
 	if (!strcmp(code, "left")) return NULL;
 	if (!strcmp(code, "linklost")) return gone(pair);
-	return T(!strcmp(code, "differs") ? S_MULTIPLAYER_CORE : S_MULTIPLAYER_CONTENT);
+	return T(!strcmp(code, "differs") ? S_MULTIPLAYER_SAID_CORE : S_MULTIPLAYER_SAID_CONTENT);
 }
 
 /* `pair`: with the other handheld of this session, by the DS's radio or with
@@ -262,14 +263,16 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	mp_launch run;
 	int rn, cn, sys, lent = -1;
 	bool played = false, stopping = false;
-	const char *error = T(S_MULTIPLAYER_CONTENT);
+	const char *error = T(S_MULTIPLAYER_SAID_CONTENT);
+	bool pad = false;        /* it is that no USB controller is plugged in */
+	bool left = false;       /* ...that the other player went: an event, no fault of anything */
 	unsigned waited;
 
 	const bool n64 = p && !strcmp(p->tag, "N64");
 	if (!p || (!pair && (p->transport == MP_RADIO || !mp_supported(s->tag, g->file))) ||
 	    (mode == MP_TURNS && (p->transport != MP_SHARED || n64)) ||
 	    (mode == MP_PHONE && !plat_guests())) goto failed;
-	if (mode == MP_USB && plat_usb_pad() <= 0) { error = T(S_MULTIPLAYER_USB_NONE); goto failed; }
+	if (mode == MP_USB && plat_usb_pad() <= 0) { error = T(S_MULTIPLAYER_SAID_USB); pad = true; goto failed; }
 	/* A tab or a line break must not introduce another RUN key. */
 	if (pair) {
 		if (!mp_command(pair, P_ROOT, &run)) goto failed;
@@ -284,7 +287,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	if (!plat_resident_await(1000, &waited) && !plat_resident_start()) goto failed;
 	/* An older resident ignores unknown RUN fields. Do not start a match
 	 * unless this one explicitly supports temporary save isolation. */
-	if (!plat_resident_temporary() || (pair && !cable && !(radio ? plat_resident_radio() : plat_resident_match()))) { error = T(S_MULTIPLAYER_CORE); goto failed; }
+	if (!plat_resident_temporary() || (pair && !cable && !(radio ? plat_resident_radio() : plat_resident_match()))) { error = T(S_MULTIPLAYER_SAID_CORE); goto failed; }
 	if (!mkdtemp(dir)) goto failed;
 
 	/* What the menus over it are about: the game's system here, or for one
@@ -361,7 +364,8 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 			if (bg) SDL_DestroyTexture(bg);
 		} else if (!played) {
 			bool go = pair || setup(a, s, g, p, mode, ready);
-			if (!go && mode != MP_PHONE) error = T(mode == MP_USB ? S_MULTIPLAYER_USB_NONE : S_MULTIPLAYER_FAILED);
+			if (!go && mode != MP_PHONE) error = T(mode == MP_USB ? S_MULTIPLAYER_SAID_USB : S_MULTIPLAYER_SAID_FAILED);
+			pad = !go && mode == MP_USB;
 			/* Over before it began: the other handheld is gone */
 			if (!pair || !plat_resident_match_over()) {
 				played = go && !plat_resident_stop_asked() && resume_match();
@@ -384,7 +388,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	tip = TIP_NONE;
 	const char *last = ended(result, room ? &room->session : NULL);
 	if (cable) linked_end(a);
-	if (last) error = last;
+	if (last) { error = last; pad = false; left = last == T(S_MULTIPLAYER_CLOSED); }
 	if (!pair) {
 		zn_game_over();
 		zn_browser_stop();
@@ -407,7 +411,9 @@ done:
 		return played;
 	}
 failed:
-	if (error && a->running && !want_quit) result_message(a, T(S_MULTIPLAYER_ROW), error);
+	if (error && a->running && !want_quit)
+		hometoast_sentences(pad ? TOASTART_PAD : TOASTART_TWO_HANDHELDS,
+		                    pad ? TOAST_WARNING : left ? TOAST_PLAIN : TOAST_FAILED, error, true);
 	return played;
 }
 

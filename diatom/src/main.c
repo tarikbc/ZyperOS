@@ -7113,7 +7113,8 @@ static int run_session_inner(const diatom_session *sn)
 		if (fast && !power_fast) diatom_port_power(DIATOM_POWER_FULL);
 		/* A core that draws with the GPU is held at the top at 1x too, when
 		 * nothing caps its clocks, and so is the CPU under a game that leaves
-		 * its late frames undrawn (a DS game): see diatom_port_fast_clock. */
+		 * its late frames undrawn (a DS game), and under a DS linked to
+		 * another one, which draws them all: see diatom_port_fast_clock. */
 		/* And held so, both, after a refresh missed at full power with the
 		 * frame ready (src/flipwatch.h); a miss below full lifts the power
 		 * level first, as a late frame does. Fast forward draws one frame in
@@ -7140,7 +7141,7 @@ static int run_session_inner(const diatom_session *sn)
 			const bool full = g_power_level == DIATOM_POWER_FULL;
 			const bool gpu_top = fast || (diatom_hw_active() && full) || (held && full);
 
-			diatom_port_fast_clock(gpu_top || (sn->late_skip && full), gpu_top);
+			diatom_port_fast_clock(gpu_top || ((sn->late_skip || g_radio) && full), gpu_top);
 			if (diatom_hw_active()) diatom_port_gpu_fast(fast);
 		}
 		if (!fast && power_fast) {
@@ -8375,6 +8376,10 @@ keys:
 		diatom_env_core_log_summary();
 	}
 
+	/* The play is over: what the core says as it closes is a few lines and
+	 * goes to the log again (a linked DS says there how long it waited for the
+	 * other one's answers; no log had that line before 2027-01-02) */
+	diatom_env_core_log_quiet(false);
 	diatom_core_stop(g_core);
 	/* No dlclose here: only the core that runs one game per load is
 	 * unloaded, by diatom_core_stop itself (core.c). */

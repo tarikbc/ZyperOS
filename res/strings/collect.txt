@@ -102,18 +102,18 @@ ko = 이름이 너무 깁니다. 짧게 입력하세요.
 ru = Слишком длинное имя. Попробуйте короче.
 
 [collect.name_taken]
-note = The message when another collection already has the name typed (in any case). Nothing changed.
-en = Another collection already has that name.
-zh-Hans = 已有同名的合集。
-es = Otra colección ya tiene ese nombre.
-pt-BR = Outra coleção já tem esse nome.
-fr = Une autre collection porte déjà ce nom.
-de = Eine andere Sammlung hat schon diesen Namen.
-ja = 同じ名前のコレクションがすでにあります。
-it = Un'altra raccolta ha già questo nome.
-vi = Đã có bộ sưu tập khác dùng tên này.
-ko = 같은 이름의 모음이 있습니다.
-ru = Коллекция с таким именем уже есть.
+note = A toast: the name typed for a collection is used. First sentence its title.
+en = That name is taken. Another collection already has it.
+zh-Hans = 这个名称已被使用。已有同名的合集。
+es = Ese nombre ya está en uso. Otra colección ya lo tiene.
+pt-BR = Esse nome já está em uso. Outra coleção já o tem.
+fr = Ce nom est déjà pris. Une autre collection le porte.
+de = Der Name ist vergeben. Eine andere Sammlung hat ihn schon.
+ja = この名前は使われています。同じ名前のコレクションがあります。
+it = Nome già in uso. Un'altra raccolta lo ha già.
+vi = Tên này đã được dùng. Một bộ sưu tập khác đang mang tên đó.
+ko = 이미 사용 중인 이름입니다. 같은 이름의 모음이 있습니다.
+ru = Это имя занято. Оно уже есть у другой коллекции.
 
 [collect.failed]
 note = The message when the card would not take a collection's change (a full card, a card read only, 36 collections already, or 2000 games in one). Nothing changed.

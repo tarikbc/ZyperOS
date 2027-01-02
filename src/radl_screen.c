@@ -735,7 +735,7 @@ static void rdl_start(rdl_view *v, unsigned now)
 	RA_LANE.card = P_ROMS;
 	if (!dlq_start(DLQ_RA, &RA_LANE, ra_lane_begin)) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(v->a, T(S_SYSMENU_CHEEVOS), MSG_NEEDS_WIFI);
+		say_needs_wifi();
 		return;
 	}
 	memset(&v->p, 0, sizeof v->p);
@@ -891,7 +891,7 @@ static void rdl_page(app *a)
 				rdl_account();
 			} else if (!v->net) {
 				uisound_play(DS_SOUND_DENY);
-				result_message(a, T(S_SYSMENU_CHEEVOS), MSG_NEEDS_WIFI);
+				say_needs_wifi();
 			} else if (downloads_phone_ok(a)) {
 				uisound_play(DS_SOUND_ACCEPT);
 				rdl_start(v, plat_now_ms());
