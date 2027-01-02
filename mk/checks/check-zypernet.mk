@@ -3,6 +3,9 @@ CHECKS += check-zypernet
 #| ZyperNet multiplayer on NES, SNES, Nintendo 64, GB, GBC, GBA and Nintendo DS. Two launchers and their brokers meet over loopback.
 #| The guest picks the host by its name and nothing is asked after it: one that says nothing, one that speaks another
 #| protocol and another version take no seat. Through a private relay both players compare a code.
+#| A player who leaves says so, and is not over before the word is there: in each kind of match, on a wire that is
+#| slow and goes away with the one who left, by the game, a signal or the launcher's end, the other launcher hears
+#| of a player and not of a lost link; one that dies or a link that broke says nothing (`tools/zypernet/leave-check.py`).
 #| DS checks cover cartridge streaming and radio packets.
 #| A browser as the guest is `check-zypernet-web`'s and `check-zypernet-stream`'s.
 #| Tests cover matching and missing games, a copy cut in its middle, cancellation and private session cleanup.
@@ -30,6 +33,7 @@ ifeq ($(ZN_TLS),yes)
 	@python3 -B $(ZN_LAB)/cartridge-check.py $(ZN_OUT)/zn-cartridge-check
 	@python3 $(ZN_LAB)/broker-check.py $(ZN_OUT)/zypernet
 	@python3 -B $(ZN_LAB)/linked-check.py $(ZN_OUT)/zypernet
+	@python3 -B $(ZN_LAB)/leave-check.py $(ZN_OUT)/zypernet
 	@python3 -B $(ZN_LAB)/rooms-check.py $(ZN_OUT)/zn-launcher-check $(abspath $(ZN_OUT)/zypernet)
 	@python3 -B $(ZN_LAB)/page-check.py $(ZN_OUT)/zn-page-check
 else

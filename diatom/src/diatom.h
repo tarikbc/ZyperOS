@@ -273,9 +273,14 @@ void diatom_env_poll_hook(diatom_poll_hook fn);
  * DIATOM_ENV_LINK_LOST (`lost`, `fd` -1), when the other one's game went:
  * held until the launcher says what next (it sets the link's options for
  * Link Again or Keep Playing first), then 1, or 0 when the game ends, or -1
- * (the core then gives the game 0xFF, as before). NULL for none. */
+ * (the core then gives the game 0xFF, as before). And with
+ * DIATOM_ENV_LINK_WAIT, when the other one's game has not answered this
+ * one's transfer: nothing is held inside retro_run. 1 means the core may end
+ * its frame there, with no picture, and the next retro_run goes on with it,
+ * the answer there or not; -1 that it waits in its read. NULL for none. */
 #define DIATOM_ENV_LINK_HOLD (RETRO_ENVIRONMENT_PRIVATE | 0x5A4C)
 #define DIATOM_ENV_LINK_LOST (RETRO_ENVIRONMENT_PRIVATE | 0x5A4D)
+#define DIATOM_ENV_LINK_WAIT (RETRO_ENVIRONMENT_PRIVATE | 0x5A4E)
 /* A core that draws with Vulkan (src/vkhw.c; src/vkhw_none.c on a port
  * with none). offered: the port shows Vulkan cores. ready: this run's
  * check of the whole chain passed (run at the first ask, kept). The rest
@@ -312,7 +317,8 @@ struct diatom_link_hold {
 	int fd;       /* in */
 	int result;   /* out */
 };
-typedef int (*diatom_link_hold_fn)(int fd, bool lost);
+typedef enum { DIATOM_LINK_HELD, DIATOM_LINK_GONE, DIATOM_LINK_WAITS } diatom_link_why;
+typedef int (*diatom_link_hold_fn)(int fd, diatom_link_why why);
 void diatom_env_link_hold(diatom_link_hold_fn fn);
 /* What went down at the core's polls since the last call, a tap let go
  * again too, gathered over all of a turn's frames (a fast turn runs several):

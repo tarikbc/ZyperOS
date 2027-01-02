@@ -23,7 +23,12 @@ CHECKS += check-gblink
 #| byte of the game's memory is another after it); and, a run of its own (--reply-lost), a stand-in cable that drops the
 #| slave's answer as it is pulled, its game having taken the transfer: both held, linked again, the
 #| master's transfer made again answered again with the slave's game taking nothing (numbered
-#| transfers), both games where they were; then two of Diatom's desktop build, each handed its end
+#| transfers), both games where they were; then a game that clocks a transfer while the other one is
+#| at its title and answers nothing for 3 s (tools/gblink-wait.c): each frame of the wait ends at
+#| once and the frontend has its turn (a menu, a save, a quit), with no byte of the game's memory
+#| another, and the transfer ends with the right byte on both sides as the other one listens; so with
+#| a state made and loaded in the wait, a reset and the other one's menu in it, and its end there is
+#| said within a second; a frontend that serves no wait has it in the frame; then two of Diatom's desktop build, each handed its end
 #| of a connection over its socket (SETLINK), or the one that ZyperNet's program made on
 #| 127.0.0.1, running tools/gblink-rom.py's test ROM, read off each one's screen
 #| (tools/gblink-diatom.py): bytes in sequence both ways on the internal and the external clock,
@@ -32,7 +37,10 @@ CHECKS += check-gblink
 #| stand-in cable pulled holding both (PAUSED for=linklost within a second) and Link Again on both
 #| going on with no byte bad; the joiner's game ended holding the host's, and Keep Playing letting
 #| it run alone, never held again; a connection handed over with no game to take it closed at
-#| once. Every port is a free one, so two runs at once never meet. Diatom built into
+#| once; and the joiner's game at its title as the host's clocks: PAUSED for=linkwait after RUN's
+#| loadhold=, a save and the player's own menu in the wait, LINKBACK as that game listens and every
+#| byte good on both, a menu within a second and STOP within two where no page is asked for, and the
+#| joiner's game ended in the wait held for the link lost within a second. Every port is a free one, so two runs at once never meet. Diatom built into
 #| diatom/build/gblink (skips without the core or SDL2)
 
 # build-native/gblink's, or the one in this user's cache that every worktree
@@ -51,6 +59,8 @@ check-gblink:
 		$(CC) -O2 -o build-native/gblink-loopback tools/gblink-loopback.c -Idiatom/src -ldl -lpthread && \
 		./build-native/gblink-loopback $(GBLINK_CORE_FILE) && \
 		./build-native/gblink-loopback --reply-lost $(GBLINK_CORE_FILE) && \
+		$(CC) -O2 -o build-native/gblink-wait tools/gblink-wait.c -Idiatom/src -ldl -lpthread && \
+		./build-native/gblink-wait $(GBLINK_CORE_FILE) && \
 		$(MAKE) --no-print-directory $(ZN_OUT)/zypernet >/dev/null && \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) BUILD=build/gblink all > /dev/null && \
 		GBLINK_CORE=$(GBLINK_CORE_FILE) python3 tools/gblink-diatom.py check; \

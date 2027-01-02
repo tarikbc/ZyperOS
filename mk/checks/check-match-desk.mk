@@ -12,7 +12,8 @@ CHECKS += check-match-desk
 #| menu there and "The other player paused" on the other one, no game runs under either, the volume
 #| keys and their bar work on both, and both menus at once wait for both players. The match ends by
 #| Quit in the menu, by Quit on the side that waits, by POWER, which turns that handheld off, and by
-#| a handheld that says nothing any more; the other one says why each time. After each the games
+#| a handheld that says nothing any more; the other one says why each time, that the other player
+#| left or that the link is lost. After each the games
 #| played before have their saves and states byte for byte, a game copied for the match is gone, and
 #| each handheld plays on alone
 

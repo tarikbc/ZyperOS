@@ -11,12 +11,14 @@
  * frame before knowing how much audio it produced.
  */
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <math.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <unistd.h>
@@ -420,16 +422,59 @@ static bool pair_lost(void)
 }
 
 /* A match: whether its frames go to the player already, so that a pause is
- * one to say to the other handheld, and whether the pause now is that one's:
- * the launcher shows why, and this game goes on as that one does. */
+ * one to say to the other handheld, and whether the pause now is that one's,
+ * a linked game's (link_waits) too: the launcher shows why, and this game goes
+ * on as that one does. */
 static bool g_match_on, g_match_held;
+
+/* The Link Cable's wait: this game's transfer is out and the other one has
+ * not answered it (DIATOM_ENV_LINK_WAIT), as one whose player is at the title
+ * does not. The frame ended there with no picture, and the turns go on with
+ * their keys and the launcher's lines and no frame until the link's socket has
+ * something: never a wait inside retro_run. The socket, or -1 once the core is
+ * to look again; since when no frame has come, 0 for one that came; and how
+ * long before the launcher says why, which is its own time for a picture of a
+ * game that takes a moment (RUN's loadhold=; 0 for never). */
+static int      g_link_wait_fd = -1;
+static uint64_t g_link_wait_us, g_link_wait_page_us;
+
+static bool link_waits(int ms)
+{
+	struct pollfd p = { g_link_wait_fd, POLLIN, 0 };
+	int n;
+
+	if (g_link_wait_fd < 0) return false;
+	n = poll(&p, 1, ms);
+	if (n == 0 || (n < 0 && errno == EINTR)) return true;
+	g_link_wait_fd = -1;
+	return false;
+}
+
+/* The game is at another place, or its link another one: the core looks */
+static void link_look(void) { g_link_wait_fd = -1; }
+
+/* After each call of the core: whole frames again, or one that ended there */
+static void link_wait_note(void)
+{
+	if (g_link_wait_fd < 0) g_link_wait_us = 0;
+	else if (!g_link_wait_us) g_link_wait_us = diatom_port_now_us();
+}
+
+static bool link_wait_long(void)
+{
+	return g_link_wait_page_us && g_link_wait_us && diatom_proto_active() &&
+	       diatom_port_now_us() - g_link_wait_us >= g_link_wait_page_us;
+}
 
 /* Whether the other one is paused. A match is told. A DS's radio stands still
  * for that one's frames, and a second of it is longer than any answer of a
  * game that can be played: paused, or its network is gone. */
 #define RADIO_AWAY_US 1000000
+/* A turn with no frame in it lasts a picture's time at most, as a match's */
+#define LINK_LOOK_MS 16
 static bool other_away(void)
 {
+	if (g_link_wait_fd >= 0) return link_waits(0);
 	return g_radio ? g_core->zn_radio_held() >= RADIO_AWAY_US : diatom_match_away();
 }
 
@@ -2280,6 +2325,7 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 		/* Anything of the other one's ends this wait, and pair_lost takes
 		 * it: watched afresh each time, as it is only ever noted once */
 		if (g_match) diatom_proto_watch_fd(diatom_match_fd());
+		else if (g_match_held && !link_back) diatom_proto_watch_fd(g_link_wait_fd);
 		k = diatom_proto_poll(&m, g_pair ? PAIR_LOOK_MS : -1, false);
 		if (k != DIATOM_MSG_STOP && k != DIATOM_MSG_QUIT && pair_lost()) return false;
 		if (g_match_held && !link_back && !other_away()) {
@@ -2364,7 +2410,9 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 		case DIATOM_MSG_PAUSE:
 			if (!g_match_held) break;
 			g_match_held = false;
+			diatom_proto_watch_fd(-1);
 			if (g_match_on) diatom_match_pause(true);
+			if (g_core->link_pause) g_core->link_pause(true);
 			break;
 		/* The game's verbs and the whole state plane, by falling through
 		 * rather than by a list. This enumerated five of the seven, so
@@ -2404,14 +2452,16 @@ static bool menu_pause(const diatom_session *sn)
 	g_paused = true;
 	/* A menu on one linked handheld pauses both games (DESIGN.md 11.72):
 	 * Gambatte tells the other one's core, which holds its game (link_hold
-	 * there) until this one goes on */
-	if (g_core->link_pause) g_core->link_pause(true);
+	 * there) until this one goes on. Not where this one waits for the other
+	 * one's game to be on the link: that one has to run for it */
+	if (g_core->link_pause && !g_match_held) g_core->link_pause(true);
 	/* The two games of a match need each other's pads, so a menu on one
 	 * holds the other; it is told, to say why (match_turn there) */
 	if (g_match_on && !g_match_held) diatom_match_pause(true);
 	resumed = menu_pause_inner(sn, false, -1);
 	if (resumed && g_core->link_pause) g_core->link_pause(false);
-	if (g_match) diatom_proto_watch_fd(-1);
+	diatom_proto_watch_fd(-1);
+	link_look();
 	if (resumed && g_match_on && !g_match_held) diatom_match_pause(false);
 	g_match_held = false;
 	g_paused = false;
@@ -2436,12 +2486,20 @@ static bool menu_pause(const diatom_session *sn)
  * for=linklost: the launcher asks the player what next, says SETLINK for the
  * answer (Link Again's new connection, or none for Keep Playing) and hands the
  * display back, or ends the game (Quit). 1, 0 and -1 as above (the game goes
- * on alone on -1). */
-static int link_hold(int fd, bool lost)
+ * on alone on -1).
+ *
+ * And a transfer with no answer yet (DIATOM_ENV_LINK_WAIT) is no hold: noted,
+ * and the frame loop has it (link_waits). */
+static int link_hold(int fd, diatom_link_why why)
 {
 	const uint64_t t0 = diatom_port_now_us();
+	const bool lost = why == DIATOM_LINK_GONE;
 	bool resumed;
 
+	if (why == DIATOM_LINK_WAITS) {
+		g_link_wait_fd = fd;
+		return fd < 0 ? -1 : 1;
+	}
 	if (!g_hold_sn || g_paused || (!lost && fd < 0) || !diatom_proto_connected()) return -1;
 	printf("diatom: %s: holding this one\n", lost ? "the other game went" : "the other game paused");
 	diatom_port_fast_clock(false, false);
@@ -3519,6 +3577,8 @@ static void link_turn(bool on)
 	const bool can = on && fd >= 0 && g_hold_sn && g_core && g_core->link_use;
 
 	rw_cut();
+	link_look();
+	g_link_wait_us = 0;
 	if (can) g_core->link_use(fd);
 	else {
 		if (fd >= 0) close(fd);
@@ -4380,6 +4440,7 @@ static void tape_cut(rw_what what)
 	size_t i;
 
 	multiplayer_poll(false);
+	link_look();
 	g_exit_kept = false;             /* the player's own place again */
 	if (!rw_cut_for(what)) return;
 	diatom_audio_tape_frame();
@@ -6414,7 +6475,7 @@ static int run_session_inner(const diatom_session *sn)
 	const uint64_t card_after = card_frame_after();
 	size_t q_min = (size_t)-1, q_max = 0;
 	bool stop = false;
-	bool away = false;          /* a match: the other handheld is paused */
+	bool away = false;          /* a match: the other handheld is paused; a link: its game is not on it */
 	bool rewinds = false;       /* Rewind's key went down: at this turn's end */
 	bool rewinds_bare = false;  /* and it was L2 alone */
 	bool tapped_back = false, tapped_slow = false;   /* Rewind's chord was tapped */
@@ -7022,6 +7083,8 @@ static int run_session_inner(const diatom_session *sn)
 	next_us = (double)diatom_port_now_us();
 	g_link_held_us = 0;
 	g_link_hold_stop = false;
+	g_link_wait_fd = -1;
+	g_link_wait_us = 0;
 	diatom_env_link_hold(link_hold);
 	if (notice.kind == DIATOM_MSG_OVERLAY && !stop) game_msg(&notice);
 	g_match_on = g_match;
@@ -7122,6 +7185,17 @@ static int run_session_inner(const diatom_session *sn)
 				if (next_us < at) next_us = at;
 				if (audio_cap > 0 && diatom_port_audio_queued() == 0) diatom_audio_prime();
 			}
+		}
+		/* And a linked game that waits for the other one's answer, as a
+		 * match for its pad */
+		if (g_link_wait_fd >= 0) {
+			if (link_waits(LINK_LOOK_MS)) {
+				diatom_env_keys_poll();
+				away = link_wait_long();
+				goto picture;
+			}
+			next_us = fmax(next_us, (double)diatom_port_now_us());
+			if (audio_cap > 0 && diatom_port_audio_queued() == 0) diatom_audio_prime();
 		}
 		if (fast && diatom_audio_tape_plays()) {
 			g_wound = 1.0;
@@ -7252,8 +7326,10 @@ static int run_session_inner(const diatom_session *sn)
 			             g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4);
 			diatom_audio_tape_frame();
 			/* The DS stands still for the other one in the middle of its
-			 * frame: the next turn's call goes on with it */
-			if (g_radio && !g_frame_pic) break;
+			 * frame, and a Game Boy at a transfer: the next turn's call
+			 * goes on with it */
+			link_wait_note();
+			if (g_link_wait_fd >= 0 || (g_radio && !g_frame_pic)) break;
 			frames++;
 			ran++;
 			/* A picture is one the panel gets: FPS is those (emumeter.h). A
@@ -7813,7 +7889,7 @@ keys:
 			/* A pause this player asked for is this player's, whatever the
 			 * other one of a match does */
 			g_match_held = away && !asked;
-			if (g_match_held) snprintf(g_pause_for, sizeof g_pause_for, "link");
+			if (g_match_held) snprintf(g_pause_for, sizeof g_pause_for, g_link_wait_fd >= 0 ? "linkwait" : "link");
 			away = false;
 			g_pause_up = let_go && !rewinds && !g_link_held_us ? menu_up_us : 0;
 			menu_armed = false;
@@ -8714,6 +8790,7 @@ int main(int argc, char **argv)
 			diatom_loading_begin(m.loading, m.load_hold > 0 ? (unsigned)m.load_hold : 0,
 			                     m.load_in > 0 ? (unsigned)m.load_in : 0,
 			                     g_caps.surface_w, g_caps.surface_h, LOADPIC_LOAD);
+			g_link_wait_page_us = m.load_hold > 0 ? (uint64_t)m.load_hold * 1000 : 0;
 
 			apply_zone(m.tz);
 			memset(&sn, 0, sizeof sn);

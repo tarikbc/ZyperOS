@@ -2675,6 +2675,8 @@ static void launch_on_run(app *a, bool *clean_stop)
 					/* The other linked handheld's menu: this game is
 					 * held until it goes on (DESIGN.md 11.72) */
 					else if (linked_on() && !strcmp(why, "link")) linked_held(a);
+					/* ...its game not on the link yet: this one waits there */
+					else if (linked_on() && !strcmp(why, "linkwait")) linked_waits(a);
 					/* ...and its game gone: held, and asked what next */
 					else if (linked_on() && !strcmp(why, "linklost")) linked_lost(a);
 					else if (linked_starts(rom)) linked_open(a);

@@ -43,6 +43,10 @@ bool match_temporary(void);
 /* The cable came into the game that runs, or is out of it */
 void match_linked(bool on, bool own);
 
+/* Two linked Game Boy games have begun: what both players do next is said
+ * once, as it is for a DS match's */
+void multiplayer_link_tip(void);
+
 /* From the game tick while the resident owns the screen. */
 void multiplayer_local_tick(void);
 /* From every screen's (tick_theme): a match that the other handheld ended

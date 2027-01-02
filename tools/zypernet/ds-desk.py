@@ -29,7 +29,7 @@ import tempfile
 link = runpy.run_path(str(Path(__file__).with_name('link-desk.py')))
 root, End, words, port, pick, networks, Handheld = (
     link[k] for k in ('root', 'End', 'words', 'port', 'pick', 'networks', 'Handheld'))
-LOST = link['match']['LOST']
+LOST, LEFT, told = (link['match'][k] for k in ('LOST', 'LEFT', 'told'))
 ADDS, SIZE = 5, 64
 
 
@@ -71,20 +71,13 @@ class DS(End):
         super().open(*how)
         self.went_on('a game alone')
 
-    def told_lost(self):
-        """Why the match is over. The message goes by itself, so it is read from what the panel showed"""
-        def since():
-            shown = self.shown.read_text().splitlines()
-            return shown[len(shown) - shown[::-1].index('(game)'):]
-        self.wait(lambda: LOST in since(), 'word of the end')
-        self.shelf()
-
 
 def quit_menu(host, guest):
     """Quit in the menu"""
     host.quit()
     host.shelf()
-    guest.told_lost()
+    told(guest, LEFT)
+    guest.shelf()
 
 
 def power(host, guest):
@@ -93,13 +86,15 @@ def power(host, guest):
     assert host.launcher.wait(timeout=host.seconds) is not None
     host.diatom.terminate()
     host.diatom.wait()
-    guest.told_lost()
+    told(guest, LEFT)
+    guest.shelf()
 
 
 def crash(host, guest):
     """the other handheld gone"""
     guest.crash()
-    host.told_lost()
+    told(host, LOST)
+    host.shelf()
     guest.start()
 
 

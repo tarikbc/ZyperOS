@@ -10,7 +10,6 @@
 #include "ds/layout.h"
 #include "ds/mark.h"
 #include "ds/panel.h"
-#include "keyhints.h"
 #include "linebreak.h"
 #include "linkpanel.h"
 #include "platform.h"
@@ -193,18 +192,4 @@ void linkpanel_rows(app *a, const char *heading, const menu_row *rows, int n, in
 	}
 	linkpanel_draw(a->r, &p, !lifted, anim_now());
 	if (posed) panel_pass_end(a, &q, pose);
-}
-
-void linkpanel_held(app *a, const char *big)
-{
-	char legend[96];
-	key_hint keys[1] = { { "X", T(S_GAMEMENU_QUIT) } };
-	menu_row rows[LINKPANEL_ROWS] = { { 0 } };
-
-	keyhints_pack(keys, 1, legend, sizeof legend);
-	rows[0].label = big;
-	rows[1].label = T(S_LINK_HELD_LINE);
-	rows[1 + LINKPANEL_LINES].label = "...";
-	rows[LINKPANEL_ROWS - 1] = MENU_NOTE(legend);
-	panel_show(a, PANEL_LINK, T(S_MULTIPLAYER_ROW), rows, LINKPANEL_ROWS, 0, 0, a->tint, NULL, false, 0, NULL);
 }
