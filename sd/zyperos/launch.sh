@@ -479,6 +479,18 @@ wifi_adapter_on() {
 	wifi_on
 }
 
+# Whether ZyperOS has the radio for a while: a network of its own (src/hotspot.c)
+# or another handheld's (src/ownnet.c). Each keeps a word there of how it found
+# Wi-Fi, from its start until that is back. wifi_follow looks away meanwhile: an
+# adapter with a bad contact goes and comes in a match too, and the launcher, or
+# the supplicant it asked for that network, goes on with the one that comes. A
+# stop here ended that supplicant and the start after it joined a saved network;
+# and beside the launcher's own network a start put a supplicant on the adapter,
+# which took it from hostapd. As it looks again, it sees the adapter as it is then.
+WIFI_HOTSPOT=${WIFI_HOTSPOT:-/tmp/zyperos-hotspot/wifi}
+WIFI_JOINED=${WIFI_JOINED:-/tmp/zyperos-ownnet}
+wifi_lent() { [ -e "$WIFI_HOTSPOT" ] || [ -e "$WIFI_JOINED" ]; }
+
 # A USB adapter's Bluetooth, left on: the same rule as its Wi-Fi's above, by
 # the summary's bt=usb. Off this start alone; the menu's switch turns it on.
 BT_HELD=${BT_HELD:-/run/zyperos-bt-held}
