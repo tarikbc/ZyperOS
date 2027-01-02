@@ -33,7 +33,7 @@ static const char *const GLYPH[FOOT_GLYPHS] = { "0", "1", "2", "3", "4", "5", "6
 #define CELL 64                  /* a time's digit; the last of them has two */
 
 typedef struct {
-	const char *name;
+	const char *name;            /* NULL: a game's file, the one key of its rewind */
 	np_foot     foot[FOOT_STATES];   /* where each of the keys' rows has the controls */
 	foot_rect   in[FOOT_PARTS];  /* where to look for each on the sheet */
 	int         dx[FOOT_PARTS], dy[FOOT_PARTS];   /* from there to its place on the screen */
@@ -44,6 +44,10 @@ static int hints(key_hint *h, int part)
 {
 	const bool slow = part == FOOT_PLAYS_SLOW || part == FOOT_STANDS_SLOW;
 
+	if (part == FOOT_KEEP) {
+		h[0] = (key_hint){ .key = "X", .label = T(S_SPEED_G_CLIP) };
+		return 1;
+	}
 	return np_video_hints(h, part == FOOT_PLAYS || part == FOOT_PLAYS_SLOW, T(S_HOTKEYS_REWIND), T(slow ? S_MP4_HINT_NORMAL : S_MP4_HINT_SLOW),
 	                      part == FOOT_SET_START ? 1 : part == FOOT_SET_END ? 2 : 0);
 }
@@ -63,11 +67,19 @@ static void plan(sheet *s)
 	int i;
 
 	for (i = 0; i < FOOT_STATES; i++) {
-		const int n = hints(h, i);
+		np_foot *at = &s->foot[i];
 
-		np_video_foot(&s->foot[i], h, n);
-		strip(s, i, f[i].row.y + f[i].row.h, ZYPEROS_SCREEN_H - f[i].row.y - f[i].row.h);
+		if ((i == FOOT_KEEP) != !s->name) continue;
+		np_video_foot(at, h, hints(h, i));
+		strip(s, i, at->row.y + at->row.h, ZYPEROS_SCREEN_H - at->row.y - at->row.h);
+		if (i != FOOT_KEEP) continue;
+		/* No times and no bar: the band is lower by their row */
+		at->band.y += at->row.h + at->gap;
+		at->band.h -= at->row.h + at->gap;
+		at->row.y += at->row.h;
+		at->row.h = 0;
 	}
+	if (!s->name) return;
 	strip(s, FOOT_TOP, 0, f->head);
 	strip(s, FOOT_DISC, (ZYPEROS_SCREEN_H - NP_VIDEO_DISC) / 2, NP_VIDEO_DISC);
 	strip(s, FOOT_REW, f->head, f->head);
@@ -87,7 +99,9 @@ static void draw(SDL_Renderer *r, void *ctx)
 	key_hint h[KEYHINTS_MAX];
 	int i;
 
-	for (i = FOOT_PLAYS; i <= FOOT_SET_END; i++) footline_draw(r, h, hints(h, i), s->foot[i].keys_cy - s->dy[i], 255);
+	for (i = 0; i < FOOT_STATES; i++)
+		if (s->in[i].w) footline_draw(r, h, hints(h, i), s->foot[i].keys_cy - s->dy[i], 255);
+	if (!s->name) return;
 	if (s->in[FOOT_TOP].w) (void)np_video_head(r, s->name, 0, 1, s->in[FOOT_TOP].y);
 	ds_play_disc(r, (ZYPEROS_SCREEN_W - NP_VIDEO_DISC) / 2, s->in[FOOT_DISC].y, NP_VIDEO_DISC, 255);
 	vplay_wind_pill(r, -FOOT_WINDS, s->in[FOOT_REW].y);
@@ -185,9 +199,9 @@ bool clipcontrols_write(SDL_Renderer *r, const char *name, const char *path)
 		if (at[i].w) h.part[i] = (foot_rect){ at[i].x + s.dx[i], at[i].y + s.dy[i], at[i].w, at[i].h };
 	}
 	for (i = 0; i < FOOT_WORDS; i++) {
-		const tape_word *w = WORD[i][0] ? vidtape_word(WORD[i]) : NULL;
+		const tape_word *w = name && WORD[i][0] ? vidtape_word(WORD[i]) : NULL;
 
-		snprintf(h.word[i].s, sizeof h.word[i].s, "%s", WORD[i]);
+		snprintf(h.word[i].s, sizeof h.word[i].s, "%s", name ? WORD[i] : "");
 		if (w && w->w <= TAPEWORDS_MAX_W && w->h <= TAPEWORDS_MAX_H) {
 			h.word[i].w = w->w;
 			h.word[i].h = w->h;
@@ -217,9 +231,16 @@ out:
 	return ok;
 }
 
-void clipcontrols_run_key(SDL_Renderer *r, const char *name, char *keys, size_t n)
+/* clipfoot= with the file at `path`, for RUN */
+static void key_add(char *keys, size_t n, const char *path)
 {
 	const size_t at = strlen(keys);
+
+	if (at + strlen(path) + 11 <= n) snprintf(keys + at, n - at, "%sclipfoot=%s", at ? "\t" : "", path);
+}
+
+void clipcontrols_run_key(SDL_Renderer *r, const char *name, char *keys, size_t n)
+{
 	const unsigned t0 = plat_now_ms();
 	char path[64];
 
@@ -229,5 +250,25 @@ void clipcontrols_run_key(SDL_Renderer *r, const char *name, char *keys, size_t 
 		return;
 	}
 	fprintf(stderr, "clip: its controls in %u ms\n", plat_now_ms() - t0);
-	if (at + strlen(path) + 11 <= n) snprintf(keys + at, n - at, "%sclipfoot=%s", at ? "\t" : "", path);
+	key_add(keys, n, path);
+}
+
+void clipcontrols_rewind_key(SDL_Renderer *r, char *keys, size_t n)
+{
+	static struct { bool is; ds_theme look; int lang; } has;   /* what the file was drawn in */
+	const unsigned t0 = plat_now_ms();
+	char path[64];
+
+	snprintf(path, sizeof path, "/tmp/zyperos-rewind-%d.dtcf", (int)getpid());
+	if (!has.is || has.lang != (int)i18n_lang() || memcmp(&has.look, theme(), sizeof has.look)) {
+		has.is = clipcontrols_write(r, NULL, path);
+		if (!has.is) {
+			fprintf(stderr, "rewind: %s was not written, so nothing says what X does in one\n", path);
+			return;
+		}
+		has.look = *theme();
+		has.lang = (int)i18n_lang();
+		fprintf(stderr, "rewind: its key in %u ms\n", plat_now_ms() - t0);
+	}
+	key_add(keys, n, path);
 }

@@ -210,7 +210,8 @@ typedef struct diatom_session {
 	 * hold of the screenshot's chord; and whether a GPU core's is made */
 	const char   *rec;
 	const char   *tapewords;
-	/* RUN clipof=; and clip=, clipenc=, clipfoot=, clipnav=, a clip to show (diatom.h) */
+	/* RUN clipof=; and clip=, clipenc=, clipfoot=, clipnav=, a clip to show (diatom.h);
+	 * clipfoot= with a game too, for its rewind */
 	const char   *clipof, *clip, *clipenc, *clipfoot;
 	int           clipnav, clipvhs;
 	bool          rec_gpu;
@@ -4158,7 +4159,7 @@ static const char *slow_word(void) { return g_slow > .7 ? "3/4X" : g_slow > .4 ?
 
 /* Words that come up for a moment, over a game that plays or a tape held */
 #define POP_MS 1600
-static struct { char top[16], under[16], foot[32]; uint64_t at; bool up; } g_pop;
+static struct { char top[16], under[16], foot[32]; uint64_t at; bool up, clip; } g_pop;   /* `clip`: clip_says */
 
 static void pop_up(const char *top, const char *under, const char *foot, unsigned longer)
 {
@@ -4167,6 +4168,15 @@ static void pop_up(const char *top, const char *under, const char *foot, unsigne
 	snprintf(g_pop.foot, sizeof g_pop.foot, "%s", foot);
 	g_pop.at = now_ms() + longer;
 	g_pop.up = true;
+	g_pop.clip = false;
+}
+
+/* What a press of X came to, in a rewind: the key at its foot waits for it
+ * (rewind_held), as the two are one thing said twice */
+static void clip_says(const char *top, const char *under)
+{
+	pop_up(top, under, "", 0);
+	g_pop.clip = true;
 }
 
 /* With VHS Effect off: the same words as plain ones on ZyperOS's own small
@@ -4719,6 +4729,23 @@ static void clip_length(char *meta, size_t cap, long frames, double fps)
 	(void)clip_say(meta, cap, "ms", v);
 }
 
+/* Why X saves no clip of this game now: its two lines, and the log's; NULL
+ * where it saves one. The key at a rewind's foot asks this too, so it is there
+ * where a press does what it says. */
+typedef struct { const char *top, *under, *log; } clip_no;
+static const clip_no *clip_refused(const char *of)
+{
+	static const clip_no HERE = { "NO CLIP", "HERE", NULL }, BUSY = { "ONE AT", "A TIME", NULL },
+	                     CHEATS = { "NO CLIP", "WITH CHEATS", NULL },
+	                     CORE = { "NO CLIP", "IN THIS GAME", "this core was not measured to play one as it was played" };
+
+	if (!g_shots[0] || !of || !*of) return &HERE;
+	if (g_clip_state) return &BUSY;
+	/* What a cheat writes is in no state and no answer: it would not play */
+	if (diatom_cheats_count() > 0) return &CHEATS;
+	return diatom_core_replays(g_core) ? NULL : &CORE;
+}
+
 /* `core`: the file the game runs in, whose name the launcher finds it by */
 static void clip_take(const char *of, const char *core, double fps)
 {
@@ -4728,14 +4755,11 @@ static void clip_take(const char *of, const char *core, double fps)
 	size_t n = 0;
 	rw_pic p;
 	long frames;
+	const clip_no *no = clip_refused(of);
 
-	if (!g_shots[0] || !of || !*of) { pop_up("NO CLIP", "HERE", "", 0); return; }
-	if (g_clip_state) { pop_up("ONE AT", "A TIME", "", 0); return; }
-	/* What a cheat writes is in no state and no answer: it would not play */
-	if (diatom_cheats_count() > 0) { pop_up("NO CLIP", "WITH CHEATS", "", 0); return; }
-	if (!diatom_core_replays(g_core)) {
-		printf("diatom: no clip: this core was not measured to play one as it was played\n");
-		pop_up("NO CLIP", "IN THIS GAME", "", 0);
+	if (no) {
+		if (no->log) printf("diatom: no clip: %s\n", no->log);
+		clip_says(no->top, no->under);
 		return;
 	}
 	raw = rw_pack_clip(CLIP_SECONDS, &n);
@@ -4743,7 +4767,7 @@ static void clip_take(const char *of, const char *core, double fps)
 	/* What it begins with is its picture in Album */
 	if (!frames || !rw_show(rw_last() - frames + 1, &p)) {
 		free(raw);
-		pop_up("CLIP", "FAILED", "", 0);
+		clip_says("CLIP", "FAILED");
 		return;
 	}
 	memset(&si, 0, sizeof si);
@@ -4765,13 +4789,13 @@ static void clip_take(const char *of, const char *core, double fps)
 	snprintf(v, sizeof v, "%.6f", fps);
 	(void)clip_say(meta, sizeof meta, "fps", v);
 	clip_length(meta, sizeof meta, frames, fps);
-	if (!clip_give(raw, n, &p, meta)) { pop_up("CLIP", "FAILED", "", 0); return; }
+	if (!clip_give(raw, n, &p, meta)) { clip_says("CLIP", "FAILED"); return; }
 	{
 		const int i = (int)((double)frames / fps + .5);
 
 		snprintf(said, sizeof said, "%d:%02d", i / 60, i % 60);
 	}
-	pop_up("SAVING", said, "", 0);
+	clip_says("SAVING", said);
 	if (!g_ff_mute) diatom_audio_tape_clunk();
 }
 
@@ -4786,7 +4810,7 @@ static void clip_poll(bool wait)
 		g_clip_busy = false;
 	}
 	if ((st = g_clip_state) < 2) return;
-	pop_up("CLIP", st == 2 ? "SAVED" : "FAILED", "", 0);
+	clip_says("CLIP", st == 2 ? "SAVED" : "FAILED");
 	if (st == 2) diatom_proto_send("CLIP\tpath=%s", g_clip_done);
 	else diatom_proto_send("ERROR\tcode=clip_failed\tmsg=%s", g_clip_done);
 	g_clip_state = 0;
@@ -4987,10 +5011,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	const uint32_t up = DIATOM_BIT(DIATOM_BTN_UP), dn = DIATOM_BIT(DIATOM_BTN_DOWN);
 	const double frame_us = 1000000.0 / fps;
 	uint64_t t0, began, seen, still_ms = 0, step_ms = 0, catch_ms = 0;
-	double next, pos, at, k = 0.0, worn = 0.0, heard = .35, still_y = .5;
+	double next, pos, at, k = 0.0, worn = 0.0, heard = .35, still_y = .5, hint = 0.0;
 	uint32_t was = diatom_env_input_state();
 	char name[64], ago[16];
-	bool stop = false, undo = false, owed = false, forward = false, used = false, ended = false, ok;
+	bool stop = false, undo = false, owed = false, forward = false, used = false, ended = false, foot = false, ok;
 	/* Standing still at `pos`; and the moment whose picture the frame's place has */
 	bool still = false, marked = false, to_mark = false, jog = false;   /* `jog`: a picture at a time */
 	long run_for = -1, seek = -1;
@@ -5184,8 +5208,13 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			const int most = (w * (h >= 200 ? 1 : (200 + h - 1) / h) - 28) / 12;
 			const double secs = ((double)rw_last() - pos) / fps;
 			const rw_what here = stands ? rw_index_at(lround(pos)) : RW_NONE, after = rw_cut_after(lround(pos));
+			/* X and what it does, at the foot: where it saves a clip, once the
+			 * key is held and not tapped, and not while it is answered */
+			const bool saves = keep && !clip_refused(sn->clipof);
+			const bool hints = saves && !(g_pop.up && g_pop.clip) && now - began >= TAP_MS * 1000;
 			tape_look l;
 
+			hint = deck_ctl(hint, hints, frame_us / 1000.0);
 			k += ((start ? .35 : 1.0) - k) * fmin(1.0, frame_us / 60000.0);
 			worn += ((forward || start || stands || ms < catch_ms ? 0.0 : seek >= 0 ? 1.0 : tape_worn(speed)) - worn) *
 			        fmin(1.0, frame_us / 60000.0);
@@ -5215,6 +5244,15 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			(void)pop_look(&l);
 			if (!g_vhs) {
 				plain_look(&l);
+				if (hints && !foot) {
+					foot = true;
+					if (!clipfoot_open(sn->clipfoot, g_caps.surface_w, g_caps.surface_h) && sn->clipfoot && *sn->clipfoot)
+						printf("diatom: rewind: %s has no key for it\n", sn->clipfoot);
+				}
+				if (foot) clipfoot_show(&(clipfoot_look){ .keys = FOOT_KEEP, .ctl = hint }, ms);
+			} else if (saves || (keep && g_clip_state)) {
+				l.key = "X SAVE A CLIP";   /* its row is its own all the while: no line moves as it comes and goes */
+				l.key_gone = 1.0 - hint;
 			}
 			if (exact) px = tape_draw(frame_px(), w, h, g_frame_pitch, g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
 			else px = tape_draw(pic.px, w, h, (size_t)w * (size_t)pic.bpp, pic.bpp, &l, ms, &cw, &ch);
@@ -5313,6 +5351,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		fflush(stdout);
 	}
 	diatom_port_say(NULL);
+	if (foot) clipfoot_close();
 	/* Nothing of the tape is owed: the game's sound goes on from where it
 	 * landed */
 	diatom_audio_tape_cue(0, g_ff_mute);

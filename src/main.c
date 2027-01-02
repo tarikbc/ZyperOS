@@ -11925,8 +11925,9 @@ int main(int argc, char *argv[])
 
 	/* The words a game's rewind is given, for its check (make check-tapewords) */
 	if (shot_path && shot_tapewords) return tapewords_write(shot_tapewords) ? 0 : 1;
-	/* ...and a clip's controls (make check-clipcontrols) */
-	if (shot_path && shot_clipcontrols[0]) return clipcontrols_write(a.r, shot_clipcontrols[1], shot_clipcontrols[0]) ? 0 : 1;
+	/* ...and a clip's controls, or with no name the key of a game's rewind (make check-clipcontrols) */
+	if (shot_path && shot_clipcontrols[0])
+		return clipcontrols_write(a.r, shot_clipcontrols[1][0] ? shot_clipcontrols[1] : NULL, shot_clipcontrols[0]) ? 0 : 1;
 	if (shot_path) {
 		capjoin_behind();        /* a pose with a capture at its door (tools/private-pictures.py) */
 		if (shot_screen >= 0) a.screen = (screen_id)shot_screen;

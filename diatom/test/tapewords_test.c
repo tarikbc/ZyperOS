@@ -12,7 +12,7 @@
 static const char *const LINES[][3] = {
 	{ "LOADED", "", "HOLD L2 TO GO BACK" },
 	{ "RESET", "", "SELECT+L2 TO GO BACK" }, { "INDEX", "-0:12", "BEFORE THE LOAD" }, { "INDEX", "-0:12", "BEFORE THE RESET" },
-	{ "INDEX", "-0:12", "YOUR SAVE" }, { "STILL", "-0:12", "YOUR MARK" },
+	{ "INDEX", "-0:12", "YOUR SAVE" }, { "STILL", "-0:12", "YOUR MARK" }, { "STILL", "-0:12", "X SAVE A CLIP" },
 	{ "PRESS ANY", "BUTTON >", "WARIO LAND 4" },
 	{ "LAST TIME", "ON...", "ANY BUTTON SKIPS" }, { "NO MARK", "ON THE TAPE", "" }, { "NO MARK", "IN THIS GAME", "" },
 	{ "MARK", "SET", "" },
@@ -41,7 +41,7 @@ static bool there(const char *top, const char *under)
 
 	if (!strncmp(top, "TRY ", 4)) top = "TRY";
 	if (!strncmp(top, "LAST TRY ", 9)) top = "LAST TRY";
-	if (!strncmp(top, "SELECT+", 7)) top = strchr(top, ' ') + 1;
+	if (!strncmp(top, "SELECT+", 7) || !strncmp(top, "X ", 2)) top = strchr(top, ' ') + 1;
 	snprintf(k, sizeof k, "%s\n%s", top, under);
 	return (*under && tapewords_find(k, strlen(k), 1, false)) || tapewords_find(top, strlen(top), 0, false);
 }
@@ -72,7 +72,8 @@ static void pictures(const char *file, const char *dir)
 		for (i = 0; i < w * h; i++) px[i] = i / w < h / 2 ? 0x3a6ea5 : 0x2f7d32;
 		for (plain = 0; plain < 2; plain++)
 			for (i = 0; i < N; i++) {
-				const tape_look l = { .plain = plain, .forward = true, .top = LINES[i][0], .under = LINES[i][1], .foot = LINES[i][2] };
+				const tape_look l = { .plain = plain, .forward = true, .top = LINES[i][0], .under = LINES[i][1], .foot = LINES[i][2],
+				                      .key = "X SAVE A CLIP" };
 				const uint32_t *o = tape_draw(px, w, h, (size_t)w * 4, 4, &l, 4000, &ow, &oh);
 
 				if (!o) { ck(0, file, "a picture"); continue; }

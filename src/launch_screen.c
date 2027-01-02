@@ -1948,6 +1948,9 @@ static void game_hand_over(app *a, int o, const system_cfg *s, const char *romfi
 	if (first_disc && strlen(keys) + 13 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sfirstdisc=1",
 		         keys[0] ? "\t" : "");
+	/* The key at a rewind's foot that saves a clip (src/clipcontrols.h): the
+	 * last, as a line with no room for it is a game's all the same */
+	if (!clip) clipcontrols_rewind_key(a->r, keys, sizeof keys);
 	if (keys[0]) plat_resident_run_keys(keys);
 	plat_resident_map(map);
 	/* And one option of this game's own, over its system's: an N64 game's

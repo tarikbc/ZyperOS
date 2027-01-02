@@ -11636,6 +11636,19 @@ FinalBurn Neo, MAME 2003-Plus, blueMSX, Opera, fake-08, and DSperate with a
 GBA game in its second slot), and so may one a player added. A and B say NO
 MARK IN THIS GAME there, as a return could put an older save on the card.
 
+**X is at the foot of a rewind** *(2027-01-02)* with what it does, Save a Clip
+(`speed.g_clip`), from the moment the press is a hold to its end. It is the one
+key that is: it keeps what has been played, and a player who was never told of it
+misses it. It is there where a press saves a clip and nowhere else, as the key and
+the press ask one function (`clip_refused`, diatom/src/main.c). While the press is
+answered (SAVING, CLIP SAVED) it makes room for the answer, and is back after it;
+another key's answer (MARK SET) leaves it there. With VHS Effect on it is the
+recorder's last line, in the letters and at the edge of the lines over it, with the
+game's name one line higher the whole time. The tape does not bend it and it never
+dims, like the time bar. With the effect off it is a clip's row of keys (11.68) with X
+alone in its own place, on the same band without the times and the bar, drawn by
+the same code (src/clipcontrols.c). Last Time On... and a clip have no such line.
+
 **With a Link Cable in** there is no tape and no slow motion, however the link
 was made: the core's `gambatte_gb_link_mode` says so, which the launcher sets
 for each of them. The keys say NOT WITH A LINK CABLE.

@@ -219,11 +219,12 @@ void diatom_port_strength(int percent);
 void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms);
 
 /* The same kind of picture from (x, y) of the surface until the next call: the
- * controls of a clip (src/clipfoot.h). It has the overlay's room in the port,
+ * controls of a clip, or the key at the foot of a rewind (src/clipfoot.h). It
+ * has the overlay's room in the port,
  * so a notice that is put up takes its place, and the pointer is borrowed in
  * the same way. NULL takes it off, and is nothing where none is up.
  *
- * Only a clip calls this; a game never does (test/clips.py). A port that
+ * Never over a game that plays (test/clips.py). A port that
  * has no such picture implements it as a no-op and is correct. */
 void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h);
 
