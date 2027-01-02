@@ -5,9 +5,11 @@ touchscreen, microphone, clock and two displays. The broker carries emulated
 wireless frames only between paired players in the same room.
 
 Use the game's local multiplayer menu after both games start.
-This adapter direct-boots a cartridge on each console. It uses DSperate's
-built-in FreeBIOS and generated firmware. It assigns each seat a different
-virtual MAC address and player name. It does not use existing saves or states.
+This adapter direct-boots a cartridge on each console, the one that the game
+has alone: with the player's BIOS and firmware files, or DSperate's built-in
+FreeBIOS and generated firmware without them. The player's own save goes through
+the libretro save memory, as alone. A copy of the other player's game has no
+save and no such files. The adapter does not use states.
 It does not boot the DS menu for Download Play or connect to internet game services.
 
 ## Build and test
@@ -27,6 +29,7 @@ The broker and adapter need no ENet, libslirp or global multiplayer server.
 
 The build runs `radio-check.cpp` against DSperate's actual `MpTransport` interface.
 It checks commands, both reply directions, empty replies, acknowledgements, holds and their ends, invalid packets and disconnection.
+It also checks the addresses of two consoles that have the same one (see below).
 The separate `check.sh` runs two independent DS consoles on a private socket pair.
 It tests both the interpreter and the ARM64 JIT.
 The original ARM7 program in `probe.s` transmits button changes and reads the other console's reply from the emulated receive FIFO.
@@ -35,6 +38,8 @@ The check reads the received value, count and local value at addresses
 A second program in `association.s` starts a client on association ID 1.
 The two ARM7 programs run concurrently during each frame.
 The parent counts successful commands. The client counts commands and acknowledgements.
+A third program in `address.s` takes each address from the firmware, and the other one's from the frames that it gets.
+It looks for the same address in its save, as a game that is tied to one DS does.
 These tests do not measure hardware performance or compatibility with commercial games.
 
 ## Core interface
@@ -68,6 +73,25 @@ The Wi-Fi engine synchronizes the client's clock during association.
 
 A DS frame includes its original 12-byte transmit header.
 The maximum size is 2048 bytes, or 1024 for a reply.
+
+### One address for two consoles
+
+A game can tie its save to the MAC address of the DS. Pokémon Platinum keeps the address in the save.
+If the DS has another one, the game gives no daily events for a day. So each game gets the address that it has alone.
+
+Two handhelds with no firmware file have the same generated address. Two with the same file also have the same one.
+On the air the console that joins needs another address, and the guest's adapter gives it (`address.h`):
+
+* A frame to the console that holds the game, from the same address, gets `5a:4e:01` as the last three bytes of its sender.
+* A frame to that address gets the console's own address as its receiver.
+
+The adapter does this for the frames that it sends and for the frames that it gets, so the host's adapter needs nothing.
+The record does not change. The console that holds the game keeps its own address in each frame, and the other game sees it.
+Pokémon Platinum needs that: it encrypts a Wonder Card with the sender's own address, and decrypts it with the address in the beacon.
+Nintendo's wireless driver permits it. In the driver of Pokémon Diamond, only the path for infrastructure data compares a frame with the console's own address.
+An address in a game's own data goes through as the game wrote it. That is the address which the beacon of that console has.
+
+Two consoles with different addresses keep them, and no frame changes. A guest in a browser has its own fixed address.
 
 ### One time for two consoles
 

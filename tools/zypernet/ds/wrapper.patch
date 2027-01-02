@@ -1,54 +1,56 @@
 --- a/src/libretro.cpp
 +++ b/src/libretro.cpp
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,8 @@
  #include "libretro.h"
 
  #include "core/nds.h"
++#include "address.h"
 +#include "radio.h"
  #include "core/host_cores.h"
  #include "core/state/state.h"
  #include "core/input/input_log.h"
-@@ -49,6 +50,7 @@
+@@ -49,6 +51,8 @@
  retro_input_state_t        input_state_cb;
  retro_log_printf_t         log_cb;
 
 +ds::net::ZyperRadio ds_radio;
++ds::net::OwnAddress ds_address(ds_radio);
  std::unique_ptr<ds::NDS> nds;
  std::string rom_path;
  bool jit_on = true;
-@@ -340,19 +342,22 @@
+@@ -340,6 +344,9 @@
  }
 
  bool boot() {
--  const std::string sys = dir(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY);
--  auto in_sys = [&](const char* name) {
--    const std::string p = sys + "/" + name;
--    FILE* f = sys.empty() ? nullptr : std::fopen(p.c_str(), "rb");
--    if (!f) return std::string();   // missing: FreeBIOS / a generated firmware
--    std::fclose(f);
--    return p;
--  };
-+  // A room runs from a fresh generated firmware. Assign the virtual
-+  // hardware its own MAC before reset, never an address from a dump.
++  // The console that the game has alone: a save can be tied to it, as Pokemon
++  // Platinum's is to its address. A copy of the other player's game is asked
++  // for in a folder with no Bios, and so has a generated one.
+   const std::string sys = dir(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY);
+   auto in_sys = [&](const char* name) {
+     const std::string p = sys + "/" + name;
+@@ -349,10 +356,20 @@
+     return p;
+   };
    std::string err;
 -  if (!nds->load_bios(in_sys("bios9.bin"), in_sys("bios7.bin"), in_sys("firmware.bin"), {}, &err)) {
 +  ds::bios::UserSettings user{};
 +  user.nickname = "Player " + std::to_string(ds_radio.player() + 1);
-+  if (!nds->load_bios("", "", "", user, &err)) {
++  if (!nds->load_bios(in_sys("bios9.bin"), in_sys("bios7.bin"), in_sys("firmware.bin"), user, &err)) {
      log(RETRO_LOG_ERROR, "dsperate: bios: %s\n", err.c_str());
      return false;
    }
-+  nds->set_wifi_mac_suffix(0x5a4e00u | ds_radio.player());
 +  ds_radio.state = [] {
 +    const auto& w = nds->io.wifi;
 +    return ds::net::ZyperRadio::Console{w.clock(), w.is_client(), w.listens()};
 +  };
 +  ds_radio.pause = [] { nds->sched.stop_for_radio(); };
-+  nds->io.wifi.set_transport(&ds_radio);
++  // The guest's radio keeps the two apart where both firmwares have one address
++  ds_address.set(&nds->firmware[0x36]);
++  nds->io.wifi.set_transport(ds_radio.player() ? static_cast<ds::io::MpTransport*>(&ds_address) : &ds_radio);
    apply_language(true);
    nds->reset();
    if (!nds->load_rom(rom_path)) {
-@@ -574,17 +579,28 @@
+@@ -574,17 +591,28 @@
  void RETRO_CALLCONV fs_status(bool active, unsigned, bool underrun) { fs_behind = active && underrun; }
 
  RETRO_API void retro_init(void) { ds::set_thread_layout(false); }
@@ -80,12 +82,12 @@
 -#endif
 -  info->valid_extensions = "nds|zip";
 +  info->library_name = "DSperate ZyperNet";
-+  info->library_version = "3.4.1-zn3";
++  info->library_version = "3.4.1-zn4";
 +  info->valid_extensions = "nds";
    info->need_fullpath = true;   // the cart maps the file itself
    info->block_extract = true;   // and reads zips itself
  }
-@@ -600,22 +616,20 @@
+@@ -600,22 +628,20 @@
 
  RETRO_API void retro_set_controller_port_device(unsigned, unsigned) {}
 
@@ -120,7 +122,7 @@
    static const struct { unsigned id; ds::u32 btn; } map[] = {
      {RETRO_DEVICE_ID_JOYPAD_A, ds::io::Io::BTN_A},           {RETRO_DEVICE_ID_JOYPAD_B, ds::io::Io::BTN_B},
      {RETRO_DEVICE_ID_JOYPAD_X, ds::io::Io::BTN_X},           {RETRO_DEVICE_ID_JOYPAD_Y, ds::io::Io::BTN_Y},
-@@ -691,8 +705,24 @@
+@@ -691,7 +717,23 @@
    } else {
      nds->gpu.set_frame_skip(fs_mode == Skip::Frame && fs_behind);
    }
@@ -128,7 +130,7 @@
 +  ds_radio.frame();
 +  radio_run();
 +}
-
++
 +static void radio_run() {
 +  const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(16715);
 +  do {
@@ -142,11 +144,10 @@
 +    nds->sched.yield_for_radio = false;
 +    ds_radio.settle();
 +  } while (radio_part);
-+
+
    // The Rumble Pak's motor line: any change is a short pulse (40 ms = 3
    // frames), DSperate's own frontend does the same.
-   if (nds->slot2 && have_rumble) {
-@@ -733,50 +763,10 @@
+@@ -733,50 +775,10 @@
    for (size_t n; (n = nds->spu.take(audio, 4096)) != 0;) audio_batch_cb(audio, n);
  }
 
@@ -200,7 +201,7 @@
  RETRO_API void retro_cheat_reset(void) {}
  RETRO_API void retro_cheat_set(unsigned, bool, const char*) {}
 
-@@ -803,7 +793,7 @@
+@@ -803,7 +805,7 @@
  }
 
  RETRO_API bool retro_load_game(const retro_game_info* game) {
@@ -209,14 +210,14 @@
    retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;   // DSperate's 0xAARRGGBB, alpha ignored
    if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
    rom_path = game->path;
-@@ -830,18 +820,9 @@
+@@ -830,17 +832,9 @@
    have_rumble = env_cb(RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE, &rumble_if) && rumble_if.set_rumble_state;
    read_language();   // boot() puts it in the firmware's settings; read_options() comes after
    if (!boot()) { nds.reset(); layout_end(); return false; }
 -  scan_gba();
 -  scan_analog();
 -  declare_options();
-+  // No Slot-2 or cheat database, automatic save or state in a room.
++  // No Slot-2, cheat database or state in a room.
    read_options();
 -  { const std::string f = opt("dsperate_frameskip");
 -    fs_mode = f == "disabled" ? Skip::Off : f == "slotplus" ? Skip::Period : Skip::Frame; }
@@ -225,12 +226,11 @@
 -  rumble_seen = nds->slot2 ? nds->slot2->rumble_events() : 0;
 -  rumble_off_in = 0;
 -  gba_writes_seen = 0;
--  load_unlisted_save();
 +  fs_mode = Skip::Off;
+   load_unlisted_save();
    register_memory_map();
  #if DSPERATE_JIT
-   if (jit_on && !ds::jit::attach(*nds, true, true)) {
-@@ -866,6 +847,10 @@
+@@ -866,6 +860,10 @@
  RETRO_API bool retro_load_game_special(unsigned, const retro_game_info*, size_t) { return false; }
 
  RETRO_API void retro_unload_game(void) {
@@ -241,18 +241,3 @@
    if (mic) { mic_if.close_mic(mic); mic = nullptr; }
    if (!nds) return;
    flush_gba_save();
-@@ -895,14 +880,12 @@
-
- RETRO_API void* retro_get_memory_data(unsigned id) {
-   if (!nds) return nullptr;
--  if (id == RETRO_MEMORY_SAVE_RAM && nds->cart && !nds->cart->sram().empty()) return nds->cart->sram().data();
-   if (id == RETRO_MEMORY_SYSTEM_RAM) return nds->bus.main_ram.get();
-   return nullptr;
- }
-
- RETRO_API size_t retro_get_memory_size(unsigned id) {
-   if (!nds) return 0;
--  if (id == RETRO_MEMORY_SAVE_RAM && nds->cart) return nds->cart->sram().size();
-   if (id == RETRO_MEMORY_SYSTEM_RAM) return ds::mem::Bus::MAIN_RAM_SIZE;
-   return 0;
- }

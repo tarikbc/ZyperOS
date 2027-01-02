@@ -133,6 +133,9 @@ def check(root, stack, remote, missing, network=None):
             assert line(p, 'COPY ') == f'COPY {cartridge.stat().st_size}'
             while line(p, 'COPIED ') != f'COPIED {cartridge.stat().st_size}':
                 pass
+    else:
+        # The guest's own game, which its save is for
+        assert line(brokers[1], 'OWN ') == 'OWN 0'
     for p in brokers:
         line(p, 'READY NDS')
     for seat, side in enumerate(sides):

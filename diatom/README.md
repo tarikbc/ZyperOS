@@ -139,6 +139,11 @@ Use tab separators between the fields below.
 
 Use seat 0 for the host and 1 for the guest.
 The broker supplies each player with a verified raw NDS file. This mode uses built-in firmware.
+Each player has a whole console, so a player can use their own battery save.
+For that, `READY` has `battery=1` and `RUN` has `battery=` with the absolute path of the folder of that save.
+Diatom reads and writes the save there as in a game played alone. The name of `rom` gives the name of the file.
+Without `battery=` no save is read or written. States, cheats and options stay off in both cases.
+A match with `match=` refuses `battery=`, because both handhelds must start alike.
 The adapter accepts its local nonblocking packet socket after initialization and before it opens the game.
 The launcher supplies a private save directory and a private directory for the socket.
 The socket must belong to the current user. Give it mode 0600.

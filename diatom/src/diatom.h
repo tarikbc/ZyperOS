@@ -678,6 +678,11 @@ typedef struct {
 	 * at once, as ever */
 	int  paused;
 	int  temporary; /* RUN temporary=1: no save, state, achievement or cheat I/O */
+	/* RUN battery=, with radio=: the folder of the player's own battery save.
+	 * Each DS of a radio match is a whole console, so this one may play from
+	 * its player's save, which is read and written there as in any game. All
+	 * else of a temporary game stays temporary. READY has battery=1 */
+	char battery[1024];
 	char radio[108]; /* absolute path to the launcher's private SOCK_SEQPACKET */
 	/* A match with another handheld (netplay.h): the launcher's private
 	 * SOCK_STREAM, and the game's system ("nes", "n64"). temporary=1 and

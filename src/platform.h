@@ -853,6 +853,9 @@ bool plat_resident_match(void);                               /* shared: residen
 bool plat_resident_linklost(void);                            /* shared: resident.c */
 bool plat_resident_differs(void);                             /* shared: resident.c */
 bool plat_resident_temporary(void);                           /* shared: resident.c */
+/* Whether a temporary game can have the player's own battery save (RUN
+ * battery=), READY's battery=1 */
+bool plat_resident_battery(void);                             /* shared: resident.c */
 bool plat_resident_begins(void);                              /* shared: resident.c */
 /* How long the game's own recording had run as Diatom paused it, ms; -1 where
  * it did not say (PAUSED recms=) */

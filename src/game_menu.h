@@ -386,6 +386,7 @@ typedef struct {
 	/* A match: the same tabs and rows, the ones gm_row_rests names quiet */
 	gm_match    match;
 	bool        own_saves;  /* ...played with the player's own in-game saves, not with temporary ones */
+	bool        own_battery; /* ...of which the in-game save alone is the player's own (match_play) */
 	/* Share Screen's row: its value, NULL for no row (an image without its
 	 * sender), and quiet on no network */
 	const char *screenshare;

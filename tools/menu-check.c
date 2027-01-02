@@ -4354,6 +4354,12 @@ static void match_rows(void)
 		u.own_saves = false;
 		snprintf(what, sizeof what, "%s: a note says the progress is temporary, and none does with the player's own saves", said[k]);
 		ck(notes && i == n - 1 && !gm_row_rests(&alone, GM_SAVE), what);
+		/* A DS's own save alone: no such note either, and its states rest */
+		u.own_battery = true;
+		i = gm_rows(&u, GT_GAME, rows, &b);
+		ck(i == n - 1 && gm_row_rests(&u, GM_SAVE) && gm_row_rests(&u, GM_LOAD) && gm_row_rests(&u, GM_UNDO) &&
+		   gm_row_rests(&u, GM_QUICK), "...nor with the player's own in-game save, whose states rest");
+		u.own_battery = false;
 	}
 }
 

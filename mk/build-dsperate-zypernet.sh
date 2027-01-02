@@ -7,7 +7,7 @@ root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 probe=$root/tools/zypernet/ds
 vendor=${ZYPEROS_VENDOR:-$root/vendor}
 image=${ZYPERNET_DS_IMAGE:-zyperos-ubuntu-ci:e1f89d9ab0ee}
-SHA=fb0e5bebe79bef6eee6dff2a9204a894f4a19dca9c62edd85c3c86ca90c23fc9
+SHA=ce7d9d713ef429adea58c7b070069b996402ec29617407345f12ea8e9ff8f97d
 missing=
 if [ "${1:-}" = --missing ]; then missing=1; shift; fi
 out=${1:-"$vendor/cores/dsperate_zypernet_libretro.so"}
@@ -47,7 +47,7 @@ tar -xzf "$work/ds.tgz" -C "$work/src/DSperate" --strip-components 1
         git apply "$root/mk/patches/dsperate-lr-$name.patch"
     done
     git apply "$probe/wrapper.patch"
-    cp "$probe/radio.h" src/
+    cp "$probe/radio.h" "$probe/address.h" src/
     python3 -B "$probe/web/prepare.py" --radio DSperate
 )
 

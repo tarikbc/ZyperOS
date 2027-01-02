@@ -155,6 +155,8 @@ def choose(h, host, way, line):
 class End(Handheld):
     """One of the two handhelds. `core`: the one that its Game Boy games run on
     here. `game`: on its card, with a save of it from an earlier day."""
+    tag = 'GB'
+
     def __init__(self, tmp, device, name, number, core, game, size, **rest):
         self.size, self.host, self.core, self.game = size, name == 'Host', core, game
         self.blank = False      # it has a copy of the other one's game
@@ -236,10 +238,10 @@ class End(Handheld):
             self.tap('menu', 'Game')
             self.seek('Multiplayer')
         elif over == 'the shelf':
-            self.seek('GB', 'right')
+            self.seek(self.tag, 'right')
             self.tap('a', 'games')
-            self.seek(self.name)
-            self.tap('x', self.name)
+            self.seek(self.rom.stem)
+            self.tap('x', self.rom.stem)
             self.seek('Multiplayer')
         else:
             self.tap('menu')

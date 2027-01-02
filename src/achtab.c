@@ -8,7 +8,7 @@
 at_state at_state_of(const at_facts *f)
 {
 	/* A match is played with no set, whatever the game's own has */
-	if (f->match) return AT_MATCH;
+	if (f->match) return f->own_battery ? AT_MATCH_OFF : AT_MATCH;
 	/* A cheat has been on: whatever the set, nothing is evaluated until the
 	 * next start with none (Diatom's cheats.h), and that is what is said */
 	if (f->cheats_paused) return AT_PAUSED;
@@ -31,6 +31,7 @@ str_id at_message(at_state s)
 	switch (s) {
 	case AT_NOT_SYSTEM: return S_ACHTAB_NOT_SYSTEM;
 	case AT_MATCH:      return S_MULTIPLAYER_PROGRESS;
+	case AT_MATCH_OFF:  return S_MENU_OFF_TITLE;
 	case AT_NOT_FILE:   return S_ACHTAB_NOT_FILE;
 	case AT_SIGNED_OUT: return S_ACHTAB_SIGNED_OUT;
 	case AT_WAITING:    return S_ACHTAB_WAITING;

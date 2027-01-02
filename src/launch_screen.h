@@ -47,6 +47,9 @@ void launch(app *a);
  * system at `o`, once it runs. */
 void game_match_keys(const system_cfg *s, const char *romfile, char *keys, size_t n, char *map, size_t mapn);
 void game_look_send(app *a, int o);
+/* The card did not take the save of the game that ended (srm_lost_take), said
+ * on the shelf */
+void srm_lost_say(void);
 /* A clip of a rewind (diatom/src/clipfile.h), shown by Diatom in the game's
  * own core: `file` that core's name, `own` the game's shelf and entry, `nav` 1
  * for a clip before it, 2 for one after it. No play of the game: no time

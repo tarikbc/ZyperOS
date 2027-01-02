@@ -8487,7 +8487,7 @@ A note below the choices describes the selected row. Keep the button hints below
 3. The host waits: "Waiting for the other ZyperOS handheld", with the keys to press on the other one. The guest sees a list, "Choose the handheld to join": each row has the handheld's name, and under it its system with that system's art. A host's own game stands on its page with its art.
 4. **A** on a name is the last press on both handhelds. No code, no PIN and no question follow. **B** cancels at each step, on either one.
 
-The page says what the match does before that press, in the lines under the list and under the host's status: a temporary match, or on GB and GBC each player's own saves (11.72).
+The page says what the match does before that press, in the lines under the list and under the host's status: a temporary match, or each player's own saves, on GB and GBC (11.72) and on Nintendo DS.
 While the two are on their own network, Sync, Share Games, Private Network and SSH over Wi-Fi stop (`zn_own_radio`), so a third handheld on it finds the match and nothing else.
 The room over the internet is in the program and its checks, and no menu shows it.
 
@@ -8508,6 +8508,14 @@ B cancels, and the solo game goes on. Only the verified room can replace solo pl
 first frame: no shelf and no home between the lobby and the game, also when a
 solo game was running there. The levels, mute, the lid and POWER are as in any game.
 MENU opens the in-game menu (11.28), as over any game.
+
+**A DS match and its saves.** Each DS is a whole console, so each player who has the game plays it from their own in-game save.
+The save is the file that the game has alone, and it is written in the same way, so what a player wins in the match stays.
+The game starts again from that save, also when it was running: the page says to save in the game first.
+The guest's own game is found by its content, whatever its file is called. A guest without it plays a copy that has no save, and nothing of it stays on the card.
+With a browser the handheld's player has their own save, and the browser's has none.
+Only the in-game save is the player's own. States, cheats and achievements are as in every match.
+A state from before the match is older than the save, and no later start loads it.
 
 **The menu in a match.** It has the same tabs, rows, places and keys as in any
 game, Quit on X and Quick Settings on SELECT. What a match cannot do stays in its place, quiet, and the cursor passes it.

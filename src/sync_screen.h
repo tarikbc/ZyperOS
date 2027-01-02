@@ -63,6 +63,12 @@ bool sync_state_from(app *a, int sys, int cursor, char *name, size_t n);
 void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n);
 /* The game about to start, noted by Sync (syncd_game_note) */
 void sync_game_note(app *a, int sys, int cursor);
+/* The three for a game that is under no cursor, as the one a match plays:
+ * `owner` its system's place, and the entry. The caller's own copy of it, as
+ * a question of sync_before_entry may move the shelves. */
+bool sync_before_entry(app *a, int owner, const game_entry *g);
+void sync_entry_dir(app *a, int owner, const game_entry *g, char *out, size_t n);
+void sync_entry_note(app *a, int owner, const game_entry *g);
 /* Syncthing stopped for it, and what had to be done first is (syncd_game_begin):
  * over a second of it the loading picture says that Sync is checking */
 void sync_game_begin(app *a);
