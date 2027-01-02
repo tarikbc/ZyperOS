@@ -14,6 +14,7 @@
 #include "card2io.h"
 #include "cheevos.h"
 #include "db.h"
+#include "library.h"
 
 static cheevo g_ach[CHV_MAX];
 static int    g_n;
@@ -337,13 +338,98 @@ void chv_progress_popups_set(bool on) { g_popups = on; }
 bool chv_unlock_popups(void) { return g_unlock_popups; }
 void chv_unlock_popups_set(bool on) { g_unlock_popups = on; }
 
+/* ---- one game's own ------------------------------------------------------- */
+
+#define GAME_POPUPS_KEY CHV_UNLOCK_POPUPS_KEY ".%s.%s"
+#define GAME_POPUPS_MAX (64 + LIB_PATH + 24)
+
+/* The three as the library has them, in chv_popups' order */
+static const char *const POPUPS_WORD[CHV_POPUPS_CHOICES] = { "all", "unlocks", "off" };
+
+/* The own value of the game being played (chv_popups_game), -1 for none */
+static int g_game_own = -1;
+
+static bool game_popups_key(const char *tag, const char *file, char *out, size_t n)
+{
+	int w;
+
+	if (!tag || !tag[0] || !file || !file[0] || !db_lib()) return false;
+	w = snprintf(out, n, GAME_POPUPS_KEY, tag, file);
+	return w > 0 && (size_t)w < n;
+}
+
+bool chv_game_popups_own(const char *tag, const char *file, chv_popups *p)
+{
+	char key[GAME_POPUPS_MAX], v[16];
+	int i;
+
+	if (!game_popups_key(tag, file, key, sizeof key) || !db_get_str(db_lib(), key, v, sizeof v, NULL))
+		return false;
+	for (i = 0; i < CHV_POPUPS_CHOICES; i++)
+		if (!strcmp(v, POPUPS_WORD[i])) {
+			*p = (chv_popups)i;
+			return true;
+		}
+	/* A word a newer release wrote is no value here: the fallback */
+	return false;
+}
+
+chv_popups chv_game_popups_fallback(void)
+{
+	if (g_unlock_popups) return g_popups ? CHV_POPUPS_ALL : CHV_POPUPS_UNLOCKS;
+	return g_popups ? CHV_POPUPS_PROGRESS : CHV_POPUPS_OFF;
+}
+
+void chv_game_popups_put(const char *tag, const char *file, chv_popups p)
+{
+	char key[GAME_POPUPS_MAX];
+
+	if ((int)p < 0 || p >= CHV_POPUPS_CHOICES || !game_popups_key(tag, file, key, sizeof key)) return;
+	if (p == chv_game_popups_fallback()) db_del(db_lib(), key);
+	else                                 db_set_str(db_lib(), key, POPUPS_WORD[p]);
+}
+
+chv_popups chv_popups_step(chv_popups now, int d)
+{
+	if ((int)now < 0 || now >= CHV_POPUPS_CHOICES) return CHV_POPUPS_ALL;
+	return (chv_popups)(((int)now + d + CHV_POPUPS_CHOICES) % CHV_POPUPS_CHOICES);
+}
+
+void chv_popups_game(const char *tag, const char *file)
+{
+	chv_popups p;
+
+	g_game_own = chv_game_popups_own(tag, file, &p) ? (int)p : -1;
+}
+
+chv_popups chv_popups_here(void)
+{
+	return g_game_own >= 0 ? (chv_popups)g_game_own : chv_game_popups_fallback();
+}
+
+bool chv_popups_here_own(void) { return g_game_own >= 0; }
+
+bool chv_unlock_said(void)
+{
+	const chv_popups p = chv_popups_here();
+
+	return p == CHV_POPUPS_ALL || p == CHV_POPUPS_UNLOCKS;
+}
+
+bool chv_steps_said(void)
+{
+	const chv_popups p = chv_popups_here();
+
+	return p == CHV_POPUPS_ALL || p == CHV_POPUPS_PROGRESS;
+}
+
 bool chv_progress_said(int id)
 {
 	const chv_tier *ta = tier_of(id), *tb;
 	const cheevo *a = NULL;
 	int i;
 
-	if (!g_popups) return false;
+	if (!chv_steps_said()) return false;
 	for (i = 0; i < g_n; i++) if (g_ach[i].id == id) { a = &g_ach[i]; break; }
 	if (a && (a->earned || a->earned_now)) return false;
 	if (!a || !ta) return true;

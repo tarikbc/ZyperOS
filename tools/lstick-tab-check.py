@@ -93,10 +93,12 @@ dw = module('deskwalk', ROOT / 'tools/deskwalk.py')
 class Diatom:
     """The resident emulator's side of its socket, as check-ingame-colors's:
     READY to a connection, RUNNING to RUN, PAUSED to PAUSE, RUNNING to
-    RESUME, EXIT to STOP. Every line it was sent is kept, in `lines`."""
+    RESUME, EXIT to STOP. Every line it was sent is kept, in `lines`, and
+    `push` says one of its own to who started the game."""
 
     def __init__(self, path):
         self.lines = []
+        self.player = None
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.srv.bind(str(path))
         self.srv.listen(4)
@@ -126,12 +128,17 @@ class Diatom:
                     line, buf = buf.split(b'\n', 1)
                     text = line.decode(errors='replace')
                     self.lines.append(text)
+                    if text.startswith('RUN\t'):
+                        self.player = c
                     if text.split('\t')[0] in answers:
                         c.sendall(answers[text.split('\t')[0]])
         except OSError:
             return
         finally:
             c.close()
+
+    def push(self, line):
+        self.player.sendall(line.encode() + b'\n')
 
     def words(self):
         return [line.split('\t')[0] for line in self.lines]
@@ -176,7 +183,8 @@ def left_running(card, tag, folder, game):
 class Start:
     """One launcher on `card` as `device`, desk mode, with a stand-in Diatom"""
 
-    def __init__(self, binary, desk, tmp, card, device, name, args=()):
+    def __init__(self, binary, desk, tmp, card, device, name, args=(), env=()):
+        more = env
         self.sock = Path(tempfile.gettempdir()) / f'zyperos-lstick-{os.getpid()}-{name}.sock'
         dsock = Path(tempfile.gettempdir()) / f'zyperos-lstick-{os.getpid()}-{name}-d.sock'
         self.flags = tmp / f'{name}-flags'
@@ -191,6 +199,7 @@ class Start:
                    ZYPEROS_CTL_DIR=str(tmp / f'{name}-ctl'), ZYPEROS_DIATOM_SOCKET=str(dsock),
                    ZYPEROS_DIATOM_PIDFILE=str(tmp / f'{name}-diatom.pid'))
         env.pop('ZYPEROS_HEADLESS', None)
+        env.update(more)
         self.diatom = Diatom(dsock)
         self.log = tmp / f'{name}.log'
         self.out = open(self.log, 'w')

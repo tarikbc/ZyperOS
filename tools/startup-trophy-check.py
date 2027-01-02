@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """The startup producer, an unlock, real queue and notice conversion with
-synthetic set data, with Achievement Pop-ups On and Off."""
+synthetic set data, with the game's unlock pop-ups (chv_unlock_said) said and
+not."""
 from pathlib import Path
 import os
 import shlex
@@ -11,7 +12,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 launch = (root/'src/launch_screen.c').read_text()
 main = (root/'src/main.c').read_text()
-a = launch.index('if (chv_unlock_popups() && (active[0] || (chv_count() > 0 && !first_play)))')
+a = launch.index('if (chv_unlock_said() && (active[0] || (chv_count() > 0 && !first_play)))')
 producer = launch[a:launch.index('\n\t}',a)+3]
 a = main.index('notice notice_of(const nq_item *it)\n{')
 convert = main[a:main.index('\n}',a)+2]
@@ -32,7 +33,7 @@ static int failures;
 #define CFG_STR 256
 static bool popups = true, news = true;
 static int noted, saved;
-bool chv_unlock_popups(void) { return popups; }
+bool chv_unlock_said(void) { return popups; }
 bool chv_note_unlock_at(int id, long when, bool hardcore, bool offline)
 { (void)id; (void)when; (void)hardcore; (void)offline; noted++; return news; }
 static bool net_online(void) { return true; }
@@ -97,7 +98,7 @@ int main(void)
  on_cheevo_unlocked(7);
  CHECK(g_nq.n==2 && noted==1 && saved==1);
  CHECK(g_nq.q[0].kind==NQ_UNLOCK && !strcmp(g_nq.q[0].body,"First Blood"));
- /* Achievement Pop-ups Off: kept and written the same, nothing said */
+ /* Off for every game or for this one: kept and written the same, nothing said */
  nq_clear(&g_nq);
  popups=false;
  on_cheevo_unlocked(7);

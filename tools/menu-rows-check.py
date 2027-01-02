@@ -13,8 +13,8 @@ when every option row has one, and every table says what its row says.
 The real launcher, on the demonstration card's shelves (a console's and MP4's)
 in English, prints each option page's rows (--rows-report): MENU, the shelf's
 menu, Theme, Night Mode's page, Screen Colors' page, Hotkeys (MENU's and a
-game's), the in-game menu's Game and Display tabs, Video Snaps, Menu Music and
-On-Screen Stats. This fails on:
+game's), the in-game menu's Game and Display tabs, its Achievements tab's one
+option row, Video Snaps, Menu Music and On-Screen Stats. This fails on:
 
   - a row that steps (its sound class rings or says A does nothing) with no
     table, unless it is one of two choices (On and Off, or a pair named below)
@@ -67,9 +67,11 @@ PAIRS = {"Home Screen", "System Order", "Clock", "Audio Output", "USB Accessorie
 # For's list, each choice with how many and how much; and
 # Screen Colors' own Look row, whose list the page opens with the whole
 # screen in the look under the cursor, keeping the one picked at once (a
-# choice sent as steps would put every look between on the panel).
+# choice sent as steps would put every look between on the panel); and a
+# game's Pop-ups in This Game, whose value can be one that is no choice.
 # A row's name, or its page's and its name ("screen: Look")
-OWN = {"Language", "Night Mode", "Theme", "Screen Colors", "Videos For", "screen: Look", "menu: Screensaver", "menu: Auto Off"}
+OWN = {"Language", "Night Mode", "Theme", "Screen Colors", "Videos For", "screen: Look", "menu: Screensaver", "menu: Auto Off",
+       "Pop-ups in This Game"}
 # Of those, the one Left and Right leave alone: a language put on restarts
 # the game's resident and every face, a press each
 OWN_NO_STEP = {"Language"}

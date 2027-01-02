@@ -11,6 +11,8 @@
  *     because sending it would re-award things the player did last week
  *   - the earned store round-trips, since it is the only record there is
  *     until this client is registered with RetroAchievements
+ *   - a game's own Pop-ups in This Game is that game's alone, and there at
+ *     the next start
  *
  * Offline, no device, no emulator. Builds its own fixture, including a
  * condition long enough to break any fixed line buffer - a real one has been
@@ -54,6 +56,103 @@ static void store_reset(void)
 	snprintf(side, sizeof side, "%s-wal", g_lib); remove(side);
 	snprintf(side, sizeof side, "%s-shm", g_lib); remove(side);
 	db_init(g_store, g_lib, NULL);
+}
+
+/* The two kinds as they are said over the game being played */
+static bool said_here(bool unlock, bool steps)
+{
+	return chv_unlock_said() == unlock && chv_steps_said() == steps && chv_progress_said(1) == steps;
+}
+
+/* Pop-ups in This Game (chv_popups): one game's own All, Unlocks Only or Off
+ * in the library, with the two rows for every game under it */
+static void game_popups(void)
+{
+	static const char *const KEY = "cheevos.popups.GB.Tetris (World).gb";
+	static const struct { bool unlock, steps; chv_popups says; } EVERY[] = {
+		{ true,  true,  CHV_POPUPS_ALL },
+		{ true,  false, CHV_POPUPS_UNLOCKS },
+		{ false, true,  CHV_POPUPS_PROGRESS },
+		{ false, false, CHV_POPUPS_OFF },
+	};
+	static const char *const WORD[CHV_POPUPS_CHOICES] = { "all", "unlocks", "off" };
+	const char *game = "Tetris (World).gb";
+	char v[16];
+	chv_popups own;
+	int i, k;
+
+	printf("  a game's own pop-ups:\n");
+	/* The steps of the row: round the three, and All from Progress,
+	 * whichever way */
+	CHECK(chv_popups_step(CHV_POPUPS_ALL, 1) == CHV_POPUPS_UNLOCKS &&
+	      chv_popups_step(CHV_POPUPS_UNLOCKS, 1) == CHV_POPUPS_OFF &&
+	      chv_popups_step(CHV_POPUPS_OFF, 1) == CHV_POPUPS_ALL, "Right does not go All, Unlocks Only, Off, All");
+	CHECK(chv_popups_step(CHV_POPUPS_ALL, -1) == CHV_POPUPS_OFF &&
+	      chv_popups_step(CHV_POPUPS_OFF, -1) == CHV_POPUPS_UNLOCKS &&
+	      chv_popups_step(CHV_POPUPS_UNLOCKS, -1) == CHV_POPUPS_ALL, "Left does not go the other way");
+	CHECK(chv_popups_step(CHV_POPUPS_PROGRESS, 1) == CHV_POPUPS_ALL &&
+	      chv_popups_step(CHV_POPUPS_PROGRESS, -1) == CHV_POPUPS_ALL, "a step from Progress is not All");
+
+	/* Under each of what every game can have: nothing chosen is as they are,
+	 * and each choice says its kinds, kept in its word, or in no key where
+	 * it is what every game has */
+	for (i = 0; i < 4; i++) {
+		chv_unlock_popups_set(EVERY[i].unlock);
+		chv_progress_popups_set(EVERY[i].steps);
+		chv_popups_game("GB", game);
+		CHECK(chv_popups_here() == EVERY[i].says && !chv_popups_here_own() && !chv_game_popups_own("GB", game, &own) &&
+		      said_here(EVERY[i].unlock, EVERY[i].steps), "%d: with nothing chosen it is not as every game", i);
+		for (k = 0; k < CHV_POPUPS_CHOICES; k++) {
+			const bool same = (chv_popups)k == EVERY[i].says;
+
+			chv_game_popups_put("GB", game, (chv_popups)k);
+			chv_popups_game("GB", game);
+			CHECK(chv_popups_here() == (chv_popups)k && chv_popups_here_own() == !same &&
+			      said_here(k != CHV_POPUPS_OFF, k == CHV_POPUPS_ALL), "%d: %s does not say its kinds", i, WORD[k]);
+			CHECK(same ? !db_has(db_lib(), KEY)
+			           : db_get_str(db_lib(), KEY, v, sizeof v, NULL) && !strcmp(v, WORD[k]),
+			      "%d: %s is not kept as it should be", i, WORD[k]);
+			CHECK(!db_has(db_dev(), KEY), "%d: %s went to the handheld's own database", i, WORD[k]);
+			CHECK(chv_unlock_popups() == EVERY[i].unlock && chv_progress_popups() == EVERY[i].steps,
+			      "%d: %s moved every game's", i, WORD[k]);
+			chv_popups_game("GB", "Another.gb");
+			CHECK(said_here(EVERY[i].unlock, EVERY[i].steps), "%d: %s: another game lost its own", i, WORD[k]);
+			chv_popups_game("GBC", game);
+			CHECK(said_here(EVERY[i].unlock, EVERY[i].steps), "%d: %s: the same name on another system lost its own",
+			      i, WORD[k]);
+			db_del(db_lib(), KEY);
+		}
+	}
+
+	/* Progress is no game's choice */
+	chv_game_popups_put("GB", game, CHV_POPUPS_PROGRESS);
+	CHECK(!db_has(db_lib(), KEY), "Progress was kept for a game");
+
+	/* Held while the game plays, and there at the next start */
+	chv_unlock_popups_set(true);
+	chv_progress_popups_set(true);
+	chv_popups_game("GB", game);
+	chv_game_popups_put("GB", game, CHV_POPUPS_UNLOCKS);
+	CHECK(said_here(true, true), "the game playing was read again with no word of it");
+	db_shutdown();
+	db_init(g_store, g_lib, NULL);
+	chv_popups_game("GB", game);
+	CHECK(said_here(true, false) && chv_popups_here_own(), "its Unlocks Only is gone after a restart");
+
+	/* Chosen, and every game then put on the same: still its own */
+	chv_progress_popups_set(false);
+	chv_popups_game("GB", game);
+	CHECK(chv_popups_here_own(), "every game put on what it chose, and the choice went");
+	chv_progress_popups_set(true);
+	CHECK(said_here(true, false), "every game's counts on again, and said over it");
+
+	/* A word no release here writes is none */
+	db_set_str(db_lib(), KEY, "later");
+	chv_popups_game("GB", game);
+	CHECK(chv_popups_here() == CHV_POPUPS_ALL && !chv_popups_here_own(), "an unknown word counts as a value");
+	db_del(db_lib(), KEY);
+	chv_popups_game("", "");
+	CHECK(said_here(true, true) && !chv_popups_here_own(), "no game, and a value of its own");
 }
 
 static bool count_row(const char *k, const char *v, void *ctx)
@@ -178,6 +277,7 @@ int main(void)
 	store_reset();
 
 	printf("cheevos: the launcher's half\n");
+	game_popups();
 	fixture();
 
 	printf("  reading a set:\n");
