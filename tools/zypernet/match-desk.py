@@ -36,7 +36,7 @@ from types import SimpleNamespace
 helpers = runpy.run_path(str(Path(__file__).with_name('hint-desk.py')))
 root, request = helpers['root'], helpers['request']
 pictures = Path(sys.argv[1]).resolve() if sys.argv[1:] and __name__ == '__main__' else None
-LOST, LEFT = '(message)|Link lost', '(message)|The other player left.'
+LOST, LEFT = '(message)|Link lost', '(message)|The other player left'
 SHELVES = ('systems', 'games')
 HOME = '192.168.7.7'        # on a Wi-Fi network that no match may use: nothing binds it here
 ACCENT = (0xbe, 0xf2, 0x3c)     # design/mock/tokens.js
@@ -242,7 +242,7 @@ def open_page(h, host, over):
 
 WAITS, LOOKS = 'Waiting for the other ZyperOS handheld', 'Looking for ZyperOS handhelds'
 LIST = 'Wireless', 'Choose the handheld to join'
-NO_NETWORK = '(message)|Wireless did not start.'
+NO_NETWORK = '(message)|Wireless did not start'
 NES_MATCH = 'A temporary match.'
 OWN_COPY = 'Your copy of the game uses its own save. For another edition, open that one first.'
 
