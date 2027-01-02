@@ -10040,6 +10040,8 @@ int main(int argc, char *argv[])
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
 		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-11 Rename's) */
 		else if (!strcmp(argv[i], "--gm-said") && i + 1 < argc) shot_gm_said = atoi(argv[++i]);
+		/* --said NAME: a toast after a failure no shot makes (shots.c's SAID) */
+		else if (!strcmp(argv[i], "--said") && i + 1 < argc) shot_said = argv[++i];
 		/* The game under the cursor deleted as Delete Game's yes deletes it,
 		 * then the shot: the shelf after, and what went on stderr */
 		else if (!strcmp(argv[i], "--delete-now")) shot_delete_now = 1;

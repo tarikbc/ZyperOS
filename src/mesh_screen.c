@@ -1394,6 +1394,9 @@ bool mesh_shot(app *a, const char *k)
 		hometoast_sentences(TOASTART_NETWORK, TOAST_PLAIN, T(S_MESH_SIGNED_OUT), true);
 	} else if (!strcmp(k, "bad")) {
 		hometoast_sentences(TOASTART_KEY, TOAST_WARNING, T(v->svc->s_bad), true);
+	} else if (!strcmp(k, "type") || !strcmp(k, "server-type")) {
+		ui_scrim(a->r, 0);
+		kb_preview(a->r, T(k[0] == 't' ? v->svc->s_token : S_MESH_SERVER_ADDRESS), "", 0, 0, 0);
 	} else if (!strcmp(k, "server-bad")) {
 		hometoast_sentences(TOASTART_SERVER, TOAST_WARNING, T(S_MESH_SERVER_BAD), true);
 	}

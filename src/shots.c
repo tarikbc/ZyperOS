@@ -373,6 +373,48 @@ static void gm_said_preview(app *a, int k)
 	else hometoast_sentences(GM_SAID[k].art, GM_SAID[k].tone, T(id), true);
 }
 
+/* --said NAME: a toast that comes after a failure, or after a press no shot
+ * makes, as its screen says it: a title and its line, or (`line` -1) the
+ * sentences of one string; `name` in the title's place for one */
+const char *shot_said;
+
+static void said_preview(const char *name)
+{
+	static const struct { const char *kind; toastart_id art; toast_tone tone; int id, line; const char *name; } SAID[] = {
+		{ "needs-wifi", TOASTART_WIFI_0, TOAST_WARNING, S_PANEL_SAID_NEEDS_WIFI, -1, NULL },
+		{ "wifi-forget", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_FORGET_FAILED, S_WIFI_FORGET_FAILED_DO, "Casa 5G" },
+		{ "wifi-up", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_DID_NOT_COME_UP, S_WIFI_DID_NOT_COME_UP_DO, NULL },
+		{ "wifi-connect", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_CONNECT_FAILED, S_WIFI_CONNECT_FAILED_DO, "Casa 5G" },
+		{ "scrape-room", TOASTART_SD, TOAST_WARNING, S_SCRAPER_NO_ROOM, S_SCRAPER_NO_ROOM_DO, NULL },
+		{ "port-save", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED, S_PORTSAVE_FAILED_DO, NULL },
+		{ "port-load", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED_LOAD, S_PORTSAVE_FAILED_LOAD_DO, NULL },
+		{ "screen-start", TOASTART_SHARE_SCREEN, TOAST_FAILED, S_SCREENSHARE_SAID_NO_START, -1, NULL },
+		{ "play-network", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_NETWORK, -1, NULL },
+		{ "play-core", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CORE, -1, NULL },
+		{ "play-game", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CONTENT, -1, NULL },
+		{ "play-failed", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_FAILED, -1, NULL },
+		{ "hotspot-failed", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_FAILED, -1, NULL },
+		{ "hotspot-stopped", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_STOPPED, -1, NULL },
+	};
+	char said[256];
+
+	if (!strcmp(name, "wifi-back")) { hometoast_wait(TOASTART_WIFI_3, T(S_LINK_STOPPING_WAIT)); return; }
+	if (!strcmp(name, "pictures-some")) {
+		snprintf(said, sizeof said, TN(S_ALBUM_N_SAVED, 12), 12);
+		hometoast_about(TOASTART_CAMERA, TOAST_WARNING, said, T(S_ALBUM_OTHERS_NOT_SAVED), true);
+		return;
+	}
+	for (size_t i = 0; i < sizeof SAID / sizeof *SAID; i++) {
+		if (strcmp(name, SAID[i].kind)) continue;
+		if (SAID[i].line < 0) { hometoast_sentences(SAID[i].art, SAID[i].tone, T(SAID[i].id), true); return; }
+		if (SAID[i].name) snprintf(said, sizeof said, T(SAID[i].id), private_name(pose_name(SAID[i].name)));
+		else snprintf(said, sizeof said, "%s", T(SAID[i].id));
+		hometoast_about(SAID[i].art, SAID[i].tone, said, T(SAID[i].line), true);
+		return;
+	}
+	fprintf(stderr, "--said: no toast called %s\n", name);
+}
+
 int shot_controls = -1;
 int shot_hotkeys = -1, shot_hk_scope = -1, shot_hk_capture, shot_hk_key = -1;
 const char *shot_menu_button;
@@ -588,7 +630,8 @@ static void shot_card2_pop(app *a)
 			                  text, sizeof text);
 			hometoast_about(TOASTART_SD, TOAST_WARNING, line, text, false);
 		} else if (POPS[i].s == S_CARD2_POP_OUT || POPS[i].s == S_CARD2_POP_PUT_BACK)
-			hometoast_show(&(notice){ .head = text, .art = TOASTART_SD, .gray = true, .whole = true }, NULL, NULL, 0);
+			hometoast_show(&(notice){ .head = text, .body = POPS[i].n < 0 ? T(S_CARD2_POP_PUT_BACK_WHY) : NULL,
+			                          .art = TOASTART_SD, .gray = true, .whole = true }, NULL, NULL, 0);
 		else
 			hometoast_say(TOASTART_SD, TOAST_PLAIN, text, false);
 		draw_shelf(a);          /* its clock and battery as the toast has them */
@@ -2794,6 +2837,7 @@ static void shot_compose_once(app *a)
 	if (shot_collect_page >= 0) collect_page_preview(a, shot_collect_page);
 	if (shot_collect_delete) collect_delete_preview(a);
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
+	if (shot_said) said_preview(shot_said);
 	if (shot_collect_said >= 0) collect_said_preview(shot_collect_said);
 	/* --zip-said: a zip whose game Diatom cannot unpack, or (--zip-damaged)
 	 * whose bytes are not the ones it was made of, or (--game-stopped) a game

@@ -1218,7 +1218,9 @@ DESIGN.md 11.45), and `--delete-ask` Delete Game's question, the
 cursor on Cancel (DESIGN.md 11.31). `--gm-said K` draws one of Delete Game's
 and Rename's messages over the shelf, as it shows once it has arrived
 (src/shots.c's GM_SAID: 0 the frame a delete runs under, 1-6 Delete Game's,
-7-10 Rename's). `--delete-now` deletes the game under the
+7-11 Rename's, 12 the Achievements row's), and `--said NAME` a toast that comes
+after a failure no shot can make, such as `wifi-connect` (SAID, in the same
+file). `--delete-now` deletes the game under the
 cursor as Delete Game's yes does, on the card the shot is given, and the shot
 is the shelf after it; stderr lists every path that went.
 
