@@ -1,0 +1,1 @@
+console=ttyS0,115200 loglevel=1 rdinit=/h/init cma=64M zyperos.root=/dev/mmcblk0p4 zyperos.slot=b zyperos.trial=0 zytheme=light zyzone=America/Sao_Paulo zylang=pt-BR zybright=225 zystrap=5c0
