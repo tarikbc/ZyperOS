@@ -369,8 +369,10 @@ done:
 	}
 failed:
 	if (error && a->running && !want_quit)
+		/* Of a match with another handheld it answers no press, so the wait
+		 * for the guest's own Wi-Fi goes before it and not in its place */
 		hometoast_sentences(pad ? TOASTART_PAD : TOASTART_TWO_HANDHELDS,
-		                    pad ? TOAST_WARNING : left ? TOAST_PLAIN : TOAST_FAILED, error, true);
+		                    pad ? TOAST_WARNING : left ? TOAST_PLAIN : TOAST_FAILED, error, !pair);
 	return played;
 }
 

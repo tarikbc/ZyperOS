@@ -78,6 +78,8 @@ static struct {
 	bool host, picture, away, lent;   /* away: the system has no game here, so no shelf */
 	int input, tips, menus, levels, unlinked;
 	char keys[256], dir[128], opened[64];
+	bool quiet;              /* said as what answers a press is: the wait for the guest's
+	                          * own Wi-Fi after a match would take its place */
 	const game_entry *game;
 } t;
 
@@ -306,7 +308,7 @@ void plat_input_poll(in_state *in)
 void plat_note_power_pressed(void) { t.power = true; }
 bool plat_run_power_pressed(void) { return t.power; }
 void power_off(app *a) { CHECK(!t.busy && t.end && access(t.dir, F_OK) != 0); t.off = true; }
-void hometoast_sentences(toastart_id art, toast_tone tone, const char *body, bool quiet) { t.body = body; t.tone = tone; t.errors++; }
+void hometoast_sentences(toastart_id art, toast_tone tone, const char *body, bool quiet) { t.body = body; t.tone = tone; t.quiet = quiet; t.errors++; }
 bool idle_due(app *a) { return false; }
 void levels_game_paused(bool on) { t.paused = on; }
 int levels_boost(int kind) { return 0; }
@@ -410,6 +412,7 @@ static void exercise(const char *tag, mp_local_mode mode, enum scenario test)
 	CHECK(t.off == (test == POWER));
 	CHECK(!t.dir[0] || access(t.dir, F_OK) != 0);
 	CHECK(t.errors == ((!played && test != CANCEL) || test == CRASH_EXIT));
+	CHECK(t.quiet == (t.errors != 0));
 	if (test == SEND_FAIL) CHECK(!t.keys[0]);
 	if (test == CONTINUE) CHECK(t.menus == 2);
 	CHECK(!t.tips);
@@ -502,7 +505,7 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	snprintf(a.sys.systems[0].tag, sizeof a.sys.systems[0].tag, "%s", tag);
 	const bool played = multiplayer_wireless(&a, &room, &own);
 	const bool ok = played == !(c->error || c->alone) && !strcmp(t.sent, c->sent) && !strcmp(t.opened, c->opened ? c->opened : "") && !c->keys[t.input + (c->keys[t.input] == 'b' || c->keys[t.input] == 'o')] &&
-	                t.menus == c->menus && t.helds == c->held && t.errors == (c->said != 0) &&
+	                t.menus == c->menus && t.helds == c->held && t.errors == (c->said != 0) && !t.quiet &&
 	                (!c->said || (t.body == T(c->said) &&
 	                              t.tone == (c->said == S_MULTIPLAYER_CLOSED ? TOAST_PLAIN : TOAST_FAILED)));
 	if (!ok)
