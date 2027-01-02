@@ -61,7 +61,7 @@ describe("Not yet", () => {
   });
   it("says that nothing waits when all were answered", async () => {
     expect([await hold(5), await hold(6)]).toEqual(["held", "held"]);
-    expect(laneOf(await pageOf())).toContain('For you <span class="cnt">0</span></h2><p>Nothing waits for you.</p>');
+    expect(laneOf(await pageOf())).toContain('For you <span class="cnt">0</span></h2><div class="fresh" data-fresh><span role="status"></span><button type="button" class="btn small" data-refresh>Refresh</button></div><p>Nothing waits for you.</p>');
   });
   it("counts with a coordinator on duty too, and brings the row back to its list", async () => {
     await onDuty();

@@ -1454,6 +1454,11 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .foryou .fyh .showsw { margin-left: auto; }
 /* How many are left out: before the switch, and on a phone under it, so a press moves no button */
 @media (min-width: 761px) { .foryou .fyh .showsw { order: 1; } }
+/* Refresh, at the head's end before the switch. Its words stand before it, so they move no button */
+.foryou .fresh { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin-left: auto; align-self: center; font-size: 13px; color: var(--text-soft); }
+.foryou .fresh[data-new] [role="status"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-ink); }
+@media (min-width: 761px) { .foryou .fresh { order: 1; } .foryou .fyh .showsw { order: 2; margin-left: 0; } }
+@media (scripting: none) { .foryou .fresh { display: none; } }
 .foryou .showsw button { background: none; font-family: inherit; cursor: pointer; }
 .foryou .showsw button[aria-pressed="true"] { background: var(--ground); }
 .fyh + .fy { margin-top: 12px; }

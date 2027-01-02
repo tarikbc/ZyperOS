@@ -531,7 +531,7 @@ describe("the row", () => {
     await data("withdraw", { id: ids[2], why: "Late" });
     await run("INSERT INTO settings (key, value) VALUES ('control_room_github', ?)", JSON.stringify({ at: Date.now(), merged: [], releases: [], form: 2, out: [], open: [] }));
     const l = laneOf(await pageOf()), fold = l.slice(l.indexOf('id="fy-answered"'));
-    expect(l).toContain('For you <span class="cnt">0</span></h2><p>Nothing waits for you.</p>');
+    expect(l).toContain('For you <span class="cnt">0</span></h2><div class="fresh" data-fresh><span role="status"></span><button type="button" class="btn small" data-refresh>Refresh</button></div><p>Nothing waits for you.</p>');
     expect(fold).toContain("<summary>Answered, 3</summary>");
     expect([...fold.matchAll(/class="res is-(\w+)"/g)].map(m => m[1]).sort()).toEqual(["expired", "noted", "withdrawn"]);
     expect((await data("control_room")).for_you.filter(r => r.kind === "decision")).toEqual([]);
