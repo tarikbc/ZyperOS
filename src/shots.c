@@ -553,10 +553,9 @@ void shot_card2_set(app *a)
 /* --card2 pop-*: the second card's toasts, at rest */
 static void shot_card2_pop(app *a)
 {
-	/* `unread`: that many of a damaged card's folders it cannot read, on
-	 * a line of their own (card2_unread_text); `put_in`: put in while the
-	 * handheld ran, "Next time, put it in with the handheld off." last
-	 * (card2.pop_put_in alone: that line alone) */
+	/* `unread`: the damaged card's toast, with that many folders it cannot
+	 * read (card2_unread_text); `put_in`: put in while the handheld ran,
+	 * "Next time, put it in with the handheld off." last */
 	static const struct { const char *name; str_id s; int n, unread; bool put_in; } POPS[] = {
 		{ "pop-joined", S_CARD2_POP_JOINED, 9, 0, false },
 		{ "pop-joined-1", S_CARD2_POP_JOINED, 1, 0, false },
@@ -566,13 +565,13 @@ static void shot_card2_pop(app *a)
 		{ "pop-back", S_CARD2_POP_BACK, 0, 0, false },
 		{ "pop-ready", S_CARD2_POP_READY, 9, 0, false },
 		{ "pop-ready-1", S_CARD2_POP_READY, 1, 0, false },
-		{ "pop-joined-unread", S_CARD2_POP_JOINED, 9, 2, false },
-		{ "pop-back-unread-1", S_CARD2_POP_BACK, 0, 1, false },
-		{ "pop-ready-unread-some", S_CARD2_POP_READY, 9, 5, false },
+		{ "pop-errors", S_CARD2_POP_ERRORS, 0, 2, false },
+		{ "pop-errors-1", S_CARD2_POP_ERRORS, 0, 1, false },
+		{ "pop-errors-some", S_CARD2_POP_ERRORS, 0, 5, false },
 		{ "pop-joined-put-in", S_CARD2_POP_JOINED, 9, 0, true },
 		{ "pop-not-now-put-in", S_CARD2_POP_NOT_NOW, 0, 0, true },
-		{ "pop-back-unread-put-in", S_CARD2_POP_BACK, 0, 2, true },
-		{ "pop-put-in", S_CARD2_POP_PUT_IN, 0, 0, true },
+		{ "pop-back-put-in", S_CARD2_POP_BACK, 0, 0, true },
+		{ "pop-put-in", S_CARD2_POP_IN, 0, 0, true },
 	};
 	static char UNREAD[][LIB_NAME] = { "gba", "megadrive", "gbc", "snes", "psx" };
 	char line[256], text[768];
@@ -583,16 +582,15 @@ static void shot_card2_pop(app *a)
 		if (POPS[i].n > 0) snprintf(line, sizeof line, TN(POPS[i].s, POPS[i].n), POPS[i].n);
 		else if (POPS[i].n < 0) snprintf(line, sizeof line, T(POPS[i].s), "TF2");
 		else snprintf(line, sizeof line, "%s", T(POPS[i].s));
-		{
-			card2_listing l = { .root = "/mnt/SDCARD2/roms", .unread = UNREAD, .unread_n = POPS[i].unread };
-
-			card2_facts_text(POPS[i].s == S_CARD2_POP_PUT_IN ? NULL : line, &l, POPS[i].put_in,
-			                 text, sizeof text);
-		}
-		if (POPS[i].s == S_CARD2_POP_OUT || POPS[i].s == S_CARD2_POP_PUT_BACK)
+		card2_fact_text(line, POPS[i].put_in, text, sizeof text);
+		if (POPS[i].unread) {
+			card2_unread_text(&(card2_listing){ .root = "/mnt/SDCARD2/roms", .unread = UNREAD, .unread_n = POPS[i].unread },
+			                  text, sizeof text);
+			hometoast_about(TOASTART_SD, TOAST_WARNING, line, text, false);
+		} else if (POPS[i].s == S_CARD2_POP_OUT || POPS[i].s == S_CARD2_POP_PUT_BACK)
 			hometoast_show(&(notice){ .head = text, .art = TOASTART_SD, .gray = true, .whole = true }, NULL, NULL, 0);
 		else
-			hometoast_say(TOASTART_SD, POPS[i].unread ? TOAST_WARNING : TOAST_PLAIN, text, false);
+			hometoast_say(TOASTART_SD, TOAST_PLAIN, text, false);
 		draw_shelf(a);          /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 		return;

@@ -203,31 +203,26 @@ void card2_unread_text(const card2_listing *l, char *out, size_t n)
 	else snprintf(out, n, TN(S_CARD2_POP_UNREAD, l->unread_n), l->unread_n, names);
 }
 
-void card2_facts_text(const char *fact, const card2_listing *l, bool put_in, char *out, size_t n)
+void card2_fact_text(const char *fact, bool put_in, char *out, size_t n)
 {
-	char unread[320];
-	size_t at;
-
-	card2_unread_text(l, unread, sizeof unread);
-	snprintf(out, n, "%s", fact ? fact : "");
-	at = strlen(out);
-	if (unread[0]) snprintf(out + at, n - at, "%s%s", at ? "\n" : "", unread);
-	at = strlen(out);
-	if (put_in) snprintf(out + at, n - at, "%s%s", at ? "\n" : "", T(S_CARD2_POP_PUT_IN));
+	snprintf(out, n, "%s%s%s", fact, put_in ? "\n" : "", put_in ? T(S_CARD2_POP_PUT_IN) : "");
 }
 
-/* A pop-up of the card going in or its games joining: its fact, then the
- * folders the card could not read, then, for a card put in while the
- * handheld runs, to put it in with it off next time, each on a line of its
- * own (DESIGN.md "A second card") */
+/* The toasts of the card going in or its games joining: its fact (NULL for
+ * none), and, for a card put in while the handheld runs, to put it in with it
+ * off next time; then, for a damaged card, the folders it could not read, a
+ * warning of its own (DESIGN.md "A second card") */
 static void say_joined(const char *fact, const card2_listing *l)
 {
-	char text[768];
+	const bool put_in = card2_put_in_take(&g_st);
+	char text[448];
 
-	/* With no news of its own, what the line under it is about */
-	if (!fact) fact = T(l && l->unread_n > 0 ? S_CARD2_POP_ERRORS : S_CARD2_POP_IN);
-	card2_facts_text(fact, l, card2_put_in_take(&g_st), text, sizeof text);
-	hometoast_say(TOASTART_SD, l && l->unread_n > 0 ? TOAST_WARNING : TOAST_PLAIN, text, false);
+	if (fact || put_in) {
+		card2_fact_text(fact ? fact : T(S_CARD2_POP_IN), put_in, text, sizeof text);
+		hometoast_say(TOASTART_SD, TOAST_PLAIN, text, false);
+	}
+	card2_unread_text(l, text, sizeof text);
+	if (text[0]) hometoast_about(TOASTART_SD, TOAST_WARNING, T(S_CARD2_POP_ERRORS), text, false);
 }
 
 /* The second card's folders known by their systems (lib_folder_home): an

@@ -15142,10 +15142,10 @@ games, is never taken for an empty folder, and does not stop the read of the
 rest. The listing names those folders (`card2_listing.unread`, each one
 under the games root, "" for the root itself), only the root and the
 systems' folders it reads, never another folder of the card; Storage shows
-them. When the card's games join, the pop-up says them on a line of its own
-under its first: "2 folders on it cannot be read: gba, megadrive.", three
-names at most ("5 folders on it cannot be read, gba, megadrive, gbc among
-them."), and the toast is a warning.
+them. When the card's games join, a second toast, a warning, says them after
+the first: "The second card has errors", and under it "2 folders on it cannot
+be read: gba, megadrive.", three names at most ("5 folders on it cannot be
+read, gba, megadrive, gbc among them.").
 
 **A card put in while the handheld runs.** TF1 and TF2 share one supply
 (vcc_sd), and the system card resets when a card touches the second slot
@@ -15153,10 +15153,10 @@ while the handheld runs (measured on an R36S V21: 5 times of 5 under load, 2
 of 5 at rest; the kernel recovered each time). So the first pop-up after a
 card went in while the handheld ran (the slot seen empty, cardslot's
 `absent`, since the start) ends with a line of its own: "Next time, put it
-in with the handheld off.", after the folders that cannot be read: under "9
-games joined from the second card", "Not now" and "Storage can add its games
-later.", or "Second card back" and "Its games are in."; and under "Second card
-in" for a card whose games are not used. Once each time a card goes in; never for a card in at the start
+in with the handheld off.", under "9 games joined from the second card", "Not
+now" and "Storage can add its games later.", or "Second card back" and "Its
+games are in."; and under "Second card in" for a card whose games are not used.
+Once each time a card goes in; never for a card in at the start
 ("Second card ready" never has it), nor after a repair.
 
 **A card not seen before.** cardslot's `serial` with no answer yet: its games
