@@ -172,7 +172,7 @@ ru.one = Добавлена %d игра со второй карты
 ru.other = Со второй карты добавлено игр: %d
 
 [card2.pop_unread]
-note = A further line of the pop-up when a second card's games join ("9 games joined from the second card", "Second card ready", "Second card back"): %d is how many of the folders the listing reads the card cannot read (a damaged card's), %s their names joined by ", " as the card spells them ("gba, megadrive"), three at most.
+note = A toast's line under card2.pop_errors, said after the one of the card's games: %d is how many of the folders the listing reads the card cannot read (a damaged card's), %s their names joined by ", " as the card spells them ("gba, megadrive"), three at most.
 en.one = %d folder on it cannot be read: %s.
 en.other = %d folders on it cannot be read: %s.
 zh-Hans = 其中有 %d 个文件夹无法读取：%s。
@@ -225,9 +225,9 @@ note = The last line of the pop-up for a second card put in while the handheld r
 en = Next time, put it in with the handheld off.
 zh-Hans = 下次请在掌机关机时插入。
 es = La próxima vez, ponla con la consola apagada.
-pt-BR = Da próxima vez, coloque-o com o console desligado.
+pt-BR = Da próxima vez, desligue o console antes.
 fr = La prochaine fois, insérez-la avec la console éteinte.
-de = Steck sie nächstes Mal bei ausgeschalteter Konsole ein.
+de = Nächstes Mal vorher ausschalten.
 ja = 次からは本体の電源を切ってから入れてください。
 it = La prossima volta, inseriscila con la console spenta.
 vi = Lần sau, hãy lắp thẻ khi máy đang tắt.

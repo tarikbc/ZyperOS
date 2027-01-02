@@ -499,10 +499,23 @@ EXTRA = {
     # The Achievements tab (1.0.5), in every state it has: the list (with
     # unlocks waiting too), every one earned, and the sentence where a game
     # has no list (src/achtab.h)
-    "achtab-list": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "list"]),
-    "achtab-waiting-send": ("demo", "PS1", ["--gamemenu", "4", "--gm-tab", "3", "--achtab", "list",
+    "achtab-list": ("demo", "PS1", ["--gamemenu", "2", "--gm-tab", "3", "--achtab", "list"]),
+    # Its Pop-ups in This Game: the cursor on it, All as every game; each
+    # other value, a game's own or (Progress) every game's; its list;
+    # and Off over the tab as it opens, on the first achievement
+    "achtab-popups": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list"]),
+    "achtab-popups-unlocks": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                              "--achtab-popups", "unlocks"]),
+    "achtab-popups-progress": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                               "--achtab-popups", "progress"]),
+    "achtab-popups-pick": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                           "--achtab-popups", "unlocks", "--gm-choose",
+                                           "--expect-en", "All|Unlocks Only|Off"]),
+    "achtab-popups-off": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "list",
+                                          "--achtab-popups", "off"]),
+    "achtab-waiting-send": ("demo", "PS1", ["--gamemenu", "5", "--gm-tab", "3", "--achtab", "list",
                                             "--cheevos-waiting", "2"]),
-    "achtab-all": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "all"]),
+    "achtab-all": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "all"]),
     "achtab-not-system": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "not-system"]),
     "achtab-not-file": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "not-file"]),
     "achtab-signed-out": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "signed-out"]),
@@ -1162,7 +1175,7 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
            "failed", "failed-full", "failed-tunnel", "failed-card", "failed-service", "home", "home-off", "home-joining",
-           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "pick", "need", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "type", "ts-type", "ts-server-type", "pick", "need", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
            "ts-qr-silent", "ts-qr-own", "ts-other", "ts-bad", "ts-server-bad", "ts-wait-approve", "ts-done", "ts-home", "ts-ended",
            "ts-ended-own", "ts-home-approve", "ts-home-trying"):
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
@@ -1216,8 +1229,8 @@ EXTRA.setdefault("ask-card2-ask-one", ("demo", "PS1", ["--ask", "card2-ask", "1"
 EXTRA.setdefault("ask-card2-ask-top", ("demo", "PS1", ["--ask", "card2-ask", "top"]))
 EXTRA.setdefault("ask-card2-ask-top-one", ("demo", "PS1", ["--ask", "card2-ask", "top1"]))
 for _p in ("joined", "joined-1", "not-now", "out", "put-back", "back", "ready", "ready-1",
-           "joined-unread", "back-unread-1", "ready-unread-some",
-           "joined-put-in", "not-now-put-in", "back-unread-put-in", "put-in"):
+           "errors", "errors-1", "errors-some",
+           "joined-put-in", "not-now-put-in", "back-put-in", "put-in"):
     EXTRA.setdefault("card2-pop-" + _p, ("demo", "PS1", ["--card2", "pop-" + _p]))
 # A port's zip that installs by itself (src/portzip.h): its toasts
 for _p in ("installing", "installed", "no-room", "not-port", "there", "need-pm"):
@@ -1282,6 +1295,10 @@ EXTRA.setdefault("gamemenu-dual-stylus", ("demo", "PS1", ["--gamemenu", "4", "du
 # What Delete Game, Rename and the Achievements row say (src/shots.c's GM_SAID)
 for _k in range(13):
     EXTRA.setdefault("gm-said-%d" % _k, ("demo", "PS1", ["--screen", "games", "--gm-said", str(_k)]))
+# ...what is said after a failure, or a press no shot makes (src/shots.c's SAID)
+for _k in ("needs-wifi", "wifi-forget", "wifi-up", "wifi-connect", "wifi-back", "scrape-room", "port-save", "port-load", "screen-start",
+           "play-network", "play-core", "play-game", "play-failed", "hotspot-failed", "hotspot-stopped", "pictures-some"):
+    EXTRA.setdefault("said-" + _k, ("demo", "PS1", ["--screen", "games", "--said", _k]))
 # ...and where the tutorial is, after a skip at the first start
 EXTRA.setdefault("tour-skip-said", ("demo", "PS1", ["--screen", "games", "--tour", "skip"]))
 # MENU's Shader, ZyperOS's own screens' (src/screenfx.h, SHOT_SETTINGS
@@ -2234,7 +2251,7 @@ for _name, _args in (("info-cover", ["--info-cover"]), ("cover-own", ["--media",
 # backup, and MENU's row; then Album with it: the backup's words and marks on
 # the Library, the third tab, All Photos, an album, with no network, and a
 # photo in the viewer and its menu.
-for _k in ("intro", "need", "looking", "found", "none-here", "none-here-one", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
+for _k in ("intro", "need", "looking", "found", "none-here", "none-here-one", "none-here-many", "keyboard-address", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
            "fail-old", "fail-lock", "fail-not-immich", "fail-refused", "settings"):
     EXTRA.setdefault("immich-" + _k, ("demo", "PS1", ["--immich", _k]))
 for _k in ("seen", "unseen", "gone", "one-gone", "one-wifi", "one-away", "away", "one-mesh-away", "mesh-away", "mesh-other", "one-server", "one-battery", "one-not-taken", "busy", "no-wifi", "sign-in", "other-card", "new-card", "not-taken", "no-server", "battery", "screen", "one-screen", "card", "backup-off", "none"):

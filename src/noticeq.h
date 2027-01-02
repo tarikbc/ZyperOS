@@ -62,6 +62,8 @@ void nq_clear(noticeq *q);
 /* Queued by the rules above. When full, the oldest progress goes first, then
  * the oldest that is not an alert, then the oldest of anything. */
 void nq_push(noticeq *q, const nq_item *it);
+/* Takes out every one waiting that `of` says; the rest keep their order */
+void nq_drop(noticeq *q, bool (*of)(const nq_item *it));
 /* The next to show at `now`, taken from the queue, or false while one is on
  * screen or none waits. Marks the queue busy for its time and the gap. */
 bool nq_next(noticeq *q, unsigned now, nq_item *out);

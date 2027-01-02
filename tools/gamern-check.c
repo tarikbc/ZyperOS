@@ -2366,6 +2366,7 @@ int main(int argc, char **argv)
 	db_set_str(db_lib(), "map.GB.Tetris (World).gb", "a:b,b:a");
 	db_set_str(db_lib(), "stick.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "lstick.GB.Tetris (World).gb", "off");
+	db_set_str(db_lib(), "cheevos.popups.GB.Tetris (World).gb", "off");
 	db_set_str(db_lib(), "rate.GB.Tetris (World).gb", "30");
 	db_set_str(db_lib(), "n64timing.GB.Tetris (World).gb", "original");
 	db_set_str(db_lib(), "cheats.GB.Tetris (World).gb", "0badf00d");
@@ -2491,6 +2492,9 @@ int main(int argc, char **argv)
 	/* and its own Left Stick as D-pad (src/lstick.h) */
 	CHECK(db_get_str(db_lib(), "lstick.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "off"));
 	CHECK(!db_has(db_lib(), "lstick.GB.Tetris (World).gb"));
+	/* and its own Pop-ups in This Game (src/cheevos.h) */
+	CHECK(db_get_str(db_lib(), "cheevos.popups.GB.Tetris DX Test.gb", t, sizeof t, NULL) && !strcmp(t, "off"));
+	CHECK(!db_has(db_lib(), "cheevos.popups.GB.Tetris (World).gb"));
 	/* and the rate Frame Rate's Auto left it at (src/gamerate.h) */
 	CHECK(db_get_int(db_lib(), "rate.GB.Tetris DX Test.gb", 0) == 30);
 	CHECK(!db_has(db_lib(), "rate.GB.Tetris (World).gb"));

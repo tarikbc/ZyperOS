@@ -14,6 +14,9 @@ apart that can bring a dot is found with the SDL in use (diatom/test/clipblend.c
 With VHS Effect on both draw them with one code (diatom/src/tapelook.c,
 deck_draw), so there only the words can differ: each has room in each language.
 
+A game's rewind has one of a clip's keys, X, and its file is written too: it
+stands where the clip's does, on the same band.
+
 And the parts are drawn as each clip starts, so they are another theme's,
 another language's and another screen's when those change."""
 import argparse
@@ -102,6 +105,13 @@ def main():
             r = launcher("--shot", str(tmp / f"{name}.png"), "--clipcontrols", str(parts), TITLE)
             if r.returncode or not parts.exists():
                 return [f"{name}: the parts were not written: {(r.stdout + r.stderr)[-400:]}"]
+            game = out / f"{name}-game.dtcf"
+            r = launcher("--shot", str(tmp / f"{name}.png"), "--clipcontrols", str(game), "")
+            if r.returncode or not game.exists():
+                return [f"{name}: the key of a game's rewind was not written: {(r.stdout + r.stderr)[-400:]}"]
+            t = subprocess.run([str(TEST), "--key", str(game), str(parts)], capture_output=True, text=True)
+            if t.returncode:
+                said.append(f"{name}: {(t.stdout + t.stderr).strip()[-500:]}")
             for i in (() if o.film else states):
                 for pose, look in ((VSHOT_REC + i, ["band"]), FILM.get(i, (0, []))):
                     if not look:

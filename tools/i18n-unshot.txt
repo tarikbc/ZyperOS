@@ -40,7 +40,8 @@ album.n_faved.other  # a toast after Add to Favorites on several, which a shot d
 album.n_unfaved.one  # a toast after Remove from Favorites on several, which a shot does not press
 album.n_unfaved.other  # a toast after Remove from Favorites on several, which a shot does not press
 album.n_saved.one  # a toast after Save to Handheld on several, which a shot does not press
-album.n_saved.other  # a toast after Save to Handheld on several, which a shot does not press
+album.card_low  # the pill over Immich's tab on a card almost full, which the stand-in's never is
+album.mend_wait  # the line over a repair that waits for room, which the stand-in's card has
 album.selected.one  # a plural's one form: the shots have two picked
 album.n_full_ask.one  # a plural's one form, as album.selected.one
 album.n_forever_ask.one  # a plural's one form, as album.selected.one
@@ -651,13 +652,10 @@ wifi.forget_joined
 wifi.forget_ask
 wifi.forget
 wifi.forgot
-wifi.forget_failed
 wifi.turning_on
-wifi.did_not_come_up
 wifi.not_off
 wifi.connecting
 wifi.connected_to
-wifi.connect_failed
 
 # wifimenu: no shot draws it yet
 wifimenu.strong

@@ -41,6 +41,23 @@ str_id at_message(at_state s)
 	}
 }
 
+str_id at_popups_word(chv_popups p)
+{
+	switch (p) {
+	case CHV_POPUPS_UNLOCKS:  return S_ACHTAB_POPUPS_UNLOCKS;
+	case CHV_POPUPS_OFF:      return S_MENU_OFF_TITLE;
+	case CHV_POPUPS_PROGRESS: return S_ACHTAB_POPUPS_PROGRESS;
+	case CHV_POPUPS_ALL:
+	default:                  return S_ACHTAB_POPUPS_ALL;
+	}
+}
+
+void at_popups_row(const at_facts *f, menu_row *row, unsigned *vcol)
+{
+	*row = (menu_row){ T(S_ACHTAB_POPUPS), T(at_popups_word(f->popups)), true };
+	if (vcol) *vcol = f->popups_own ? AT_VCOL_EARNED : 0;
+}
+
 const char *at_counts(const at_facts *f, char *out, size_t n)
 {
 	if (f->pending > 0)

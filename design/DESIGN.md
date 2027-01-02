@@ -2865,7 +2865,8 @@ turns every progress notice off; unlocks and the list's counts stay.
 **Achievement Pop-ups**, the row above it and On as it ships, turns off an
 unlock's notice, mastery's, and the set's own as a game starts or its set
 arrives, with their sounds; what was earned is kept, listed and sent as ever
-(Board #259). Both Off, a game says nothing of its achievements.
+(Board #259). Both Off, a game says nothing of its achievements. One game
+can say otherwise for itself: Pop-ups in This Game (11.46).
 The achievements list (a game's Achievements row) has the badge at the start
 of every row, greyed and faded until earned, and the count where the points
 are while it moves. *(My picks in the achievements lab,
@@ -5993,7 +5994,7 @@ and R1 go round them, and the panel is the same size on every tab:
 | **Game** | Continue, Save, Load, Undo Load (after a load, below), Quick Slot, Disc (a game on more than one disc), Multiplayer (11.43), Core Settings (11.65), Cheats (11.66), Achievements, Reset, Quit |
 | **Display** | Display, Border and Handheld Color (11.59), Shader, Strength (11.50), a DS game's Screens, Swap Screens, Stylus, Screen Colors (a display with a table, 11.42), On-Screen Stats (11.52) |
 | **Controls** | Applies To, D-pad as Stick, Left Stick as D-pad (11.76), Pak, Rumble (11.54), Face Buttons, one row a button, Reset Buttons, Hotkeys (11.45) |
-| **Achievements** | the game's achievements, or the sentence that says why it has none (11.46) |
+| **Achievements** | Pop-ups in This Game and the game's achievements, or the sentence that says why it has none (11.46) |
 
 **Undo Load** (1.0.6). Every load the player makes, Load's slot strip or
 SELECT+L1, first saves the game as it is to `<game>.undo.state` (SLOT_UNDO),
@@ -9191,6 +9192,20 @@ over the menu (src/achtab.h, src/achtab_screen.h).
   round (11.3). L1 and R1 turn the tabs, so it has no paging of its own.
 - **A** on a row opens the achievement's card, as in the list over the
   shelf. X quits from here too.
+- **Pop-ups in This Game**, the list's first row, with no badge: which notices
+  of an achievement come over this game alone (11.7). **All**; **Unlocks
+  Only**, with no count moving, as Progress Pop-ups Off has it; or **Off**,
+  and no sound either. What is earned is kept, listed and sent as ever. It is
+  an option row (11.3): Left and Right turn it, going round, A opens the
+  three, and each counts at once in the paused game. With nothing chosen it
+  says what the two rows for every game give: All, Unlocks Only with
+  Achievement Pop-ups alone On, Off with neither. With Progress Pop-ups alone
+  On it says Progress, which is no choice here: Left or Right goes to
+  All, and the list ticks nothing, its cursor on All. A choice of the game's
+  own is in **accent-ink** and kept with the game, as its Rumble is; choosing
+  what every game has follows every game again. The cursor starts on the first
+  achievement, this row one Up away. A sentence in the list's place has no
+  such row.
 - **No list**: a sentence where the list would be, **menu** **text-soft**,
   filled across the list's width onto up to six lines, A doing nothing on it:
   each line as far as it goes, to the panel's right margin, as the panel's
@@ -11700,6 +11715,19 @@ Diatom none of it (`diatom_core_hides_save`: Handy, Beetle NeoPop, PokeMini,
 FinalBurn Neo, MAME 2003-Plus, blueMSX, Opera, fake-08, and DSperate with a
 GBA game in its second slot), and so may one a player added. A and B say NO
 MARK IN THIS GAME there, as a return could put an older save on the card.
+
+**X is at the foot of a rewind** *(2027-01-02)* with what it does, Save a Clip
+(`speed.g_clip`), from the moment the press is a hold to its end. It is the one
+key that is: it keeps what has been played, and a player who was never told of it
+misses it. It is there where a press saves a clip and nowhere else, as the key and
+the press ask one function (`clip_refused`, diatom/src/main.c). While the press is
+answered (SAVING, CLIP SAVED) it makes room for the answer, and is back after it;
+another key's answer (MARK SET) leaves it there. With VHS Effect on it is the
+recorder's last line, in the letters and at the edge of the lines over it, with the
+game's name one line higher the whole time. The tape does not bend it and it never
+dims, like the time bar. With the effect off it is a clip's row of keys (11.68) with X
+alone in its own place, on the same band without the times and the bar, drawn by
+the same code (src/clipcontrols.c). Last Time On... and a clip have no such line.
 
 **With a Link Cable in** there is no tape and no slow motion, however the link
 was made: the core's `gambatte_gb_link_mode` says so, which the launcher sets
@@ -15236,10 +15264,10 @@ games, is never taken for an empty folder, and does not stop the read of the
 rest. The listing names those folders (`card2_listing.unread`, each one
 under the games root, "" for the root itself), only the root and the
 systems' folders it reads, never another folder of the card; Storage shows
-them. When the card's games join, the pop-up says them on a line of its own
-under its first: "2 folders on it cannot be read: gba, megadrive.", three
-names at most ("5 folders on it cannot be read, gba, megadrive, gbc among
-them."), and the toast is a warning.
+them. When the card's games join, a second toast, a warning, says them after
+the first: "The second card has errors", and under it "2 folders on it cannot
+be read: gba, megadrive.", three names at most ("5 folders on it cannot be
+read, gba, megadrive, gbc among them.").
 
 **A card put in while the handheld runs.** TF1 and TF2 share one supply
 (vcc_sd), and the system card resets when a card touches the second slot
@@ -15247,10 +15275,10 @@ while the handheld runs (measured on an R36S V21: 5 times of 5 under load, 2
 of 5 at rest; the kernel recovered each time). So the first pop-up after a
 card went in while the handheld ran (the slot seen empty, cardslot's
 `absent`, since the start) ends with a line of its own: "Next time, put it
-in with the handheld off.", after the folders that cannot be read: under "9
-games joined from the second card", "Not now" and "Storage can add its games
-later.", or "Second card back" and "Its games are in."; and under "Second card
-in" for a card whose games are not used. Once each time a card goes in; never for a card in at the start
+in with the handheld off.", under "9 games joined from the second card", "Not
+now" and "Storage can add its games later.", or "Second card back" and "Its
+games are in."; and under "Second card in" for a card whose games are not used.
+Once each time a card goes in; never for a card in at the start
 ("Second card ready" never has it), nor after a repair.
 
 **A card not seen before.** cardslot's `serial` with no answer yet: its games
