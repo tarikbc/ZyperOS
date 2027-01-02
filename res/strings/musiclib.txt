@@ -9,7 +9,7 @@ de = Der Coverdienst ist ausgelastet
 ja = ジャケット取得サービスが混雑しています
 it = Il servizio delle copertine è occupato
 vi = Dịch vụ ảnh bìa đang bận
-ko = 표지 서비스가 사용 중입니다
+ko = 표지 서비스가 혼잡합니다
 ru = Сервис обложек занят
 
 # MP4's shelves (src/mp4lib.c): what MENU's Sort By row says for music,

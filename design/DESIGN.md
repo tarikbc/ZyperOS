@@ -14029,12 +14029,12 @@ way to another handheld, **Multiplayer > Two Handhelds** (11.43), and its note
 says "The Game Boy's Link Cable. Each player keeps their own save." Its pages and
 its keys are every system's. What is this one's own:
 
-- The host's page says "Your own saves. What you trade stays.", or, for a game
-  that runs on mGBA, "Your own saves. The game starts again: save in the game
-  first." The match is on Gambatte.
-- The guest's list says "Your own copy starts from its save. For another
-  edition, open it first." A guest with no copy gets one for the match, which
-  never has a save beside the player's own.
+- The host's page says "You play with your own save. Progress and trades are
+  saved.", or, for a game that runs on mGBA, "You play with your own save. The
+  game restarts, so save in the game first." The match is on Gambatte.
+- The guest's list says "Your copy of the game uses its own save. For another
+  edition, open that one first." A guest with no copy gets one for the match,
+  which never has a save beside the player's own.
 - A lost link asks what next on the same page: **Link lost**, with **Link
   Again** and **Keep Playing**, and X is **Quit** (below).
 

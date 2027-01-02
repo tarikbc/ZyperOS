@@ -424,13 +424,13 @@ note = On Send To while it looks for a handheld and on the Receive page, both on
 en = Or on a USB-C cable, once SSH over USB is off.
 zh-Hans = 关闭“通过 USB 使用 SSH”后可用 USB-C 线。
 es = O con un cable USB-C, si desactivas SSH por USB.
-pt-BR = Ou num cabo USB-C, com o SSH pelo USB desligado.
+pt-BR = Ou por cabo USB-C, com o SSH pelo USB desligado.
 fr = Ou par câble USB-C, si SSH en USB est désactivé.
 de = Oder per USB-C-Kabel, wenn SSH über USB aus ist.
-ja = 「USB で SSH」オフなら USB-C ケーブルでも。
+ja = 「USB で SSH」がオフなら USB-C ケーブルも使えます。
 it = O con un cavo USB-C, se disattivi SSH via USB.
 vi = Hoặc qua cáp USB-C, khi đã tắt SSH qua USB.
-ko = USB로 SSH 연결을 끄면 USB-C 케이블도 가능.
+ko = USB로 SSH 연결을 끄면 USB-C 케이블도 돼요.
 ru = Или по кабелю USB-C, если выключить SSH по USB.
 
 [share.looking_version]
