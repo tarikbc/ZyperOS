@@ -2,6 +2,7 @@
 /* See i18n.h. */
 #include "i18n.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <strings.h>
 
@@ -98,6 +99,23 @@ const char *lang_name(lang l)
 	if (l == LANG_PSEUDO) return "[Pšéûðö·····]";
 #endif
 	return (int)l >= 0 && (int)l < LANG_COUNT ? i18n_names[l] : i18n_names[LANG_EN];
+}
+
+const char *i18n_sentence(const char *s, char *out, size_t n)
+{
+	static const char *const ENDS[] = { ".", "!", "?", "\u2026", "\u3002", "\uff01", "\uff1f" };
+	const size_t k = strlen(s);
+
+	for (size_t i = 0; i < sizeof ENDS / sizeof *ENDS; i++) {
+		const size_t e = strlen(ENDS[i]);
+
+		if (k >= e && !strcmp(s + k - e, ENDS[i])) {
+			snprintf(out, n, "%s", s);
+			return out;
+		}
+	}
+	snprintf(out, n, k ? T(S_PANEL_SENTENCE) : "%s", s);
+	return out;
 }
 
 bool i18n_owns(const char *s)

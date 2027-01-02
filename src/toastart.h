@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_TOASTART_H
 #define ZYPEROS_TOASTART_H
 
-/* The drawings a toast carries (src/toast.h), from design/pixel/color by
+/* The drawings a toast carries (src/toast.h), from design/pixel by
  * design/tools/pixelart.py into src/toastart_pixels.h */
 
 #include "toast.h"
@@ -29,9 +29,38 @@ typedef enum {
 	TOASTART_CHECK,
 	TOASTART_SD,
 	TOASTART_POWER,
+	TOASTART_WIFI_0,
+	TOASTART_HOTSPOT,
+	TOASTART_NETWORK,
+	TOASTART_GLOBE,
+	TOASTART_PADLOCK,
+	TOASTART_SSH,
+	TOASTART_CHIP,
+	TOASTART_FOLDER,
+	TOASTART_CLOCK,
+	TOASTART_RECORD,
+	TOASTART_SHARE_SCREEN,
+	TOASTART_RUMBLE,
+	TOASTART_LIGHTS,
+	TOASTART_TAKE_TURNS,
+	TOASTART_TWO_HANDHELDS,
+	TOASTART_TRANSFER,
+	TOASTART_LAPTOP,
 	TOASTART_S_OK,
 	TOASTART_S_NO,
 	TOASTART_S_WARN,
+	TOASTART_STOPPED,        /* an app's states, as its page shows them (store/) */
+	TOASTART_TORN,
+	TOASTART_UPDATE,
+	TOASTART_SHUT,
+	TOASTART_OFFLINE,
+	TOASTART_KEY,            /* things/ */
+	TOASTART_SERVER,
+	TOASTART_PHONE,
+	TOASTART_TRASH,
+	TOASTART_SONGS,          /* MP4's (parts/) */
+	TOASTART_LYRICS,
+	TOASTART_SEARCH,
 	TOASTART_COUNT
 } toastart_id;
 

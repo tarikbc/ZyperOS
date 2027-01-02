@@ -3238,9 +3238,9 @@ bool focus_ok(const app *a)
 {
 	return a->screen == SCREEN_SYSTEMS && a->sys.count > 0 && !no_games(a) &&
 	       !g_songpop.on && !g_libpop_up && !g_heatpop.on && plat_osd_until() == UINT32_MAX &&
-	       /* the replug message: a focus frame drew the sprite over it
-	        * (2026-11-10, on the device) */
-	       !replug_shown() &&
+	       /* a toast: a focus frame drew the sprite over it (2026-11-10, on
+	        * the device) */
+	       !hometoast_on() &&
 	       /* the screens' shader in the frame itself (the host's): a focus
 	        * frame would be drawn over the shaded picture */
 	       !plat_screen_shader_in_frame();

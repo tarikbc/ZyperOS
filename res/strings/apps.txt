@@ -398,7 +398,7 @@ ru = Удаление...
 [apps.removed]
 note = The message after Remove App; %s is the room the card has back ("1.8 MB").
 en = Removed. %s given back.
-zh-Hans = 已移除，释放了 %s。
+zh-Hans = 已移除。释放了 %s。
 es = Quitada. Se liberaron %s.
 pt-BR = Removido. %s liberados.
 fr = Supprimée. %s libérés.

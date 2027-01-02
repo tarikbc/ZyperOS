@@ -276,7 +276,7 @@ static void autofix(systems_cfg *c)
 	ck(!there("syscard3.pce.new"), "and no temporary is left");
 	ck(bios_check(pce, dir, &r) == BIOS_OK, "and the shelf starts");
 	bios_fixed_message(&fx, said_buf, sizeof said_buf);
-	ck(!strcmp(said_buf, "Bios/syscard3.pce fixed, the original is kept"), "the notice says it");
+	ck(!strcmp(said_buf, "Bios/syscard3.pce is repaired. The original is kept."), "the notice says it");
 	ck(bios_fix(pce, dir, &fx) == BIOS_FIX_NO, "a fixed file is left alone");
 	/* the second time with a bad file again: the .orig is not overwritten */
 	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL - 1);
@@ -367,7 +367,7 @@ static void autofix(systems_cfg *c)
 
 	/* the library read's call: every shelf, one notice */
 	put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
-	ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 1 && !strcmp(said_buf, "Bios/syscard3.pce fixed, the original is kept"),
+	ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 1 && !strcmp(said_buf, "Bios/syscard3.pce is repaired. The original is kept."),
 	   "the read fixes it and says it once");
 	ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 0 && !said_buf[0], "and the next read says nothing");
 	clear("syscard3.pce");
@@ -378,7 +378,7 @@ static void autofix(systems_cfg *c)
 		put_bytes("saturn_bios.bin", sg, 524288 + 100);
 		put_bytes("syscard3.pce", img, HEAD + GOOD + TAIL);
 		ck(bios_fix_all(c, dir, said_buf, sizeof said_buf) == 2 &&
-		   !strcmp(said_buf, "2 firmware files fixed, the originals are kept"), "two at once: one notice, counted");
+		   !strcmp(said_buf, "2 BIOS files are repaired. The originals are kept."), "two at once: one notice, counted");
 		clear("syscard3.pce");
 		clear("saturn_bios.bin");
 		free(sg);

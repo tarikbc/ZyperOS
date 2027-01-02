@@ -17,6 +17,7 @@
 #include "ds/layout.h"
 #include "ds/page.h"
 #include "hare.h"
+#include "hometoast.h"
 #include "meshseal.h"
 #include "taskhold.h"
 #include "httpd.h"
@@ -850,7 +851,7 @@ static bool type_it(mesh_view *v)
 
 	if (k == KB_ACCEPT && buf[0]) {
 		if (v->svc->token(buf, token, sizeof token)) token_given(v, token);
-		else result_message(v->a, T(v->svc->s_token), T(v->svc->s_bad));
+		else hometoast_sentences(TOASTART_KEY, TOAST_WARNING, T(v->svc->s_bad), true);
 	}
 	wipe(buf, sizeof buf);
 	wipe(token, sizeof token);
@@ -872,7 +873,7 @@ static bool server_typed(mesh_view *v)
 			snprintf(v->server, sizeof v->server, "%s", buf[0] ? server : "");
 			sign_in_start(v);
 		} else {
-			result_message(v->a, T(S_MESH_SERVER_ADDRESS), T(S_MESH_SERVER_BAD));
+			hometoast_sentences(TOASTART_SERVER, TOAST_WARNING, T(S_MESH_SERVER_BAD), true);
 		}
 	}
 	return k != KB_POWER;
@@ -888,7 +889,7 @@ static void sign_out(mesh_view *v)
 	v->at = MP_INTRO;
 	v->refused = MW_NONE;
 	v->server[0] = '\0';
-	result_message(v->a, v->svc->name, T(S_MESH_SIGNED_OUT));
+	hometoast_sentences(TOASTART_NETWORK, TOAST_PLAIN, T(S_MESH_SIGNED_OUT), true);
 }
 
 /* The details open, and what was chosen in them */
@@ -1390,14 +1391,11 @@ bool mesh_shot(app *a, const char *k)
 		ui_scrim(a->r, 0);
 		menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a) }, heading, rows, n, 0);
 	} else if (!strcmp(k, "signed-out")) {
-		ui_scrim(a->r, 0);
-		result_preview(a, v->svc->name, T(S_MESH_SIGNED_OUT));
+		hometoast_sentences(TOASTART_NETWORK, TOAST_PLAIN, T(S_MESH_SIGNED_OUT), true);
 	} else if (!strcmp(k, "bad")) {
-		ui_scrim(a->r, 0);
-		result_preview(a, T(v->svc->s_token), T(v->svc->s_bad));
+		hometoast_sentences(TOASTART_KEY, TOAST_WARNING, T(v->svc->s_bad), true);
 	} else if (!strcmp(k, "server-bad")) {
-		ui_scrim(a->r, 0);
-		result_preview(a, T(S_MESH_SERVER_ADDRESS), T(S_MESH_SERVER_BAD));
+		hometoast_sentences(TOASTART_SERVER, TOAST_WARNING, T(S_MESH_SERVER_BAD), true);
 	}
 	return true;
 }

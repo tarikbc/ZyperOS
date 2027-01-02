@@ -224,6 +224,8 @@ static void say_joined(const char *fact, const card2_listing *l)
 {
 	char text[768];
 
+	/* With no news of its own, what the line under it is about */
+	if (!fact) fact = T(l && l->unread_n > 0 ? S_CARD2_POP_ERRORS : S_CARD2_POP_IN);
 	card2_facts_text(fact, l, card2_put_in_take(&g_st), text, sizeof text);
 	hometoast_say(TOASTART_SD, l && l->unread_n > 0 ? TOAST_WARNING : TOAST_PLAIN, text, false);
 }
@@ -821,7 +823,7 @@ bool card2_shelf_deny(const game_entry *g)
 	/* In its slot for the asked repair: nothing to put back */
 	if (g_st.repairing) return true;
 	snprintf(line, sizeof line, T(S_CARD2_POP_PUT_BACK), plat_slot2_name());
-	hometoast_show(&(notice){ .head = line, .art = TOASTART_SD, .gray = true, .quiet = true, .whole = true },
+	hometoast_show(&(notice){ .head = line, .body = T(S_CARD2_POP_PUT_BACK_WHY), .art = TOASTART_SD, .gray = true, .quiet = true, .whole = true },
 	               NULL, NULL, 0);
 	return true;
 }

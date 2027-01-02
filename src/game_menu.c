@@ -448,7 +448,7 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 	if (u->total > 0)
 		snprintf(b->cheevos, sizeof b->cheevos, "%d / %d", u->earned, u->total);
 	/* Never played with a network, so nobody has asked whether it has any:
-	 * said, and A on it says how it gets them (cheevos_unchecked_message) */
+	 * said, and A on it says how it gets them (cheevos_unchecked_say) */
 	else if (u->unchecked)
 		snprintf(b->cheevos, sizeof b->cheevos, "%s", T(S_CHEEVOS_UNCHECKED));
 	/* A file or a system the launcher has no hash for: said, quiet like

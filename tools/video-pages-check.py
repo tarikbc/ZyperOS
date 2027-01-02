@@ -499,7 +499,7 @@ def run(desk, tmp, card):
             if ok:
                 for k in ('b', 'a', 'start'):                     # the keyboard again, on Q, after the W
                     key(k)
-                ok = waited(lambda: drawn('No videos match "wq"'), 'WQ: none has it')
+                ok = waited(lambda: drawn('No videos found. Nothing matches "wq".'), 'WQ: none has it')
             check(ok, 'and says so when nothing matches')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)

@@ -126,7 +126,7 @@ static void speed_turn(int dir)
 }
 
 /* Over a video a toast has no sound of its own: the film has the ear */
-static void say(toast_tone tone, const char *text) { hometoast_say(TOASTART_TV, tone, text, true); }
+static void say(toast_tone tone, const char *text) { hometoast_sentences(TOASTART_TV, tone, text, true); }
 
 /* ---- L2 and R2, single pictures, and the part that loops --------------------------- */
 
@@ -242,7 +242,7 @@ bool vplay_choose_key(in_button key)
 	}
 	if (mn->at < g_way.from + PART_LEAST) {
 		uisound_play(DS_SOUND_DENY);
-		say(TOAST_PLAIN, T(g_way.trim ? S_MP4_TRIM_SHORT : S_MP4_PART_SHORT));
+		say(TOAST_WARNING, T(g_way.trim ? S_MP4_TRIM_SHORT : S_MP4_PART_SHORT));
 		return true;
 	}
 	uisound_play(DS_SOUND_ACCEPT);
@@ -341,11 +341,8 @@ const char *vplay_title(const mu_now *mn) { return g_side.s ? g_side.s->name : m
  * others, and what a server's is called is not for them. */
 static void failed_say(const char *title)
 {
-	char said[256];
-
-	snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
 	fprintf(stderr, "mp4: Cannot play %s\n", vplay_side_secret() ? g_side.path : title);
-	say(TOAST_FAILED, said);
+	hometoast_about(TOASTART_TV, TOAST_FAILED, title, T(S_MP4_VID_FAILED), true);
 }
 
 /* It is asked for and played, a server's from second `at` */
@@ -1106,8 +1103,8 @@ void vplay_shot(app *a, int al, int ep, int what)
 	}
 	if (what == 4) say_from(mn.at);
 	if (what == 15) say(TOAST_PLAIN, T(S_MP4_SUBS_NONE_HERE));
-	if (what == 31) say(TOAST_PLAIN, T(S_MP4_PART_SHORT));
-	if (what == 32) say(TOAST_PLAIN, T(S_MP4_TRIM_SHORT));
+	if (what == 31) say(TOAST_WARNING, T(S_MP4_PART_SHORT));
+	if (what == 32) say(TOAST_WARNING, T(S_MP4_TRIM_SHORT));
 	hometoast_shot(a->r);
 	if (what == 16) {
 		static veps_ctx c;

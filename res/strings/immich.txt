@@ -229,46 +229,46 @@ ko = 서버 주소
 ru = Адрес сервера
 
 [immich.address_bad]
-note = The message when what was typed is not an address.
-en = That is not a server address.
-zh-Hans = 这不是服务器地址。
-es = Eso no es una dirección de servidor.
-pt-BR = Isso não é um endereço de servidor.
-fr = Ce n'est pas une adresse de serveur.
-de = Das ist keine Serveradresse.
-ja = サーバーのアドレスではありません。
-it = Questo non è un indirizzo di server.
-vi = Đó không phải địa chỉ máy chủ.
-ko = 서버 주소가 아니에요.
-ru = Это не адрес сервера.
+note = A toast: what was typed is no address. photos.example.com stays as it is.
+en = That is not a server address. One looks like photos.example.com.
+zh-Hans = 这不是服务器地址。地址类似 photos.example.com。
+es = Eso no es una dirección de servidor. Ejemplo: photos.example.com.
+pt-BR = Isso não é um endereço de servidor. Exemplo: photos.example.com.
+fr = Ce n'est pas une adresse de serveur. Exemple\u00a0: photos.example.com.
+de = Das ist keine Serveradresse. Beispiel: photos.example.com.
+ja = サーバーのアドレスではありません。例は photos.example.com です。
+it = Non è un indirizzo di server. Esempio: photos.example.com.
+vi = Đó không phải địa chỉ máy chủ. Ví dụ: photos.example.com.
+ko = 서버 주소가 아니에요. 예: photos.example.com.
+ru = Это не адрес сервера. Пример: photos.example.com.
 
 [immich.open_net]
-note = The message when an http:// address on the Internet was typed: it has no encryption, so ZyperOS refuses it.
-en = This address is not secure: others could read your password on the internet. Type its https:// address.
-zh-Hans = 此地址不安全：在互联网上他人可能读到你的密码。请输入它的 https:// 地址。
-es = Esta dirección no es segura: en Internet otros podrían leer tu contraseña. Escribe su dirección https://
-pt-BR = Este endereço não é seguro: na Internet outros poderiam ler sua senha. Digite o endereço https:// dele.
-fr = Cette adresse n'est pas sécurisée\u00a0: sur Internet, d'autres pourraient lire votre mot de passe. Tapez son adresse https://
-de = Diese Adresse ist nicht sicher: Im Internet könnten andere dein Passwort mitlesen. Tippe die https://-Adresse ein.
-ja = このアドレスは安全ではありません。インターネットではパスワードを他人に読まれるおそれがあります。https:// のアドレスを入力してください。
-it = Questo indirizzo non è sicuro: su Internet altri potrebbero leggere la tua password. Scrivi il suo indirizzo https://
-vi = Địa chỉ này không an toàn: trên Internet người khác có thể đọc mật khẩu của bạn. Hãy gõ địa chỉ https:// của nó.
-ko = 안전하지 않은 주소라서 인터넷에서는 다른 사람이 비밀번호를 볼 수 있어요. https:// 주소를 입력하세요.
-ru = Этот адрес не защищён: другие могут прочитать ваш пароль в интернете. Введите адрес https://.
+note = When an http:// address on the Internet was typed: it has no encryption, so ZyperOS refuses it. https:// as it is. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = This address is not secure. Others could read your password on the internet. Type its https:// address.
+zh-Hans = 此地址不安全。在互联网上他人可能读到你的密码。请输入它的 https:// 地址。
+es = Esta dirección no es segura. En Internet otros podrían leer tu contraseña. Escribe su dirección https://.
+pt-BR = Este endereço não é seguro. Na Internet outros poderiam ler sua senha. Digite o endereço https:// dele.
+fr = Cette adresse n'est pas sécurisée. Sur Internet, d'autres pourraient lire votre mot de passe. Tapez son adresse https://.
+de = Diese Adresse ist nicht sicher. Im Internet könnten andere dein Passwort mitlesen. Tippe die https://-Adresse ein.
+ja = このアドレスは安全ではありません。インターネットではパスワードを読まれるおそれがあります。https:// のアドレスを入力してください。
+it = Questo indirizzo non è sicuro. Su Internet altri potrebbero leggere la tua password. Scrivi il suo indirizzo https://.
+vi = Địa chỉ này không an toàn. Trên Internet người khác có thể đọc mật khẩu của bạn. Hãy gõ địa chỉ https:// của nó.
+ko = 안전하지 않은 주소예요. 인터넷에서는 다른 사람이 비밀번호를 볼 수 있어요. https:// 주소를 입력하세요.
+ru = Этот адрес не защищён. В интернете другие могут прочитать ваш пароль. Введите его адрес https://.
 
 [immich.mesh_unknown]
-note = The message when a device's name on the player's private network was typed as the server's address (nas.nord), and no device there has that name. The names are on the page Private Network of MENU > Connections, named as mesh.row.
-en = No device on your private network has that name. Private Network in Connections shows the names.
-zh-Hans = 你的专用网络中没有使用该名称的设备。“连接”中的“专用网络”会显示各设备名称。
-es = Ningún dispositivo de tu red privada tiene ese nombre. Red privada, en Conexiones, muestra los nombres.
-pt-BR = Nenhum aparelho da sua rede privada tem esse nome. Rede privada, em Conexões, mostra os nomes.
-fr = Aucun appareil de votre réseau privé n'a ce nom. Réseau privé, dans Connexions, affiche les noms.
-de = Kein Gerät in deinem privaten Netz heißt so. Privates Netz unter Verbindungen zeigt die Namen.
-ja = 専用ネットワークにその名前の機器はありません。名前は「接続」の「専用ネットワーク」で確認できます。
-it = Nessun dispositivo della tua rete privata ha questo nome. Rete privata, in Connessioni, mostra i nomi.
-vi = Không thiết bị nào trong mạng riêng của bạn có tên đó. Mạng riêng trong Kết nối hiển thị các tên.
-ko = 내 사설 네트워크에 그 이름의 기기가 없어요. 연결의 사설 네트워크에서 이름을 확인하세요.
-ru = В вашей частной сети нет устройства с таким именем. Имена показывает «Частная сеть» в «Связях».
+note = The message when a device's name on the player's private network was typed as the server's address (nas.nord), and no device there has that name. The names are on the page Private Network of MENU > Connections, named as mesh.row. A toast: its first sentence is the news, bold, and no more than 60 letters; all of it is three lines in English, four at most in any language.
+en = No device has that name. See the names in Connections > Private Network.
+zh-Hans = 没有使用该名称的设备。请在“连接”>“专用网络”中查看名称。
+es = Ningún dispositivo tiene ese nombre. Mira los nombres en Conexiones > Red privada.
+pt-BR = Nenhum aparelho tem esse nome. Veja os nomes em Conexões > Rede privada.
+fr = Aucun appareil n'a ce nom. Voyez les noms dans Connexions > Réseau privé.
+de = Kein Gerät heißt so. Die Namen stehen unter Verbindungen > Privates Netz.
+ja = その名前の機器はありません。名前は「接続」>「専用ネットワーク」で確認できます。
+it = Nessun dispositivo ha questo nome. Vedi i nomi in Connessioni > Rete privata.
+vi = Không thiết bị nào có tên đó. Xem các tên trong Kết nối > Mạng riêng.
+ko = 그 이름의 기기가 없어요. 연결 > 사설 네트워크에서 이름을 확인하세요.
+ru = Нет устройства с таким именем. Имена есть в «Связи» > «Частная сеть».
 
 [immich.mesh_no_net]
 note = The message when such a name was typed and the private network is off or not connected. Connections is MENU's tab.
@@ -299,18 +299,18 @@ ko = 그 기기는 아직 사설 네트워크 주소가 없어요. 잠시 후 �
 ru = У этого устройства ещё нет адреса в вашей частной сети. Попробуйте чуть позже.
 
 [immich.mesh_two]
-note = The message when such a name was typed and two devices there have it. The number is the device's IP address, shown on the page Private Network.
-en = Two devices on your private network have that name. Type the number (100.x.x.x) of the right one.
-zh-Hans = 你的专用网络中有两台设备使用该名称。请输入正确设备的数字地址（100.x.x.x）。
-es = Dos dispositivos de tu red privada tienen ese nombre. Escribe el número (100.x.x.x) del correcto.
-pt-BR = Dois aparelhos da sua rede privada têm esse nome. Digite o número (100.x.x.x) do aparelho certo.
-fr = Deux appareils de votre réseau privé ont ce nom. Saisissez le numéro (100.x.x.x) du bon.
-de = Zwei Geräte in deinem privaten Netz heißen so. Gib die Nummer (100.x.x.x) des richtigen ein.
-ja = 専用ネットワークに同じ名前の機器が 2 台あります。使う機器の番号（100.x.x.x）を入力してください。
-it = Due dispositivi della tua rete privata hanno questo nome. Scrivi il numero (100.x.x.x) di quello giusto.
-vi = Hai thiết bị trong mạng riêng của bạn có tên đó. Nhập số (100.x.x.x) của đúng thiết bị.
-ko = 내 사설 네트워크에 그 이름의 기기가 두 대예요. 맞는 기기의 번호(100.x.x.x)를 입력하세요.
-ru = В вашей частной сети два устройства с таким именем. Введите номер (100.x.x.x) нужного.
+note = The message when such a name was typed and two devices on the player's private network have it. The number is the device's IP address, shown on the page Private Network. A toast: its first sentence is the news, bold, and no more than 60 letters; all of it is three lines in English, four at most in any language.
+en = Two devices have that name. Type the number (100.x.x.x) of the right one.
+zh-Hans = 有两台设备使用该名称。请输入正确设备的数字地址（100.x.x.x）。
+es = Dos dispositivos tienen ese nombre. Escribe el número (100.x.x.x) del correcto.
+pt-BR = Dois aparelhos têm esse nome. Digite o número (100.x.x.x) do aparelho certo.
+fr = Deux appareils ont ce nom. Saisissez le numéro (100.x.x.x) du bon.
+de = Zwei Geräte heißen so. Gib die Nummer (100.x.x.x) des richtigen ein.
+ja = 同じ名前の機器が 2 台あります。使う機器の番号（100.x.x.x）を入力してください。
+it = Due dispositivi hanno questo nome. Scrivi il numero (100.x.x.x) di quello giusto.
+vi = Hai thiết bị có tên đó. Nhập số (100.x.x.x) của đúng thiết bị.
+ko = 그 이름의 기기가 두 대예요. 맞는 기기의 번호(100.x.x.x)를 입력하세요.
+ru = Два устройства с таким именем. Введите номер (100.x.x.x) нужного.
 
 [immich.mesh_dev_off]
 note = What to do about No Answer (immich.no_answer), in the place of immich.no_answer_do, when the server is a device on the private network that is not connected to it now. Short, no full stop.
@@ -978,46 +978,46 @@ ko = 사진은 카드와 Immich에 그대로 있어요.
 ru = Все снимки останутся на карте и в Immich.
 
 [immich.disconnecting]
-note = While the key is taken off the server.
-en = Disconnecting
-zh-Hans = 正在断开
-es = Desconectando
-pt-BR = Desconectando
-fr = Déconnexion
-de = Wird getrennt
-ja = 接続を解除しています
-it = Disconnessione
-vi = Đang ngắt kết nối
-ko = 연결을 끊는 중
-ru = Отключение
+note = The toast while the key is taken off the server.
+en = Disconnecting...
+zh-Hans = 正在断开…
+es = Desconectando...
+pt-BR = Desconectando...
+fr = Déconnexion...
+de = Wird getrennt ...
+ja = 接続を解除しています…
+it = Disconnessione...
+vi = Đang ngắt kết nối...
+ko = 연결을 끊는 중...
+ru = Отключение…
 
 [immich.disconnected]
 note = The pop-up after Disconnect.
-en = Disconnected. Your pictures stay in Immich
-zh-Hans = 已断开，图片仍在 Immich 中
-es = Desconectado. Tus fotos siguen en Immich
-pt-BR = Desconectado. As fotos continuam no Immich
-fr = Déconnecté. Vos photos restent dans Immich
-de = Getrennt. Deine Bilder bleiben in Immich
-ja = 解除しました。画像は Immich に残ります
-it = Disconnesso. Le foto restano in Immich
-vi = Đã ngắt. Ảnh vẫn còn trong Immich
-ko = 연결을 끊었어요. 사진은 Immich에 있어요
-ru = Отключено. Снимки останутся в Immich
+en = Disconnected. Your pictures stay in Immich.
+zh-Hans = 已断开。图片仍在 Immich 中。
+es = Desconectado. Tus fotos siguen en Immich.
+pt-BR = Desconectado. As fotos continuam no Immich.
+fr = Déconnecté. Vos photos restent dans Immich.
+de = Getrennt. Deine Bilder bleiben in Immich.
+ja = 解除しました。画像は Immich に残ります。
+it = Disconnesso. Le foto restano in Immich.
+vi = Đã ngắt. Ảnh vẫn còn trong Immich.
+ko = 연결을 끊었어요. 사진은 Immich에 있어요.
+ru = Отключено. Снимки останутся в Immich.
 
 [immich.key_left]
-note = The message after Disconnect when the server was not told (no answer, or away from home): its key is still there. %s is the key's name.
-en = Disconnected here. Immich still has the key "%s": remove it there.
-zh-Hans = 此处已断开。Immich 中仍有密钥“%s”，请在那里删除。
-es = Desconectado aquí. Immich aún tiene la clave "%s": bórrala allí.
-pt-BR = Desconectado aqui. O Immich ainda tem a chave "%s": apague-a lá.
-fr = Déconnecté ici. Immich a encore la clé «\u00a0%s\u00a0»\u00a0: supprimez-la là-bas.
-de = Hier getrennt. Immich hat den Schlüssel „%s“ noch: Lösche ihn dort.
-ja = この本体では解除しました。Immich にキー「%s」が残っています。Immich で消してください。
-it = Disconnesso qui. Immich ha ancora la chiave "%s": eliminala lì.
-vi = Đã ngắt ở đây. Immich vẫn còn khóa "%s": hãy xóa nó ở đó.
-ko = 여기서는 끊었어요. Immich에 "%s" 키가 남아 있으니 거기서 지우세요.
-ru = Отключено на консоли. В Immich остался ключ «%s» — удалите его там.
+note = After Disconnect when the server was not told (no answer, or away from home): its key is still there. %s is the key's name. The line break ends the news, and stays.
+en = Disconnected here\nImmich still has the key "%s". Remove it there.
+zh-Hans = 此处已断开\nImmich 中仍有密钥“%s”。请在那里删除。
+es = Desconectado aquí\nImmich aún tiene la clave "%s". Bórrala allí.
+pt-BR = Desconectado aqui\nO Immich ainda tem a chave "%s". Apague-a lá.
+fr = Déconnecté ici\nImmich a encore la clé « %s ». Supprimez-la là-bas.
+de = Hier getrennt\nImmich hat den Schlüssel „%s“ noch. Lösche ihn dort.
+ja = この本体では解除しました\nImmich にキー「%s」が残っています。Immich で消してください。
+it = Disconnesso qui\nImmich ha ancora la chiave "%s". Eliminala lì.
+vi = Đã ngắt ở đây\nImmich vẫn còn khóa "%s". Hãy xóa nó ở đó.
+ko = 여기서는 연결을 끊었어요\nImmich에 "%s" 키가 남아 있어요. 거기서 지우세요.
+ru = Здесь отключено\nВ Immich остался ключ «%s». Удалите его там.
 
 [immich.st_off]
 note = The value of MENU's Immich row when it is connected and Back Up Screenshots is off. Short.
@@ -1279,32 +1279,32 @@ ko = 서버가 응답하지 않았어요. 다음 게임이 끝나면 ZyperOS가 
 ru = Сервер не ответил. ZyperOS повторит попытку после следующей игры.
 
 [immich.why_home]
-note = A on that state, and Back Up Now there: why nothing goes, and where it does. %s is the name of the Wi-Fi the player signed in on.
-en = This address is not secure, so ZyperOS uses it only on the Wi-Fi you signed in on: %s.
-zh-Hans = 此地址不安全，因此 ZyperOS 只在你登录时的 Wi-Fi 上使用它：%s。
-es = Esta dirección no es segura, así que ZyperOS solo la usa en el Wi-Fi donde iniciaste sesión, %s.
-pt-BR = Este endereço não é seguro, então o ZyperOS só o usa no Wi-Fi em que você entrou: %s.
-fr = Cette adresse n'est pas sécurisée\u00a0: ZyperOS ne l'utilise que sur le Wi-Fi de votre connexion, %s.
-de = Diese Adresse ist nicht sicher. ZyperOS nutzt sie nur im WLAN, in dem du dich angemeldet hast: %s.
-ja = このアドレスは安全ではないため、ZyperOS はサインインした Wi-Fi でだけ使います：%s
-it = Questo indirizzo non è sicuro: ZyperOS lo usa solo sul Wi-Fi in cui hai fatto l'accesso, %s.
-vi = Địa chỉ này không an toàn nên ZyperOS chỉ dùng nó trên Wi-Fi bạn đã đăng nhập: %s.
-ko = 안전하지 않은 주소라서 ZyperOS는 로그인한 Wi-Fi에서만 사용해요: %s
-ru = Этот адрес не защищён, поэтому ZyperOS использует его только в той сети Wi-Fi, где вы вошли: %s.
+note = A on that state, and Back Up Now there: why nothing goes, and where it does. %s is the name of the Wi-Fi the player signed in on. The line break ends the news, and stays.
+en = Not on this Wi-Fi\nThis address is not secure, so ZyperOS uses it only on %s.
+zh-Hans = 不能用这个 Wi-Fi\n此地址不安全，因此 ZyperOS 只在 %s 上使用它。
+es = No con este Wi-Fi\nEsta dirección no es segura, así que ZyperOS solo la usa en %s.
+pt-BR = Não neste Wi-Fi\nEste endereço não é seguro, então o ZyperOS só o usa em %s.
+fr = Pas sur ce Wi-Fi\nCette adresse n'est pas sécurisée, ZyperOS ne l'utilise donc que sur %s.
+de = Nicht in diesem WLAN\nDiese Adresse ist nicht sicher, daher nutzt ZyperOS sie nur in %s.
+ja = この Wi-Fi では使えません\nこのアドレスは安全ではないため、ZyperOS は %s でだけ使います。
+it = Non su questo Wi-Fi\nQuesto indirizzo non è sicuro, quindi ZyperOS lo usa solo su %s.
+vi = Không dùng Wi-Fi này được\nĐịa chỉ này không an toàn nên ZyperOS chỉ dùng nó trên %s.
+ko = 이 Wi-Fi에서는 안 돼요\n안전하지 않은 주소라서 ZyperOS는 %s에서만 사용해요.
+ru = Не в этой сети Wi-Fi\nЭтот адрес не защищён, поэтому ZyperOS использует его только в сети %s.
 
 [immich.why_mesh]
-note = A message: the server's address is one of the player's private network (http://100.64.0.0 to 100.127.255.255), and that network is off or does not reach it. Said when it is typed, and by A on the state above. Connections is MENU's tab.
-en = This address works only through Private Network. Turn it on in Connections, and check that the server is on it too.
-zh-Hans = 此地址只能通过专用网络访问。请在“连接”中开启它，并确认服务器也在该网络中。
-es = Esta dirección solo funciona por la Red privada. Actívala en Conexiones y comprueba que el servidor también esté en ella.
-pt-BR = Este endereço só funciona pela Rede privada. Ative-a em Conexões e confira se o servidor também está nela.
-fr = Cette adresse ne fonctionne que via le Réseau privé. Activez-le dans Connexions et vérifiez que le serveur y est aussi.
-de = Diese Adresse geht nur über Privates Netz. Schalte es unter Verbindungen ein und prüfe, ob auch der Server darin ist.
-ja = このアドレスは専用ネットワーク経由でのみ使えます。「接続」でオンにし、サーバーも参加しているか確認してください。
-it = Questo indirizzo funziona solo tramite Rete privata. Attivala in Connessioni e controlla che anche il server ne faccia parte.
-vi = Địa chỉ này chỉ dùng được qua Mạng riêng. Hãy bật nó trong Kết nối và kiểm tra máy chủ cũng ở trong mạng đó.
-ko = 이 주소는 사설 네트워크로만 연결돼요. 연결에서 켜고, 서버도 그 네트워크에 있는지 확인하세요.
-ru = Этот адрес работает только через «Частную сеть». Включите её в «Связях» и проверьте, что сервер тоже в ней.
+note = The server's address is one of the player's private network (http://100.64.0.0 to 100.127.255.255), and that network is off or does not reach it. Said when it is typed, and by A on the state above. Connections is MENU's tab. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = This address needs Private Network. Turn it on in Connections, and check that the server is on it too.
+zh-Hans = 此地址需要专用网络。请在“连接”中开启它，并确认服务器也在该网络中。
+es = Esta dirección requiere la Red privada. Actívala en Conexiones y comprueba que el servidor también esté en ella.
+pt-BR = Este endereço requer a Rede privada. Ative-a em Conexões e confira se o servidor também está nela.
+fr = Cette adresse demande le Réseau privé. Activez-le dans Connexions et vérifiez que le serveur y est aussi.
+de = Diese Adresse braucht Privates Netz. Schalte es unter Verbindungen ein und prüfe, ob auch der Server darin ist.
+ja = このアドレスには専用ネットワークが必要です。「接続」でオンにし、サーバーも参加しているか確認してください。
+it = Questo indirizzo richiede Rete privata. Attivala in Connessioni e controlla che anche il server ne faccia parte.
+vi = Địa chỉ này cần Mạng riêng. Hãy bật nó trong Kết nối và kiểm tra máy chủ cũng ở trong mạng đó.
+ko = 이 주소는 사설 네트워크가 필요해요. 연결에서 켜고, 서버도 그 네트워크에 있는지 확인하세요.
+ru = Этому адресу нужна «Частная сеть». Включите её в «Связях» и проверьте, что сервер тоже в ней.
 
 [immich.card_ask]
 note = The question on a card whose list is another account's: send its pictures to this account? %s is the account's name.

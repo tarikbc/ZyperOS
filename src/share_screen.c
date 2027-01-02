@@ -875,7 +875,7 @@ void share_tick(app *a, bool home)
 		if (G.hot) {
 			/* The network it made ends now, and the session on it */
 			if (share_recv_serving()) share_recv_close();
-			wait_panel(a, T(S_SHARE_ROW), T(S_LINK_STOPPING));
+			wait_toast(a, TOASTART_WIFI_3, T(S_LINK_STOPPING_WAIT));
 			own_stop();
 		}
 		if (in > 0) {
@@ -1076,10 +1076,16 @@ static void wifi_back_shown(app *a, const char *heading)
 	lp_draw(a, heading, &v, 1.0f, true);
 }
 
-static void say(app *a, const char *heading, const char *text)
+static void say(toastart_id art, toast_tone tone, const char *text)
 {
 	uisound_play(DS_SOUND_DENY);
-	result_message(a, heading, text);
+	hometoast_sentences(art, tone, text, true);
+}
+
+/* What the other handheld answered, or that it did not */
+static void said_by(toast_tone tone, const char *name, str_id what)
+{
+	hometoast_about(TOASTART_HANDHELD, tone, name, T(what), true);
 }
 
 static bool rows_have_items(const share_row *rows, int n);
@@ -1750,7 +1756,7 @@ static void progress_page(app *a, bool sender)
 static void own_end_before_game(app *a)
 {
 	if (!G.hot || recv_moving(share_recv_stage_now())) return;
-	wait_panel(a, T(S_SHARE_ROW), T(S_LINK_STOPPING));
+	wait_toast(a, TOASTART_WIFI_3, T(S_LINK_STOPPING_WAIT));
 	own_stop();
 }
 
@@ -2303,25 +2309,25 @@ static void recv_page(app *a)
 	float k;
 
 	ended_finish(a, heading);
-	if (g_xs.on) { say(a, heading, T(S_SHARE_BUSY_TRANSFER)); return; }
-	if (G.sv.stage != SS_IDLE) { say(a, heading, share_busy_text()); return; }
+	if (g_xs.on) { say(TOASTART_HANDHELD, TOAST_WARNING, T(S_SHARE_BUSY_TRANSFER)); return; }
+	if (G.sv.stage != SS_IDLE) { say(TOASTART_HANDHELD, TOAST_WARNING, share_busy_text()); return; }
 	net = on_network(G.ssid, sizeof G.ssid);
 	/* Neither a network nor a way to make one: the cable alone, where this
 	 * handheld has its ends */
 	bare = !net && !hotspot_available() && cable_can();
 	if (bare && !dev_usb_cable_ask(a, NULL, NULL)) return;
 	if (!net && !bare) {
-		if (!hotspot_available()) { say(a, heading, T(S_SHARE_WIFI_FIRST)); return; }
+		if (!hotspot_available()) { say(TOASTART_WIFI_0, TOAST_WARNING, T(S_SHARE_WIFI_FIRST)); return; }
 		own = true;
 		/* A network's name is 32 bytes at most: every handheld's name fits
 		 * with the prefix today (the longest model is 11 letters), and one
 		 * that would not is said in the log, never cut to another's name */
 		if (snprintf(ssid, sizeof ssid, "%s%s", SHARE_SSID_PREFIX, self_name()) >= (int)sizeof ssid) {
 			fprintf(stderr, "share: %s%s is too long for a network's name\n", SHARE_SSID_PREFIX, self_name());
-			say(a, heading, T(S_SHARE_OWN_FAILED));
+			say(TOASTART_HOTSPOT, TOAST_FAILED, T(S_SHARE_OWN_FAILED));
 			return;
 		}
-		if (!ownnet_code(G.code, sizeof G.code)) { say(a, heading, T(S_SHARE_OWN_FAILED)); return; }
+		if (!ownnet_code(G.code, sizeof G.code)) { say(TOASTART_HOTSPOT, TOAST_FAILED, T(S_SHARE_OWN_FAILED)); return; }
 		ownnet_pass(G.code, pass, sizeof pass);
 		/* One frame before the start, which stops the supplicant */
 		{
@@ -2332,7 +2338,7 @@ static void recv_page(app *a)
 		}
 		if (!hotspot_start_named(ssid, pass)) {
 			hotspot_stop();
-			say(a, heading, T(S_SHARE_OWN_FAILED));
+			say(TOASTART_HOTSPOT, TOAST_FAILED, T(S_SHARE_OWN_FAILED));
 			return;
 		}
 		G.hot = true;
@@ -2352,7 +2358,7 @@ static void recv_page(app *a)
 		if (own && G.hot_failed) {
 			wifi_back_shown(a, heading);
 			own_stop();
-			say(a, heading, T(S_SHARE_OWN_FAILED));
+			say(TOASTART_HOTSPOT, TOAST_FAILED, T(S_SHARE_OWN_FAILED));
 			break;
 		}
 		rs = share_recv_stage_now();
@@ -2800,7 +2806,7 @@ static bool own_join(app *a, target *t)
 	}
 	page_flush(a);
 	if (!ownnet_code_typed(typed, code, sizeof code)) {
-		say(a, T(S_SHARE_SEND_TO), T(S_LINK_FAIL_CODE));
+		say(TOASTART_HANDHELD, TOAST_WARNING, T(S_LINK_FAIL_CODE));
 		return false;
 	}
 	ownnet_pass(code, pass, sizeof pass);
@@ -2815,7 +2821,7 @@ static bool own_join(app *a, target *t)
 	if (!wifi_join_temp(t->ssid, t->bssid, pass)) {
 		G.pages--;
 		panel_close(a, lv, false);
-		say(a, T(S_SHARE_SEND_TO), T(S_SHARE_JOIN_FAILED));
+		say(TOASTART_WIFI_0, TOAST_FAILED, T(S_SHARE_JOIN_FAILED));
 		return false;
 	}
 	G.joined = true;
@@ -2862,7 +2868,7 @@ static bool own_join(app *a, target *t)
 	page_flush(a);
 	if (there) return true;
 	send_net_end();
-	if (!left && a->running) say(a, T(S_SHARE_SEND_TO), T(S_SHARE_JOIN_FAILED));
+	if (!left && a->running) say(TOASTART_WIFI_0, TOAST_FAILED, T(S_SHARE_JOIN_FAILED));
 	return false;
 }
 
@@ -3037,8 +3043,9 @@ static ask_end asking_page(app *a, const target *t, to_view *tv)
 	panel_close(a, lv, !a->running);
 	page_flush(a);
 	if (end == ASK_NO && a->running) {
-		char said[160];
+		str_id why;
 		unsigned now = plat_now_ms();
+		toast_tone tone = TOAST_FAILED;
 
 		/* Not Now is said once. The other one then answers this address
 		 * busy for SHARE_GONE_MS, and a try inside that time ends with no
@@ -3046,18 +3053,19 @@ static ask_end asking_page(app *a, const target *t, to_view *tv)
 		if (G.sv.stage == SS_REFUSED) {
 			snprintf(G.no_addr, sizeof G.no_addr, "%s", t->addr);
 			G.no_at = now ? now : 1;
-			snprintf(said, sizeof said, T(S_SHARE_SAID_NOT_NOW), t->name);
+			why = S_SHARE_SAID_NOT_NOW;
+			tone = TOAST_PLAIN;      /* an answer, and nothing that failed */
 		} else if (G.sv.stage == SS_FAILED && G.sv.why == SFL_REFUSED) {
-			/* It answered: never "did not answer" */
-			snprintf(said, sizeof said, T(S_SHARE_REFUSED_VERSION), t->name);
+			/* It answered: never "no answer" */
+			why = S_SHARE_REFUSED_VERSION;
 		} else if (G.no_at && now - G.no_at < SHARE_GONE_MS && !strcmp(G.no_addr, t->addr)) {
-			snprintf(said, sizeof said, T(S_SHARE_BUSY_THERE), t->name);
+			why = S_SHARE_BUSY_THERE;
 		} else {
-			snprintf(said, sizeof said, T(S_SHARE_NO_ANSWER), t->name);
+			why = S_SHARE_NO_ANSWER;
 		}
 		share_send_forget();
 		share_send_now(&G.sv);
-		say(a, T(S_SHARE_SEND_TO), said);
+		said_by(tone, t->name, why);
 	} else if (end == ASK_LEFT) {
 		share_send_forget();
 		share_send_now(&G.sv);
@@ -3093,17 +3101,17 @@ static bool send_flow(app *a, send_what *w, share_app_end *end)
 
 	*end = SHARE_APP_REFUSED;
 	ended_finish(a, T(S_SHARE_SEND_TO));
-	if (g_xs.on) { say(a, T(S_SHARE_SEND_TO), T(S_SHARE_BUSY_TRANSFER)); return false; }
+	if (g_xs.on) { say(TOASTART_HANDHELD, TOAST_WARNING, T(S_SHARE_BUSY_TRANSFER)); return false; }
 	share_send_now(&G.sv);
 	if (G.sv.stage != SS_IDLE || share_recv_stage_now() > SR_LISTENING) {
-		say(a, T(S_SHARE_SEND_TO), share_busy_text());
+		say(TOASTART_HANDHELD, TOAST_WARNING, share_busy_text());
 		return false;
 	}
 	tv.cable = cable_can();
 	tv.net_other = on_network(G.ssid, sizeof G.ssid) && !G.ssid[0];
 	tv.cable_only = tv.cable && !G.radio && !on_network(G.ssid, sizeof G.ssid);
 	if (!G.radio && !on_network(G.ssid, sizeof G.ssid) && !tv.cable) {
-		say(a, T(S_SHARE_SEND_TO), T(S_SHARE_WIFI_FIRST));
+		say(TOASTART_WIFI_0, TOAST_WARNING, T(S_SHARE_WIFI_FIRST));
 		return false;
 	}
 	if (w->paths) {
@@ -3113,7 +3121,7 @@ static bool send_flow(app *a, send_what *w, share_app_end *end)
 		char buf[160];
 
 		if (why) {
-			say(a, T(S_SHARE_SEND_TO), refusal_text(why, buf, sizeof buf));
+			say(TOASTART_HANDHELD, TOAST_WARNING, refusal_text(why, buf, sizeof buf));
 			return false;
 		}
 		tv.items = true;
@@ -3144,7 +3152,7 @@ static bool send_flow(app *a, send_what *w, share_app_end *end)
 		if (!send_begin(a, &t, w, said, sizeof said)) {
 			*end = SHARE_APP_REFUSED;
 			send_net_end();
-			say(a, T(S_SHARE_SEND_TO), said);
+			say(TOASTART_HANDHELD, TOAST_FAILED, said);
 			break;
 		}
 		e = asking_page(a, &t, &tv);
@@ -3269,11 +3277,11 @@ static void pick_toggle(app *a, int owner, const game_entry *g)
 		uisound_play(DS_SOUND_BACK);
 	} else if (!share_can_send(a, owner, g) || (P.n < SHARE_GAMES && !pick_of(a, owner, g, &P.p[P.n]))) {
 		uisound_play(DS_SOUND_DENY);
-		hometoast_say(TOASTART_HANDHELD, TOAST_WARNING, not_this_text(a, owner, g), true);
+		hometoast_sentences(TOASTART_HANDHELD, TOAST_WARNING, not_this_text(a, owner, g), true);
 	} else if (P.n >= SHARE_GAMES) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
 		uisound_play(DS_SOUND_DENY);
-		hometoast_say(TOASTART_HANDHELD, TOAST_WARNING, line, true);
+		hometoast_sentences(TOASTART_HANDHELD, TOAST_WARNING, line, true);
 	} else {
 		P.bytes += P.p[P.n].bytes;
 		P.n++;
@@ -3455,7 +3463,7 @@ void share_send_one(app *a, int owner, const game_entry *g)
 	share_app_end end;
 
 	if (!share_can_send(a, owner, g) || !pick_of(a, owner, g, &one)) {
-		say(a, T(S_SHARE_SEND_TO_HANDHELD), not_this_text(a, owner, g));
+		say(TOASTART_HANDHELD, TOAST_WARNING, not_this_text(a, owner, g));
 		return;
 	}
 	memcpy(kept, P.p, sizeof kept);
@@ -3604,7 +3612,7 @@ bool share_row_open(app *a)
 	float k;
 
 	if (!share_row_live()) {
-		say(a, T(S_SHARE_ROW), T(S_SHARE_NEEDS_NET_WHY));
+		say(TOASTART_WIFI_0, TOAST_WARNING, T(S_SHARE_NEEDS_NET_WHY));
 		return false;
 	}
 	/* Games move: A opens their page */
@@ -3631,7 +3639,7 @@ bool share_row_open(app *a)
 		}
 		if (pk == PK_A && sel == 0) {
 			/* Send: the shelf in pick mode, MENU closing for it */
-			if (g_xs.on) { say(a, T(S_SHARE_SEND), T(S_SHARE_BUSY_TRANSFER)); continue; }
+			if (g_xs.on) { say(TOASTART_HANDHELD, TOAST_WARNING, T(S_SHARE_BUSY_TRANSFER)); continue; }
 			uisound_play(DS_SOUND_ACCEPT);
 			pick = true;
 			break;
@@ -3984,11 +3992,10 @@ bool share_shot(app *a, const char *k)
 	}
 	if (!strcmp(k, "pick-full") || !strcmp(k, "pick-not-this") || !strcmp(k, "pick-port") || !strcmp(k, "pick-no-files")) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
-		hometoast_say(TOASTART_HANDHELD, TOAST_WARNING,
+		hometoast_sentences(TOASTART_HANDHELD, TOAST_WARNING,
 		              !strcmp(k, "pick-full") ? line : !strcmp(k, "pick-port") ? T(S_SHARE_PICK_PORTMASTER) :
 		              !strcmp(k, "pick-no-files") ? T(S_SHARE_PICK_NO_FILES) : T(S_SHARE_PICK_NOT_THIS), true);
-		share_pick_draw(a);     /* its pill as the toast leaves it */
-		hometoast_shot(a->r);
+		share_pick_draw(a);
 		return true;
 	}
 	if (!strncmp(k, "popup-", 6)) {
@@ -3999,7 +4006,6 @@ bool share_shot(app *a, const char *k)
 		else if (strstr(k, "item")) snprintf(line, sizeof line, TN(S_SHARE_ITEMS_FROM, n), n, "Pixel 2 7F2A");
 		else snprintf(line, sizeof line, TN(S_SHARE_GAMES_FROM, n), n, "Pixel 2 7F2A");
 		hometoast_say(TOASTART_HANDHELD, TOAST_DONE, line, true);
-		hometoast_shot(a->r);
 		return true;
 	}
 	if (!strcmp(k, "page") || !strcmp(k, "page-receive")) {
@@ -4183,39 +4189,38 @@ bool share_shot(app *a, const char *k)
 		char buf[160];
 
 		draw_shelf(a);
-		ui_scrim(a->r, 0);
-		result_preview(a, T(S_SHARE_SEND_TO), refusal_text(SHN_MANY, buf, sizeof buf));
+		hometoast_sentences(TOASTART_HANDHELD, TOAST_WARNING, refusal_text(SHN_MANY, buf, sizeof buf), true);
 		return true;
 	}
 	/* What a page says when it cannot */
 	{
-		static const struct { const char *kind; str_id head, text; } SAID[] = {
-			{ "needs-wifi", S_SHARE_ROW, S_SHARE_NEEDS_NET_WHY },
-			{ "wifi-first", S_SHARE_RECEIVE, S_SHARE_WIFI_FIRST },
-			{ "busy-transfer", S_SHARE_SEND, S_SHARE_BUSY_TRANSFER },
-			{ "busy", S_SHARE_SEND_TO, S_SHARE_BUSY_SHARE },
-			{ "busy-items", S_SHARE_SEND_TO, S_SHARE_BUSY_SHARE_ITEMS },
-			{ "own-failed", S_SHARE_RECEIVE, S_SHARE_OWN_FAILED },
-			{ "join-failed", S_SHARE_SEND_TO, S_SHARE_JOIN_FAILED },
-			{ "bad-code", S_SHARE_SEND_TO, S_LINK_FAIL_CODE },
-			{ "said-no", S_SHARE_SEND_TO, S_SHARE_SAID_NOT_NOW },
-			{ "no-answer", S_SHARE_SEND_TO, S_SHARE_NO_ANSWER },
-			{ "busy-there", S_SHARE_SEND_TO, S_SHARE_BUSY_THERE },
-			{ "refused-version", S_SHARE_SEND_TO, S_SHARE_REFUSED_VERSION },
-			{ "no-place", S_SHARE_SEND_TO, S_SHARE_NO_PLACE },
-			{ "no-name", S_SHARE_SEND_TO, S_SHARE_NO_NAME },
-			{ "no-twice", S_SHARE_SEND_TO, S_SHARE_NO_TWICE },
-			{ "no-empty", S_SHARE_SEND_TO, S_SHARE_NO_EMPTY },
-			{ "no-read", S_SHARE_SEND_TO, S_SHARE_NO_READ },
+		static const struct { const char *kind; toastart_id art; toast_tone tone; str_id text; } SAID[] = {
+			{ "needs-wifi", TOASTART_WIFI_0, TOAST_WARNING, S_SHARE_NEEDS_NET_WHY },
+			{ "wifi-first", TOASTART_WIFI_0, TOAST_WARNING, S_SHARE_WIFI_FIRST },
+			{ "busy-transfer", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_BUSY_TRANSFER },
+			{ "busy", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_BUSY_SHARE },
+			{ "busy-items", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_BUSY_SHARE_ITEMS },
+			{ "own-failed", TOASTART_HOTSPOT, TOAST_FAILED, S_SHARE_OWN_FAILED },
+			{ "join-failed", TOASTART_WIFI_0, TOAST_FAILED, S_SHARE_JOIN_FAILED },
+			{ "bad-code", TOASTART_HANDHELD, TOAST_WARNING, S_LINK_FAIL_CODE },
+			{ "said-no", TOASTART_NONE, TOAST_PLAIN, S_SHARE_SAID_NOT_NOW },
+			{ "no-answer", TOASTART_NONE, TOAST_FAILED, S_SHARE_NO_ANSWER },
+			{ "busy-there", TOASTART_NONE, TOAST_FAILED, S_SHARE_BUSY_THERE },
+			{ "refused-version", TOASTART_NONE, TOAST_FAILED, S_SHARE_REFUSED_VERSION },
+			{ "no-place", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_NO_PLACE },
+			{ "no-name", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_NO_NAME },
+			{ "no-twice", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_NO_TWICE },
+			{ "no-empty", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_NO_EMPTY },
+			{ "no-read", TOASTART_HANDHELD, TOAST_WARNING, S_SHARE_NO_READ },
 		};
 		size_t i;
 
 		for (i = 0; i < sizeof SAID / sizeof SAID[0]; i++) {
 			if (strcmp(k, SAID[i].kind)) continue;
-			snprintf(line, sizeof line, T(SAID[i].text), "Brick 0C11");
 			draw_shelf(a);
-			ui_scrim(a->r, 0);
-			result_preview(a, T(SAID[i].head), line);
+			/* none: the other handheld's answer, by its name */
+			if (SAID[i].art) say(SAID[i].art, SAID[i].tone, T(SAID[i].text));
+			else said_by(SAID[i].tone, "Brick 0C11", SAID[i].text);
 			return true;
 		}
 	}

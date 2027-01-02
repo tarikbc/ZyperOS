@@ -7,7 +7,8 @@
 #include "toastart_pixels.h"
 
 #define INKS (int)(sizeof PIXEL_PALETTE / sizeof *PIXEL_PALETTE)
-#define ART(id, n) [TOASTART_##id] = { PIXEL_COLOR_##n##_W, PIXEL_COLOR_##n##_H, PIXEL_COLOR_##n, NULL, INKS }
+#define ROWS(id, n) [TOASTART_##id] = { PIXEL_##n##_W, PIXEL_##n##_H, PIXEL_##n, NULL, INKS }
+#define ART(id, n) ROWS(id, COLOR_##n)
 
 /* A drawing's light without its color, in the upper part of the scale, so an
  * outline stays readable and nothing goes black */
@@ -42,9 +43,38 @@ const toast_art *toastart(toastart_id id, bool gray)
 		ART(CHECK, CHECK),
 		ART(SD, SD),
 		ART(POWER, POWER),
+		ART(WIFI_0, WIFI_0),
+		ART(HOTSPOT, HOTSPOT),
+		ART(NETWORK, NETWORK),
+		ART(GLOBE, GLOBE),
+		ART(PADLOCK, PADLOCK),
+		ART(SSH, SSH),
+		ART(CHIP, CHIP),
+		ART(FOLDER, FOLDER),
+		ART(CLOCK, CLOCK),
+		ART(RECORD, RECORD),
+		ART(SHARE_SCREEN, SHARE_SCREEN),
+		ART(RUMBLE, RUMBLE),
+		ART(LIGHTS, LIGHTS),
+		ART(TAKE_TURNS, TAKE_TURNS),
+		ART(TWO_HANDHELDS, TWO_HANDHELDS),
+		ART(TRANSFER, TRANSFER),
+		ART(LAPTOP, LAPTOP),
 		ART(S_OK, S_OK),
 		ART(S_NO, S_NO),
 		ART(S_WARN, S_WARN),
+		ROWS(STOPPED, STORE_STOPPED),
+		ROWS(TORN, STORE_TORN),
+		ROWS(UPDATE, STORE_UPDATE),
+		ROWS(SHUT, STORE_SHUT),
+		ROWS(OFFLINE, STORE_OFFLINE),
+		ROWS(KEY, THINGS_KEY),
+		ROWS(SERVER, THINGS_IMMICH_SERVER),
+		ROWS(PHONE, THINGS_PHONE),
+		ROWS(TRASH, THINGS_ALBUM_DELETED),
+		ROWS(SONGS, PARTS_MP4_SONGS),
+		ROWS(LYRICS, PARTS_MP4_LYRICS),
+		ROWS(SEARCH, PARTS_MP4_SEARCH),
 	} };
 	int i;
 

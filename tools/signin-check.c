@@ -390,7 +390,7 @@ int main(int argc, char **argv)
 	step("a redirect, not followed: no sign-in, with its number", "redirect", true, USER,
 	     false, turned, 1, "HTTP 302");
 	/* The words a person sees, with the number where it can be read out */
-	CHECK(!strcmp(turned, "retroachievements.org would not sign you in (HTTP 302)"),
+	CHECK(!strcmp(turned, "retroachievements.org answered with error 302. Try again later."),
 	      "the message for an HTTP answer reads \"%s\"", turned);
 	step("no in RetroAchievements' own words, shown as they are", "words", true, USER,
 	     false, "Your account has not been verified.", 1, NULL);

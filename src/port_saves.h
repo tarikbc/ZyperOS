@@ -44,6 +44,9 @@ const char *port_saves_why(ps_code code, bool saving);
 /* The same reason as the text of the question before a port ends unsaved:
  * a sentence there, so with its full stop (into out) */
 const char *port_saves_why_ends(ps_code code, char *out, size_t n);
+/* What stands under "Could not save here" or "Could not load this state": the
+ * reason, or with none what to do */
+const char *port_saves_then(ps_code code, bool saving);
 /* The port asked whether it can be saved now, before the slots are shown.
  * False: `code` says why not. */
 bool port_saves_can(ps_code *code);

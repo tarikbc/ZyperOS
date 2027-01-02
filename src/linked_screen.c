@@ -4,6 +4,7 @@
 #include "aout_route.h"
 #include "ctl_channel.h"
 #include "game_menu.h"
+#include "hometoast.h"
 #include "ingame_screen.h"
 #include "levels.h"
 #include "keyhints.h"
@@ -233,7 +234,7 @@ void linked_start(app *a, mp_room *room, const char *rom)
 	g.starts = (size_t)snprintf(g.rom, sizeof g.rom, "%s", rom) < sizeof g.rom;
 	zn_match_way(&g_mine.path);
 	if (!g.starts || !ctl_open_path(a, g.rom, g_mine.session.profile->cable))
-		result_message(a, T(S_MULTIPLAYER_ROW), T(S_MULTIPLAYER_CONTENT));
+		hometoast_sentences(TOASTART_TWO_HANDHELDS, TOAST_FAILED, T(S_MULTIPLAYER_SAID_CONTENT), true);
 	linked_end(a);
 }
 

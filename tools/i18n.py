@@ -466,7 +466,7 @@ def uses():
     the play page's in res/web/play, and boot.* in design/tools/genfirststart.py"""
     c, web = {}, {}
     for path in glob.glob(os.path.join(ROOT, "src", "*.[ch]")) + glob.glob(os.path.join(ROOT, "src", "device", "*.[ch]")):
-        if os.path.basename(path).startswith("i18n"):
+        if os.path.basename(path).startswith("i18n_"):
             continue
         with open(path, encoding="utf-8", errors="replace") as f:
             for n, line in enumerate(f, 1):

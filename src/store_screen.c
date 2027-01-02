@@ -906,7 +906,7 @@ static void front_backdrop(app *a, void *ctx, float k)
 static void front_more(app *a)
 {
 	const stm_app *ap = front_app(F.tabs.at, F.cur[F.tabs.at]);
-	char id[ZYPACK_ID_MAX + 1], said[192];
+	char id[ZYPACK_ID_MAX + 1];
 	menu_style st = { .backdrop = front_backdrop };
 	apps_more_did did;
 	bool open;
@@ -916,11 +916,10 @@ static void front_more(app *a)
 		return;
 	}
 	snprintf(id, sizeof id, "%s", ap->id);      /* the list is built again under the panel */
-	did = apps_more_over(a, id, open, &st, said, sizeof said);
+	did = apps_more_over(a, id, open, &st);
 	if (!a->running) return;
 	if (did == APPS_MORE_OPEN) apps_open_id(a, id);
 	if (did == APPS_MORE_REMOVED) store_apps_changed(a);
-	if (said[0] && a->running) result_message(a, T(S_APPS_REMOVE), said);
 	front_settle();
 	gl_reset(&F.lm, F.cur[F.tabs.at], S.set.ntab[F.tabs.at]);
 	plat_input_flush();
@@ -1253,11 +1252,8 @@ bool store_stopped_ask(app *a, const app_item *it)
 		if (safe) {
 			store_page_under(draw_shelf);
 			store_page_run(a, id, true);
-		} else {
-			char said[192];
-
-			if (apps_remove_ask(a, id, said, sizeof said)) refresh_apps_shelf(a);
-			if (said[0] && a->running) result_message(a, T(S_APPS_REMOVE), said);
+		} else if (apps_remove_ask(a, id)) {
+			refresh_apps_shelf(a);
 		}
 	}
 	store_end(a);

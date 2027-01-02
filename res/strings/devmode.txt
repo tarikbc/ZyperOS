@@ -73,32 +73,32 @@ ko = USB로 SSH 연결
 ru = SSH по USB
 
 [devmode.usb_said]
-note = A message when SSH over USB is turned on: while it is on, the USB port is the computer's and powers nothing plugged into it (a Wi-Fi adapter, a USB DAC, the Link Cable), and the cable to use. Up to four balanced lines
-en = While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or Link Cable. Use a USB-A to USB-C cable.
-zh-Hans = 开启时 USB 接口只连接电脑：不能使用 Wi-Fi 网卡、DAC 或联机线。请使用 USB-A 转 USB-C 数据线。
-es = Mientras esté activado, el puerto USB es del ordenador: sin adaptador Wi-Fi, DAC ni Cable Link. Usa un cable USB-A a USB-C.
-pt-BR = Enquanto estiver ligado, a porta USB é do computador: sem adaptador Wi-Fi, DAC ou Cabo Link. Use um cabo USB-A para USB-C.
-fr = Tant que c'est activé, le port USB est à l'ordinateur : ni adaptateur Wi-Fi, ni DAC, ni câble Link. Utilisez un câble USB-A vers USB-C.
-de = Solange das an ist, ist USB nur für den Computer: kein WLAN-Adapter, DAC oder Link-Kabel. Nutze ein USB-A-zu-C-Kabel.
-ja = オンの間、USB ポートはパソコン専用です。Wi-Fi アダプタ、DAC、通信ケーブルは使えません。USB-A to USB-C ケーブルを使ってください。
-it = Finché è attivo, la porta USB è del computer: niente adattatore Wi-Fi, DAC o Cavo Link. Usa un cavo da USB-A a USB-C.
-vi = Khi bật, cổng USB dành cho máy tính: không dùng bộ Wi-Fi, DAC hay Cáp Link. Hãy dùng cáp USB-A sang USB-C.
-ko = 켜져 있는 동안 USB 포트는 컴퓨터 전용입니다. Wi-Fi 어댑터, DAC, 링크 케이블은 쓸 수 없습니다. USB-A to USB-C 케이블을 사용하세요.
-ru = Пока он включён, USB-порт только для компьютера: Wi-Fi-адаптер, ЦАП и кабель связи не работают. Нужен кабель USB-A — USB-C.
+note = When SSH over USB is turned on: while it is on, the USB port is the computer's and powers nothing plugged into it (a Wi-Fi adapter, a USB DAC, the Link Cable), and the cable to use. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = USB is only for the computer now. No Wi-Fi adapter, DAC or Link Cable works on it. Use a USB-A to USB-C cable.
+zh-Hans = USB 接口现在只用于电脑。Wi-Fi 网卡、DAC 和联机线都无法使用。请使用 USB-A 转 USB-C 数据线。
+es = El USB es solo para la computadora. No sirven adaptadores Wi-Fi, DAC ni Cable Link. Usa un cable USB-A a USB-C.
+pt-BR = O USB agora é só do computador. Adaptador Wi-Fi, DAC e Cabo Link não funcionam nele. Use um cabo USB-A para USB-C.
+fr = L'USB est réservé à l'ordinateur. Ni adaptateur Wi-Fi, ni DAC, ni câble Link n'y fonctionnent. Utilisez un câble USB-A vers USB-C.
+de = USB ist jetzt nur für den Computer. WLAN-Adapter, DAC und Link-Kabel gehen daran nicht. Nutze ein Kabel von USB-A auf USB-C.
+ja = USB はパソコン専用になりました。Wi-Fi アダプタ、DAC、通信ケーブルは使えません。USB-A to USB-C ケーブルを使ってください。
+it = Ora l'USB è solo per il computer. Adattatore Wi-Fi, DAC e Cavo Link non funzionano. Usa un cavo da USB-A a USB-C.
+vi = Cổng USB giờ chỉ dành cho máy tính. Bộ Wi-Fi, DAC hay Cáp Link đều không dùng được. Hãy dùng cáp USB-A sang USB-C.
+ko = 이제 USB는 컴퓨터 전용입니다. Wi-Fi 어댑터, DAC, 링크 케이블은 쓸 수 없습니다. USB-A to USB-C 케이블을 사용하세요.
+ru = USB теперь только для компьютера. Wi-Fi-адаптер, ЦАП и кабель связи на нём не работают. Нужен кабель USB-A — USB-C.
 
 [devmode.usb_later]
-note = A message as SSH is switched on in Quick Settings while something (the Wi-Fi adapter, say) is in the USB port, on a handheld whose port cannot serve both; "it is out" is the thing in the port, "turn it on" is SSH over USB. The heading is devmode.usb
-en = SSH over USB stays off while something is in the USB port. When it is out, turn it on in Quick Settings.
-zh-Hans = USB 接口插着东西时，“通过 USB 使用 SSH”保持关闭。拔出后，请在快捷设置中开启。
-es = SSH por USB sigue desactivado mientras haya algo en el puerto USB. Cuando lo quites, actívalo en Configuración rápida.
-pt-BR = O SSH pelo USB fica desligado enquanto houver algo na porta USB. Depois de tirar, ligue nas Configurações rápidas.
-fr = SSH en USB reste désactivé tant que le port USB est occupé. Une fois libéré, activez-le dans les Paramètres rapides.
-de = SSH über USB bleibt aus, solange etwas im USB-Port steckt. Ist es raus, schalte es in den Schnelleinstellungen ein.
-ja = USB ポートに何か挿さっている間、USB で SSH はオフのままです。抜いたらクイック設定でオンにしてください。
-it = SSH via USB resta disattivato finché c'è qualcosa nella porta USB. Quando la liberi, attivalo in Impostazioni rapide.
-vi = SSH qua USB vẫn tắt khi cổng USB đang cắm thiết bị. Rút ra rồi bật trong Cài đặt nhanh.
-ko = USB 포트에 무언가 꽂혀 있으면 USB로 SSH 연결은 꺼진 상태로 유지됩니다. 뺀 뒤 빠른 설정에서 켜세요.
-ru = SSH по USB выключен, пока в USB-порту что-то есть. Выньте это и включите SSH по USB в быстрых настройках.
+note = As SSH is switched on in Quick Settings while something (the Wi-Fi adapter, say) is in the USB port, on a handheld whose port cannot serve both: what to do. SSH over USB is devmode.usb's. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = Something is in the USB port. Take it out, then turn on SSH over USB in Quick Settings.
+zh-Hans = USB 接口上插着东西。请拔出，然后在快捷设置中开启“通过 USB 使用 SSH”。
+es = Hay algo en el puerto USB. Quítalo y activa SSH por USB en Configuración rápida.
+pt-BR = Há algo na porta USB. Tire e ligue o SSH pelo USB nas Configurações rápidas.
+fr = Le port USB est occupé. Libérez-le, puis activez SSH en USB dans les Paramètres rapides.
+de = Im USB-Port steckt etwas. Zieh es ab und schalte SSH über USB in den Schnelleinstellungen ein.
+ja = USB ポートが使用中です。抜いてから、クイック設定で「USB で SSH」をオンにしてください。
+it = La porta USB è occupata. Liberala, poi attiva SSH via USB in Impostazioni rapide.
+vi = Cổng USB đang cắm thiết bị. Hãy rút ra, rồi bật SSH qua USB trong Cài đặt nhanh.
+ko = USB 포트에 뭔가 꽂혀 있어요. 뺀 다음 빠른 설정에서 USB로 SSH 연결을 켜세요.
+ru = USB-порт занят. Освободите его и включите SSH по USB в быстрых настройках.
 
 [devmode.drive_heading]
 note = The heading of the question Flash Drive asks in the USB cable's list while Developer Mode's SSH runs on the cable: the action, in Title Case, never a question
@@ -143,18 +143,18 @@ ko = SSH가 USB 포트를 사용 중입니다. 끄고 계속할까요?
 ru = SSH занимает USB-порт. Выключить, чтобы продолжить?
 
 [devmode.wifi_said]
-note = A message when SSH over Wi-Fi is turned on: only a key signs in over Wi-Fi, and how to get the first key on. Up to four balanced lines
-en = Over Wi-Fi only a key signs in, never the password. Add your key over the cable, or in the card's Developer folder.
-zh-Hans = 通过 Wi-Fi 只能用密钥登录，不能用密码。请先通过数据线添加你的密钥，或放进卡上的 Developer 文件夹。
-es = Por Wi-Fi solo entra una clave, nunca la contraseña. Agrega tu clave por el cable o en la carpeta Developer de la tarjeta.
-pt-BR = Pelo Wi-Fi só uma chave entra, nunca a senha. Adicione sua chave pelo cabo ou na pasta Developer do cartão.
-fr = En Wi-Fi, seule une clé permet d'entrer, jamais le mot de passe. Ajoutez votre clé par le câble ou dans le dossier Developer.
-de = Über WLAN meldet nur ein Schlüssel an, nie das Passwort. Füge deinen Schlüssel per Kabel oder im Ordner Developer hinzu.
-ja = Wi-Fi では鍵でのみサインインでき、パスワードは使えません。ケーブル経由か、カードの Developer フォルダに鍵を追加してください。
-it = Via Wi-Fi entra solo una chiave, mai la password. Aggiungi la tua chiave tramite il cavo o nella cartella Developer della scheda.
-vi = Qua Wi-Fi chỉ đăng nhập bằng khóa, không dùng mật khẩu. Thêm khóa qua cáp hoặc thư mục Developer.
-ko = Wi-Fi 연결은 비밀번호 대신 키 인증만 허용합니다. 케이블로 연결하거나 카드의 Developer 폴더에 키를 추가하세요.
-ru = По Wi-Fi вход только по ключу, никогда по паролю. Добавьте ключ через кабель или в папку Developer на карте.
+note = When SSH over Wi-Fi is turned on: only a key signs in over Wi-Fi, and how to get the first key on. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = Over Wi-Fi only a key signs in. Add your key over the cable, or in the card's Developer folder.
+zh-Hans = 通过 Wi-Fi 只能用密钥登录。请通过数据线添加密钥，或放进卡上的 Developer 文件夹。
+es = Por Wi-Fi solo se entra con clave. Agrega la tuya por el cable o en la carpeta Developer de la tarjeta.
+pt-BR = Pelo Wi-Fi, só se entra com chave. Adicione a sua pelo cabo ou na pasta Developer do cartão.
+fr = En Wi-Fi, seule une clé permet d'entrer. Ajoutez la vôtre par le câble ou dans le dossier Developer de la carte.
+de = Über WLAN geht nur ein Schlüssel. Füge deinen per Kabel oder im Ordner Developer auf der Karte hinzu.
+ja = Wi-Fi では鍵でのみサインインできます。ケーブル経由か、カードの Developer フォルダに鍵を追加してください。
+it = Via Wi-Fi si entra solo con una chiave. Aggiungi la tua tramite cavo o nella cartella Developer della scheda.
+vi = Qua Wi-Fi chỉ đăng nhập bằng khóa. Hãy thêm khóa qua cáp hoặc vào thư mục Developer trên thẻ.
+ko = Wi-Fi에서는 키로만 로그인합니다. 케이블로 키를 추가하거나 카드의 Developer 폴더에 넣으세요.
+ru = По Wi-Fi вход только по ключу. Добавьте свой через кабель или в папку Developer на карте.
 
 [devmode.password_is]
 note = A line of the Developer page, over the cable: the password made for this plug, which signs in as root. %s is the password, eight letters and digits

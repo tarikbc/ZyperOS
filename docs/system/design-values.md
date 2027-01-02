@@ -45,7 +45,7 @@ A toast is the small message that comes in over a screen and goes away on its ow
 
 A toast with the cross (it did not work) or the triangle (do something first) always has a description. The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none.
 
-A toast has six lines at most, and nothing in it is cut. A longer text, a question, and what must be read before the player goes on are pages. Section 11.8 of [DESIGN.md](../../design/DESIGN.md) has the rules for messages.
+A toast has three lines at most in English, its title among them, and four in any other language. It says first what to do; the page it is about says the rest. A longer text, a question, and what must be read before the player goes on are pages. Section 11.8 of [DESIGN.md](../../design/DESIGN.md) has the rules for messages.
 
 ## Simplicity
 

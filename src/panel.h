@@ -332,12 +332,14 @@ int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
 /* ...and in a panel with menu_style's close, under a header that high */
 int  menu_close_fit(int header_h);
-/* One line on a panel over the shelf, before something that blocks */
-void wait_panel(app *a, const char *heading, const char *msg);
+/* One frame before something that holds the loop: what is being done, on a
+ * toast that stands over the page it was asked from */
+void wait_toast(app *a, toastart_id art, const char *text);
+void wait_toast_over(app *a, toastart_id art, const char *text, const menu_style *over, void *ctx);
 /* The menu whose backdrop and power rule a panel opened from it borrows,
  * its context in *ctx: over a program of its own (the in-game menu's
  * process, which has no shelf to draw behind anything), or NULL. The menu
- * runner, wait_panel, the keyboard and a question with no `over` of its own
+ * runner, wait_toast, the keyboard and a question with no `over` of its own
  * ask it, so that a screen of MENU's, Wi-Fi's list with its keyboard and
  * its questions, opens over the stopped program as it does over the shelf. */
 const menu_style *panel_over(void **ctx);
@@ -352,14 +354,7 @@ void wifi_join_any(app *a);
 void draw_background(app *a);
 /* A move on a page heard: `b`'s step sound */
 void moved_sound(app *a, in_button b);
-/* The runner's messages: rows held for a while, or until a press; one
- * result's words; and the on-screen keyboard's prompt */
-bool timed_message(app *a, const char *heading, const menu_row *rows,
-                   int n, int fixed_w, unsigned accent);
-bool result_message(app *a, const char *heading, const char *text);
-/* The same with no menu under it: over `over`'s backdrop, with its power rule */
-bool result_message_over(app *a, const char *heading, const char *text, const menu_style *over, void *ctx);
-void result_preview(app *a, const char *heading, const char *text);
+/* The on-screen keyboard's prompt */
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
 /* The same for the words of a search, every one of them: B with nothing left
  * to delete closes it (kb_search_next) */
@@ -404,10 +399,6 @@ int wrap_text(TTF_Font *f, const char *src, int w,
  * the value in **accent-ink**, lime as a mark: an earned achievement. On the
  * focus fill it is **on-accent**, like every other value. */
 #define VCOL_EARNED  1u
-/* The row is a one-line message (menu_message): its label in **text-soft**,
- * as the mock draws one, whatever `live` says. `live` stays the caller's,
- * since menu_row_moves reads it to decide whether a long message scrolls. */
-#define VCOL_MESSAGE 2u
 /* A menu's panel with each row's value role (`vcolors`, NULL for none),
  * `visits_all` when the cursor reaches every row, and the row a synopsis
  * loops at (0 none) */
@@ -427,6 +418,8 @@ extern int shot_lv;
  * sentence in every screen (DESIGN.md 12). A row that is dead for the same
  * reason says "needs Wi-Fi" in its value instead. */
 #define MSG_NEEDS_WIFI T(S_PANEL_NEEDS_WIFI)
+/* ...and the toast of it, to a press that needed one */
+void say_needs_wifi(void);
 /* The panel pass (main.c): a panel in its open or close drawn through a
  * texture, scaled about its middle */
 bool panel_pass_begin(app *a);
@@ -473,16 +466,13 @@ extern SDL_Rect g_corner_box, g_title_caps;
  * screens over the one on top closed by MENU, which stops there (main.c) */
 void mq_reset(int who);
 void panel_return(void);
-/* A result over MP4 over a paused game stopped by that menu's power
- * rule: every screen above unwinds (main.c, beside the runner) */
-extern bool g_message_stopped;
-/* What a result shown from here on is over, for a screen that is no menu
+/* What a panel opened from here on is over, for a screen that is no menu
  * (Quick Settings over a game): `st`'s backdrop behind it and its rule for a
- * POWER on it, as menu_run says it for its own. NULL: as it was. What it was
- * comes back, for message_back */
-typedef struct { const menu_style *st; void *ctx; } message_under;
-message_under message_over(const menu_style *st, void *ctx);
-void message_back(message_under was);
+ * POWER on it, as menu_run says it for its own (panel_over). NULL: as it was.
+ * What it was comes back, for panel_over_end */
+typedef struct { const menu_style *st; void *ctx; } panel_under;
+panel_under panel_over_begin(const menu_style *st, void *ctx);
+void panel_over_end(panel_under was);
 /* What MP4 is open over: NULL the shelf, else that menu's style and its
  * ctx; g_mp4_gone when its power rule ended what was underneath */
 extern const menu_style *g_mp4_over;
@@ -509,8 +499,6 @@ extern bool shot_pressed;
 extern unsigned shot_t0;
 extern const char *const TOUR_STEP_NAMES[TOUR_STEPS];
 notice notice_of(const nq_item *it);
-void menu_message(app *a, const char *heading, menu_row row,
-                  unsigned accent);
 void zyperos_menu_draw(app *a, int sel);
 
 /* ---- what src/menu_runner.c calls of the launcher's; each is described where it
@@ -537,8 +525,8 @@ void panel_close_at(app *a, int lv, bool cut, unsigned now);
 /* ---- what src/scraper_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
 /* What the next panel drawn is to be, which panel_frame says and panel_show
- * puts back at rest as it takes it: a panel drawn by anything else, a message
- * or a shot, is drawn at rest. */
+ * puts back at rest as it takes it: a panel drawn by anything else, a shot, is
+ * drawn at rest. */
 #define PANEL_REST ((mm_frame){ { 1.0f, 0.0f }, { 1.0f, 1.0f }, 1.0f, false })
 extern const systems_cfg *g_snap_sys;
 extern bool g_snap_run_off;
@@ -681,7 +669,6 @@ bool mp4_shelf_shown(const app *a);
 void draw_status(app *a);
 void tick_update_daily(bool in_game);
 bool usb_drive_offered(void);
-bool replug_shown(void);
 void dev_ssh_tick(void);
 void xs_tick_behind(app *a);
 /* A step of all that goes on behind the screens but the downloads, which
@@ -740,6 +727,7 @@ typedef struct {
 	 * address the phone gave, the phone's browser; no SSH, no steps of the
 	 * cable's (the link is the phone's network, as Wi-Fi's is) */
 	bool        phone;
+	bool        iphone;       /* ...an iPhone's */
 	bool        ssh_shown;
 	bool        services;       /* the cable's SSH and name, once usb0 has its address */
 	bool        drawn;          /* the page's first frame is up: the cable's services may start */
@@ -1089,5 +1077,4 @@ void mp4_resume_open(app *a);
 void power_off(app *a);
 /* Into the shelf of the system under the cursor */
 void enter_system(app *a);
-
 #endif
