@@ -178,7 +178,58 @@ def send(m):
 
 
 until("READY")
+# RUN with path= and rect= sets the game window before RUNNING and frame 1
+send(f"RUN\tcore={STUB}\tpath={pic}\trect=160x144+10+10")
+a = until("DISPLAY")
+check("RUN, border window on DISPLAY before RUNNING", a is not None and "rect=160x144+10+10" in a, a)
+until("RUNNING")
+send("STOP")
+until("EXIT")
+
 send(f"RUN\tcore={STUB}")
+a = until("DISPLAY")
+check("RUN without path clears previous border rect", a is not None and "rect=160x144+10+10" not in a, a)
+until("RUNNING")
+send("STOP")
+until("EXIT")
+
+# Super Game Boy state comes from loading the ROM, so RUN's border applies after load
+def gb_rom(name, cgb, sgb, licensee):
+    data = bytearray(0x8000)
+    data[0x143], data[0x146], data[0x14B] = cgb, sgb, licensee
+    path = f"{TMP}/{name}.gb"
+    with open(path, "wb") as f:
+        f.write(bytes(data))
+    return path
+
+
+plain_rom = gb_rom("plain", 0x00, 0x00, 0x00)
+sgb_rom = gb_rom("sgb", 0x80, 0x03, 0x33)
+
+send(f"RUN\tcore={STUB}\trom={plain_rom}\tsgb=games\tpath={pic}\trect=160x144+10+10")
+a = until("DISPLAY")
+check("RUN, plain game before SGB gets border window", a is not None and "rect=160x144+10+10" in a, a)
+until("RUNNING")
+send("STOP")
+until("EXIT")
+
+send(f"RUN\tcore={STUB}\trom={sgb_rom}\tsgb=games\tpath={pic}\trect=160x144+10+10")
+a = until("DISPLAY")
+check("RUN, SGB game skips handheld border window", a is not None and "rect=160x144+10+10" not in a, a)
+until("RUNNING")
+send("STOP")
+until("EXIT")
+
+send(f"RUN\tcore={STUB}\trom={plain_rom}\tsgb=games\tpath={pic}\trect=160x144+10+10")
+a = until("DISPLAY")
+check("RUN, normal game right after SGB keeps border window", a is not None and "rect=160x144+10+10" in a, a)
+until("RUNNING")
+send("STOP")
+until("EXIT")
+
+send(f"RUN\tcore={STUB}")
+a = until("DISPLAY")
+check("RUN without path clears previous border rect", a is not None and "rect=160x144+10+10" not in a, a)
 until("RUNNING")
 bad = f"{TMP}/bad.dtov"
 open(bad, "wb").write(b"not a picture")

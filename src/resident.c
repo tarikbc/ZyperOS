@@ -101,7 +101,7 @@ static void dgone(void)
  * platform.h. */
 /* RUN's keys beyond the usual: the display mode, power, controller, stick, a
  * DS game's screens, the hotkeys and the screenshots' folder (a path) */
-static char d_run_keys[1600];
+static char d_run_keys[2048];
 static char d_map[256];          /* plat_resident_map, for the next RUN */
 static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
 /* The state a game was to go on from that its core refused (Diatom's
