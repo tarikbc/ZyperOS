@@ -118,7 +118,7 @@ ko = 상대가 게임을 재개하면 함께 진행됩니다.
 ru = Эта игра продолжится, когда продолжится та.
 
 [link.lost]
-note = The notice's line over the game when the other handheld stopped answering (out of range, off). Short, no full stop.
+note = The other handheld stopped answering (out of range, off, the cable out): the notice's line over the game, and the line under Multiplayer on the page that asks what next. Short, no full stop.
 en = Link lost
 zh-Hans = 联机已断开
 es = Enlace perdido
@@ -131,22 +131,8 @@ vi = Mất kết nối
 ko = 통신 연결 끊김
 ru = Связь потеряна
 
-[link.lost_heading]
-note = The heading of the question over this handheld's held game when the other handheld's game went (the cable out, its game ended, out of range or off), so this game is never fed bytes from nobody: Link Again, Keep Playing and Quit under it. Title Case, never a question.
-en = Link Lost
-zh-Hans = 联机已断开
-es = Enlace perdido
-pt-BR = Conexão perdida
-fr = Liaison perdue
-de = Verbindung verloren
-ja = 通信が切れました
-it = Collegamento perso
-vi = Mất kết nối
-ko = 통신 연결 끊김
-ru = Связь потеряна
-
 [link.again]
-note = A row of link.lost_heading's question, the one the cursor starts on and B's: the two handhelds come together again over the held game, and it goes on where it was. A row's name, Title Case.
+note = A row of link.lost's question, the one the cursor starts on and B's: the two handhelds come together again over the held game, and it goes on where it was. A row's name, Title Case.
 en = Link Again
 zh-Hans = 重新联机
 es = Enlazar de nuevo
@@ -174,7 +160,7 @@ ko = 방 만들기·참여로 이어서 진행합니다.
 ru = «Хост» или «Присоединиться» — и игра продолжится с того же места.
 
 [link.alone]
-note = A row of link.lost_heading's question: the link ends and this game goes on by itself, as a Game Boy with no cable. A row's name, Title Case.
+note = A row of link.lost's question: the link ends and this game goes on by itself, as a Game Boy with no cable. A row's name, Title Case.
 en = Keep Playing
 zh-Hans = 继续游戏
 es = Seguir jugando
@@ -202,7 +188,7 @@ ko = 상대 없이 진행합니다. 일부 게임은 멈추거나 오류가 날 
 ru = Без другой консоли. Некоторые игры могут зависнуть или сбоить.
 
 [link.quit_line]
-note = The small line under Quit (gamemenu.quit) in link.lost_heading's question: the game ends, as from the in-game menu's Quit.
+note = The small line under Quit (gamemenu.quit) in link.lost's question: the game ends, as from the in-game menu's Quit.
 en = The game ends.
 zh-Hans = 游戏结束。
 es = El juego termina.
