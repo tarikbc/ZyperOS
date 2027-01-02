@@ -18,6 +18,11 @@ meshart_thing meshart_of(const char *os);
  * whole pixels, with its outline round it; at `alpha` */
 void meshart_draw(SDL_Renderer *r, meshart_thing t, const SDL_Rect *box, int cell, Uint8 alpha);
 
+/* This handheld and the other one it has lost, in the middle of `box`: with
+ * `cable` its plug out of the other one's port, else the radio that nobody
+ * answers. `since` is the time since the page came, as the plug falls once. */
+void meshart_lost(SDL_Renderer *r, const SDL_Rect *box, int cell, bool cable, unsigned since);
+
 /* The network, across `box`: a laptop, this handheld in the middle, a phone
  * and a server, and the two ways between them, moving while `live` */
 #define MESHART_NETWORK_H 300

@@ -2912,7 +2912,7 @@ for _kind in ("hub hub-n64 hub-n64phone hub-n64pad hub-gb hub-gba hub-gbpad hub-
               "webcable scan manual pinless iphone full crowd long-crowd invite "
               "lobby webready websend fresh restart-phone restart-pad closes own joining "
               "waiting cable rooms joined transfer ready held looking lost link-lost closed content no-own no-wifi no-network version older gb-host gb-join long-waiting long-rooms long-joining long-joined long-linked-held "
-              "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-lost linked-lost-copy "
+              "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-lost linked-lost-cable linked-lost-alone linked-lost-copy "
               "playing-turns playing-pad playing-nopad n64-playing n64-returns "
               "core sync no-usb busy unavailable server internet-pair").split() + \
              [_s + _k for _s in ("ds-", "n64-") for _k in MULTIPLAYER_STEPS]:

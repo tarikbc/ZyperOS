@@ -48,7 +48,7 @@ spec = importlib.util.spec_from_file_location('gblink_rom', root / 'tools/gblink
 rom = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rom)
 
-ASKED = 'Link Lost'
+ASKED = 'Link lost'
 STARTING = 'Multiplayer|Starting'
 AHEAD, ROUND = 0x100, 4096      # the save: the count and the sum, then the bytes
 MEETING = 0, 1, 3               # of the five to eight parts that it goes in
@@ -266,6 +266,11 @@ class End(Handheld):
         self.seek(row)
         self.tap('a')
 
+    def leave(self):
+        """X, the question's Quit, from the row it starts on"""
+        self.asked()
+        self.tap('x')
+
     def menu(self):
         """MENU, on Continue: it opens on the row it was left at"""
         self.tap('menu', 'Game')
@@ -433,7 +438,7 @@ def cable_out(host, guest, wire):
     host.shelf()
     good = [host.kept(), None]
     guest.tap('a')
-    guest.answer('Quit')
+    guest.leave()
     guest.shelf()
     good[1] = guest.kept()
     same(good)
@@ -477,7 +482,7 @@ def copy_goes(host, guest, wire):
 def emulator_gone(host, guest, wire):
     """Diatom ends by itself on one: its launcher ends the link, and the other game is held"""
     host.diatom.kill()
-    guest.answer('Quit')
+    guest.leave()
     guest.shelf()
     guest.kept()
     # The message goes by itself, also while this test waits for the other one
@@ -494,7 +499,7 @@ def power(host, guest, wire):
     assert host.launcher.wait(timeout=host.seconds) is not None
     host.diatom.terminate()
     host.diatom.wait()
-    guest.answer('Quit')
+    guest.leave()
     guest.shelf()
     same([host.kept(), guest.kept()])
 

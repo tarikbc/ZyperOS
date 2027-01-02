@@ -3331,12 +3331,14 @@ cjk-font:
 # (src/meshart.c); then the folders pixelart.py names itself (its LAUNCHER)
 PIXELART_C := things/album-favorites things/album-pictures things/album-deleted \
               things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
-              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette
+              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette \
+              things/handheld-lost things/handheld-lost-2 things/handheld-lost-3 things/unheard things/unheard-2 things/unheard-3 \
+              things/unplugged things/unplugged-2 things/unplugged-3 things/unplugged-4 things/unplugged-5
 
 # Quick Settings' color drawings (src/quickart.c)
 QUICKART_C := $(addprefix color/,hotspot wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
               transfer ssh appearance clock cable charge globe stick \
-              record network share-screen share-games colors saver pad two-handhelds take-turns link check link-lost chip \
+              record network share-screen share-games colors saver pad play-on quit two-handhelds take-turns link check link-lost chip \
               switch-on switch-on-cursor switch-off switch-off-dark \
               sun-0 sun-1 sun-2 sun-3 sun-4 sun-5 sun-boost \
               speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost \

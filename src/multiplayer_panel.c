@@ -21,14 +21,44 @@
 #include <string.h>
 
 /* The selected title slides only after the first pause, as on the shelf. */
-static struct { int sel; float from; unsigned at; } focus = { .sel = -1 };
+static struct { int sel; float from; unsigned at, since; } focus = { .sel = -1 };
 
-void multiplayer_panel_fresh(void) { focus.sel = -1; }
+void multiplayer_panel_fresh(void)
+{
+	focus.sel = -1;
+	focus.since = anim_now();
+}
+
+#ifdef ZYPEROS_DESK
+void multiplayer_panel_aged(unsigned ms) { focus.since = anim_now() - ms; }
+#endif
 
 static float cursor(unsigned now)
 {
 	float t = (float)(now - focus.at) / DS_MS_QUICK;
 	return t >= 1 ? (float)focus.sel : focus.from + (focus.sel - focus.from) * ds_out(t);
+}
+
+/* The grounds of `shown` rows `h` high from `top`, the first of them the list's
+ * `from`, and the one that glides to the selected */
+static void grounds(SDL_Renderer *r, const ds_page_frame *f, int top, int h, int pitch, int shown, int from, int n, int sel, unsigned now)
+{
+	SDL_Rect row = { f->x0, top, f->body.w, h };
+	float at;
+
+	if (sel != focus.sel) {
+		focus.from = focus.sel < 0 || focus.sel >= n ? (float)sel : cursor(now);
+		focus.sel = sel;
+		focus.at = now;
+	}
+	for (int i = 0; i < shown; i++) {
+		row.y = top + pitch * i;
+		ui_round_rect(r, &row, DS_RADIUS_ROW, ui_col(theme()->raised, 255));
+	}
+	at = cursor(now) - (float)from;
+	if (at < 0 || at > shown - 1) at = at < 0 ? 0 : shown - 1;
+	row.y = top + (int)(at * pitch + 0.5f);
+	ui_round_rect(r, &row, DS_RADIUS_ROW, ui_col(theme()->accent, 255));
 }
 
 static void title_line(SDL_Renderer *r, int face, const char *s, int x, int y, int w, bool active, unsigned since, SDL_Color ink)
@@ -82,32 +112,50 @@ static void rooms(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows,
 	/* As many rows as fit, and the one under the cursor among them */
 	const int pitch = h + gap, fit = (available + gap) / pitch;
 	const int shown = n < fit ? n : fit, from = sel < shown ? 0 : sel - shown + 1;
-	if (sel != focus.sel) {
-		focus.from = focus.sel < 0 || focus.sel >= n ? (float)sel : cursor(now);
-		focus.sel = sel;
-		focus.at = now;
-	}
-	SDL_Rect row = { f->x0, top, f->body.w, h };
-	for (int i = 0; i < shown; i++) {
-		row.y = top + pitch * i;
-		ui_round_rect(r, &row, DS_RADIUS_ROW, ui_col(th->raised, 255));
-	}
-	float at = cursor(now) - from;
-	if (at < 0 || at > shown - 1) at = at < 0 ? 0 : shown - 1;
-	row.y = top + (int)(at * pitch + 0.5f);
-	ui_round_rect(r, &row, DS_RADIUS_ROW, ui_col(th->accent, 255));
+	grounds(r, f, top, h, pitch, shown, from, n, sel, now);
 	for (int i = from; i < from + shown; i++) {
 		const menu_row *host = rows + 2 * i, *game = host + 1;
 		const int cy = top + pitch * (i - from) + h / 2, inset = 3 * DS_GRID;
-		const int art = h - 2 * DS_GRID, x = row.x + inset + art + inset;
+		const int art = h - 2 * DS_GRID, x = f->x0 + inset + art + inset;
 		const int width = f->x1 - inset - x;
 		const SDL_Color ink = i == sel ? ui_col(th->on_accent, 255) : UI_TEXT;
-		ds_sysart_draw(r, home_art_key(game->label), row.x + inset, cy, art, 255);
+		ds_sysart_draw(r, home_art_key(game->label), f->x0 + inset, cy, art, 255);
 		title_line(r, UI_F_MENU, host->label, x, cy - DS_LINE_META / 2, width, false, 0, ink);
 		title_line(r, UI_F_META, game->value, x, cy + DS_LINE_MENU / 2 - DS_GRID / 2, width, i == sel, now - focus.at,
 		           i == sel ? ink : UI_TEXT_DIM);
 	}
 	note_draw(r, note, &under, end);
+}
+
+/* A drawing's middle and its words' left, from the row's: the first page's list's */
+#define LOST_ART  (9 * DS_GRID)
+#define LOST_TEXT (17 * DS_GRID)
+
+/* The other handheld is gone: the two and what was between them, then what
+ * the player can do, as the first page's rows, and the selected one's words */
+static void lost(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows, int n, int sel, const char *way,
+                 const menu_row *note, unsigned now)
+{
+	const int cell = 6, scene = 24 * cell, h = DS_QUICK_ART, pitch = h + DS_LIST_ROW_GAP;
+	const int end = f->foot_y - HOT_FOOT + DS_GRID, list = n * pitch - DS_LIST_ROW_GAP;
+	page_note under = note_fit(note, f->body.w);
+	/* Two lines of words have their place also where a row has one, so nothing moves with the cursor */
+	const int words = under.height > 2 * DS_LINE_META ? under.height : 2 * DS_LINE_META;
+	/* The two stand as near to the heading as to the rows */
+	const int start = f->body_y - 4 * DS_GRID, air = (end - start - scene - list - words) / 3;
+	const int top = start + scene + (air > 0 ? air : 0);
+
+	meshart_lost(r, &(SDL_Rect){ f->x0, start, f->body.w, scene }, cell, !strcmp(way, "cable"), now - focus.since);
+	grounds(r, f, top, h, pitch, n, 0, n, sel, now);
+	for (int i = 0; i < n; i++) {
+		const int cy = top + pitch * i + h / 2, x = f->x0 + LOST_TEXT;
+
+		quickart_draw(r, quickart_at(rows[i].value), i == sel ? QUICKART_LIT : QUICKART_COLOR, f->x0 + LOST_ART, cy, DS_QUICK_ART, 255);
+		title_line(r, UI_F_MENU, rows[i].label, x, cy, f->x1 - 3 * DS_GRID - x, i == sel, now - focus.at,
+		           i == sel ? ui_col(theme()->on_accent, 255) : UI_TEXT);
+	}
+	/* as far from the rows as from the keys */
+	note_draw(r, note, &under, top + list + (f->foot_y - DS_HINTS_ROW / 2 - top - list - under.height) / 2);
 }
 
 static void path_draw(SDL_Renderer *r, int x, int end, int cy, bool live, unsigned now)
@@ -232,6 +280,7 @@ void multiplayer_panel(app *a, const char *heading, const menu_row *rows, int n,
 	                    look & MP_PAGE_LIVE ? CODEPAGE_HERE : CODEPAGE_STILL;
 	ds_page_frame f = codepage_page(a, heading, rows[MP_HEAD].label, st, now);
 	if (look & MP_PAGE_ROOMS) rooms(a->r, &f, rows + MP_FIRST, (n - MP_FIRST) / 2, sel, &rows[MP_NOTE], now);
+	else if (look & MP_PAGE_LOST) lost(a->r, &f, rows + MP_FIRST, n - MP_FIRST, sel, rows[MP_ART].label, &rows[MP_NOTE], now);
 	else detail(a->r, &f, rows, look, now);
 	ds_panel_legend(a->r, rows[MP_HEAD].value, f.x0, f.x1, f.foot_y);
 	if (posed) panel_pass_end(a, &screen, pose);
