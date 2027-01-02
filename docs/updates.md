@@ -441,7 +441,7 @@ hashes.
    `drive/` it looks at once, with no network: `zyperos-update check` and
    `download` take `drive/` as their source when none is named (a `--source`
    given, the cable's, goes first), with the same checks as every source.
-   Zyper says it once ("ZyperOS 1.2.0 is on the card"), and
+   A toast says it once ("ZyperOS 1.2.0 is on the card"), and
    MENU > System Update offers **A Install**, then **A Restart Now** as over
    Wi-Fi.
 7. Once the update program has used the folder (installed, or the release

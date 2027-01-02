@@ -264,7 +264,6 @@ typedef enum {
 	S_AUDIO_MONO_RIGHT,
 	/* res/strings/battblind.txt */
 	S_BATTBLIND_HEAD,
-	S_BATTBLIND_ZYPER,
 	S_BATTBLIND_LINE,
 	/* res/strings/battsave.txt */
 	S_BATTSAVE_HEAD,
@@ -1116,7 +1115,6 @@ typedef enum {
 	S_HARE_BORDER_NOT_FIT,
 	/* res/strings/heat.txt */
 	S_HEAT_HEAD,
-	S_HEAT_ZYPER,
 	S_HEAT_SLOWING,
 	/* res/strings/home.txt */
 	S_HOME_SPOTLIGHT,
@@ -1425,7 +1423,6 @@ typedef enum {
 	S_LIBRARY_GAMES_GONE__OTHER,
 	S_LIBRARY_NEW_SYSTEMS,
 	S_LIBRARY_NEW_SYSTEMS__OTHER,
-	S_LIBRARY_ON_SHELVES,
 	S_LIBRARY_NO_NEW,
 	S_LIBRARY_AS_SHOWN,
 	/* res/strings/lights.txt */

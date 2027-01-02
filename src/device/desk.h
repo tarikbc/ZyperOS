@@ -95,7 +95,7 @@ bool desk_ram_slow(void);
  * (tools/mp4cover-check.py) */
 void desk_note_cover_looks(unsigned n);
 
-/* Zyper's song pop-up up or not, as the shelf last drew it (song_popup_draw),
+/* The song pop-up up or not, as the shelf last drew it (song_popup_draw),
  * for `state`'s "songpop": a script that compares two shots of the home
  * waits for it to go (tools/lockground-check.py) */
 void desk_note_songpop(bool up);

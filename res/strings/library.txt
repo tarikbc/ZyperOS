@@ -76,7 +76,7 @@ ru = Сканирование…
 # changed. On the song pop-up's slab, at most about 700 units across.
 
 [library.updating]
-note = Zyper's pop-up on the home, its large line, while the launcher reads the card again after a start and the shelves may change (games copied on since the last start). Under library.found. tight: 700 units, a song pop-up's line
+note = A toast on the home, its title, while the launcher reads the card again after a start and the shelves may change (games copied on since the last start). Over library.found. tight: 700 units, one line
 en = Updating the library
 zh-Hans = 正在更新游戏库
 es = Actualizando la biblioteca
@@ -90,7 +90,7 @@ ko = 라이브러리 업데이트 중
 ru = Обновление библиотеки
 
 [library.found]
-note = Zyper's pop-up, the small line over library.updating: how many games the read of the card has found so far, counting up as it reads. tight: 700 units
+note = A toast on the home, the line under library.updating: how many games the read of the card has found so far, counting up as it reads. tight: 700 units
 en.one = %d game found
 en.other = %d games found
 zh-Hans = 已找到 %d 个游戏
@@ -111,7 +111,7 @@ ru.one = Найдено игр: %d
 ru.other = Найдено игр: %d
 
 [library.new_games]
-note = Zyper's pop-up at the read's end, its large line: the games on the card now that the shelves did not have ("4307 new games"), under library.new_systems, library.games_gone or library.on_shelves. tight: 700 units, a count of thousands in it
+note = A toast at the read's end, its title: the games on the card now that the shelves did not have ("4307 new games") over library.new_systems, library.games_gone or library.as_shown. tight: 700 units, a count of thousands in it
 en.one = %d new game
 en.other = %d new games
 zh-Hans = %d 个新游戏
@@ -132,7 +132,7 @@ ru.one = Новых игр: %d
 ru.other = Новых игр: %d
 
 [library.games_gone]
-note = Zyper's pop-up at the read's end: the games the shelves had that are no longer on the card. Its large line when no game is new; else its small line, over library.new_games, when no system came. tight: 700 units, a count of thousands in it
+note = A toast at the read's end: the games the shelves had that are no longer on the card. Its title when no game is new; else the line under library.new_games, when no system came. tight: 700 units, a count of thousands in it
 en.one = %d game gone
 en.other = %d games gone
 zh-Hans = %d 个游戏已移除
@@ -153,7 +153,7 @@ ru.one = Пропало игр: %d
 ru.other = Пропало игр: %d
 
 [library.new_systems]
-note = Zyper's pop-up at the read's end, the small line over library.new_games: the systems (consoles) that came onto the home with the new games. tight: 700 units
+note = A toast at the read's end, the line under library.new_games: the systems (consoles) that came onto the home with the new games. tight: 700 units
 en.one = %d new system
 en.other = %d new systems
 zh-Hans = %d 个新系统
@@ -173,22 +173,8 @@ ko = 새 시스템 %d개
 ru.one = Новых систем: %d
 ru.other = Новых систем: %d
 
-[library.on_shelves]
-note = Zyper's pop-up at the read's end, the small line over library.new_games or library.games_gone when no system came and no game went beside new ones: the change is on the shelves (the lists of games) now. tight: 700 units
-en = On the shelves now
-zh-Hans = 已在游戏列表中
-es = Ya en las listas de juegos
-pt-BR = Já nas listas de jogos
-fr = Désormais dans les listes de jeux
-de = Jetzt in den Spielelisten
-ja = ゲーム一覧に反映しました
-it = Ora negli elenchi giochi
-vi = Đã có trong danh sách
-ko = 현재 게임 목록
-ru = Уже на полках
-
 [library.no_new]
-note = Zyper's pop-up at the read's end, its large line, when it was up and the card had no game the shelves did not show. Under library.as_shown. tight: 700 units
+note = A toast at the read's end, its title, when it was up and the card had no game the shelves did not show. Over library.as_shown. tight: 700 units
 en = No new games
 zh-Hans = 没有新游戏
 es = No hay juegos nuevos
@@ -202,8 +188,8 @@ ko = 새 게임 없음
 ru = Новых игр нет
 
 [library.as_shown]
-note = Zyper's pop-up at the read's end, the small line over library.no_new: the games on the card are the ones the shelves (the lists of games) already show, so they are up to date. tight: 700 units
-en = The card is as the shelves show it
+note = A toast at the read's end, the line under library.no_new, library.new_games or library.games_gone: the shelves (the lists of games) show the games that are on the card, so they are up to date. A full stop comes after it. tight: 700 units
+en = Your shelves are up to date
 zh-Hans = 存储卡与游戏列表一致
 es = Las listas de juegos están al día
 pt-BR = As listas de jogos estão em dia

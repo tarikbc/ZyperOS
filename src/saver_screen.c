@@ -658,7 +658,7 @@ static void demo_draw(app *a, unsigned now)
 unsigned saver_demo_step(app *a, int want, bool up, unsigned now)
 {
 	/* The chip getting hot ends one here too: nothing runs or can be shown
-	 * until that is said, and the home's Zyper says it after the tutorial */
+	 * until that is said, and the home says it after the tutorial */
 	const bool hot = g_heat.due;
 	bool due;
 

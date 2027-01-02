@@ -899,7 +899,7 @@ ko = Wi-Fi가 연결되면 중단한 곳부터 계속합니다.
 ru = Скачивание продолжится с того же места, когда появится Wi-Fi.
 
 [update.news_available]
-note = Zyper's bubble on the shelf, or a notice over a game, the first time a look finds a new release: %s is its version. Sentence case, no full stop.
+note = A toast's title on the shelf, or its description over a game, the first time a look finds a new release: %s is its version. Sentence case, no full stop.
 en = ZyperOS %s is ready to download
 zh-Hans = ZyperOS %s 可以下载了
 es = ZyperOS %s está listo para descargar
@@ -913,7 +913,7 @@ ko = ZyperOS %s 다운로드 가능
 ru = ZyperOS %s готов к скачиванию
 
 [update.news_ready]
-note = Zyper's bubble on the shelf, or a notice over a game, when a download in the background is done and checked: %s is its version. Sentence case, no full stop.
+note = A toast's title on the shelf, or its description over a game, when a download in the background is done and checked: %s is its version. Sentence case, no full stop.
 en = ZyperOS %s is ready to install
 zh-Hans = ZyperOS %s 可以安装了
 es = ZyperOS %s está listo para instalar
@@ -927,7 +927,7 @@ ko = ZyperOS %s 설치 준비 완료
 ru = ZyperOS %s готов к установке
 
 [update.news_drive]
-note = Zyper's bubble on the shelf, or a notice over a game, the first time the launcher finds an update ZyperOS Installer put on the card over Flash Drive: %s is its version. Short: the bubble's first line breaks onto two at most, and update.news_where under it says where to install it. Sentence case, no full stop.
+note = A toast's title on the shelf, or its description over a game, the first time the launcher finds an update ZyperOS Installer put on the card over Flash Drive: %s is its version. Short: one line; update.news_where under it says where to install it. Sentence case, no full stop.
 en = ZyperOS %s is on the card
 zh-Hans = ZyperOS %s 已在卡上
 es = ZyperOS %s está en la tarjeta
@@ -941,7 +941,7 @@ ko = 카드에 ZyperOS %s가 있어요
 ru = ZyperOS %s на карте
 
 [update.news_room]
-note = Zyper's bubble on the shelf, or a notice over a game, when the system holds a newer ZyperOS that has no room on the card, so the card's own goes on: %s is the version that waits. The page it leads to says how much room. Sentence case, no full stop.
+note = A toast's title on the shelf, or its description over a game, when the system holds a newer ZyperOS that has no room on the card, so the card's own goes on: %s is the version that waits. The page it leads to says how much room. Sentence case, no full stop.
 en = No room on the card for ZyperOS %s
 zh-Hans = 存储卡空间不足，无法安装 ZyperOS %s
 es = No hay espacio para ZyperOS %s
@@ -955,7 +955,7 @@ ko = ZyperOS %s 설치 공간 부족
 ru = На карте нет места для ZyperOS %s
 
 [update.news_where]
-note = The second line of Zyper's bubble (and of the notice over a game) under update.news_available, update.news_ready or update.news_room: where to go, the MENU row by its name there (sysmenu.update, the short form).
+note = A toast's description on the shelf, under update.news_available, update.news_ready or update.news_room: where to go, the MENU row by its name there (sysmenu.update, the short form).
 en = Open MENU > System Update.
 zh-Hans = 打开 MENU > 系统更新。
 es = Abre MENU > Actualización.

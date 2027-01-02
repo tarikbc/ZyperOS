@@ -752,7 +752,7 @@ say how each was found):
   feedback (`diatom/port/rumble_evdev.c`) or a GPIO run as a duty cycle
   (`diatom/port/brick_motor.h`); one that only some owners have is a device
   tree overlay (`board-motor.dts`) and `plat_motor_found`.
-- **Heat:** the profile's `thermal_zones`. Zyper says Getting hot at 85 C
+- **Heat:** the profile's `thermal_zones`. A toast says Getting hot at 85 C
   (`src/heat.h`): read the device tree's trips beside it. On Allwinner's
   kernels the crash log also reads why the power chip turned it on and off
   (the `PMIC_*` keys in `etc/default/crashlog`).

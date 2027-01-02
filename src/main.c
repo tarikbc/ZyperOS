@@ -4154,9 +4154,8 @@ void game_idle_say(const app *a)
 
 /* "Getting hot" (src/heat.h, DESIGN.md 11.23): the chip's temperature, read
  * every HEAT_POLL_MS by every screen through idle_due and by a game's tick,
- * and said where it can be seen - Zyper's pop-up on the home and the shelves
- * (heat_watch), a notice over a running game (on_game_tick). The words are
- * short enough for the pop-up's slab without scrolling. */
+ * and said where it can be seen - a toast on the home and the shelves
+ * (heat_watch), a notice over a running game (on_game_tick). */
 heat_state g_heat;
 
 void heat_tick(void)
@@ -4527,8 +4526,7 @@ static void heat_notice(void)
 	notice_pump();
 }
 
-/* The battery's level can't be read, over a game: the empty battery's drawing,
- * held as the heat's */
+/* The battery's level can't be read, over a game: held as the heat's */
 static void batt_blind_notice(void)
 {
 	nq_item it;
@@ -4537,7 +4535,7 @@ static void batt_blind_notice(void)
 	memset(&it, 0, sizeof it);
 	it.kind = NQ_ALERT;
 	it.ms = DS_MS_HOLD_HEAT;
-	it.art = TOASTART_BATTERY_LOW;
+	it.art = TOASTART_BATTERY_UNKNOWN;
 	it.tone = TOAST_WARNING;
 	snprintf(it.head, sizeof it.head, "%s", T(S_BATTBLIND_HEAD));
 	snprintf(it.body, sizeof it.body, "%s", T(S_BATTBLIND_LINE));
@@ -6607,23 +6605,25 @@ void up_cancel(void)
 }
 
 /* System Update's news, said once per release (DESIGN.md 11.17): a new
- * release a look found, and a download done in the background. Zyper's
- * bubble on the shelf (the heat pop-up's, with these words), or a notice
- * over a game; one that comes over a menu waits for the shelf. */
+ * release a look found, and a download done in the background. A toast on the
+ * shelf, or a notice over a game; one that comes over a menu waits for the
+ * shelf. */
 static char g_up_news[2][160];
+static bool g_up_news_room;       /* it is that the card has no room for one */
 
-static void up_news(const char *key, const char *fmt, const char *version, bool in_game)
+static void up_news(const char *key, str_id words, const char *version, bool in_game)
 {
 	char told[40] = "";
 
 	db_get_str(db_dev(), key, told, sizeof told, "");
 	if (!version[0] || !strcmp(told, version)) return;
 	db_set_str(db_dev(), key, version);
-	snprintf(g_up_news[0], sizeof g_up_news[0], fmt, version);
+	snprintf(g_up_news[0], sizeof g_up_news[0], T(words), version);
+	g_up_news_room = words == S_UPDATE_NEWS_ROOM;
 	snprintf(g_up_news[1], sizeof g_up_news[1], "%s", T(S_UPDATE_NEWS_WHERE));
 	fprintf(stderr, "update: news: %s\n", g_up_news[0]);
 	if (in_game) {
-		nq_item it = { .kind = NQ_SET, .ms = 5000 };
+		nq_item it = { .kind = NQ_SET, .ms = 5000, .art = g_up_news_room ? TOASTART_CARD : TOASTART_UPDATE };
 
 		snprintf(it.head, sizeof it.head, "%s", T(S_SYSMENU_UPDATE));
 		snprintf(it.body, sizeof it.body, "%s", g_up_news[0]);
@@ -6649,7 +6649,7 @@ static void start_reached_home(void)
 
 /* The last start's restart (src/lastboot.h, DESIGN.md 11.70): this start's
  * summary read against the card's copy the first time the shelf comes round;
- * when it is new, said in Zyper's bubble as soon as nothing else of his is up,
+ * when it is new, said in Zyper's bubble as soon as nothing else is up,
  * and the card's copy written then, so it is said once. 0 not read yet, 1 to
  * be said, 2 said or nothing to say. */
 static int      g_lb_state;
@@ -6681,6 +6681,12 @@ static void lastboot_crash_seen(const char *record)
 	lastboot_crash(&g_lb_crash, when, ZYPEROS_VERSION, plat_profile()->id);
 }
 
+/* Whether the shelf has something up that the messages below wait for: the
+ * bubble of the last start's restart, which waits for a press, and the song's
+ * and the library's toasts, which a toast would take the place of. Toasts among
+ * themselves take turns (src/hometoast.h). */
+static bool news_wait(void) { return g_bootpop.on || g_songpop.on || g_libpop.on; }
+
 static void lastboot_watch(void)
 {
 	char path[512], code[48];
@@ -6707,42 +6713,35 @@ static void lastboot_watch(void)
 		}
 		g_lb_state = 1;
 	}
-	if (g_lb_state != 1 || g_heatpop.on || g_songpop.on || g_libpop.on) return;
-	heatpop_show(plat_now_ms());
-	lastboot_bubble(&g_lb_say);
+	if (g_lb_state != 1 || news_wait() || hometoast_on()) return;
+	bootpop_show(&g_lb_say, plat_now_ms());
 	lastboot_code(&g_lb_say, code, sizeof code);
 	fprintf(stderr, "lastboot: said %s (%s), %s\n", code, g_lb_say.time[0] ? g_lb_say.time : "no date",
 	        lastboot_write(path, &g_lb_say) ? "kept for About" : "not kept: the card's copy would not write");
 	g_lb_state = 2;
 }
 
-/* The battery's level can't be read (src/battempty.h's batt_blind): Zyper says
- * it on the shelf, once a start, when nothing else of his is up */
+/* The battery's level can't be read (src/battempty.h's batt_blind): said on the
+ * shelf, once a start */
 static void batt_blind_watch(void)
 {
-	if (g_heatpop.on || g_songpop.on || g_libpop.on || !batt_blind_take(&g_batt_blind)) return;
+	if (news_wait() || !batt_blind_take(&g_batt_blind)) return;
 	fprintf(stderr, "battery: no level to read, said on the shelf\n");
-	heatpop_show(plat_now_ms());
-	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", T(S_BATTBLIND_ZYPER));
-	snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_BATTBLIND_LINE));
+	shelf_say(TOASTART_BATTERY_UNKNOWN, TOAST_WARNING, T(S_BATTBLIND_HEAD), T(S_BATTBLIND_LINE), DS_MS_HOLD_HEAT);
 }
 
-/* The shelf's pass: the news up in Zyper's bubble, when there is some and
- * nothing else of his is up */
+/* The shelf's pass: System Update's news, when there is some */
 static void up_news_watch(void)
 {
-	unsigned now = plat_now_ms();
-
-	if (!g_up_news[0][0] || g_heatpop.on || g_songpop.on || g_libpop.on) return;
-	heatpop_show(now);
-	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", g_up_news[0]);
-	snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", g_up_news[1]);
+	if (!g_up_news[0][0] || news_wait()) return;
+	shelf_say(g_up_news_room ? TOASTART_CARD : TOASTART_UPDATE, g_up_news_room ? TOAST_WARNING : TOAST_PLAIN,
+	          g_up_news[0], g_up_news[1], DS_MS_HOLD_HEAT);
 	g_up_news[0][0] = '\0';
 }
 
-/* Unlocks that had waited - earned offline - on the account now: said once,
- * in Zyper's bubble on the shelf, as the update's news is. Counted up until
- * it is said, so two passes close together make one notice. */
+/* Unlocks that had waited - earned offline - on the account now: said once, on
+ * the shelf, as the update's news is. Counted up until it is said, so two
+ * passes close together make one notice. */
 static int g_ra_news;
 
 static void ra_sent_news(int n)
@@ -6754,27 +6753,23 @@ static void ra_sent_news(int n)
 
 static void ra_news_watch(void)
 {
-	unsigned now = plat_now_ms();
+	char head[96];
 
-	if (g_ra_news <= 0 || g_heatpop.on || g_songpop.on || g_libpop.on || g_up_news[0][0]) return;
-	heatpop_show(now);
-	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, TN(S_CHEEVOS_SENT, g_ra_news), g_ra_news);
-	snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_CHEEVOS_SENT_WHERE));
+	if (g_ra_news <= 0 || news_wait()) return;
+	snprintf(head, sizeof head, TN(S_CHEEVOS_SENT, g_ra_news), g_ra_news);
+	hometoast_about(TOASTART_TROPHY, TOAST_DONE, head, T(S_CHEEVOS_SENT_WHERE), false);
 	g_ra_news = 0;
 }
 
-/* A download that went on behind the screens has ended well: said once, in
- * Zyper's bubble on the shelf ("Downloads done", "41 covers · 150 achievement
- * sets"), as the update's news is; and the side lights' done (dlq's lanes) */
+/* A download that went on behind the screens has ended well: said once, on the
+ * shelf ("Downloads done", "41 covers · 150 achievement sets"), as the update's
+ * news is; and the side lights' done (dlq's lanes) */
 static void dl_news_watch(void)
 {
-	char l1[96], l2[160];
+	char head[96], body[160];
 
-	if (g_heatpop.on || g_songpop.on || g_libpop.on || g_up_news[0][0]) return;
-	if (!downloads_news(l1, sizeof l1, l2, sizeof l2)) return;
-	heatpop_show(plat_now_ms());
-	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", l1);
-	snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", l2);
+	if (news_wait() || !downloads_news(head, sizeof head, body, sizeof body)) return;
+	shelf_say(TOASTART_DOWNLOAD, TOAST_DONE, head, body, 0);
 }
 
 /* The update's own clock, every 2 s, from every screen's loop through
@@ -6794,14 +6789,14 @@ void tick_update_daily(bool in_game)
 	if (t - t_boot0 < 30000 || !up_have()) return;
 	v = up_view(true);
 	/* The system's newer ZyperOS found no room on the card at this start */
-	if (su_no_room(v)) up_news("update.room_told", T(S_UPDATE_NEWS_ROOM), v->room_version, in_game);
+	if (su_no_room(v)) up_news("update.room_told", S_UPDATE_NEWS_ROOM, v->room_version, in_game);
 	if (v->st.state == SU_UNSUPPORTED) return;
 	/* The news: a release found, and one ready */
 	if (!v->running && v->st.state == SU_AVAILABLE)
-		up_news("update.told", v->st.drive && v->drive ? T(S_UPDATE_NEWS_DRIVE) : T(S_UPDATE_NEWS_AVAILABLE),
+		up_news("update.told", v->st.drive && v->drive ? S_UPDATE_NEWS_DRIVE : S_UPDATE_NEWS_AVAILABLE,
 		        v->st.version, in_game);
 	if (!v->running && v->st.state == SU_READY)
-		up_news("update.ready_told", T(S_UPDATE_NEWS_READY), v->st.version, in_game);
+		up_news("update.ready_told", S_UPDATE_NEWS_READY, v->st.version, in_game);
 	if (g_up_channel_due && !v->running) {
 		g_up_channel_due = false;
 		up_spawn("check");
@@ -9304,9 +9299,9 @@ static bool restart_said_keys(app *a)
 {
 	int b;
 
-	if (!g_heatpop.on || !g_heatpop.wait) return false;
+	if (!g_bootpop.on || g_bootpop.away) return false;
 	if (a->in.pressed[IN_X]) {
-		g_heatpop.on = false;
+		g_bootpop.on = false;
 		fprintf(stderr, "lastboot: X opened Report a Bug\n");
 		uisound_play(DS_SOUND_ACCEPT);
 		report_screen(a);
@@ -9315,7 +9310,7 @@ static bool restart_said_keys(app *a)
 	for (b = 0; b < IN_COUNT; b++)
 		if (a->in.pressed[b]) {
 			fprintf(stderr, "lastboot: put away by a press\n");
-			heatpop_away(plat_now_ms());
+			bootpop_away(plat_now_ms());
 			break;
 		}
 	return false;
@@ -10098,6 +10093,7 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_songpop_ms = atoi(argv[++i]);
 		}
+		else if (!strcmp(argv[i], "--songpop-mp4")) shot_songpop_mp4 = true;
 		else if (!strcmp(argv[i], "--libpop") && i + 1 < argc) {
 			shot_libpop = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
@@ -10466,7 +10462,6 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--ranews") && i + 1 < argc) {
 			shot_ranews = atoi(argv[++i]);
-			if (shot_heatpop < 0) shot_heatpop = 3000;
 		}
 		/* --achtab STATE: the in-game menu's Achievements tab (--gm-tab 3) in
 		 * one state, a made-up set for list and all: list, all (every one
@@ -10503,16 +10498,13 @@ int main(int argc, char *argv[])
 		 * ends ("stage=K1;reason=W;kernel_time=0.62") */
 		else if (!strcmp(argv[i], "--lastboot") && i + 1 < argc) {
 			shot_lastboot = argv[++i];
-			if (shot_heatpop < 0) shot_heatpop = 3000;
 		}
-		/* Zyper's bubble saying that the battery can't be read */
-		else if (!strcmp(argv[i], "--battblind")) {
-			shot_battblind = true;
-			if (shot_heatpop < 0) shot_heatpop = 3000;
-		}
+		/* The home's own messages (src/shots.c) */
+		else if (!strcmp(argv[i], "--battblind")) shot_battblind = true;
+		else if (!strcmp(argv[i], "--dlnews")) shot_dlnews = true;
+		else if (!strcmp(argv[i], "--gfxnote") && i + 1 < argc) shot_gfxnote = argv[++i];
 		else if (!strcmp(argv[i], "--upnews") && i + 1 < argc) {
 			shot_upnews = argv[++i];
-			if (shot_heatpop < 0) shot_heatpop = 3000;
 		}
 		/* What's New scrolled N lines (System Update's page) */
 		else if (!strcmp(argv[i], "--update-scroll") && i + 1 < argc) {
@@ -12494,7 +12486,7 @@ int main(int argc, char *argv[])
 		/* ...and a Bluetooth headset is the launcher's again, for it and
 		 * the interface sounds, once the game's has let it go (aout_apply) */
 		aout_on_shelf();
-		/* ...and Zyper says each new song while it is up here */
+		/* ...and a toast says each new song while it is up here */
 		song_watch();
 		/* ...and "Getting hot", when the chip has passed the trip */
 		heat_watch();
@@ -12593,7 +12585,7 @@ int main(int argc, char *argv[])
 				Uint32 rest = IDLE_POLL_MS;
 
 				if (texload_idle() && !mp4c_playing() && !g_xs.on && !share_polls() && !g_songpop.on &&
-				    !libpop_drawn() && !g_heatpop.on && plat_osd_until() == UINT32_MAX) {
+				    !libpop_drawn() && !g_bootpop.on && plat_osd_until() == UINT32_MAX) {
 					Uint32 due = g_redraw_at < g_focus_at ? g_redraw_at : g_focus_at;
 
 					if (last_render + HEARTBEAT_MS < due) due = last_render + HEARTBEAT_MS;

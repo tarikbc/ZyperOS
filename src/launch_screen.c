@@ -249,7 +249,8 @@ void port_graphics_said(app *a)
 
 	if (portgfx_failed_key(plat_flag(PORTGFX_SAID), key, sizeof key) && a->screen == SCREEN_GAMES && l->count > 0) {
 		portgfx_key(a->sys.systems[shelf_owner(a, a->sys_cursor, at)].tag, l->items[at].file, mine, sizeof mine);
-		if (!strcmp(key, mine)) shelf_note_say(l->items[at].title, T(S_GAMEMENU_GRAPHICS_OPENGL_NOW));
+		if (!strcmp(key, mine))
+			hometoast_about(TOASTART_CHIP, TOAST_WARNING, l->items[at].title, T(S_GAMEMENU_GRAPHICS_OPENGL_NOW), false);
 	}
 	unlink(plat_flag(PORTGFX_SAID));
 }

@@ -451,24 +451,25 @@ float hometoast_over_bar(int *x0, int *x1)
 	return g_live_over.k;
 }
 
-int hometoast_over(const char *news, const char *detail, int stand_w)
+int hometoast_over(const char *news, const char *detail, toastart_id art)
 {
 	/* The news in the pixels it slides by: its own face's */
-	const int room = notice_room(stand_w);
+	const int room = notice_room(art);
 	const int n = (int)((notice_head_w(news) - room) / notice_head_k());
 	const int d = ui_text_width(ui_font(UI_F_META), detail) - room;
 
 	return n > d ? n : d;
 }
 
-bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w, unsigned phase,
+bool hometoast_live(SDL_Renderer *r, const char *news, toastart_id art, int detail_w, unsigned phase,
                     float alpha, float rise, toast_live *out)
 {
 	static char said[256];
-	static int was_stand, was_w;
+	static toastart_id was_art;
+	static int was_w;
 	TTF_Font *fh = ui_font(UI_F_TITLE), *fb = ui_font(UI_F_META);
 	const float u = notice_scale(), k = notice_head_k();
-	const int room = notice_room(stand_w), full = notice_head_w(news);
+	const int room = notice_room(art), full = notice_head_w(news);
 	const bool slides = full > room;
 	const int head_w = slides ? room : full;
 	const toast_box *b = &g_live.box;
@@ -481,13 +482,13 @@ bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w
 	 * again only where that line is the longer one */
 	if (detail_w < head_w) detail_w = head_w;
 	ui_fit_drawn(news);
-	if (!g_live.px || g_live.theme != theme_index() || was_stand != stand_w || was_w != detail_w || strcmp(said, news)) {
+	if (!g_live.px || g_live.theme != theme_index() || was_art != art || was_w != detail_w || strcmp(said, news)) {
 		made_drop(&g_live);
 		g_live.theme = theme_index();
 		g_live.secret = names(news);
-		g_live.px = notice_slab(slides ? NULL : news, stand_w, head_w, detail_w, g_live.theme, &g_live.box);
+		g_live.px = notice_slab(slides ? NULL : news, art, head_w, detail_w, g_live.theme, &g_live.box);
 		g_live.serial++;
-		was_stand = stand_w;
+		was_art = art;
 		was_w = detail_w;
 		snprintf(said, sizeof said, "%s", news);
 	}
@@ -510,8 +511,7 @@ bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w
 		SDL_RenderSetScale(r, sx, sy);
 	}
 	*out = (toast_live){ .x = (int)lroundf(at.x + b->text_x / u),
-	                     .top = (int)lroundf(at.y + b->body_base / u) - TTF_FontAscent(fb), .w = room,
-	                     .cx = at.x + (b->tile.x + b->tile.w / 2.0f) / u, .cy = at.y + b->slab_h / 2.0f / u };
+	                     .top = (int)lroundf(at.y + b->body_base / u) - TTF_FontAscent(fb), .w = room };
 	return true;
 }
 

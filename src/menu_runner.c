@@ -234,7 +234,7 @@ bool pace_busy(const app *a)
 	for (b = 0; b < IN_COUNT; b++)
 		if (a->in.pressed[b] || a->in.down[b]) return true;
 	return g_pframe.moving || plat_osd_until() != REDRAW_NEVER || texload_ready() ||
-	       g_songpop.on || g_heatpop.on;
+	       g_songpop.on || g_bootpop.on;
 }
 
 /* The memory's slower clock, said once a change, for whichever screen is up:

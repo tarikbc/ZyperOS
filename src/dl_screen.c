@@ -4236,7 +4236,7 @@ bool downloads_news(char *l1, size_t n1, char *l2, size_t n2)
 	snprintf(l1, n1, "%s", T(S_DOWNLOADS_DONE_NEWS));
 	if (np == 2) snprintf(l2, n2, "%s \xc2\xb7 %s", parts[0], parts[1]);
 	else if (np == 1) snprintf(l2, n2, "%s", parts[0]);
-	else snprintf(l2, n2, "%s", T(S_DOWNLOADS_OFFLINE_NOW));
+	else i18n_sentence(T(S_DOWNLOADS_OFFLINE_NOW), l2, n2);
 	return true;
 }
 

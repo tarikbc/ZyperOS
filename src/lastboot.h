@@ -10,7 +10,7 @@
  * key=value): why (reason), where it stopped (stage), when (kernel_time,
  * the kernel's clock at its last line, and the date). This reads it.
  *
- * Said once, by Zyper's bubble on the home (11.23's, with the code and X for
+ * Said once, by Zyper's bubble on the home (11.70, with the code and X for
  * Report a Bug, whose link carries the code to the Board), and kept for
  * LASTBOOT_KEEP_DAYS in a row of About ZyperOS's first page, so the code is
  * still there after the bubble has gone, with A for Report a Bug.
@@ -131,8 +131,8 @@ bool lastboot_row(const lastboot *kept, long now);
 /* The launcher's side, not pure: lastboot_watch (src/main.c), once a pass
  * of the shelf, reads this start's summary (LASTBOOT_RUN, or
  * $ZYPEROS_LASTBOOT_RUN on a computer) against the card's copy the first
- * time, and when it is new has Zyper's bubble say it (lastboot_bubble,
- * src/shelf_draw.c) as soon as nothing else of his is up, and writes the
+ * time, and when it is new has Zyper's bubble say it (bootpop_show,
+ * src/shelf_draw.c) as soon as no toast is up, and writes the
  * card's copy then. lastboot_about (src/lastboot_ui.c): the About row's
  * value, the code, while the card's copy is within LASTBOOT_KEEP_DAYS;
  * false for no row. */

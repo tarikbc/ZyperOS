@@ -1236,24 +1236,31 @@ EXTRA.setdefault("card2-empty-read-of", ("empty", "", ["--ways", "card2-read:431
 EXTRA.setdefault("card2-empty-check", ("empty", "", ["--ways", "card2-check:0/0@2600", "--card2", "busy"]))
 EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82", "--card2", "busy"]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
-# end, the corner's mark of a download behind the shelf, and Zyper's news
+# end, the corner's mark of a download behind the shelf, and its news
 # (drive: a release ZyperOS Installer put on the card over Flash Drive)
 EXTRA.setdefault("update-notes-end", ("demo", "PS1", ["--update", "--update-scroll", "99"]))
 EXTRA.setdefault("update-mark", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82 update=42"]))
 for _k in ("available", "ready", "drive", "room"):
     EXTRA.setdefault("update-news-" + _k, ("demo", "PS1", ["--upnews", _k]))
+# The home's own toasts: the battery's level can't be read (src/battempty.h),
+# the chip is hot, a download behind the screens ended, the menu music's song
+# and MP4's track, a port draws with OpenGL again
+EXTRA.setdefault("battblind", ("demo", "PS1", ["--battblind"]))
+EXTRA.setdefault("heatpop", ("demo", "PS1", ["--heatpop", "0"]))
+EXTRA.setdefault("dlnews", ("demo", "PS1", ["--dlnews"]))
+EXTRA.setdefault("songpop", ("demo", "PS1", ["--songpop", "Batman|Stage 1 - Gotham City"]))
+EXTRA.setdefault("songpop-mp4", ("demo", "PS1", ["--songpop", "John Mayer|Neon", "--songpop-mp4"]))
+EXTRA.setdefault("gfxnote", ("demo", "PS1", ["--gfxnote", "Half-Life"]))
 # The last start's restart (DESIGN.md 11.70): Zyper's bubble with the
 # longest code of a start that did not finish and of a freeze while playing,
 # and About ZyperOS's Last Restart row, from the card's copy said yesterday
-# ...and that the battery's level can't be read (src/battempty.h), once a start
-EXTRA.setdefault("battblind", ("demo", "PS1", ["--battblind"]))
 EXTRA.setdefault("lastboot-start", ("demo", "PS1", ["--lastboot", "stage=L1;reason=W;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-froze", ("demo", "PS1", ["--lastboot", "stage=H;reason=P;kernel_time=18342.5"]))
 EXTRA.setdefault("lastboot-reset", ("demo", "PS1", ["--lastboot", "stage=L1;reason=E;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-wifi", ("demo", "PS1", ["--lastboot", "stage=H;reason=E;wifi=usb;kernel_time=4.9"]))
 EXTRA.setdefault("lastboot-crash", ("demo", "PS1", ["--lastboot", "stage=H;reason=C"]))
 EXTRA.setdefault("about-0-restart", ("demo", "PS1", ["--about", "0"]))
-# Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
+# The toast while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.79): the games found so far, and at its end what changed, each count in
 # its forms (one, many), or that nothing did
 EXTRA.setdefault("libpop-found", ("demo", "PS1", ["--libpop", "found:12345"]))

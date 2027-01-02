@@ -311,11 +311,11 @@ system, or one custom color for all.)*
   frame: each mark is a few rects, the lift is the textures the lifts
   already have, tinted, and a system's soft shadow is made once as its still
   arrives.
-- **Zyper off** takes him out of the menus' corner, the song pop-up (11.22),
+- **Zyper off** takes him out of the menus' corner,
   the achievement notice (11.7), the Flash Drive pages and the Scraper page (the heading then
   starts where the tiles do). He stays where he is the moment itself:
-  the boot, the loading loop, the tutorial, Getting hot, the battery and the
-  charging screens.
+  the boot, the loading loop, the tutorial, the last start's restart, the
+  battery and the charging screens.
 - The bar over a game and over a port follows the look too: the launcher
   writes its colors into the theme file beside the theme's word (themefile.h).
 - Pink, red, orange and yellow sit near **favorite**, **warning** and
@@ -1041,7 +1041,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **show-fade** | 800 | - | ...and fades into it, linear |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19) |
 | **load-in** | 200 | fade | ...and the loading picture coming in over what the panel showed |
-| **hold-scan** | 1000 | - | how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once) |
+| **hold-scan** | 1000 | - | how long a card read again after a start was to go on before a toast said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once) |
 | **rest-read** | 600 | - | both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle |
 | **hold-steady** | 1000 | - | ...and a stick's outline steady this long, every way reached, before that stick is done by itself |
 | **hold-low-battery** | 6000 | - | the low-battery start screen before the handheld powers off |
@@ -1279,13 +1279,9 @@ menus:
   860 ms and settles. A move does nothing to him, and any press drops a
   return he had booked and starts him back from where he is. He never
   covers a row. *(My pick in the Zyper lab, 2026-11-04.)*
-- **The menu music's new song** (11.22): on the home and the games shelf,
-  on a toast's tile with the song's name beside him; he hops and pants as it
-  comes, and breathes and blinks while it stays. *(2026-11-06.)* The
-  same toast says MP4's track when L2/R2 move MP4 from the shelf.
-- **Getting hot** (11.23): on the home and the shelves when the chip passes
-  85 C, up from under the bottom edge at the left with his own bubble, as in
-  the tutorial; he hops and pants as he comes.
+- **The last start's restart** (11.70): on the home, up from under the bottom
+  edge at the left with his own bubble, as in the tutorial; he hops and pants
+  as he comes, and waits for a press.
 - **A battery too low to start** (11.24): the first screen, large, his head
   cocked with his tongue in; the power-off from where he stands, or a hop
   and a pant when a charger goes in.
@@ -1302,7 +1298,10 @@ menus:
   take. While the list is fetched he is his loading loop. *(2026-12-23: I
   asked for more illustration on the store's states.)*
 
-Apart from that pop-up he is never on the shelf; he is over a game only in
+Apart from that bubble he is never on the shelf: every short message there is a
+toast with a drawing of what it is about (11.8), not his *(2027-01-02: the songs,
+Getting hot, the battery, the news and the library were his until then, in two
+looks, and a message had one look on the home and another in a menu)*; he is over a game only in
 that notice, never more than one at a time, and his lime is the system's
 lime: he does not get a color of his own.
 
@@ -2926,6 +2925,14 @@ most answers were a menu panel over the shelf, with words alone.)*
   none.
 - **The drawing** is what it is about: the trash can for what was deleted, the
   card, the key, the Wi-Fi fan.
+- **The home's own messages are toasts too**, never Zyper's bubble: the chip is hot
+  (the thermometer), the battery has no level to read (a battery with a question
+  mark), an update (the handheld with an arrow up; the card when it has no room
+  for one), downloads done (an arrow into a tray), achievements sent (the
+  trophy), the menu music's song (a note), MP4's track (its tape), the library
+  read again (two cartridges), a port back on OpenGL (the chip). Zyper speaks in
+  the tutorial, for the first games, and when the last start ended by itself
+  (11.70), which waits for a press and has Report a Bug.
 - **The sign** is the cross for what was tried and did not work, the triangle
   for what the player has to do first, the check for what is done. Other news
   has none.
@@ -4616,7 +4623,7 @@ again, and goes on if the update fits now *(2026-11-22: say how much it needs, a
 Check Again)*. When it is the system that holds a newer ZyperOS and its start found no
 room for it, the page says the same between the two versions, and A is **Restart Now**,
 as the start is what looks again; once there is room the line under is "goes in at the
-next start". Zyper's bubble on the shelf says it once a version: "No room on the card for
+next start". A toast on the shelf says it once a version: "No room on the card for
 ZyperOS 1.1.3", over the row to open *(2026-12-23)*. The buttons at the foot, centered on y 714: 11.9's glyph at 48
 and its word in **meta** **text-soft**, 40 between pairs. A is the page's
 action (Download, Continue, Restart Now, Look Again, Try Again), B is Back
@@ -4627,14 +4634,12 @@ removed, nothing is staged, and the page is the one before it, with Download.
 Cancel is not on the page once the update is ready or a system is being
 installed. It is the Scraper's Stop on this page (11.19). Opened with a network and no look
 in the last ten minutes, it looks at once. It also looks each time Wi-Fi
-connects and once a day, and a release it finds is said once, by Zyper's
-bubble on the shelf (11.23's, "ZyperOS 1.0.4 is ready to download" over
-"Open MENU > System Update.", the lines balanced onto two each (the
-second onto three for the last start's restart, 11.70), no
-thermometer) or as a notice over a game. A download goes on behind every
+connects and once a day, and a release it finds is said once, on a toast on
+the shelf (11.8, "ZyperOS 1.0.4 is ready to download" over "Open MENU > System
+Update.", held **hold-heat**) or as a notice over a game. A download goes on behind every
 screen and game: the corner shows it (11.12, an arrow into a tray in File
 Transfer's ring, swept as far as the download), Auto Off waits for it, and
-when it is in, Zyper says "ready to install" the same way. One cut short (Wi-Fi
+when it is in, "ready to install" is said the same way. One cut short (Wi-Fi
 gone, the handheld off) goes on by itself from where it stopped once
 Wi-Fi is back, and the page says so: "It goes on from where it stopped
 when Wi-Fi is back." Every state's words are
@@ -4644,7 +4649,7 @@ its own row, the full page, once a day on Wi-Fi.)*
 **Over Flash Drive** *(2026-12-09)*. ZyperOS Installer can put an update in
 `.userdata/<device>/update/drive/` while the card is the computer's
 (docs/updates.md, "Over Flash Drive"). After the eject the launcher looks
-there at once, with no network, and Zyper says it once, as for Wi-Fi: "ZyperOS
+there at once, with no network, and says it once, as for Wi-Fi: "ZyperOS
 1.2.0 is on the card". The page reads as over Wi-Fi with
 three changes: A is **Install** where it would be Download (nothing comes
 from the network), the line under the versions says the size "From the
@@ -5414,29 +5419,27 @@ Pro. design/tools/genclosed.py draws it at the panel's own pixels, so the
 code's modules are whole pixels, and stops where a language does not fit.
 
 ### 11.22 Song pop-up
-Zyper saying the menu music's new song on the home and the games shelf
-*(2026-11-06: Zyper pops up
-with the new song's name whenever the menu music changes)*: whenever a new song starts there - by itself
+The menu music's new song on a toast, on the home and the games shelf
+*(2026-11-06: the new song's name comes up
+whenever the menu music changes)*: whenever a new song starts there - by itself
 at the last one's end, by the shuffle, or by **L2**/**R2** - and never over a
 menu, a game, a port or MP4, nor when the music is off or quiet, nor for a
 song that changed while a menu was open. One track starting over by itself
-is not new. **MENU > Menu Music > Song Pop-up** turns it off. *(2026-12-22,
-with the restart's bubble that waits for a press, 11.70: one Zyper at a
-time.)* A new song while a bubble of his is up on the home (the last
-start's restart, Getting hot, news) is not said over it: it waits, and is
-said as he goes, if it still plays and the home kept the display meanwhile;
-after a menu or Report a Bug it is not said late.
+is not new. **MENU > Menu Music > Song Pop-up** turns it off. One at a time
+*(2026-12-22)*: a new song while another toast is up on the home (Getting hot,
+news), or the bubble of the last start's restart, which waits for a press
+(11.70), is not said over it: it waits, and is said as that one goes, if it still
+plays and the home kept the display meanwhile; after a menu or Report a Bug it is
+not said late.
 
-A toast (11.7), in its place, with Zyper alive on its tile, 56 tall so that the
-top of his hop stays on the screen, with his **focus-small** shadow on Light: the song (its title, else the
+A toast (11.7), in its place, a note on its tile: the song (its title, else the
 file's name tidied: src/bgm_tags.h) over where it is from (the album, which
 for a soundtrack rip is the game, else the artist, else "Now playing"). As
 wide as its longer line and at most a toast's widest; a name wider than that
-scrolls as a marquee does. With Zyper off there is no tile.
+scrolls as a marquee does.
 
 In over **quick** on **out**, sliding down 14 as it fades up (the bar's
-motion, 11.6); he hops and pants as each song comes, and breathes and blinks
-while it stays. Held **hold-long** after the last change, or until a name
+motion, 11.6). Held **hold-long** after the last change, or until a name
 that scrolls has reached its end and rested there, whichever is longer; out
 over **fade-out**. A new song while it is up changes the words where it is,
 back to full at once if it was fading, with no second slide: songs do not
@@ -5446,14 +5449,14 @@ library's pop-up (11.79) shares its place, one slab at a time: while a
 song's is up it has the place, and the library's comes in again after.
 
 **MP4's track.** While MP4 is heard behind the shelf, **L2**/**R2** move MP4
-(11.14), and the same pop-up says MP4's track as the press lands: music and
+(11.14), and the same toast, MP4's tape on its tile, says MP4's track as the press lands: music and
 video the artist (else the album) over the title; a book the book (its
 album, else its author) over the file's title, or, in a file with chapters,
 the book over the chapter as Now Playing names it ("Chapter 3" for one that
 is only a number). It comes up with the file's name, all MP4 knows of a
 track it has only just asked for, and while it is up its words follow
 MP4's - the tags a moment later, the next chapter, the track after one
-that ended - changed in place, with no second hop. R2 on the last track of
+that ended - changed in place. R2 on the last track of
 a queue that does not go round moves nothing and plays **edge**; the
 pop-up still says what plays. It goes when MP4 stops being heard (a
 headset's pause), and **Song Pop-up** Off turns it off too. MP4 moving by
@@ -5463,7 +5466,8 @@ itself is not said: the home header already names its song.
 The chip's temperature said when the kernel slows it down hard *(
 2026-11-06: both built; the picks in the battery and heat lab,
 over a game: the notice with a
-thermometer)*. The Pixel 2's kernel slows the CPU
+thermometer; 2027-01-02: the same toast on the home, in place of Zyper's
+bubble)*. The Pixel 2's kernel slows the CPU
 and GPU at 70 and 85 C and powers off at 115 C; at 85 C, the second step, a
 game gets visibly slower. src/heat.h: read every 5 s from the two thermal
 zones, the hotter counting; said after two readings in a row at 85 C or
@@ -5472,22 +5476,13 @@ chip has been 5 C under it since (80 C), and never within 5 minutes of the
 last time. No sound: the slow-down is nothing the
 player did.
 
-On the home and the shelves Zyper says it himself *(My pick, "Zyper's
-bubble", with my note: a thermometer in it too)*: 220 tall, his middle at
-(200, 632), he comes up from under the bottom edge in **move**, hopping and
-panting - a dog cools off that way - and as he lands his bubble comes in
-beside him in **quick**, sliding up 6: the tutorial's bubble (11.10),
-**text** with **radius.panel** corners and a tail toward him, its top left at
-(334, 452), "I'm getting hot!" in **label** over "Slowing down to cool off."
-in **meta**, both in **ground**, and at their left a thermometer as tall as
-the two lines, its outline in **ground** and its mercury in **warning**.
-Held **hold-heat**, then the bubble out over **fade-out** and Zyper down in
-**exit**. It takes no press, and it goes with the shelf when another screen
+It is the toast (11.7) as a warning, the thermometer on its tile: "Getting hot"
+over "Slowing down to cool off.", held **hold-heat**. On the home and the
+shelves it takes no press, and it goes with the shelf when another screen
 takes the display. Due over a menu, MP4 or the tutorial, it waits for the
-home, and goes unsaid if the chip cools under 85 C first. Over a game it is the
-toast (11.7) as a warning, with the thermometer, held **hold-heat**, ahead of every pop-up waiting (an alert,
-src/noticeq.h). Over a port it is the same notice, put up by portkeys where
-11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms after he starts up) and
+home, and goes unsaid if the chip cools under 85 C first. Over a game it is
+ahead of every pop-up waiting (an alert, src/noticeq.h). Over a port it is the same notice, put up by portkeys where
+11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms in, 0 at rest) and
 `--notice "Slowing down to cool off." "Getting hot" --notice-heat`.
 
 At 115 C the kernel powers the handheld off in order (/sbin/poweroff): the
@@ -5557,11 +5552,9 @@ as with no gauge. src/battempty.h has the rule.
 
 The battery can then run out with no warning, so it is said once a start, off
 the charger (a start on the charger: when the cable comes out), from the
-second reading in a row with no level: on the home and the shelves Zyper's
-bubble as "Getting hot" has it (11.23), "I can't read the battery." over
-"Save your game often."; over a running game a notice held **hold-heat**,
-"Battery level unknown" over the same line, with the empty battery's drawing
-in **warning**. Said in one of the two places, whichever comes first. Host
+second reading in a row with no level: a toast as a warning, held **hold-heat**,
+"Battery level unknown" over "Save your game often.", a battery with a question
+mark on its tile, on the home and the shelves or over a running game. Said in one of the two places, whichever comes first. Host
 shots: `--battblind`, and `--popup battblind` with `--backdrop` for a game's
 picture under it.
 
@@ -10678,7 +10671,7 @@ over a power-off: POWER stops the run. **Done**: **All done**, **Stopped**
 most), the counts, and over the keys `It all works offline now` or `The
 next download starts from what is missing`. A Again (from what is missing,
 once the card is counted), B Close. A run that ends well behind the screens
-says so in Zyper's bubble on the shelf: `Downloads done`, `41 covers · 150
+says so on a toast on the shelf: `Downloads done`, `41 covers · 150
 achievement sets`.
 
 The top bar's download mark (11.12) is the row's whole 30: its ring and its
@@ -13940,7 +13933,11 @@ the Pixel 2, whose kernel keeps its log across a reset (pstore); the Brick
 and the Smart Pro keep none yet, so there it never shows. The launcher says
 it once (src/lastboot.h):
 
-- **Zyper's bubble on the home** (11.23's, as System Update's news): "I had
+- **Zyper's bubble on the home**: 220 tall, his middle at (200, 632), he comes
+  up from under the bottom edge in **move**, hopping and panting, and as he lands
+  his bubble comes in beside him in **quick**, sliding up 6: the tutorial's
+  (11.10), **text** with **radius.panel** corners and a tail toward him, its top
+  left at (334, 452), its words in **ground**. "I had
   to restart!" in **label**, and in **meta**, balanced on up to three lines,
   "The last start did not finish. Code K1W · 0.6 s." A freeze after the home
   says "The handheld froze." first. A restart over the reset line, after the
@@ -13952,12 +13949,12 @@ it once (src/lastboot.h):
   a Bug** in **meta** **ground**, the row a hint's 44 high; the bubble grows
   upward by it, its tail where it was. **X** opens Report a Bug (11.84) at
   once, **accept**, and its link has the code; B there comes back to the
-  home, the bubble gone. He takes no **hold-heat** here: he waits for a
-  press. Any other press puts him away from the hold's end (the bubble out
+  home, the bubble gone. He has no time of his own: he waits for a
+  press. Any other press puts him away (the bubble out
   over **fade-out**, Zyper down in **exit**) and still does its own job, so
   he never holds the home up, and X is the home's own again once he is
   gone. A screen that takes the display by itself does not put him away,
-  nor does a pass of the home that comes late, as his other words go: he is
+  nor does a pass of the home that comes late: he is
   said once, so he is there, still waiting, when the home is back. Never
   over a game or a menu (it waits for the home), and
   never twice for one report: the card keeps a copy
@@ -14112,9 +14109,9 @@ for the port (`src/portgfx.h`), and the row says OpenGL until the player
 turns it back. Where Vulkan cannot start at all, that same start is drawn
 with OpenGL; where the port ended by itself before its first frame, it is
 started once more at once, with OpenGL, in the same press of A (once,
-and not when the player or POWER ended it). Back on the shelf, Zyper's
-slab (the song pop-up's, 11.12) says it for hold-long, the port's name
-over "Starts with OpenGL now", whatever Song Pop-up is set to (picked
+and not when the player or POWER ended it). Back on the shelf, a
+toast says it, the chip with the warning's triangle on its tile, the port's name
+over "Starts with OpenGL now." (picked
 2026-12-23, with the row on the details page alone and its values the
 names alone). A port with save states (`portstates.txt`) shows **Default** and
 always starts with OpenGL, whatever was picked before: a state must come
@@ -15280,11 +15277,10 @@ of 2026-12-11.)*
 
 **What.** A start shows the saved library at once (`src/savedlib.h`) and
 reads the card again on a thread of its own once the first frame's art is
-in (`lib_read_step`, `lib_check`). While that read goes on, Zyper says
-so in a pop-up on the home and the games shelf: the song pop-up's slab
-(11.22) in its place, the top at y 96, with **"Updating the library"** in
-**label** **text** under the games found so far in **meta** **text-dim**
-("1240 games found", its digits tabular). Nothing waits for it: every press
+in (`lib_read_step`, `lib_check`). While a read the player asked for goes on, a
+toast on the home and the games shelf says so, in the song pop-up's place
+(11.22), two cartridges on its tile: **"Updating the library"** over the games
+found so far ("1240 games found", its digits tabular). Nothing waits for it: every press
 works as before, a game starts, a menu opens; the pop-up is never drawn over
 a menu, a game or MP4's screens, and comes in again when the shelf is back.
 
@@ -15306,7 +15302,7 @@ nobody asked for, shows nothing while it reads, however long it takes: on a
 big card the read is long and, with nothing added, it is the same on every
 start, so a pop-up for it said "Updating the library" and then "No new games"
 each time. In over **quick** on **out**, sliding down 14 as it fades up, as
-the song's; Zyper hops as it comes and breathes and blinks while it stays.
+the song's.
 
 **The count.** On a read the player asked for, the games it has found so far, growing as it reads:
 each folder's games are said one by one while its directory is read
@@ -15315,14 +15311,14 @@ thousands counts up on a card that reads slowly. It never goes back.
 
 **At the end.** The shelves are built again, the place kept, and the
 pop-up says what changed, a fact a line, where it was: the new games
-("4307 new games"), or the games gone when none came, under the systems
-that came ("4 new systems"), else the games gone beside new ones, else "On
-the shelves now". A read the player asked for that found nothing new says "No new
-games" under "The card is as the shelves show it"; a read nobody asked for
+("4307 new games"), or the games gone when none came, over the systems
+that came ("4 new systems"), else the games gone beside new ones, else "Your
+shelves are up to date." A read the player asked for that found nothing new says
+"No new games" over the same line; a read nobody asked for
 never does. A new and a gone game
 are counted by their files against what the shelf showed, so a renamed one
-is both. Held **hold-short** from the end, then out over **fade-out**; Zyper
-hops again as it changes, with no second slide. A start's read, or one the
+is both. Held **hold-short** from the end, then out over **fade-out**; it
+changes in place, with no second slide. A start's read, or one the
 files File Transfer brought began, says nothing unless games came or went,
 and then it comes in from nothing with only what changed; a read asked for
 always says its end. A read that learns partway that something changed does
@@ -15339,11 +15335,9 @@ same time; the focused system's name and count fade up in **quick**. The
 Grid's own glide (11.1) moves its tiles. On a games shelf the shelf changes
 in place, as before.
 
-**One Zyper at a time.** The song's pop-up has the place while it is up;
-Zyper's bubbles with news (11.70, System Update's, Downloads') wait while
-the library's is up, as they wait for the song's. And the song's waits for
-a bubble of his (11.22): the restart's holds until a press, so without it
-each new song came up over him. The thread that reads the
+**One at a time.** The song's toast has the place while it is up; the restart's
+bubble (11.70) waits while the library's is up, as it waits for the song's. And
+the song's waits for that bubble (11.22), which holds until a press. The thread that reads the
 card hands the count to the frame through one atomic number; the shelves
 are built on the frame's own thread, as before.
 

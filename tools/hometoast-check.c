@@ -46,7 +46,7 @@ const char *private_plain(const char *s) { return s; }
 float notice_scale(void) { return 1.0f; }
 float notice_head_k(void) { return 1.0f; }
 int notice_head_w(const char *s) { return (int)strlen(s) * 10; }
-int notice_room(int stand_w) { return 800 - stand_w; }
+int notice_room(toastart_id art) { return art ? 740 : 800; }
 
 static uint8_t *slab(toast_box *b)
 {
@@ -69,9 +69,9 @@ uint8_t *notice_pixels(const notice *n, int ix, int key_w, const char *word, toa
 	return slab(b);
 }
 
-uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int ix, toast_box *b)
+uint8_t *notice_slab(const char *head, toastart_id art, int head_w, int body_w, int ix, toast_box *b)
 {
-	(void)head; (void)stand_w; (void)head_w; (void)body_w; (void)ix;
+	(void)head; (void)art; (void)head_w; (void)body_w; (void)ix;
 	return slab(b);
 }
 
@@ -146,7 +146,7 @@ static void frame(void)
 	if (now < live_till && !hometoast_on()) {
 		toast_live at;
 
-		hometoast_live(r, "A song", 60, 100, 0, 1.0f, 0.0f, &at);
+		hometoast_live(r, "A song", TOASTART_SONGS, 100, 0, 1.0f, 0.0f, &at);
 		redraw_now();
 	}
 	hometoast_draw(r);

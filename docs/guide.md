@@ -1183,7 +1183,7 @@ page and it goes on: the corner by the battery shows an arrow into a tray in
 a ring that fills as it goes, and MENU's Downloads row says how far. Open
 the page again to see it where it is, or how it ended. While you play a game
 it waits, and it goes on when you leave the game. When it ends well behind
-the screens, Zyper says so on the shelf (`Downloads done`, `41 covers · 150
+the screens, a message says so on the shelf (`Downloads done`, `41 covers · 150
 achievement sets`). Powering off stops it; the next one starts from what is
 missing.
 
@@ -1202,7 +1202,7 @@ Covers go over USB or Wi-Fi File Transfer too: drag a console's `.media` folder 
 
 ### Achievements
 
-Sign in under **MENU > Downloads > Settings > RetroAchievements** with your RetroAchievements account. A game's first start needs Wi-Fi, to identify the game and fetch its achievements. From then on it plays offline too: what you unlock without Wi-Fi shows at once, with its notice and Zyper, and waits on the card. When the handheld is on Wi-Fi again, on the shelf, the waiting unlocks go to your account by themselves, and Zyper says how many went. Each one is dated when you earned it, up to 14 days back, the most RetroAchievements takes.
+Sign in under **MENU > Downloads > Settings > RetroAchievements** with your RetroAchievements account. A game's first start needs Wi-Fi, to identify the game and fetch its achievements. From then on it plays offline too: what you unlock without Wi-Fi shows at once, with its notice and Zyper, and waits on the card. When the handheld is on Wi-Fi again, on the shelf, the waiting unlocks go to your account by themselves, and a message at the top says how many went. Each one is dated when you earned it, up to 14 days back, the most RetroAchievements takes.
 
 While some wait, the game's list says how many under its name, and an achievement opened with A says "earned, not sent yet". A game you have never played with Wi-Fi says "not checked yet" on its Achievements row, and A on the row says how it gets its achievements. A game ZyperOS cannot identify says so instead, with or without Wi-Fi: "not for this system" for systems whose games are all discs it has no reader for (Sega CD, Saturn, 3DO, Neo Geo CD), and "not for this file" for a kind of file it cannot read where another works, like a PlayStation `.ccd` (a `.cue` and `.bin` gets its achievements). Offline unlocks are softcore, the only mode ZyperOS plays. Play a Game Boy Advance game on mGBA, the default, for its achievements: RetroAchievements lists gpSP, the other GBA core, as a core not to use for them.
 
@@ -2763,7 +2763,7 @@ System Update does not change the card's boot files: the boot loader, its script
 
 Without Wi-Fi, **Update ZyperOS** on [the File Transfer page](#the-file-transfer-page) installs a new version over the USB cable, with the same checks.
 
-With no network and no browser at hand, **ZyperOS Installer** on the computer puts the update on the card over [Flash Drive](#plugging-into-a-computer): start Flash Drive, open the installer, choose the handheld's Flash Drive and **Update over Flash Drive**. It copies the version your handheld's Update Channel offers into one folder on its card, checked against the release's SHA256SUMS; **Eject Flash Drive** on its last page ejects the drive. Nothing else on the card changes, and no password is asked. ZyperOS starts again, Zyper says the update is on the card, and **MENU > System Update** shows **A Install**, then **A Restart Now**, with the same checks as over Wi-Fi. The Flash Drive's screen says so too: "To update, open ZyperOS Installer on the computer."
+With no network and no browser at hand, **ZyperOS Installer** on the computer puts the update on the card over [Flash Drive](#plugging-into-a-computer): start Flash Drive, open the installer, choose the handheld's Flash Drive and **Update over Flash Drive**. It copies the version your handheld's Update Channel offers into one folder on its card, checked against the release's SHA256SUMS; **Eject Flash Drive** on its last page ejects the drive. Nothing else on the card changes, and no password is asked. ZyperOS starts again, a message says the update is on the card, and **MENU > System Update** shows **A Install**, then **A Restart Now**, with the same checks as over Wi-Fi. The Flash Drive's screen says so too: "To update, open ZyperOS Installer on the computer."
 
 <br clear="right">
 
@@ -3742,7 +3742,7 @@ its songs into `Menu Music`. **MENU > Menu Music**:
 | **Volume** | 10% to 100%, under the system volume. `50%` to start |
 | **ZyperOS Tracks** | `On`: ZyperOS's ten tracks play in the shuffle with yours. `Off`: yours alone. `On` to start. The row is there once you have music of your own; until then ZyperOS's tracks play |
 | **Track** | `Shuffle`, which plays every track once before any plays again, or one track over and over, yours first, then ZyperOS's |
-| **Song Pop-up** | `On` or `Off`: whether Zyper says each new song's name on the shelf, and MP4's track when L2 or R2 moves it. `On` to start |
+| **Song Pop-up** | `On` or `Off`: whether a message at the top says each new song's name on the shelf, and MP4's track when L2 or R2 moves it. `On` to start |
 | **Playing** | the song playing; A goes to the next |
 
 On the home and games shelves outside their Grids, **R2** is the next song and **L2** the one

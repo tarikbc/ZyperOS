@@ -241,7 +241,7 @@ ko = 표시 없이 선택 항목을 키우고 나머지는 뒤로 보냅니다.
 ru = Без выделения: элемент в фокусе увеличивается, а остальные отступают.
 
 [look.zyper]
-note = A row of the Theme page: Zyper in the menus' corner, the song pop-up and the achievement notice, On or Off
+note = A row of the Theme page: Zyper in the menus' corner and the achievement notice, On or Off
 en = Zyper
 zh-Hans = Zyper
 es = Zyper

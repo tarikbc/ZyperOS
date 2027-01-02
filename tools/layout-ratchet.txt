@@ -43,7 +43,7 @@
 5 powerscreens.c
 2 radl_screen.c
 7 scraper_screen.c
-12 shelf_draw.c
+10 shelf_draw.c
 2 shots.c
 4 status.h
 2 stickcal_screen.c
