@@ -15,8 +15,9 @@ Ask these in this order, and stop at the first yes.
 | Must the player read it before going on, or is it longer than a toast? | A **page** |
 | Does it go on for a while, with a count or steps to follow? | A **page** with its progress. Where it can, the work goes on when the player leaves |
 | Is it a level that a key changes? | The **level bar** |
-| Is it the system's own news, which no press caused? | **Zyper's bubble** on the home, a **toast** over a game |
-| Is it an answer to a press, or to something plugged in or taken out? | A **toast** |
+| Is it anything else, short, that the player should know? | A **toast** |
+
+There is one toast for all short news: the answer to a press, a card taken out, the handheld that gets hot, an update that is ready. So a player learns one place to look.
 
 Two messages never share a place. One waits for the other, or gives way to it.
 
@@ -39,9 +40,9 @@ A row that cannot work now is dim, and its value says what it needs. Nobody has 
 
 An app asks with the same question and the same keyboard, so a player learns them one time.
 
-## A toast answers, and goes
+## A toast says it, and goes
 
-A toast comes in at the top of the screen, stands long enough to be read, and goes on its own. It needs no press and stops nothing.
+A toast comes in at the top of the screen, with an icon of what it is about. It stands long enough to be read, and goes on its own. It needs no press and stops nothing.
 
 Does the player need to know why, or do something next?
 
@@ -55,20 +56,21 @@ Its sign says how it went, so the color never says it alone:
 - **A triangle:** the player has to do something first. It always has a description.
 - **No sign:** other news.
 
-The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none. A toast has six lines at most, and three over a game, where the game goes on under it. The launcher's own words are never cut: a longer text is a page.
+The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none.
+
+**It is short.** In English a toast has three lines at most, and its title is one of them. Another language may need a fourth. Over a game or a port it is three in every language, because the game goes on under it. Do not cut a text that is longer: write it shorter, or give it a page.
+
+**Its icon is of the thing**, a card, a battery, a song, and never only of the mood. A new kind of news gets an icon of its own.
 
 **Work that holds the screen is said before it begins.** "Deleting..." stands for as long as the work takes, and how it ended takes its place. A game that is still loading after half a second shows its loading picture.
 
-## Zyper brings the system's own news
+## Where Zyper speaks
 
-![Zyper on the home, with a thermometer in his bubble: I'm getting hot! Slowing down to cool off.](../../design/illustrations/communication/zyper-news.png "News that asks nothing goes on its own.")
-![Zyper on the home: I had to restart! The last start did not finish. Under it, X is Report a Bug.](../../design/illustrations/communication/zyper-waits.png "News with something to do waits for a press.")
+![Zyper on the home: I had to restart! The last start did not finish. Under it, X is Report a Bug.](../../design/illustrations/communication/zyper-waits.png "He waits for a press, because there is something to do.")
 
-Zyper speaks when the handheld has something to say and nobody pressed anything: it gets hot, it had to restart, an update is ready, the downloads are done. He speaks on the home and the shelves, never over a menu. He waits until the player is back there. If the handheld has cooled down by then, he does not say that it was hot.
+Zyper is the friend who shows a new player around, so he speaks in the tutorial. He also speaks after a restart that nobody asked for. That one is no toast: it waits for a press, and X opens Report a Bug.
 
-Two small things are a toast with Zyper on it, and not his bubble: the name of a new song, and the library while it is read again. The player can go on as if they were not there.
-
-He can say "I", and only his bubble can have an exclamation mark. That makes him a friend who tells you something. Keep him for real news: a dog who talks all the time is not heard.
+All other short news comes as a toast.
 
 ## Over a game
 
@@ -85,4 +87,4 @@ A game does not stop for a message. An alert about the handheld comes first, the
 
 ## Where the rules are
 
-[DESIGN.md](../../design/DESIGN.md) has each form in full: the question in 11.3, the keyboard in 11.5, the level bar in 11.6, the toast in 11.7 and its words in 11.8, Zyper's bubble in 11.23 and 11.70, and the words of every screen in section 12. An app's question and keyboard are in 11.106. What all of it aims at is on [Design values](design-values.md).
+[DESIGN.md](../../design/DESIGN.md) has each form in full: the question in 11.3, the keyboard in 11.5, the level bar in 11.6, the toast in 11.7 and its words in 11.8, the message after a restart in 11.70, and the words of every screen in section 12. An app's question and keyboard are in 11.106. What all of it aims at is on [Design values](design-values.md).

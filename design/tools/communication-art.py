@@ -25,7 +25,6 @@ FRAMES = {
     'row': ('demo', ['--menu-tab', '3', '--menu', 'Wi-Fi']),
     'page': ('demo', ['--downloads', '1']),
     'keyboard': ('demo', ['--keyboard']),
-    'zyper-news': ('demo', ['--heatpop', '1500']),
     'zyper-waits': ('demo', ['--lastboot', 'stage=L1;reason=W;kernel_time=118.4', '--heatpop', '1500']),
 }
 # The one that is values-art.py's too, by its name there

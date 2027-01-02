@@ -38,7 +38,7 @@ Each picture marked **Do** is a part of a screen that ZyperOS draws. Each pictur
 
 ### A message has the right form
 
-A question, a page, a toast or Zyper: each is for one kind of news. [How ZyperOS talks to the player](communication.md) says which one to use, and how its words are written.
+A question, a page or a toast: each is for one kind of news. [How ZyperOS talks to the player](communication.md) says which one to use, and how its words are written.
 
 ## Simplicity
 
