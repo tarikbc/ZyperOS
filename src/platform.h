@@ -889,6 +889,9 @@ bool plat_resident_sync_line(const char *prefix, char *out, size_t n, int timeou
  * gone. Its EXIT is left for the wait. Only while paused. */
 typedef enum { MATCH_STANDS, MATCH_BACK, MATCH_OVER } match_word;
 match_word plat_resident_match_word(void);   /* shared: resident.c */
+/* Whether that one's own pause is why this game stands, as far as the lines read
+ * so far say (LINKMENU), and not a link that is broken */
+bool plat_resident_other_menu(void);   /* shared: resident.c */
 /* Whether it is over, for a screen over the match that is not about the other
  * player: MATCH_BACK stays there for the one that is */
 bool plat_resident_match_over(void);   /* shared: resident.c */

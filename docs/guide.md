@@ -2930,6 +2930,11 @@ Read the new game prompt before you leave your current game.
   Gray rows do not work in a match: Save, Load, Quick Slot, Reset, Cheats and Core Settings are some of them.
   Choose **Continue** to go on, or **Quit** to end the match. On the other handheld, **X** ends it too.
   To leave at once, hold **MENU** and **START** for one second.
+  On NES, SNES, N64 and GBA, a match waits when its link breaks, for example when the cable comes out or you walk too far away.
+  Both games stop at the same moment. After two seconds both handhelds show **Link lost** and the time that is left.
+  Put the cable back in, or go near the other handheld again. The game goes on by itself when the link is steady.
+  After two minutes the match ends. **X** ends it sooner.
+  A handheld that is off cannot come back into the match.
 * For Nintendo DS, choose **Two Handhelds** or **Phone or Computer**.
   For a browser, use a trusted Wi-Fi network, a hotspot or a computer on the USB cable.
   Scan the QR code. Alternatively, open the address on the handheld. On Wi-Fi, enter the Game PIN.

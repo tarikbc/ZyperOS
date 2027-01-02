@@ -61,9 +61,12 @@ void zn_tick(unsigned now_ms);
 /* The way of a session that is no streamed one (another handheld, or a DS
  * game's browser), in its setup and again in its match, NULL after each:
  * zn_tick moves it along, in the game and in every screen. The hotspot answers
- * a phone's DNS questions only so, and a phone without answers leaves it. What
- * ends the match when the way is gone is ZyperNet's own silence limit. */
+ * a phone's DNS questions only so, and a phone without answers leaves it. A
+ * way that is gone ends nothing here: ZyperNet hears of it by itself. */
 void zn_match_way(zn_path *p);
+/* And once the two play: a way that goes comes again, and the match goes on
+ * (mp_away). Until zn_match_way(NULL). */
+void zn_match_room(mp_room *room);
 /* The way that the game's other player is on, such a session's or a browser's:
  * ZN_WAY_NONE with nobody on one */
 zn_way zn_player_way(void);

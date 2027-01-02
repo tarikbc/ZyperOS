@@ -18,13 +18,13 @@ bool diatom_radio_attach(diatom_core *core, const char *path, unsigned seat);
 typedef enum {
 	MATCH_RUN,        /* the next frame can run */
 	MATCH_WAIT,       /* the other one's input is not here yet */
-	MATCH_AWAY,       /* and will not be: the other one is paused */
+	MATCH_AWAY,       /* and not for a while: the other one is paused, or the link to it is broken */
 	MATCH_OVER        /* diatom_match_over says why */
 } diatom_match_turn;
 
 typedef enum {
 	MATCH_NONE,
-	MATCH_LOST,       /* the other handheld, or the way to it, went */
+	MATCH_LOST,       /* the broker ended it: the other player left, or the two cannot go on */
 	MATCH_DIFFERS,    /* another core or game there, or the two ran apart */
 	MATCH_REFUSED,    /* nothing here to play: the core, the game, the socket */
 	MATCH_LEFT        /* `leave` said so */
@@ -55,6 +55,7 @@ void diatom_match_pause(bool paused);
  * sign of life sent when one is due. False once the match is over. */
 bool diatom_match_alive(void);
 bool diatom_match_away(void);
+bool diatom_match_menu(void);   /* and it is the other player's pause, as that one said */
 int  diatom_match_fd(void);
 diatom_match_end diatom_match_over(void);
 void diatom_match_close(void);

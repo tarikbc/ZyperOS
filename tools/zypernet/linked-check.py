@@ -271,8 +271,8 @@ class Raw:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
         self.s = context.wrap_socket(socket.create_connection((HERE, number), timeout=10))
-        assert self.get(93)[:4] == b'ZNB4'
-        self.s.sendall(struct.pack('4sB24s64s', b'ZNB4', system, b'Brick 0C11', title))
+        assert self.get(93)[:4] == b'ZNB5'
+        self.s.sendall(struct.pack('4sB24s64s', b'ZNB5', system, b'Brick 0C11', title))
 
     def get(self, n):
         b = b''

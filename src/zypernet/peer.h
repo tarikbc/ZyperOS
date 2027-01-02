@@ -6,6 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* The version of what two handhelds say to each other, from the search on */
+#define ZN_WIRE '5'
+
 /* Native broker. Takes ownership of an already connected socket. With
  * `confirm` the TLS channel code is compared on both screens before any game
  * data, for a connection that somebody else carries. With NULL the two are on
@@ -28,7 +31,6 @@ bool peer_match(void);
 bool peer_leave(void);      /* false before peer_match: nobody is there to be told */
 int peer_leaving(void);     /* readable once it was called, for another wait than these */
 bool peer_left(void);       /* the other one's word is here */
-bool peer_relay(int local);
 /* Both launchers are ready to go on: this one has said so. */
 bool peer_both(void);
 /* The cable between two Game Boys, for as long as both are there (heard.h).

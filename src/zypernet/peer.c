@@ -10,6 +10,7 @@
 #define _DARWIN_C_SOURCE /* TCP_KEEPALIVE and its like, for the tests */
 #endif
 #include "peer.h"
+#include "peer_tls.h"
 #include "heard.h"
 #include "radio.h"
 
@@ -67,7 +68,7 @@ static bool ready(int fd, short events, int64_t end)
 	}
 }
 
-static bool local_ip(struct in_addr addr)
+bool peer_local(struct in_addr addr)
 {
 	uint32_t ip = ntohl(addr.s_addr);
 	return ip >> 24 == 127 || ip >> 24 == 10 || ip >> 20 == 0xac1 ||
@@ -80,12 +81,25 @@ static bool setup_fd(int fd)
 	       fcntl(fd, F_SETFL, O_NONBLOCK) == 0;
 }
 
+int peer_bound(int type, struct in_addr ip, unsigned port)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr = ip };
+	const int fd = socket(AF_INET, type, 0), one = 1;
+	if (fd < 0) return -1;
+	if ((type == SOCK_STREAM && setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one)) ||
+	    !setup_fd(fd) || bind(fd, (struct sockaddr *)&a, sizeof a)) {
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
 static bool connect_peer(bool host, const char *ip, unsigned port)
 {
 	struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons((uint16_t)port) };
 	int one = 1;
 	if (port > 65535 || (!host && !port) || !ip ||
-	    inet_pton(AF_INET, ip, &addr.sin_addr) != 1 || !local_ip(addr.sin_addr)) return false;
+	    inet_pton(AF_INET, ip, &addr.sin_addr) != 1 || !peer_local(addr.sin_addr)) return false;
 	sock = socket(AF_INET, SOCK_STREAM, 0);
 	if (sock < 0 || !setup_fd(sock)) return false;
 	if (host) {
@@ -99,7 +113,7 @@ static bool connect_peer(bool host, const char *ip, unsigned port)
 		int fd = accept(sock, (struct sockaddr *)&addr, &n);
 		close(sock);
 		sock = fd;
-		if (fd < 0 || !local_ip(addr.sin_addr) || !setup_fd(fd)) return false;
+		if (fd < 0 || !peer_local(addr.sin_addr) || !setup_fd(fd)) return false;
 	} else if (connect(sock, (struct sockaddr *)&addr, sizeof addr) < 0) {
 		int err = 0;
 		socklen_t n = sizeof err;
@@ -355,6 +369,29 @@ static bool as_peer(int fd)
 	       !setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &times, sizeof times);
 }
 
+SSL *peer_secure(bool host, int fd)
+{
+	SSL_CTX *ctx = context();
+	SSL *s = ctx && setup_fd(fd) && as_peer(fd) && (!host || identity(ctx)) ? SSL_new(ctx) : NULL;
+	SSL_CTX_free(ctx);      /* the connection has its own hold of it */
+	if (s && !SSL_set_fd(s, fd)) { SSL_free(s); s = NULL; }
+	if (!s) return NULL;
+	if (host) SSL_set_accept_state(s);
+	else SSL_set_connect_state(s);
+	return s;
+}
+
+SSL *peer_take(int *fd)
+{
+	SSL *s = native && !have ? tls : NULL;
+	if (!s) return NULL;
+	*fd = sock;
+	tls = NULL;
+	sock = -1;
+	peer_close();
+	return s;
+}
+
 bool peer_pair(bool host, int fd, bool (*confirm)(unsigned))
 {
 	static const char label[] = "EXPORTER-Channel-Binding"; /* RFC 9266 */
@@ -461,9 +498,8 @@ bool peer_address(struct sockaddr_in *out)
 }
 
 /* One local stream, no second network listener or protocol parser. Each write
- * is bounded. A lost launcher closes stdin. `there`, for a link, is asked once
- * a second; without it a quiet peer is for Diatom to judge. `games`: peer_link.
- * False when the link broke, which has no last word. */
+ * is bounded. A lost launcher closes stdin. `there` is asked once a second.
+ * `games`: peer_link. False when the link broke, which has no last word. */
 static bool relay(int local, heard *there, int games)
 {
 	unsigned char buf[8192];
@@ -471,16 +507,13 @@ static bool relay(int local, heard *there, int games)
 	for (;;) {
 		struct pollfd fds[] = { { local, POLLIN, 0 }, { sock, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 },
 		                        { leave[0], POLLIN, 0 }, { games, POLLHUP, 0 } };
-		int pending = SSL_pending(tls), rest = -1;
-		if (there) {
-			const int64_t now = now_ms();
-			if (now >= next) {
-				if (!heard_still(there, sock, now)) { timeout_ms = 0; return false; }
-				next = now + HEARD_EACH_MS;
-			}
-			rest = (int)(next - now);
+		const int pending = SSL_pending(tls);
+		const int64_t now = now_ms();
+		if (now >= next) {
+			if (!heard_still(there, sock, now)) { timeout_ms = 0; return false; }
+			next = now + HEARD_EACH_MS;
 		}
-		int r = poll(fds, 5, pending ? 0 : rest);
+		int r = poll(fds, 5, pending ? 0 : (int)(next - now));
 		if (r < 0 && errno == EINTR) continue;
 		shared = r > 0 && fds[4].revents;
 		if (r < 0 || fds[2].revents || fds[3].revents || shared) return true;
@@ -503,12 +536,6 @@ static bool relay(int local, heard *there, int games)
 			}
 		}
 	}
-}
-
-/* Missing inputs and frame deadlines are Diatom's; a paused menu can be quiet. */
-bool peer_relay(int local)
-{
-	return native && peer_play() && setup_fd(local) && relay(local, NULL, -1);
 }
 
 bool peer_link(int local, int games)

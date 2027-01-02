@@ -50,6 +50,7 @@ void multiplayer_match_tick(void);
 
 #ifdef ZYPEROS_DESK
 void multiplayer_held_shot(app *a);
+void multiplayer_away_shot(app *a, bool cable);
 /* The match that the shot of a menu is over */
 void multiplayer_match_shot(int sys, const game_entry *game, gm_match match);
 #endif

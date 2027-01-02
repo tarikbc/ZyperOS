@@ -863,6 +863,20 @@ vi = Open two-player mode on the other handheld too.
 ko = Open two-player mode on the other handheld too.
 ru = Open two-player mode on the other handheld too.
 
+[multiplayer.link_back]
+note = The last line of the page over a match whose link broke, under what to do about it (multiplayer.cable, multiplayer.waits). The page goes by itself then.
+en = The game goes on when the link is back.
+zh-Hans = 联机恢复后，游戏会继续。
+es = El juego sigue cuando vuelva el enlace.
+pt-BR = O jogo continua quando a conexão voltar.
+fr = Le jeu reprend dès que la liaison revient.
+de = Weiter geht's, sobald die Verbindung steht.
+ja = 通信が戻ると、ゲームが再開します。
+it = Il gioco riprende quando torna il collegamento.
+vi = Trò chơi sẽ tiếp tục khi kết nối lại.
+ko = 다시 연결되면 게임이 계속됩니다.
+ru = Игра продолжится, когда связь вернётся.
+
 [multiplayer.solo]
 en = Your solo game closes when the match starts.
 zh-Hans = 对局开始时会关闭单人游戏。

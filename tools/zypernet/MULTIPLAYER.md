@@ -62,8 +62,27 @@ The player who pressed **MENU** sees the in-game menu. What a match cannot do is
 That player can change the volume and the brightness, open a menu with **MENU**, or end the match with **X**.
 When both menus are open, the game goes on after both players continue.
 A closed lid pauses the match too. POWER turns off that handheld and ends the match.
-The other handheld then says **The other player left.** It says **Link lost** after five seconds with no word from the first one.
+The other handheld then says **The other player left.**
 On Nintendo DS, a pause stops only that player's console.
+
+### A link that breaks
+
+This is for a match between two handhelds on NES, SNES, N64 and GBA, by USB cable and on Wireless.
+
+1. A broker that hears nothing for 750 ms says `AWAY` to its launcher. Each game stops, because it needs the buttons of both players for every frame.
+2. Diatom keeps its connection to the broker. The broker keeps each message until the other one says that it has it.
+3. After two seconds both handhelds show **Link lost** with the time that is left.
+4. The guest looks for the host again. Each side proves with a secret of the match's first connection that it is the same player. Any other handheld is let go.
+5. Each side says how many messages it has. The other side sends the missing ones again. No state of a game crosses.
+6. Each side asks four questions, one each 250 ms. A question without an answer starts the count again. After four answers in a row on both sides, the broker says `BACK` and the games go on.
+7. After two minutes without a steady link, the match ends with **Link lost**.
+
+A match cannot wait in these cases:
+
+- The other handheld is off, or its ZyperNet stopped. Its game is gone. The first handheld waits for the two minutes, or until **X**.
+- The match is through a private relay. The relay ends the two connections together.
+
+The code is in [carry.c](../../src/zypernet/carry.c). `make check-match-holds` is its test.
 
 ## What runs on each side
 

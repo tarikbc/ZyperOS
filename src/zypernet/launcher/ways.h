@@ -148,6 +148,11 @@ bool zn_path_open(zn_path *p, zn_way way, bool peer, unsigned now);
  * one, and a page cannot follow it. A computer's cable pulled out is none: the
  * page comes back by itself when it is in again. */
 zn_path_state zn_path_tick(zn_path *p, unsigned now);
+/* A way to another handheld that was up and went, for a match that is held
+ * until it is back: it comes again, from here on in zn_path_tick, as it came
+ * the first time. What was begun for it stays begun. False for one that
+ * cannot come again. */
+bool zn_path_again(zn_path *p, unsigned now);
 /* A guest's Wireless, which has picked nobody yet, asked each pass: the
  * networks of hosts that wait go into the list, a scan every few seconds. `p`
  * is on no way until the pick (zn_path_own), and owes the scan's end. */

@@ -125,6 +125,7 @@ static bool d_stylus, d_swap;
  * the in-game Controls tab's Rumble row. Off at every RUN. */
 static bool d_rumble_asked;
 static long d_rec_ms = -1;              /* its last PAUSED's recms= (plat_resident_rec_ms) */
+static bool d_other_menu;               /* a match stands for the other player's pause (LINKMENU) */
 
 /* The launcher has asked the game to stop: every way it does so is this line */
 static bool d_stop_asked;
@@ -1458,9 +1459,12 @@ bool plat_resident_sync_line(const char *prefix, char *out, size_t n, int timeou
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
 		else if (strncmp(l, "RATE\tfps=", 9) == 0) d_note_rate(l);
+		else if (strncmp(l, "LINKMENU\ton=", 12) == 0) d_other_menu = l[12] == '1';
 	}
 	return false;
 }
+
+bool plat_resident_other_menu(void) { return d_other_menu; }
 
 /* LINKBACK came in this pause and nobody was told (plat_resident_match_word) */
 static bool d_linkback;
@@ -1760,7 +1764,7 @@ static int diatom_wait(void)
 			 * GKD Pixel 2 2026-10-02, raised to 18 in a game, and the menu's
 			 * first press went to 3. */
 			else if (strncmp(l, "PAUSED", 6) == 0)  {
-				d_linkback = false;   /* the pause before's */
+				d_linkback = d_other_menu = false;   /* the pause before's */
 				{   /* PAUSED's fields: for= a hotkey's pause, rumble=1, up= */
 					const char *f = strstr(l, "\tfor=");
 					int fl = f ? (int)strcspn(f + 5, "\t") : 0;

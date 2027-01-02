@@ -65,14 +65,16 @@ Volume, brightness, mute, MENU, POWER and the lid work as in any game.
 Hold MENU and START together for one second to end play.
 
 A frame runs when the pads of both players are here. Without the other pad, Diatom still reads its keys and the launcher's lines.
-A pause on one machine holds the other one too.
+A pause on one machine holds the other one too. So does a link that breaks. After two seconds with no word from the other machine, Diatom sends `PAUSED for=link`.
+The program at the other end of `match=` ends the match. It closes the connection to Diatom.
 
 | Line | What it means |
 |---|---|
 | `PAUSED` | This player's pause. `RESUME` ends it. |
-| `PAUSED for=link` | The other player paused. |
-| `LINKBACK` | The other player continued. The launcher sends `RESUME`. |
-| `EXIT reason=linklost` | The other machine left, or said nothing for five seconds. |
+| `PAUSED for=link` | The other player paused, or the link to that one is broken. |
+| `LINKMENU on=1` | In a match, it is the other player's pause. `on=0` takes it back. |
+| `LINKBACK` | The other player continued, or the link is back. The launcher sends `RESUME`. |
+| `EXIT reason=linklost` | The match is over: the other player left, or the link did not come back. |
 | `EXIT reason=differs` | The two games are not in the same state any more. |
 | `ERROR code=linklost`, `differs`, `left`, `match` or `temporary` | The match did not start. The launcher still has the display. |
 

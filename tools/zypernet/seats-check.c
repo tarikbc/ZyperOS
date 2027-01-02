@@ -1928,6 +1928,68 @@ static void network_failures(void)
 	CHECK(log_is(at, stop));
 }
 
+/* What the launcher said of the way since the last look */
+static bool told(int fd, const char *want)
+{
+	char line[128];
+	const ssize_t n = recv(fd, line, sizeof line - 1, MSG_DONTWAIT);
+
+	line[n > 0 ? n : 0] = '\0';
+	if (strcmp(line, want)) fprintf(stderr, "told \"%s\", not \"%s\"\n", line, want);
+	return !strcmp(line, want);
+}
+
+/* The cable out of a match that plays, and in again: the way comes back, with
+ * whatever addresses it has then, and the match's ZyperNet hears of each change
+ * once. One that has not begun, and a relay's, end as the way does. */
+static void held_way(void)
+{
+	static mp_room room;
+	int fd[2];
+
+	for (int begun = 0; begun < 2; begun++) {
+		fresh();
+		memset(&room, 0, sizeof room);
+		CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, fd) && !fcntl(fd[0], F_SETFL, O_NONBLOCK));
+		g_peer = true;
+		CHECK(zn_path_open(&room.path, ZN_WAY_CABLE, true, g_clock));
+		CHECK(zn_path_tick(&room.path, g_clock) == ZN_PATH_UP);
+		room.session.stage = MP_READY;
+		room.session.fd = fd[0];
+		room.session.link = -1;
+		zn_match_room(&room);
+		zn_tick(g_clock);
+		CHECK(told(fd[1], ""));
+		if (begun) CHECK(write(fd[1], "BACK\n", 5) == 5);
+		zn_tick(g_clock + 10);
+		zn_tick(g_clock + 20);
+		CHECK(told(fd[1], begun ? "WAY 10.43.0.1 10.43.0.2\n" : ""));
+		g_peer = false;
+		for (int i = 0; i < 3; i++) zn_tick(g_clock + 30 + 10 * i);
+		CHECK(told(fd[1], begun ? "WAY\n" : "") && room.path.state == (begun ? ZN_PATH_COMING : ZN_PATH_LOST));
+		zn_tick(g_clock + 90000);
+		CHECK(told(fd[1], ""));
+		g_peer = true;
+		for (int i = 0; i < 3; i++) zn_tick(g_clock + 90010 + 10 * i);
+		CHECK(told(fd[1], begun ? "WAY 10.43.0.1 10.43.0.2\n" : "") && room.path.state == (begun ? ZN_PATH_UP : ZN_PATH_LOST));
+		CHECK(g_nlog == 0);
+		if (begun) {
+			/* What the match says of it, and a line that says no time */
+			CHECK(write(fd[1], "AWAY 120\n", 9) == 9 && mp_away(&room.session) && mp_away_left(&room.session) == 120);
+			g_clock += 30500;
+			CHECK(mp_away_left(&room.session) == 90);
+			g_clock += 90000;
+			CHECK(mp_away_left(&room.session) == 0 && mp_away(&room.session));
+			CHECK(write(fd[1], "BACK\n", 5) == 5 && !mp_away(&room.session) && room.session.stage == MP_READY);
+			CHECK(write(fd[1], "AWAY soon\n", 10) == 10 && !mp_away(&room.session) && room.session.stage == MP_ERROR);
+		}
+		zn_match_way(NULL);
+		zn_path_close(&room.path);
+		if (room.session.fd >= 0) close(fd[0]);
+		close(fd[1]);
+	}
+}
+
 /* The way to another handheld: the same ones, with no name, since no page is
  * served; on the cable its own link, which has both addresses or is gone */
 static void other_handheld(void)
@@ -2353,6 +2415,7 @@ int main(void)
 	pin_count_lasts();
 	network_joins();
 	network_failures();
+	held_way();
 	other_handheld();
 	own_names();
 	near_list();

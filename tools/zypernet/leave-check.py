@@ -196,7 +196,8 @@ def match(kind, direct):
 def said(e, seconds):
     """Its launcher's next line, '' for none in that time and None for the program's end"""
     try:
-        return e.line(seconds)
+        line = e.line(seconds)
+        return e.line(seconds) if line == 'BACK' else line      # the match began
     except TimeoutError:
         return ''
 
@@ -225,6 +226,8 @@ def leaves(kind, direct, who, how):
         goes.p.wait(timeout=.9)         # the launcher kills it after a second
         wire.gone.set()
         word = said(stays, 3)
+        if kind in HOLDS and word == 'AWAY 120':    # this computer was busy for longer than the wire's own delay
+            word = said(stays, 3)
         assert word == 'LEFT', f'no word that the player left: {word!r}'
         took = time.monotonic() - t
         assert took < .9, took
@@ -239,12 +242,16 @@ def leaves(kind, direct, who, how):
 
 
 def dies(kind, direct, who):
-    """No word of a player: the program is killed, the connection ends under it"""
+    """No word of a player: the program is killed, the connection ends under it. That is a link that
+    broke, and a match that holds for one waits"""
     with match(kind, direct) as (_, ends, games):
         ends[who].p.kill()
-        assert said(ends[1 - who], 3) in ('ERROR connection', None)
-        games[1 - who].job.join(1)
-        assert games[1 - who].over
+        word, other = said(ends[1 - who], 3), games[1 - who]
+        other.job.join(1)
+        if kind in HOLDS:
+            assert word == 'AWAY 120' and not other.over, word
+        else:
+            assert word in ('ERROR connection', None) and other.over, word
 
 
 def breaks(kind, direct, who):
@@ -253,9 +260,12 @@ def breaks(kind, direct, who):
         wire.gone.set()
         quits(ends[who], games[who])
         ends[who].p.wait(timeout=.9)
-        assert said(ends[1 - who], 2) != 'LEFT', 'a word that nobody said'
+        words = [said(ends[1 - who], 2) for _ in range(2)]
+        assert 'LEFT' not in words, 'a word that nobody said'
+        assert kind not in HOLDS or words == ['AWAY 120', ''], words
 
 
+HOLDS = {'NES', 'N64'}
 CASES = {}
 for kind, direct, name in (('NES', False, 'NES'), ('N64', False, 'N64'), ('NDS', False, 'DS'), ('GB', False, 'two Game Boys, Wireless'),
                            ('GB', True, 'two Game Boys, USB Cable')):

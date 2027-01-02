@@ -51,6 +51,14 @@ class Air:
         ip('link', 'set', 'air', 'down')
         return time.monotonic()
 
+    def mend(self):
+        ip('link', 'set', 'air', 'up')
+
+    def loses(self, percent):
+        """So many of a hundred packets, each way, picked by nobody"""
+        for name in 'far0', 'wlan1':
+            subprocess.run(['tc', 'qdisc', 'replace', 'dev', name, 'root', 'netem', 'loss', f'{percent}%'], check=True)
+
     def __enter__(self): return self
 
     def __exit__(self, *_):

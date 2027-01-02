@@ -225,6 +225,16 @@ zn_path_state zn_path_tick(zn_path *p, unsigned now)
 	return p->state;
 }
 
+bool zn_path_again(zn_path *p, unsigned now)
+{
+	/* The cable's two ends find each other in the ticks, as at first
+	 * (sharecable.h: out, it waits for the next plug) */
+	if (p->state != ZN_PATH_LOST || !p->peer || p->way != ZN_WAY_CABLE) return false;
+	p->state = ZN_PATH_COMING;
+	p->since = now;
+	return true;
+}
+
 bool zn_path_open(zn_path *p, zn_way way, bool peer, unsigned now)
 {
 	char ip[sizeof p->self];

@@ -385,6 +385,13 @@ static void line(mp_session *s, const char *msg)
 		s->own = (int)at;
 	} else if (!s->phone && (s->stage == MP_READY || s->stage == MP_CABLED) && !strcmp(msg, "LEFT")) {
 		s->left = true;
+	} else if (!s->phone && (s->stage == MP_READY || s->stage == MP_CABLED) && !strcmp(msg, "BACK")) {
+		s->away = false;
+		s->carried = true;
+	} else if (!s->phone && s->carried && (s->stage == MP_READY || s->stage == MP_CABLED) && !strncmp(msg, "AWAY ", 5)) {
+		if (!size(msg + 5, 3600, &s->away_s)) { fail(s, MP_FAILED); return; }
+		s->away = true;
+		s->away_at = mp_sys.now();
 	} else if (s->stage == MP_READY && s->up && s->link >= 0 && !strcmp(msg, "LINKED")) {
 		s->stage = MP_CABLED;
 	} else if ((s->stage == MP_CHECK || s->stage == MP_TRANSFER || s->stage == MP_START) &&
@@ -468,6 +475,32 @@ bool mp_left(mp_session *s)
 {
 	while (!s->left && hear(s)) {}
 	return s->left;
+}
+
+bool mp_away(mp_session *s)
+{
+	while (hear(s)) {}
+	return s->away;
+}
+
+unsigned mp_away_left(const mp_session *s)
+{
+	const unsigned ms = mp_sys.now() - s->away_at;
+	return ms < s->away_s * 1000 ? (s->away_s * 1000 - ms + 999) / 1000 : 0;
+}
+
+void mp_tell_way(mp_session *s, const char *self, const char *other)
+{
+	char line[sizeof s->told];
+
+	if (s->stage != MP_READY && s->stage != MP_CABLED) return;
+	hear(s);
+	/* Before the match began nobody reads a way, and a relay's is the relay */
+	if (!s->carried || s->internet || s->stage == MP_ERROR) return;
+	const int n = self ? snprintf(line, sizeof line, "WAY %s %s\n", self, *other ? other : "-")
+	                   : snprintf(line, sizeof line, "WAY\n");
+	if (!strcmp(line, s->told) || !tell(s, line, (size_t)n)) return;
+	strcpy(s->told, line);
 }
 
 /* The line that the program named, as it counts them (broker.c's lookup) */

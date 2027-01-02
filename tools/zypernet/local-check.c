@@ -50,8 +50,11 @@ enum scenario { OK, NO_PAD, NO_SUPPORT, SEND_FAIL, CANCEL, POWER, CONTINUE, QUIT
 /* A match with another handheld: what each wait of the launcher's comes back
  * with, the keys of each look at them (one letter: . none, M MENU, B, A, X,
  * P POWER, v DOWN; b and o are no key: after the look before it the other one
- * goes on, or the match is over), and what has to come of it: the lines sent, what is said, how
- * often the menu and the panel that waits were drawn, and what else a pause opened.
+ * goes on, or the match is over; at l and r the link breaks and is back, by the
+ * lines of ZyperNet, and at m and n the other one's menu is open and is not, by
+ * Diatom's), and what has to come of it: the lines sent, what is said, how
+ * often the menu, the panel that waits and the one of a link that is lost were
+ * drawn, and what else a pause opened.
  * `alone`: no cable comes into a copy of a Game Boy's game. `left`: the other
  * one's ZyperNet said that its player left, before this one's game ended. */
 typedef struct {
@@ -60,7 +63,7 @@ typedef struct {
 	const char *keys, *error;
 	bool crashed, lost, differs, alone, left;
 	const char *sent;
-	int said, menus, held;
+	int said, menus, held, away;
 	const char *opened;
 } pair_case;
 
@@ -69,7 +72,8 @@ static struct {
 	const mp_profile *system;
 	char sent[64];
 	const char *body;
-	int helds;
+	int helds, aways, wire;
+	bool other_menu;
 	enum scenario test;
 	mp_local_mode mode;
 	int run, pause, resume, stop, waits, end, released, errors, setup;
@@ -85,6 +89,7 @@ static struct {
 static mp_room room;
 static zn_path *moved;
 void zn_match_way(zn_path *p) { moved = p; }
+void zn_match_room(mp_room *r) { CHECK(r == &room); moved = &r->path; }
 zn_way zn_player_way(void) { return moved->way; }
 
 bool plat_resident_await(unsigned ms, unsigned *waited) { *waited = 0; return true; }
@@ -98,6 +103,7 @@ match_word plat_resident_match_word(void)
 	const char key = t.pair ? t.pair->keys[t.input] : 0;
 	return key == 'o' ? MATCH_OVER : key == 'b' ? MATCH_BACK : MATCH_STANDS;
 }
+bool plat_resident_other_menu(void) { return t.other_menu; }
 bool plat_resident_match_over(void) { return plat_resident_match_word() == MATCH_OVER; }
 
 /* The system's place, and one that is lent a place for the match alone */
@@ -140,6 +146,13 @@ void multiplayer_panel_held(app *a, const char *status, const char *line, bool c
 	CHECK(t.pair && t.paused && there);
 	t.helds++;
 }
+/* Two minutes from the break, as ZyperNet said */
+void multiplayer_panel_away(app *a, bool cable, unsigned left)
+{
+	CHECK(t.pair && t.paused && cable == (room.path.way == ZN_WAY_CABLE) && (left == 120 || left == 119));
+	t.aways++;
+}
+void multiplayer_panel_fresh(void) { CHECK(t.pair && t.paused); }
 bool plat_resident_radio(void) { return t.test != NO_SUPPORT; }
 bool plat_resident_temporary(void) { return t.test != NO_SUPPORT; }
 void plat_resident_run_keys(const char *keys) { snprintf(t.keys, sizeof t.keys, "%s", keys); }
@@ -290,6 +303,9 @@ void plat_input_poll(in_state *in)
 	if (t.pair) {
 		const char key = t.pair->keys[t.input++];
 		CHECK(key && t.paused);
+		if (key == 'l') CHECK(write(t.wire, "AWAY 120\n", 9) == 9);
+		if (key == 'r') CHECK(write(t.wire, "BACK\n", 5) == 5);
+		if (key == 'm' || key == 'n') t.other_menu = key == 'm';
 		memset(in, 0, sizeof *in);
 		in->pressed[IN_MENU] = key == 'M';
 		in->pressed[IN_BACK] = key == 'B';
@@ -307,6 +323,9 @@ bool plat_run_power_pressed(void) { return t.power; }
 void power_off(app *a) { CHECK(!t.busy && t.end && access(t.dir, F_OK) != 0); t.off = true; }
 bool result_message(app *a, const char *h, const char *body) { t.body = body; t.errors++; return true; }
 bool idle_due(app *a) { return false; }
+bool g_tiles_hints = true;
+void ask_guard_start(app *a, usbpower_guard *g) { CHECK(t.pair && t.paused); }
+void ask_settle(app *a, usbpower_guard *g) { g_tiles_hints = false; }
 void levels_game_paused(bool on) { t.paused = on; }
 int levels_boost(int kind) { return 0; }
 bool levels_keys(in_state *in, int where) { CHECK(moved == (t.mode == MP_WIRELESS ? &room.path : NULL)); t.levels++; return false; }
@@ -437,6 +456,18 @@ static const pair_case pairs[] = {
 	  .sent = "PAUSE RESUME PAUSE STOP", .menus = 2, .held = 1 },
 	{ "held, X", { START, { RES_PAUSED, "link" }, END }, "..X", NULL, .sent = "PAUSE RESUME STOP", .held = 2 },
 	{ "held, POWER", { START, { RES_PAUSED, "link" }, END }, ".P", NULL, .sent = "PAUSE RESUME STOP", .held = 1 },
+	/* The link breaks: that page goes with the game, and never through the other
+	 * one's, unless that player's menu is open */
+	{ "lost, back", { START, { RES_PAUSED, "link" }, END }, "l..r..b", NULL, .sent = "PAUSE RESUME RESUME", .away = 5 },
+	{ "lost, back with the menu open there", { START, { RES_PAUSED, "link" }, END }, "l.r.m.n.b", NULL,
+	  .sent = "PAUSE RESUME RESUME", .away = 4, .held = 3 },
+	{ "lost under the other one's menu", { START, { RES_PAUSED, "link" }, END }, "m.l.r.b", NULL,
+	  .sent = "PAUSE RESUME RESUME", .away = 2, .held = 3 },
+	{ "lost, X", { START, { RES_PAUSED, "link" }, END }, "l.X", NULL, .sent = "PAUSE RESUME STOP", .away = 2 },
+	{ "lost, MENU, Resume, back", { START, { RES_PAUSED, "link" }, { RES_PAUSED, "link" }, END }, "l.M.B.r.b", NULL,
+	  .sent = "PAUSE RESUME PAUSE RESUME RESUME", .menus = 2, .away = 4 },
+	{ "lost, and nobody came", { START, { RES_PAUSED, "link" }, END }, "l...o", NULL, .lost = true,
+	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .away = 3 },
 	/* The other one leaves, under each panel: no press is waited for, and
 	 * nothing is said to a Diatom whose game is over */
 	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_LOST },
@@ -486,12 +517,14 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	                               .profile = mp_system(tag), .dir = "/tmp/zn-test", .fd = -1, .link = -1 } };
 	int says[2];
 	CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, says) && !fcntl(says[0], F_SETFL, O_NONBLOCK));
+	CHECK(write(says[1], "BACK\n", 5) == 5);       /* the two began */
 	if (c->left) CHECK(write(says[1], "LEFT\n", 5) == 5);
 	room.session.fd = says[0];
 	room.session.known = true;
 	a.running = true;
 	memset(&t, 0, sizeof t);
 	t.pair = c;
+	t.wire = says[1];
 	t.system = room.session.profile;
 	t.mode = MP_WIRELESS;
 	t.host = host;
@@ -501,11 +534,11 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	snprintf(a.sys.systems[0].tag, sizeof a.sys.systems[0].tag, "%s", tag);
 	const bool played = multiplayer_wireless(&a, &room, &own);
 	const bool ok = played == !(c->error || c->alone) && !strcmp(t.sent, c->sent) && !strcmp(t.opened, c->opened ? c->opened : "") && !c->keys[t.input + (c->keys[t.input] == 'b' || c->keys[t.input] == 'o')] &&
-	                t.menus == c->menus && t.helds == c->held && t.errors == (c->said != 0) &&
+	                t.menus == c->menus && t.helds == c->held && t.aways == c->away && g_tiles_hints && t.errors == (c->said != 0) &&
 	                (!c->said || t.body == T(c->said));
 	if (!ok)
-		fprintf(stderr, "%s, %s, seat %d: played %d, sent \"%s\", menus %d, held %d, said \"%s\"\n",
-		        c->name, tag, host ? 0 : 1, played, t.sent, t.menus, t.helds, t.body ? t.body : "");
+		fprintf(stderr, "%s, %s, seat %d: played %d, sent \"%s\", menus %d, held %d, away %d, said \"%s\"\n",
+		        c->name, tag, host ? 0 : 1, played, t.sent, t.menus, t.helds, t.aways, t.body ? t.body : "");
 	CHECK(ok);
 	/* Each look at the keys is a look at the levels, and everything that the
 	 * game took is given back */

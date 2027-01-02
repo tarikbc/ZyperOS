@@ -270,17 +270,34 @@ static void game_ended(const char *why)
 }
 
 static zn_path *g_match;
+static mp_session *g_match_with;
 
-void zn_match_way(zn_path *p) { g_match = p; }
+void zn_match_way(zn_path *p) { g_match = p; g_match_with = NULL; }
+void zn_match_room(mp_room *room) { g_match = &room->path; g_match_with = &room->session; }
 zn_way zn_player_way(void) { return g_match ? g_match->way : zn_browser_way(); }
+
+/* A match that plays is held while its way is gone (carry.h), so the way comes
+ * again, and its ZyperNet hears of each change before it would miss a word of
+ * the other one's. A session that has no match yet, or one that ends with its
+ * connection, ends with its way. */
+static void match_tick(unsigned now_ms)
+{
+	const bool was = g_match->state == ZN_PATH_LOST;
+
+	if (zn_path_tick(g_match, now_ms) == ZN_PATH_LOST) {
+		if (!was) fprintf(stderr, "multiplayer: %s\n", g_match->why);
+		if (g_match_with && g_match_with->carried && zn_path_again(g_match, now_ms))
+			fprintf(stderr, "multiplayer: the match waits for it\n");
+	}
+	if (g_match_with) mp_tell_way(g_match_with, g_match->state == ZN_PATH_UP ? g_match->self : NULL, g_match->other);
+}
 
 void zn_tick(unsigned now_ms)
 {
 	int status = 0, bits;
 
 	if (!zn_calls) return;
-	if (g_match && g_match->state != ZN_PATH_LOST && zn_path_tick(g_match, now_ms) == ZN_PATH_LOST)
-		fprintf(stderr, "multiplayer: %s\n", g_match->why);
+	if (g_match) match_tick(now_ms);
 	zn_seat_tick(now_ms);
 	/* On a failed hotspot ZyperNet still tells its guests. Do not wait for it
 	 * in a frame, and do not let the hotspot outlive it. */

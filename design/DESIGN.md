@@ -8521,6 +8521,24 @@ is there, half a second at most; the launcher stops the network or the cable
 after that. So "Link lost" is a link that broke, and a handheld that went off
 with no time for a word.
 
+**A link that breaks holds the match.** *(GBA Mario Kart, a Pixel 2 and an R36S
+over the cable, 2027-01-02: the adapter's plug moved, and the match was over.)*
+Both games stand still at the same frame, picture and sound, and go on from it by
+themselves as soon as the link is steady: each end has had four answers of the
+other one in a row, so a plug that only touches does not start and stop them. Nobody
+presses anything, and no button that was pressed before is lost. For two
+seconds nothing shows. Then the page comes on both, as for a pause, with the
+picture of the link that is lost (11.72): **Multiplayer** over "Link lost · 1:58"
+in **warning**, the time that the match waits yet; "Connect the two ZyperOS
+handhelds with a USB cable." with the plug out, or "Waiting for the other ZyperOS
+handheld" on Wireless; under it, as a supporting line, "The game goes on when the
+link is back."; and X Quit. MENU opens this player's own menu. The page
+came by itself, so a button counts half a second later. Two minutes after the
+break the match is over on both, which say "Link lost". The other player's menu
+open as the link comes back shows that page in its place. Only the two of the
+match come back into it: each proves it with a key that the first connection
+made and that is never sent (src/zypernet/carry.h).
+
 **Devices Connected.** The DS lobby confirms the connection between devices.
 Each player still needs the game’s own local wireless menu.
 A four-second Wi-Fi notice waits for the first visible game frame and earlier alerts.

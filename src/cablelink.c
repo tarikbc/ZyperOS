@@ -139,7 +139,10 @@ bool cablelink_out(const char *who, bool host)
 	} else {
 		char ifn[16] = "", ip[32] = "";
 
-		was = !plat_phone_link(false, ifn, sizeof ifn, ip, sizeof ip);
+		/* With no address it is another one than was joined: the plug was
+		 * out and in again between two looks, and what had the first one's
+		 * address has lost it */
+		was = !plat_phone_link(false, ifn, sizeof ifn, ip, sizeof ip) || !ip[0];
 		if (was) fprintf(stderr, "%s: the other's network on the cable went\n", who);
 	}
 	return was;
