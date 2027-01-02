@@ -282,7 +282,7 @@ bool bgm_step(int dir, char *track, size_t n);
  * pop-up before it says a name. */
 bool bgm_audible(void);
 
-/* A track begun, for Zyper's pop-up (DESIGN.md 11.22): `seq` moves each time
+/* A track begun, for the song pop-up (DESIGN.md 11.22): `seq` moves each time
  * the player opens one that is news - the first, the next, one chosen, one
  * skipped to - and not when one track starts again by itself at its end, nor
  * when a game or MP4 let go of one that was paused. `at` is when it opened

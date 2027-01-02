@@ -88,28 +88,22 @@ float notice_scale(void);
  * NULL when it cannot be made; the caller frees it. */
 uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *box);
 
-/* The slab alone, for a toast something lives on (Zyper, src/shelf_draw.c's
- * song pop-up): a tile `stand_w` units wide with nothing on it, 0 for none,
- * and the news on it, in one line; NULL for one the caller draws. `head_w`
- * and `body_w` are the lines' widths in units. */
-uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int theme_ix, toast_box *box);
+/* The slab alone, for a toast that changes while it is up (the song pop-up's
+ * sliding name, the library's count): `art` on its tile, and the news on it, in
+ * one line; NULL for one the caller draws. `head_w` and `body_w` are the lines'
+ * widths in units. */
+uint8_t *notice_slab(const char *head, toastart_id art, int head_w, int body_w, int theme_ix, toast_box *box);
 
 /* A toast's news, the title's face at the small one's size: how much smaller
  * than its own, the width of `s` in units, and the room a slab's lines have */
 float notice_head_k(void);
 int notice_head_w(const char *s);
-int notice_room(int stand_w);
+int notice_room(toastart_id art);
 
 /* The file `path` as a texture for the launcher's own screens, and where it
  * goes there in the canvas's units (src/toastplace.h): under the level bar
  * while `bar_up`. NULL when it cannot be read; the caller destroys it. */
 SDL_Texture *notice_texture(SDL_Renderer *r, const char *path, SDL_FRect *at);
 void notice_place(SDL_FRect *at, bool bar_up);
-
-/* The thermometer alone, `size` pixels tall and half as wide: its outline in
- * `ink` and its mercury in `fill`, ARGB8888 with straight alpha, for a
- * texture (Zyper's bubble on the home, DESIGN.md 11.23). The caller frees
- * it; NULL when it cannot be made. */
-SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill);
 
 #endif

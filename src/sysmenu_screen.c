@@ -2884,7 +2884,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
 				if (id == SMM_CONTROLS) { controls_screen_at(a, CTL_MP4); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
-				wait_toast(a, TOASTART_CASSETTE, T(S_LIBRARY_SCANNING));
+				wait_toast(a, TOASTART_GAMES, T(S_LIBRARY_SCANNING));
 				rescan_all(a);
 				return MENU_DONE;
 			}

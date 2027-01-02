@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Zyper's pop-up with the menu music's new song, on the home and the games
- * shelf (DESIGN.md 11.22; 2026-11-06: whenever the menu music changes,
- * Zyper pops up with the new song's name): its words and its
- * life, the drawing being main.c's.
+/* The pop-up with the menu music's new song, on the home and the games
+ * shelf (DESIGN.md 11.22; 2026-11-06: whenever the menu music changes, the
+ * new song's name comes up): its words and its life, the drawing being
+ * src/shelf_draw.c's.
  *
  * The notice's look (11.7) and the bar's motion (11.6): in over **quick** on
  * **out**, sliding down SONGPOP_RISE as it fades up; held **hold-long** from
@@ -29,7 +29,7 @@ typedef struct {
 	unsigned changed_at;          /* when the words last changed */
 	unsigned hold_ms;             /* how long it stays after that */
 	unsigned serial;              /* moves with the words, for the caller's
-	                               * Zyper and the name's scroll */
+	                               * name's scroll */
 	bool     on;
 } songpop;
 

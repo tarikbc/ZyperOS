@@ -191,7 +191,7 @@ ko = 지원하지 않는 파일
 ru = Не для этого файла
 
 [cheevos.sent]
-note = Zyper's bubble on the shelf, first line: achievements earned offline were sent to RetroAchievements once a network was back. %d is how many.
+note = A toast's title on the shelf: achievements earned offline were sent to RetroAchievements once a network was back. %d is how many.
 en.one = %d achievement sent
 en.other = %d achievements sent
 zh-Hans = 已发送 %d 个成就
@@ -212,7 +212,7 @@ ru.one = Отправлено достижений: %d
 ru.other = Отправлено достижений: %d
 
 [cheevos.sent_where]
-note = The same bubble, second line: they were earned offline and are on the RetroAchievements account now
+note = A toast's description, under cheevos.sent: they were earned offline and are on the RetroAchievements account now. A full stop comes after it.
 en = Earned offline, now on RetroAchievements
 zh-Hans = 离线解锁的成就已同步到 RetroAchievements
 es = Conseguidos sin conexión, ya en RetroAchievements

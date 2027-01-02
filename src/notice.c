@@ -135,65 +135,6 @@ static void lay(uint8_t *px, int w, int h, const SDL_Surface *a, int ax, int ay)
 	}
 }
 
-/* Signed distances, in the mark's own units: to a disc, and to a capsule, the
- * segment a-b fattened by r */
-static double sd_disc(double x, double y, double cx, double cy, double r)
-{
-	return sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r;
-}
-
-static double sd_capsule(double x, double y, double ay, double by, double r)
-{
-	/* upright: a and b on x = 0 */
-	double t = (y - ay) / (by - ay);
-
-	if (t < 0.0) t = 0.0;
-	if (t > 1.0) t = 1.0;
-	return sd_disc(x, y, 0.0, ay + (by - ay) * t, r);
-}
-
-/* The thermometer, `size` pixels tall and half as wide, antialiased by its
- * distance as the slab's corners are: a stem and a bulb outlined in a
- * 3.4-unit stroke of `ink`, and the mercury, a disc in the bulb and a bar up
- * the stem, in `fill`, in a 28 x 56 box (the battery and heat lab's,
- * design/mock). ARGB8888 pixels, straight alpha. */
-SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill)
-{
-	SDL_Surface *s;
-	int w = (size + 1) / 2, x, y;
-	double k = 56.0 / size;   /* units a pixel */
-
-	if (size <= 0) return NULL;
-	s = SDL_CreateRGBSurfaceWithFormat(0, w, size, 32, SDL_PIXELFORMAT_ARGB8888);
-	if (!s) return NULL;
-	for (y = 0; y < size; y++) {
-		uint8_t *row = (uint8_t *)s->pixels + (size_t)y * s->pitch;
-
-		for (x = 0; x < w; x++) {
-			double ux = (x + 0.5) * k - 14.0, uy = (y + 0.5) * k - 26.0;
-			double body = fmin(sd_capsule(ux, uy, -18.0, 9.0, 6.0),
-			                   sd_disc(ux, uy, 0.0, 17.0, 10.0));
-			double merc = fmin(sd_disc(ux, uy, 0.0, 17.0, 6.0),
-			                   sd_capsule(ux, uy, -12.0, 16.0, 2.4)) / k;
-			double ring = (fabs(body) - 1.7) / k;   /* in pixels */
-			double am = 0.5 - merc, ar = 0.5 - ring, a;
-			const ds_rgb *c;
-
-			am = am < 0.0 ? 0.0 : am > 1.0 ? 1.0 : am;
-			ar = ar < 0.0 ? 0.0 : ar > 1.0 ? 1.0 : ar;
-			/* The two never meet (the mercury is inside the stroke's gap),
-			 * so a pixel is one or the other */
-			c = am >= ar ? &fill : &ink;
-			a = am >= ar ? am : ar;
-			row[x * 4 + 0] = c->b;
-			row[x * 4 + 1] = c->g;
-			row[x * 4 + 2] = c->r;
-			row[x * 4 + 3] = (uint8_t)(a * 255.0 + 0.5);
-		}
-	}
-	return s;
-}
-
 float notice_scale(void)
 {
 	const device_profile *p = plat_profile();
@@ -282,24 +223,19 @@ int notice_head_w(const char *s)
 	return (int)ceilf(ui_text_width(head_font(), s) * notice_head_k());
 }
 
-static toast_want slab_want(int stand_w, float s)
-{
-	return (toast_want){ .pic_w = (int)lroundf(stand_w * s), .pic_h = stand_w > 0 ? toast_pic_h(s) : 0 };
-}
-
-int notice_room(int stand_w)
+int notice_room(toastart_id art)
 {
 	const float s = notice_scale();
-	const toast_want q = slab_want(stand_w, s);
+	const toast_want q = { .art = toastart(art, false) };
 
 	return (int)(toast_text_room(&q, s, widest(s)) / s);
 }
 
-uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int theme_ix, toast_box *b)
+uint8_t *notice_slab(const char *head, toastart_id art, int head_w, int body_w, int theme_ix, toast_box *b)
 {
 	const ds_theme *t = theme_at(theme_ix);
 	const float s = notice_scale();
-	toast_want q = slab_want(stand_w, s);
+	toast_want q = { .art = toastart(art, false) };
 	uint8_t *px;
 
 	q.head_w = (int)ceilf(head_w * s);

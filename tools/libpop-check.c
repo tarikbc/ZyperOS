@@ -1,4 +1,4 @@
-/* Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
+/* The toast while a start reads the card again (src/libpop.h, DESIGN.md
  * 11.79), held on a build machine: its life on the design's clocks (nothing
  * for a start's read, whatever its length; in over **quick**, the end's words in place, held
  * **hold-short**, out over **fade-out**), what a read that is over sooner
@@ -94,7 +94,7 @@ static void long_read(void)
 	fresh(&p, T, false);
 	libpop_end(&p, true, 0, 12, 0, E);
 	ck(libpop_at(&p, E, &a, &r) == LIBPOP_RESULT, "a long read, games gone: said");
-	says(&p, LIBPOP_RESULT, "On the shelves now", "12 games gone", "games gone alone");
+	says(&p, LIBPOP_RESULT, "Your shelves are up to date.", "12 games gone", "games gone alone");
 }
 
 /* Reads that end before the hold */
@@ -115,7 +115,7 @@ static void short_reads(void)
 	libpop_end(&p, true, 3, 0, 0, T + 700);
 	ck(libpop_at(&p, T + 700, &a, &r) == LIBPOP_RESULT && a == 0.0f && r == LIBPOP_RISE,
 	   "games came: what changed comes in, from nothing");
-	says(&p, LIBPOP_RESULT, "On the shelves now", "3 new games", "the new games, on the shelves now");
+	says(&p, LIBPOP_RESULT, "Your shelves are up to date.", "3 new games", "the new games, on the shelves");
 	fresh(&p, T, false);
 	libpop_end(&p, false, 3, 0, 0, T + 700);
 	ck(!p.on, "a read whose answer is nobody's: nothing");
@@ -133,7 +133,7 @@ static void ends(void)
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 0, 0, 0, E);
 	ck(libpop_at(&p, E, &a, &r) == LIBPOP_RESULT, "up, nothing changed: it says so");
-	says(&p, LIBPOP_RESULT, "The card is as the shelves show it", "No new games", "...in these words");
+	says(&p, LIBPOP_RESULT, "Your shelves are up to date.", "No new games", "...in these words");
 	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, false, 9, 0, 0, E);
@@ -143,7 +143,7 @@ static void ends(void)
 	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 0, 12, 0, E);
-	says(&p, LIBPOP_RESULT, "On the shelves now", "12 games gone", "games gone alone");
+	says(&p, LIBPOP_RESULT, "Your shelves are up to date.", "12 games gone", "games gone alone");
 	fresh(&p, T, true);
 	libpop_at(&p, UP, &a, &r);
 	libpop_end(&p, true, 5, 2, 0, E);
@@ -173,7 +173,7 @@ static void asked(void)
 	   "comes in at once, no hold-scan");
 	libpop_end(&p, true, 0, 0, 0, T + 300);
 	ck(libpop_at(&p, T + 300, &a, &r) == LIBPOP_RESULT, "its end said, nothing changed or not");
-	says(&p, LIBPOP_RESULT, "The card is as the shelves show it", "No new games", "...in these words");
+	says(&p, LIBPOP_RESULT, "Your shelves are up to date.", "No new games", "...in these words");
 	fresh(&p, T, true);
 	libpop_end(&p, true, 0, 0, 0, T + 50);
 	ck(libpop_at(&p, T + 50, &a, &r) == LIBPOP_RESULT && a == 0.0f,

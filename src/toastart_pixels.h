@@ -1037,6 +1037,84 @@ static const char *const PIXEL_COLOR_LAPTOP[] = {
 	"....................",
 };
 
+/* color/battery-unknown: 20 x 20 cells */
+#define PIXEL_COLOR_BATTERY_UNKNOWN_W 20
+#define PIXEL_COLOR_BATTERY_UNKNOWN_H 20
+static const char *const PIXEL_COLOR_BATTERY_UNKNOWN[] = {
+	"....................",
+	"....................",
+	"....................",
+	"....................",
+	".ddddddhhhhdddddd...",
+	"dWWWWWhCDDDhWWWW0d..",
+	"dWWWWhCDDDDAhWWW0d..",
+	"dWW22hDDhhDAh22W0dd.",
+	"dWW222hhhDDAh22W0W0d",
+	"dWW2222hDDAh222W0W0d",
+	"dWW2222hDAh2222W0W0d",
+	"dWW22222hh22222W000d",
+	"dWW2222hDAh2222W0dd.",
+	"dWWWWWWhDAhWWWWW0d..",
+	"d0000000hh0000000d..",
+	".dddddddddddddddd...",
+	"....................",
+	"....................",
+	"....................",
+	"....................",
+};
+
+/* color/download: 20 x 20 cells */
+#define PIXEL_COLOR_DOWNLOAD_W 20
+#define PIXEL_COLOR_DOWNLOAD_H 20
+static const char *const PIXEL_COLOR_DOWNLOAD[] = {
+	".......sssss........",
+	"......s33344s.......",
+	"......s3lll4s.......",
+	"......s3lll4s.......",
+	".....ss3lll4ss......",
+	"....s333lll444s.....",
+	"....s3lllllll4s.....",
+	".....s3lllll4s......",
+	"......s3lll4s.......",
+	".......s3l4s........",
+	".sss....s4s....sss..",
+	"sW10s....s....sW10s.",
+	"sW10s.........sW10s.",
+	"sW10sssssssssssW10s.",
+	"sW1WWWWWWWWWWWWW10s.",
+	"sW11111111111l1110s.",
+	"sW1111111111111110s.",
+	"s00000000000000000s.",
+	".sssssssssssssssss..",
+	"....................",
+};
+
+/* color/games: 20 x 20 cells */
+#define PIXEL_COLOR_GAMES_W 20
+#define PIXEL_COLOR_GAMES_H 20
+static const char *const PIXEL_COLOR_GAMES[] = {
+	".........ssssssss...",
+	"........s11111111s..",
+	".......ss00000000ss.",
+	"...ssssssss++++++11s",
+	"..sWWWWWWWWs000000+s",
+	".ss11111111ssIIII0+s",
+	"sWW00000000WWsHHH0+s",
+	"sW11111111110sHHH0+s",
+	"sW1ZZZZZZZZ10sHHH0+s",
+	"sW1jjjjjjjj10sHHH0+s",
+	"sW1jjDDjjjj10sJJJ0+s",
+	"sW1jjDDjjjj10sJJJ0+s",
+	"sW1jjjjjjjj10s0000+s",
+	"sW1iiiiiiii10s2020+s",
+	"sW1iiiiiiii10s2020+s",
+	"sW11111111110s+++++s",
+	"sW11d1d1d1d10ssssss.",
+	"sW11d1d1d1d10s......",
+	"s000000000000s......",
+	".ssssssssssss.......",
+};
+
 /* color/s-ok: 9 x 9 cells */
 #define PIXEL_COLOR_S_OK_W 9
 #define PIXEL_COLOR_S_OK_H 9

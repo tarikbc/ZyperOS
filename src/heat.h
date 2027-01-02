@@ -6,8 +6,8 @@
  * CPU and the GPU at two passive trips, 70 and 85 C, and powers off at its
  * critical trip, 115 C; the chip's own tsadc cuts it at 120 C, outside Linux.
  * ZyperOS said none of it: a game simply got slower. Now, at 85 C, the
- * second trip, where the slow-down is one a player sees, Zyper says so on
- * the home and a notice says so over a game.
+ * second trip, where the slow-down is one a player sees, a toast
+ * says so on the home and a notice over a game.
  *
  * Where MENU > System > Slow Down At gives the kernel its trip, 85, 90 or
  * 95 C on the RK3326 handhelds (src/throttle.h), the warning moves with it

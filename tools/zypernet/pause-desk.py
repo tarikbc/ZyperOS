@@ -89,7 +89,7 @@ def test(tmp):
         wait(lambda: cmd('state')['message'])
         intact()
         assert cmd('state')['messages'] == before + 1
-        tap('b', focus, screen)
+        wait(lambda: at(focus, screen))         # it goes by itself
 
     def frame():
         return int(frames.read_text().splitlines()[-1].split()[0])
