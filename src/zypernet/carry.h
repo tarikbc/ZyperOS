@@ -24,6 +24,10 @@
  * had their answer, on both ends. So a plug that only touches does not start
  * and stop the two games.
  *
+ * Two Game Boys on a cable have a connection of their own beside this one
+ * (gamewire.h). It is a new one after each break, and the match goes on once it is
+ * there: their cores make a transfer that had no answer again.
+ *
  * It ends when a player ends it: the game closes its end, or the launcher does,
  * and the other one is told in the connection. An end that no word came from is
  * away, and its player can leave at any moment; after two minutes with no
@@ -44,6 +48,9 @@
 typedef struct {
 	bool host;
 	int local;                       /* the game's end here, this program's from now on */
+	/* The two games have a connection of their own: each new one, as it is
+	 * there. NULL for the others, and `local` is not used with it. */
+	bool (*give)(int fd);
 	const zn_radio_profile *radio;   /* it speaks in whole packets; NULL for a stream */
 	unsigned seat;                   /* of a radio's */
 	bool returns;                    /* the two can find each other again: false through a relay */

@@ -226,7 +226,7 @@ def leaves(kind, direct, who, how):
         goes.p.wait(timeout=.9)         # the launcher kills it after a second
         wire.gone.set()
         word = said(stays, 3)
-        if kind in HOLDS and word == 'AWAY 120':    # this computer was busy for longer than the wire's own delay
+        if word == 'AWAY 120':          # this computer was busy for longer than the wire's own delay
             word = said(stays, 3)
         assert word == 'LEFT', f'no word that the player left: {word!r}'
         took = time.monotonic() - t
@@ -243,15 +243,12 @@ def leaves(kind, direct, who, how):
 
 def dies(kind, direct, who):
     """No word of a player: the program is killed, the connection ends under it. That is a link that
-    broke, and a match that holds for one waits"""
+    broke, and the match waits for it"""
     with match(kind, direct) as (_, ends, games):
         ends[who].p.kill()
         word, other = said(ends[1 - who], 3), games[1 - who]
         other.job.join(1)
-        if kind in HOLDS:
-            assert word == 'AWAY 120' and not other.over, word
-        else:
-            assert word in ('ERROR connection', None) and other.over, word
+        assert word == 'AWAY 120' and not other.over, word
 
 
 def breaks(kind, direct, who):
@@ -262,10 +259,9 @@ def breaks(kind, direct, who):
         ends[who].p.wait(timeout=.9)
         words = [said(ends[1 - who], 2) for _ in range(2)]
         assert 'LEFT' not in words, 'a word that nobody said'
-        assert kind not in HOLDS or words == ['AWAY 120', ''], words
+        assert words == ['AWAY 120', ''], words
 
 
-HOLDS = {'NES', 'N64', 'NDS'}
 CASES = {}
 for kind, direct, name in (('NES', False, 'NES'), ('N64', False, 'N64'), ('NDS', False, 'DS'), ('GB', False, 'two Game Boys, Wireless'),
                            ('GB', True, 'two Game Boys, USB Cable')):

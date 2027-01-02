@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 /* The version of what two handhelds say to each other, from the search on */
-#define ZN_WIRE '6'
+#define ZN_WIRE '7'
 
 /* Native broker. Takes ownership of an already connected socket. With
  * `confirm` the TLS channel code is compared on both screens before any game
@@ -33,15 +33,6 @@ int peer_leaving(void);     /* readable once it was called, for another wait tha
 bool peer_left(void);       /* the other one's word is here */
 /* Both launchers are ready to go on: this one has said so. */
 bool peer_both(void);
-/* The cable between two Game Boys, for as long as both are there (heard.h).
- * `local` is this program's end of the game's own, and what is said there goes
- * through. With -1 the two games have a connection of their own beside this
- * one, `games`, and its end is the match's. False when the link broke. */
-bool peer_link(int local, int games);
-/* Where the other one is, for a second connection to it */
-struct sockaddr_in;
-bool peer_address(struct sockaddr_in *out);
-
 /* Developer tool, one session per process. Host binds ip, guest connects to
  * ip. Numeric IPv4 only. A host may pass port zero. stderr gets LISTENING
  * and the actual port. Supply separate PEM identities and the other player's

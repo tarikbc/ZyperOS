@@ -8527,8 +8527,8 @@ Both games stand still at the same frame, picture and sound, and go on from it b
 themselves as soon as the link is steady: each end has had four answers of the
 other one in a row, so a plug that only touches does not start and stop them. Nobody
 presses anything, and no button that was pressed before is lost. On Nintendo DS each
-console stands at its next word to the other one, and no word is lost. For two
-seconds nothing shows. Then the page comes on both, as for a pause, with the
+console stands at its next word to the other one, and no word is lost. Two linked
+Game Boys wait in the same way (11.72). For two seconds nothing shows. Then the page comes on both, as for a pause, with the
 picture of the link that is lost (11.72): **Multiplayer** over "Link lost · 1:58"
 in **warning**, the time that the match waits yet; "Connect the two ZyperOS
 handhelds with a USB cable." with the plug out, or "Waiting for the other ZyperOS
@@ -14064,7 +14064,8 @@ its keys are every system's. What is this one's own:
 - The guest's list says "Your own copy starts from its save. For another
   edition, open it first." A guest with no copy gets one for the match, which
   never has a save beside the player's own.
-- A lost link asks what next on the same page: **Link lost**, with **Link
+- A link that breaks is waited for, as in every match. One that does not come
+  back in two minutes asks what next on the same page: **Link lost**, with **Link
   Again** and **Keep Playing**, and X is **Quit** (below). When the other player
   left, the page says "The other player left." in its place.
 
@@ -14149,12 +14150,19 @@ back, and none was ever saved and loaded with Vulkan.
   "Waiting" and three dots under it, "Open two-player mode on the other
   handheld too.", X Quit, and MENU opens this one's own menu.
 
-  The three, a wait, a pause and the link lost, are one page
+  A wait, a pause, a link that is waited for and the link lost are one page
   (`stands_still`, src/multiplayer_panel.c). A wait and a pause have no rows,
   so the two handhelds are the lobby's, 8 units a cell with the Wi-Fi's or
   the cable's drawing between them (11.43), in the middle of the page with their
   line in **meta** under them. The other one is lit while it paused and faint
   while it is waited for, and the way between them stands still.
+- **A link that breaks is waited for.** *(2027-01-02: for every core and both
+  ways.)* The cable out, or the other one out of range: both games stand,
+  after two seconds the page says "Link lost · 1:58" (11.43), and both go on by
+  themselves once the link is steady, each from the byte that it stood at. A game
+  that needs no byte then would play on alone, so it is paused as the page comes.
+  A menu that is open stays open, and the other one's page says so again when the
+  link is back.
 - **The link lost holds the game.** *(1.1.1-rc.10 on my Pixel 2 and my
   R36S on one cable, 2026-12-04, Sargon Chess on the 4-in-1 Fun Pak. I
   pulled the cable, and the R36S's game stood still; I quit it on the
@@ -14165,7 +14173,7 @@ back, and none was ever saved and loaded with Vulkan.
   side that clocks the transfers reads 0xFF (which a game that does not
   check reads as the other's bytes) and the side that waits for a clock
   waits for ever, as a game's link code often has no time limit. So when
-  the other one goes (the cable out, its game ended or crashed, no word from it),
+  the other one is gone (its player left, or no link for two minutes),
   the game here never runs a frame with the link's end in it unless the
   player says so: the core holds it at the transfer that reads the end,
   or before its next frame when it was off the link then, with no frame
@@ -14243,15 +14251,17 @@ gives the power; not the Smart Pro, whose Type-C logic is off.
 have a connection of their own beside it: each transfer waits for the other one's
 byte, and through the program and its TLS a byte takes three times as long. It is
 between the same two addresses, and opens with a key that was said in the secured
-one. The program hands the launcher the game's end (`SCM_RIGHTS`) and watches the
+one. After a break it is a new one with a new key, made once the secured one is
+steady, and the game gets its end as it got the first. The program hands the launcher the game's end (`SCM_RIGHTS`) and watches the
 other handheld; the launcher hands it to Diatom (`SETLINK`) and Diatom to the core
 (`retro_zyperos_link_use`).
 
-**A lost link.** The two kernels ask each other once a second (TCP's keepalive),
-whatever the games do, so a menu open is never a lost link (src/zypernet/heard.h).
-Nothing from the other one for 6 s is the
-link lost, and its close is the other one gone by itself. The cable out is the link
-lost at once. The connection is then shut, so a
+**A lost link.** The two programs ask each other four times a second over the
+secured connection, whatever the games do, so a menu open is never a lost link
+(src/zypernet/carry.h). No answer for 750 ms is a link that broke, and the cable
+out is one at once. Over the air the game's end of the connection stays as it is:
+the program keeps each byte until the other one has it. After two minutes, or as
+the other player leaves, the connection is shut, so a
 core waiting in its read for the other's answer returns at once and holds
 its game (**The link lost holds the game**, above), until Keep Playing turns it
 off. Every end of the game closes the connection and takes the network down.
@@ -14275,10 +14285,11 @@ mk/patches/gambatte-link.patch makes the link safe to lose and to pause:
   master for its answer, the slave at its next transfer) asks Diatom to
   hold its game (`RETRO_ENVIRONMENT_PRIVATE | 0x5A4C`, with the socket);
   Diatom holds it inside the frame as a menu does (PAUSED for=link; the
-  launcher's page over it, src/linked_screen.c's `linked_held`) until the
+  launcher's page over it, src/linked_screen.c's `linked_hold`) until the
   socket has something to read (GO, or the link's end), says LINKBACK, and
-  goes on at the launcher's RESUME. GO goes only on the connection HOLD
-  went on. A frontend that cannot hold
+  goes on at the launcher's RESUME. A connection that comes while the menu is
+  open, after a break, hears HOLD at once, and GO goes only on the connection
+  HOLD went on. A frontend that cannot hold
   (RetroArch) waits in the read.
 - **No end of its own to a wait.** A transfer waits for as long as the other
   one is there: a paused one says HOLD, and one that went is cut by its
@@ -14294,7 +14305,7 @@ mk/patches/gambatte-link.patch makes the link safe to lose and to pause:
   socket has something to read, so the game sees one long transfer and not a
   byte of its memory is another. Diatom looks at the socket every 16 ms,
   serves what it serves between two frames, and after RUN's `loadhold=` pauses
-  the game as PAUSED for=linkwait (src/linked_screen.c's `linked_waits`);
+  the game as PAUSED for=linkwait (src/linked_screen.c's `linked_hold`);
   LINKBACK ends that one too. An answer that is there within the frame, as in
   every transfer of a running match, costs no system call more than before. A
   request goes once: a state loaded in the wait goes on waiting for the same
@@ -14403,9 +14414,11 @@ taking nothing, both games where they were; and a game quit in the other
 one's pause, in the middle of a transfer, with not a byte of its memory moved.
 tools/gblink-diatom.py holds Diatom's part (PAUSED for=link, LINKBACK; a
 cable pulled holding both games, PAUSED for=linklost, and Link Again with
-no byte bad; a game ended, and Keep Playing). tools/zypernet/link-desk.py
+no byte bad; the same under an open menu; a game ended, and Keep Playing).
+tools/zypernet/link-desk.py
 (`check-link-desk`) runs two launchers with two real games and their own saves:
-Quit, Link Again, the cable out in a transfer, a crash and a handheld that dies.
+Quit, Keep Playing, Link Again, a link that breaks in a transfer, for longer and
+under a menu, a crash and a handheld that dies.
 
 
 `check-game-core` drives a game's own core in desk mode. Host shots:
@@ -18196,8 +18209,7 @@ where it will move.
 - **The line over the keys** is empty while they move: the game on its way
   has the bar in its row, and the speed is over the rows. **B** Close in the
   foot.
-- **Held.** No byte for 6 s (`SHARE_HELD_MS`, a linked game's time for a
-  lost link) and the other one is out of reach: under the heading a clock
+- **Held.** No byte for 6 s (`SHARE_HELD_MS`) and the other one is out of reach: under the heading a clock
   and "Waiting for Brick 0C11", no speed, the bars in **warning**, the line
   "The part it has stays. It goes on from there." ("The part here stays." on
   the receiver). The part stays on the card; the one that sends asks again

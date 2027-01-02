@@ -393,7 +393,7 @@ static void line(mp_session *s, const char *msg)
 		if (!size(msg + 5, 3600, &s->away_s)) { fail(s, MP_FAILED); return; }
 		s->away = true;
 		s->away_at = mp_sys.now();
-	} else if (s->stage == MP_READY && s->up && s->link >= 0 && !strcmp(msg, "LINKED")) {
+	} else if ((s->stage == MP_READY || s->stage == MP_CABLED) && s->relinked && !strcmp(msg, "LINKED")) {
 		s->stage = MP_CABLED;
 	} else if ((s->stage == MP_CHECK || s->stage == MP_TRANSFER || s->stage == MP_START) &&
 	           (!strncmp(msg, "READY ", 6) || !strncmp(msg, "LOBBY ", 6))) {
@@ -414,7 +414,8 @@ static void line(mp_session *s, const char *msg)
 }
 
 /* What the program said, and the connection with it that LINKED has. A
- * descriptor with another session, or a second one, is nobody's. */
+ * descriptor with another session is nobody's. The one from before ends with
+ * the game's own copy, which has the new one first. */
 static ssize_t said(mp_session *s, char *buf, size_t n)
 {
 	union { struct cmsghdr head; char room[CMSG_SPACE(sizeof(int))]; } ctl;
@@ -426,8 +427,11 @@ static ssize_t said(mp_session *s, char *buf, size_t n)
 		int fd;
 		if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS || c->cmsg_len != CMSG_LEN(sizeof fd)) continue;
 		memcpy(&fd, CMSG_DATA(c), sizeof fd);
-		if (s->up && s->stage == MP_READY && s->link < 0 && !fcntl(fd, F_SETFD, FD_CLOEXEC)) s->link = fd;
-		else close(fd);
+		if (s->up && (s->stage == MP_READY || s->stage == MP_CABLED) && !fcntl(fd, F_SETFD, FD_CLOEXEC)) {
+			if (s->link >= 0) close(s->link);
+			s->link = fd;
+			s->relinked = true;
+		} else close(fd);
 	}
 	return got;
 }
@@ -482,6 +486,14 @@ bool mp_away(mp_session *s)
 {
 	while (hear(s)) {}
 	return s->away;
+}
+
+bool mp_linked(mp_session *s)
+{
+	const bool was = s->relinked;
+
+	s->relinked = s->relinked && s->stage != MP_CABLED;
+	return was && s->stage == MP_CABLED;
 }
 
 unsigned mp_since(const mp_session *s) { return mp_sys.now() - (s->away ? s->away_at : s->back_at); }

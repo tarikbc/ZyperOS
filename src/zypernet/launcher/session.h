@@ -75,8 +75,9 @@ typedef struct {
 	 * the one that mp_begin had (MP_OWN), a line of this session's list
 	 * (mp_found), or MP_COPY, a copy of the host's for this match. From
 	 * MP_CABLED the cable's end is in `link`; Diatom gets a copy, and this one
-	 * stays for mp_end, which ends the cable for both. */
-	bool up;
+	 * stays for mp_end, which ends the cable for both. On a USB cable it is
+	 * another one after each break of the link (mp_linked). */
+	bool up, relinked;
 	int own;
 	char other[32];     /* the other handheld's name, once it is in */
 	bool left;          /* from MP_READY on: its player ended the match, and no link broke (mp_left) */
@@ -131,6 +132,8 @@ bool mp_left(mp_session *s);
 bool mp_away(mp_session *s);
 /* The seconds until the match ends if they do not */
 unsigned mp_away_left(const mp_session *s);
+/* Once for each end of a cable that came: the game is to have it */
+bool mp_linked(mp_session *s);
 /* How long ago the link broke, in ms, or was good again */
 unsigned mp_since(const mp_session *s);
 /* The way between the two handhelds as it is: this one's address and the other

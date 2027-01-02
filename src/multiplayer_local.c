@@ -80,6 +80,7 @@ void match_linked(bool on, bool own)
 
 void multiplayer_match_tick(void)
 {
+	linked_tick();
 	/* Every menu and page over the match goes, at once and at each pass, as
 	 * one that has one of its own over it takes the word back as it opens:
 	 * as px2-open's quit closes them (g_ctl_close_menu), and with nothing
@@ -120,20 +121,17 @@ void multiplayer_match_shot(int sys, const game_entry *game, gm_match match)
 }
 #endif
 
-/* A break shows nothing for its first two seconds: ZyperNet says it once it has
- * heard nothing for 750 ms (carry.c). And a DS's radio has no word for a menu:
- * with a link that is good, a game that stands for longer than any answer
- * takes (Diatom's RADIO_AWAY_US) is one whose player has the menu open. */
-enum { AWAY_SHOWS_MS = 1250, STANDS_MS = 1000 };
-
+/* A DS's radio has no word for a menu: with a link that is good, a game that
+ * stands for longer than any answer takes (HELD_STANDS_MS) is one whose player
+ * has the menu open. */
 /* What the page says now, from what it said */
 typedef enum { PAGE_NONE, PAGE_HELD, PAGE_AWAY } held_page;
 static held_page page_now(mp_session *pair, held_page was)
 {
-	if (mp_away(pair)) return mp_since(pair) >= AWAY_SHOWS_MS ? PAGE_AWAY : was;
+	if (mp_away(pair)) return mp_since(pair) >= HELD_SHOWS_MS ? PAGE_AWAY : was;
 	/* A link that is back is the page's end, or the other player has the menu open */
 	if (plat_resident_other_menu()) return PAGE_HELD;
-	return mp_since(pair) >= STANDS_MS && (was == PAGE_NONE || pair->profile->transport == MP_RADIO) ? PAGE_HELD : was;
+	return mp_since(pair) >= HELD_STANDS_MS && (was == PAGE_NONE || pair->profile->transport == MP_RADIO) ? PAGE_HELD : was;
 }
 
 /* Over the game while the other handheld's menu is open or the link is broken,
@@ -377,9 +375,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 		else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
 		else if (!strcmp(why, "quick")) game_sheet(a);
 		else if (!strcmp(why, "lid")) game_lid(a);
-		else if (cable && !strcmp(why, "link")) linked_held(a);
-		else if (cable && !strcmp(why, "linkwait")) linked_waits(a);
-		else if (cable && !strcmp(why, "linklost")) linked_lost(a);
+		else if (cable && linked_holds(why)) linked_hold(a, why);
 		else if (pair && !strcmp(why, "link")) held_over_game(a, &room->session);
 		else game_menu(a);
 		levels_game_paused(false);

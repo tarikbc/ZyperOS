@@ -35,7 +35,8 @@ CHECKS += check-gblink
 #| each side's count the other's; a menu open on one for 3 s holding the other (PAUSED for=link
 #| within a second, LINKBACK within a second of the RESUME), no byte bad and the link going on; a
 #| stand-in cable pulled holding both (PAUSED for=linklost within a second) and Link Again on both
-#| going on with no byte bad; the joiner's game ended holding the host's, and Keep Playing letting
+#| going on with no byte bad; the same with one's menu open all the while: the other one held for
+#| that menu on the new connection too, and both going on as it closes; the joiner's game ended holding the host's, and Keep Playing letting
 #| it run alone, never held again; a connection handed over with no game to take it closed at
 #| once; and the joiner's game at its title as the host's clocks: PAUSED for=linkwait after RUN's
 #| loadhold=, a save and the player's own menu in the wait, LINKBACK as that game listens and every

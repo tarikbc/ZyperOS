@@ -49,7 +49,7 @@ For DS, **Devices Connected** means the link is ready. After verification, the g
 
 A new ZyperNet match uses temporary saves, except GB and GBC on two handhelds, which play from each player's own. The launcher keeps a running solo game paused during setup. Cancel to return to the game menu. On NES, SNES and N64, a phone or controller can also join a running game.
 
-In a two-handheld match, press **MENU** for **Continue** and **Quit**. On NES, SNES, N64, GB, GBC and GBA, a pause stops both games, because each one needs the buttons of both players. The other handheld shows **The other player paused** until you continue. Hold **MENU** and **START** for one second to leave at once. When the link between two handhelds breaks on NES, SNES, N64, GBA or Nintendo DS, both games wait up to two minutes and go on by themselves when it is steady again ([how](../../tools/zypernet/MULTIPLAYER.md#a-link-that-breaks)). The broker removes temporary files when the session ends.
+In a two-handheld match, press **MENU** for **Continue** and **Quit**. On NES, SNES, N64, GB, GBC and GBA, a pause stops both games, because each one needs the buttons of both players. The other handheld shows **The other player paused** until you continue. Hold **MENU** and **START** for one second to leave at once. When the link between two handhelds breaks, both games wait up to two minutes and go on by themselves when it is steady again ([how](../../tools/zypernet/MULTIPLAYER.md#a-link-that-breaks)). The broker removes temporary files when the session ends.
 
 ## Trace a session
 

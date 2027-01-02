@@ -398,9 +398,9 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *r, const char *dir)
 	strcpy(t.opened, "cable");
 	return !t.pair->alone;
 }
-void linked_held(app *a) { opened(a, "held"); }
-void linked_waits(app *a) { opened(a, "waits"); }
-void linked_lost(app *a) { opened(a, "lost"); }
+bool linked_holds(const char *why) { return !strncmp(why, "link", 4); }
+void linked_hold(app *a, const char *why) { opened(a, !why[4] ? "held" : why[4] == 'w' ? "waits" : "lost"); }
+void linked_tick(void) {}
 bool linked_left(void) { return t.pair && t.pair->left && strstr(t.opened, "lost"); }
 void linked_end(app *a) { CHECK(t.pair && t.system->cable && !t.paused); t.unlinked++; }
 static bool by_power;

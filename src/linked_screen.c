@@ -21,13 +21,17 @@
 #include "device/desk.h"
 #endif
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
 
 static mp_room g_mine;       /* the room of the player's own game */
 static struct {
 	mp_room *room;           /* NULL: no linked game */
 	bool starts, on, copy, told, left;
+	bool breaks;             /* this game is asked to stand, for the link is broken */
+	bool refused;            /* the game did not take the cable's new end */
 	bool host, cable;
 	char tag[CFG_STR], rom[LIB_PATH * 3], title[LIB_NAME], other[32];
 } g;
@@ -52,12 +56,13 @@ static bool cable_in(app *a)
 	mp_session *s = &g.room->session;
 	char body[96];
 
+	(void)mp_linked(s);
 	if (!plat_resident_link(s->link)) {
 		fprintf(stderr, "linked: the game did not take the cable\n");
 		return false;
 	}
 	g.on = true;
-	g.left = false;
+	g.left = g.breaks = g.refused = false;
 	g.host = s->host;
 	g.cable = g.room->path.way == ZN_WAY_CABLE;
 	snprintf(g.other, sizeof g.other, "%s", s->other);
@@ -69,7 +74,7 @@ static bool cable_in(app *a)
 		snprintf(g.rom, sizeof g.rom, "%s", g_ctl_game.path);
 		snprintf(g.title, sizeof g.title, "%s", e ? e->title : g.tag);
 	}
-	zn_match_way(&g.room->path);
+	zn_match_room(g.room);
 	match_linked(true, !g.copy);
 	snprintf(body, sizeof body, T(S_LINK_LINKED_WITH), g.other);
 	notice_queue_art(NQ_SET, 3000, TOASTART_LINK, TOAST_PLAIN, T(S_MULTIPLAYER_ROW), body);
@@ -123,8 +128,9 @@ static void lost_show(app *a, const int ids[LOST_SHOWN], int sel)
 #endif
 }
 
-/* One of LOST_; LOST_QUIT for POWER and the launcher's own end too */
-static int lost_ask(app *a, SDL_Texture *bg)
+/* One of LOST_; LOST_QUIT for POWER and the launcher's own end too. `seen`: the
+ * player has looked at the lost link already, as it was waited for. */
+static int lost_ask(app *a, SDL_Texture *bg, bool seen)
 {
 	const int ids[LOST_SHOWN] = { LOST_AGAIN, g.copy ? LOST_QUIT : LOST_ALONE };
 	const int lv = panel_open();
@@ -132,15 +138,15 @@ static int lost_ask(app *a, SDL_Texture *bg)
 	usbpower_guard guard;
 	float k;
 
-	multiplayer_panel_fresh();
+	if (!seen) multiplayer_panel_fresh();
 	clear_input(a);
 	ask_guard_start(a, &guard);     /* it comes by itself: a button held from the game answers nothing */
 	while (choice < 0) {
 		plat_input_poll(&a->in);
+		levels_keys(&a->in, BOOST_HIDE);        /* never an answer */
 		ask_settle(a, &guard);
 		mp4_poll();
 		ui_sounds_follow();
-		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.quit_requested) a->running = false;
 		if (a->in.pressed[IN_POWER] || idle_due(a)) plat_note_power_pressed();
 		/* Its word can come after the end of its game's connection */
@@ -175,13 +181,15 @@ static int lost_ask(app *a, SDL_Texture *bg)
 }
 
 /* Whether the game goes on, with a cable or without one */
-static bool gone(app *a, SDL_Texture *bg)
+static bool gone(app *a, SDL_Texture *bg, bool seen)
 {
 	fprintf(stderr, "linked: %s is gone\n", *g.other ? g.other : "the other one");
 	g.on = false;
 	match_linked(false, !g.copy);
-	for (;;) {
-		const int next = lost_ask(a, bg);
+	/* News for a player who waited with no button: Auto Off's time starts here */
+	a->idle.started = false;
+	for (;; seen = false) {
+		const int next = lost_ask(a, bg, seen);
 
 		if (next == LOST_QUIT) return false;
 		cable_out(a);
@@ -209,7 +217,7 @@ static bool first_cable(app *a, SDL_Texture *bg)
 	case CABLE_HERE: if (cable_in(a)) return true; break;
 	case CABLE_GONE: break;
 	}
-	return !leaves(a) && gone(a, bg);
+	return !leaves(a) && gone(a, bg, false);
 }
 
 /* Over the paused frame, then the game goes on or ends */
@@ -274,9 +282,10 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *room, const char *dir)
 
 /* ---- held for the other one ----------------------------------------------
  *
- * Its menu is open, or its game is not in its two-player mode yet. The page
- * goes by itself as that one goes on, or is there. The other game runs in the
- * second, so this one's own menu can open over the page. */
+ * Its menu is open, or its game is not in its two-player mode yet, or the link
+ * between the two is broken. The page goes by itself as that one goes on, or is
+ * there. The other game runs in the second, so this one's own menu can open over
+ * the page, and over a broken link too. */
 static void held_show(app *a, bool waits)
 {
 	const char *line = T(waits ? S_MULTIPLAYER_LINK_WAIT : S_LINK_HELD_LINE);
@@ -309,56 +318,149 @@ void linked_shot(app *a, const char *kind, const char *other)
 }
 #endif
 
-typedef enum { HELD_ON, HELD_MENU, HELD_QUIT } held_end;
+/* How the link is now, its new end given to the game first. OVER: no more of it
+ * comes, as that one left or did not come back in time. */
+typedef enum { LINK_GOOD, LINK_BROKEN, LINK_OVER } link_state;
+static link_state link_now(void)
+{
+	mp_session *s = &g.room->session;
+	const bool away = mp_away(s);
 
-static held_end held(app *a, SDL_Texture *bg, bool waits)
+	if (mp_linked(s) && !plat_resident_link(s->link)) {
+		fprintf(stderr, "linked: the game did not take the cable again\n");
+		g.refused = true;
+	}
+	if (s->stage == MP_ERROR || s->left || g.refused) return LINK_OVER;
+	return away ? LINK_BROKEN : LINK_GOOD;
+}
+
+/* A game that needs the other one stands at its next byte by itself. One that
+ * does not would play on alone, so it is held as the page is due. The link's end
+ * is the core's to say (for=linklost). */
+void linked_tick(void)
+{
+	if (!g.on) return;
+	if (g_ctl_game.paused) g.breaks = false;        /* another pause took its place */
+	if (link_now() == LINK_BROKEN && !g_ctl_game.paused && !g.breaks && mp_since(&g.room->session) >= HELD_SHOWS_MS)
+		g.breaks = plat_resident_line("PAUSE");
+}
+
+static bool end_lives(int fd)
+{
+	char b;
+	const ssize_t n = recv(fd, &b, 1, MSG_PEEK | MSG_DONTWAIT);
+
+	return n > 0 || (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR));
+}
+
+static void link_show(app *a)
+{
+	multiplayer_panel_away(a, g.cable, mp_away_left(&g.room->session));
+#ifdef ZYPEROS_DESK
+	desk_note_focus(T(S_MULTIPLAYER_ROW), -1, T(S_LINK_LOST));
+#endif
+}
+
+/* What the page says */
+typedef enum { PAGE_NONE, PAGE_LINK, PAGE_MENU, PAGE_WAITS } held_page;
+typedef enum { HELD_ON, HELD_MENU, HELD_QUIT, HELD_OVER } held_end;
+
+/* `why`: what this game stands for while the link is good. One that was good
+ * again just now lets it go on, or that one's word is a moment later. */
+static held_page page_now(link_state link, held_page was, held_page why)
+{
+	const unsigned since = mp_since(&g.room->session);
+
+	if (link == LINK_BROKEN) return since >= HELD_SHOWS_MS ? PAGE_LINK : was;
+	return since >= HELD_STANDS_MS ? why : was;
+}
+
+static held_end held(app *a, SDL_Texture *bg, held_page why, bool asked, bool *seen)
 {
 	const int lv = panel_open();
+	const unsigned at = plat_now_ms();
 	held_end end = HELD_QUIT;
+	held_page page = PAGE_NONE;
+	usbpower_guard guard;
 	float k;
 
 	clear_input(a);
+	ask_guard_start(a, &guard);
 	while (!leaves(a)) {
 		plat_input_poll(&a->in);
+		/* Neither is an answer to the page, so each counts at once */
+		levels_keys(&a->in, BOOST_HIDE);
+		const bool menu = a->in.pressed[IN_MENU] && (asked || why == PAGE_WAITS);
+		ask_settle(a, &guard);
 		mp4_poll();
 		ui_sounds_follow();
-		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.quit_requested) a->running = false;
-		/* It goes on, or is gone: this game is let go either way */
 		const match_word word = plat_resident_match_word();
-		if (word == MATCH_BACK) { end = HELD_ON; break; }
+		const link_state link = link_now();
 		if (word == MATCH_OVER) break;
-		if (waits && a->in.pressed[IN_MENU]) { end = HELD_MENU; break; }
+		if (link == LINK_OVER) { end = HELD_OVER; break; }
+		/* The core says so of a pause of its own. Of the one that was asked
+		 * for here, and of an end that is gone, the link does. */
+		if (word == MATCH_BACK || (asked && link == LINK_GOOD)) { end = HELD_ON; break; }
+		if (why == PAGE_NONE && !asked && link == LINK_GOOD) {
+			/* Another end is here, which the game can have from before
+			 * this hold, or none is to come */
+			if (end_lives(g.room->session.link) && plat_resident_link(g.room->session.link)) { end = HELD_ON; break; }
+			if (plat_now_ms() - at >= HELD_SHOWS_MS) { end = HELD_OVER; break; }
+		}
+		if (menu) { end = HELD_MENU; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { plat_note_power_pressed(); break; }
-		if (a->in.pressed[IN_X]) { uisound_play(DS_SOUND_ACCEPT); break; }
+		if (a->in.pressed[IN_X] && page != PAGE_NONE) { uisound_play(DS_SOUND_ACCEPT); break; }
+		const held_page was = page;
+		page = page_now(link, was, why);
+		if (page == PAGE_NONE) {
+			/* The game's picture stands, and the way comes again meanwhile */
+			tick_theme(a);
+			ui_frame_rest(8);
+			continue;
+		}
+		if (page != was && page == PAGE_LINK) multiplayer_panel_fresh();        /* what was between them goes now */
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
 		paused_backdrop(a, bg, k);
-		held_show(a, waits);
+		if (page == PAGE_LINK) link_show(a);
+		else held_show(a, page == PAGE_WAITS);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
 	}
-	panel_close(a, lv, false);
+	*seen = page == PAGE_LINK;
+	g_tiles_hints = true;
+	panel_close(a, lv, end == HELD_OVER);
 	clear_input(a);
 	return end;
 }
 
-static bool held_menu(app *a, SDL_Texture *bg) { return held(a, bg, false) == HELD_ON; }
-void linked_held(app *a) { over_game(a, held_menu); }
-
-void linked_waits(app *a)
+bool linked_holds(const char *why)
 {
-	SDL_Texture *bg = load_paused(a->r);
-	const held_end end = held(a, bg, true);
+	return g.on && (g.breaks || !strcmp(why, "link") || !strcmp(why, "linkwait") || !strcmp(why, "linklost"));
+}
 
-	if (end == HELD_ON && !leaves(a)) game_go_on(a, bg);
+void linked_hold(app *a, const char *why)
+{
+	const bool link = !strcmp(why, "link"), waits = !strcmp(why, "linkwait");
+	/* A pause of the core's own can cross the one that is asked for. Of a
+	 * game at its transfer that makes this player's own, as MENU on its page
+	 * does, and the other two stay the core's (diatom's menu_pause_inner). */
+	const bool asked = g.breaks && !link && strcmp(why, "linklost");
+	SDL_Texture *bg = load_paused(a->r);
+	bool seen;
+
+	g.breaks = false;
+	const held_end end = held(a, bg, link ? PAGE_MENU : waits ? PAGE_WAITS : PAGE_NONE, asked, &seen);
+	const bool on = (end == HELD_ON || (end == HELD_OVER && gone(a, bg, seen))) && !leaves(a);
+
+	if (on) game_go_on(a, bg);
 	if (bg) SDL_DestroyTexture(bg);
 	/* PAUSE: this player's own menu from here, which holds the other game */
 	if (end == HELD_MENU && plat_resident_line("PAUSE")) game_menu(a);
-	else if ((end != HELD_ON || leaves(a)) && !plat_resident_stop_asked() && !plat_resident_match_over()) gm_quit();
+	else if (!on && !plat_resident_stop_asked() && !plat_resident_match_over()) gm_quit();
 }
-void linked_lost(app *a) { over_game(a, gone); }
 
 void linked_end(app *a)
 {

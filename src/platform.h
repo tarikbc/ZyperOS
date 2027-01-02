@@ -686,7 +686,7 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path));   /
  * the launcher's own PAUSE: the lock too), "lid" (the lid shut over it, its
  * own PAUSE too: held until it opens), "link" (the other linked
  * handheld's menu: held until Diatom says LINKBACK, linked_screen.h's
- * linked_held), "" for MENU's, the menu */
+ * linked_hold), "" for MENU's, the menu */
 const char *plat_resident_paused_for(void);   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when Diatom reports an achievement's

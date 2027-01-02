@@ -11,7 +11,6 @@
 #endif
 #include "peer.h"
 #include "peer_tls.h"
-#include "heard.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -42,7 +41,6 @@ static int sock = -1, timeout_ms;
 static SSL *tls;
 static bool native;
 static bool left;                     /* the other one said that it leaves */
-static bool shared;                   /* the two games' own connection is over, by either one */
 static int leave[2] = { -1, -1 };     /* from peer_match on: this one is to */
 
 static int64_t now_ms(void)
@@ -274,8 +272,7 @@ static bool soon(short events, int64_t end)
 /* TLS's own word of an end, which nobody else on the network can say, and then
  * the other one's, which comes once this one is there. What it said before
  * that was for a game which is over. A link that broke has no answer, and an
- * answer is no word of a player who left, but where both ends see one
- * connection end: this one may be first to know what the other one did. */
+ * answer is no word of a player who left. */
 static void farewell(void)
 {
 	const int64_t end = now_ms() + LEAVE_MS;
@@ -288,7 +285,7 @@ static void farewell(void)
 	while ((said = SSL_shutdown(tls)) < 0)
 		if (SSL_get_error(tls, said) != SSL_ERROR_WANT_WRITE || !soon(POLLOUT, end)) return;
 	while (r == DATA || (r == WAIT && soon(POLLIN, end))) r = receive(rest, sizeof rest, &n, end);
-	left = left && shared;
+	left = false;
 }
 
 bool peer_match(void)
@@ -485,58 +482,4 @@ bool peer_both(void)
 {
 	uint8_t here = 1, other;
 	return peer_send(&here, 1) && peer_recv(&other, 1) && other == here;
-}
-
-bool peer_address(struct sockaddr_in *out)
-{
-	socklen_t n = sizeof *out;
-	return !getpeername(sock, (struct sockaddr *)out, &n) && out->sin_family == AF_INET;
-}
-
-/* One local stream, no second network listener or protocol parser. Each write
- * is bounded. A lost launcher closes stdin. `there` is asked once a second.
- * `games`: peer_link. False when the link broke, which has no last word. */
-static bool relay(int local, heard *there, int games)
-{
-	unsigned char buf[8192];
-	int64_t next = now_ms();
-	for (;;) {
-		struct pollfd fds[] = { { local, POLLIN, 0 }, { sock, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 },
-		                        { leave[0], POLLIN, 0 }, { games, POLLHUP, 0 } };
-		const int pending = SSL_pending(tls);
-		const int64_t now = now_ms();
-		if (now >= next) {
-			if (!heard_still(there, sock, now)) { timeout_ms = 0; return false; }
-			next = now + HEARD_EACH_MS;
-		}
-		int r = poll(fds, 5, pending ? 0 : (int)(next - now));
-		if (r < 0 && errno == EINTR) continue;
-		shared = r > 0 && fds[4].revents;
-		if (r < 0 || fds[2].revents || fds[3].revents || shared) return true;
-		if (fds[0].revents) {
-			ssize_t n = read(local, buf, sizeof buf);
-			if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) return true;
-			if (n > 0 && !peer_send(buf, (size_t)n)) return false;
-		}
-		if (pending || fds[1].revents) {
-			size_t n = 0;
-			enum receive_result result = receive(buf, sizeof buf, &n, now_ms() + PLAY_MS);
-			if (result == WAIT) continue;
-			if (result != DATA) return result == CLOSED;
-			if (local < 0) return false;   /* nothing is said here beside the games' own */
-			int64_t end = now_ms() + PLAY_MS;
-			for (size_t off = 0; off < n;) {
-				ssize_t sent = write(local, buf + off, n - off);
-				if (sent > 0) off += (size_t)sent;
-				else if (sent == 0 || (errno != EINTR && errno != EAGAIN) || !ready(local, POLLOUT, end)) return true;
-			}
-		}
-	}
-}
-
-bool peer_link(int local, int games)
-{
-	heard there;
-	return native && peer_play() && (local < 0 || setup_fd(local)) &&
-	       heard_begin(&there, sock, now_ms()) && relay(local, &there, games);
 }

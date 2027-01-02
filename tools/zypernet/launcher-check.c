@@ -268,6 +268,28 @@ static void up_to(mp_session *s, mp_stage target)
 	}
 }
 
+/* The link goes and is there again, as each launcher sees of its own way. On the cable
+ * the two games have a new end of a connection after it. In the program it is the one from before. */
+static void breaks(bool direct)
+{
+	mp_session *both[] = { &host, &guest };
+	char word[8];
+
+	for (int i = 0; i < 2; i++) CHECK(mp_linked(both[i]) && !mp_linked(both[i]));
+	while (mp_away(&host) || mp_away(&guest)) usleep(1000);
+	for (int i = 0; i < 2; i++) mp_tell_way(both[i], NULL, "");
+	for (int i = 0; i < 2; i++) {
+		while (!mp_away(both[i])) expect_line(both[i]);
+		CHECK(!mp_linked(both[i]) && mp_away_left(both[i]) > 110);
+	}
+	for (int i = 0; i < 2; i++) mp_tell_way(both[i], LOOP, LOOP);
+	for (int i = 0; i < 2; i++) {
+		while (mp_away(both[i])) expect_line(both[i]);
+		CHECK(both[i]->stage == MP_CABLED && mp_linked(both[i]) == direct && !mp_linked(both[i]));
+	}
+	CHECK(write(host.link, "\3\x81", 2) == 2 && recv(guest.link, word, sizeof word, 0) == 2 && !memcmp(word, "\3\x81", 2));
+}
+
 /* Two linked Game Boys: whose game the guest goes on with (one of its own, the
  * same one as the host's, a copy of it), and no cable before both are up. Its
  * end of it is the session's: over with it for both. */
@@ -309,6 +331,7 @@ static void linked(unsigned i, int whose, bool direct)
 	CHECK(write(host.link, "\1\x81", 2) == 2 && recv(guest.link, word, sizeof word, 0) == 2 && !memcmp(word, "\1\x81", 2));
 	CHECK(write(guest.link, "\2\x80", 2) == 2 && recv(host.link, word, sizeof word, 0) == 2 && !memcmp(word, "\2\x80", 2));
 	CHECK(!mp_command(&guest, root, &run) && !mp_command(&host, root, &run));
+	breaks(direct);
 	/* The game's copy, as Diatom has it */
 	const int game = dup(guest.link);
 	stop(&guest);

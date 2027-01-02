@@ -6,6 +6,7 @@ CHECKS += check-match-holds
 #| (`tools/zypernet/hold-check.py`): the wire is gone at a frame that nobody chose for 50 ms, 1 s, 6 s and a
 #| minute, stands still, goes in the middle of a message, moves and only touches. No button is lost or comes
 #| twice, both games stop and start once, and after another minute of play the two consoles have the same sum.
+#| Two linked Game Boys too, on each of their two ways: each byte once, in its order.
 #| Nobody else takes the other player's place, on either end, while that one is away: one with no word, with
 #| another protocol, a new guest, a wrong proof. Who quits is heard at once with the link there, and can
 #| leave at any moment without it; with nobody back in two minutes the match is over on both. In two network

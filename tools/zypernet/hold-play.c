@@ -6,10 +6,13 @@
  *
  *   hold-play SOCKET SYSTEM SEAT GAME      a match in step (zypernet.h)
  *   hold-play SOCKET NDS SEAT              a DS's radio (radio.h)
+ *   hold-play - GB SEAT                    a Game Boy on a Link Cable
  *
  * It plays as fast as the other one lets it, and says "AT n" each 60 frames.
  * From its stdin: "STOP n", it ends at frame n and says "SUM n sum"; "QUIT", it
- * goes as a player who quits does. "GONE" when its broker closed the socket. */
+ * goes as a player who quits does. "GONE" when its broker closed the socket. A
+ * Game Boy's cable comes with "END", each new end of it too, and "OVER" says that
+ * no more of them comes. */
 #include "zypernet.h"
 #include "radio.h"
 
@@ -22,10 +25,11 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <unistd.h>
 
-static int fd = -1;
+static int fd = -1, fresh = -1;     /* and the cable's next end */
 static long stop_at = -1;
 static struct { uint64_t sum[4]; unsigned frames; } console;
 static uint64_t dice;
@@ -103,6 +107,21 @@ static void sum(void)
 	exit(0);
 }
 
+/* The next byte of what the check says, and the cable's end with it */
+static bool hear(char *to)
+{
+	union { struct cmsghdr head; char room[CMSG_SPACE(sizeof(int))]; } ctl;
+	struct iovec v = { to, 1 };
+	struct msghdr m = { .msg_iov = &v, .msg_iovlen = 1, .msg_control = ctl.room, .msg_controllen = sizeof ctl.room };
+	if (recvmsg(STDIN_FILENO, &m, 0) <= 0) return false;
+	struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+	if (c && c->cmsg_type == SCM_RIGHTS) {
+		if (fresh >= 0) close(fresh);
+		memcpy(&fresh, CMSG_DATA(c), sizeof fresh);
+	}
+	return true;
+}
+
 /* What the check says, read only where no frame is half done */
 static void told(void)
 {
@@ -110,11 +129,16 @@ static void told(void)
 	static size_t used;
 	struct pollfd p = { STDIN_FILENO, POLLIN, 0 };
 	while (poll(&p, 1, 0) > 0) {
-		if (read(STDIN_FILENO, line + used, 1) <= 0) exit(0);
+		if (!hear(line + used)) exit(0);
 		if (line[used] != '\n') { used = (used + 1) % (sizeof line - 1); continue; }
 		line[used] = 0;
 		used = 0;
-		if (!strcmp(line, "QUIT")) end("QUIT");
+		if (!strcmp(line, "QUIT")) {
+			/* The cable's end has more than one copy */
+			if (fd >= 0) shutdown(fd, SHUT_RDWR);
+			end("QUIT");
+		}
+		if (!strcmp(line, "OVER")) end("GONE");
 		if (!strncmp(line, "STOP ", 5)) stop_at = atol(line + 5);
 	}
 }
@@ -218,15 +242,78 @@ static void radio(int seat)
 	}
 }
 
+/* The cable's next two bytes, as the core reads them (mk/patches/gambatte-link.patch).
+ * False when there is another end: nothing more comes on the one before. */
+static bool unit(uint8_t b[2])
+{
+	size_t n = 0;
+	while (n < 2) {
+		told();
+		if (fresh >= 0) {
+			if (fd >= 0) { shutdown(fd, SHUT_RDWR); close(fd); }
+			fd = fresh;
+			fresh = -1;
+			fcntl(fd, F_SETFL, O_NONBLOCK);
+			return false;
+		}
+		struct pollfd p[] = { { fd, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 } };
+		poll(p, 2, 1000);
+		if (!p[0].revents) continue;
+		const ssize_t k = recv(fd, b + n, 2 - n, 0);
+		if (k > 0) n += (size_t)k;
+		else if (!k || (errno != EAGAIN && errno != EINTR)) { close(fd); fd = -1; }
+	}
+	return true;
+}
+
+/* One asks with a byte and the other one answers with its own, and each counts
+ * the two once. What had no answer when the cable's end went is asked again with
+ * its number, and answered again when it had been. */
+static void cable(int seat)
+{
+	enum { NUMBER = 2, AGAIN = 4, ANSWER = 128 };
+	uint8_t ask[2] = { 0, 0 }, answer[2] = { 0, ANSWER }, b[2];
+	bool here = false, begun = false;
+	for (;; here = false) {
+		if (stop_at >= 0 && console.frames >= (unsigned long)stop_at) sum();
+		if (!seat) {
+			ask[0] = (uint8_t)roll();
+			ask[1] = (ask[1] ^ NUMBER) & NUMBER;
+			do {
+				if (fd >= 0 && send(fd, ask, 2, 0) == 2) ask[1] |= AGAIN;
+				here = unit(b);
+			} while (!here);
+			answer[0] = b[0];
+			if (b[1] != ANSWER) end("APART");
+		} else {
+			if (!unit(b)) continue;
+			if ((b[1] & AGAIN) && begun && ((b[1] ^ ask[1]) & NUMBER) == 0) {
+				if (b[0] != ask[0]) end("APART");
+				(void)send(fd, answer, 2, 0);
+				continue;
+			}
+			memcpy(ask, b, 2);
+			answer[0] = (uint8_t)roll();
+			begun = true;
+			(void)send(fd, answer, 2, 0);
+		}
+		mix((uint64_t)ask[0] << 8 | answer[0]);
+		console.frames++;
+		say_at();
+	}
+}
+
 int main(int argc, char **argv)
 {
 	struct sockaddr_un a = { .sun_family = AF_UNIX };
 	const bool ds = argc == 4 && !strcmp(argv[2], "NDS");
-	if (!ds && argc != 5) return 2;
+	const bool gb = argc == 4 && !strcmp(argv[2], "GB");
+	if (!ds && !gb && argc != 5) return 2;
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	signal(SIGPIPE, SIG_IGN);
 	const int seat = atoi(argv[3]);
 	dice = 0x9e3779b97f4a7c15u ^ (uint64_t)getpid() << 20 ^ (uint64_t)seat;
+	if (gb) cable(seat);
 	snprintf(a.sun_path, sizeof a.sun_path, "%s", argv[1]);
 	fd = socket(AF_UNIX, ds ? SOCK_SEQPACKET : SOCK_STREAM, 0);
 	if (fd < 0 || connect(fd, (struct sockaddr *)&a, sizeof a)) return 2;

@@ -21,6 +21,7 @@ one that loses packets, 1, 5 and 20 of a hundred.
 Usage: hold-check.py zypernet hold-play [air] [CASE...]"""
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import os
 from pathlib import Path
 import random
 import secrets
@@ -47,6 +48,8 @@ GAMES = {
     'GBA': ('mgba_zypernet_libretro.so', 'game.gba', bytes(range(256)) * 4096),
     'N64': ('parallel_n64_libretro.so', 'game.z64', N64),
     'NDS': ('dsperate_zypernet_libretro.so', 'game.nds', bytes(range(256)) * 64),
+    'GB': ('gambatte_libretro.so', 'game.gb', bytes(range(256)) * 128),
+    'GB, USB Cable': ('gambatte_libretro.so', 'game.gb', bytes(range(256)) * 128),
 }
 # Its broker's own end at the game has no SOCK_SEQPACKET on macOS
 KINDS = [k for k in GAMES if k != 'NDS' or sys.platform == 'linux']
@@ -58,19 +61,44 @@ class Program:
     """One of the two handhelds' ZyperNet, or a player of it: what it says, line by line"""
     def __init__(self, *args):
         with STARTS:
-            self.p = subprocess.Popen([*map(str, args)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+            self.s, theirs = socket.socketpair()
+            self.p = subprocess.Popen([*map(str, args)], stdin=theirs, stdout=theirs)
+            theirs.close()
         self.lines, self.more = [], threading.Condition()
+        self.cable = self.game = self.launcher = None
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
 
     def read(self):
-        for line in self.p.stdout:
+        buf = b''
+        while True:
+            data, fds = b'', ()
+            with contextlib.suppress(OSError):
+                data, fds, *_ = socket.recv_fds(self.s, 65536, 4)
+            for fd in fds:
+                self.linked(fd)
+            *lines, buf = (buf + data).split(b'\n')
             with self.more:
-                self.lines.append((time.monotonic(), line.decode().rstrip('\n')))
+                self.lines += [(time.monotonic(), line.decode()) for line in lines] + ([] if data else [(time.monotonic(), None)])
                 self.more.notify_all()
+            if not data:
+                break
+        if self.game:
+            with contextlib.suppress(OSError):
+                self.game.tell('OVER')
+        if self.launcher:
+            self.launcher.hang_up()
+
+    def linked(self, fd=None):
+        """A Game Boy's cable: each end of it goes to the game, and this one keeps the last, as a launcher does"""
         with self.more:
-            self.lines.append((time.monotonic(), None))
-            self.more.notify_all()
+            if fd is not None:
+                if self.cable is not None:
+                    os.close(self.cable)
+                self.cable = fd
+            if self.game and self.cable is not None:
+                with contextlib.suppress(OSError):
+                    socket.send_fds(self.game.s, [b'END\n'], [self.cable])
 
     def says(self, want, seconds=20):
         """The next line that starts so, and when: what comes before it is not for the test"""
@@ -83,7 +111,7 @@ class Program:
                         raise AssertionError(f'ended, and no {want}')
                     if line.startswith(want):
                         return line, at
-                    assert line.startswith(('AT ', 'COPY', 'COPIED', 'AWAY', 'BACK')), f'{line}, and not {want}'
+                    assert line.startswith(('AT ', 'COPY', 'COPIED', 'AWAY', 'BACK', 'OWN', 'LINKED')), f'{line}, and not {want}'
                 assert self.more.wait(end - time.monotonic()), f'no {want} in {seconds} s'
 
     def quiet(self, seconds, *but):
@@ -94,23 +122,31 @@ class Program:
         assert not said, said
 
     def tell(self, line):
-        self.p.stdin.write(line.encode() + b'\n')
+        self.s.sendall(line.encode() + b'\n')
 
     def end(self):
-        with contextlib.suppress(OSError):
-            self.p.stdin.close()
+        self.hang_up()
         with contextlib.suppress(subprocess.TimeoutExpired):
             self.p.wait(timeout=2)
         self.p.kill()
         self.p.wait()
         self.reader.join()
-        self.p.stdout.close()
+        self.s.close()
+        if self.cable is not None:
+            os.close(self.cable)
+
+    def hang_up(self):
+        """Its launcher is gone, or its player's own"""
+        with contextlib.suppress(OSError):
+            self.s.shutdown(socket.SHUT_WR)
 
 
 class Match:
     """On loopback with a Wire between the two, or each in its own space of `air`"""
     def __init__(self, kind, tmp, air=None):
-        self.kind, root = kind, Path(tmp).resolve()
+        root, system = Path(tmp).resolve(), kind.split(',')[0]
+        # Two Game Boys on a cable have a connection of their own, past the wire
+        self.past = kind.endswith('USB Cable') and not air
         core, game, raw = GAMES[kind]
         rom = root / game
         rom.write_bytes(raw)
@@ -119,17 +155,24 @@ class Match:
         self.wire, self.ends, self.players = None if air else Wire(self.at), [], []
         space, own = (air.space, air.own) if air else (((), ()), (HERE, HERE))
         for seat, (d, args) in enumerate(zip(self.dirs, (
-                ('--host', '--port', self.at, '--name', 'Pixel 2 7F2A', '--core', root / core),
+                ('--host', '--port', self.at, '--name', 'Pixel 2 7F2A', '--core', root / core,
+                 *(('--direct', 1) if kind.endswith('USB Cable') else ())),
                 ('--join', '--port', self.at if air else self.wire.port, '--name', 'Brick 0C11', '--peer', own[0], '--cores', root)))):
             d.mkdir(mode=0o700)
-            self.ends.append(Program(*space[seat], BIN, *args, '--bind', own[seat], '--dir', d, '--system', kind, '--rom', rom))
+            self.ends.append(Program(*space[seat], BIN, *args, '--bind', own[seat], '--dir', d, '--system', system, '--rom', rom,
+                                     *(('--label', 'Red') if system == 'GB' else ())))
             self.ends[-1].says('WAIT')
         for e in self.ends:
             e.says('PEER')
         for e in self.ends:
             e.says('READY')
         for seat, d in enumerate(self.dirs):
-            self.players.append(Program(PLAY, d / 'play.sock', kind, seat, *([] if kind == 'NDS' else [d / game])))
+            self.players.append(Program(PLAY, '-' if system == 'GB' else d / 'play.sock', system, seat,
+                                        *([] if system in ('NDS', 'GB') else [d / game])))
+        for e, p in zip(self.ends, self.players) if system == 'GB' else ():
+            e.game, p.launcher = p, e
+            e.linked()
+            e.tell('UP')
         for e in self.ends:
             e.says('BACK')          # it began
         self.frame(random.randrange(60, 600))
@@ -147,6 +190,8 @@ class Match:
 
     def holds(self):
         """No frame runs without the other one's pad"""
+        if self.past:
+            return
         time.sleep(.3)
         for p in self.players:
             with p.more:
@@ -158,12 +203,16 @@ class Match:
         """What that one's launcher heard of the link since it was asked last"""
         e = self.ends[who]
         with e.more:
-            lines = [line for _, line in e.lines]
+            lines = [line for _, line in e.lines if line != 'LINKED']
             e.lines.clear()
         return lines
 
     def minute(self, times=None):
         """Another minute of play, then the same console on both, which stood still `times` times"""
+        for e in self.ends if self.past else ():
+            with e.more:        # these games' frames do not say that the link is back
+                assert e.more.wait_for(lambda: [line for _, line in e.lines if line != 'LINKED'][-1:] != ['AWAY 120'], 20), \
+                    'it did not come back'
         now = self.frame(0)
         for who in 0, 1:
             said = self.said(who)
@@ -424,7 +473,7 @@ def leaves(kind, how):
     """The launcher ends the session, its player's game still there: said to the other one as a quit is"""
     with match(kind) as m:
         t = time.monotonic()
-        m.ends[0].p.stdin.close() if how == 'the line' else m.ends[0].p.terminate()
+        m.ends[0].hang_up() if how == 'the line' else m.ends[0].p.terminate()
         assert m.players[1].says('GONE', 3)[1] - t < .5
         m.ends[0].p.wait(timeout=1)
 
@@ -440,7 +489,10 @@ CASES['GBA, a plug that moves'] = twice, 'GBA'
 CASES['GBA, a plug that only touches'] = touches, 'GBA'
 CASES['GBA, never back'] = never, 'GBA'
 CASES['GBA, said by the launcher'] = told, 'GBA'
-for k in KINDS[::len(KINDS) - 1]:
+for k in 'GB', 'GB, USB Cable':
+    CASES[f'{k}, a plug that moves'] = twice, k
+CASES['GB, never back'] = never, 'GB'
+for k in [k for k in KINDS if k not in ('SFC', 'GBA', 'N64')]:
     CASES[f'{k}, others at the host'] = stranger, k
     CASES[f'{k}, another one as the host'] = impostor, k
     for n, who in enumerate(('host', 'guest')):
@@ -456,7 +508,7 @@ def in_air(names):
         print('skipped: a match out of range and on a weak radio, needs Linux network namespaces')
         return
     cases = {f'{k}, out of range for 6 s': (range_, k, 6) for k in KINDS}
-    cases |= {f'{k}, {n} of 100 packets lost': (weak, k, n) for k in ('NES', 'GBA', 'NDS') for n in (1, 5, 20)}
+    cases |= {f'{k}, {n} of 100 packets lost': (weak, k, n) for k in ('NES', 'GBA', 'NDS', 'GB') for n in (1, 5, 20)}
     failed = 0
     with air.Air() as way:
         for c, (job, *args) in cases.items():

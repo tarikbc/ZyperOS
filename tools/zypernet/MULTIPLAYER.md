@@ -67,15 +67,15 @@ On Nintendo DS, a pause stops only that player's console.
 
 ### A link that breaks
 
-This is for a match between two handhelds on NES, SNES, N64, GBA and Nintendo DS, by USB cable and on Wireless.
+This is for each match between two handhelds, by USB cable and on Wireless.
 
-1. A broker that hears nothing for 750 ms says `AWAY` to its launcher. Each game stops, because it needs the buttons of both players for every frame. A DS stops at its next radio command, or as soon as it is further than the other console's clock.
+1. A broker that hears nothing for 750 ms says `AWAY` to its launcher. Each game stops, because it needs the buttons of both players for every frame. A DS stops at its next radio command, or as soon as it is further than the other console's clock. A Game Boy stops at its next byte on the link cable.
 2. Diatom keeps its connection to the broker. The broker keeps each message until the other one says that it has it.
-3. After two seconds both handhelds show **Link lost** with the time that is left.
+3. After two seconds both handhelds show **Link lost** with the time that is left. A Game Boy game that needs no byte at that moment gets a `PAUSE` from its launcher then.
 4. The guest looks for the host again. Each side proves with a secret of the match's first connection that it is the same player. Any other handheld is let go.
-5. Each side says how many messages it has. The other side sends the missing ones again. No state of a game crosses. A message is the buttons of one frame, or one record of the DS's radio.
+5. Each side says how many messages it has. The other side sends the missing ones again. No state of a game crosses. A message is the buttons of one frame, one record of the DS's radio, or bytes of the link cable.
 6. Each side asks four questions, one each 250 ms. A question without an answer starts the count again. After four answers in a row on both sides, the broker says `BACK` and the games go on.
-7. After two minutes without a steady link, the match ends with **Link lost**.
+7. After two minutes without a steady link, the match ends with **Link lost**. A Game Boy game with its own save stays held, and its player chooses **Link Again**, **Keep Playing** or **Quit**.
 
 A match cannot wait in these cases:
 
@@ -134,7 +134,8 @@ The two games can be two editions. They talk as two Game Boys do.
 - A guest who has the host's game plays its own copy from its own save. One who has none gets a copy for the match, with no save beside it.
 - The emulated cable stays in the core ([gambatte-link.patch](../../mk/patches/gambatte-link.patch)): the transfers, a pause on both sides and a transfer made again after a lost link.
 - Both handhelds need the same ZyperOS version. If two versions differ, the guest's page says so.
-- The two kernels ask each other once a second. After six seconds with no answer the link is lost, also while both games are paused. The launcher then ends the connection, and the core holds the game for **Link Again**, **Keep Playing** or **Quit**.
+- When the link breaks, the two games wait as in each other match ([A link that breaks](#a-link-that-breaks)). Over the air the game keeps its end of the connection. On a USB cable the two games get a new TCP connection with a new key ([gamewire.c](../../src/zypernet/gamewire.c)), and the core makes the last transfer again on it.
+- After two minutes, or when the other player leaves, the launcher ends the connection. The core then holds the game for **Link Again**, **Keep Playing** or **Quit**.
 - A game that is quit while the link holds it runs no further. No byte that nobody sent reaches it.
 
 Run `make check-link-desk` for two launchers with two real games and two saves. It needs Gambatte built for the computer (`sh tools/gblink-core.sh`).

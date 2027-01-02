@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* One match over as many connections as it takes. See carry.h. */
 #include "carry.h"
+#include "gamewire.h"
 #include "peer.h"
 #include "peer_tls.h"
 
@@ -25,8 +26,9 @@
 
 /* A message, in TLS, big-endian:
  *
- *   0  1  'D' what the game said, 'A' none of it, 'E' a player left and no more
- *         comes, 'X' the match is over for another reason
+ *   0  1  'D' what the game said, or this program of the games' own connection
+ *         (gamewire.h), 'A' none of it, 'E' a player left and no more comes, 'X'
+ *         the match is over for another reason
  *   1  1  a question's number, 0 for none
  *   2  2  the bytes that follow, of 'D' alone
  *   4  4  how many of the other one's 'D' this end has
@@ -61,6 +63,9 @@ enum { PROOF_MS = 5000, CALLERS = 4 };
 /* What may be on its way and not known to be there. The game's end is not read
  * while it is full. The other end says its count before a quarter has come. */
 enum { KEEP = 262144 };
+/* The two games' own connection, where they have one (gamewire.h), is there this
+ * soon on a link that is good, or there is none to be had */
+enum { WIRE_MS = 5000 };
 /* This end leaves: its last word is on its way for this long at most, as peer.c's */
 enum { LEAVE_MS = 500 };
 
@@ -98,6 +103,8 @@ static struct {
 	long question_at;
 	bool owes;                      /* the count is to be said at once */
 	bool away;                      /* as the launcher was told */
+	bool wired;                     /* the game here has its own connection with the other one, or needs none */
+	long wire_until;                /* that one is being made; 0 for not yet on this connection */
 	long heard, said, lost_at;
 
 	/* What this end said: `used` bytes from `first` on, each message its two
@@ -281,6 +288,9 @@ static void adopt(caller *who, bool knows)
 	c.answer = 0;
 	c.question_at = 0;
 	c.in_want = POLLIN;
+	c.wired = !c.m.give;
+	c.wire_until = 0;
+	gamewire_close();
 }
 
 /* From the oldest that the other one lacks. False when the two cannot be joined. */
@@ -393,6 +403,14 @@ static void game_over(void)
 	c.body_end = 0;
 }
 
+/* The word in `in` has been taken */
+static void done(void)
+{
+	c.in_used -= c.body_end;
+	memmove(c.in, c.in + c.body_end, c.in_used);
+	c.body_end = 0;
+}
+
 /* A word of the other one's, to the game here. True when it has all of it. */
 static bool deliver(void)
 {
@@ -403,17 +421,65 @@ static bool deliver(void)
 		if (n <= 0) { game_over(); return true; }
 		c.body_at += (size_t)n;
 	}
-	c.in_used -= c.body_end;
-	memmove(c.in, c.in + c.body_end, c.in_used);
-	c.body_end = 0;
+	done();
 	return true;
+}
+
+/* The game here has its own connection with the other one now */
+static bool wired(void)
+{
+	const int fd = gamewire_done();
+	if (fd < 0) return true;        /* one from before the link broke; the next is on its way */
+	c.wired = true;
+	return c.m.give(fd);
+}
+
+/* The host's, of that connection: where it is, and that this one is in. Each
+ * is said again when it was lost with a link, so an old one can come first. */
+static bool wire_word(void)
+{
+	const uint8_t *b = c.in + c.body_at;
+	const size_t n = c.body_end - c.body_at;
+	if (c.m.host || (n != GAMEWIRE_OFFER && (n != 1 || *b != 1))) return false;
+	return n == 1 ? wired() : (gamewire_take(c.m.own, c.m.other, b), true);
+}
+
+static how wire_turn(const struct pollfd p[GAMEWIRE_POLLS])
+{
+	const uint8_t in = 1;
+	if (!gamewire_turn(p)) return GOES;
+	say(&in, 1);
+	return wired() ? GOES : WRONG;
+}
+
+/* On a link that is good again the two games' connection is a new one */
+static how wire(long now)
+{
+	uint8_t offer[GAMEWIRE_OFFER];
+	struct sockaddr_in to;
+	socklen_t n = sizeof to;
+	if (c.wire_until) {
+		if (now < c.wire_until) return GOES;
+		fprintf(stderr, "zypernet: the two games did not connect in %d ms\n", WIRE_MS);
+		return WRONG;
+	}
+	c.wire_until = now + WIRE_MS;
+	if (!c.m.host) return GOES;
+	if (getpeername(c.fd, (struct sockaddr *)&to, &n)) return GOES;         /* it went just now */
+	if (gamewire_open(c.m.own, to.sin_addr, offer)) say(offer, sizeof offer);
+	return GOES;
 }
 
 /* All that is here for it, as far as it takes it */
 static how hand_over(void)
 {
 	how r = GOES;
-	while (r == GOES && c.body_end && deliver()) r = message();
+	while (r == GOES && c.body_end) {
+		if (!c.m.give) { if (!deliver()) break; }
+		else if (wire_word()) done();
+		else return WRONG;
+		r = message();
+	}
 	return r;
 }
 
@@ -434,6 +500,7 @@ static how listen_to_game(void)
 
 static bool alone(void) { return c.fd < 0 || c.mute; }
 static bool silent(long now) { return now - c.heard >= MISSED * PULSE_MS; }
+static bool good(long now) { return !alone() && c.steady && c.theirs && !silent(now); }
 
 static bool eligible(struct in_addr a)
 {
@@ -694,11 +761,12 @@ static how broke(how r, bool writing)
 
 static how pass(void)
 {
-	enum { LINE, STOP, GAME, NET, DOOR, ASKS, FIRST };
+	enum { LINE, STOP, GAME, NET, DOOR, ASKS, WIRE, FIRST = WIRE + GAMEWIRE_POLLS };
 	struct pollfd p[FIRST + CALLERS];
 	const long now = now_ms();
 	how r;
 
+	if (!c.wired && good(now) && (r = wire(now)) != GOES) return r;
 	for (fill(now); c.fd >= 0 && c.out_end && c.out_want == POLLOUT; fill(now)) {
 		if ((r = broke(send_out(), true)) != GOES) return r;
 		if (c.out_end) break;
@@ -708,7 +776,7 @@ static how pass(void)
 		c.mute = true;
 		c.out_end = 0;
 	}
-	tell(alone() || !c.steady || !c.theirs || silent(now));
+	tell(!good(now) || !c.wired);
 	/* This player is gone, and the other one knows it or cannot be told */
 	if (c.ending && (c.ended || alone())) return OVER;
 	if (c.away && now - c.lost_at >= HOLD_S * 1000L) {
@@ -720,18 +788,21 @@ static how pass(void)
 	if (!alone() && !silent(now) && c.heard + MISSED * PULSE_MS < due) due = c.heard + MISSED * PULSE_MS;
 	if (!alone() && !c.out_end && c.said + PULSE_MS < due) due = c.said + PULSE_MS;
 	if (!alone() && !c.out_end && !c.steady && c.question_at < due) due = c.question_at;
+	if (c.wire_until && !c.wired && good(now) && c.wire_until < due) due = c.wire_until;
 	if (!c.m.host && alone() && c.asks >= 0 && !c.callers[0].step) {
 		if (now >= c.ask_at) ask(now);
 		if (c.ask_at < due) due = c.ask_at;
 	}
 	p[LINE] = (struct pollfd){ STDIN_FILENO, POLLIN, 0 };
 	p[STOP] = (struct pollfd){ peer_leaving(), POLLIN, 0 };
-	p[GAME] = (struct pollfd){ c.ending ? -1 : c.m.local, (short)((room() ? POLLIN : 0) | (c.body_end ? POLLOUT : 0)), 0 };
+	/* A game with a connection of its own is over when its launcher says so */
+	p[GAME] = (struct pollfd){ c.ending || c.m.give ? -1 : c.m.local, (short)((room() ? POLLIN : 0) | (c.body_end ? POLLOUT : 0)), 0 };
 	p[NET] = (struct pollfd){ c.fd, (short)((c.body_end ? 0 : c.in_want) | (c.out_end ? c.out_want : 0)), 0 };
 	/* With a word for the game waiting, one that hung up is heard after it */
 	if (!p[NET].events) p[NET].fd = -1;
 	p[DOOR] = (struct pollfd){ c.door, POLLIN, 0 };
 	p[ASKS] = (struct pollfd){ c.asks, POLLIN, 0 };
+	gamewire_polls(p + WIRE);
 	for (int i = 0; i < CALLERS; i++) {
 		const caller *w = &c.callers[i];
 		p[FIRST + i] = (struct pollfd){ w->step ? w->fd : -1, w->want, 0 };
@@ -743,6 +814,7 @@ static how pass(void)
 	if (poll(p, FIRST + CALLERS, held ? 0 : (int)left) < 0) return errno == EINTR ? GOES : WRONG;
 
 	if (p[STOP].revents) return OVER;
+	if ((r = wire_turn(p + WIRE)) != GOES) return r;
 	if (p[LINE].revents && (r = launcher()) != GOES) return r;
 	if ((p[GAME].revents & POLLOUT) && (r = hand_over()) != GOES) return r;
 	if (!c.ending && (p[GAME].revents & ~POLLOUT)) {
@@ -783,15 +855,20 @@ carry_end carry(const carry_match *match)
 	c.in_want = POLLIN;
 	c.knows = true;
 	c.heard = c.said = now_ms();
-	if (c.tls && nonblocking(c.m.local) &&
+	c.wired = !c.m.give;
+	if (c.tls && (c.m.give || nonblocking(c.m.local)) &&
 	    SSL_export_keying_material(c.tls, c.secret, sizeof c.secret, label, sizeof label - 1, NULL, 0, 0) == 1) {
 		if (c.m.returns) a_way();
-		puts("BACK");
 		c.steady = c.theirs = true;     /* the two have said all of their start on it */
+		/* Two games with a connection of their own begin once they have it */
+		c.away = !c.wired;
+		c.lost_at = now_ms();
+		if (c.wired) puts("BACK");
 		while ((r = pass()) == GOES) {}
 		if (r == OVER || r == WRONG) farewell(r == OVER ? 'E' : 'X');
 	}
 	no_way();
+	gamewire_close();
 	hang_up(&c.tls, &c.fd);
 	OPENSSL_cleanse(c.secret, sizeof c.secret);
 	return r == LEFT ? CARRY_LEFT : r == OVER ? CARRY_OVER : CARRY_BROKE;

@@ -4267,6 +4267,7 @@ static void on_game_tick(void)
 	 * program after it, and a friend joining or leaving said over the game.
 	 * Bounded. */
 	zn_tick(plat_now_ms());
+	linked_tick();
 	/* Share Screen's, the same: who watches is told over the game too */
 	screenshare_poll_game();
 	late_work_look();
