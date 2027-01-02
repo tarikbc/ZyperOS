@@ -31,7 +31,7 @@ ja = 参加
 it = Unisciti
 vi = Vào phòng
 ko = 참여
-ru = Присоединиться
+ru = Вступить
 
 [link.starting]
 note = The large line while the host's own network comes up, a few seconds. No full stop.
@@ -157,7 +157,7 @@ ja = ホストか参加をすると、止まったところから続きます。
 it = Ospita o unisciti, e il gioco riprende da dov'era.
 vi = Tạo hoặc vào phòng, trò chơi sẽ tiếp tục như cũ.
 ko = 방 만들기·참여로 이어서 진행합니다.
-ru = «Хост» или «Присоединиться» — и игра продолжится с того же места.
+ru = «Хост» или «Вступить» — и игра продолжится с того же места.
 
 [link.alone]
 note = A row of link.lost's question: the link ends and this game goes on by itself, as a Game Boy with no cable. A row's name, Title Case.

@@ -764,10 +764,12 @@ battery-level-check:
 # RK817_EXT_OVER_UA, with the launcher's CH_MA_OVER beside it), a charge while
 # off out of the wear6-off-charge patch (rk817_charged_while_off), a level the
 # voltage rules out of the wear7-ruled-out patch (rk817_most_uv,
-# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), the
-# driver's own update with the marks it keeps, put together from all nine
-# (rk817_empty_cal and the rest, scripts/rk817-text.py), and the OCV table, the internal resistance and
-# the charge's end current out of its device tree, with the R36S's and the
+# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), a
+# start on an empty battery out of the wear9-empty-follows patch
+# (rk817_start_empty), the driver's own update with the marks it keeps, put
+# together from all eleven (rk817_empty_cal and the rest,
+# scripts/rk817-text.py), and the OCV table, the internal resistance and the
+# charge's end current out of its device tree, with the R36S's and the
 # clones' battery values out of theirs, every RK3326 tree's table and
 # resistance (one that names no resistance has the R36S's), and which trees ask
 # for the last rule (zyperos,level-ruled-out). No Docker, no kernel, no device.
@@ -801,6 +803,9 @@ RULED_OUT_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear7-ruled-out
 # and what the log says as the RK817's own charger ends a charge
 # (rk817_log_charge_end), right before the level it sets to 100%
 CHARGE_END_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear9-charge-end.patch
+# and the level that follows an empty battery down, with a start on one
+# (rk817_start_empty), which needs all ten before it
+EMPTY_FOLLOWS_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear9-empty-follows.patch
 # with the R36S's battery (its design maximum, resistance and the voltage its
 # own OCV table calls 100%) and the clones' design maximum, out of their trees
 R36S_BATTERY_DTSI := buildroot/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi
@@ -811,7 +816,7 @@ CLONE_ZYPEROS_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-r36s-clone-zype
 G350_ZYPEROS_DTS := buildroot/board/g350/dts/rk3326-batlexp-g350-zyperos.dts
 RK3326_TREES := $(sort $(wildcard $(foreach b,px2 g350 r36s,$(addprefix buildroot/board/$(b)/,dts/*.dts dts/*.dtsi overlays/*.dts))))
 SOC_PATCHES := $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH) $(RULED_OUT_PATCH) \
-	$(CHARGE_END_PATCH)
+	$(CHARGE_END_PATCH) $(EMPTY_FOLLOWS_PATCH)
 SOC_PATCH_ORDER := $(notdir $(SOC_PATCHES))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
@@ -842,6 +847,7 @@ start-soc-check:
 		  for f in 'int rk817_most_uv' 'bool rk817_ruled_out_due' 'bool rk817_follow_due'; do \
 			sed -n "/^+static $$f(/,/^+}/s/^+//p" $(RULED_OUT_PATCH); \
 		  done && \
+		  sed -n '/^+static bool rk817_start_empty(/,/^+}/s/^+//p' $(EMPTY_FOLLOWS_PATCH) && \
 		  sed -n 's/^#define BATT_EMPTY_PCT[[:space:]]/#define ZYPEROS_BATT_EMPTY_PCT /p' \
 			$(ZYPEROS_SRC)/src/status.h; \
 		} > $(START_SOC_OUT)/rule.c && \

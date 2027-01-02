@@ -1040,7 +1040,7 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
 - **Record Screen**, over a game that your handheld records, and everywhere where it [records the whole screen](#controls-and-menus): **A** closes Quick Settings and starts a video of the screen, as MENU+L1 held does, over a game or a port too. Its line says Off, or how long the video has run. **A** again stops it.
 - **Private Network**, once you are signed in: **A** turns it on or off, and you stay signed in. **X** opens [its page](#private-network).
-- **Multiplayer**, over every paused game: its line says who plays with you, or Off. **A** opens [its list](#player-2). In a game that only one can play, the line is One Player.
+- **Multiplayer:** over a paused game its line says who plays with you, or Off, and **A** opens [its list](#player-2). In a game that only one can play, the line is One Player. At Home **A** opens the page to join another handheld's game.
 - **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
 - **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 

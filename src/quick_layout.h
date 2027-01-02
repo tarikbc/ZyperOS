@@ -50,6 +50,7 @@ typedef enum {
 	QUICK_CABLE,         /* USB Cable, while a computer is on it: File Transfer's is away then */
 	QUICK_WIFI,
 	QUICK_BLUETOOTH,
+	QUICK_MULTIPLAYER,
 	QUICK_NIGHT,         /* Night Mode */
 	QUICK_RUMBLE,
 	QUICK_LIGHTS,        /* LED Lights: all dark, or as MENU has them */
@@ -65,7 +66,6 @@ typedef enum {
 	QUICK_SSH,           /* with Developer Mode */
 	QUICK_COLORS,        /* Screen Colors */
 	QUICK_SAVER,         /* Screensaver */
-	QUICK_MULTIPLAYER,       /* over a game */
 	QUICK_TILES
 } quick_id;
 

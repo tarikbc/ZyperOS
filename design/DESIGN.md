@@ -17771,11 +17771,12 @@ its line is Off, Connecting..., Connected, Needs Wi-Fi or Not connected, and the
 long reason is the page's. Where the sign-in has ended there is no switch,
 and A opens the page, which signs in again. **X** is that page.
 
-**Multiplayer** stands last, over every paused game, with the line of the menu's
+**Multiplayer** stands on the first page, after Bluetooth, at home and over every paused game.
+Over a game it has the line of the menu's
 row (11.43), "Connected" among them, and Off where the row has none. **A** opens what A on the row opens: B there is
 the sheet again, and X is Quit, as from the menu. In a game that only one can
-play the line is **One Player**, and A plays **deny**. At home and over a port
-there is no game to share, and no tile.
+play the line is **One Player**, and A plays **deny**. At home the line is **Join**, and **A** opens MENU's
+Connections > Multiplayer, to join another handheld's game. Over a port there is no tile.
 
 **In a match** (11.43) a tile that would end it stays in its place, and A plays
 **deny**: Wi-Fi while the match is on the network or on the hotspot, and SSH while

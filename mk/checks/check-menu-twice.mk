@@ -3,7 +3,8 @@ CHECKS += check-menu-twice
 #| MENU pressed twice is Quick Settings however quickly the second press follows, and a third closes
 #| both, in the real launcher in desk mode's dummy window with the computer's own key (desk's `key`,
 #| which a flush throws away as a real one; `press` never is): MENU let go and pressed again 3 to
-#| 70 ms later on the home and in MP4, and the same from their menus, the sheet and gone. Over a
+#| 70 ms later on the home and in MP4, and the same from their menus, the sheet and gone.
+#| Multiplayer's tile at home is the page that joins another handheld's game, and B the home. Over a
 #| paused game, with a stand-in Diatom and the menu left on Reset: an A pressed in the game never
 #| resets it (nor is it Quick Settings', nor a SELECT the menu's), not after MENU closed a page or a
 #| question, not between MENU's let-go and the menu's first picture, and MENU twice is still Quick
