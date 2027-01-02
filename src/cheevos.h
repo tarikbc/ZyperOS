@@ -93,7 +93,8 @@ bool chv_note_progress(int id, const char *text);
  * nearest level not yet earned is said. Levels are achievements measuring the
  * same value whose conditions differ only in the target, or whose titles
  * differ only in a trailing roman numeral or number. The list keeps every
- * count either way (chv_note_progress). With Progress Pop-ups Off, none is. */
+ * count either way (chv_note_progress). With Progress Pop-ups Off, or the
+ * game's own pop-ups (chv_popups_game), none is. */
 bool chv_progress_said(int id);
 
 /* MENU > Connections > RetroAchievements > Progress Pop-ups, in the device
@@ -110,6 +111,45 @@ void chv_progress_popups_set(bool on);
 #define CHV_UNLOCK_POPUPS_KEY "cheevos.popups"
 bool chv_unlock_popups(void);
 void chv_unlock_popups_set(bool on);
+
+/* Pop-ups in This Game, the in-game menu's Achievements tab's row
+ * (src/achtab.h): which of the two kinds above come over one game. Kept as a
+ * game's own Rumble level is (src/rumble.h), in the library:
+ *
+ *     cheevos.popups.<TAG>.<file>   "all", "unlocks" or "off"; absent, the
+ *                                   game follows the two rows for every game
+ *
+ * A key never holds what the game falls back to as it is chosen, so choosing
+ * that removes the key. Rename and Delete Game move and remove it with the
+ * file (src/gamern.c, src/gamedel.c). */
+typedef enum {
+	CHV_POPUPS_ALL,       /* both kinds */
+	CHV_POPUPS_UNLOCKS,   /* what Achievement Pop-ups says, and no count moving */
+	CHV_POPUPS_OFF,
+	CHV_POPUPS_PROGRESS   /* counts moving alone: what every game can say
+	                       * (Progress Pop-ups On by itself), no game's choice */
+} chv_popups;
+#define CHV_POPUPS_CHOICES 3   /* a game's own: the three before PROGRESS */
+
+bool chv_game_popups_own(const char *tag, const char *file, chv_popups *p);
+/* What a game with no value of its own has: the two rows for every game */
+chv_popups chv_game_popups_fallback(void);
+void chv_game_popups_put(const char *tag, const char *file, chv_popups p);
+/* The choice a step from `now` gives, `d` -1 or +1, going round. From
+ * PROGRESS, which has no place among them, All. Pure. */
+chv_popups chv_popups_step(chv_popups now, int d);
+
+/* The game being played: its own value is read as it starts, and again when
+ * its row changes, and held, so that no frame and no unlock reads the card */
+void chv_popups_game(const char *tag, const char *file);
+/* What its row says, and whether by a value of its own */
+chv_popups chv_popups_here(void);
+bool chv_popups_here_own(void);
+/* Whether an unlock, mastery and the set's count are said over the game
+ * being played, and whether counts moving are at all (chv_progress_said,
+ * above, is for one of them) */
+bool chv_unlock_said(void);
+bool chv_steps_said(void);
 
 int         chv_count(void);
 const cheevo *chv_at(int i);

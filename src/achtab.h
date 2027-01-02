@@ -14,6 +14,10 @@
  * (src/rahash.h), nobody signed in, the set on its way, never played with a
  * network, or RetroAchievements has none.
  *
+ * Over the list, Pop-ups in This Game (at_popups_row): what its achievements
+ * say over this game, All, Unlocks Only or Off (src/cheevos.h, chv_popups).
+ * It comes with the list: a sentence has none.
+ *
  * No SDL: tools/achtab-check.c holds every state and row to it.
  * src/achtab_screen.h draws it. */
 
@@ -54,6 +58,8 @@ typedef struct {
 	bool cheats_paused;    /* a cheat has been on since the game started */
 	bool match;            /* a match is played (src/multiplayer_local.h)... */
 	bool own_battery;      /* ...from the player's own in-game save */
+	chv_popups popups;     /* what is said over this game (chv_popups_here) */
+	bool popups_own;       /* ...by a choice of its own (chv_popups_here_own) */
 } at_facts;
 
 at_state at_state_of(const at_facts *f);
@@ -65,6 +71,19 @@ str_id at_message(at_state s);
  * to send" while some wait, "Mastered · 415 points" when all are earned and
  * sent. Into `out`, which it returns. */
 const char *at_counts(const at_facts *f, char *out, size_t n);
+
+/* The list's rows: Pop-ups in This Game, then the achievements. The cursor
+ * starts on the first achievement, so A there opens it as it always did, with
+ * the row in view one Up away. */
+enum { AT_POPUPS_ROW, AT_FIRST_ROW };
+#define AT_ROWS_MAX (AT_FIRST_ROW + CHV_MAX)
+
+/* A value's words: All, Unlocks Only, Off, or Progress, which only the
+ * two rows for every game can give */
+str_id at_popups_word(chv_popups p);
+/* Pop-ups in This Game's row: its value, a choice of the game's own in the
+ * color a changed value has (VCOL_EARNED), as on the Controls tab */
+void at_popups_row(const at_facts *f, menu_row *row, unsigned *vcol);
 
 /* The value color main.c's VCOL_EARNED is (src/panel.h, menu_style.vcolors) */
 #define AT_VCOL_EARNED 1u

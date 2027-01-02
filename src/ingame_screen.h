@@ -72,6 +72,9 @@ extern ctl_game g_port_ctl;
  * Splore) and its name, for Reset Buttons' question */
 extern const char *g_port_file, *g_port_title;
 extern int shot_achtab;
+extern int shot_achtab_popups;
+/* Pop-ups in This Game's choices, as its list and the rows report have them */
+const struct menu_choice *gm_at_choice(void);
 extern bool g_menu_unasked;
 void slot_when(char *out, size_t n, const struct tm *tm);
 void slot_draw(app *a, const slot_view *sv, int sel);

@@ -4,7 +4,8 @@
  *   clipfoot-test                      a file of plain parts: what is handed
  *       to the port and when, and a file cut short or spoilt, which is
  *       refused (built with the address sanitizer)
- *   clipfoot-test --sample FILE W H    writes that file, for test/clips.py
+ *   clipfoot-test --sample FILE W H    writes that file, for test/clips.py;
+ *       --sample-key the one of a game, which has a rewind's key alone
  *   clipfoot-test --film FILE SHOT.png STATE WHERE RRGGBB MOST
  *       the launcher's file beside its own picture of a film's controls in
  *       the same state, the film black on a page of that color: no dot is
@@ -12,7 +13,9 @@
  *       (diatom/test/clipblend.c), or the two programs draw them otherwise
  *       (tools/clipcontrols-check.py)
  *   clipfoot-test --fit FILE           no word past its place, with the effect
- *       off and with it on */
+ *       off and with it on
+ *   clipfoot-test --key FILE CLIP      a game's file beside a clip's of the same
+ *       screen: its rewind's X is where the clip's is */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,7 +55,7 @@ void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h)
 
 /* ---- a file of plain parts ---- */
 
-static void sample(const char *path, int w, int h)
+static void sample(const char *path, int w, int h, bool key)
 {
 	foot_head f = { .size = sizeof f, .w = w, .h = h, .bar_h = 8, .gap = 16,
 	                .ground = { 20, 10, 10, 234 }, .track = { 80, 80, 80, 255 }, .fill = { 0, 200, 120, 255 }, .stands = { 0, 200, 120, 114 }, .en = 1 };
@@ -61,15 +64,21 @@ static void sample(const char *path, int w, int h)
 
 	if (!o) exit(2);
 	memcpy(f.magic, FOOT_MAGIC, 4);
-	for (i = FOOT_PLAYS; i <= FOOT_SET_END; i++) {
+	for (i = FOOT_PLAYS; i <= FOOT_SET_END && !key; i++) {
 		f.band[i] = (foot_rect){ 0, h - 136 - i * 4, w, 136 + i * 4 };
 		f.row[i] = (foot_rect){ 64, h - 112 - i * 4, w - 128, 32 };
 		f.part[i] = (foot_rect){ 64, h - 52, w - 128 - i * 8, 32 };
 	}
-	f.part[FOOT_TOP] = (foot_rect){ 0, 0, w, 96 };
-	f.part[FOOT_DISC] = (foot_rect){ (w - 120) / 2, (h - 120) / 2, 120, 120 };
-	f.part[FOOT_REW] = f.part[FOOT_FF] = (foot_rect){ w - 180, 112, 148, 48 };
-	for (i = 0; i < FOOT_GLYPHS; i++) {
+	if (key) {
+		f.band[FOOT_KEEP] = (foot_rect){ 0, h - 88, w, 88 };
+		f.row[FOOT_KEEP] = (foot_rect){ 64, h - 64, w - 128, 0 };
+		f.part[FOOT_KEEP] = (foot_rect){ w - 264, h - 52, 200, 32 };
+	} else {
+		f.part[FOOT_TOP] = (foot_rect){ 0, 0, w, 96 };
+		f.part[FOOT_DISC] = (foot_rect){ (w - 120) / 2, (h - 120) / 2, 120, 120 };
+		f.part[FOOT_REW] = f.part[FOOT_FF] = (foot_rect){ w - 180, 112, 148, 48 };
+	}
+	for (i = 0; i < FOOT_GLYPHS && !key; i++) {
 		f.part[FOOT_DIGIT + i] = (foot_rect){ 2, h - 106, 12, 20 };
 		f.advance[i] = 16;
 	}
@@ -86,6 +95,7 @@ static int plain(const char *at)
 {
 	static const int size[][4] = { { 1024, 768, 640, 480 }, { 1024, 768, 1024, 768 }, { 1624, 912, 1280, 720 }, { 1024, 768, 480, 360 } };
 	unsigned i, k;
+	uint64_t now = 1000;
 	char path[1024];
 	uint8_t *all;
 	long n;
@@ -96,11 +106,10 @@ static int plain(const char *at)
 	for (i = 0; i < sizeof size / sizeof size[0]; i++) {
 		const int w = size[i][2], h = size[i][3];
 		clipfoot_look l = { .keys = FOOT_PLAYS, .plays = true, .at = 1, .len = 30, .rate = 1, .ctl = 1 };
-		uint64_t now = 1000;
 		double ctl = 1;
 		int was;
 
-		sample(path, size[i][0], size[i][1]);
+		sample(path, size[i][0], size[i][1], false);
 		ck(clipfoot_open(path, w, h), "the file opens");
 		g_calls = g_offs = g_torn = 0;
 		clipfoot_show(&l, now);
@@ -140,9 +149,26 @@ static int plain(const char *at)
 		ck(g_up != NULL, "and are back after it");
 		clipfoot_show(NULL, now);
 		ck(!g_up && !g_torn, "never written over while they are up");
+		/* A game's file: a rewind's key alone, the same for as long as it is
+		 * held. A notice that is up as the file is opened keeps its place */
+		sample(path, size[i][0], size[i][1], true);
+		clipfoot_covered(now + 500);
+		ck(clipfoot_open(path, w, h), "a game's file opens, under a notice");
+		l = (clipfoot_look){ .keys = FOOT_KEEP, .ctl = 1 };
+		clipfoot_show(&l, now += 400);
+		ck(!g_up, "the key waits for it");
+		clipfoot_show(&l, now += 100);
+		ck(g_up != NULL, "and comes after it");
+		ck(dot(g_copy, w, w - 100 * w / size[i][0], h - 36 * h / size[i][1]) == (0xff000000u | (FOOT_KEEP + 1) * 0x0a0b0cu), "a rewind's key is at the foot");
+		ck(dot(g_copy, w, 2, h - 2) >> 24 == 234 && dot(g_copy, w, 2, h - 96 * h / size[i][1]) == 0, "on a band no taller than it needs");
+		ck(dot(g_copy, w, w / 2, 2) == 0 && dot(g_copy, w, w / 2, h / 2) == 0 && dot(g_copy, w, w / 2, h - 36 * h / size[i][1]) >> 24 == 234, "with no line, no disc, no time and no bar");
+		for (k = 0, was = g_calls; k < 60; k++) clipfoot_show(&l, now += 16);
+		ck(g_calls == was, "and is drawn once");
 		clipfoot_close();
+		ck(!g_up, "closed, nothing of it is up");
 	}
 
+	sample(path, 1024, 768, false);
 	f = fopen(path, "rb");
 	fseek(f, 0, SEEK_END);
 	n = ftell(f);
@@ -331,13 +357,53 @@ static int fit(const char *file)
 	return bad;
 }
 
+static bool head(const char *file, foot_head *f)
+{
+	FILE *o = fopen(file, "rb");
+	const bool ok = o && fread(f, sizeof *f, 1, o) == 1 && clipfoot_open(file, 640, 480);
+
+	if (o) fclose(o);
+	clipfoot_close();
+	if (!ok) printf("  FAIL %s is none\n", file);
+	return ok;
+}
+
+/* The band of a clip's keys without the times' row, and X at the end of it,
+ * the last of the clip's own; and nothing else is in the file */
+static int key(const char *file, const char *clip)
+{
+	foot_head f, c;
+	int i, bad = 0;
+
+	if (!head(file, &f) || !head(clip, &c)) return 1;
+	{
+		const foot_rect *r = &f.part[FOOT_KEEP], *b = &f.band[FOOT_KEEP], *k = &c.part[FOOT_PLAYS], *kb = &c.band[FOOT_PLAYS];
+
+		/* A word's last letter has its own room beside it */
+		if (r->w < 32 || abs(r->x + r->w - k->x - k->w) > 3 || r->y < f.row[FOOT_KEEP].y || r->y + r->h > k->y + k->h + 2) {
+			printf("  FAIL a rewind's key is %dx%d at %d,%d, and a clip's keys %dx%d at %d,%d\n", r->w, r->h, r->x, r->y, k->w, k->h, k->x, k->y);
+			bad++;
+		}
+		/* Over the key what the clip's has over its times, which are not there */
+		if (b->x != kb->x || b->w != kb->w || b->y + b->h != kb->y + kb->h || f.row[FOOT_KEEP].h ||
+		    f.row[FOOT_KEEP].y + c.gap - b->y != c.row[FOOT_PLAYS].y - kb->y) {
+			printf("  FAIL its band is %dx%d at %d,%d\n", b->w, b->h, b->x, b->y);
+			bad++;
+		}
+	}
+	for (i = 0; i < FOOT_PARTS; i++) if (i != FOOT_KEEP && f.part[i].w) { printf("  FAIL a game's file has part %d\n", i); bad++; }
+	if (c.part[FOOT_KEEP].w) { printf("  FAIL a clip's file has a rewind's key\n"); bad++; }
+	return bad;
+}
+
 int main(int n, char **a)
 {
 	int bad;
 
-	if (n == 5 && !strcmp(a[1], "--sample")) { sample(a[2], atoi(a[3]), atoi(a[4])); return 0; }
+	if (n == 5 && !strncmp(a[1], "--sample", 8)) { sample(a[2], atoi(a[3]), atoi(a[4]), !strcmp(a[1], "--sample-key")); return 0; }
 	if (n == 8 && !strcmp(a[1], "--film")) return film(a[2], a[3], a[4], a[5], (unsigned)strtoul(a[6], NULL, 16), atoi(a[7]));
 	if (n == 3 && !strcmp(a[1], "--fit")) return fit(a[2]) != 0;
+	if (n == 4 && !strcmp(a[1], "--key")) return key(a[2], a[3]) != 0;
 	bad = plain(a[0]);
 	printf("clipfoot-test: %d ok, %d failed\n", g_pass, g_fail);
 	return bad != 0;

@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* A clip's controls with VHS Effect off: the film's own (ZyperOS's
+/* A clip's controls with VHS Effect off, and the one key at the foot of a
+ * game's rewind: the film's own (ZyperOS's
  * src/nowplaying_screen.c). Diatom has no font, no marks and no theme, so the
  * launcher draws each part with the code it draws a film's with
- * (src/clipcontrols.c there), once as a clip starts, and this puts them
+ * (src/clipcontrols.c there), before a clip or a game starts, and this puts them
  * together as the clip moves: at the launcher's own size, scaled to the panel
  * as its screen is. No size and no place is typed here.
  *
@@ -20,6 +21,7 @@
 /* The parts, each a picture at its place on the canvas */
 typedef enum {
 	FOOT_PLAYS, FOOT_STANDS, FOOT_PLAYS_SLOW, FOOT_STANDS_SLOW, FOOT_SET_START, FOOT_SET_END,  /* the keys' row */
+	FOOT_KEEP,                    /* a game's rewind: the key that saves a clip of it, and nothing else */
 	FOOT_TOP, FOOT_STATES = FOOT_TOP,   /* the line at the top, on its band */
 	FOOT_DISC,                    /* in the middle of one that stands */
 	FOOT_REW, FOOT_FF,            /* how fast a held L2 or R2 winds */
@@ -47,7 +49,7 @@ typedef struct {
 	uint32_t  size;               /* of this structure: another build's is refused */
 	int32_t   w, h;               /* the canvas */
 	/* For each of the keys' rows, which may take two lines: the controls' band,
-	 * and its row of the times and the bar */
+	 * and its row of the times and the bar (h 0: it has none) */
 	foot_rect band[FOOT_STATES], row[FOOT_STATES];
 	int32_t   bar_h, gap;         /* the bar's height, and between it and a time */
 	uint8_t   ground[4], track[4], fill[4], stands[4];   /* B, G, R, A */

@@ -1270,7 +1270,7 @@ bool immich_shot(app *a, const char *k)
 {
 	static pages p;
 	static const struct { const char *kind; page_no page; immichd_job why; } PAGE[] = {
-		{ "intro", P_INTRO, 0 }, { "need", P_NEED, 0 }, { "looking", P_FIND, 0 }, { "found", P_FIND, 0 }, { "none-here", P_FIND, 0 }, { "none-here-one", P_FIND, 0 }, { "none-here-many", P_FIND, 0 }, { "keyboard", P_FIND, 0 }, { "signing", P_WAIT, 0 }, { "show", P_SHOW, 0 }, { "show-one", P_SHOW, 0 },
+		{ "intro", P_INTRO, 0 }, { "need", P_NEED, 0 }, { "looking", P_FIND, 0 }, { "found", P_FIND, 0 }, { "none-here", P_FIND, 0 }, { "none-here-one", P_FIND, 0 }, { "none-here-many", P_FIND, 0 }, { "keyboard", P_FIND, 0 }, { "keyboard-address", P_FIND, 0 }, { "signing", P_WAIT, 0 }, { "show", P_SHOW, 0 }, { "show-one", P_SHOW, 0 },
 		{ "pick", P_PICK, 0 }, { "pick-none", P_PICK, 0 }, { "backup", P_BACKUP, 0 }, { "backup-none", P_BACKUP, 0 }, { "connected", P_DONE, 0 }, { "fail-no-answer", P_FAIL, IMMICHD_J_NO_ANSWER },
 		{ "fail-wrong", P_FAIL, IMMICHD_J_WRONG }, { "fail-old", P_FAIL, IMMICHD_J_OLD }, { "fail-lock", P_FAIL, IMMICHD_J_BAD_LOCK },
 		{ "fail-not-immich", P_FAIL, IMMICHD_J_NOT_IMMICH }, { "fail-refused", P_FAIL, IMMICHD_J_REFUSED },
@@ -1350,6 +1350,10 @@ bool immich_shot(app *a, const char *k)
 			kb_placeholder_next(T(S_IMMICH_NO_LOCK));
 			ui_scrim(a->r, 0);
 			kb_preview(a->r, T(S_PANEL_PASSWORD), "", 0, 2, 4);
+		} else if (!strcmp(k, "keyboard-address")) {
+			kb_placeholder_next("photos.example.com");
+			ui_scrim(a->r, 0);
+			kb_preview(a->r, T(S_IMMICH_ADDRESS), "", 0, 0, 0);
 		}
 		return true;
 	}

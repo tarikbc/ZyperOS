@@ -4435,7 +4435,7 @@ static void on_game_tick(void)
 
 	/* Rendering is safe here; presenting would not be. Same rule as an
 	 * unlock notice, and the same queue. */
-	if (chv_unlock_popups()) notice_queue_art(NQ_SET, 3500, TOASTART_TROPHY, TOAST_PLAIN, msg, chv_game_title());
+	if (chv_unlock_said()) notice_queue_art(NQ_SET, 3500, TOASTART_TROPHY, TOAST_PLAIN, msg, chv_game_title());
 	g_pending_set[0] = '\0';
 }
 
@@ -4594,8 +4594,9 @@ static void on_cheevo_unlocked(int id)
 	 * one the player has to earn twice. */
 	chv_earned_save();
 
-	/* Achievement Pop-ups Off: it counts, and nothing comes over the game */
-	if (!chv_unlock_popups()) return;
+	/* Achievement Pop-ups Off, or this game's own: it counts, and nothing
+	 * comes over the game */
+	if (!chv_unlock_said()) return;
 
 	/* And say so, on screen, now. This process owns no display while a game
 	 * runs, so it renders the line and Diatom composites it.
@@ -10040,6 +10041,8 @@ int main(int argc, char *argv[])
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
 		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-11 Rename's) */
 		else if (!strcmp(argv[i], "--gm-said") && i + 1 < argc) shot_gm_said = atoi(argv[++i]);
+		/* --said NAME: a toast after a failure no shot makes (shots.c's SAID) */
+		else if (!strcmp(argv[i], "--said") && i + 1 < argc) shot_said = argv[++i];
 		/* The game under the cursor deleted as Delete Game's yes deletes it,
 		 * then the shot: the shelf after, and what went on stderr */
 		else if (!strcmp(argv[i], "--delete-now")) shot_delete_now = 1;
@@ -10482,6 +10485,20 @@ int main(int argc, char *argv[])
 				if (!strcmp(v, names[k])) shot_achtab = k;
 			if (shot_achtab < 0) {
 				fprintf(stderr, "--achtab: no state %s\n", v);
+				return 2;
+			}
+		}
+		/* ...and its Pop-ups in This Game: all, unlocks or off, chosen for
+		 * the game, or progress, which only every game's two rows give */
+		else if (!strcmp(argv[i], "--achtab-popups") && i + 1 < argc) {
+			static const char *const pw[] = { "all", "unlocks", "off", "progress" };
+			int k;
+
+			i++;
+			for (k = 0; k < (int)(sizeof pw / sizeof *pw); k++)
+				if (!strcmp(argv[i], pw[k])) shot_achtab_popups = k;
+			if (shot_achtab_popups < 0) {
+				fprintf(stderr, "--achtab-popups: all, unlocks, off or progress\n");
 				return 2;
 			}
 		}
@@ -11949,8 +11966,9 @@ int main(int argc, char *argv[])
 
 	/* The words a game's rewind is given, for its check (make check-tapewords) */
 	if (shot_path && shot_tapewords) return tapewords_write(shot_tapewords) ? 0 : 1;
-	/* ...and a clip's controls (make check-clipcontrols) */
-	if (shot_path && shot_clipcontrols[0]) return clipcontrols_write(a.r, shot_clipcontrols[1], shot_clipcontrols[0]) ? 0 : 1;
+	/* ...and a clip's controls, or with no name the key of a game's rewind (make check-clipcontrols) */
+	if (shot_path && shot_clipcontrols[0])
+		return clipcontrols_write(a.r, shot_clipcontrols[1][0] ? shot_clipcontrols[1] : NULL, shot_clipcontrols[0]) ? 0 : 1;
 	if (shot_path) {
 		capjoin_behind();        /* a pose with a capture at its door (tools/private-pictures.py) */
 		if (shot_screen >= 0) a.screen = (screen_id)shot_screen;

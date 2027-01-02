@@ -106,3 +106,59 @@ it = RetroAchievements non ha obiettivi per questo gioco, o non riconosce questa
 vi = RetroAchievements không có thành tích cho trò chơi này, hoặc không nhận ra bản trò chơi này.
 ko = 이 게임에 도전 과제가 없거나 RetroAchievements에서 이 버전을 인식하지 못했습니다.
 ru = В RetroAchievements нет достижений для этой игры или сервис не распознаёт эту копию.
+
+[achtab.popups]
+note = The row over the list of achievements in the in-game menu's Achievements tab: which pop-ups come over this game alone. Its value is All, Unlocks Only or Off (achtab.popups_all, achtab.popups_unlocks, menu.off_title), and A opens them as a list under this name. The same word for a pop-up as sysmenu.unlock_popups and sysmenu.progress_popups, which are the same for every game; This Game is gamemenu.this_game.
+en = Pop-ups in This Game
+zh-Hans = 本游戏的提示
+es = Avisos en este juego
+pt-BR = Avisos neste jogo
+fr = Alertes pour ce jeu
+de = Hinweise in diesem Spiel
+ja = このゲームの通知
+it = Avvisi in questo gioco
+vi = Thông báo ở trò chơi này
+ko = 이 게임의 알림
+ru = Уведомления в этой игре
+
+[achtab.popups_all]
+note = Pop-ups in This Game's value: every pop-up, an unlock's and each step of an achievement that counts ("74 / 100"). All the pop-ups: the gender of achtab.popups' word for them
+en = All
+zh-Hans = 全部
+es = Todos
+pt-BR = Todos
+fr = Toutes
+de = Alle
+ja = すべて
+it = Tutti
+vi = Tất cả
+ko = 모두
+ru = Все
+
+[achtab.popups_unlocks]
+note = Pop-ups in This Game's value: a pop-up when an achievement is unlocked, and none for the steps on the way ("74 / 100"). It shares a row with the name: where "only" has no room beside it, the word for the unlocks alone
+en = Unlocks Only
+zh-Hans = 仅解锁
+es = Desbloqueos
+pt-BR = Só desbloqueios
+fr = Déblocages
+de = Erfolge
+ja = 実績解除のみ
+it = Sblocchi
+vi = Mở khóa
+ko = 달성만
+ru = Награды
+
+[achtab.popups_progress]
+note = Pop-ups in This Game's value, rare: the steps of an achievement that counts ("74 / 100") have a pop-up and an unlock has none. Seen where MENU has Achievement Pop-ups Off and Progress Pop-ups On for every game. One word, sysmenu.progress_popups' own, or the steps where that has no room beside the row's name (de, ru)
+en = Progress
+zh-Hans = 进度
+es = Progreso
+pt-BR = Progresso
+fr = Progression
+de = Schritte
+ja = 進捗
+it = Progressi
+vi = Tiến độ
+ko = 진행률
+ru = Шаги
