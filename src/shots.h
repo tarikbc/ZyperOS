@@ -91,6 +91,7 @@ extern unsigned shot_still_step;
 extern int shot_zip_said;
 extern int shot_bios_said;
 extern int shot_gm_said;
+extern const char *shot_said;
 extern int shot_delete_now;
 extern int shot_controls;
 /* --hotkeys ROW: the Hotkeys list (src/hotkeys_screen.h), the cursor on an

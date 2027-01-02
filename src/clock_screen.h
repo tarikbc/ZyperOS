@@ -47,7 +47,7 @@ void clock_hover_sweep(app *a);
  * two seconds from the screens' loops (tick_theme). */
 bool tick_auto_zone(void);
 /* What Auto tells and to whom, on up to two balanced lines */
-int zone_auto_lines(app *a, char lines[2][LB_LINE], menu_row rows[2]);
+void zone_auto_say(void);
 /* The page's rows, the screen's and a shot's */
 int clock_page_rows(clock_ui *c, time_t t, const char *id, bool autoz,
                     const char *found, bool wifi, menu_row *rows, int max);

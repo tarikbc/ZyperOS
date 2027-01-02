@@ -74,7 +74,7 @@ def table():
         out.append((key, plain.strip('"') if plain != 'NULL' else english[name],
                     None if opens == 'NULL' else opens,
                     [english[label[r]] for r in re.findall(r'\bPM_\w+', own[1])] if own else [],
-                    bool(own and 'result_message(' in own[1])))
+                    bool(own and 'hometoast_' in own[1])))
     assert len(out) == page.count('{ "'), 'a row of NEWS reads another way than this check knows'
     return out
 

@@ -32,9 +32,38 @@
  * two and **hold-line** more for each after. */
 void hometoast_show(const notice *n, const char *key, const char *word, unsigned hold_ms);
 
-/* The UI's own words, whole: the news, then after a '\n' each further fact on
- * a line of its own. `quiet` for one that answers a press. */
+/* What a toast says (DESIGN.md 11.8): a title, and under it why, or what to do.
+ * A title alone is for work that goes on and for a plain event, which ask
+ * nothing of the player. One that did not work or warns always has both: the
+ * desk build says so of one that has not, and tools/i18n-shots.py fails. */
+
+/* The UI's own words, whole: the title, then after a '\n' each further line.
+ * `quiet` for one that answers a press. */
 void hometoast_say(toastart_id art, toast_tone tone, const char *text, bool quiet);
+
+/* A text in whole sentences, as a panel or the computer's page has it too: the
+ * first is the title, without its full stop, and the ones after it stand under it.
+ * For the UI's own words alone: a name may have a full stop in it, so a text
+ * that begins with one is said by it (hometoast_about), or has its '\n'. */
+void hometoast_sentences(toastart_id art, toast_tone tone, const char *text, bool quiet);
+
+/* A title of its own, a game's name or an app's, and `text` what there is to say
+ * of it, as a sentence (i18n_sentence). */
+void hometoast_about(toastart_id art, toast_tone tone, const char *about, const char *text, bool quiet);
+
+/* What holds the loop that draws, said before it does: whole and in its place
+ * in the next frame, and on its way out from the one after that, which is drawn
+ * once the work is done. What the work came to takes its place (a `quiet` one).
+ * Said again for each frame of a wait that draws while it waits. One that was
+ * up and answers no press comes after it. */
+void hometoast_wait(toastart_id art, const char *text);
+
+/* One that stands for as long as what it is about does, and not on a clock: the
+ * cable that has not connected. Said in every frame it is to stand in, NULL
+ * once it is not, which lets it go as its time over does. Any other goes before
+ * it, and it comes back after. `text` in whole sentences, as
+ * hometoast_sentences has it. */
+void hometoast_keep(toastart_id art, toast_tone tone, const char *text);
 
 /* A toast's sound, as it comes up: on the launcher's own screens played here,
  * for one over a game asked for as Diatom is handed it, beside the game's own

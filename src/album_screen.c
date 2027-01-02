@@ -16,6 +16,7 @@
 #include "artsrc.h"
 #include "card2_shelf.h"
 #include "coverkeep.h"
+#include "media_screen.h"
 #include "mediafetch.h"
 #include "snapshelf.h"
 #include "about_screen.h"
@@ -821,7 +822,7 @@ static void mended_in(album_state *st)
 
 	clip_trimmed_in(st);
 	if (late_work_may()) albmend_go(P_CARD);
-	if (albmend_full(rel, sizeof rel)) hometoast_say(TOASTART_CAMERA, TOAST_WARNING, T(S_ALBUM_MEND_WAIT), false);
+	if (albmend_full(rel, sizeof rel)) hometoast_about(TOASTART_CAMERA, TOAST_WARNING, T(S_ALBUM_MEND_FULL), T(S_ALBUM_MEND_DO), false);
 	while (!st->rd && albmend_next(&st->mended, rel, sizeof rel)) {
 		const bool imm = st->tab == ALBUM_TAB_IMMICH;      /* its lists are the server's */
 		int on = pictures(st) && !imm && !st->list_del && st->nlist ? st->list[st->cur] : -1, at, n;
@@ -834,7 +835,16 @@ static void mended_in(album_state *st)
 			if (!strcmp(st->it[i].path, rel) || !strcmp(st->it[i].path, was)) had = i;
 		if (had >= 0 && st->it[had].lost != ALB_MENDING) continue;
 		if (!alb_one(P_CARD, rel, owner_of(st->a, rel), &x)) continue;
-		if (x.lost == ALB_LOST) hometoast_say(TOASTART_CAMERA, TOAST_FAILED, T(S_ALBUM_BROKEN), false);
+		if (x.lost == ALB_LOST) {
+			const char *base = strrchr(rel, '/');
+			char game[256];
+			long when;
+
+			base = base ? base + 1 : rel;
+			hometoast_show(&(notice){ .head = T(S_ALBUM_BROKEN),
+			                          .body = shot_parse(base, game, sizeof game, &when) ? game : base, .art = TOASTART_CAMERA,
+			                          .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
+		}
 		if (had >= 0) {
 			/* It waited in the list: what it is now, where it was */
 			st->it[had] = x;
@@ -2063,7 +2073,7 @@ static bool several_menu(album_state *st)
 static void said_failed(album_state *st)
 {
 	uisound_play(DS_SOUND_DENY);
-	result_message(st->a, T(S_ALBUM_NAME), T(S_ALBUM_NOT_MOVED));
+	hometoast_sentences(TOASTART_CAMERA, TOAST_FAILED, T(S_ALBUM_NOT_MOVED), true);
 }
 
 /* The question before a picture leaves the card for good. That Immich has it
@@ -2341,19 +2351,22 @@ bool album_do_cover(album_state *st, int at, int shelf, int game)
 	/* One from Pictures was put there by anyone: a file that is no picture
 	 * is not made a cover, which no page here would show */
 	if (it->kind == ALB_PIC && !art_is_cover(from)) {
-		result_message(a, T(S_ALBUM_NAME), T(S_MEDIA_NOT_PICTURE));
+		media_no_picture();
 		return false;
 	}
 	/* One from Pictures is the player's own, and has no record */
 	if (it->kind == ALB_PIC ? !mf_file_use(roms, folder, g->name, from, NULL, dest, (int)sizeof dest)
 	                        : !mf_file_use_own(roms, folder, g->name, from, it->when, dest, (int)sizeof dest)) {
-		result_message(a, T(S_ALBUM_NAME), T(mf_file_name_fits(g->name) ? S_MEDIA_UNCHANGED : S_MEDIA_NAME_LONG));
+		media_cover_unchanged(g->name);
 		return false;
 	}
 	art_shrink(dest);
 	st->covers_changed = true;
-	if (coverkeep_out(P_CARD, roms, folder, g->name)) snprintf(said, sizeof said, "%s", T(S_MEDIA_KEPT));
-	else snprintf(said, sizeof said, T(S_ALBUM_COVER_NOW), g->title);
+	if (coverkeep_out(P_CARD, roms, folder, g->name)) {
+		hometoast_sentences(TOASTART_CAMERA, TOAST_DONE, T(S_MEDIA_KEPT), true);
+		return true;
+	}
+	snprintf(said, sizeof said, T(S_ALBUM_COVER_NOW), g->title);
 	hometoast_say(TOASTART_CAMERA, TOAST_DONE, said, true);
 	return true;
 }

@@ -170,6 +170,20 @@ vi = Không lưu được ở đây
 ko = 여기서는 저장할 수 없었습니다
 ru = Не удалось сохранить здесь
 
+[portsave.failed_do]
+note = The line under portsave.failed in a toast, where nothing says why.
+en = Try again a little later in the game.
+zh-Hans = 请在游戏中稍后再试。
+es = Inténtalo un poco más adelante en el juego.
+pt-BR = Tente de novo um pouco mais adiante no jogo.
+fr = Réessayez un peu plus loin dans le jeu.
+de = Versuche es etwas später im Spiel erneut.
+ja = ゲームを少し進めてから、もう一度お試しください。
+it = Riprova un po' più avanti nel gioco.
+vi = Hãy thử lại sau khi chơi thêm một chút.
+ko = 게임을 조금 더 진행한 뒤 다시 시도하세요.
+ru = Попробуйте ещё раз чуть позже в игре.
+
 [portsave.failed_load]
 note = Why Load did nothing: any other reason. The game goes on as it was.
 en = Could not load this state
@@ -183,6 +197,20 @@ it = Impossibile caricare questo stato
 vi = Không tải được điểm lưu này
 ko = 이 상태 저장을 불러올 수 없었습니다
 ru = Не удалось загрузить это сохранение
+
+[portsave.failed_load_do]
+note = The line under portsave.failed_load in a toast, where nothing says why. State: a save state.
+en = Pick another state.
+zh-Hans = 请选择其他即时存档。
+es = Elige otro estado.
+pt-BR = Escolha outro save state.
+fr = Prenez-en une autre.
+de = Wähle einen anderen Stand.
+ja = 別のステートセーブを選んでください。
+it = Scegli un altro stato.
+vi = Hãy chọn điểm lưu khác.
+ko = 다른 상태 저장을 고르세요.
+ru = Выберите другое сохранение.
 
 [portsave.keep_playing]
 note = The answer that does nothing in the question before Quit or Turn Off, when a port cannot be saved now: the port goes on. A button beside gamemenu.quit or sysmenu.power_turn_off, so short: both stand side by side. Title Case.
@@ -239,17 +267,3 @@ it = Spegni senza salvare
 vi = Tắt máy mà không lưu
 ko = 저장하지 않고 전원 끄기
 ru = Выключить без сохранения
-
-[portsave.sentence]
-note = %s is a reason above without a full stop (Cannot save during a video): the same with the language's full stop, as the text of the question before a port ends unsaved
-en = %s.
-zh-Hans = %s。
-es = %s.
-pt-BR = %s.
-fr = %s.
-de = %s.
-ja = %s。
-it = %s.
-vi = %s.
-ko = %s.
-ru = %s.

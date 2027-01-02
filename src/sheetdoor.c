@@ -167,14 +167,14 @@ bool select_waits(void) { return g_ask.on; }
 bool sheet_ends(app *a)
 {
 	if (a->in.quit_requested) a->running = false;
-	return g_sheet.gone || !a->running || want_quit || g_ctl_close_menu || g_message_stopped ||
+	return g_sheet.gone || !a->running || want_quit || g_ctl_close_menu ||
 	       (sheet_place() != SHEET_HOME && plat_run_power_pressed());
 }
 
 static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over_menu)
 {
 	const sheet_where w = sheet_place();
-	message_under was;
+	panel_under was;
 	bool rec, gone, mp4, shelf, close_menu, now = false;
 	const bool menu = g_framed && g_ask.menu;
 
@@ -191,7 +191,7 @@ static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over
 	}
 	/* None that another page asked for stays for the next sheet */
 	ask_drop();
-	was = message_over(over, ctx);
+	was = panel_over_begin(over, ctx);
 	/* What was pressed before is not the sheet's, nor its presses the
 	 * caller's; since the MENU that opened it, it is */
 	plat_input_open(menu);
@@ -224,7 +224,7 @@ static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over
 	 * shelf is wanted under it */
 	rec = rec && w != SHEET_HOME;
 	if ((shelf || rec) && mp4_up()) g_asks = SHEET_ASKS_CLOSE;
-	message_back(was);
+	panel_over_end(was);
 	/* A tile's own page can close without requesting the sheet's MENU
 	 * action. Only an explicit close on the sheet propagates. */
 	g_menu_closing = false;

@@ -623,7 +623,7 @@ def recording(binary, desk, rs, dw, tmp):
         check(dw.until(lambda: d.got and d.got[-1] == 'PAUSE'), 'it waits, for the start of the new clip')
         w.press('a')
         w.press('a')
-        check(dw.until(lambda: 'The new clip must be at least 1 second long.' in w.text()) and not trims.exists(), 'an end on its start: said, and none is made')
+        check(dw.until(lambda: 'The clip is too short. It must be at least 1 second long.' in w.text()) and not trims.exists(), 'an end on its start: said, and none is made')
         for _ in range(3):
             n = len(d.got)
             w.press('right')
@@ -649,7 +649,7 @@ def recording(binary, desk, rs, dw, tmp):
         # One that does not open, as a file cut short: said once, and its picture again
         d.broken, n = True, len(d.got)
         w.press('a')
-        check(dw.until(lambda: 'Cannot play ' in w.text()), 'one that does not open: said')
+        check(dw.until(lambda: 'ZyperOS cannot play this video.' in w.text()), 'one that does not open: said')
         check(dw.until(lambda: w.at('Album Viewer', names[0])), 'and its picture again')
         w.state(), w.state()
         check(d.got[n:].count(play) == 1 and not [x for x in d.got[n:] if x.endswith(' held')] and w.text().count('mp4: Cannot play ') == 1,
@@ -778,7 +778,7 @@ def own_cover(binary, desk, rs, dw, tmp):
         w.press('x')
         check(dw.until(lambda: proc.poll() is not None or not w.at('games')) and w.to('down', page, most=16), 'X, Details: Change Cover is in it')
         check(w.step('a', page, 'Use as Cover') and w.state().get('cursor') == 0, 'A opens the newest screenshot')
-        check(dw.until(lambda: proc.poll() is not None or 'Your other cover is in Album' in w.text()) and not left.exists()
+        check(dw.until(lambda: proc.poll() is not None or 'Your other cover was moved' in w.text()) and not left.exists()
               and (card / f'Pictures/Covers/PlayStation/{game}.png').read_bytes() == beside, 'and one left beside the game goes to Album, and it says so')
         check(w.step('a', page, 'Put Back') and w.state().get('cursor') == 1 and now(sizes[0]),
               'A: it is the cover, and A there is Put Back now')

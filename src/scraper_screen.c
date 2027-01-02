@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "scraper_screen.h"
+#include "gamedel_screen.h"
+#include "hometoast.h"
 #include "menu_pick.h"
 
 #include "aout_route.h"
@@ -1656,12 +1658,12 @@ static void scp_page(app *a, const char *only)
 				scp_needs(v, &need);
 				if (!v->net) {
 					uisound_play(DS_SOUND_DENY);
-					result_message(a, scp_title(v), MSG_NEEDS_WIFI);
+					say_needs_wifi();
 				} else if (!scp_fits(v, &need)) {
 					/* not started: the plan's line says it in **warning**,
 					 * and Y's videos or Storage make the room */
 					uisound_play(DS_SOUND_DENY);
-					result_message(a, scp_title(v), T(S_SCRAPER_NO_ROOM));
+					hometoast_about(TOASTART_SD, TOAST_WARNING, T(S_SCRAPER_NO_ROOM), T(S_SCRAPER_NO_ROOM_DO), true);
 				} else {
 					uisound_play(DS_SOUND_ACCEPT);
 					scp_start(v);
@@ -1999,7 +2001,7 @@ static menu_result ss_page_key(app *a, void *ctx, in_button key, int sel)
 		/* The password is wiped from memory and from the device's settings */
 		ss_creds_clear();
 		ss_creds_save();
-		result_message(a, "ScreenScraper", T(S_SCRAPER_UNLINKED));
+		hometoast_about(TOASTART_LINK_LOST, TOAST_PLAIN, "ScreenScraper", T(S_SCRAPER_UNLINKED), true);
 		r = MENU_CHANGED;
 	}
 	if (r == MENU_CHANGED || r == MENU_FAILED) *said = r;
@@ -2133,9 +2135,7 @@ static menu_result snaps_key(app *a, void *ctx, in_button key, int sel)
 		for (i = 0; i < s->nc; i++) gone += snaps_shelf_bytes(s->folder[i], true);
 		snapshelf_media_changed();
 		snaps_read(s);
-		sys_menu_bytes(gone, sz, sizeof sz);
-		snprintf(msg, sizeof msg, T(S_SNAPS_GIVEN_BACK), sz);
-		result_message(a, T(S_SNAPS_HEADING), msg);
+		deleted_say(gone);
 		s->said = MENU_CHANGED;
 		return MENU_CHANGED;
 	}

@@ -1273,12 +1273,11 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			if (w > 1.0f) w = 1.0f;
 
 			/* Off the fill a working row is **text-soft** and a placeholder
-			 * one step quieter, and a message is **text-soft** either way;
+			 * one step quieter;
 			 * on the fill every label is **on-accent**, whole (DESIGN.md
 			 * 11.3: the focused row's label and value are on-accent, and the
 			 * mock draws a focused placeholder no quieter). */
-			lc = col_mix(rows[i].live || (vcolors && vcolors[i] == VCOL_MESSAGE)
-			             ? UI_TEXT_SOFT : UI_TEXT_DIM, on, w);
+			lc = col_mix(rows[i].live ? UI_TEXT_SOFT : UI_TEXT_DIM, on, w);
 			sel_w = w;
 		}
 		/* A value is **text-dim** off the fill, or **accent-ink** for an

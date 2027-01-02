@@ -439,16 +439,18 @@ static void handover_notices(void)
 {
 	/* "Getting hot", in either theme, as Auto can turn it while the
 	 * program runs */
-	const notice hot = { .head = HEAT_HEAD, .body = HEAT_BODY, .art = TOASTART_HOT, .tone = TOAST_WARNING };
+	const notice hot = { .head = HEAT_HEAD, .body = HEAT_BODY, .art = TOASTART_HOT, .tone = TOAST_WARNING,
+	                     .whole = true };
 	/* And "Battery almost empty", for portkeys to show at the critical
 	 * battery: a port is saved by the player, in it. One with save states
 	 * too (src/portstates.h): whether it can be saved as it ends is known
 	 * only then */
 	const notice low = { .head = BATTSAVE_HEAD, .body = BATTSAVE_BODY, .art = TOASTART_BATTERY_LOW,
-	                     .tone = TOAST_WARNING };
+	                     .tone = TOAST_WARNING, .whole = true };
 	/* And that a share stopped, for portkeys, which ends one after an hour
 	 * with no button */
-	const notice share = { .head = T(S_SCREENSHARE_ROW), .body = T(S_SCREENSHARE_NEWS_STOPPED), .art = TOASTART_TV };
+	const notice share = { .head = T(S_SCREENSHARE_ROW), .body = T(S_SCREENSHARE_NEWS_STOPPED), .art = TOASTART_TV,
+	                       .whole = true };
 
 	notice_render(&hot, PORT_HEAT_LIGHT, DS_LIGHT);
 	notice_render(&hot, PORT_HEAT_DARK, DS_DARK);
@@ -456,6 +458,13 @@ static void handover_notices(void)
 	notice_render(&low, PORT_BATT_DARK, DS_DARK);
 	notice_render(&share, PORT_SHARE_LIGHT, DS_LIGHT);
 	notice_render(&share, PORT_SHARE_DARK, DS_DARK);
+}
+
+/* A game, a port or an app that A did not start, by its name, and why: it
+ * could not (TOAST_FAILED), or there is something to do first (TOAST_WARNING) */
+static void unstarted(toast_tone tone, const char *name, const char *why)
+{
+	hometoast_about(TOASTART_CARD, tone, name, why, true);
 }
 
 /* A failed handover cancels the request and returns saves to their owner. */
@@ -472,7 +481,7 @@ static bool output_refused(app *a, const char *request, const char *name, bool l
 	unlink(plat_flag(PORT_RETURN));
 	ctl_port_clear(ctl_dir());
 	bgm_hold(BGM_HOLD_GAME, false);
-	result_message(a, name, T(S_LAUNCH_COULDNT_START));
+	unstarted(TOAST_FAILED, name, T(S_LAUNCH_COULDNT_START));
 	return false;
 }
 
@@ -523,7 +532,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		snprintf(msg, sizeof msg, T(S_LAUNCH_NEEDS_BIOS), (int)strlen(name), name);
 		fprintf(stderr, "launch: %s refused: %s is not on the card\n", s->name, missing);
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-		result_message(a, s->name, msg);
+		hometoast_about(TOASTART_CHIP, TOAST_WARNING, s->name, msg, true);
 		return;
 	}
 	{
@@ -570,7 +579,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		if (back && !port_saves_back()) {
 			port_saves_unhand();
 			playing_clear();
-			result_message(a, s->name, port_saves_why(PS_failed, false));
+			hometoast_about(TOASTART_FLOPPY, TOAST_FAILED, s->name, port_saves_why(PS_failed, false), false);
 			return;
 		}
 	}
@@ -637,7 +646,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		port_saves_unhand();
 		if (listed) playing_clear();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
+		unstarted(TOAST_FAILED, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
 	}
 	/* A's answer, now that the port will start, and before remember_place
@@ -864,7 +873,7 @@ bool launch_app(app *a, const char *id, const char *display)
 		fprintf(stderr, "app: couldn't write %s\n", APP_REQUEST);
 		unlink(plat_flag(APP_REQUEST ".tmp"));
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-		result_message(a, id, T(S_LAUNCH_COULDNT_START));
+		unstarted(TOAST_FAILED, id, T(S_LAUNCH_COULDNT_START));
 		return false;
 	}
 	if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_ACCEPT);
@@ -993,6 +1002,16 @@ int g_p8_said_shot = -1;
  * them; 4 Splore with no network joined; 5 Delete Game on Splore; 6 the
  * question Splore asks with no network, as confirm_ask hands it to
  * confirm_rows_pick, Turn On Wi-Fi focused */
+static void splore_no_network(void)
+{
+	hometoast_sentences(TOASTART_WIFI_0, TOAST_WARNING, T(S_PICO8_NO_NETWORK), true);
+}
+
+void p8_say(p8_take how, const char *said)
+{
+	hometoast_sentences(TOASTART_CARD, how == P8_TAKE_DONE ? TOAST_DONE : TOAST_FAILED, said, false);
+}
+
 void p8_said_shot(app *a, int k)
 {
 	static const p8_take TAKES[] = { P8_TAKE_DONE, P8_TAKE_DONE, P8_TAKE_NOT_RASPI, P8_TAKE_FAILED };
@@ -1001,11 +1020,11 @@ void p8_said_shot(app *a, int k)
 
 	if (k >= 0 && k < 4) {
 		p8_take_message(TAKES[k], k == 0 ? "0.2.7" : NULL, ZIPS[k], said, sizeof said);
-		result_preview(a, "PICO-8", said);
+		p8_say(TAKES[k], said);
 	} else if (k == 4) {
-		result_preview(a, SPLORE_NAME, T(S_PICO8_NO_NETWORK));
+		splore_no_network();
 	} else if (k == 5) {
-		result_preview(a, T(S_GAMEMENU_DELETE), T(S_PICO8_SPLORE_STAYS));
+		hometoast_sentences(TOASTART_CARD, TOAST_PLAIN, T(S_PICO8_SPLORE_STAYS), true);
 	} else if (k == 6) {
 		draw_shelf(a);
 		ui_scrim(a->r, 0);
@@ -1038,7 +1057,7 @@ static void splore_open(app *a, const system_cfg *s, const char *file)
 		if (r == 0) return;
 		if (r == 1 && !splore_join(a)) {
 			fprintf(stderr, "splore: no Wi-Fi network joined\n");
-			result_message(a, SPLORE_NAME, T(S_PICO8_NO_NETWORK));
+			splore_no_network();
 			return;
 		}
 	}
@@ -1445,7 +1464,7 @@ void port_after_run(app *a)
 		if (port_saves_back_failed(&code)) {
 			unlink(plat_flag(PORT_RAN));
 			if (a->screen != SCREEN_GAMES || v->cursor < 0 || v->cursor >= v->list.count) return;
-			result_message(a, sv_game(v, v->cursor)->title, port_saves_why(code, false));
+			hometoast_about(TOASTART_FLOPPY, TOAST_FAILED, sv_game(v, v->cursor)->title, port_saves_why(code, false), false);
 			return;
 		}
 	}
@@ -1967,10 +1986,10 @@ static void game_hand_over(app *a, int o, const system_cfg *s, const char *romfi
 }
 
 /* What a game's end has to say, over the shelf and in the log */
-static void game_said(app *a, const char *title, const char *text)
+static void game_said(const char *title, const char *text)
 {
 	fprintf(stderr, "launch: said of %s: %s\n", title, text);
-	result_message(a, title, text);
+	hometoast_about(TOASTART_CARD, TOAST_FAILED, title, text, false);
 }
 
 /* A Diatom to hand the game to: the one that is up, or a new one */
@@ -2120,7 +2139,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 			fprintf(stderr, "launch: %s refused: %s is no plain file on the second card\n",
 			        s->name, romfile);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, sv_game(v, v->cursor)->title, T(S_LAUNCH_COULDNT_START));
+			unstarted(TOAST_FAILED, sv_game(v, v->cursor)->title, T(S_LAUNCH_COULDNT_START));
 			/* a game gone from the card since it was listed (or kept, src/card2lib.h):
 			 * the card read again, so its shelf says what is there */
 			if (check == CARD2_GAME_GONE) card2_shelf_reread();
@@ -2171,7 +2190,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 			gamefile_message(gs, have, msg, sizeof msg);
 			fprintf(stderr, "launch: %s refused: %s is %llu bytes\n", s->name, romfile, have);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, sv_game(v, v->cursor)->title, msg);
+			unstarted(TOAST_FAILED, sv_game(v, v->cursor)->title, msg);
 			return;
 		}
 	}
@@ -2186,7 +2205,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 		if (m >= 0 && !gamefile_zip_reads(m)) {
 			fprintf(stderr, "launch: %s refused: %s is compressed by method %d\n", s->name, romfile, m);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, sv_game(v, v->cursor)->title, T(S_LAUNCH_ZIP_METHOD));
+			unstarted(TOAST_FAILED, sv_game(v, v->cursor)->title, T(S_LAUNCH_ZIP_METHOD));
 			return;
 		}
 	}
@@ -2262,7 +2281,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 			char said[CFG_STR + 160];
 
 			bios_fixed_message(&fx, said, sizeof said);
-			result_message(a, "Bios", said);
+			hometoast_sentences(TOASTART_CHIP, TOAST_DONE, said, true);
 		}
 		if (bios_check_file(s, gf, lib_is_disc(gf), bios, &br) != BIOS_OK) {
 			char msg[CFG_STR + 160];
@@ -2274,7 +2293,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 			else
 				fprintf(stderr, "launch: %s refused: Bios/%s is not on the card\n", s->name, br.name);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, sv_game(v, v->cursor)->title, msg);
+			hometoast_about(TOASTART_CHIP, TOAST_WARNING, sv_game(v, v->cursor)->title, msg, true);
 			return;
 		}
 	}
@@ -2946,9 +2965,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 	playing_clear();
 	if (core_said) {
 		/* It never ran: not first on Recents, and the reason on the screen */
-		tick_theme(a);
-		render(a);
-		result_message(a, title, core_msg);
+		hometoast_about(TOASTART_CARD, TOAST_FAILED, title, core_msg, false);
 	} else {
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
@@ -2959,11 +2976,8 @@ static void launch_on_run(app *a, bool *clean_stop)
 			hometoast_show(&(notice){ .head = T(S_POPUP_SRM_FAILED_HEAD), .body = T(S_POPUP_SRM_FAILED_BODY),
 			                          .art = TOASTART_CARD, .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
 	}
-	if (ended_at_once) {
-		tick_theme(a);
-		render(a);
-		result_message(a, title, T(S_LAUNCH_ENDED));     /* by name: Recents may have moved the shelves */
-	}
+	if (ended_at_once)
+		hometoast_about(TOASTART_CARD, TOAST_PLAIN, title, T(S_LAUNCH_ENDED), false);     /* by name: Recents may have moved the shelves */
 	/* Its shots in Album's group on the home, the first one making it
 	 * (DESIGN.md 11.68): added to its number, and no folder is read */
 	shelf_album_pass(a);
@@ -2977,14 +2991,12 @@ static void launch_on_run(app *a, bool *clean_stop)
 		/* Its system where it is now: Recents or Screenshots may have come */
 		o = sys_at_tag(a, tag);
 		if (o < 0 || !coreopts_start_failed(a, &a->sys.systems[o], romfile))
-			game_said(a, title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
+			game_said(title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
 	} else if (by_itself || no_diatom) {
 		/* Back at the shelf with no press of the player's: said, so it does
 		 * not look as if the game closed for no reason. Its auto state is
 		 * untouched, and the next start goes on from it. */
-		tick_theme(a);
-		render(a);
-		game_said(a, title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
+		game_said(title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
 	 * wait for the shelf's own turn (ctl_shelf_turn) a moment later, as on

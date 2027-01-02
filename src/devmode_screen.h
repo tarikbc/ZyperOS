@@ -45,8 +45,10 @@ bool dev_ssh_usb_waits(void);
 /* The launcher's start, and Developer Mode turned on or off: the link and
  * the port as the setting says */
 void dev_usb_apply(void);
-int dev_wifi_lines(app *a, char lines[4][LB_LINE], menu_row rows[5]);
-int dev_usb_lines(app *a, char lines[4][LB_LINE], menu_row rows[5]);
+void dev_wifi_say(void);
+void dev_usb_say(void);
+void dev_usb_later_say(void);
+void dev_mode_say(bool on);
 /* No Wi-Fi radio seen while SSH over USB is on: the port is a computer's and
  * gives an adapter no 5 V, so one in it cannot show, and turning the switch
  * off is the way to it. False on a port that is no host by default, and where

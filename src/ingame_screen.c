@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ingame_screen.h"
+#include "hometoast.h"
 #include "shareview_screen.h"
 #include "menukeys_screen.h"
 #include "hkstore.h"
@@ -336,6 +337,14 @@ static void port_work_draw(void *ctx)
 	ui_frame_rest(8);
 }
 
+/* A port's save or load that is not done: that, and why or what to do */
+static void port_work_said(toast_tone tone, ps_code code, bool saving)
+{
+	uisound_play(DS_SOUND_DENY);
+	hometoast_about(TOASTART_FLOPPY, tone, saving ? T(S_PORTSAVE_FAILED) : T(S_PORTSAVE_FAILED_LOAD),
+	                port_saves_then(code, saving), true);
+}
+
 /* Save to, or Load from, `slot`, seen through to its end. The reason said
  * when it is not done. True: the game goes on, from there. */
 static bool port_work_do(port_work *w, int slot)
@@ -354,10 +363,7 @@ static bool port_work_do(port_work *w, int slot)
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	if (w->power) plat_note_power_pressed();
-	else if (!ok) {
-		uisound_play(DS_SOUND_DENY);
-		result_message(a, w->saving ? T(S_GAMEMENU_SAVE) : T(S_GAMEMENU_LOAD), port_saves_why(code, w->saving));
-	}
+	else if (!ok) port_work_said(TOAST_FAILED, code, w->saving);
 	return ok;
 }
 
@@ -2941,9 +2947,8 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			/* Not now, a port that starts, loads or plays a video:
 			 * the reason at once, and the menu stays */
 			if (!port_saves_can(&code)) {
-				uisound_play(DS_SOUND_DENY);
-				result_message(a, T(S_GAMEMENU_SAVE), port_saves_why(code, true));
-				return plat_run_power_pressed() ? MENU_DONE : MENU_STAY;
+				port_work_said(TOAST_WARNING, code, true);
+				return MENU_STAY;
 			}
 		}
 		slot = slot_strip(a, c->bg, sel == GM_SAVE);
@@ -3768,20 +3773,28 @@ int port_end_save(app *a, int how)
  * the game before it plays on, and this says why, over its frame */
 int port_why(app *a, const char *word)
 {
-	gm_ctx c = { 0 };
+	SDL_Texture *bg = port_still();
 	char line[64];
 
-	c.a = a;
-	c.bg = port_still();
 	snprintf(line, sizeof line, "no %s", word);
 	plat_input_flush();
-	paused_backdrop(a, c.bg, 1.0f);
-	c.st.follow_tint = true;
-	c.st.backdrop = gm_backdrop;
-	c.st.on_power = gm_power;
-	uisound_play(DS_SOUND_DENY);
-	result_message_over(a, T(S_GAMEMENU_LOAD), port_saves_why(ps_code_of(line), false), &c.st, &c);
-	if (c.bg) SDL_DestroyTexture(c.bg);
+	port_work_said(TOAST_FAILED, ps_code_of(line), false);
+	/* The port waits for the display meanwhile: a press gives it back now,
+	 * but for the volume's and the brightness's, which do their own */
+	while (hometoast_on() && a->running && !want_quit) {
+		bool level;
+
+		plat_input_poll(&a->in);
+		level = levels_keys(&a->in, BOOST_HIDE);
+		if (a->in.quit_requested) break;
+		if (a->in.pressed[IN_POWER]) { gm_power(a, NULL); break; }
+		if (a->in.presses && !level) break;
+		paused_backdrop(a, bg, 0.0f);
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(8);
+	}
+	if (bg) SDL_DestroyTexture(bg);
 	return plat_run_power_pressed() ? PORT_MENU_POWER : PORT_MENU_CONTINUE;
 }
 

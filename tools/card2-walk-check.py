@@ -24,7 +24,7 @@ Then:
   - the state file says "absent": "Second card out", its games stay, grey:
     A on one is refused, "Put the second card back in TF2", A's word "Play
     (card out)", and the Card row "Second Card (out)";
-  - the state file mounted again: "Second card back: its games are in",
+  - the state file mounted again: "Second card back" over "Its games are in.",
     and under it "Next time, put it in with the handheld off.", which the
     card in at the start never got;
   - the state file "repairing" (the repair Storage asks for): its games
@@ -36,7 +36,7 @@ Then:
     "Reading the second card" with the games found, never "No games yet"
     before the card is read; the next start with its games on the first
     frame, on the shelf the last one left; a game deleted on a computer
-    since: "couldn't start it", no save, no play time; a power-off's game
+    since: "It could not start", no save, no play time; a power-off's game
     gone back into; the card out, another card, a changed systems.cfg, and a
     system card that takes no file; Downloads opened meanwhile; and with
     cardslot gone, "No games yet";
@@ -44,21 +44,21 @@ Then:
     without the second card's games, no question;
   - Play Time opened while the card is checked, and while its games are read:
     the top bar's mark of the card, gone once that is over with the page open;
-  - a start with the card in: "Second card ready: 3 games joined", asked no
-    more; with the place left on the Game Boy Color (the second card's own
+  - a start with the card in: "Second card ready" over "3 games joined.", asked
+    no more; with the place left on the Game Boy Color (the second card's own
     shelf, not on the home until its games join), the home goes there as
     they join, unless the player moved first;
   - a power-off in a game the second card alone has: the next start, its
     card read after the home, goes back into it once its games join; with
     no card in, nothing starts and the record stays for the next start; a
     game on neither card: its record cleared once the card's games join;
-  - another card (a new serial), Not Now: "Not now: Storage can add it
-    later", none of its games, and no question at the next start; nothing
+  - another card (a new serial), Not Now: "Not now" over "Storage can add
+    its games later.", none of its games, and no question at the next start; nothing
     written on it, no mark at its top, its games not used;
   - a card with an OpenBOR game (run as a program: a port's request), and
     one with a PICO-8 cart, each joined, then the game a FIFO and the cart a
     link to the system card, as an ext4 card can have them: A on each is
-    refused, "couldn't start it", before any way it starts;
+    refused, "It could not start", before any way it starts;
   - a card with a port beside its folder (PortMaster's layout, its
     port.json there) and PortMaster's script another system left: the port
     joins the Ports shelf and the script does not; Delete Game on it asks,
@@ -147,6 +147,16 @@ class Start:
 
 def drawn(w, text):
     return dw.until(lambda: any(text in d for d in w.drawn()), 15)
+
+
+def ready(w, n):
+    """The toast of a card that was in at the start: its title, and its games"""
+    return drawn(w, 'Second card ready') and drawn(w, f'{n} games joined.')
+
+
+def came_back(w):
+    """The toast of a card put in again"""
+    return drawn(w, 'Second card back') and drawn(w, 'Its games are in.')
 
 
 def home_has(w, tag):
@@ -307,7 +317,7 @@ def main():
         check(w.step('x', 'Lumen Drift') and drawn(w, 'Second Card (out)'), 'X: "Second Card (out)"')
         check(w.step('b', 'games'), 'B: the shelf')
         dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 3'))
-        check(drawn(w, 'Second card back: its games are in'), '"Second card back: its games are in"')
+        check(came_back(w), '"Second card back", "Its games are in."')
         check(drawn(w, PUT_IN), 'put in while it ran: "Next time, put it in with the handheld off." under it')
 
         print('the repair Storage asks for:')
@@ -337,7 +347,7 @@ def main():
         dw.write_whole(state, mounted(SERIAL))
         s = start('r36s', 'ready')
         w = s.walk
-        check(w.up() and drawn(w, 'Second card ready: 3 games joined'), '"Second card ready: 3 games joined"')
+        check(w.up() and ready(w, 3), '"Second card ready", "3 games joined."')
         check(ASK not in w.drawn(), 'asked once: no question')
         s.stop()
 
@@ -350,7 +360,7 @@ def main():
         dw.write_whole(state, kept_at)
         s = start('r36s', 'keep-first')
         w = s.walk
-        check(w.up() and drawn(w, 'Second card ready: 3 games joined') and dw.until(keep.exists, 10),
+        check(w.up() and ready(w, 3) and dw.until(keep.exists, 10),
               'a start with nothing kept: the card read, and its listing kept')
         check('games kept from the last start' not in s.log.read_text(errors='replace'), 'nothing kept used')
         s.stop()
@@ -362,8 +372,8 @@ def main():
               'the next start, the same card: the kept games on the shelves at once')
         check(0 <= log().find('boot: first frame') < log().find('games kept from the last start'),
               'after the first frame, which the system card\'s own games are on')
-        check(drawn(w, 'Second card ready: 3 games joined') and ASK not in w.drawn(),
-              '"Second card ready: 3 games joined" as a read says it, and no question')
+        check(ready(w, 3) and ASK not in w.drawn(),
+              '"Second card ready", "3 games joined." as a read says it, and no question')
         check(dw.until(lambda: 'card2: the kept listing checked, 3 games on the shelves' in log(), 10) and
               'kept listing differs' not in log(), 'the card read again behind them: the same, nothing moved')
         check(keep.stat().st_mtime_ns == written, 'and nothing written on the system card')
@@ -408,7 +418,7 @@ def main():
         dw.write_whole(state, 'seq 10\nstate absent\nslot TF2\ndisk mmcblk1\n')
         check(drawn(w, 'Second card out') and keep.exists(), 'the card out: its listing stays for a start with it in')
         dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 11'))
-        check(drawn(w, 'Second card back: its games are in'), 'the same games back')
+        check(came_back(w), 'the same games back')
         dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 12').replace('state mounted', 'state repairing'))
         check(dw.until(lambda: 'repair begun' in log(), 10), 'the card being repaired')
         dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 13'))
@@ -492,7 +502,7 @@ def main():
         w = s.walk
         check(w.up('systems') and not w.at('systems', 'GBC'), 'the home up before the card is read: not on its shelf yet')
         dw.write_whole(state, again)
-        check(drawn(w, 'Second card ready: 3 games joined') and dw.until(lambda: w.at('systems', 'GBC'), 10),
+        check(ready(w, 3) and dw.until(lambda: w.at('systems', 'GBC'), 10),
               'once its games joined, the home on the Game Boy Color, where the power-off left it')
         s.stop()
         (card / 'ZyperOS/.last').write_text('GBC\nTidepool (USA).gbc\n\n')
@@ -505,7 +515,7 @@ def main():
         check(dw.until(lambda: w.state().get('focus') != was, 10), 'Right before the card is read: the next shelf')
         moved = w.state().get('focus')
         dw.write_whole(state, again)
-        check(drawn(w, 'Second card ready: 3 games joined') and w.at('systems', moved),
+        check(ready(w, 3) and w.at('systems', moved),
               f'its games joined: the home stays where the player went ({moved})')
         s.stop()
 
@@ -539,7 +549,7 @@ def main():
         tidepool = str(c2 / 'roms/gbc/Tidepool (USA).gbc')
         check(dw.until(lambda: roms() == [tidepool], 20),
               f'its shelf read: back into Tidepool from the second card ({roms()})')
-        check(drawn(w, 'Second card ready: 3 games joined'), 'after the game: the rest of its games joined')
+        check(ready(w, 3), 'after the game: the rest of its games joined')
         said = s.log.read_text(errors='replace')
         first, back, rest = (said.find(t) for t in ('card2: 1 games read', 'launch: ', 'card2: 3 games read'))
         check(0 <= first < back < rest,
@@ -567,7 +577,7 @@ def main():
         w = s.walk
         check(w.up('systems') and playing.exists(), 'a game on no card: the record kept while the card is read')
         dw.write_whole(state, again)
-        check(drawn(w, 'Second card ready: 3 games joined') and dw.until(lambda: not playing.exists(), 10)
+        check(ready(w, 3) and dw.until(lambda: not playing.exists(), 10)
               and not roms(), 'its games joined without it: nothing started, the record cleared')
         s.stop()
         auto.unlink()
@@ -652,7 +662,7 @@ def main():
         check(w.up('systems') and dw.until(held, 10) and home_has(w, 'GBC') and w.step('a', 'games', 'Tidepool'),
               'on its shelf from the kept listing')
         w.press('a')
-        check(drawn(w, "couldn't start it"), 'A on it: "couldn\'t start it"')
+        check(drawn(w, 'It could not start.'), 'A on it: "It could not start"')
         check(not fakediatom.games(bare / 'ZyperOS') and not (bare / 'ZyperOS/.playing').exists() and
               files() == before, 'nothing started, no save and no game left to go back into')
         check(dw.until(release_read, 10) and dw.until(lambda: 'card2: ' in log() and '3 games on the shelves' in log(), 10),
@@ -722,14 +732,14 @@ def main():
         w = s.walk
         check(w.up() and drawn(w, reading) and drawn(w, '4 games found') and 'games kept' not in log() and
               none_yet not in w.drawn(), 'a changed systems.cfg: the card read first, with the page that says so')
-        check(dw.until(release_read, 10) and drawn(w, 'Second card ready: 4 games joined'), 'then its games')
+        check(dw.until(release_read, 10) and ready(w, 4), 'then its games')
         s.stop()
         (tmp / 'no-folder').write_text('')
         alone['ZYPEROS_CARD2_KEEP'] = str(tmp / 'no-folder/kept')
         alone.pop('ZYPEROS_CARD2_READ_GATE')
         s = start('r36s', 'alone-full', alone)
         w = s.walk
-        check(w.up() and drawn(w, 'Second card ready: 4 games joined') and
+        check(w.up() and ready(w, 4) and
               dw.until(lambda: 'could not be kept for the next start' in log(), 10),
               'a system card that takes no file: its games as today, one line in the log')
         check(w.at('systems') and home_has(w, 'GBC'), 'and nothing said on the screen')
@@ -769,7 +779,8 @@ def main():
         w = s.walk
         check(w.up() and dw.until(lambda: w.at(ASK), 20), 'the question for the new card')
         w.press('b')
-        check(drawn(w, 'Not now: Storage can add it later'), 'B, Not Now: "Not now: Storage can add it later"')
+        check(drawn(w, 'Not now') and drawn(w, 'Storage can add its games later.'),
+              'B, Not Now: "Not now", "Storage can add its games later."')
         check(dw.until(lambda: w.at('systems'), 10) and not home_has(w, 'GBC'), 'none of its games')
         s.stop()
         s = start('r36s', 'other-again')
@@ -805,7 +816,7 @@ def main():
             w.press('a')
             refused = f'refused: {name} is no plain file on the second card'
             check(dw.until(lambda: refused in s.log.read_text(errors='replace'), 10) and
-                  drawn(w, "couldn't start it"), f'A on it ({kind}): "couldn\'t start it", nothing started')
+                  drawn(w, 'It could not start.'), f'A on it ({kind}): "It could not start", nothing started')
             s.stop()
             game.unlink()
             game.parent.rmdir()

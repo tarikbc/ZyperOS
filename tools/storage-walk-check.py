@@ -18,22 +18,22 @@ the mounted card a folder (ZYPEROS_CARD2) as ROCKNIX leaves one. Then:
   - Eject: the FIFO is asked "eject", the page stands under "Ejecting..."
     and stays there until the state file answers; "ejected": "You can take
     the second card out", the tab's page for it;
-  - the card read again, Eject, and "refused eject busy": "It is still in
-    use, so it stays in.", and the card's page again on Eject; R1 there
+  - the card read again, Eject, and "refused eject busy": "The card was
+    not ejected. It is still in use.", and the card's page again on Eject; R1 there
     turns nothing;
   - a card whose check found errors: Repair, last; A asks first, on Cancel,
     and Cancel asks cardslot nothing; Repair: the FIFO is asked "repair" and
     the page stands under "Repairing..." through "repairing" until the card
-    is mounted again and read; "refused repair busy": "It is still in use,
-    so it was not repaired."; something left: "Repaired, but some of it is
-    still damaged."; nothing left: "Repaired. Every folder can be read." and
+    is mounted again and read; "refused repair busy": "The card was not
+    repaired. It is still in use."; something left: "Not everything was
+    repaired. Some of the card is still damaged."; nothing left: "Repaired. Every folder can be read." and
     no Repair row;
   - a card whose mount the kernel refused (cardslot's "failed", its exFAT
     known): "This card cannot be read", what it has, and A Repair at its
     foot; A asks first (Cancel asks nothing), then "repair" on the FIFO and
     "Repairing..." until the card is mounted and read, "Repaired. Every
-    folder can be read."; its mount refused again after a repair: "It
-    could not be repaired." and its page; a card with no filesystem
+    folder can be read."; its mount refused again after a repair: "The
+    card could not be repaired. Check it on a computer." and its page; a card with no filesystem
     cardslot knows ("unreadable"): no Repair, A refused;
   - the card pulled out: "No card in TF2";
   - pulled out, and put in again, after a repair and before the page has
@@ -314,7 +314,7 @@ def main():
         check(dw.until(lambda: fifo.lines[asked:] == ['eject'], 10) and
               dw.until(lambda: w.at('Second Card', 'Ejecting...')), 'asked, and "Ejecting..."')
         dw.write_whole(state, mounted(4, c2, 'refused eject busy\n'))
-        check(drawn(w, 'It is still in use, so it stays in.'), '"It is still in use, so it stays in."')
+        check(drawn(w, 'The card was not ejected. It is still in use.'), '"The card was not ejected. It is still in use."')
         check(dw.until(lambda: w.at('Second Card', 'Eject')), 'and, the message gone, the card\'s page again, on Eject')
         w.press('r1')
         check(w.at('Second Card'), 'R1 on the last tab: nothing turns')
@@ -342,10 +342,10 @@ def main():
             check(answered(w, answer, was) and drawn(w, said), f'"{said}"')
 
         print('refused, a file open on it:')
-        repair(6, 'checked 1\nstatus 1\nrefused repair busy\n', 'It is still in use, so it was not repaired.')
+        repair(6, 'checked 1\nstatus 1\nrefused repair busy\n', 'The card was not repaired. It is still in use.')
         check(dw.until(lambda: w.at('Second Card', 'Repair')), 'the message gone, the page again, on Repair')
         print('repaired, something left:')
-        repair(8, 'checked 1\nstatus 1\nrepaired 1\nleft 2\n', 'Repaired, but some of it is still damaged.')
+        repair(8, 'checked 1\nstatus 1\nrepaired 1\nleft 2\n', 'Not everything was repaired. Some of the card is still damaged.')
         check(dw.until(lambda: w.at('Second Card', 'Repair')), 'the message gone, Repair still there')
         print('repaired, nothing left:')
         repair(10, 'checked 1\nstatus 1\nrepaired 1\nleft 0\n', 'Repaired. Every folder can be read.')
@@ -397,7 +397,7 @@ def main():
             check(answered(w, answer, was) and drawn(w, said), f'"{said}"')
 
         print('repaired, mounted again still refused:')
-        failed_repair(14, failed(15, 'repaired 4\nleft 4\n'), 'It could not be repaired.')
+        failed_repair(14, failed(15, 'repaired 4\nleft 4\n'), 'The card could not be repaired. Check it on a computer.')
         check(dw.until(lambda: w.at('Second Card', 'This card cannot be read')), 'the message gone, its page again')
         print('repaired, mounted and read:')
         failed_repair(16, mounted(17, c2, 'repaired 1\nleft 0\n'), 'Repaired. Every folder can be read.')

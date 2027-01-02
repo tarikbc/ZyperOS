@@ -1098,7 +1098,7 @@ static mp4_exit front_search(app *a)
 
 			uisound_play(DS_SOUND_DENY);
 			snprintf(msg, sizeof msg, T(S_MP4_VID_SEARCH_NONE), private_name(query));
-			result_message(a, T(S_MP4_SEARCH), msg);
+			hometoast_sentences(TOASTART_SEARCH, TOAST_PLAIN, msg, true);
 			continue;
 		}
 		got = video_found_page(a, query, NULL);
@@ -1233,7 +1233,7 @@ static bool folder_type(app *a, mpage *p, mp4_exit *how)
 	if (k < 0 || k == (int)was) return false;
 	if (!mp4_folder_set(dir, (ml_folder_type)k)) {
 		uisound_play(DS_SOUND_DENY);
-		mpage_say(T(S_MP4_FOLDER_ERROR));
+		hometoast_sentences(TOASTART_CASSETTE, TOAST_FAILED, T(S_MP4_FOLDER_ERROR), true);
 		return false;
 	}
 	snprintf(c->changed, LIB_PATH, "%s", dir);

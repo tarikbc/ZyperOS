@@ -202,7 +202,7 @@ opaque. Focus uses Highlight's mark (3.5), size and text, not a tint of the art.
 
 | Scrim | Dark | Light | Under |
 |---|---|---|---|
-| **scrim.menu** | ink at 47% | ink at 28% | every menu, keyboard and one-line message over the shelf |
+| **scrim.menu** | ink at 47% | ink at 28% | every menu and keyboard over the shelf |
 | **scrim.game** | ink at 73% | ink at 73% | the paused game under the in-game menu, save slots, achievements |
 
 Two levels, not four. The game keeps the heavy one in both themes because a
@@ -977,9 +977,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **fade-out** | 200 | fade | the bar, a notice going away |
 | **hold-bar** | 1500 | - | the bar after the last press |
 | **secret-peek** | 1000 | - | the letter just typed in a secret field, before it is a dot too (DESIGN.md 11.5) |
-| **hold-short** | 1600 | - | a one-line message |
-| **hold-long** | 2200 | - | a two-line message |
-| **hold-line** | 600 | - | each further line of a message after its second, on top of hold-long |
+| **hold-short** | 1600 | - | a toast of one line |
+| **hold-long** | 2200 | - | a toast of two lines |
+| **hold-line** | 600 | - | each further line of a toast after its second, on top of hold-long |
 | **zyper-hop** | 280 | out | Zyper's hop |
 | **zyper-tilt** | 160 | out | Zyper's head cocking |
 | **zyper-tongue** | 160 | out | Zyper's tongue |
@@ -1083,9 +1083,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
   fades it out. *(This document's call: the launcher's menus are modal
   loops, each drawing the shelf, a scrim and one panel, and a stack of live
   panels would make every level wait on the ones under it.)*
-- **One-line messages** ("Saved", "Could not start") hold for **hold.short**;
-  two-line ones for **hold.long**. *(The audit found five hold times, 900 to
-  2200 ms.)*
+- **A toast** ("Saved", "Could not start") of one line holds for **hold-short**,
+  one of two lines for **hold-long**, and **hold-line** more for each line after.
+  *(The audit found five hold times, 900 to 2200 ms.)*
 
 ### 8.3 Zyper's motion
 
@@ -2313,7 +2313,7 @@ It is another thing only where its reason stands:
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
 | Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
-| A question, the keyboard, a message and a short wait | SELECT opens nothing | it waits for its answer, or goes by itself |
+| A question, the keyboard and a short wait | SELECT opens nothing | it waits for its answer, or goes by itself |
 | Immich while an account is being connected | SELECT plays **deny**; on its first pages and its last, and on what a connected account shows, it opens as anywhere | the server waits for the choice, and a key it made is not kept yet |
 | Share Screen (11.96) | SELECT plays **deny** | its list looks for TVs only while it is up, and its pages say themselves how a share starts and ends |
 | A test while it runs, in Tests and Fixes (11.107) | SELECT opens nothing | the test has the lights and the sound that the sheet changes |
@@ -2801,12 +2801,13 @@ The full pill holds and fades over the returning screen. Use `--menu-lock K`
 for the clock ring and `--osd unlock LEVEL` for the pill alone.
 
 ### 11.7 Notice (over a game)
-**The toast.** One component says every short message that comes by itself
-(src/toast.h draws it, src/notice.h fills it for a game and a port). A slab of
-**surface** on cells of 3 units: stepped corners, one cell of **edge**, a flat
-shadow of **ink** two cells down. On a tile at its left, a full-color drawing
-(design/pixel/color) or the picture it is about: a screenshot, a badge. Beside
-it the news in the title's face and **text**, and under it the detail in
+**The toast.** One component says every short message, whether it comes by itself
+or answers a press (11.8): src/toast.h draws it, src/notice.h fills it for a
+game and a port. A slab of **surface** on cells of 3 units: stepped corners, one
+cell of **edge**, a flat shadow of **ink** two cells down. On a tile at its
+left, a full-color drawing of the pixel art there is (design/pixel: the color,
+store, things and parts sets) or the picture it is about: a screenshot, a badge.
+Beside it the news in the title's face and **text**, and under it the detail in
 **text-soft**, both at **meta**'s size.
 
 It says how it went three ways, so none is told by color alone: a sign on the
@@ -2829,13 +2830,20 @@ over **fade-out**. Two do not share the place: the second waits for the first
 to go and 300 ms more, and the song and library pop-ups give way to one. One
 that answers a press ("Plays next") takes the place of another that did, where
 it is, with no second slide. Its own words are never cut: a line too long is
-two, balanced, and a further fact is a line of its own, the slab a line of 13
-cells taller for each past the second, six at most. Held **hold-short** for one
-line, **hold-long** for two and **hold-line** more for each after. Where
+two, balanced, the slab a line of 13 cells taller for each past the second.
+English has three lines at most and any other language four (11.8). A name that
+would leave its description short of a line is one line, and cut. Held
+**hold-short** for one line, **hold-long** for two and **hold-line** more for
+each after. Where
 a button leads on from what it says, the button and one word for it are at the
 right, past a line of cells: a hint, the screen under it reads the press. The
 button is left out, and the slab shorter, where it would lead nowhere. Over a
 game one toast has a button, with no word: "A friend can play" (11.43).
+
+**Over a game or a port** the launcher's own words are whole as well, on three
+lines at most, for the game goes on under them: "Multiplayer", and under it
+"Both players, open two-player mode in the game." on two. Each line past the
+second stands **hold-line** longer. A name is one line there, and cut.
 
 A setting the player changes on a full card is not kept, and the page shows the
 old one again. The toast then says so over whatever is up, the card drawn on its
@@ -2898,18 +2906,44 @@ filled into the notice's pixels from the cells the menus draw him from
 (src/zyperhead.c, src/noticeart.c), so he is the same dog. A toast is at most
 7/8 of the screen wide, and a longer name is cut.
 
-### 11.8 One-line message
-A menu panel over **scrim.menu**. One row holds for **hold.short**;
-two rows hold for **hold.long**. The hold starts after the panel opens.
-The panel fades in and out with the menu motion. B dismisses it early.
-Progress before a synchronous operation is one presented frame, without a hold.
-The Wi-Fi page's is the toast (11.7) over its list, with the Wi-Fi drawing:
-"Turning Wi-Fi on..." or "Connecting..." comes in first and stands for as long
-as it takes, and how it ended takes its place: "Connected to" the network with
-the check, as the page closes, or what failed with the cross.
-A result wider than the panel goes onto balanced lines at the menus' shared
-width, up to five, and is never cut: three cut Rename's refusal of a name in
-English, at the very characters it names (1.0.6).
+### 11.8 The words on a toast
+Every short answer of the launcher's is the toast of 11.7, on its own screens:
+no panel, no scrim, and no press to put it away. A question (11.3), and what has
+to be read before going on, are pages and never toasts. *(2027-01-02: until then
+most answers were a menu panel over the shelf, with words alone.)*
+
+- **One test for each toast**: does the player need to know why, or do something
+  next? Then it has a title and a description. The title says what happened, or
+  names the thing (a game, an app, the other handheld); the description under it
+  says why, or what to do: "Plug in a USB controller", and under it "Player 2
+  plays on it."
+- **A title alone** is for what asks nothing of the player: work that goes on
+  ("Deleting..."), and a plain event ("Second card out", "Signed out", "Added to
+  Favorites").
+- **The cross and the triangle always have a description.** The host's shots fail
+  on one without (tools/i18n-shots.py).
+- **The title has no full stop**, and is short. The description is whole
+  sentences, each with its full stop; a value ("Slot 1", "On") and a name have
+  none.
+- **The drawing** is what it is about: the trash can for what was deleted, the
+  card, the key, the Wi-Fi fan.
+- **The sign** is the cross for what was tried and did not work, the triangle
+  for what the player has to do first, the check for what is done. Other news
+  has none.
+- **Work that holds the launcher** is said before it begins: "Deleting..." comes
+  in, whole, and stands for as long as it takes, and how it ended takes its
+  place. On the Wi-Fi page "Turning Wi-Fi on..." or "Connecting..." does, then
+  "Connected to" the network with the check, as the page closes, or what failed
+  with the cross.
+- **What goes on for as long as its cause** stands and has no time of its own:
+  the cable that has not connected (11.36). Any other toast goes before it, and
+  it comes back after.
+
+- **Three lines at most in English**, the title among them, and four in any other
+  language, whose words are longer. More cannot be read before it goes. So the
+  toast says first what to do, and the page it is about says the rest: "Play once
+  with Wi-Fi, or get them in MENU > Downloads.", and that the achievements then
+  work offline on their own page (11.46). The host's shots fail on a longer one.
 
 ### 11.9 Button glyphs
 For the tutorial and anywhere a button is drawn rather than named
@@ -3545,8 +3579,8 @@ of the player's own goes on from wherever the loop was.
   of (pressed a moment before SELECT it would end the tutorial), "START:
   Skip" in **meta** **text-dim** at the bottom right, its right edge at
   1000, not drawn in that step. After a skip at the first start, a
-  one-line message (11.8), "Show Tutorial is in MENU.", holds **hold-short**
-  over the shelf; any press puts it away.
+  toast (11.8), "Tutorial skipped" over "Show Tutorial is in MENU.", stands
+  over the shelf, and every press is the shelf's.
 - The sounds: **accept** for the welcome's and the finish's A, **move** (or
   **edge**) for the first move, **reward**, **deny**, **back** for START.
 - MENU is pressed as it is let go on every handheld, so the Settings step
@@ -4865,10 +4899,10 @@ handheld is on (usbport_keep: launch.sh's id holds it, through a port, a
 restart and a power-off, the setting kept in the card's database), so
 Developer Mode's SSH is on the cable with no File Transfer open and a plug
 is told of as with it off; the port powers nothing
-meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
-"While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
-Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
-2026-12-19: the Developer page, SSH over USB, a message once, kept until
+meanwhile. Turned on it says so once, as SSH over Wi-Fi's toast does:
+"USB is only for the computer now. No Wi-Fi adapter, DAC or Link Cable works
+on it. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
+2026-12-19: the Developer page, SSH over USB, a toast once, kept until
 turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
 keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
 this page with the cursor on SSH over USB, and B comes back to the row, which
@@ -4903,7 +4937,7 @@ card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
 "SSH locked"); then "A Change  B Close". The cursor rests on SSH over Wi-Fi.
 The page has no Developer Mode switch: About ZyperOS's hold turns it off. SSH over Wi-Fi
-turned on says once, as a message with "B Close", that over Wi-Fi only a key
+turned on says once, on a toast (11.8), that over Wi-Fi only a key
 signs in, never the password, and how the first key gets on. Turning
 Developer Mode off turns it off too.
 
@@ -6245,7 +6279,7 @@ and media)*. A plain row, as
 Cover and Video is: live on every shelf, with no value, since what it
 takes is the question's to say. Never where the page opens, and A on it
 only asks. A BIOS set on a shelf (`neogeo.zip`) is never deleted: A says so
-in a one-line message (11.8), "neogeo is a BIOS other games need. It stays."
+on a toast (11.8): "neogeo", and under it "Other games need this BIOS. It stays."
 
 **A port** (the Ports shelf) is its script and the folders it runs from,
 which its folder's `port.json` names (PortMaster writes it: its "items",
@@ -6257,10 +6291,10 @@ saves and save states go too.", with Sync on as well: Sync never sends a
 port's states, and without its folder none of them can go on. A folder another port on the shelf names stays.
 PortMaster itself, which every port runs on, never goes: "PortMaster runs
 every port. It stays."; nor does a port nothing names a folder for:
-"Nothing says which folders are Mystery's. It stays." Both are said before
-anything is asked. *(2026-11-08, from my Pixel 2: Storage showed each
-port as its script alone, and deleting one from there left its folders.
-Ports had had no Delete Game, since nothing had said what was a port's.)*
+its name, and "Nothing says which folders are its own. It stays." Both are said
+before anything is asked. *(2026-11-08, from my Pixel 2: Storage showed each
+port as its script alone, and deleting one from there left its folders. Ports
+had had no Delete Game, since nothing had said what was a port's.)*
 
 - **The question** is a question with two answers (11.3): over the shelf
   on **scrim.menu**, heading **Delete Game**, then the question, then
@@ -6271,9 +6305,9 @@ Ports had had no Delete Game, since nothing had said what was a port's.)*
   cover and video go too. This cannot be undone.", wrapped to the panel
   however long the name. *(Until 1.1.0 a name that did not fit moved to the
   heading, where it slid, and the question said "this game".)*
-- **The yes** draws one frame, "Deleting..." (11.8), deletes, closes the
-  details page onto the shelf as it is now, and says what came of it in a
-  one-line message: "Deleted. 1.2 GB given back.", or that some of its
+- **The yes** says "Deleting..." (11.8), deletes, closes the details page
+  onto the shelf as it is now, and says what came of it on the toast that takes
+  its place: "Deleted. 1.2 GB given back.", or that some of its
   files would not go, or that nothing was deleted and why.
 - **The shelf** changes in place, with no read of the card: the game is off
   its own shelf and Favorites, the cursor on the next game or the one
@@ -6300,7 +6334,7 @@ folder refuses the whole delete, with nothing touched. Earned achievements
 stay: they are the player's.
 
 Host shots: `--info-delete` (the details, the cursor on Delete Game),
-`--delete-ask` (the question), `--gm-said K` (its messages and Rename's),
+`--delete-ask` (the question), `--gm-said K` (its toasts and Rename's),
 `--delete-now` (the shelf after the yes).
 
 ### 11.32 Storage
@@ -6609,11 +6643,11 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   everywhere the launcher has it open - the library's read, this page's
   walk, the Web Portal (`card2_let_go`) - then asks cardslot (`card2_request
   ("eject")`), heard as back. The page stands under "Ejecting..." (a
-  message as "Deleting..." is, over the scrim) until cardslot's state file
+  toast, as "Deleting..." is, 11.8) until cardslot's state file
   answers, followed as it changes (`card2_follow`), never on a timer:
   "ejected" brings the pop-up "You can take the second card out" with the
   card-out mark and the tab's page for it below; "refused eject busy" (a
-  program still has a file open on it) a message, "It is still in use, so it
+  program still has a file open on it) a toast, "It is still in use, so it
   stays in.", and the card's page again.
 - **Games on Both Cards**, a recommendation (the sparkle, shown from 10
   MB, as Unused Art is): the second card's copies of the games the system
@@ -6670,25 +6704,25 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   `failed` with its `fs`) has no rows to put Repair in: its page says what
   it has, and **A Repair** stands first at its foot, before B Back and L1
   System Card; A asks the same question, and the same follows. Its mount
-  refused again after the repair: "It could not be repaired." and its page
-  as it was. A card with no filesystem cardslot knows (`unreadable`) has
+  refused again after the repair: "The card could not be repaired" over
+  "Check it on a computer.", and its page as it was. A card with no filesystem cardslot knows (`unreadable`) has
   none: A there is **deny**. Its caption "Fixes errors in the card's own records". A
   asks as Delete Game does, Cancel first (it loses what no press brings
   back): "Repair the Second Card", "It fixes the card's own records, so the
   folders can be read. A few damaged files may be cut.", Cancel and
   **Repair**. Repair: everything of the launcher's that has the card open
   lets go of it (`card2_let_go`, as for Eject), cardslot is asked "repair"
-  on its FIFO, and the page stands under "Repairing..." (Eject's message)
+  on its FIFO, and the page stands under "Repairing..." (Eject's toast)
   while cardslot unmounts the card, runs the filesystem's own repair
   (fsck.exfat -p, fsck.fat -a, e2fsck -p), checks what is left and mounts it
   again, and until the page has read the card again (its walk ended,
   `st2_walks`): the state followed, never a time. The card pulled out, or
   put in again, before the page has read it ends the wait, and its tab says
   what is so. Then "Repaired. Every
-  folder can be read."; or, something still wrong, "Repaired, but some of
-  it is still damaged.", with "3 folders still cannot be read." when some
-  still cannot be read. Refused, a file still open on the card: "It is
-  still in use, so it was not repaired."; refused otherwise: "It could not
+  folder can be read."; or, something still wrong, "Not everything was
+  repaired" over "Some of the card is still damaged.", or over "3 folders
+  still cannot be read." when some still cannot be read. Refused, a file still open on the card: "The
+  card was not repaired" over "It is still in use."; refused otherwise: "It could not
   be repaired.". **Why it is asked and never done by itself**: a repair
   can cut a damaged file, so the second card is never repaired at a start
   or when it is put in (its check there only reads), only here, asked.
@@ -7284,12 +7318,9 @@ handheld's bus as a USB device (the iPhone, 05ac:12a8 "iPhone"; the Thor,
 18d1:4e11), so the handheld is its host, and a phone's **USB tethering**
 makes it a USB network device that shares its network over the cable
 (src/phonelink.h). So Phone powers it as USB Accessory does and puts up the
-phone message, the replug message's slab with the phone mark under
-**Phone**: "On the phone, turn on USB tethering (Settings, Hotspot and
-tethering). The handheld then goes online through the phone.", and under it, where
-Computer's cable line goes and up to three lines, "No USB tethering? Use
-Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for Flash
-Drive." Some Android devices have no USB tethering at all (the Thor offers
+phone message, the replug message's toast with the phone on its tile: "Turn
+on USB tethering", and under it "It is in the phone's hotspot settings. Not
+there? Use Wi-Fi File Transfer." Some Android devices have no USB tethering at all (the Thor offers
 it neither in Settings nor in its USB notification, 2026-11-13), and Flash
 Drive needs the adapter on any phone (the phone is the device here, never
 the computer that opens a drive). Its driver (rndis_host for Android's
@@ -7313,25 +7344,21 @@ a computer it trusts (Linux's ipheth answers nothing until then). Where the
 image can ask it to (plat_iphone_net: plastron's usbmuxd, run only for this),
 its own message takes Phone's place once the bus shows one (by its number
 there, phonelink_is_iphone: no other Apple accessory is taken for one): "On
-the iPhone, tap Trust, then turn on Personal Hotspot in Settings. The handheld
-then goes online through it. The iPhone asks again each time the handheld
-starts.", and under it, where Phone's smaller line goes, the way to its files:
-"For files, use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone
-for Flash Drive." An address counts only while the iPhone shares (ipheth's
-carrier, phoneclient_linked). What the pairing leaves is a
-key to more of the iPhone than its internet: it stays in memory, in a folder
-only root opens (/run/iphone), and never goes on the card, so the iPhone asks
-again after the handheld was off, and both texts say so. An
-image that cannot pair says this alone, with no smaller line: "An iPhone can't
-open the handheld's files on a USB-C to USB-C cable. Use Wi-Fi File Transfer,
-or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable." The phone's
-messages stay while the port powers the phone, whose power reading is then
-the port's own, and go with the cable out, another plug, power in while the
-port is no host (usbpower_said_ends), or the phone's network having its
-address. In **menu**
-up to four balanced lines, else in **meta** up to six. Never on Automatic,
-which powers a phone as any plug and asks nothing. Host shots: `--replug
-phone|iphone`, `--hare-steps phone browser`.
+the iPhone, tap Trust. Then turn on Personal Hotspot in Settings. It asks again
+at each start." USB File Transfer's page, once the iPhone shares, has the way to
+its files where another phone's says to scan the code: "For files, use Wi-Fi File
+Transfer, or a USB-C to USB-A adapter for Flash Drive." An address counts only
+while the iPhone shares (ipheth's carrier, phoneclient_linked). What the pairing
+leaves is a key to more of the iPhone than its internet: it stays in memory, in
+a folder only root opens (/run/iphone), and never goes on the card, so the
+iPhone asks again after the handheld was off, and both texts say so. An image
+that cannot pair says "An iPhone can't open files over USB-C. Use Wi-Fi File
+Transfer." The phone's messages stay while the port powers the phone,
+whose power reading is then the port's own, and go with the cable out, another
+plug, power in while the port is no host (usbpower_said_ends), or the phone's
+network having its address. Never on Automatic, which powers a phone as any plug
+and asks nothing. Host shots: `--replug phone|iphone`, `--hare-steps
+phone|iphone browser`.
 
 **A port that is a host from the start** (src/usbport.h: the R36S's) powers
 whatever is plugged in, a phone too, and asks nothing, so no plug there is
@@ -7409,16 +7436,15 @@ powered.
 default) or Automatic, stepped round as Clock is, as on a phone's USB
 preferences. Automatic: usbrole powers a plug that has waited 2 s, under
 every safety rule, and the question, the mark and USB Device are never
-shown. Chosen, it says once, as a message of up to four balanced lines,
-what it does and its one risk: a computer that has not connected yet gets
-about 2 seconds of power before it is seen (on the bus, "Product: Mac") and
-the port goes back for the rest of that plug. A computer seen pauses
-Automatic until the port has rested empty 3 s or the player answers: a plug
-meanwhile gets the question and the replug message (the Mac's port dropped
-and came back half a second after each feed, and was fed every 4.5 s, on
-the device, 2026-11-10). Told to usbrole in
-/run/usbrole/mode, as the request is. Host shots: `--usb-menu
-[auto|said]`, with `--status ... usb=on` for the mark.
+shown. Chosen, it says once, on a toast (11.8), what it does and its one risk: a
+computer that has not connected yet gets about 2 seconds of power before it is
+seen (on the bus, "Product: Mac") and the port goes back for the rest of that
+plug. A computer seen pauses Automatic until the port has rested empty 3 s or
+the player answers: a plug meanwhile gets the question and the replug message
+(the Mac's port dropped and came back half a second after each feed, and was fed
+every 4.5 s, on the device, 2026-11-10). Told to usbrole in /run/usbrole/mode,
+as the request is. Host shots: `--usb-menu [auto|said]`, with `--status ...
+usb=on` for the mark.
 
 **The offer.** The same Wi-Fi adapter, plugged in again and again, was
 asked about every time (until 2026-11-13, when Zyper learned to remember). So
@@ -7441,32 +7467,30 @@ USB Device offers it back on the shelf). Host shot: `--usb-offer`.
 
 **The replug message.** Computer, B or MENU, and a plug a computer showed
 up on (fed by USB Accessory by mistake, or by Automatic), bring up "Your
-computer didn't connect. It can take a few tries: unplug the cable and plug
-it back in." (a few tries: the two ports settle which side gives power
+computer didn't connect. Plug it in again a few times, or use a USB-A to USB-C
+cable." (a few times: the two ports settle which side gives power
 at each plug, at random, 2026-11-11) over
 whatever screen is up, never over a game, and it stays until the plug
-ends: the cable out, another plug, or the computer connected. On the launcher it is a slab at
-the top under the header, 960 wide at y 104: **surface** with the
-**panel** lift, the laptop mark (64) at its left in **text-soft**,
-**Computer** in **meta** **text-dim** over the words in **menu** **text**,
-up to four balanced lines, and under them, 8 lower, in **meta**
-**text-dim** up to two lines, the cable that always connects: "A USB-A to
-USB-C cable connects every time." Some computers' USB-C ports take the side
-that waits for power at every plug, as a phone's does, and then the tries
-never end (a Windows 11 laptop with USB-C cables only, on Discord,
-2026-11-13); a USB-A port always gives power, so with USB-A at the
-computer's end the handheld gets power and the toast (11.18) says so at once.
-Phone's message has no such line: it names the cable itself. The slab is
-drawn by every screen's frame, under the
-volume bar (plat_set_overlay), and last on a frame that skipped the bar
-(plat_overlay_present); the home's focus frames, which redraw the machine
-alone, stop while it is up (it was drawn under the animated machine on the
-device, 2026-11-10; tools/home-shot-check.py holds it, `--replug`), and never come on the Brick, whose screen is its window: after a swap the window holds an older page of fb0, and a focus frame over it showed a menu closed a moment ago, flickering (a tester, 2026-11-21; plat_screen_kept). USB File Transfer's Cable step says
-it shorter after 5 seconds (11.35), under its "waiting" row, in the
-hint's three lines: "Unplug the cable and plug it back in, or use a USB-A
-to USB-C cable: it connects every time." The user-facing words never say "power".
-*(My wording after the plug test, 2026-11-10.)* Host shots: `--usb-power
-[0|1|2|said|phone|iphone|iphone-net]`, `--replug
+ends: the cable out, another plug, or the computer connected. It is the toast
+that stands (11.8), with the laptop on its tile and the triangle: "Your computer
+didn't connect" is its news, the rest the detail, with the cable that always
+connects. Some computers' USB-C ports take the side that waits for power at every plug, as a
+phone's does, and then the tries never end (a Windows 11 laptop with USB-C
+cables only, on Discord, 2026-11-13); a USB-A port always gives power, so with
+USB-A at the computer's end the handheld gets power and the toast (11.18) says
+so at once. The toast is drawn by every screen's frame, under the volume bar
+(plat_set_overlay), and last on a frame that skipped the bar
+(plat_overlay_present); the home's focus frames, which redraw the machine alone,
+stop while any toast is up (the message was drawn under the animated machine on
+the device, 2026-11-10; tools/home-shot-check.py holds it, `--replug`), and
+never come on the Brick, whose screen is its window: after a swap the window
+holds an older page of fb0, and a focus frame over it showed a menu closed a
+moment ago, flickering (a tester, 2026-11-21; plat_screen_kept). USB File
+Transfer's Cable step says it shorter after 5 seconds (11.35), under its
+"waiting" row, in the hint's three lines: "Unplug the cable and plug it back in,
+or use a USB-A to USB-C cable: it connects every time." The user-facing words
+never say "power". *(My wording after the plug test, 2026-11-10.)* Host shots:
+`--usb-power [0|1|2|said|phone|iphone|iphone-net]`, `--replug
 [phone|iphone|iphone-net]`.
 
 ### 11.37 Screensaver
@@ -7816,7 +7840,7 @@ One line, the same every time (src/putdown.h):
   and goes dark at Auto Off's time, and the job goes on in the dark.
 - **In a game and in a menu** there is no screensaver and no dim: Auto Off's
   time is the one that counts. 20 s before its end a game shows one line,
-  **Turning off in 20 s** over **Press any button to stay on**, the seconds
+  **Turning off in 20 s** over **Press any button to stay on.**, the seconds
   counting down, in the notice's place and look (11.7). That press is the
   line's and never the game's, nor MENU's: the game hears nothing from the
   line's coming until every button is let go. A cutscene has no press in it for minutes,
@@ -8287,8 +8311,8 @@ renames. The details page stays open on the game, under its new name.
   folder of the shelf is taken.
 - **Refused, with nothing moved**: a name no card takes (empty, a dot first
   or last, `/ \ : * ? " < > |`), another game's name on the shelf, or a
-  name whose save, state or cover is already another file's. The message
-  says which (11.8), and the keyboard opens again on what was typed. A
+  name whose save, state or cover is already another file's. The toast
+  says which (11.8), over the keyboard, which opens again on what was typed. A
   change of case alone is a rename, though the card ignores case.
 - **The name shown only** for an arcade set (FinalBurn Neo, MAME, a
   Flycast NAOMI or Atomiswave set), a BIOS set or a port, whose file names
@@ -9642,7 +9666,8 @@ for the program, the images' parts), `check-menus` (the row), and
 
 - Headings and rows in Title Case; status values begun with a capital, as
   every value in a row's value column is; lines and messages in sentence
-  case, ending with a full stop.
+  case, ending with a full stop (a toast's news has none when a detail stands
+  under it, 11.8).
 - One name for one thing: "Needs Wi-Fi" in a value column, "Connect to Wi-Fi
   first." as a message. *(The audit found three names for no network.)*
 - Pairs of buttons with a slash and no spaces ("L1/R1", "Left/Right"), chords
@@ -9732,7 +9757,7 @@ when its change lands.
   waiting version's news: the list carries neither (11.104). The picture
   beside the store's list is not drawn grey for a stopped app, as its icon
   is. An app's page opens and closes posed as a panel is (8.2), which that
-  table names for panels alone. Remove App's two messages from a page are
+  table names for panels alone. Remove App's two toasts from a page are
   over the shelf, as from the shelf's own panel, and not over the page.
 - What the whole card means (11.105) is said in the two questions and on an
   app's page, and not in the Details rows of an app from the cable
@@ -9744,8 +9769,8 @@ when its change lands.
 
 - The line for a refused text and the notice with one answer (11.106) are
   the app library's alone. The launcher's keyboard (`src/keyboard.c`) has
-  no state for a text that is not taken: Rename closes it, says why in a
-  one-line message and opens it again (11.41). When it gets the state it
+  no state for a text that is not taken: Rename closes it, says why on a
+  toast and opens it again under that (11.41). When it gets the state it
   takes 11.106's line, and a notice of the launcher's own takes 11.106's
   slab.
 
@@ -9827,7 +9852,6 @@ when its change lands.
   (2.45:1, as the low-battery dot there was) and the not-connected fan's
   **text-dim** (2.7:1). A frame that bright in that corner is rare; holding
   them would take a shape behind the corner, which the lab did not pick.
-- Five one-line message holds (900 to 2200 ms), where 11.8 has two.
 - Your PICO-8's sound follows a USB-C DAC only from its start, and other
   ports' not at all (11.55): plugged in or out while PICO-8 plays, it goes
   on where it began, or loses its sound until it is started again. Diatom
@@ -9875,7 +9899,7 @@ File Transfer 2 lab)*:
   (back to the shelf), **Play After This File** (a wait on the news's page,
   11.35, "Finishing Tobu Tobu Girl.gb...", then the game) or **Cancel and
   Play**. With nothing
-  moving, File Transfer closes for the game and a one-line message says so
+  moving, File Transfer closes for the game and a toast says so
   (11.8): "File Transfer closed for the game." A game takes the loop that
   moves the files, and a port restarts the launcher, so the two never run
   together.
@@ -10224,7 +10248,7 @@ rows of seven; the counts as marks; over the keys `393 games ready offline ·
 57 earned on your account`. A Again, B Close. The LEDs' **done** at a
 run that ended well.
 
-The "not checked yet" message (A on a game's Achievements row) names it:
+The "not checked yet" toast (A on a game's Achievements row) names it:
 "...or with Download in MENU > Downloads." Host shots: `--radl-page
 STATE`, 0 to 14 (src/radl_screen.c).
 
@@ -10754,8 +10778,8 @@ now, and **Update**, copy it after ZyperOS is written; **Add games and
 files** copies it to a card that already has ZyperOS, onto its ZYPEROS
 volume, no system written, no password asked (installer/README.md). By hand, the zip as it comes or its two
 files into `Bios/PICO-8`: the launcher takes the files out of a zip at its next
-start or Rescan and says so in a one-line message (11.8): "Your PICO-8 0.2.7 is
-ready.", or "… is not the PICO-8 for Raspberry Pi zip." for any other zip.
+start or Rescan and says so on a toast (11.8): "Your PICO-8 0.2.7 is
+ready", or "This is not the right zip" over which one is needed for any other zip.
 
 **The player.** `config/systems.cfg`'s PICO-8 row lists two cores, your PICO-8
 first (`run:ZyperOS/pico8/PICO-8.sh`) and fake08 after it, and its `brings`
@@ -11204,9 +11228,9 @@ reads its first 8192 bytes as they are). Without it:
   **warning**, on the line of facts (first, before Played), in Covers, Grid
   and List alike: read as the row stops, with the other facts, never in a
   frame. Only a file that is not there; a file of the wrong size is said
-  when A is pressed, in full (11.3's message under the name). A folder a core
-  needs is named with its slash (**Needs Machines/ in Bios**, blueMSX's, for
-  every MSX2 game).
+  when A is pressed, in full (a toast under the game's name, 11.8). A folder a
+  core needs is named with its slash (**Needs Machines/ in Bios**, blueMSX's,
+  for every MSX2 game).
 - A says it again (the same words, with the deny sound) instead of starting a
   game that cannot run. The disc and ColecoVision firmware say it the same
   way now ("Needs coleco.rom in Bios").
@@ -11215,7 +11239,7 @@ reads its first 8192 bytes as they are). Without it:
 `firmware.bin`) says nothing on the shelf, since nothing is missing. A file of
 the wrong size is still said when A is pressed, because DSperate refuses every
 game for it: "Bios/firmware.bin is 0 bytes; delete it, games start without
-it". **A game its core refused** comes back to the shelf with the same message
+it". **A game its core refused** comes back to the shelf with the same toast
 under its name: the BIOS set its core looked for, when that is not in `Bios/`
 ("Needs dc/awbios.zip in Bios"), and else that it did not start. Never
 nothing.
@@ -11233,7 +11257,7 @@ In the game, L1 turns the disk to its next side while it is out of the drive,
 and R1 puts it in or takes it out, as FCEUmm has them (11.28). Each press is
 said in a pop-up (11.22's kind, at once, 1.5 s), a small line over a large
 one: **Disk side** over **Disk 1 · Side B** (L1), **Disk in** or **Disk
-out** over the side (R1), and **Disk side** over **Eject it first with R1**
+out** over the side (R1), and **Disk side** over **Eject it first with R1.**
 when L1 is pressed with the disk in, which turns nothing. The words are the
 core's (it says them in its own English, which Diatom reads, then sends as a
 DISK line: diatom/src/fdsdisk.h); the pop-up says them in the player's
@@ -11963,7 +11987,7 @@ answered once the file is whole), and its pop-up is the menu's.
 One that could not be kept says "The recording was not saved".
 A card with under 200 MB free as it begins gets no file, and not one of a
 single frame. Either way the pop-up's second line says why: "The card is
-almost full". For the file's size it is "The video reached 4 GB", the most
+almost full." For the file's size it is "The video reached 4 GB.", the most
 a card's file system holds in one file: at 3 MB a minute that is most of a
 day, at a full screen's rate a few hours. The recorder's memory is the same
 from the first minute to the last, since what the file's index needs is on the
@@ -12497,9 +12521,9 @@ readme). It reads an entry that is stored, Deflate, or LZMA (method 14,
 The largest entry is the game whatever its method, so a zip whose game is
 compressed another way (bzip2, 12, or Zstandard, 93, whose libraries the
 system has not) is refused, never its readme handed to the core in its
-place; and the launcher says so before it starts anything, as a one-line
-message under the game's name (11.8): "This zip uses a compression ZyperOS
-can't read. Zip the game again with Deflate, the usual method."
+place; and the launcher says so before it starts anything, on a toast
+under the game's name (11.8): "ZyperOS can't read this zip. Zip the game again
+with Deflate, the usual method."
 (`gamefile_zip_method`, from the zip's central directory alone, nothing
 unpacked). Not on a shelf whose core reads its zips itself (the arcades',
 which list 7z, and MAME's). RetroAchievements' hash takes the same entry
@@ -13266,7 +13290,7 @@ before)*: a game's recording with a clip's keys below, and B is the viewer
 again, on the one last shown. L1 and R1 go to the video before and after, of
 those in sight. What MP4 was playing makes way, and is back at its second as
 the recording stops, playing if it played, paused if it was paused. A file that
-will not play closes the player and says "Cannot play" and its name. Details
+will not play closes the player and says so on a toast (11.8), its name over "ZyperOS cannot play this video." Details
 has only what can be done with this one: Save This Frame, Trim and Name are for
 a recording on the card, and not for one in Recently Deleted. VHS Effect is off
 for a recording until it is turned on, as for a film, and on for a clip of a
@@ -13337,7 +13361,7 @@ are off, and Diatom writes no state while a clip is open. A clip runs with a sav
 that is emptied after it: the game's save, its states, its tape, its time played,
 Recents and its achievements are as they were. A clip whose game is not on the
 card, one of another version of its core, and one cut short are not played, and
-a message says which. No clip is made while cheats are on, as a clip could not
+a toast says which. No clip is made while cheats are on, as a clip could not
 play them back. Nor is one made in an emulator that does not play it back as the
 game was played: X says **NO CLIP / IN THIS GAME** *(2027-01-01)*, in the place
 of NO CLIP / WITH CHEATS. Which do is measured on the emulator's own file
@@ -13528,7 +13552,7 @@ accepted from **2.0.0**, the first whose API its makers call stable.
    kept. Its number is looked up in Private Network's own list at each request
    (`meshrule_device`), handed to curl for that name (`resolve`), so an
    `https://` certificate is checked against the name, and no name server is ever
-   asked. Where that gives no number a message says why and asks for no password:
+   asked. Where that gives no number a toast says why and asks for no password:
    the network is off, no device has the name, it has no address yet, or two have
    it. A device that is off is asked, since what is said of it can be old; when it
    does not answer, the page says that it is off.
@@ -15034,7 +15058,7 @@ with no link followed, and only a plain file opened, without waiting on a
 FIFO. Its listing lists no link, FIFO or node; Delete Game, Rename and a
 cover or a video written through one are refused, with the system card as it
 was; a game whose file, or a file its sheet names, is no plain file there is
-not started ("couldn't start it"), checked before any way it starts (a core,
+not started (its name over "It could not start."), checked before any way it starts (a core,
 a script's or a port's request, Splore). A cover or a video fetched for a
 second card's game comes to RAM and is copied onto it beside its place and
 renamed over it (`card2io_place`), since curl writes by a path. The core
@@ -15146,10 +15170,10 @@ games, is never taken for an empty folder, and does not stop the read of the
 rest. The listing names those folders (`card2_listing.unread`, each one
 under the games root, "" for the root itself), only the root and the
 systems' folders it reads, never another folder of the card; Storage shows
-them. When the card's games join, the pop-up says them on a line of its own
-under its first: "2 folders on it cannot be read: gba, megadrive", three
-names at most ("5 folders on it cannot be read, gba, megadrive, gbc among
-them").
+them. When the card's games join, a second toast, a warning, says them after
+the first: "The second card has errors", and under it "2 folders on it cannot
+be read: gba, megadrive.", three names at most ("5 folders on it cannot be
+read, gba, megadrive, gbc among them.").
 
 **A card put in while the handheld runs.** TF1 and TF2 share one supply
 (vcc_sd), and the system card resets when a card touches the second slot
@@ -15157,10 +15181,10 @@ while the handheld runs (measured on an R36S V21: 5 times of 5 under load, 2
 of 5 at rest; the kernel recovered each time). So the first pop-up after a
 card went in while the handheld ran (the slot seen empty, cardslot's
 `absent`, since the start) ends with a line of its own: "Next time, put it
-in with the handheld off.", after the folders that cannot be read: under "9
-games joined from the second card", "Not now: Storage can add it later" or
-"Second card back: its games are in", and alone for a card whose games are
-not used. Once each time a card goes in; never for a card in at the start
+in with the handheld off.", under "9 games joined from the second card", "Not
+now" and "Storage can add its games later.", or "Second card back" and "Its
+games are in."; and under "Second card in" for a card whose games are not used.
+Once each time a card goes in; never for a card in at the start
 ("Second card ready" never has it), nor after a repair.
 
 **A card not seen before.** cardslot's `serial` with no answer yet: its games
@@ -15171,7 +15195,7 @@ heads a card, its format, its games, and their folder, or no folder when they
 are at its top), **Not Now** at the left and **Add Its Games** at the right,
 the cursor on Add Its Games (`CQ_START_RIGHT`: nothing is lost either way,
 and Storage's Use for Games turns it over after). Add: "9 games joined from
-the second card". Not Now, or B: "Not now: Storage can add it later". Asked
+the second card". Not Now, or B: "Not now" over "Storage can add its games later." Asked
 once for each card; MENU or POWER leave it unanswered, to be asked again.
 
 **The start.** The home comes at its usual time with the system card's games:
@@ -15187,7 +15211,7 @@ mounted already, its games are on the first frame. Either way the card is read
 again behind them, and what changed on it since joins then; the list is
 written again only when the card is not as it says, whole or not at all, on
 a thread of its own. A game that is gone from the card and started before that
-read is done is refused ("couldn't start it"), with no save and no play time written for it,
+read is done is refused ("It could not start."), with no save and no play time written for it,
 and the card is read again. A card that is out, or being checked, brings
 nothing from the list until it is mounted. A system card with no room, or
 read only, keeps no list, and says so in zyperos.log alone. While there is no
@@ -15195,8 +15219,8 @@ game on the home yet and the second card is on its way, the page is the empty
 home's own for it (11.19), never "No games yet"; MENU > Downloads says the
 same words, and takes the games as they join. While cardslot reads or checks
 the card, or its games are listed, the card's mark is in the status corner
-(11.12). When they join: "Second card ready: 9 games joined"; a card used before and put in
-later says "Second card back: its games are in". The listing runs on a thread
+(11.12). When they join: "Second card ready" over "9 games joined."; a card used before and put in
+later says "Second card back" over "Its games are in." The listing runs on a thread
 of its own; the join is one step on the shelf's pass, every shelf built again
 from the games it already shows with nothing of the system card read again,
 the cursor on its game. zyperos.log says "card2: N games read in M ms". Use
@@ -16004,7 +16028,7 @@ or DSperate's free BIOS with none) starts from its own save, and says so
 over the game for 4 s, as 11.7's notice in its alert's place: "Made on R36S
 1A2B with other BIOS files" in **meta** **text-dim** when Sync knows the
 device that made it (Syncthing's record), "Resume made with other BIOS
-files" when not, over "Started from the game's save" in **label** **text**
+files" when not, over "Started from the game's save." in **label** **text**
 (`src/dsbios.h`: the hash DSperate keeps in the state against the card's).
 
 **A resume made with another battery save.** Any game whose auto state was
@@ -16888,7 +16912,7 @@ case aside, the best first as Search Games ranks games. What it found is a
 list of songs as any other (`Music / Search`, the words typed under the
 cover, "Search" and the count under them): A plays the list from the song, X
 is Details. B on the list is the keyboard again with the words
-in it; nothing found says so (`No songs match "..."`) and asks again. Videos
+in it; nothing found says so ("No songs found" over `Nothing matches "..."`) and asks again. Videos
 it finds have a tab beside the songs' (11.93).
 
 **Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu, the first of its
@@ -17775,15 +17799,15 @@ a motor, no LED Lights where they cannot all go dark), and SSH only once
 Developer Mode is unlocked. **SSH** is one switch for both of the Developer
 page's: On while either is on, and Off turns both off. On turns both on, but
 not SSH over USB while something is in a port it would take the power from
-(the R36S's Wi-Fi adapter): a message says so at the press, "SSH over USB stays
-off while something is in the USB port. When it is out, turn it on in Quick
-Settings." Once the port is empty and no Wi-Fi is there, the tile is **SSH over
-USB**, off, and A turns that on; it never comes on by itself, as it takes the
-port's power from the adapter that goes in next. **Over a port** SELECT in its menu opens the sheet
-as in a game's: Lock Screen is the port's own lock, with the menu back once it
-is opened, Power Off ends the port as POWER in the menu does, and the song is
-there over ports with the shared output and over standalone PICO-8. Auto Off, Bluetooth and
-SSH have no tile there. Over a paused game Wi-Fi and File
+(the R36S's Wi-Fi adapter): a toast says so at the press, "Something is in the
+USB port. Take it out, then turn on SSH over USB in Quick Settings." Once the
+port is empty and no Wi-Fi is there, the tile is **SSH over USB**, off, and A
+turns that on; it never comes on by itself, as it takes the port's power from
+the adapter that goes in next. **Over a port** SELECT in its menu opens the
+sheet as in a game's: Lock Screen is the port's own lock, with the menu back
+once it is opened, Power Off ends the port as POWER in the menu does, and the
+song is there over ports with the shared output and over standalone PICO-8. Auto
+Off, Bluetooth and SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
 
@@ -17890,8 +17914,8 @@ has no rows and no words about it.
   the slot's time. Nothing stops it halfway; POWER is taken after it. Then the
   menu closes and the game goes on.
 - **Not now:** Save asks the port first. One that starts, loads or plays a
-  video says so in a one-line message under the row's name (11.8), the deny
-  sound with it, and the menu stays. One sentence, never a code.
+  video says so on a toast (11.8), the deny sound with it, and the menu stays.
+  One sentence, never a code.
 - **The end:** Quit and POWER in the menu show "Saving…" over the paused
   frame; the shelf then offers Resume as for a game, and Y From the Start.
 - **A load that the port cannot go on from:** the game before it plays on, and
@@ -18001,8 +18025,9 @@ and MP4 hold no game: A on either plays **deny** meanwhile.
   warning, since every game is still on its shelf. On a shelf B goes back to the
   home as ever, the picks kept, so games of several systems go in one send.
 - One send takes 48 games (`SHARE_GAMES`, the offer's list): the next pick
-  says "One send takes 48 games at most." on the toast (11.7). What
-  cannot be sent says "This one cannot be sent." there. The picks are kept
+  says "Too many games" over "One send takes 48 at most." on a toast
+  (11.8). What cannot be sent says "This one cannot be sent" over "Only games
+  and ports can." The picks are kept
   until the games went: a Not Now on the other one comes back to them.
 
 **Send To.** The panel of two handhelds (11.72, `src/linkpanel.c`) while nobody
@@ -18019,7 +18044,7 @@ seconds with nobody found (`share_look_late`) a line under the first two, on
 each of these: "The other handheld needs ZyperOS 1.1.3 or newer." An older
 one has no Share Games, so it never answers and has no Receive to open. It
 goes when a handheld is found. With none of the three it says, and stops
-there, "Connect both handhelds to Wi-Fi first."
+there, "Not on Wi-Fi" over "Connect both handhelds first."
 
 Once one answers, a menu panel (11.3) of the standard width: a row for each
 handheld, its name and at the right the way to it in **meta** after its
@@ -18052,12 +18077,11 @@ still (`menu_style.pin_foot`): the rule, "Looking for more", what goes and
 the hint.
 
 **Asking.** "Asking Brick 0C11" with the dots, what to do on the other one
-and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. A
-no says "Brick 0C11 said Not Now.", silence "Brick 0C11 did not answer. Make
-sure it is on and not in a game, then try again." One of another version,
-which answers and takes no list like this one's: "Brick 0C11 has another
-ZyperOS version. Update both, then try again." All three come back to the
-list.
+and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. The
+other ends are a toast each (11.8), "Brick 0C11" over what it is: a no "It said
+Not Now.", silence "No answer. Make sure it is on and not in a game, then try
+again.", and one of another version, which answers and takes no list like this
+one's, to update both. All three come back to the list.
 
 **Receive.** The same panel: "Waiting for games", "This one is Brick 0C11,
 on Casa 5G." (the name the sender looks for and the network to be on; "on
@@ -18200,9 +18224,9 @@ done and "Sent to Brick 0C11", or "2 games from Pixel 2 7F2A".
   sends, and never while File Transfer is on.
 - **One server.** The receiving end is File Transfer's server, opened for
   the share alone, and a process has one, with one hotspot. So Share Games
-  and File Transfer are never on together: Send and Receive say "Close File
-  Transfer first.", and File Transfer says "Games are moving already."
-  while games are offered or move or Receive's network is up.
+  and File Transfer are never on together: Send and Receive say "File
+  Transfer is on" over "Close it first.", and File Transfer says "Games are
+  moving already" over "Wait until they arrive." while games are offered or move or Receive's network is up.
 - **Auto Off waits** while games move and while this one asks another
   (11.38). Not for an offer that waits for its answer here: another
   handheld asking does not keep this one on.
@@ -18552,7 +18576,7 @@ no frame waits, and the shelf is read again when they come.
   on a broken app too: a hint that said Open over an app that does not
   open was a lie. Where the image has the store it asks Stopped App
   (11.105), whose Update leads to the app's page; where it has none it says
-  why on a one-line message (11.8): the catalog's own reason, or "ZyperOS
+  why on a toast under its name (11.8): the catalog's own reason, or "ZyperOS
   stopped this app, so it does not start. Your saves stay." A broken app
   says "Its files on the card cannot be read. Remove it and install it
   again." What refuses a stopped app's start is not the shelf: launch.sh

@@ -1065,7 +1065,7 @@ for _move in ("idle", "in", "out", "both", "closing", "finish", "gone", "paused"
 for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "noanswer", "nodriver", "address",
                                "noaddress", "browser", "nobrowser", "waits", "replug", "pin")),
                       ("wifi", ("nonetwork", "browser", "nobrowser", "pin")),
-                      ("phone", ("unplugged", "browser", "pin"))):
+                      ("phone", ("unplugged", "browser", "pin")), ("iphone", ("browser", "pin"))):
     for _state in _states:
         EXTRA.setdefault("steps-%s-%s" % (_way, _state), ("demo", "PS1", ["--hare-steps", _way, _state]))
     # and the browser's hint with no name on the network (mDNS did not start)
@@ -1175,7 +1175,7 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
            "failed", "failed-full", "failed-tunnel", "failed-card", "failed-service", "home", "home-off", "home-joining",
-           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "pick", "need", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "type", "ts-type", "ts-server-type", "pick", "need", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
            "ts-qr-silent", "ts-qr-own", "ts-other", "ts-bad", "ts-server-bad", "ts-wait-approve", "ts-done", "ts-home", "ts-ended",
            "ts-ended-own", "ts-home-approve", "ts-home-trying"):
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
@@ -1229,8 +1229,8 @@ EXTRA.setdefault("ask-card2-ask-one", ("demo", "PS1", ["--ask", "card2-ask", "1"
 EXTRA.setdefault("ask-card2-ask-top", ("demo", "PS1", ["--ask", "card2-ask", "top"]))
 EXTRA.setdefault("ask-card2-ask-top-one", ("demo", "PS1", ["--ask", "card2-ask", "top1"]))
 for _p in ("joined", "joined-1", "not-now", "out", "put-back", "back", "ready", "ready-1",
-           "joined-unread", "back-unread-1", "ready-unread-some",
-           "joined-put-in", "not-now-put-in", "back-unread-put-in", "put-in"):
+           "errors", "errors-1", "errors-some",
+           "joined-put-in", "not-now-put-in", "back-put-in", "put-in"):
     EXTRA.setdefault("card2-pop-" + _p, ("demo", "PS1", ["--card2", "pop-" + _p]))
 # A port's zip that installs by itself (src/portzip.h): its toasts
 for _p in ("installing", "installed", "no-room", "not-port", "there", "need-pm"):
@@ -1292,12 +1292,15 @@ EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row
 EXTRA.setdefault("gamemenu-dual-display", ("demo", "PS1", ["--gamemenu", "0", "dual", "--gm-tab", "1"]))
 EXTRA.setdefault("gamemenu-dual-stylus", ("demo", "PS1", ["--gamemenu", "4", "dual", "--gm-tab", "1"]))
-# Rename's refusal of a name, the longest of its and Delete Game's messages
-# (src/shots.c's GM_SAID): four lines in English, German, French and
-# Portuguese, which three cut ("* ?...")
-EXTRA.setdefault("gm-said-7", ("demo", "PS1", ["--screen", "games", "--gm-said", "7"]))
-# Rename while Sync waits for the game's files: the longest of them, two sentences
-EXTRA.setdefault("gm-said-9", ("demo", "PS1", ["--screen", "games", "--gm-said", "9"]))
+# What Delete Game, Rename and the Achievements row say (src/shots.c's GM_SAID)
+for _k in range(13):
+    EXTRA.setdefault("gm-said-%d" % _k, ("demo", "PS1", ["--screen", "games", "--gm-said", str(_k)]))
+# ...what is said after a failure, or a press no shot makes (src/shots.c's SAID)
+for _k in ("needs-wifi", "wifi-forget", "wifi-up", "wifi-connect", "wifi-back", "scrape-room", "port-save", "port-load", "screen-start",
+           "play-network", "play-core", "play-game", "play-failed", "hotspot-failed", "hotspot-stopped", "pictures-some"):
+    EXTRA.setdefault("said-" + _k, ("demo", "PS1", ["--screen", "games", "--said", _k]))
+# ...and where the tutorial is, after a skip at the first start
+EXTRA.setdefault("tour-skip-said", ("demo", "PS1", ["--screen", "games", "--tour", "skip"]))
 # MENU's Shader, ZyperOS's own screens' (src/screenfx.h, SHOT_SETTINGS
 # below): CRT Curved on the menu itself, a system's own shader beside it
 # changing nothing
@@ -2248,7 +2251,7 @@ for _name, _args in (("info-cover", ["--info-cover"]), ("cover-own", ["--media",
 # backup, and MENU's row; then Album with it: the backup's words and marks on
 # the Library, the third tab, All Photos, an album, with no network, and a
 # photo in the viewer and its menu.
-for _k in ("intro", "need", "looking", "found", "none-here", "none-here-one", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
+for _k in ("intro", "need", "looking", "found", "none-here", "none-here-one", "none-here-many", "keyboard-address", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
            "fail-old", "fail-lock", "fail-not-immich", "fail-refused", "settings"):
     EXTRA.setdefault("immich-" + _k, ("demo", "PS1", ["--immich", _k]))
 for _k in ("seen", "unseen", "gone", "one-gone", "one-wifi", "one-away", "away", "one-mesh-away", "mesh-away", "mesh-other", "one-server", "one-battery", "one-not-taken", "busy", "no-wifi", "sign-in", "other-card", "new-card", "not-taken", "no-server", "battery", "screen", "one-screen", "card", "backup-off", "none"):
@@ -2927,7 +2930,7 @@ for _kind in ("hub hub-n64 hub-n64phone hub-n64pad hub-gb hub-gba hub-gbpad hub-
               "waiting cable rooms joined transfer ready held looking lost link-lost closed content no-own no-wifi no-network version older gb-host gb-join long-waiting long-rooms long-joining long-joined long-linked-held "
               "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-lost linked-lost-cable linked-lost-alone linked-lost-copy "
               "playing-turns playing-pad playing-nopad n64-playing n64-returns "
-              "core sync no-usb busy unavailable server internet-pair").split() + \
+              "core sync no-pad no-usb busy unavailable server internet-pair").split() + \
              [_s + _k for _s in ("ds-", "n64-") for _k in MULTIPLAYER_STEPS]:
     EXTRA.setdefault("multiplayer-" + _kind, ("demo", "NES", ["--screen", "games", "--multiplayer", _kind]))
 
@@ -4124,6 +4127,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     # name, "Phone · Connected"): cut on the page and read whole
                     # with the cursor on its tile (tools/quick-slide-check.py)
                     continue
+                elif line.startswith("toast: no description: "):
+                    failures.append("%s/%s: a toast that did not work, or warns, with a title only (DESIGN.md 11.8): %s" % (
+                        code, name, line.split(": ", 2)[2]))
+                elif line.startswith("toast: ") and " lines in English, " in line:
+                    failures.append("%s/%s: a toast too long to read as it stands (DESIGN.md 11.8): %s" % (code, name, line[7:]))
                 elif line.startswith("fit: drawn: "):
                     drawn.add(unescape(line[12:]))
                 elif line.startswith("fit: value: "):

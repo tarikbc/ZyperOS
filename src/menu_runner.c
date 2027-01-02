@@ -13,7 +13,6 @@
 #include "menu_panel.h"
 #include "morelist.h"
 #include "net.h"
-#include "message.h"
 #include "nowplaying_screen.h"
 #include "pace.h"
 #include "panel.h"
@@ -80,19 +79,16 @@ _Static_assert(MENU_RUN_ROWS >= CT_MAX_ROWS, "MENU_RUN_ROWS < CT_MAX_ROWS");
  * really one thing. */
 /* menu_build_fn, in src/panel.h */
 
-/* A result can be reached through MP4 over a paused game. Keep that
- * menu's backdrop and power rule through nested menus, until it returns.
- * A stop inside a result must unwind even if its caller returns FAILED or
- * CHANGED, rather than DONE. */
-static const menu_style *g_message_over;
-static void *g_message_ctx;
-bool g_message_stopped;
+/* A menu can be reached through MP4 over a paused game. Keep that menu's
+ * backdrop and power rule through nested menus, until it returns. */
+static const menu_style *g_over;
+static void *g_over_ctx;
 
 const menu_style *panel_over(void **ctx)
 {
-	if (!g_port_menu || !g_message_over || !g_message_over->backdrop) return NULL;
-	*ctx = g_message_ctx;
-	return g_message_over;
+	if (!g_port_menu || !g_over || !g_over->backdrop) return NULL;
+	*ctx = g_over_ctx;
+	return g_over;
 }
 
 void panel_power(app *a)
@@ -165,7 +161,7 @@ static menu_result menu_side_key(app *a, zr_rig *z, menu_build_fn build,
 	snprintf(was, sizeof was, "%s",
 	         rows[sel].value && !ROW_IS_NOTE(rows[sel]) ? rows[sel].value : "");
 	r = menu_send(a, z, on_key, ctx, b, sel);
-	if (r == MENU_DONE || !a->running || want_quit || g_message_stopped) return r;
+	if (r == MENU_DONE || !a->running || want_quit) return r;
 	n = build(ctx, now, cap, &heading);
 	if (n > cap) n = cap;
 	uisound_cue(uisound_step(&g_steps,
@@ -192,7 +188,7 @@ static menu_result menu_choose(app *a, zr_rig *z, const menu_style *st, menu_key
 		to = menu_pick_hover(a, st, ctx, heading, c->labels, c->notes, c->hover, c->n,
 		                     c->none ? -1 : c->cur, c->cur);
 		if (to == MENU_PICK_POWER) return MENU_DONE;   /* as POWER on the menu itself */
-		if (to < 0 || !a->running || want_quit || g_message_stopped || g_menu_closing) return MENU_STAY;
+		if (to < 0 || !a->running || want_quit || g_menu_closing) return MENU_STAY;
 	} else {
 		to = c->cur == 0 ? 1 : 0;
 	}
@@ -216,7 +212,7 @@ static menu_result menu_choose(app *a, zr_rig *z, const menu_style *st, menu_key
  * either side of it. */
 /* A panel screen's picture, for pace_due (src/pace.h): its heading and
  * rows, the cursor, and what the frame around them shows - the scrim's
- * strength, the tint, the theme, the replug message */
+ * strength, the tint, the theme */
 unsigned pace_rows(const char *heading, const menu_row *rows, int n, int sel, float k,
                    unsigned tint)
 {
@@ -225,7 +221,6 @@ unsigned pace_rows(const char *heading, const menu_row *rows, int n, int sel, fl
 	h = pace_int(h, (int)(k * 1000.0f));
 	h = pace_int(h, (int)tint);
 	h = pace_int(h, theme_index());
-	h = pace_int(h, (int)replug_shown());
 	return h;
 }
 
@@ -313,7 +308,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		zr_init(z, t, t);
 		zr_open(z, t);
 	}
-	while (a->running && !want_quit && !g_message_stopped) {
+	while (a->running && !want_quit) {
 		/* A TV came or went. A menu over a game or Now Playing
 		 * (st->backdrop) only closes: what is under it ends first, then
 		 * moves the picture itself */
@@ -445,7 +440,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (menu_side_key(a, z, build, on_key, ctx, rows, sel,
 			                  menu_sound_at(st->sound, n, sel), IN_RIGHT, now, cap) == MENU_DONE)
 				return MENU_LEFT_SCREEN;
-		if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
+		if (!a->running || want_quit) return MENU_LEFT_GONE;
 		/* A step can move the cursor too: a Controls row whose change put a
 		 * warning above it stays the row under it (menu_cursor_to) */
 		if (g_menu_sel_to >= 0) {
@@ -471,7 +466,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 				if (c && !c->own && c->n >= 2) {
 					if (menu_choose(a, z, st, on_key, ctx, c->title ? c->title : rows[sel].label, c, sel) == MENU_DONE)
 						return MENU_LEFT_SCREEN;
-					if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
+					if (!a->running || want_quit) return MENU_LEFT_GONE;
 					if (g_menu_closing) return MENU_LEFT_BACK;
 					continue;
 				}
@@ -492,7 +487,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 				g_menu_sel_to = -1;
 				held = -1;
 			}
-			if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
+			if (!a->running || want_quit) return MENU_LEFT_GONE;
 			/* The screen it opened was left with MENU: out of this one too,
 			 * without drawing it again first. */
 			if (g_menu_closing) return MENU_LEFT_BACK;
@@ -569,22 +564,21 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 	return MENU_LEFT_GONE;
 }
 
-message_under message_over(const menu_style *st, void *ctx)
+panel_under panel_over_begin(const menu_style *st, void *ctx)
 {
-	const message_under was = { g_message_over, g_message_ctx };
+	const panel_under was = { g_over, g_over_ctx };
 
-	if (!was.st) g_message_stopped = false;
 	if (st && (!was.st || st->backdrop || st->on_power)) {
-		g_message_over = st;
-		g_message_ctx = ctx;
+		g_over = st;
+		g_over_ctx = ctx;
 	}
 	return was;
 }
 
-void message_back(message_under was)
+void panel_over_end(panel_under was)
 {
-	g_message_over = was.st;
-	g_message_ctx = was.ctx;
+	g_over = was.st;
+	g_over_ctx = was.ctx;
 }
 
 /* One screen, one loop. Owns polling, power, idle, quit, back, volume,
@@ -602,7 +596,7 @@ menu_exit menu_run(app *a, const menu_style *st,
 {
 	menu_exit how;
 	int lv;
-	const message_under was = message_over(st, ctx);
+	const panel_under was = panel_over_begin(st, ctx);
 
 	plat_input_open(false);
 	memset(&a->in, 0, sizeof a->in);
@@ -638,170 +632,8 @@ menu_exit menu_run(app *a, const menu_style *st,
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
-	message_back(was);
+	panel_over_end(was);
 	return how;
-}
-
-/* A result, unlike wait_panel's single frame before a blocking operation.
- * Its hold starts after the panel arrives, on the same wall clock. Its
- * close completes here, so a result cannot hand queued keys to its parent.
- * The parent's own arrival remains the parent's to draw. */
-bool timed_message(app *a, const char *heading, const menu_row *rows,
-                   int n, int fixed_w, unsigned accent)
-{
-	message_time clock;
-	message_phase phase;
-	bool closed = false, power = a->in.pressed[IN_POWER];
-	bool quit = a->in.quit_requested;
-	int lv = panel_open();
-	unsigned now = anim_now();
-	mm_frame f = mm_at(lv, now);
-	static const unsigned colors[1] = { VCOL_MESSAGE };
-
-	if (!g_message_over) g_message_stopped = false;
-	message_begin(&clock, now, n, f.moving
-	              ? DS_MS_QUICK + (f.before.alpha > 0.0f ? DS_MS_EXIT : 0) : 0);
-	/* The opening press is already consumed. Poll the queue rather than
-	 * flushing it: POWER or quit during a blocking call must still act. */
-	memset(&a->in, 0, sizeof a->in);
-	snap_record(g_snap_next, PANEL_MENU, heading, rows, n, -1, fixed_w,
-	            accent, n == 1 ? colors : NULL, false, 0, NULL);
-#ifdef ZYPEROS_DESK
-	desk_note_message(rows[0].label);     /* tools/desk's `state`: up until it has gone */
-#endif
-	for (;;) {
-		bool press = false, back;
-		int b;
-		float k;
-
-		plat_input_poll(&a->in);
-		mp4_poll();
-		aout_apply(false);
-		tick_theme(a);
-		now = anim_now();
-		quit = quit || a->in.quit_requested || want_quit || !a->running;
-		power = power || a->in.pressed[IN_POWER] || idle_due(a);
-		for (b = 0; b < IN_COUNT; b++)
-			if (a->in.pressed[b]) { press = true; break; }
-		back = menu_leaving(a);
-		phase = message_step(&clock, now, press, back, power, quit);
-		if (phase == MESSAGE_QUIT || phase == MESSAGE_POWER) {
-			g_message_stopped = true;
-			if (phase == MESSAGE_QUIT) a->running = false;
-			else if (g_message_over && g_message_over->on_power)
-				g_message_over->on_power(a, g_message_ctx);
-			else power_off(a);
-			if (!closed) panel_close(a, lv, true);
-			mm_leaving_cut();
-			break;
-		}
-		levels_keys(&a->in, BOOST_HIDE);
-		if (phase != MESSAGE_SHOW && !closed) {
-			if (back) panel_settle(lv);
-			panel_close_at(a, lv, false, clock.close_at);
-			closed = true;
-		}
-		/* MENU leaves every parent without another frame. The outermost
-		 * owner draws this panel's exit once, as for every other submenu. */
-		if (g_menu_closing) break;
-		if (phase == MESSAGE_DONE) {
-			/* A press during the exit ends it now. Do not leave a second
-			 * copy of that exit for the parent to draw after returning. */
-			if (press) { mm_press(mm_depth()); mm_leaving_cut(); }
-			break;
-		}
-		if (closed) {
-			f = mm_at(mm_depth(), now);
-			if (!(f.before.alpha > 0.0f)) f = mm_leaving(now);
-			k = f.scrim;
-		} else {
-			if (!panel_frame(a, lv, &k)) continue;
-		}
-		tick_tint(a);
-		if (g_message_over && g_message_over->backdrop)
-			g_message_over->backdrop(a, g_message_ctx, k);
-		else { draw_shelf(a); ui_scrim_k(a->r, 0, k); }
-		if (closed) snap_draw(a, f.before);
-		else menu_draw_ex(a, heading, rows, n, -1, fixed_w, accent,
-		                  n == 1 ? colors : NULL, false, 0);
-		plat_draw_osd(a->r);
-		plat_present();
-		ui_frame_rest(8);
-	}
-	/* All queued events went through the poll above, including on the last
-	 * frame. Clear held/repeat state too; do not blindly drain a new POWER. */
-	memset(&a->in, 0, sizeof a->in);
-#ifdef ZYPEROS_DESK
-	desk_note_message(NULL);
-#endif
-	/* The owner may return immediately too (Box Art). The result's exit
-	 * already finished; its saved panel must not leave a second time. */
-	if (!g_menu_closing && g_snap->level == lv) g_snap->ok = false;
-	return !g_message_stopped && !g_menu_closing;
-}
-
-/* A result's rows, for result_message and its shot: the text as one row
- * (`*w` 0, the row's own width), or, wider than the panel, onto lines,
- * balanced, rather than sliding where a word is cut ("neogeo is a BIOS other
- * games need. It stays.", "PortMaster runs every port. It stays." in
- * French), the panel at the shared width. Up to RESULT_LINES: three cut
- * Rename's refusal of a name in English, its last line ending "* ?..."
- * where the characters a name cannot have were the point. */
-#define RESULT_LINES 5
-static int result_rows(app *a, const char *text, char (*lines)[LB_LINE], menu_row *rows, int *w)
-{
-	int n, i;
-
-	*w = menu_std_width(a);
-	if (ui_text_width(ui_font(UI_F_MENU), text) > *w) {
-		n = ui_balance_lines(ui_font(UI_F_MENU), text, *w, RESULT_LINES, lines);
-		if (n > 1) {
-			ui_fit_drawn(text);    /* drawn in lines, said whole to the host's check */
-			for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
-			return n;
-		}
-	}
-	*w = 0;
-	rows[0] = (menu_row){ text, NULL, false };
-	return 1;
-}
-
-bool result_message(app *a, const char *heading, const char *text)
-{
-	char lines[RESULT_LINES][LB_LINE];
-	menu_row rows[RESULT_LINES];
-	int w, n = result_rows(a, text, lines, rows, &w);
-
-	return timed_message(a, heading, rows, n, w, MENU_ZYPEROS);
-}
-
-bool result_message_over(app *a, const char *heading, const char *text, const menu_style *over, void *ctx)
-{
-	const menu_style *previous = g_message_over;
-	void *previous_ctx = g_message_ctx;
-	bool on;
-
-	g_message_over = over;
-	g_message_ctx = ctx;
-	g_message_stopped = false;
-	on = result_message(a, heading, text);
-	g_message_over = previous;
-	g_message_ctx = previous_ctx;
-	return on;
-}
-
-/* One frame of it once it has arrived, over the shelf, for a shot: what
- * timed_message draws, as menu_message does for one row */
-void result_preview(app *a, const char *heading, const char *text)
-{
-	static const unsigned msg[1] = { VCOL_MESSAGE };
-	char lines[RESULT_LINES][LB_LINE];
-	menu_row rows[RESULT_LINES];
-	int w, n = result_rows(a, text, lines, rows, &w);
-
-	draw_shelf(a);
-	ui_scrim(a->r, 0);
-	menu_draw_ex(a, heading, rows, n, -1, w, MENU_ZYPEROS, n == 1 ? msg : NULL, false, 0);
 }
 
 kb_pose keyboard_panel(void *ctx, kb_stage stage, bool pressed)
@@ -987,7 +819,7 @@ static menu_result wifi_wait(wifi_ui *w)
 			hometoast_drop(T(S_WIFI_TURNING_ON), "");
 			wifi_begin_scan(w);
 		} else {
-			hometoast_say(TOASTART_WIFI_3, TOAST_FAILED, T(S_WIFI_DID_NOT_COME_UP), true);
+			hometoast_about(TOASTART_WIFI_3, TOAST_FAILED, T(S_WIFI_DID_NOT_COME_UP), T(S_WIFI_DID_NOT_COME_UP_DO), true);
 		}
 		return MENU_STAY;
 	}
@@ -997,7 +829,8 @@ static menu_result wifi_wait(wifi_ui *w)
 	} else {
 		snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(g_wifi_wait.net.ssid));
 	}
-	hometoast_say(TOASTART_WIFI_3, ok ? TOAST_DONE : TOAST_FAILED, status, true);
+	if (ok) hometoast_say(TOASTART_WIFI_3, TOAST_DONE, status, true);
+	else hometoast_about(TOASTART_WIFI_3, TOAST_FAILED, status, T(S_WIFI_CONNECT_FAILED_DO), true);
 	/* Out on success, because the job is done and the menu row behind this
 	 * screen already names the network - staying in the list makes you back
 	 * out by hand to see the result. On failure stay, because the next
@@ -1053,11 +886,12 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 
 		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, private_name(w->nets[k].ssid));
 		if (confirm_ask(a, joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg)) {
-			snprintf(status, sizeof status,
-			         wifi_forget(w->nets[k].ssid) ? T(S_WIFI_FORGOT)
-			                                      : T(S_WIFI_FORGET_FAILED),
+			const bool forgot = wifi_forget(w->nets[k].ssid);
+
+			snprintf(status, sizeof status, forgot ? T(S_WIFI_FORGOT) : T(S_WIFI_FORGET_FAILED),
 			         private_name(w->nets[k].ssid));
-			if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
+			if (forgot) hometoast_say(TOASTART_WIFI_3, TOAST_PLAIN, status, true);
+			else hometoast_about(TOASTART_WIFI_3, TOAST_FAILED, status, T(S_WIFI_FORGET_FAILED_DO), true);
 			if (w->on) wifi_begin_scan(w);
 		}
 		return MENU_STAY;
@@ -1092,7 +926,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 			char said[WIFI_SAID_MAX];
 
 			wifi_not_seen(w->band, said, sizeof said);
-			result_message(a, T(S_MENU_WIFI), said);
+			hometoast_sentences(TOASTART_WIFI_3, TOAST_WARNING, said, true);
 			return MENU_STAY;
 		}
 		/* A saved network already has its passphrase in wpa_supplicant.conf,
@@ -1123,6 +957,11 @@ wifi_held wifi_fresh(app *a)
 	return w ? *w : *wifi_look();
 }
 
+void say_needs_wifi(void)
+{
+	hometoast_sentences(TOASTART_WIFI_0, TOAST_WARNING, T(S_PANEL_SAID_NEEDS_WIFI), true);
+}
+
 /* Wi-Fi on and its saved network joined: false when no network was joined in
  * 15 s, or the player pressed B. Splore's question and Report a Bug's. */
 bool wifi_join_saved(app *a)
@@ -1130,7 +969,7 @@ bool wifi_join_saved(app *a)
 	unsigned until;
 
 	if (hotspot_in_use()) return false;
-	wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_TURNING_ON));
+	wait_toast(a, TOASTART_WIFI_3, T(S_WIFI_TURNING_ON));
 	wdog_hold("Wi-Fi");                 /* its waits have no end of their own */
 	if (!wifi_up()) {
 		wdog_release();
@@ -1145,7 +984,7 @@ bool wifi_join_saved(app *a)
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.quit_requested) { a->running = false; return false; }
 		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); return false; }
-		wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_CONNECTING));
+		wait_toast(a, TOASTART_WIFI_3, T(S_WIFI_CONNECTING));
 		SDL_Delay(250);
 	}
 	return false;
