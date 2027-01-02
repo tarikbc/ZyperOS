@@ -7,7 +7,6 @@
 #include "ingame_screen.h"
 #include "levels.h"
 #include "keyhints.h"
-#include "linkpanel.h"
 #include "mp4c.h"
 #include "multiplayer_local.h"
 #include "multiplayer_panel.h"
@@ -28,7 +27,7 @@
 static mp_room g_mine;       /* the room of the player's own game */
 static struct {
 	mp_room *room;           /* NULL: no linked game */
-	bool starts, on, copy;
+	bool starts, on, copy, told;
 	bool host, cable;
 	char tag[CFG_STR], rom[LIB_PATH * 3], title[LIB_NAME], other[32];
 } g;
@@ -72,6 +71,8 @@ static bool cable_in(app *a)
 	match_linked(true, !g.copy);
 	snprintf(body, sizeof body, T(S_LINK_LINKED_WITH), g.other);
 	notice_queue_art(NQ_SET, 3000, TOASTART_LINK, TOAST_PLAIN, T(S_MULTIPLAYER_ROW), body);
+	if (!g.told) multiplayer_link_tip();     /* once: linked again, the two know */
+	g.told = true;
 	fprintf(stderr, "linked: with %s%s\n", g.other, g.copy ? ", a copy of its game" : "");
 	return true;
 }
@@ -264,16 +265,21 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *room, const char *dir)
 	return first_cable(a, bg);
 }
 
-/* ---- held for the other one ---------------------------------------------- */
-
-static void held_show(app *a)
+/* ---- held for the other one ----------------------------------------------
+ *
+ * Its menu is open, or its game is not in its two-player mode yet. The page
+ * goes by itself as that one goes on, or is there. The other game runs in the
+ * second, so this one's own menu can open over the page. */
+static void held_show(app *a, bool waits)
 {
-	char big[96];
+	const char *line = T(waits ? S_MULTIPLAYER_LINK_WAIT : S_LINK_HELD_LINE);
+	char status[96];
 
-	snprintf(big, sizeof big, T(S_LINK_HELD), g.other);
-	linkpanel_held(a, big);
+	if (waits) snprintf(status, sizeof status, "%s", T(S_MULTIPLAYER_WAITING));
+	else snprintf(status, sizeof status, T(S_LINK_HELD), g.other);
+	multiplayer_panel_held(a, status, line, g.cable, !waits);
 #ifdef ZYPEROS_DESK
-	desk_note_focus(T(S_MULTIPLAYER_ROW), 0, T(S_LINK_HELD_LINE));
+	desk_note_focus(T(S_MULTIPLAYER_ROW), 0, line);
 #endif
 }
 
@@ -282,12 +288,12 @@ void linked_shot(app *a, const char *kind, const char *other)
 {
 	const bool copy = !strcmp(kind, "lost-copy");
 
-	g.cable = !strcmp(kind, "lost-cable");
+	g.cable = !strcmp(kind, "lost-cable") || !strcmp(kind, "held-cable") || !strcmp(kind, "wait-cable");
 	const int ids[LOST_SHOWN] = { LOST_AGAIN, copy ? LOST_QUIT : LOST_ALONE };
 
 	snprintf(g.other, sizeof g.other, "%s", other);
 	paused_backdrop(a, NULL, 1.0f);
-	if (!strcmp(kind, "held")) held_show(a);
+	if (!strncmp(kind, "held", 4) || !strncmp(kind, "wait", 4)) held_show(a, *kind == 'w');
 	else {
 		multiplayer_panel_aged(1000);   /* the plug is out */
 		lost_show(a, ids, copy || !strcmp(kind, "lost-alone"));
@@ -295,11 +301,12 @@ void linked_shot(app *a, const char *kind, const char *other)
 }
 #endif
 
-static bool held(app *a, SDL_Texture *bg)
+typedef enum { HELD_ON, HELD_MENU, HELD_QUIT } held_end;
+
+static held_end held(app *a, SDL_Texture *bg, bool waits)
 {
 	const int lv = panel_open();
-	bool on = false;
-	char said[32];
+	held_end end = HELD_QUIT;
 	float k;
 
 	clear_input(a);
@@ -310,23 +317,39 @@ static bool held(app *a, SDL_Texture *bg)
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.quit_requested) a->running = false;
 		/* It goes on, or is gone: this game is let go either way */
-		if (plat_resident_sync_line("LINKBACK", said, sizeof said, 0)) { on = true; break; }
+		const match_word word = plat_resident_match_word();
+		if (word == MATCH_BACK) { end = HELD_ON; break; }
+		if (word == MATCH_OVER) break;
+		if (waits && a->in.pressed[IN_MENU]) { end = HELD_MENU; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { plat_note_power_pressed(); break; }
 		if (a->in.pressed[IN_X]) { uisound_play(DS_SOUND_ACCEPT); break; }
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
 		paused_backdrop(a, bg, k);
-		held_show(a);
+		held_show(a, waits);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
 	}
 	panel_close(a, lv, false);
 	clear_input(a);
-	return on;
+	return end;
 }
 
-void linked_held(app *a) { over_game(a, held); }
+static bool held_menu(app *a, SDL_Texture *bg) { return held(a, bg, false) == HELD_ON; }
+void linked_held(app *a) { over_game(a, held_menu); }
+
+void linked_waits(app *a)
+{
+	SDL_Texture *bg = load_paused(a->r);
+	const held_end end = held(a, bg, true);
+
+	if (end == HELD_ON && !leaves(a)) game_go_on(a, bg);
+	if (bg) SDL_DestroyTexture(bg);
+	/* PAUSE: this player's own menu from here, which holds the other game */
+	if (end == HELD_MENU && plat_resident_line("PAUSE")) game_menu(a);
+	else if ((end != HELD_ON || leaves(a)) && !plat_resident_stop_asked() && !plat_resident_match_over()) gm_quit();
+}
 void linked_lost(app *a) { over_game(a, gone); }
 
 void linked_end(app *a)

@@ -9,7 +9,9 @@ CHECKS += check-link-desk
 #| front of the core tells what the game has there after each frame. What a match does to the games
 #| is on the page before the press that does it ("Save in the game first" where a game starts
 #| again), and a game that runs on Gambatte goes on as it is. MENU on one holds the other one, no
-#| game runs under either, and the level keys work on both pages and on "Link Lost". It ends by
+#| game runs under either, and the level keys work on both pages and on "Link Lost". A game that
+#| clocks while the other one is at its title shows "Waiting", with the level keys, MENU and X
+#| heard and the other game running on, and both go on with every byte as that one listens. It ends by
 #| Quit in the menu, by X on the one that is held, by POWER, by Diatom gone on one, by the whole
 #| handheld gone, and by the connection cut in a transfer whose answer is lost, twice, each time
 #| with Link Again on both; the other one is held and its Keep Playing and Quit are tried. After

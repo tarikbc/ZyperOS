@@ -2820,7 +2820,7 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 for _kind in ("alone", "saved", "loaded", "save_failed", "srm_failed", "load_failed", "slot_empty", "no_states", "dslang",
               "corestate", "savechanged", "mastered", "bios", "bios_from", "battsave", "battblind", "stick_on", "stick_off", "seat_joined", "seat_left",
               "seat_stopped", "seat_turns", "seat_off", "seat_turns_off", "seat_usb_off",
-              "seat_waiting", "seat_hint", "multiplayer_radio", "shot", "shader", "display", "cheats", "cheats_one"):
+              "seat_waiting", "seat_hint", "multiplayer_radio", "multiplayer_link", "shot", "shader", "display", "cheats", "cheats_one"):
     EXTRA.setdefault("popup-" + _kind, ("demo", "PS1", ["--popup", _kind]))
 # A Famicom Disk System game's disk as L1 and R1 move it (src/diskpopup.h)
 for _kind in ("disk_side", "disk_in", "disk_out", "disk_first"):
@@ -2912,7 +2912,7 @@ for _kind in ("hub hub-n64 hub-n64phone hub-n64pad hub-gb hub-gba hub-gbpad hub-
               "webcable scan manual pinless iphone full crowd long-crowd invite "
               "lobby webready websend fresh restart-phone restart-pad closes own joining "
               "waiting cable rooms joined transfer ready held looking lost link-lost closed content no-own no-wifi no-network version older gb-host gb-join long-waiting long-rooms long-joining long-joined long-linked-held "
-              "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-lost linked-lost-cable linked-lost-alone linked-lost-copy "
+              "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-held-cable linked-wait linked-wait-cable linked-lost linked-lost-cable linked-lost-alone linked-lost-copy "
               "playing-turns playing-pad playing-nopad n64-playing n64-returns "
               "core sync no-usb busy unavailable server internet-pair").split() + \
              [_s + _k for _s in ("ds-", "n64-") for _k in MULTIPLAYER_STEPS]:

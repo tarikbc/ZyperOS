@@ -35,6 +35,10 @@ changes with each transfer, and says what the link gave it. A puts an 0xFF
 there each frame, as the game saves with nobody on the link. The rest of the
 save it never touches.
 
+At its title (`title_screen`), the game is off the link until SELECT, as a
+commercial one is until its player opens its two-player mode: nobody answers
+what the other side clocks.
+
 A side whose game clocks with no peer reads 0xFF, as a Game Boy with no
 cable does, so START before the link is up counts BAD. tools/gblink-diatom.py
 reads these rows back off Diatom's frames (`screen_rows`), so FONT here is
@@ -154,7 +158,7 @@ PASS_AT = 16
 def at(row, col): return 0x9800 + row * 32 + col
 
 
-def code(save=False):
+def code(save=False, title_screen=False):
     a = Asm(0x150)
     lo = lambda v: v & 0xFF
     hi = lambda v: v >> 8
@@ -188,6 +192,10 @@ def code(save=False):
     a.db(0x3E, 0xE4, 0xE0, BGP)                 # BGP: 0 white .. 3 black
     a.db(0xAF, 0xE0, SCX, 0xE0, SCY)
     a.db(0x3E, 0x91, 0xE0, LCDC)                # LCD on, BG on, tiles at $8000
+    if title_screen:
+        a.label("title")
+        a.db(0x3E, 0x10, 0xE0, P1, 0xF0, P1, 0xF0, P1, 0xF0, P1)
+        a.db(0xE6, 0x04); a.rel(0x20, "title")  # and SELECT; jr nz
     a.abs(0xCD, "arm")                          # waiting on the external clock
 
     a.label("main")
@@ -336,7 +344,7 @@ LOGO = bytes.fromhex(
     "DCCC6EE6DDDDD999BBBB67636E0EECCCDDDC999FBBB9333E")
 
 
-def rom(title=b"ZYPEROSLINK", save=0):
+def rom(title=b"ZYPEROSLINK", save=0, title_screen=False):
     """`save`: none, or the bytes of its battery's RAM, 8 KiB (MBC1) or 32
     (MBC5)"""
     r = bytearray(0x8000)
@@ -346,7 +354,7 @@ def rom(title=b"ZYPEROSLINK", save=0):
     # 0x143 0 (DMG), licensee 0, 32 KiB, and the cartridge: ROM only, or the
     # RAM and its battery
     r[0x147], r[0x149] = {0: (0, 0), 0x2000: (0x03, 2), 0x8000: (0x1B, 3)}[save]
-    c = code(bool(save))
+    c = code(bool(save), title_screen)
     assert 0x150 + len(c) <= 0x8000
     r[0x150:0x150 + len(c)] = c
     x = 0

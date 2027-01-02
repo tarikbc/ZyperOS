@@ -17,7 +17,9 @@ card is the game's own to the last byte: no shorter, no older, and what the othe
 game sent, each byte once. Then the game is opened from the home as ever: on its
 own core, and from that save. What a match does to the games is read on the page
 before the press that does it. MENU over a linked game holds the other one, which
-says so, and the level keys work on each of those pages.
+says so, and the level keys work on each of those pages. A game that is in its
+two-player mode while the other one is at its title waits for it, and its player
+has the same pages and keys meanwhile.
 
 Run after make native, make build-native/zypernet and make -C diatom.
 GBLINK_CORE is Gambatte for this computer (tools/gblink-core.sh --path). It stands
@@ -155,6 +157,7 @@ class End(Handheld):
     def __init__(self, tmp, device, name, number, core, game, size, **rest):
         self.size, self.host, self.core, self.game = size, name == 'Host', core, game
         self.blank = False      # it has a copy of the other one's game
+        self.title = False      # its game stays at its title, off the link, until SELECT
         random.seed(name)
         self.before = bytearray(random.randbytes(size))
         self.before[:3] = bytes(3)
@@ -326,6 +329,9 @@ class End(Handheld):
         assert has[AHEAD:AHEAD + n] == save[AHEAD:AHEAD + n] and has[AHEAD + ROUND:] == save[AHEAD + ROUND:] and \
             self.took() >= n, (self.name, 'not from the save on its card', n, self.took())
         at = self.took()
+        if self.title:
+            self.tap('select')
+            self.runs()
         self.tap('a')                   # it saves (tools/gblink-rom.py)
         self.wait(lambda: self.took() > at, 'the game to save')
         self.quit()
@@ -419,6 +425,43 @@ def quit_menu(host, guest, wire):
     same(good)
 
 
+def waiting(host, guest):
+    """The host's game has clocked a transfer, and the guest's is at its title"""
+    host.at('Multiplayer', words('multiplayer.link_wait'))
+    at = host.frames()
+    guest.runs()
+    assert host.frames() == at, 'a frame of a game that waits'
+
+
+def title(host, guest, wire):
+    """The other one's game at its title: this one waits with its keys heard, and goes on as that one listens"""
+    waiting(host, guest)
+    host.shot('link-waits')
+    assert host.level() == 7, 'a level key that was not heard'
+    host.menu()
+    host.tap('a')
+    waiting(host, guest)
+    assert host.took() == guest.took() == 0, 'a byte of nobody'
+    guest.tap('select')
+    for h in (host, guest):
+        h.links()
+    host.quit()
+    host.shelf()
+    guest.leave()
+    guest.shelf()
+    same([host.kept(), guest.kept()])
+
+
+def title_left(host, guest, wire):
+    """And its player has enough of it: X, and the other one is asked"""
+    waiting(host, guest)
+    host.tap('x')
+    host.shelf()
+    guest.leave()
+    guest.shelf()
+    assert host.kept() == guest.kept() == 0
+
+
 def cable_out(host, guest, wire):
     """The link cut in a transfer, its answer lost, twice, and Link Again. Then X on the one that is held"""
     for times in (2, 3):
@@ -510,6 +553,8 @@ OWN, AGAIN, EITHER, COPY = (f'multiplayer.{k}' for k in ('own_saves', 'own_again
 # guest's and on its list
 CASES = dict(
     quits=(('pixel2', 'r36s'), ('gambatte', 'gambatte'), ('its game', 'its game'), 'own', 'Wireless', quit_menu, (OWN, OWN, OWN)),
+    waits=(('pixel2', 'r36s'), ('gambatte', 'gambatte'), ('its game', 'its game'), 'title', 'Wireless', title, (OWN, OWN, OWN)),
+    left=(('r36s', 'pixel2'), ('gambatte', 'gambatte'), ('the shelf', 'its game'), 'title', 'USB Cable', title_left, (OWN, OWN, None)),
     cut=(('r36s', 'pixel2'), ('mgba', 'mgba'), ('its game', 'the shelf'), 'own', 'Wireless', cable_out, (AGAIN, AGAIN, AGAIN)),
     crash=(('pixel2', 'brick'), ('mgba', 'gambatte'), ('the shelf', 'Connections'), 'same', 'USB Cable', crash, (AGAIN, EITHER, None)),
     copy=(('r36s', 'r36s'), ('gambatte', 'mgba'), ('its game', 'Connections'), 'other', 'Wireless', copy_goes, (OWN, EITHER, COPY)),
@@ -528,10 +573,13 @@ def one_link(tmp, devices, cores, places, has, way, end, lines):
     games = [rom.rom(f'{name}{number}'.encode(), size) for name, size in zip(('HOST', 'GUEST'), sizes)]
     if has == 'same':
         games[1] = games[0]
+    if has == 'title':
+        games[1] = rom.rom(f'GUEST{number}'.encode(), sizes[1], title_screen=True)
     try:
         for i, name in enumerate(('Host', 'Guest')):
             hs.append(End(tmp, devices[i], name, (number, other)[i], cores[i], games[i], sizes[i], wifi=False))
         host, guest = hs
+        guest.title = has == 'title'
         for h in hs:
             if h.game:
                 h.earlier_day()
@@ -556,7 +604,7 @@ def one_link(tmp, devices, cores, places, has, way, end, lines):
             else:       # as it was, with what the player did in it since its last save
                 assert h.said().count(f'launch: GB/{h.name}.gb on ') == 2, (h.name, 'started again')
         host.tap('start')
-        for h in hs:
+        for h in hs if not guest.title else ():
             h.links()
         assert hints == [h.state()['multiplayer_hints'] for h in hs], 'a linked game suggests Multiplayer'
         for h in hs:

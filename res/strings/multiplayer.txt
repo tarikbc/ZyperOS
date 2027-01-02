@@ -835,6 +835,34 @@ vi = Cả hai chọn kết nối cục bộ.
 ko = 둘 다 로컬 통신을 여세요.
 ru = Оба выберите локальную связь.
 
+[multiplayer.link_tip]
+note = A toast as two linked Game Boy games begin, under "Multiplayer". The mode is the game's own, in its menu. As multiplayer.radio_tip.
+en = Both players, open two-player mode in the game.
+zh-Hans = Both players, open two-player mode in the game.
+es = Both players, open two-player mode in the game.
+pt-BR = Both players, open two-player mode in the game.
+fr = Both players, open two-player mode in the game.
+de = Both players, open two-player mode in the game.
+ja = Both players, open two-player mode in the game.
+it = Both players, open two-player mode in the game.
+vi = Both players, open two-player mode in the game.
+ko = Both players, open two-player mode in the game.
+ru = Both players, open two-player mode in the game.
+
+[multiplayer.link_wait]
+note = Under the large "Waiting" (multiplayer.waiting), over a Game Boy game that waits for the other handheld's game to be in its two-player mode.
+en = Open two-player mode on the other handheld too.
+zh-Hans = Open two-player mode on the other handheld too.
+es = Open two-player mode on the other handheld too.
+pt-BR = Open two-player mode on the other handheld too.
+fr = Open two-player mode on the other handheld too.
+de = Open two-player mode on the other handheld too.
+ja = Open two-player mode on the other handheld too.
+it = Open two-player mode on the other handheld too.
+vi = Open two-player mode on the other handheld too.
+ko = Open two-player mode on the other handheld too.
+ru = Open two-player mode on the other handheld too.
+
 [multiplayer.solo]
 en = Your solo game closes when the match starts.
 zh-Hans = 对局开始时会关闭单人游戏。

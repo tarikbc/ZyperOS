@@ -8,6 +8,7 @@
 #include "ds/sysart.h"
 #include "home.h"
 #include "i18n.h"
+#include "keyhints.h"
 #include "linebreak.h"
 #include "meshart.h"
 #include "panel.h"
@@ -131,11 +132,50 @@ static void rooms(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows,
 #define LOST_ART  (9 * DS_GRID)
 #define LOST_TEXT (17 * DS_GRID)
 
-/* The other handheld is gone: the two and what was between them, then what
- * the player can do, as the first page's rows, and the selected one's words */
-static void lost(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows, int n, int sel, const char *way,
-                 const menu_row *note, unsigned now)
+static void path_draw(SDL_Renderer *r, int x, int end, int cy, bool live, unsigned now)
 {
+	const int pitch = 3 * DS_GRID, w = 3 * DS_GRID / 2, h = DS_GRID;
+	int offset = live ? (int)(now % 1100) * pitch / 1100 : 0;
+	for (int at = x + offset - pitch; at < end; at += pitch) {
+		int l = at < x ? x : at, right = at + w > end ? end : at + w;
+		if (right - l >= h)
+			ui_round_rect(r, &(SDL_Rect){ l, cy - h / 2, right - l, h }, h / 2,
+			              ui_col(live ? theme()->accent_ink : theme()->track, 255));
+	}
+}
+
+/* Use the same handheld, phone and keyed art as the other network pages.
+ * The far device stays faint until it joins, and nothing goes between two
+ * that are held. No texture work on a game frame. */
+static void pair_art(SDL_Renderer *r, const char *mark, int cx, int cy, int reach, unsigned look, unsigned now)
+{
+	const bool live = look & MP_PAGE_LIVE, moves = live && !(look & MP_PAGE_HELD);
+	int cell = reach < 200 ? 6 : 8;
+	int before = reach - 10 * cell - DS_GRID, after = 6 * cell + DS_GRID;
+	path_draw(r, cx - before, cx - after, cy, moves, now);
+	path_draw(r, cx + after, cx + before, cy, moves, now);
+	meshart_draw(r, MA_HANDHELD, &(SDL_Rect){ cx - reach, cy, 0, 0 }, cell, 255);
+	meshart_draw(r, look & MP_PAGE_PHONE ? MA_PHONE : MA_HANDHELD,
+	             &(SDL_Rect){ cx + reach, cy, 0, 0 }, cell, live ? 255 : 118);
+	quickart_draw(r, quickart_at(mark), QUICKART_COLOR, cx, cy, 12 * cell, 255);
+}
+
+/* This game stands still for the other handheld. That one is gone: the two
+ * and what was between them, then what the player can do, as the first page's
+ * rows, and the selected one's words. Or it is there, and the game goes on by
+ * itself: the two, and what lets it. */
+static void stands_still(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows, int n, int sel, const char *way,
+                         const menu_row *note, unsigned look, unsigned now)
+{
+	if (look & MP_PAGE_HELD) {
+		const int start = f->body_y - 4 * DS_GRID, end = f->foot_y - DS_HINTS_ROW / 2, scene = 24 * 8, gap = 6 * DS_GRID;
+		page_note under = note_fit(note, f->body.w);
+		const int top = start + (end - start - scene - gap - under.height) / 2;
+
+		pair_art(r, way, ZYPEROS_SCREEN_W / 2, top + scene / 2, 31 * DS_GRID, look, now);
+		note_draw(r, note, &under, top + scene + gap);
+		return;
+	}
 	const int cell = 6, scene = 24 * cell, h = DS_QUICK_ART, pitch = h + DS_LIST_ROW_GAP;
 	const int end = f->foot_y - HOT_FOOT + DS_GRID, list = n * pitch - DS_LIST_ROW_GAP;
 	page_note under = note_fit(note, f->body.w);
@@ -156,33 +196,6 @@ static void lost(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows, 
 	}
 	/* as far from the rows as from the keys */
 	note_draw(r, note, &under, top + list + (f->foot_y - DS_HINTS_ROW / 2 - top - list - under.height) / 2);
-}
-
-static void path_draw(SDL_Renderer *r, int x, int end, int cy, bool live, unsigned now)
-{
-	const int pitch = 3 * DS_GRID, w = 3 * DS_GRID / 2, h = DS_GRID;
-	int offset = live ? (int)(now % 1100) * pitch / 1100 : 0;
-	for (int at = x + offset - pitch; at < end; at += pitch) {
-		int l = at < x ? x : at, right = at + w > end ? end : at + w;
-		if (right - l >= h)
-			ui_round_rect(r, &(SDL_Rect){ l, cy - h / 2, right - l, h }, h / 2,
-			              ui_col(live ? theme()->accent_ink : theme()->track, 255));
-	}
-}
-
-/* Use the same handheld, phone and keyed art as the other network pages.
- * The far device stays faint until it joins. No texture work on a game frame. */
-static void pair_art(SDL_Renderer *r, const char *mark, int cx, int cy, int reach, unsigned look, unsigned now)
-{
-	bool live = look & MP_PAGE_LIVE;
-	int cell = reach < 200 ? 6 : 8;
-	int before = reach - 10 * cell - DS_GRID, after = 6 * cell + DS_GRID;
-	path_draw(r, cx - before, cx - after, cy, live, now);
-	path_draw(r, cx + after, cx + before, cy, live, now);
-	meshart_draw(r, MA_HANDHELD, &(SDL_Rect){ cx - reach, cy, 0, 0 }, cell, 255);
-	meshart_draw(r, look & MP_PAGE_PHONE ? MA_PHONE : MA_HANDHELD,
-	             &(SDL_Rect){ cx + reach, cy, 0, 0 }, cell, live ? 255 : 118);
-	quickart_draw(r, quickart_at(mark), QUICKART_COLOR, cx, cy, 12 * cell, 255);
 }
 
 static void game_line(SDL_Renderer *r, const ds_page_frame *f, const menu_row *game, int cy, unsigned now, unsigned look)
@@ -280,8 +293,21 @@ void multiplayer_panel(app *a, const char *heading, const menu_row *rows, int n,
 	                    look & MP_PAGE_LIVE ? CODEPAGE_HERE : CODEPAGE_STILL;
 	ds_page_frame f = codepage_page(a, heading, rows[MP_HEAD].label, st, now);
 	if (look & MP_PAGE_ROOMS) rooms(a->r, &f, rows + MP_FIRST, (n - MP_FIRST) / 2, sel, &rows[MP_NOTE], now);
-	else if (look & MP_PAGE_LOST) lost(a->r, &f, rows + MP_FIRST, n - MP_FIRST, sel, rows[MP_ART].label, &rows[MP_NOTE], now);
+	else if (look & (MP_PAGE_LOST | MP_PAGE_HELD))
+		stands_still(a->r, &f, rows + MP_FIRST, n - MP_FIRST, sel, rows[MP_ART].label, &rows[MP_NOTE], look, now);
 	else detail(a->r, &f, rows, look, now);
 	ds_panel_legend(a->r, rows[MP_HEAD].value, f.x0, f.x1, f.foot_y);
 	if (posed) panel_pass_end(a, &screen, pose);
+}
+
+void multiplayer_panel_held(app *a, const char *status, const char *line, bool cable, bool there)
+{
+	const key_hint keys[] = { { "X", T(S_GAMEMENU_QUIT) } };
+	menu_row rows[MP_FIRST] = {0};
+
+	rows[MP_HEAD] = (menu_row){ status, keyhints_legend(keys, 1), false };
+	rows[MP_ART].label = cable ? "cable" : "wifi-3";
+	rows[MP_NOTE].label = line;
+	panel_show(a, PANEL_MULTIPLAYER, T(S_MULTIPLAYER_ROW), rows, MP_FIRST, 0, 0,
+	           MP_PAGE_HELD | MP_PAGE_WAIT | (there ? MP_PAGE_LIVE : 0), NULL, false, 0, NULL);
 }

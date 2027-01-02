@@ -82,6 +82,7 @@ static struct {
 static mp_room room;
 static zn_path *moved;
 void zn_match_way(zn_path *p) { moved = p; }
+zn_way zn_player_way(void) { return moved->way; }
 
 bool plat_resident_await(unsigned ms, unsigned *waited) { *waited = 0; return true; }
 bool plat_resident_start(void) { return false; }
@@ -130,7 +131,12 @@ void game_match_keys(const system_cfg *s, const char *file, char *keys, size_t n
 	snprintf(map, mapn, "%s", n64 ? MAP : "");
 }
 void game_look_send(app *a, int o) { match_is(a); CHECK(t.run == 1 && !t.waits); t.looked = true; }
-void linkpanel_held(app *a, const char *big) { (void)big; CHECK(t.pair && t.paused); t.helds++; }
+void multiplayer_panel_held(app *a, const char *status, const char *line, bool cable, bool there)
+{
+	(void)status; (void)line; (void)cable;
+	CHECK(t.pair && t.paused && there);
+	t.helds++;
+}
 bool plat_resident_radio(void) { return t.test != NO_SUPPORT; }
 bool plat_resident_temporary(void) { return t.test != NO_SUPPORT; }
 void plat_resident_run_keys(const char *keys) { snprintf(t.keys, sizeof t.keys, "%s", keys); }
@@ -155,7 +161,8 @@ bool plat_resident_send(const plat_game_run *r)
 	CHECK(!strcmp(name, r->core));
 	if (t.pair && strcmp(r->tag, "NDS")) {
 		char base[200];
-		if (p->cable) strcpy(base, prefix);     /* no lockstep: the cable comes to its first frame */
+		/* No lockstep: the cable comes to its first frame, and the page of a game that waits after this long */
+		if (p->cable) snprintf(base, sizeof base, "paused=1\ttemporary=1\tloadhold=%d\tsaves=", DS_MS_HOLD_LOAD);
 		else snprintf(base, sizeof base, "paused=1\ttemporary=1\tmatch=/tmp/zn-test/play.sock\tsystem=%s\tseat=%d\tsaves=",
 		              p->system, t.host ? 0 : 1);
 		CHECK(p == t.system && !strncmp(t.keys, base, strlen(base)));
@@ -364,6 +371,7 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *r, const char *dir)
 	return !t.pair->alone;
 }
 void linked_held(app *a) { opened(a, "held"); }
+void linked_waits(app *a) { opened(a, "waits"); }
 void linked_lost(app *a) { opened(a, "lost"); }
 void linked_end(app *a) { CHECK(t.pair && t.system->cable && !t.paused); t.unlinked++; }
 static bool by_power;
@@ -446,6 +454,8 @@ static const pair_case pairs[] = {
 static const pair_case copies[] = {
 	{ "played", { START, END }, "", NULL, .sent = "PAUSE RESUME", .opened = "cable" },
 	{ "no cable", { START, END }, "", NULL, .alone = true, .sent = "PAUSE STOP", .opened = "cable" },
+	{ "waits, then held", { START, { RES_PAUSED, "linkwait" }, { RES_PAUSED, "link" }, END }, "", NULL,
+	  .sent = "PAUSE RESUME RESUME RESUME", .opened = "cable waits held" },
 	{ "held, then the other one gone", { START, { RES_PAUSED, "link" }, { RES_PAUSED, "linklost" }, END }, "", NULL,
 	  .sent = "PAUSE RESUME RESUME RESUME", .opened = "cable held lost" },
 	{ "MENU, B", { START, { RES_PAUSED, "" }, END }, ".B", NULL, .sent = "PAUSE RESUME RESUME", .menus = 2, .opened = "cable" },
