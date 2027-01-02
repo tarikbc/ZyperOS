@@ -47,6 +47,15 @@ OWN_INIT = {"y02": "clone-v2p1"}
 # named no amplifier, and read as the G80C's
 TREES_DISAGREE = ("v1p8a", "g80p8")
 
+# A board whose stock tree's native mode is not the one its overlay has, and
+# the overlay that has it. R36S-V12 Type 2 Panel 1 with the amplifier has the
+# panel, lines, power and sticks of the two above. Its tree names the
+# amplifier on the headphone output and the 58.5 Hz mode as the native one,
+# which no other tree here has together: with both, the tree is this board's.
+# With that amplifier and another native mode, which is how dArkOSen-R36S has
+# Variant 1 Panel 8 A, the installers show all three
+NATIVE_MODE = {"t2p1a": "clone-v1p8a"}
+
 # The Y3506's boards on Panel 2 are told apart by the headphone line: ssp2's
 # has its own, and the 2548's and the V06's are one (the V06's tree is the
 # 2548's but for names, the charge light and the slots' speeds), so a tree
@@ -174,7 +183,12 @@ def clone(overlay):
     if len(cards) != 1 or (cards[0] == "simple") == bool(amp):
         fail("%s.dts's sound is not one this reads" % overlay)
     init, mode = commands(overlay)
-    unsure = overlay[len("clone-"):] in TREES_DISAGREE
+    board = overlay[len("clone-"):]
+    unsure = board in TREES_DISAGREE
+    if board in NATIVE_MODE:
+        other, mode = commands(NATIVE_MODE[board])
+        if other != init:
+            fail("%s's panel is not %s's" % (NATIVE_MODE[board], overlay))
     return {
         "init": init_sum(init),
         "volume": "ADC",
@@ -185,7 +199,7 @@ def clone(overlay):
         # From the headphone output, or from the RK817's own class D
         "sound": None if unsure else (amp or "none") + (", headphone output" if cards == ["amplified"] else ""),
         "mode": None if unsure else mode,
-        "native": False,
+        "native": board in NATIVE_MODE,
         "jack": None,
     }
 
@@ -377,9 +391,17 @@ def vectors(table):
     # A tree for the clones that names the panel's power line on the panel
     r = by["g80p8"]
     add("the panel's power line on the panel itself", fdt(stock_tree(r, init_of(r), script, own_switch=True)), r["boards"])
-    # The trees for it that name a speaker's amplifier, each way they do
-    for amp in ("gpio3 PA7 high", "gpio3 PA7 high, headphone output"):
-        add("the G80C's panel with the speaker on " + amp, fdt(stock_tree(dict(r, sound=amp), init_of(r), script)), r["boards"])
+    # The trees for it that name a speaker's amplifier, each way they do. On
+    # the headphone output it may be the Type 2's too
+    for amp, more in (("gpio3 PA7 high", []), ("gpio3 PA7 high, headphone output", by["t2p1a"]["boards"])):
+        add("the G80C's panel with the speaker on " + amp, fdt(stock_tree(dict(r, sound=amp), init_of(r), script)), r["boards"] + more)
+    # The Type 2's tree for a newer kernel, which lists more modes, one of them
+    # nearer 60 Hz than the native one, and its panel's power line on the panel
+    r = by["t2p1a"]
+    more = stock_tree(r, init_of(r), script, own_switch=True)
+    modes = more[2][-2][2][0][2][0][2]
+    modes.append(("rate-60-00", dict(modes[1][1], **{"clock-frequency": cells(31080000), "hsync-len": cells(60), "phandle": cells(0x92)}), []))
+    add("more modes than the native one", fdt(more), r["boards"])
     # The same panel in a mode of its own: both boards that have it
     r = by["ultrav1"]
     add("a mode no board has", fdt(stock_tree(dict(r, mode="40000 " + r["mode"].split(" ", 1)[1]), init_of(r), script)),

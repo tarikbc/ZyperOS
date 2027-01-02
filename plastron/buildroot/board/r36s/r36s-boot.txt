@@ -37,6 +37,7 @@
 # nothing. Try the next if the screen stays black:
 #   R36S-V12 2023-08-18 Variant 1 Panel 3 A    v1p3a
 #   R36S-V12 2023-08-18 Variant 1 Panel 8 A    v1p8a
+#   R36S-V12 2023-08-18 Type 2 Panel 1 A       t2p1a
 #   R36S-V12 2023-08-18 Variant 2 Panel 1      v2p1
 #   R36S-V12 2023-08-18 Variant 2 Panel 1 A    v2p1a
 #   R36S-V12 2023-08-18 Variant 3 Panel 3      v3p3
@@ -60,6 +61,9 @@
 #   Y3506, its Panel 1, 2 or 4                 ssp1 (ssp2, ssp4)
 #   Y3506_V04_20250529, marked 2548 (Panel 2)  ss2548
 #   Y3506_V06_20260120 (Panel 2)               ssv06
+# v1p8a and t2p1a drive the same panel on two boards that look alike. If one
+# keeps the screen dark, smears the picture or has no speaker, take the
+# other one.
 # eep1 and k36p1 drive the same board, the right stick turned round on
 # k36p1 alone, as the K36 has it; eep4 and k36p4 the same with Panel 4
 # (eep4's stock tree came on a board printed R36S-V20 2025-05-18 too). If

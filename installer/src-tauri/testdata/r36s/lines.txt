@@ -31,6 +31,7 @@ rk3326-d3 zy_panel=4 zy_board_id=rk3326-d3
 rk3326-d3+motor zy_panel=4 zy_board=motor zy_board_id=rk3326-d3
 v1p3a zy_clone=v1p3a zy_board_id=v1p3a
 v1p8a zy_clone=v1p8a zy_board_id=v1p8a
+t2p1a zy_clone=t2p1a zy_board_id=t2p1a
 v2p1 zy_clone=v2p1 zy_board_id=v2p1
 v2p1a zy_clone=v2p1a zy_board_id=v2p1a
 v3p3 zy_clone=v3p3 zy_board_id=v3p3
