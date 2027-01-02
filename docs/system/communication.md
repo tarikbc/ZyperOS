@@ -58,7 +58,7 @@ Its sign says how it went, so the color never says it alone:
 
 The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none.
 
-**It is short.** In English a toast has three lines at most, and its title is one of them. Another language may need a fourth. It is the same over a game or a port. More cannot be read before the toast goes, so it says first what to do, and the page it is about says the rest.
+**It is short.** In English a toast has three lines at most, and its title is one of them. Another language may need a fourth. Over a game or a port it is three in every language, because the game goes on under it. Do not cut a text that is longer: write it shorter, or give it a page.
 
 **Its icon is of the thing**, a card, a battery, a song, and never only of the mood. A new kind of news gets an icon of its own.
 
