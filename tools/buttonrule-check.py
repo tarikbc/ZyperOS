@@ -246,6 +246,9 @@ MP4_X_PAGES = {
     "src/video_screen.c": {"S_MP4_FOLDER_TYPE"},
     "src/mp4browse.c": {"S_MP4_HINT_PLAY", "S_MP4_UP_NEXT"},
 }
+# A game that rewinds has no Details: its X saves a clip, and the foot says so
+# (DESIGN.md, "X is at the foot of a rewind"). No other screen has this label.
+REWIND_X = {"src/clipcontrols.c": {"S_SPEED_G_CLIP"}}
 # ...and what no hint but A's does: these are rows
 ROWS_ONLY = re.compile(r"S_\w*(FAVORITE|FORGET|UNPAIR|DELETE|REMOVE|SIGN_OUT)\w*")
 # ...but Y's at the foot of a game's details and an app's (gi_foot), which has to be there
@@ -334,7 +337,8 @@ def hold(files, table=READS, owed=OWED):
         for m in HINT.finditer(bare(text)):
             ids = re.findall(r"\bS_[A-Z0-9_]+\b", m.group(2))
             for i in ids:
-                if m.group(1) == "X" and i not in HINT_X and i not in MP4_X_PAGES.get(path, ()):
+                if m.group(1) == "X" and i not in HINT_X and i not in MP4_X_PAGES.get(path, ()) \
+                        and i not in REWIND_X.get(path, ()):
                     bad.append("%s: X says %s: X is Details (HINT_X)" % (path, i))
                 if (path, m.group(1), i) == FOOT_Y:
                     named = True

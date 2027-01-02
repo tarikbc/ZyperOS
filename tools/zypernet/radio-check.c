@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Native TLS pairing and two packet sockets on loopback, without a game
  * or a device. No addresses or secrets in the reported measurements. */
+#include "carry.h"
 #include "peer.h"
 #include "radio.h"
 
@@ -27,6 +28,7 @@
 
 enum { TRIALS = 1000, BATCH = 8 };
 enum scenario { NORMAL, SPLIT, MALFORMED, BAD_LENGTH, PARTIAL, SILENT };
+enum { HEAD = 10 };     /* of a message in TLS (carry.c) */
 
 static int64_t ns(void)
 {
@@ -95,34 +97,39 @@ static bool approve(unsigned code)
 	       read(0, &answer, 1) == 1 && answer == 'Y';
 }
 
+/* One message of a match, as carry.c has it. This end heard none of the other's. */
+static size_t framed(uint8_t *b, char kind, size_t n)
+{
+	memset(b, 0, HEAD);
+	b[0] = (uint8_t)kind;
+	b[2] = (uint8_t)(n >> 8);
+	b[3] = (uint8_t)n;
+	b[9] = 1;
+	return HEAD + n;
+}
+
 /* One paired peer writes deliberately split, coalesced or invalid wire
  * records. No local endpoint is allowed to see the framing itself. */
 static void emit(enum scenario mode)
 {
-	uint8_t b[64];
-	if (mode == SILENT) {
-		/* This connection is open. Accept a pulse and never answer it. */
-		CHECK(peer_recv(b, 2) && !b[0] && !b[1]);
-		CHECK(read(0, b, 1) == 0);
-		return;
-	}
-	size_t n = packet(b + 2, 0, 1, 10, 123);
-	b[0] = 0; b[1] = (uint8_t)n;
-	if (mode == MALFORMED) b[6] = 1;       /* forged source */
-	if (mode == BAD_LENGTH) b[0] = 0xff;
+	uint8_t b[128];
+	size_t n = framed(b, 'D', packet(b + HEAD, 0, 1, 10, 123));
+	/* For longer than an end may say nothing: one that comes back is heard again */
+	if (mode == SILENT) poll(NULL, 0, 1500);
+	if (mode == MALFORMED) b[HEAD + 4] = 1;       /* forged source */
+	if (mode == BAD_LENGTH) b[2] = 0xff;
 	if (mode == PARTIAL) {
-		CHECK(peer_send(b, 4));
+		CHECK(peer_send(b, HEAD + 4));
 		peer_close();
 		return;
 	}
+	/* A word with nothing for the game, coalesced with the next packet, must not escape */
 	if (mode == SPLIT) {
-		/* A heartbeat coalesced with the next packet must not escape. */
-		b[n + 2] = b[n + 3] = b[n + 4] = 0;
-		b[n + 5] = (uint8_t)packet(b + n + 6, 0, 3, 8, 124);
-		n += 4 + b[n + 5];
+		n += framed(b + n, 'A', 0);
+		n += framed(b + n, 'D', packet(b + n + HEAD, 0, 3, 8, 124));
 	}
 	CHECK(peer_send(b, 1));
-	CHECK(peer_send(b + 1, n + 1));
+	CHECK(peer_send(b + 1, n - 1));
 	char done;
 	CHECK(read(0, &done, 1) == 0);
 }
@@ -165,9 +172,9 @@ static room pair(enum scenario mode)
 			CHECK(write(0, "R", 1) == 1 && read(0, &go, 1) == 1 && go == 'G');
 			if (!i && mode != NORMAL) emit(mode);
 			else {
-				CHECK(!peer_radio(data[i][1], 2));
-				bool ok = peer_radio(data[i][1], (unsigned)i);
-				char result = ok ? 'E' : 'F';
+				CHECK(peer_match());
+				const carry_end end = carry(&(carry_match){ .host = !i, .local = data[i][1], .radio = &zn_ds_radio, .seat = (unsigned)i });
+				char result = end == CARRY_BROKE ? 'F' : 'E';
 				if (write(0, &result, 1) < 0) CHECK(errno == EPIPE || errno == ECONNRESET);
 			}
 			peer_close();
@@ -293,11 +300,12 @@ static void backpressure(void)
 
 static void idle(void)
 {
-	/* Keep a live but silent pair through the loss of a second peer
-	 * that stopped talking without closing its TCP socket. */
+	/* A live pair with nothing to say stays one, and so does one whose other
+	 * end says nothing for a while, as through a relay that stands still */
 	room active = pair(NORMAL);
-	room dead = pair(SILENT);
-	expect_closed(dead, 1);
+	room late = pair(SILENT);
+	check_packet(late, 0, 1, 10, 123);
+	finish(late);
 	for (int i = 0; i < 2; i++) {
 		uint8_t b[ZN_DS_MAX];
 		CHECK(recv(active.data[i], b, sizeof b, MSG_DONTWAIT) == -1 && errno == EAGAIN);

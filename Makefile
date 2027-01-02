@@ -2793,10 +2793,10 @@ build-native/usbcable-check: tools/usbcable-check.c src/usbcable.c src/usbcable.
 check-usbpower: build-native/usbpower-check
 	@./build-native/usbpower-check
 
-build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h src/atomic.c src/atomic.h FORCE
+build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h src/atomic.c src/atomic.h plastron/buildroot/package/usbrole/src/rule.c FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
-	      -o $@ tools/usbpower-check.c src/usbpower.c src/atomic.c
+	      -o $@ tools/usbpower-check.c src/usbpower.c src/atomic.c plastron/buildroot/package/usbrole/src/rule.c
 
 # File Transfer's "1 connected" (src/clients.h): browsers, not sockets: one
 # tab with five keep-alive connections is one, two browsers are two.
@@ -3075,9 +3075,12 @@ check-portkeys-flow:
 # tokens.js and Over The Hare's colors in res/web/app.css (and the play page's
 # in res/web/play/frame.css) are all written by
 # design/tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
-# `make design` writes them; this only compares.
+# `make design` writes them; this only compares. And what the site shows of
+# DESIGN.md has its translations (the files it reads are named for
+# tools/checkdeps.py, so a change to one of them asks for this check).
 check-design:
 	@python3 design/tools/designdef.py --check
+	@python3 mk/design_words.py design/DESIGN.md design/library/README.md design/reference/
 	@python3 -B design/tools/pixelart.py launcher --check $(PIXELART_C)
 	@python3 design/tools/pixelart.py clock | cmp -s - src/clockart.h || \
 		{ echo "check-design: src/clockart.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }

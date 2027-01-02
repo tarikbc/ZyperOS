@@ -64,10 +64,13 @@ bool retro_zypernet_radio_alive(void)
 	return link_socket >= 0 && !poll(&p, 1, 0);
 }
 
-/* The test says when the other player's DS stands still, with one byte: 1, 0 */
+/* The test says when the other player's DS stands still, with one byte: 1, 0.
+ * With ZyperNet's program on the other end, by a file that is there so long */
 uint64_t retro_zypernet_radio_held(void)
 {
 	static unsigned char held;
+	const char *stands = getenv("STUBCORE_RADIO_STANDS");
+	if (stands) return access(stands, F_OK) ? 0 : 1000000;
 	recv(link_socket, &held, 1, MSG_DONTWAIT);
 	return held ? 1000000 : 0;
 }

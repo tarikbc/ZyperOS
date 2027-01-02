@@ -58,7 +58,9 @@ WIFI_DOWN="no adapter, or it did not come up"
 # 2 seconds with the shell's own test, no process started for it. When it
 # appears, and Wi-Fi was left on (boot.env, read again, as ZyperOS rewrites it
 # when the setting changes), the same as at boot; when it goes, the
-# supplicant and the DHCP client stop, so the next one starts clean. From when
+# supplicant and the DHCP client stop, so the next one starts clean. Not while
+# ZyperOS has the radio for a network of its own or another handheld's
+# (launch.sh's wifi_lent). From when
 # the splash ends, as on the Brick, so the adapter's driver and the supplicant
 # stay out of ZyperOS's way to its first frame; a splash that never ends holds
 # it 20 s at most.
@@ -70,7 +72,9 @@ wifi_follow() {
 	done
 	had=
 	while : ; do
-		if [ -d /sys/class/net/wlan0 ]; then
+		if wifi_lent; then
+			:
+		elif [ -d /sys/class/net/wlan0 ]; then
 			if [ -z "$had" ]; then
 				had=1
 				wifi_adapter_on &

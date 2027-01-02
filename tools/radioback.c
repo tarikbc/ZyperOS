@@ -2,6 +2,7 @@
 /* One launcher's Wi-Fi for two handhelds' own network, for
  * tools/radioback-check.py: the real hotspot, join and their ends, with no
  * screen. What it has come to is said on stdout, and "end" on stdin is Stop. */
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -84,11 +85,34 @@ static int host(const char *ssid)
 	return 0;
 }
 
+/* A match's host (src/zypernet/launcher/ways.c): a network whose adapter goes
+ * is waited for, until the match is over */
+static int match(const char *ssid)
+{
+	static const char *const SAYS[] = { "off", "starting", "up", "failed" };
+	struct pollfd over = { .fd = STDIN_FILENO, .events = POLLIN };
+	hotspot_state was = HOTSPOT_OFF;
+
+	if (!hotspot_start_named(ssid, "zyperos-players")) return 1;
+	for (; !poll(&over, 1, 20); ) {
+		const hotspot_state s = hotspot_poll();
+
+		if (s != was) say(SAYS[s]);
+		was = s;
+		if (s == HOTSPOT_FAILED && !hotspot_return()) break;
+	}
+	stop();
+	hotspot_stop();
+	settled();
+	return 0;
+}
+
 int main(int argc, char *argv[])
 {
 	if (argc > 1 && !strcmp(argv[1], HOTEND_ARG)) return hotend_main(argc, argv);
 	if (argc > 2 && !strcmp(argv[1], "guest")) return guest(argv[2]);
 	if (argc > 2 && !strcmp(argv[1], "host")) return host(argv[2]);
+	if (argc > 2 && !strcmp(argv[1], "match")) return match(argv[2]);
 	if (argc == 2 && !strcmp(argv[1], "next")) {
 		/* As main.c's start */
 		hotspot_left();

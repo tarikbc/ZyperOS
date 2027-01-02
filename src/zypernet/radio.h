@@ -22,9 +22,4 @@ extern const zn_radio_profile zn_ds_radio;
  * The protocol and all deadlines are identical without it. */
 bool zn_radio_short_slice(void);
 
-/* An adapter with different packet rules can supply another profile.
- * Descriptors stay with the caller. A broken or invalid stream is fatal. */
-bool peer_radio_profile(int local_fd, unsigned my_seat, const zn_radio_profile *profile);
-bool peer_radio(int local_fd, unsigned my_seat);
-
 #endif

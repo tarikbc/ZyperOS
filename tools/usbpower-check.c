@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "../src/usbpower.h"
+#include "../plastron/buildroot/package/usbrole/src/rule.h"
 
 static int fails;
 
@@ -25,6 +26,146 @@ static unsigned follow(usbpower_follow_state *f, const usb_power *p, unsigned no
 	unsigned plug;
 
 	return usbpower_follow(f, p, now, &plug) == USBPOWER_ASK ? plug : 0;
+}
+
+/* A match on the port's Wi-Fi adapter whose plug loses contact, against usbrole's
+ * own rule (rule.c), 50 ms a pass: a Pixel 2's pin, or a port on demand. What is
+ * in the port goes at 10 s and is in again `out` ms later, or `instead` is: an
+ * adapter, a computer that waits for power and shows itself 1.9 s after it gets
+ * some, a charger, or nothing. The match waits from 0.3 s after the adapter's
+ * power went until it has had it for 1 s again, or until it is over at 130 s. */
+enum { IN_ADAPTER, IN_COMPUTER, IN_CHARGER, IN_NOTHING };
+typedef struct {
+	int on, off;          /* what the match told usbrole */
+	unsigned back;        /* when the adapter's match was on again, 0 never */
+	unsigned fed_ms;      /* how long a computer had power */
+	bool host_at_end;     /* the port after the match, 10 s on */
+	bool automatic;
+} match_port;
+
+static match_port match_on_port(bool demand, bool usbrole_told, unsigned out, unsigned again_out, int instead)
+{
+	ur_state u = { 0 };
+	ur_demand d = { 0 };
+	usbpower_match m = { 0 };
+	match_port r = { 0 };
+	bool waits = false, was_up = false, host = false, computer = false;
+	unsigned powered = 0, fed = 0, again;
+	char role[8] = "none";
+
+	for (unsigned t = 50; t < 140000; t += 50) {
+		const bool gone = (t >= 10000 && t < 10000 + out) || (again_out && t >= 11000 + out && t < 11000 + out + again_out);
+		const int in = gone ? IN_NOTHING : t < 10000 ? IN_ADAPTER : instead;
+		const bool sink = in == IN_ADAPTER || in == IN_COMPUTER;
+		bool on_bus;
+		usb_power p = { .known = true };
+
+		fed = host && in == IN_COMPUTER ? fed + 50 : 0;
+		if (fed) r.fed_ms += 50;
+		computer = fed >= 1900;
+		on_bus = host && (in == IN_ADAPTER || computer);
+		if (demand) {
+			const char *want;
+			ur_demand_in now = { .vbus = in == IN_CHARGER, .accessory = host && in == IN_ADAPTER,
+			                     .bus_any = on_bus, .computer = computer, .role_now = role, .udc_state = "" };
+
+			if (t == 4000) ur_demand_set(&d, 1, 0, 0);    /* the player's own On */
+			want = ur_demand_want(&d, &now, NULL);
+			snprintf(role, sizeof role, "%s", want);
+			host = !strcmp(want, "host");
+			p.computer = d.computer;
+		} else {
+			/* A computer's port drops for half a second when its power went */
+			const ur_sense s = { .pin = sink, .vbus = in == IN_CHARGER, .computer = computer };
+
+			if (t == 4000) ur_grant(&u, u.plug);          /* USB Accessory */
+			host = ur_decide(&u, &s, t, &again) == UR_HOST;
+			p.plug = u.plug;
+			p.ask = u.can_ask;
+			p.pin = sink;
+			p.computer = u.computer;
+			p.automatic = u.auto_mode;
+			p.paused = u.paused;
+		}
+		p.vbus = in == IN_CHARGER;
+		p.host = host;
+		powered = host && in == IN_ADAPTER ? powered + 50 : 0;
+		if (!was_up && !waits && powered >= 1000) {
+			was_up = true;
+			CHECK(usbpower_match_step(&m, &p, false, demand, on_bus) == USBPOWER_MATCH_NOTHING, "as the network came up");
+			continue;
+		}
+		if (!was_up && !waits) continue;
+		if (was_up && !powered && (t < 130000)) {
+			waits = true;
+			was_up = false;
+			continue;
+		}
+		if (!waits || t % 200) continue;
+		if (powered >= 1000 || t >= 130000) {
+			waits = false;
+			was_up = powered >= 1000;
+			r.back = was_up ? t : 0;
+		}
+		switch (usbpower_match_step(&m, &p, waits, demand, on_bus)) {
+		case USBPOWER_MATCH_ON:
+			r.on++;
+			if (!usbrole_told) break;
+			if (demand) ur_demand_set(&d, 1, p.vbus, 0);
+			else u.auto_mode = 1;
+			break;
+		case USBPOWER_MATCH_OFF:
+			r.off++;
+			if (demand) ur_demand_set(&d, 0, p.vbus, 0);
+			else u.auto_mode = 0;
+			break;
+		default: break;
+		}
+	}
+	r.host_at_end = host;
+	r.automatic = u.auto_mode;
+	return r;
+}
+
+static void match_waits(void)
+{
+	static const unsigned out[] = { 50, 400, 10000, 100000 };
+
+	for (int demand = 0; demand < 2; demand++) {
+		const char *port = demand ? "on demand" : "its pin";
+		match_port r;
+
+		for (unsigned i = 0; i < sizeof out / sizeof out[0]; i++) {
+			r = match_on_port(demand, true, out[i], 0, IN_ADAPTER);
+			CHECK(r.back >= 10000 + out[i] && r.back <= 10000 + out[i] + 4000 && r.host_at_end && !r.automatic,
+			      "%s, out for %u ms: the adapter's power back at %u, a host at the end %d, still automatic %d",
+			      port, out[i], r.back, r.host_at_end, r.automatic);
+			r = match_on_port(demand, false, out[i], 0, IN_ADAPTER);
+			CHECK(!r.back && r.on, "%s, out for %u ms and usbrole told nothing: power by itself", port, out[i]);
+		}
+		r = match_on_port(demand, true, 400, 3000, IN_ADAPTER);
+		CHECK(r.back > 14400 && r.back < 19000 && r.host_at_end, "%s, out twice: back at %u", port, r.back);
+		/* Another thing in its place has what Automatic gives it */
+		r = match_on_port(demand, true, 400, 0, IN_COMPUTER);
+		CHECK(!r.back && r.fed_ms <= 2000 && !r.host_at_end && !r.automatic, "%s, a computer in its place: power for %u ms, at the end %d",
+		      port, r.fed_ms, r.host_at_end);
+		r = match_on_port(demand, true, 400, 0, IN_CHARGER);
+		CHECK(!r.back && !r.host_at_end && !r.automatic, "%s, a charger in its place: a host", port);
+		r = match_on_port(demand, true, 400, 0, IN_NOTHING);
+		CHECK(!r.back && !r.host_at_end && !r.automatic && r.off == 1, "%s, never back: a host at the end %d, taken back %d times",
+		      port, r.host_at_end, r.off);
+	}
+	/* No accessory had the port's power, so a wait is not for one: a built-in
+	 * radio's, or a port that is a host for good */
+	{
+		usbpower_match m = { 0 };
+		usb_power none = { .known = true }, always = { .known = true, .host = true };
+
+		usbpower_match_step(&m, &none, false, false, false);
+		CHECK(usbpower_match_step(&m, &none, true, false, false) == USBPOWER_MATCH_NOTHING, "nothing powered before: told");
+		usbpower_match_step(&m, &always, false, false, true);
+		CHECK(usbpower_match_step(&m, &always, true, false, false) == USBPOWER_MATCH_NOTHING, "a host for good: told");
+	}
 }
 
 int main(void)
@@ -239,6 +380,8 @@ int main(void)
 		k = (usbpower_kept){ 0 };
 		CHECK(usbpower_kept_step(&k, &rest, false, 1200) == USBPOWER_KEPT_NOTHING, "nothing kept: powered unasked");
 	}
+
+	match_waits();
 
 	/* Zyper's offer of Automatic: at the second USB Accessory answer, on
 	 * Ask, while it was never answered; once answered, never again; an
