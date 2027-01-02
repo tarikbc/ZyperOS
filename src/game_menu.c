@@ -513,7 +513,7 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 			b->sound[n] = 0;
 			out[n++] = MENU_NOTE(T(S_MULTIPLAYER_RADIO_TIP));
 		}
-		if (!u->own_saves) {
+		if (!u->own_saves && !u->own_battery) {
 			b->sound[n] = 0;
 			out[n++] = MENU_NOTE(T(S_MULTIPLAYER_PROGRESS));
 		}

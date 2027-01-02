@@ -70,6 +70,9 @@ int main(void)
 	f.count = 36;
 	f.match = true;
 	ck(at_state_of(&f) == AT_MATCH, "a match has no set, whatever the game's own has");
+	f.own_battery = true;
+	ck(at_state_of(&f) == AT_MATCH_OFF, "nor one from the player's own save, whose progress is not temporary");
+	f.own_battery = false;
 	f.match = false;
 	f.count = 0;
 	/* A cheat on since the game started says so over everything, the list

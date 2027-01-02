@@ -9,6 +9,7 @@
 #include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "dlq.h"
+#include "dsv.h"
 #include "ingame_screen.h"
 #include "launch_screen.h"
 #include "levels.h"
@@ -18,6 +19,10 @@
 #include "mp4c.h"
 #include "panel.h"
 #include "platform.h"
+#include "shelfbuild.h"
+#include "stats.h"
+#include "sync_screen.h"
+#include "syncd.h"
 #include "zypernet/launcher/device.h"
 #include "uisound.h"
 #include "zyperdraw.h"
@@ -32,13 +37,14 @@
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "local:%d: %s\n", __LINE__, #c); exit(1); } } while (0)
 
-const char *P_ROOT = "/fake";
+const char *P_ROOT = "/fake", *P_CARD = "/fake/card";
 static const uint32_t offsets[S_COUNT] = {
 	[S_MULTIPLAYER_PROGRESS] = 5, [S_MULTIPLAYER_RADIO_TIP] = 11, [S_MULTIPLAYER_TEMPORARY] = 15,
-	[S_LINK_LOST] = 25, [S_MULTIPLAYER_SYNC] = 30, [S_MULTIPLAYER_CORE] = 35, [S_MULTIPLAYER_CONTENT] = 40
+	[S_LINK_LOST] = 25, [S_MULTIPLAYER_SYNC] = 30, [S_MULTIPLAYER_CORE] = 35, [S_MULTIPLAYER_CONTENT] = 40,
+	[S_LAUNCH_COULDNT_START] = 48
 };
 const uint32_t *i18n_off = offsets;
-const char *i18n_blob = "text\0radio\0tip\0temporary\0lost\0sync\0core\0content";
+const char *i18n_blob = "text\0radio\0tip\0temporary\0lost\0sync\0core\0content\0start";
 noticeq g_nq;
 volatile sig_atomic_t want_quit;
 ctl_game_state g_ctl_game;
@@ -75,7 +81,33 @@ static struct {
 	int input, tips, menus, levels, unlinked;
 	char keys[256], dir[128], opened[64];
 	const game_entry *game;
+	/* A DS's own game: what is done for its save around the match, in order,
+	 * and what goes wrong with it */
+	enum { NO_SAVE, OWN_SAVE, OLD_RESIDENT, NO_ANSWER, SYNC_RUNS, SAVE_LOST } save;
+	char steps[160];
 } t;
+
+#define SAVES "/fake/card/Saves/NDS"
+static void step(const char *what)
+{
+	CHECK(t.save && strlen(t.steps) + strlen(what) + 2 < sizeof t.steps);
+	strcat(strcat(t.steps, *t.steps ? " " : ""), what);
+}
+static bool its(const game_entry *g) { return !strcmp(g->file, t.game->file); }
+bool plat_resident_battery(void) { return t.save != OLD_RESIDENT; }
+bool dsv_import(const char *dir, const char *file) { CHECK(!strcmp(dir, "/fake/card/Saves") && !strcmp(file, t.game->file)); step("import"); return false; }
+bool sync_before_entry(app *a, int owner, const game_entry *g) { CHECK(!owner && its(g)); step("ask"); return t.save != NO_ANSWER; }
+void sync_entry_dir(app *a, int owner, const game_entry *g, char *out, size_t n) { CHECK(!owner && its(g)); snprintf(out, n, "%s", SAVES); }
+void sync_entry_note(app *a, int owner, const game_entry *g) { CHECK(!owner && its(g)); step("note"); }
+void sync_game_begin(app *a) { step("hold"); }
+bool sync_stands(bool state) { CHECK(!state && !t.run); step("still"); return t.save != SYNC_RUNS; }
+/* Sync goes on once the game has written its last, never before */
+void syncd_game_end(const char *folder) { CHECK(!strcmp(folder, "NDS") && !t.busy); step("sync"); }
+void stats_begin(const char *tag, const char *file, unsigned ms) { CHECK(!strcmp(tag, "NDS") && !strcmp(file, t.game->file)); step("play"); }
+void stats_end(const char *reason, unsigned ms) { CHECK(!reason); step("played"); }
+bool srm_lost_take(void) { CHECK(t.save); return t.save == SAVE_LOST && t.run; }
+void srm_lost_say(void) { CHECK(!t.busy); step("lost"); }
+void refresh_recents_shelf(app *a) { CHECK(!t.busy && !t.held); step("recents"); }
 
 /* The session, whose way is moved along for as long as the match has the
  * screen, and nobody has it after */
@@ -114,7 +146,9 @@ void sys_lent_back(app *a, int at)
 static void match_is(app *a)
 {
 	const match_play *m = match_playing();
-	CHECK(m && m->sys == (t.away ? 1 : 0) && m->game == t.game && !m->own_saves);
+	CHECK(m && m->sys == (t.away ? 1 : 0) && !m->own_saves && m->own_battery == (t.save != NO_SAVE));
+	/* (own_save keeps a copy of the DS's) */
+	CHECK(m->own_battery ? its(m->game) : m->game == t.game);
 	CHECK(m->match == (t.mode != MP_WIRELESS ? GM_MATCH_HERE : t.pair && t.system != mp_system("NDS") ? GM_MATCH_LINKED : GM_MATCH_RADIO));
 	CHECK(g_game_dual == (m->match == GM_MATCH_RADIO));
 }
@@ -167,20 +201,34 @@ bool plat_resident_send(const plat_game_run *r)
 		snprintf(base, sizeof base, "paused=1\ttemporary=1\tscreens=2\tradio=/tmp/zn-test/play.sock\tseat=%d\tsaves=",
 		         t.host ? 0 : 1);
 		CHECK(!strncmp(t.keys, base, strlen(base)));
-		CHECK(!strcmp(r->rom, "/tmp/zn-test/game.nds"));
 		strcpy(t.dir, t.keys + strlen(base));
 	} else {
 		CHECK(!strncmp(t.keys, prefix, strlen(prefix)));
 		strcpy(t.dir, t.keys + strlen(prefix));
 	}
-	/* The player's buttons come after it */
-	const char *own = strchr(t.dir, '\t');
-	CHECK(own && !strcmp(own, mapped ? "\tstick=dpad\tmenuquick=1" : "\tmenuquick=1"));
-	t.dir[own - t.dir] = '\0';
+	/* The player's buttons come after it, and before them the folder of the
+	 * save of a DS's own game. A copy has none: nothing of it is kept. */
+	char *own = strchr(t.dir, '\t');
+	CHECK(own);
+	*own++ = '\0';
+	if (t.save) {
+		const char *battery = "battery=" SAVES "\t";
+		CHECK(!strncmp(own, battery, strlen(battery)));
+		own += strlen(battery);
+		step("run");
+	}
+	CHECK(!strcmp(own, mapped ? "stick=dpad\tmenuquick=1" : "menuquick=1"));
 	CHECK(!strncmp(t.dir, "/tmp/zypernet-local.", strlen("/tmp/zypernet-local.")));
 	/* The frame that a pause stops at is kept in the match's folder alone */
 	CHECK(r->preview && !strncmp(r->preview, t.dir, strlen(t.dir)) && !strcmp(r->preview + strlen(t.dir), "/pause.bmp"));
 	CHECK(!stat(t.dir, &st) && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700);
+	if (t.save) {
+		/* The file of the match by the name that the player's own game has,
+		 * as its save is named after it (diatom_save_init) */
+		char link[32] = "";
+		snprintf(name, sizeof name, "%s/Kart v1.1.nds", t.dir);
+		CHECK(!strcmp(r->rom, name) && readlink(r->rom, link, sizeof link - 1) > 0 && !strcmp(link, "/tmp/zn-test/game.nds"));
+	} else if (!strcmp(r->tag, "NDS")) CHECK(!strcmp(r->rom, "/tmp/zn-test/game.nds"));
 	if (t.test == SEND_FAIL) return false;
 	char file[160];
 	snprintf(file, sizeof file, "%s/game.srm", t.dir);
@@ -456,12 +504,15 @@ static const pair_case copies[] = {
 	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_CONTENT },
 };
 
-static void with_another(const pair_case *c, const char *tag, bool host, bool away)
+static bool by_phone;
+/* `whose`: whose game a guest plays, as the session has it */
+static void with_another_of(const pair_case *c, const char *tag, bool host, bool away, int whose)
 {
 	static app a;
-	static const game_entry own = { .file = "own" };
+	static const game_entry own = { .file = "Kart v1.1.zip" };
+	const bool saves = !strcmp(tag, "NDS") && whose != MP_COPY;
 
-	room = (mp_room){ .session = { .stage = MP_READY, .host = host, .own = host ? MP_OWN : MP_COPY,
+	room = (mp_room){ .session = { .stage = MP_READY, .host = host, .phone = by_phone, .own = whose,
 	                               .profile = mp_system(tag), .dir = "/tmp/zn-test" } };
 	a.running = true;
 	memset(&t, 0, sizeof t);
@@ -470,8 +521,10 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	t.mode = MP_WIRELESS;
 	t.host = host;
 	t.away = away;
-	/* A guest's own game under the page that joined is no game of the match */
-	t.game = host ? &own : NULL;
+	/* A guest's own game under the page that joined is no game of the match,
+	 * but for a DS's, which each player has */
+	t.game = host || saves ? &own : NULL;
+	t.save = saves ? OWN_SAVE : NO_SAVE;
 	snprintf(a.sys.systems[0].tag, sizeof a.sys.systems[0].tag, "%s", tag);
 	const bool played = multiplayer_wireless(&a, &room, &own);
 	const bool ok = played == !(c->error || c->alone) && !strcmp(t.sent, c->sent) && !strcmp(t.opened, c->opened ? c->opened : "") && !c->keys[t.input + (c->keys[t.input] == 'b' || c->keys[t.input] == 'o')] &&
@@ -488,6 +541,46 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	CHECK(t.unlinked == (t.system->cable != NULL));
 	CHECK(!moved && !t.busy && !t.held && !t.paused && !g_ctl_game.on && !g_ctl_game.paused);
 	CHECK(*t.dir && access(t.dir, F_OK) != 0);
+	/* What is done for the save: Sync is still before the game has it, and
+	 * goes on only after it */
+	CHECK(!strcmp(t.steps, !saves ? "" : played ? "import ask note hold still run play played sync recents"
+	                                            : "import ask note hold still run played sync"));
+}
+static void with_another(const pair_case *c, const char *tag, bool host, bool away)
+{
+	with_another_of(c, tag, host, away, host ? MP_OWN : MP_COPY);
+}
+
+/* A DS's own save that cannot be played from: no match, and never one without
+ * it. A card that did not take it is said after the match. */
+static void own_save_cases(void)
+{
+	static const struct { int save; bool played; const str_id said; const char *steps; } cases[] = {
+		{ OLD_RESIDENT, false, S_MULTIPLAYER_CORE, "" },
+		{ NO_ANSWER, false, 0, "import ask" },
+		{ SYNC_RUNS, false, S_LAUNCH_COULDNT_START, "import ask note hold still played sync" },
+		{ SAVE_LOST, true, 0, "import ask note hold still run play played sync recents lost" },
+	};
+	static app a;
+	static const game_entry own = { .file = "Kart v1.1.zip" };
+
+	a.running = true;
+	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
+		for (int host = 0; host < 2; host++) {
+			room = (mp_room){ .session = { .stage = MP_READY, .host = host, .own = MP_OWN,
+			                               .profile = mp_system("NDS"), .dir = "/tmp/zn-test" } };
+			memset(&t, 0, sizeof t);
+			t.pair = &pairs[0];
+			t.system = room.session.profile;
+			t.mode = MP_WIRELESS;
+			t.host = host;
+			t.game = &own;
+			t.save = cases[i].save;
+			snprintf(a.sys.systems[0].tag, sizeof a.sys.systems[0].tag, "NDS");
+			CHECK(multiplayer_wireless(&a, &room, &own) == cases[i].played && t.run == cases[i].played);
+			CHECK(t.errors == (cases[i].said != 0) && (!cases[i].said || t.body == T(cases[i].said)));
+			CHECK(!strcmp(t.steps, cases[i].steps) && !match_playing() && !t.busy);
+		}
 }
 
 int main(void)
@@ -510,6 +603,20 @@ int main(void)
 			with_another(&pairs[k], "NDS", false, false);
 			with_another(&pairs[k], "NDS", false, true);
 		}
+	/* ...and each of them plays from their own save: the game under the page,
+	 * or the one of the card that is the host's. However the match ends, Sync
+	 * has the save back only after it. */
+	for (unsigned k = 0; k < sizeof pairs / sizeof pairs[0]; k++) {
+		with_another_of(&pairs[k], "NDS", true, false, MP_OWN);
+		with_another_of(&pairs[k], "NDS", false, false, MP_OWN);
+		with_another_of(&pairs[k], "NDS", false, false, 3);
+	}
+	own_save_cases();
+	/* A phone's page is the second DS, and has no save. This player's is the
+	 * same as against a handheld. */
+	by_phone = true;
+	with_another_of(&pairs[0], "NDS", true, false, MP_OWN);
+	by_phone = false;
 	static const char *const tags[] = { "GB", "GBC", "GBA", "NES", "SFC", "N64" };
 	for (unsigned i = 0; i < sizeof tags / sizeof tags[0]; i++) {
 		exercise(tags[i], MP_PHONE, OK);

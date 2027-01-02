@@ -72,7 +72,7 @@ Each of these runs only while its screen or its setting needs it.
 | `dropbear` | SSH, when File Transfer or Developer Mode asks for it. A release has no SSH running otherwise. | The system image |
 
 The resident Diatom process also runs a match between two handhelds, on every system that has one.
-For this it loads the core again before and after the match, and it uses a temporary folder for the saves.
+For this it loads the core again before and after the match, and it uses a temporary folder for the saves. A Nintendo DS player's own in-game save stays in its place (`battery=`, [diatom/README.md](../../diatom/README.md)).
 
 ## While a port runs
 

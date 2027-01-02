@@ -8,8 +8,9 @@
  * Between two handhelds: WAIT; VERSION 1 or 0 as one with another version of
  * this protocol comes or goes; PEER with the other one's
  * name, and the host's system and title, once it is in; COPY and COPIED with
- * the bytes, when the guest has no copy of the game; READY system. Two Game Boys
- * run a game each: OWN and where the guest's is (below), READY, UP from the
+ * the bytes, when the guest has no copy of the game; OWN and where the guest's
+ * is (below), on a Game Boy and a DS; READY system. Two Game Boys
+ * run a game each: after READY, UP from the
  * launcher on stdin once its own game is out of the way, and LINKED with the
  * game's end of the cable between them. The guest picked
  * the host by its name before this program started, and that is the last thing
@@ -764,9 +765,11 @@ static bool share_cartridge(bool sending, size_t n)
 
 static const char *radio(int *listener, const uint8_t core[32])
 {
+	int own;
 	const char *error = radio_cartridge(cfg.host, cfg.dir, cfg.system == ZN_DS ? cfg.rom : NULL,
-	                                    cfg.library, wanted.title, core, share_cartridge, copied);
+	                                    cfg.library, wanted.title, core, share_cartridge, copied, &own);
 	if (error) return error;
+	if (!cfg.host && own != RADIO_COPY) printf("OWN %d\n", own);
 	*listener = listen_local(SOCK_SEQPACKET);
 	return *listener < 0 ? "storage" : NULL;
 }
@@ -786,7 +789,8 @@ static const char *settled(const char *error)
  * What a linked guest plays is its own wherever it has it, and the launcher
  * learns which: OWN 0, the game that it said it goes on with; OWN and a line
  * of its own list, the same game as the host's; nothing said, a copy of the
- * host's for this match, as for every other system. */
+ * host's for this match. A DS guest's is said the same way, as each DS is a
+ * console of its own too. Every other system says nothing. */
 static const char *negotiate(int *listener, unsigned system)
 {
 	const bool linked = zn_profiles[system].cable != NULL;

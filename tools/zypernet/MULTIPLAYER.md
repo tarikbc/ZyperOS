@@ -14,7 +14,7 @@ Diatom runs the game. A browser opens one page for every system (`res/web/play`)
 | A USB controller on NES, SNES, N64, GB, GBC or GBA | USB Controller | P1 uses the handheld. P2 uses the controller. The handheld must support USB controllers. |
 | One handheld and a game that takes turns | Take Turns, on a system of `SAME_SYSTEMS` in `src/zypernet/launcher/seats.c` | Both ports read the same buttons. |
 | Two GB or GBC players, with their own saves, in one game or in two editions | Two Handhelds, then Host and Join | Each handheld runs its own game on Gambatte with its own save. |
-| Two handhelds with a Nintendo DS game | Two Handhelds, then Host and Join | Both players open local wireless in the game. |
+| Two handhelds with a Nintendo DS game | Two Handhelds, then Host and Join | Both players open local wireless in the game. Each one with the game plays from their own in-game save. |
 | A handheld and a browser for Nintendo DS | Phone or Computer, then Wi-Fi, hotspot or USB | The host approves the game copy. A WebAssembly worker runs the guest DS. |
 | A spectator | Share Screen | The viewer has no input. |
 
@@ -81,11 +81,15 @@ A link that is late shows in the waits. A handheld that is too slow for the game
 On other systems with two controller ports, the same **Multiplayer** row offers **USB Controller** and **Take Turns**.
 The list has only the rows that the game, its core and the handheld can do (`hub_rows` in `src/multiplayer_screen.c`).
 
-The broker stages the selected game in a private directory. A match uses temporary saves.
+The broker stages the selected game in a private directory. A match uses temporary saves, but for the two kinds below.
 It reads no save and no resume point, and it writes none.
 A solo game that was running ends before the match as Quit ends it, with its save and its resume point.
 Both stay as they are, however the match ends. Cancellation and disconnect remove the session files.
 The default single-player cores stay in place. Two Game Boys on two handhelds play from each player's own save, so they are not such a match.
+
+On Nintendo DS each console is a whole one, and the radio does not ask for the same memory on both. Each player who has the game plays it from their own in-game save, and the rest is as in every match.
+The launcher gives Diatom the save's folder (`battery=`) and the game under the name that it has on the card, so the file is the one of the game alone. Diatom reads it at the start and writes it as in any game: whole, renamed into place, at most a second after the game wrote.
+Sync stands still from before the match until after it. A guest's copy has no such folder, so nothing of it is read or written.
 
 ### Two GBA machines
 
@@ -233,6 +237,7 @@ Run `make check-resident check-db check-zypernet` for the launcher checks.
 
 Run `make check-match-desk` for two launchers and two copies of Diatom in a match with each other.
 It presses the keys of both handhelds, ends the match in four ways and compares every save and state.
+Run `make check-ds-desk` on Linux for two DS, and what is on each card after the match.
 Run `make check-match-menu` for the menu over such a match, row by row, and for what it sends to Diatom.
 
 For a full desktop run, build the launcher with `make native`.

@@ -2958,7 +2958,10 @@ Read the new game prompt before you leave your current game.
   GB, GBC and GBA games use two linked consoles.
   The phone shows the second screen. A USB controller uses the handheld display.
 * On GB and GBC, **Two Handhelds** is the Game Boy's [Link Cable](#link-cable): each player has their own game and their own save.
-  Every other match uses temporary saves. They do not change your regular saves.
+* On Nintendo DS, each player who has the game plays from their own in-game save, and progress in the match stays in it.
+  The game starts again for the match, so save in the game first.
+  A guest without the game plays a temporary copy with no save. A browser has no save.
+* Every other match uses temporary saves. They do not change your regular saves.
 
 See the [mode map](../tools/zypernet/MULTIPLAYER.md) for limits and checks.
 
@@ -3023,7 +3026,7 @@ The host shows what to choose on the other one.
 During solo play, ZyperOS pauses the game while you choose a connection.
 The page says what the match does to your game and your saves, before the press that starts it.
 Press **B** to cancel setup. You can then return to your solo game.
-A match uses separate temporary saves. Only GB and GBC on two handhelds use your own ([Link Cable](#link-cable)).
+A match uses separate temporary saves. GB and GBC on two handhelds use your own ([Link Cable](#link-cable)), and so does Nintendo DS.
 Choose **Phone or Computer** for a browser. Use a trusted network.
 A browser as the Nintendo DS guest needs a copy of the game. The host must approve it.
 **Devices Connected** means the devices can communicate.

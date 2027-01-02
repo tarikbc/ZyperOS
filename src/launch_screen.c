@@ -2002,6 +2002,12 @@ static bool launch_on(app *a)
 	return clean_stop;
 }
 
+void srm_lost_say(void)
+{
+	hometoast_show(&(notice){ .head = T(S_POPUP_SRM_FAILED_HEAD), .body = T(S_POPUP_SRM_FAILED_BODY),
+	                          .art = TOASTART_CARD, .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
+}
+
 /* The covers of a shelf's Grid ahead of its rows in sight let go: the game
  * gets their memory (DESIGN.md 11.47) */
 static void shelf_rest(app *a, sysview *v)
@@ -2948,9 +2954,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 		const bool save_failed = srm_lost_take();
 		*clean_stop = resident && plat_resident_started() && plat_resident_stop_asked() &&
 		              !save_failed && !died && !start_failed && !own_end;
-		if (save_failed)
-			hometoast_show(&(notice){ .head = T(S_POPUP_SRM_FAILED_HEAD), .body = T(S_POPUP_SRM_FAILED_BODY),
-			                          .art = TOASTART_CARD, .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
+		if (save_failed) srm_lost_say();
 	}
 	if (ended_at_once) {
 		tick_theme(a);

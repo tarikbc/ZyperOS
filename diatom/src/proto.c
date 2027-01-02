@@ -451,6 +451,11 @@ static void parse_line(char *line, diatom_msg *out)
 			else strcpy(out->match, v);
 		} else if (!strcmp(field, "system")) snprintf(out->system, sizeof out->system, "%s", v);
 		else if (!strcmp(field, "temporary")) out->temporary = !strcmp(v, "1") ? 1 : !strcmp(v, "0") ? 0 : -1;
+		else if (!strcmp(field, "battery")) {
+			/* Never cut: another folder's save would be this game's */
+			if (out->battery[0] || *v != '/' || strlen(v) >= sizeof out->battery) out->seat = -2;
+			else strcpy(out->battery, v);
+		}
 		else if (!strcmp(field, "novulkan")) out->novulkan = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "firstdisc")) out->firstdisc = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "layout"))
@@ -990,7 +995,7 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * it. An old launcher ignores the key and the line. */
 		/* A launcher must see the capability before it starts a temporary
 		 * session. Older versions ignore unknown RUN fields. */
-		diatom_proto_send("READY\tproto=14\tstate=%s\tshown=1\tbegins=1\ttemporary=1\tradio=1\tmatch=1", running ? "running" : "idle");
+		diatom_proto_send("READY\tproto=14\tstate=%s\tshown=1\tbegins=1\ttemporary=1\tradio=1\tmatch=1\tbattery=1", running ? "running" : "idle");
 		/* A displaced launcher is a vanished one, and every loop already
 		 * knows what that means - the in-game menu resumes the game. Said
 		 * after READY, so the new launcher hears where things stand first. */
