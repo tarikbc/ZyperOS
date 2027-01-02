@@ -4,7 +4,8 @@ CHECKS += check-clipcontrols
 #| beside Diatom's of a clip's, put together from the parts that the launcher drew for it (src/clipcontrols.c,
 #| diatom/src/clipfoot.c), dot for dot in each state, as near as the blend of the SDL in use lets them be, on a
 #| 4:3, a square and a 16:9 screen, light and dark, in English, German and Russian; every word has room with
-#| VHS Effect on, where one code draws both (diatom/src/tapelook.c). KEEP=DIR keeps the pictures
+#| VHS Effect on, where one code draws both (diatom/src/tapelook.c); and the X at the foot of a game's rewind is where
+#| a clip's is. KEEP=DIR keeps the pictures
 
 check-clipcontrols: native
 	@if pkg-config --exists sdl2 2>/dev/null; then \

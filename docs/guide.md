@@ -1933,7 +1933,9 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   There are no marks where the emulator keeps the save to itself, as ZyperOS
   cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
   Neo Geo, MSX2, 3DO and PICO-8.
-- **Save a clip:** press X while you hold Rewind. It saves the last 30
+- **Save a clip:** press X while you hold Rewind. X and **Save a Clip** are at
+  the foot of the picture for as long as you hold it, in every game that
+  clips work for. It saves the last 30
   seconds of play, wherever on the tape you are, and
   [Album](#album) plays it. Clips work for NES, SNES, Game Boy, Game Boy
   Color, Game Boy Advance, Genesis, Sega CD, 32X, Master System, Game

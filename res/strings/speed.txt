@@ -552,7 +552,7 @@ ko = 저장이나 표시로
 ru = К сохранению или метке
 
 [speed.g_clip]
-note = Button Guide: X while Rewind is held.
+note = Button Guide: X while Rewind is held; and at the foot of a rewind, beside X, in place of SAVE A CLIP.
 en = Save a Clip
 zh-Hans = 保存片段
 es = Guardar un clip

@@ -75,13 +75,16 @@ bool tapewords_write(const char *path)
 		S_TAPE_B_CANCELS, S_TAPE_VIDEO_SAVED, S_TAPE_VIDEO_FAILED, S_TAPE_NO_VIDEO,
 		S_TAPE_PRACTICE, S_TAPE_MENU_BACK
 	};
+	/* Words the launcher has for it elsewhere too, in the recorder's capitals
+	 * in Diatom */
+	static const struct { const char *key; str_id said; } TOO[] = { { "SAVE A CLIP", S_SPEED_G_CLIP } };
 	/* With VHS Effect off a recorder's marks are words, and the numbers and
 	 * keys beside them are drawn too */
 	static const struct { const char *key; str_id said; } PLAIN[] = {
 		{ "REW <<", S_HOTKEYS_REWIND }, { "FF >>", S_HOTKEYS_FFWD }, { "SLOW >", S_SPEED_G_SLOW }
 	};
 	static const char ONE[] = "0123456789:.-/+ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	const int n = (int)(sizeof SAID / sizeof *SAID + sizeof PLAIN / sizeof *PLAIN + sizeof ONE - 1 + 1);
+	const int n = (int)(sizeof SAID / sizeof *SAID + sizeof TOO / sizeof *TOO + sizeof PLAIN / sizeof *PLAIN + sizeof ONE - 1 + 1);
 	TTF_Font *f = ui_face_at(PT, true);
 	char tmp[256];
 	out o;
@@ -94,6 +97,7 @@ bool tapewords_write(const char *path)
 	put16(&o, 1);
 	put16(&o, (unsigned)n);
 	for (i = 0; i < sizeof SAID / sizeof *SAID; i++) entry(&o, f, false, T_en(SAID[i]), T(SAID[i]));
+	for (i = 0; i < sizeof TOO / sizeof *TOO; i++) entry(&o, f, false, TOO[i].key, T(TOO[i].said));
 	for (i = 0; i < sizeof PLAIN / sizeof *PLAIN; i++) entry(&o, f, true, PLAIN[i].key, T(PLAIN[i].said));
 	for (i = 0; ONE[i]; i++) entry(&o, f, true, (char[]){ ONE[i], 0 }, (char[]){ ONE[i], 0 });
 	entry(&o, f, true, "|", " \xc2\xb7 ");
