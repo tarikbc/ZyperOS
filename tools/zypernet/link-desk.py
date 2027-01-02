@@ -251,12 +251,14 @@ class End(Handheld):
         choose(self, None if over == 'Connections' else self.host, way, line)
 
     def started(self):
-        """Its game started on this page: Starting stays until the game's own picture, and nothing is between them"""
+        """Its game started on this page: Starting stays until the game's own picture, and nothing is between them.
+        A game that starts paused puts its first frame on the panel and then says PAUSED (diatom's start_paused), and
+        the launcher draws that same frame. The window looks for both, so it can have the frame before the word of it"""
         def since():
             shown = self.shown.read_text().splitlines()
             return shown[len(shown) - 1 - shown[::-1].index(STARTING):]
         self.wait(lambda: since()[-1] == '(game)', "the game's picture")
-        assert since() == [STARTING, *([] if self.blank else ['(picture)']), '(game)'], (self.name, since())
+        assert [s for s in since() if s != '(game)'] == [STARTING, *([] if self.blank else ['(picture)'])], (self.name, since())
 
     def asked(self, why=LEFT):
         """The other one's game went: this one is held, and the answer is the
