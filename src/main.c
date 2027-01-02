@@ -4957,6 +4957,9 @@ void clock24_save(bool on)
  * (plat_usb_power_mode, src/usbpower.h) as the launcher starts and as it
  * changes */
 bool g_usb_auto;
+/* A match waits for the Wi-Fi adapter on the port (usbpower_match_step) */
+static bool g_usb_match;
+bool usb_auto_now(void) { return g_usb_auto || g_usb_match; }
 bool g_usb_host;
 /* A plug that waits for an answer now (it may be asked about, usbrole
  * powers nothing by itself): the corner's USB mark and MENU > USB Device,
@@ -4990,7 +4993,7 @@ static void usb_auto_load(void)
 
 	db_get_str(db_dev(), "usb_accessories", v, sizeof v, "ask");
 	g_usb_auto = !strcmp(v, "auto");
-	if (!plat_usb_port()->host_demand) plat_usb_power_mode(g_usb_auto);
+	if (!plat_usb_port()->host_demand) plat_usb_power_mode(usb_auto_now());
 	/* Back from USB Drive with the cable in: that plug was answered */
 	if (access("/tmp/zyperos_usbdrive_back", F_OK) == 0) {
 		remove("/tmp/zyperos_usbdrive_back");
@@ -5037,7 +5040,15 @@ void usb_auto_save(bool on)
 {
 	g_usb_auto = on;
 	db_set_str(db_dev(), "usb_accessories", on ? "auto" : "ask");
-	plat_usb_power_mode(on);
+	plat_usb_power_mode(usb_auto_now());
+}
+
+void usb_auto_match(bool on)
+{
+	const bool was = usb_auto_now();
+
+	g_usb_match = on;
+	if (usb_auto_now() != was) plat_usb_power_mode(usb_auto_now());
 }
 
 /* Zyper's offer of Automatic (usbpower_offer_after): the player's USB

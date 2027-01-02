@@ -200,6 +200,16 @@ static bool f_own_return(void)
 	return true;
 }
 static void f_own_stop(void)              { say("own_stop"); }
+/* Whether its adapter's port is told that it is waited for, as it changes, and
+ * the looks at it as the network comes up and ends */
+static bool g_waits;
+static unsigned g_wait_ups;
+static void f_own_waits(bool waits)
+{
+	if (waits != g_waits) say("own_waits %d", waits);
+	g_waits = waits;
+	if (!waits) g_wait_ups++;
+}
 static bool f_scan_start(void)            { g_scans++; return g_scan != -2; }
 static int  f_scan_poll(void)             { return g_scan; }
 static int  f_scan_take(zn_own *out, int max)
@@ -377,6 +387,7 @@ static zn_way_calls WAYS = {
 	.cable_up = f_cable_up, .cable_down = f_cable_down, .cable_ready = f_cable_ready,
 	.peer_cable = f_peer_cable, .peer_cable_end = f_peer_cable_end,
 	.own_start = f_own_start, .own_poll = f_own_poll, .own_return = f_own_return, .own_stop = f_own_stop, .own_addr = ZN_HOTSPOT_ADDR,
+	.own_waits = f_own_waits,
 	.scan_start = f_scan_start, .scan_poll = f_scan_poll, .scan_take = f_scan_take,
 	.join_start = f_join_start, .join_poll = f_join_poll, .join_end = f_join_end,
 	.net_addr = f_net_addr, .net_turning = f_net_turning,
@@ -397,6 +408,8 @@ static const char *pin(void)  { return zn_browser_session()->pin; }
 /* A fresh start for each case: everything off, the fakes as they begin */
 static void fresh(void)
 {
+	g_waits = false;
+	g_wait_ups = 0;
 	zn_browser_stop();
 	CHECK(g_hot_name == 0);
 	g_nlog = 0;
@@ -2139,8 +2152,8 @@ static void held_radio(void)
 		close(fd[0]);
 		close(fd[1]);
 		/* One join from its start to the match's end */
-		static const char *const all[] = { "join ZyperOS-NES-A 0001 02:00:00:00:00:01", "join_end", NULL };
-		CHECK(log_is(0, all));
+		static const char *const all[] = { "join ZyperOS-NES-A 0001 02:00:00:00:00:01", "own_waits 1", "own_waits 0", "join_end", NULL };
+		CHECK(log_is(0, all) && g_wait_ups == 2);
 	}
 }
 
@@ -2185,8 +2198,20 @@ static void held_own(void)
 	zn_path_close(&room.path);
 	close(fd[0]);
 	close(fd[1]);
-	static const char *const all[] = { "own_start ZyperOS-NES-A 0001", "own_return", "own_return", "own_stop", NULL };
-	CHECK(log_is(0, all));
+	static const char *const all[] = { "own_start ZyperOS-NES-A 0001", "own_return", "own_waits 1", "own_waits 0",
+	                                   "own_return", "own_waits 1", "own_waits 0", "own_stop", NULL };
+	CHECK(log_is(0, all) && g_wait_ups == 3);
+	/* The match over while it waits: the port is as it was */
+	fresh();
+	g_hs_in = false;
+	g_hs = HOTSPOT_UP;
+	CHECK(zn_path_own(&room.path, &net, true, g_clock) && zn_path_tick(&room.path, g_clock) == ZN_PATH_UP);
+	g_hs = HOTSPOT_FAILED;
+	CHECK(zn_path_tick(&room.path, g_clock) == ZN_PATH_LOST && zn_path_again(&room.path, g_clock));
+	zn_path_tick(&room.path, g_clock + 10);
+	CHECK(g_waits);
+	zn_path_close(&room.path);
+	CHECK(!g_waits);
 }
 
 /* A row stays while its handheld waits, and the cursor goes with it */

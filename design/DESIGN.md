@@ -7299,7 +7299,11 @@ what happened while it was off, so a computer put in its place gets the 2 s
 Automatic gives one). On a port that is powered only when asked (the G350's
 USB Accessories, Off and On) the port is On again at that start, once, when
 no power comes in, and Off again after 10 s when nothing is on it
-(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself came while the player was pressing
+(usbpower_kept_step, 2026-12-24, Board #357). The Wi-Fi adapter of a match
+between two handhelds is the other one: its plug lost contact, the match waits
+on Link lost (11.43), and the game on the screen shows no question. So until the
+match goes on or is over the port is as on Automatic, or On again each time the
+adapter went (usbpower_match_step). And a question that comes by itself came while the player was pressing
 through the menus, and a press meant for them answered it (Discord, 2026-11-11): a
 button that was down as it appeared counts only once let go and pressed
 again, and so does one pressed in its first half second; after that a

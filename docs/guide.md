@@ -2586,9 +2586,10 @@ it, with no replug. USB File Transfer in MENU turns the link on by itself
 too.
 
 An accessory that was powered when you turned the Pixel 2 off is powered again
-at the next start, with no question, and a question that pops up by itself
-ignores a button you were already holding, and any press in its first half
-second, so a press meant for the menu does not answer it.
+at the next start, with no question. So is a Wi-Fi adapter that comes out during
+a match with another handheld, for as long as the match waits. A question that
+pops up by itself ignores a button you were already holding, and any press in
+its first half second, so a press meant for the menu does not answer it.
 
 **MENU > Connections > USB Accessories** sets what happens, as on a phone: **Ask**, the
 default, or **Automatic**, where an accessory gets power two seconds after

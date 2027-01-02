@@ -510,10 +510,32 @@ const char *zn_path_name(const zn_path *p)
 }
 
 static char g_program[CFG_STR * 2];
+/* The adapter's plug on a port that waits to be told (usbpower_match_step) */
+#define PORT_LOOK_MS 200u
+static void own_waits(bool waits)
+{
+	static usbpower_match m;
+	static unsigned looked;
+	const unsigned now = plat_now_ms();
+	const bool demand = plat_usb_port()->host_demand;
+	usb_power p = { 0 };
+	int told;
+
+	if (waits && now - looked < PORT_LOOK_MS) return;
+	looked = now;
+	if (!plat_usb_power(&p)) p.known = false;
+	told = usbpower_match_step(&m, &p, waits, demand, !usbport_free());
+	if (told == USBPOWER_MATCH_NOTHING) return;
+	fprintf(stderr, "multiplayer: %s\n", told == USBPOWER_MATCH_ON ? "the port powers the match's adapter when it is in again"
+	                                                                : "the port is as it was before the match's wait");
+	if (demand) plat_usb_host_demand(told == USBPOWER_MATCH_ON);
+	else usb_auto_match(told == USBPOWER_MATCH_ON);
+}
+
 static zn_way_calls g_ways = {
 	hot_start, hot_poll, way_stop, cable_up, way_stop, cable_ready, peer_cable, peer_cable_end,
 	own_start, own_poll, own_return, own_stop, scan_start, scan_poll, scan_take, join_start, join_poll, join_end, ZN_HOTSPOT_ADDR,
-	net_addr, net_turning, name_start, mdns_poll, name_stop, NULL,
+	own_waits, net_addr, net_turning, name_start, mdns_poll, name_stop, NULL,
 };
 static zn_seat_calls g_seats = {
 	on_resident, on_answer, on_theme, on_guests, on_unshare, on_notice, on_lang, plat_usb_pad, NULL, NULL,

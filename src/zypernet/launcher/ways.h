@@ -66,6 +66,7 @@ typedef struct {
 	bool peer;        /* to another handheld: no page, so no name */
 	char self[48], other[16];   /* `other`: a peer's on the cable, and the host's on its own network */
 	bool host;        /* ZN_WAY_OWN: the network is this handheld's */
+	bool waits;       /* ZN_WAY_OWN: it was up, went, and comes again (zn_path_again) */
 	bool heard, scanning;   /* a scan was begun: the Wi-Fi is owed its end. One runs now. */
 	unsigned scan_at;
 	const char *why;
@@ -122,6 +123,10 @@ typedef struct {
 	int  (*join_poll)(char *addr, size_t n);
 	void (*join_end)(void);
 	const char *own_addr;
+	/* Either part's Wi-Fi adapter on a USB port that gives power only when it
+	 * is told to (src/usbpower.h, usbpower_match_step): true at each pass while
+	 * the network is waited for, false once it is up and at its end */
+	void (*own_waits)(bool waits);
 	/* The network's address, never the hotspot's own; false while there is
 	 * none. No fork (asked a few times a second at most). */
 	bool (*net_addr)(char *addr, size_t n);
