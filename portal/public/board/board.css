@@ -1458,7 +1458,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .foryou .fresh { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin-left: auto; align-self: center; font-size: 13px; color: var(--text-soft); }
 .foryou .fresh[data-new] [role="status"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-ink); }
 @media (min-width: 761px) { .foryou .fresh { order: 1; } .foryou .fyh .showsw { order: 2; margin-left: 0; } }
-@media (scripting: none) { .foryou .fresh { display: none; } }
+@media (scripting: none) { .foryou .fyh .fresh { display: none; } }
 .foryou .showsw button { background: none; font-family: inherit; cursor: pointer; }
 .foryou .showsw button[aria-pressed="true"] { background: var(--ground); }
 .fyh + .fy { margin-top: 12px; }
@@ -1769,6 +1769,12 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 @media (max-width: 760px) {
   .foryou { padding: 12px; border-radius: 18px; }
   .fy > summary { grid-template-columns: minmax(0, 1fr); }
+  /* Refresh at the end of the title's line; its words on a line of their own under it. With no words they take no room but stay for a screen reader */
+  .foryou .fresh { display: contents; }
+  .foryou .fyh h2 { order: -3; align-self: center; }
+  .foryou .fresh .btn { order: -2; margin-left: auto; align-self: center; }
+  .foryou .fresh [role="status"] { order: -1; flex-basis: 100%; }
+  .foryou .fresh [role="status"]:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .fy .who small { display: inline; margin-left: 8px; }
   .fy .fyt { justify-content: flex-start; }
   .fyb .facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
