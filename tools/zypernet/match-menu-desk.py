@@ -25,7 +25,8 @@ import threading
 import time
 
 desk = runpy.run_path(str(Path(__file__).with_name('match-desk.py')))
-LOST, HELD = desk['LOST'], 'The other player paused'
+LEFT, HELD = desk['LEFT'], 'The other player paused'
+WIFI_BACK = '(message)|Bringing the Wi-Fi back...'
 # What a launcher says to Diatom in a match with another handheld. Not here: SAVE,
 # LOAD, RESET, CHEATS, SETOPT and all else that is the game's own or the core's
 MATCH = {'PAUSE', 'RESUMING', 'RESUME', 'SETMAP', 'SETLEVEL', 'SETMUTE', 'SETSPEAKERQUIET', 'SETDISPLAY', 'SETHUD',
@@ -193,10 +194,7 @@ def sheet(h):
     for tile in ('Brightness', 'Volume'):
         h.tap('down', 'Quick Settings', tile)
     h.tap('left')
-    h.tap('down', 'Quick Settings', 'Night Mode')
-    h.tap('right', 'Quick Settings', 'Rumble')
-    for tile in ('Auto Off', 'Multiplayer'):
-        h.tap('right', 'Quick Settings', tile)
+    h.tap('down', 'Quick Settings', 'Multiplayer')
     h.denied(('Quick Settings', 'Multiplayer'))
     h.tap('b', 'Controls')
     h.tap('b')
@@ -221,17 +219,20 @@ def question(h):
 
 def ends(h, other, shelf):
     """The other one quits: what is over the match here closes, with no key, and
-    the word of it is the next thing on the panel. What both sent until then is
-    what a match may send"""
+    the word of it is the next thing on the panel, on the guest after the one of
+    its own Wi-Fi. What both sent until then is what a match may send"""
     at = len(h.shown.read_text().splitlines())
     for one in (h, other):
         said = {line.split('\t')[0] for line in one.sent[one.began:]}
         assert said <= MATCH, (one.name, said - MATCH)
     assert other.state()['focus'] == HELD
     other.tap('x')
+    after = lambda: [line for line in h.shown.read_text().splitlines()[at:] if line != '-']
+    h.wait(lambda: LEFT in after(), 'word of the end')
     h.wait(lambda: h.state()['screen'] == shelf and not h.state()['message'], 'the shelf')
-    after = [line for line in h.shown.read_text().splitlines()[at:] if line != '-']
-    assert after[0] == LOST and after[1].startswith(shelf), (h.name, after)
+    said = after()
+    if said[0] == WIFI_BACK: said = [line for line in said[1:] if not line.startswith(shelf)] + [said[-1]]
+    assert said[0] == LEFT and said[1].startswith(shelf), (h.name, after())
 
 
 def another(tmp):

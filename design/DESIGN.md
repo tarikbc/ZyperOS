@@ -8530,13 +8530,23 @@ A match on one handheld, with a phone, a USB controller or Take Turns, has the s
 
 **A pause between two handhelds.** On the
 six systems where both handhelds run one game, a pause holds both: no frame
-runs without both players' buttons. The other handheld shows the Link Cable's held panel (11.72):
-**Multiplayer** over "The other player paused", X Quit, with its own levels
+runs without both players' buttons. The other handheld shows this section's page as a linked game does (11.72):
+**Multiplayer** over "The other player paused" and three dots, the two handhelds, both lit, with the way between them and nothing moving on it,
+"This game goes on when that one does." and X Quit, with its own levels
 and its own MENU. It goes away by itself when the other player continues. With both
 menus open, both players continue before the game does. MENU with START held
 leaves at once. A match that ends by the other handheld closes each menu,
 page and question over it at once, Quick Settings too, and says why, in a
-status line over the shelf: "Link lost", or that the two games differ.
+status line over the shelf: "The other player left.", "Link lost", or that the
+two games differ.
+
+**A player who leaves is no lost link.** *(First F-Zero X match over Wireless,
+2027-01-02: the player on the Pixel 2 left, and the R36S said "Link lost".)*
+Whatever ends one side, Quit, POWER, Auto Off, a core that stops, its ZyperNet
+says so in the match's own encrypted connection, and is over only once the word
+is there, half a second at most; the launcher stops the network or the cable
+after that. So "Link lost" is a link that broke, and a handheld that went off
+with no time for a word.
 
 **Devices Connected.** The DS lobby confirms the connection between devices.
 Each player still needs the game’s own local wireless menu.
@@ -14090,7 +14100,8 @@ its keys are every system's. What is this one's own:
   edition, open that one first." A guest with no copy gets one for the match,
   which never has a save beside the player's own.
 - A lost link asks what next on the same page: **Link lost**, with **Link
-  Again** and **Keep Playing**, and X is **Quit** (below).
+  Again** and **Keep Playing**, and X is **Quit** (below). When the other player
+  left, the page says "The other player left." in its place.
 
 Each handheld is named by its model, the profile's
 `short_name`, and its radio's last two bytes: "Pixel 2 7F2A", "Brick 0C11"
@@ -14151,15 +14162,34 @@ back, and none was ever saved and loaded with Vulkan.
 **In the linked game:**
 
 - **Linked**, the pages close on both and the two games go on at once, with a
-  notice (11.7): **Multiplayer** over "Linked with Pixel 2 0C11".
+  notice (11.7): **Multiplayer** over "Linked with Pixel 2 0C11". After it both
+  say once what to do, as a DS match does: "Both players, open two-player
+  mode in the game.", with the cable's toast drawing. Linked again, the two know.
 - **A menu on one pauses both games.** A menu open on a Pixel 2 used to
   freeze the R36S it was linked with, and then that game reset itself.
   While a menu (or MENU's lock) is open on one handheld, the
   other one's game is paused too, the moment it next waits on the link,
-  and a panel over it says why: **Multiplayer** over "Pixel 2 0C11 paused
-  its game", "This game goes on when that one does.", X Quit. It goes on by
-  itself when the other one's does; the link lost meanwhile holds it for
-  that instead (below).
+  and this section's page says why: **Multiplayer**, "Pixel 2 0C11 paused
+  its game" and three dots under it, "This game goes on when that one does.",
+  X Quit. It goes on by itself when the other one's does; the link lost
+  meanwhile holds it for that instead (below).
+- **A game waits for the other one.** *(Game Boy over Wireless, 4-in-1 Fun Pak,
+  2027-01-02: the R36S's game was at its title, and the Pixel 2 stood still and
+  did not answer MENU.)* A game that clocks a transfer gets its byte when the
+  other one's game listens, which it does in its two-player mode alone. Until
+  then it stands still, with no time limit and no byte made up, and the
+  handheld does not: MENU, POWER, the levels and Quit work, and the game goes
+  on by itself when the other one listens. In a running match that is at once
+  and nothing shows. Longer than **hold-load**, the page comes: **Multiplayer**,
+  "Waiting" and three dots under it, "Open two-player mode on the other
+  handheld too.", X Quit, and MENU opens this one's own menu.
+
+  The three, a wait, a pause and the link lost, are one page
+  (`stands_still`, src/multiplayer_panel.c). A wait and a pause have no rows,
+  so the two handhelds are the lobby's, 8 units a cell with the Wi-Fi's or
+  the cable's drawing between them (11.43), in the middle of the page with their
+  line in **meta** under them. The other one is lit while it paused and faint
+  while it is waited for, and the way between them stands still.
 - **The link lost holds the game.** *(1.1.1-rc.10 on my Pixel 2 and my
   R36S on one cable, 2026-12-04, Sargon Chess on the 4-in-1 Fun Pak. I
   pulled the cable, and the R36S's game stood still; I quit it on the
@@ -14199,6 +14229,10 @@ back, and none was ever saved and loaded with Vulkan.
   The selected one's line stands under the rows, in two lines' room, so
   nothing moves with the cursor.
 
+  The other player who leaves is no lost link (11.43): "The other player left."
+  stands where "Link lost" does, over the same two answers. A copy has no
+  question then: its match is over, and the shelf says it, as after every match.
+
   The cursor starts on Link Again and B gives it (it loses nothing: the
   game stays held until the two link or the question comes back), X is
   Quit (11.28's **X is Quit**), Up and Down move, Left and Right too, and
@@ -14211,7 +14245,7 @@ back, and none was ever saved and loaded with Vulkan.
 - A stop that brings the Wi-Fi back says "Bringing the Wi-Fi back" while it
   does, a second or two, as File Transfer's hotspot says its own.
 
-**The panel** (src/linkpanel.c), which Sync and Share Games have too: 944 wide, a
+**The panel** (src/linkpanel.c), which Sync and Share Games have: 944 wide, a
 line in **title** **text**, two lines in **meta** **text-soft** under it, and three
 dots in **accent-ink** whose brightest goes round every 300 ms, where they fit (a
 long language's two-line heading takes their room). A code is in **title**
@@ -14276,15 +14310,31 @@ mk/patches/gambatte-link.patch makes the link safe to lose and to pause:
   master for its answer, the slave at its next transfer) asks Diatom to
   hold its game (`RETRO_ENVIRONMENT_PRIVATE | 0x5A4C`, with the socket);
   Diatom holds it inside the frame as a menu does (PAUSED for=link; the
-  launcher's panel over it, src/linked_screen.c's `linked_held`) until the
+  launcher's page over it, src/linked_screen.c's `linked_held`) until the
   socket has something to read (GO, or the link's end), says LINKBACK, and
   goes on at the launcher's RESUME. GO goes only on the connection HOLD
   went on. A frontend that cannot hold
   (RetroArch) waits in the read.
-- **No wait of its own.** A read waits for as long as the other one is
-  there: a paused one says HOLD, and one that went is cut by its launcher
-  (above). Its ten-second wait (SO_RCVTIMEO) read the other player's open
-  menu as a cable pulled, and Double Dragon II reset itself (2026-12-03).
+- **No end of its own to a wait.** A transfer waits for as long as the other
+  one is there: a paused one says HOLD, and one that went is cut by its
+  launcher (above). Its ten-second wait (SO_RCVTIMEO) read the other player's
+  open menu as a cable pulled, and Double Dragon II reset itself (2026-12-03).
+- **The wait is the frontend's.** *(2027-01-02.)* The read for an answer was
+  inside `retro_run`, which did not return while the other game was not on
+  the link, so Diatom heard no MENU, no volume and no stop. Now a read is as
+  long as a frame at most: with no answer in it the frame ends at the
+  transfer, the core asks Diatom (`RETRO_ENVIRONMENT_PRIVATE | 0x5A4E`, with
+  the socket) and `retro_run` returns with no picture. The game's clock
+  stands at the transfer, and the next call goes on from there once the
+  socket has something to read, so the game sees one long transfer and not a
+  byte of its memory is another. Diatom looks at the socket every 16 ms,
+  serves what it serves between two frames, and after RUN's `loadhold=` pauses
+  the game as PAUSED for=linkwait (src/linked_screen.c's `linked_waits`);
+  LINKBACK ends that one too. An answer that is there within the frame, as in
+  every transfer of a running match, costs no system call more than before. A
+  request goes once: a state loaded in the wait goes on waiting for the same
+  byte, and the answer to one that a reset left is nobody's. A frontend that
+  refuses the call (RetroArch) waits in the read.
 - **The other one gone holds the game.** The core never gives the game
   0xFF from a partner that went. The end of a connection that had the
   other one (its close, the launcher's cut, an error), read at a transfer

@@ -3254,6 +3254,10 @@ for as long as they are linked, so its battery goes down faster. Two R36Ses
 cannot link on a cable. A Smart Pro, a Smart Pro S and an RG35XX SP link by
 **Wireless** alone: their ports are no USB host.
 
+Once linked, both players open the game's own two-player mode. If one is there
+first, its page says **Waiting** until the other one is there too, and then the
+game goes on by itself. **MENU** and **X Quit** work meanwhile.
+
 While two games are linked, neither can rewind or go in slow motion: the other
 one would not go with it, and a trade would break. The two games run in
 step, so while a menu is open on one, the other's game is paused too. It says
@@ -3261,7 +3265,8 @@ step, so while a menu is open on one, the other's game is paused too. It says
 
 If the other one goes (the cable comes out, it goes out of range or turns
 off, or its game ends), the game here is held, before it reads anything from the
-missing link, with a question:
+missing link, with a question. Above it stands **The other player left** when that
+one ended the game, and else **Link lost**:
 
 - **Link Again** joins the two again. Choose it on both handhelds. The game goes
   on where it was. **B** is Link Again.

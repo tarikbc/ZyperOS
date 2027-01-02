@@ -219,6 +219,7 @@ static void popup_art(const char *popup, int *art, int *tone)
 		{ "battsave", TOASTART_BATTERY_LOW, TOAST_WARNING },
 		{ "battblind", TOASTART_BATTERY_LOW, TOAST_WARNING },
 		{ "multiplayer_radio", TOASTART_WIFI_3, TOAST_PLAIN },
+		{ "multiplayer_link", TOASTART_LINK, TOAST_PLAIN },
 		{ "seat_joined", TOASTART_PAD, TOAST_DONE },
 		{ "seat", TOASTART_PAD, TOAST_PLAIN },
 		{ "link_lost", TOASTART_LINK_LOST, TOAST_FAILED },
@@ -3442,6 +3443,9 @@ static void shot_compose_once(app *a)
 		} else if (!strcmp(shot_popup, "multiplayer_radio")) {
 			shot_notice_head = T(S_MULTIPLAYER_ROW);
 			snprintf(pbody, sizeof pbody, "%s", T(S_MULTIPLAYER_RADIO_TIP));
+		} else if (!strcmp(shot_popup, "multiplayer_link")) {
+			shot_notice_head = T(S_MULTIPLAYER_ROW);
+			snprintf(pbody, sizeof pbody, "%s", T(S_MULTIPLAYER_LINK_TIP));
 		} else if (!strcmp(shot_popup, "seat_hint")) {
 			/* A known two-player game or a live multiplayer signal. */
 			shot_notice_head = T(S_MULTIPLAYER_ROW);
