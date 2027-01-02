@@ -41,6 +41,8 @@ void linked_lost(app *a);
 /* For a shot: "held", "wait", "lost", or "lost-copy", with the other one's name */
 void linked_shot(app *a, const char *kind, const char *other);
 
+/* A copy's match is over, as the other player left it: until linked_end */
+bool linked_left(void);
 /* The game is over, however it ended */
 void linked_end(app *a);
 

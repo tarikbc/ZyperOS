@@ -27,7 +27,9 @@
 #include "game_menu.h"
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "local:%d: %s\n", __LINE__, #c); exit(1); } } while (0)
@@ -50,12 +52,13 @@ enum scenario { OK, NO_PAD, NO_SUPPORT, SEND_FAIL, CANCEL, POWER, CONTINUE, QUIT
  * P POWER, v DOWN; b and o are no key: after the look before it the other one
  * goes on, or the match is over), and what has to come of it: the lines sent, what is said, how
  * often the menu and the panel that waits were drawn, and what else a pause opened.
- * `alone`: no cable comes into a copy of a Game Boy's game. */
+ * `alone`: no cable comes into a copy of a Game Boy's game. `left`: the other
+ * one's ZyperNet said that its player left, before this one's game ended. */
 typedef struct {
 	const char *name;
 	struct { int result; const char *why; } wait[6];
 	const char *keys, *error;
-	bool crashed, lost, differs, alone;
+	bool crashed, lost, differs, alone, left;
 	const char *sent;
 	int said, menus, held;
 	const char *opened;
@@ -373,6 +376,7 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *r, const char *dir)
 void linked_held(app *a) { opened(a, "held"); }
 void linked_waits(app *a) { opened(a, "waits"); }
 void linked_lost(app *a) { opened(a, "lost"); }
+bool linked_left(void) { return t.pair && t.pair->left && strstr(t.opened, "lost"); }
 void linked_end(app *a) { CHECK(t.pair && t.system->cable && !t.paused); t.unlinked++; }
 static bool by_power;
 void mk_lock_by_power(void) { by_power = true; }
@@ -436,6 +440,10 @@ static const pair_case pairs[] = {
 	/* The other one leaves, under each panel: no press is waited for, and
 	 * nothing is said to a Diatom whose game is over */
 	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_LOST },
+	{ "left in play", { START, END }, "", NULL, .lost = true, .left = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CLOSED },
+	{ "left while held", { START, { RES_PAUSED, "link" }, END }, "..o", NULL, .lost = true, .left = true,
+	  .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CLOSED, .held = 1 },
+	{ "both left", { START, END }, "", NULL, .left = true, .sent = "PAUSE RESUME" },
 	{ "gone under the menu", { START, { RES_PAUSED, "" }, END }, "..o", NULL, .lost = true,
 	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .menus = 3 },
 	{ "gone while held", { START, { RES_PAUSED, "link" }, END }, "..o", NULL, .lost = true,
@@ -445,6 +453,7 @@ static const pair_case pairs[] = {
 	/* No match came of it */
 	{ "another core", { { RES_DEAD, "" } }, "", "differs", .sent = "PAUSE", .said = S_MULTIPLAYER_CORE },
 	{ "gone before it", { { RES_DEAD, "" } }, "", "linklost", .sent = "PAUSE", .said = S_LINK_LOST },
+	{ "the other one left before it", { { RES_DEAD, "" } }, "", "linklost", .left = true, .sent = "PAUSE", .said = S_MULTIPLAYER_CLOSED },
 	{ "left before it", { { RES_DEAD, "" } }, "", "left", .sent = "PAUSE" },
 	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_CONTENT },
 };
@@ -458,6 +467,8 @@ static const pair_case copies[] = {
 	  .sent = "PAUSE RESUME RESUME RESUME", .opened = "cable waits held" },
 	{ "held, then the other one gone", { START, { RES_PAUSED, "link" }, { RES_PAUSED, "linklost" }, END }, "", NULL,
 	  .sent = "PAUSE RESUME RESUME RESUME", .opened = "cable held lost" },
+	{ "the other one left", { START, { RES_PAUSED, "linklost" }, END }, "", NULL, .left = true,
+	  .sent = "PAUSE RESUME RESUME", .said = S_MULTIPLAYER_CLOSED, .opened = "cable lost" },
 	{ "MENU, B", { START, { RES_PAUSED, "" }, END }, ".B", NULL, .sent = "PAUSE RESUME RESUME", .menus = 2, .opened = "cable" },
 	{ "MENU, X", { START, { RES_PAUSED, "" }, END }, ".X", NULL, .sent = "PAUSE RESUME STOP", .menus = 2, .opened = "cable" },
 	{ "MENU, POWER", { START, { RES_PAUSED, "" }, END }, ".P", NULL, .sent = "PAUSE RESUME STOP", .menus = 2, .opened = "cable" },
@@ -472,7 +483,12 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	static const game_entry own = { .file = "own" };
 
 	room = (mp_room){ .session = { .stage = MP_READY, .host = host, .own = host ? MP_OWN : MP_COPY,
-	                               .profile = mp_system(tag), .dir = "/tmp/zn-test" } };
+	                               .profile = mp_system(tag), .dir = "/tmp/zn-test", .fd = -1, .link = -1 } };
+	int says[2];
+	CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, says) && !fcntl(says[0], F_SETFL, O_NONBLOCK));
+	if (c->left) CHECK(write(says[1], "LEFT\n", 5) == 5);
+	room.session.fd = says[0];
+	room.session.known = true;
 	a.running = true;
 	memset(&t, 0, sizeof t);
 	t.pair = c;
@@ -498,6 +514,8 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 	CHECK(t.unlinked == (t.system->cable != NULL));
 	CHECK(!moved && !t.busy && !t.held && !t.paused && !g_ctl_game.on && !g_ctl_game.paused);
 	CHECK(*t.dir && access(t.dir, F_OK) != 0);
+	close(says[0]);
+	close(says[1]);
 }
 
 int main(void)

@@ -3261,7 +3261,8 @@ step, so while a menu is open on one, the other's game is paused too. It says
 
 If the other one goes (the cable comes out, it goes out of range or turns
 off, or its game ends), the game here is held, before it reads anything from the
-missing link, with a question:
+missing link, with a question. Above it stands **The other player left** when that
+one ended the game, and else **Link lost**:
 
 - **Link Again** joins the two again. Choose it on both handhelds. The game goes
   on where it was. **B** is Link Again.

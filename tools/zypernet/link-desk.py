@@ -38,6 +38,7 @@ import signal
 import socket
 import sqlite3
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -50,7 +51,7 @@ spec = importlib.util.spec_from_file_location('gblink_rom', root / 'tools/gblink
 rom = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rom)
 
-ASKED = 'Link lost'
+ASKED, LEFT = 'Link lost', 'The other player left.'
 STARTING = 'Multiplayer|Starting'
 AHEAD, ROUND = 0x100, 4096      # the save: the count and the sum, then the bytes
 MEETING = 0, 1, 3               # of the five to eight parts that it goes in
@@ -257,15 +258,15 @@ class End(Handheld):
         self.wait(lambda: since()[-1] == '(game)', "the game's picture")
         assert since() == [STARTING, *([] if self.blank else ['(picture)']), '(game)'], (self.name, since())
 
-    def asked(self):
+    def asked(self, why=LEFT):
         """The other one's game went: this one is held, and the answer is the
         player's. It came by itself, so a button counts half a second later
-        (USBPOWER_TAKES_MS)"""
-        self.at(ASKED, 'Link Again')
+        (USBPOWER_TAKES_MS). A player who leaves is no lost link"""
+        self.at(why, 'Link Again')
         time.sleep(.6)
 
-    def answer(self, row):
-        self.asked()
+    def answer(self, row, why=LEFT):
+        self.asked(why)
         self.seek(row)
         self.tap('a')
 
@@ -287,6 +288,10 @@ class End(Handheld):
     def shelf(self):
         self.wait(lambda: not self.state()['game'] and not self.state()['message'] and
                   self.state()['screen'] in ('systems', 'games'), 'the shelf')
+
+    def message(self, what=''):
+        """A message, which goes by itself, also while this test waits for the other one"""
+        self.wait(lambda: any(l.startswith('(message)|' + what) for l in self.shown.read_text().splitlines()), f'word of it: {what}')
 
     def level(self):
         """A level key on a page over the game moves the level. The bar says it"""
@@ -351,10 +356,13 @@ class End(Handheld):
 
     def crash(self):
         """The handheld is gone: nothing of it says goodbye or writes any more"""
+        broker = [int(p) for p in subprocess.run(['pgrep', '-P', str(self.launcher.pid), 'zypernet'],
+                                                 capture_output=True, text=True).stdout.split()]
+        gone = *broker, self.launcher.pid, self.diatom.pid
+        for sig in (signal.SIGSTOP, signal.SIGKILL):
+            for p in gone:
+                os.kill(p, sig)
         for p in (self.launcher, self.diatom):
-            p.send_signal(signal.SIGSTOP)
-        for p in (self.launcher, self.diatom):
-            p.kill()
             p.wait()
 
     def card_has(self):
@@ -467,9 +475,9 @@ def cable_out(host, guest, wire):
     for times in (2, 3):
         wire.cut(host, guest)
         for h in (host, guest):
-            h.asked()
+            h.asked(ASKED)
         for h in (host, guest):
-            h.answer('Link Again')
+            h.answer('Link Again', ASKED)
         linked((host, guest), times)
         for h in (host, guest):
             h.links()
@@ -492,8 +500,8 @@ def crash(host, guest, wire):
     host.links(200)
     guest.crash()
     at = guest.took()
-    host.asked()
-    host.answer('Keep Playing')
+    host.asked(ASKED)
+    host.answer('Keep Playing', ASKED)
     host.runs(200)
     host.quit()
     host.shelf()
@@ -514,9 +522,8 @@ def copy_goes(host, guest, wire):
     guest.links(100)
     host.quit()
     host.shelf()
-    guest.asked()
-    guest.tap('down', ASKED, 'Quit')      # no Keep Playing: the copy is for the match
-    guest.tap('a')
+    # The copy is for the match, which is over: no question
+    guest.message(LEFT)
     guest.shelf()
     same([host.kept(), host.took()])
     assert not copies(), copies()
@@ -528,8 +535,7 @@ def emulator_gone(host, guest, wire):
     guest.leave()
     guest.shelf()
     guest.kept()
-    # The message goes by itself, also while this test waits for the other one
-    host.wait(lambda: any(l.startswith('(message)|') for l in host.shown.read_text().splitlines()), 'word of it')
+    host.message()
     host.shelf()
     host.crossed(host.save.read_bytes())
     host.crash()                    # the launcher starts another one on a handheld; here it is this test's

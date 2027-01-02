@@ -187,19 +187,23 @@ static bool setup(app *a, const system_cfg *s, const game_entry *g, const mp_pro
 	return false;
 }
 
+/* This one's game says that the other one is gone: by its player, or the link */
+static const char *gone(mp_session *pair) { return T(mp_left(pair) ? S_MULTIPLAYER_CLOSED : S_LINK_LOST); }
+
 /* Why there is no match, or no more: for a message, NULL for none */
-static const char *ended(int result, bool pair)
+static const char *ended(int result, mp_session *pair)
 {
 	if (result == RES_EXIT) {
 		if (plat_resident_crashed()) return T(S_MULTIPLAYER_CONTENT);
 		if (!pair) return NULL;
-		return plat_resident_linklost() ? T(S_LINK_LOST) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
+		if (linked_left()) return T(S_MULTIPLAYER_CLOSED);
+		return plat_resident_linklost() ? gone(pair) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
 	}
 	if (result != RES_DEAD) return NULL;
 	const char *code = pair ? plat_resident_error() : "";
 	if (!strcmp(code, "left")) return NULL;
-	return T(!strcmp(code, "linklost") ? S_LINK_LOST : !strcmp(code, "differs") ? S_MULTIPLAYER_CORE
-	                                                                               : S_MULTIPLAYER_CONTENT);
+	if (!strcmp(code, "linklost")) return gone(pair);
+	return T(!strcmp(code, "differs") ? S_MULTIPLAYER_CORE : S_MULTIPLAYER_CONTENT);
 }
 
 /* `pair`: with the other handheld of this session, by the DS's radio or with
@@ -335,8 +339,8 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 		g_ctl_game.paused = false;
 	}
 	tip = TIP_NONE;
+	const char *last = ended(result, room ? &room->session : NULL);
 	if (cable) linked_end(a);
-	const char *last = ended(result, pair != NULL);
 	if (last) error = last;
 	if (!pair) {
 		zn_game_over();

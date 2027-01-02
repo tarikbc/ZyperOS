@@ -27,13 +27,14 @@
 static mp_room g_mine;       /* the room of the player's own game */
 static struct {
 	mp_room *room;           /* NULL: no linked game */
-	bool starts, on, copy, told;
+	bool starts, on, copy, told, left;
 	bool host, cable;
 	char tag[CFG_STR], rom[LIB_PATH * 3], title[LIB_NAME], other[32];
 } g;
 
 bool linked_starts(const char *rom) { return g.starts && (!rom || !strcmp(rom, g.rom)); }
 bool linked_on(void) { return g.on; }
+bool linked_left(void) { return g.left; }
 
 static void clear_input(app *a)
 {
@@ -56,6 +57,7 @@ static bool cable_in(app *a)
 		return false;
 	}
 	g.on = true;
+	g.left = false;
 	g.host = s->host;
 	g.cable = g.room->path.way == ZN_WAY_CABLE;
 	snprintf(g.other, sizeof g.other, "%s", s->other);
@@ -91,7 +93,10 @@ static void cable_out(app *a)
  * is on it and B is it: the one that loses nothing. Keep Playing goes on alone,
  * as a Game Boy whose cable is pulled, which some games do not survive; a copy
  * of the other one's game is for the match alone, and has Quit there. X is Quit
- * from either, as in the in-game menu. */
+ * from either, as in the in-game menu.
+ *
+ * The other player who ended the match is no lost link, and the page says that
+ * one left. A copy has no question then: its match is over, as any other one. */
 enum { LOST_AGAIN, LOST_ALONE, LOST_QUIT, LOST_ROWS };
 
 #define LOST_SHOWN 2
@@ -106,7 +111,7 @@ static void lost_show(app *a, const int ids[LOST_SHOWN], int sel)
 	menu_row rows[MP_FIRST + LOST_SHOWN] = {0};
 
 	/* No keys while the question takes none yet (ask_settle) */
-	rows[MP_HEAD] = (menu_row){ T(S_LINK_LOST), g_tiles_hints ? keyhints_legend(keys, 3) : "", false };
+	rows[MP_HEAD] = (menu_row){ T(g.left ? S_MULTIPLAYER_CLOSED : S_LINK_LOST), g_tiles_hints ? keyhints_legend(keys, 3) : "", false };
 	rows[MP_ART].label = g.cable ? "cable" : "wireless";
 	rows[MP_NOTE].label = T(words[ids[sel]][1]);
 	for (int i = 0; i < LOST_SHOWN; i++)
@@ -114,7 +119,7 @@ static void lost_show(app *a, const int ids[LOST_SHOWN], int sel)
 	panel_show(a, PANEL_MULTIPLAYER, T(S_MULTIPLAYER_ROW), rows, MP_FIRST + LOST_SHOWN, sel, 0,
 	           MP_PAGE_LOST | MP_PAGE_WARN, NULL, false, 0, NULL);
 #ifdef ZYPEROS_DESK
-	desk_note_focus(T(S_LINK_LOST), sel, T(words[ids[sel]][0]));
+	desk_note_focus(T(g.left ? S_MULTIPLAYER_CLOSED : S_LINK_LOST), sel, T(words[ids[sel]][0]));
 #endif
 }
 
@@ -138,7 +143,9 @@ static int lost_ask(app *a, SDL_Texture *bg)
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.quit_requested) a->running = false;
 		if (a->in.pressed[IN_POWER] || idle_due(a)) plat_note_power_pressed();
-		if (leaves(a)) { choice = LOST_QUIT; break; }
+		/* Its word can come after the end of its game's connection */
+		g.left = g.left || mp_left(&g.room->session);
+		if (leaves(a) || (g.left && g.copy)) { choice = LOST_QUIT; break; }
 		const int v = in_repeat_axis(&a->in, IN_UP, IN_DOWN), h = in_repeat_axis(&a->in, IN_LEFT, IN_RIGHT);
 		if (v || h) {
 			const in_button b = v < 0 ? IN_UP : v > 0 ? IN_DOWN : h < 0 ? IN_LEFT : IN_RIGHT;
@@ -288,7 +295,8 @@ void linked_shot(app *a, const char *kind, const char *other)
 {
 	const bool copy = !strcmp(kind, "lost-copy");
 
-	g.cable = !strcmp(kind, "lost-cable") || !strcmp(kind, "held-cable") || !strcmp(kind, "wait-cable");
+	g.left = !strncmp(kind, "left", 4);
+	g.cable = !strcmp(kind, "lost-cable") || !strcmp(kind, "left-cable") || !strcmp(kind, "held-cable") || !strcmp(kind, "wait-cable");
 	const int ids[LOST_SHOWN] = { LOST_AGAIN, copy ? LOST_QUIT : LOST_ALONE };
 
 	snprintf(g.other, sizeof g.other, "%s", other);

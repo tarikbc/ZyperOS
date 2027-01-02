@@ -245,9 +245,9 @@ def ends():
                     leave(goes)
                     took = stays.over() - t
                     assert took < .5, (leave.__name__, family, took)
-                    if leave is not game_lets_go:
-                        assert stays.line() in ('ERROR connection', None)
-                        stays.p.wait(timeout=3)
+                    word = stays.line()     # a player who left, and one that is only gone
+                    assert word in (('ERROR connection', None) if leave is killed else ('LEFT',)), (leave.__name__, family, word)
+                    stays.p.wait(timeout=3)
 
 
 def before():

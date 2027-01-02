@@ -8510,7 +8510,16 @@ and its own MENU. It goes away by itself when the other player continues. With b
 menus open, both players continue before the game does. MENU with START held
 leaves at once. A match that ends by the other handheld closes each menu,
 page and question over it at once, Quick Settings too, and says why, in a
-status line over the shelf: "Link lost", or that the two games differ.
+status line over the shelf: "The other player left.", "Link lost", or that the
+two games differ.
+
+**A player who leaves is no lost link.** *(First F-Zero X match over Wireless,
+2027-01-02: the player on the Pixel 2 left, and the R36S said "Link lost".)*
+Whatever ends one side, Quit, POWER, Auto Off, a core that stops, its ZyperNet
+says so in the match's own encrypted connection, and is over only once the word
+is there, half a second at most; the launcher stops the network or the cable
+after that. So "Link lost" is a link that broke, and a handheld that went off
+with no time for a word.
 
 **Devices Connected.** The DS lobby confirms the connection between devices.
 Each player still needs the game’s own local wireless menu.
@@ -14037,7 +14046,8 @@ its keys are every system's. What is this one's own:
   edition, open it first." A guest with no copy gets one for the match, which
   never has a save beside the player's own.
 - A lost link asks what next on the same page: **Link lost**, with **Link
-  Again** and **Keep Playing**, and X is **Quit** (below).
+  Again** and **Keep Playing**, and X is **Quit** (below). When the other player
+  left, the page says "The other player left." in its place.
 
 Each handheld is named by its model, the profile's
 `short_name`, and its radio's last two bytes: "Pixel 2 7F2A", "Brick 0C11"
@@ -14164,6 +14174,10 @@ back, and none was ever saved and loaded with Vulkan.
 
   The selected one's line stands under the rows, in two lines' room, so
   nothing moves with the cursor.
+
+  The other player who leaves is no lost link (11.43): "The other player left."
+  stands where "Link lost" does, over the same two answers. A copy has no
+  question then: its match is over, and the shelf says it, as after every match.
 
   The cursor starts on Link Again and B gives it (it loses nothing: the
   game stays held until the two link or the question comes back), X is

@@ -25,7 +25,7 @@ import threading
 import time
 
 desk = runpy.run_path(str(Path(__file__).with_name('match-desk.py')))
-LOST, HELD = desk['LOST'], 'The other player paused'
+LEFT, HELD = desk['LEFT'], 'The other player paused'
 # What a launcher says to Diatom in a match with another handheld. Not here: SAVE,
 # LOAD, RESET, CHEATS, SETOPT and all else that is the game's own or the core's
 MATCH = {'PAUSE', 'RESUMING', 'RESUME', 'SETMAP', 'SETLEVEL', 'SETMUTE', 'SETSPEAKERQUIET', 'SETDISPLAY', 'SETHUD',
@@ -193,10 +193,7 @@ def sheet(h):
     for tile in ('Brightness', 'Volume'):
         h.tap('down', 'Quick Settings', tile)
     h.tap('left')
-    h.tap('down', 'Quick Settings', 'Night Mode')
-    h.tap('right', 'Quick Settings', 'Rumble')
-    for tile in ('Auto Off', 'Multiplayer'):
-        h.tap('right', 'Quick Settings', tile)
+    h.tap('down', 'Quick Settings', 'Multiplayer')
     h.denied(('Quick Settings', 'Multiplayer'))
     h.tap('b', 'Controls')
     h.tap('b')
@@ -231,7 +228,7 @@ def ends(h, other, shelf):
     other.tap('x')
     h.wait(lambda: h.state()['screen'] == shelf and not h.state()['message'], 'the shelf')
     after = [line for line in h.shown.read_text().splitlines()[at:] if line != '-']
-    assert after[0] == LOST and after[1].startswith(shelf), (h.name, after)
+    assert after[0] == LEFT and after[1].startswith(shelf), (h.name, after)
 
 
 def another(tmp):
