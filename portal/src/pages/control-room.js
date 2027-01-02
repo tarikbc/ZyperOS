@@ -552,7 +552,7 @@ export async function controlRoomPage(req, env, url) {
   const asked = url.searchParams.get("open"), open = STATION_IDS.includes(asked) ? asked : "";
   const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, waiting, body: html`<div class="cr" id="cr" data-stamp="${mark}"${room.reads.mode ? html` data-until="${midnight(room.now)}"` : ""}><h1 class="sr">${tr("Control Room")}</h1>
 ${lane(room, p.id, row, flagged > 0)}${await appQueue(env, p)}
-<div class="notice paused" data-paused role="status"${room.reads.mode ? "" : raw(" hidden")}>${px("warn")}<div>${tr("Live updates are paused until {time}, to save the database's reads. Open the page again to see what is new.", { time: timeTag(midnight(room.now)) })}</div></div>
+<div class="notice paused" data-paused role="status"${room.reads.mode ? "" : raw(" hidden")}>${px("warn")}<div>${tr("Live updates are paused until {time}, to save the database's reads. Press Refresh to see what is new.", { time: timeTag(midnight(room.now)) })}</div></div>
 ${strip(room)}${deck(room, open)}<div class="sheets">${room.stations.map(s => sheet(s, room, open))}</div>
 <div class="crgrid">${alarmsPanel(room)}${machinesPanel(room, p.id)}${logPanel(room)}</div>
 ${sessionsPanel(room)}${sources(room)}</div>` });

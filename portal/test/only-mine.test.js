@@ -98,7 +98,7 @@ describe("the pick", () => {
     expect(laneOf(await pageOf(ana))).toContain('<button name="show" value="all" aria-pressed="true">Everything</button><button name="show" value="mine" aria-pressed="false">Only mine</button>');
     expect(await pick(ana)).toBe("ok");
     const l = laneOf(await pageOf(ana));
-    expect(l).toContain('For you <span class="cnt">0</span></h2><p>Nothing waits for you.</p><form');
+    expect(l).toContain('For you <span class="cnt">0</span></h2><div class="fresh" data-fresh><span role="status"></span><button type="button" class="btn small" data-refresh>Refresh</button></div><p>Nothing waits for you.</p><form');
     expect(l).toContain('</form><p class="gap">Not in this list, for any maintainer: 1</p>');
     expect(l).toContain('value="mine" aria-pressed="true"');
     expect([await has(ana), await has(tarik)]).toEqual([false, true]);

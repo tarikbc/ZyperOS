@@ -194,11 +194,70 @@
       if (el.scrollHeight > el.clientHeight + 1) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "region"); el.setAttribute("aria-label", name); }
       else for (const a of ["tabindex", "role", "aria-label"]) el.removeAttribute(a);
     },
+    // A name for each field or fold of a page that is put in again: a message's
+    // box by its group (an added one has a new id), else the id, else what its
+    // form does; with its place among those of one name. [[name, element]]
+    keys(els) {
+      const seen = new Map();
+      return [...els].map(el => {
+        const form = el.matches("details") ? el.querySelector("form") : el.form;
+        const k = el.name === "message" ? "msg " + el.closest(".msgs").id : el.id || [form && form.getAttribute("action"), el.name || el.className, /^(radio|checkbox)$/.test(el.type) ? el.value : ""].join(" ");
+        const n = seen.get(k) || 0;
+        seen.set(k, n + 1);
+        return [`${k} ${n}`, el];
+      });
+    },
+    // Is a field other than the Board sent it?
+    changed(el) {
+      if (el.options) return el.selectedIndex !== Math.max(0, [...el.options].findIndex(o => o.defaultSelected));
+      return /^(radio|checkbox)$/.test(el.type) ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
+    },
+    // What was typed or picked in the fields, for those of the page put in again
+    keepTyped(els, skip = () => false) {
+      const was = new Map(ZB.keys(els).filter(([, el]) => !skip(el) && ZB.changed(el)).map(([k, el]) => [k, /^(radio|checkbox)$/.test(el.type) ? el.checked : el.value]));
+      return next => { for (const [k, el] of ZB.keys(next)) if (was.has(k)) el[typeof was.get(k) === "boolean" ? "checked" : "value"] = was.get(k); };
+    },
+    // The field with the focus, with its caret: put back in the same field of
+    // the page put in again, which is returned; null when that is not there
+    keepCaret(els, active) {
+      const [name] = ZB.keys(els).find(([, el]) => el === active) || [];
+      if (!name) return () => null;
+      // A radio or a number has no selection, and a number's says so by throwing
+      let at = null;
+      try { if (active.selectionStart != null) at = [active.selectionStart, active.selectionEnd, active.selectionDirection]; } catch {}
+      const top = active.scrollTop;
+      return next => {
+        const [, el] = ZB.keys(next).find(([k]) => k === name) || [];
+        if (!el) return null;
+        el.focus({ preventScroll: true });
+        if (at) el.setSelectionRange(...at);
+        el.scrollTop = top;
+        return el;
+      };
+    },
+    // One press of Refresh. read(): true when the page was read and put in
+    // place, false when it did not come, "later" when an answer was sent
+    // meanwhile; wait(): until no answer is on its way. A press while one runs
+    // does nothing
+    refresher({ wait, read, show }) {
+      let on = false;
+      return async () => {
+        if (on) return;
+        on = true;
+        show("reading");
+        let got = false;
+        try {
+          do { await wait(); got = await read(); } while (got === "later");
+        } finally { on = false; show(got === true ? "done" : "failed"); }
+      };
+    },
     // An open page kept live. Each tick, while the page shows: ask for the
     // Board's stamp, and swap when it is not the page's; with none, or the
     // same for a minute, swap once a minute as before. Never two at once.
+    // held(): a form is in use, so nothing is put in place; hold() says if the
+    // Board has something new meanwhile.
     // until(): the time to which the Board asks for nothing (it saves its reads)
-    watcher({ hidden, busy, stamp, ask, swap, until = () => 0, now = Date.now, every = 60000 }) {
+    watcher({ hidden, busy, stamp, ask, swap, held = () => false, hold = () => {}, until = () => 0, now = Date.now, every = 60000 }) {
       let last = now(), at = false;
       return async () => {
         if (at || hidden() || busy() || now() < until()) return;
@@ -206,6 +265,7 @@
         try {
           const s = await ask().catch(() => null);
           if (hidden() || busy() || now() < until()) return;
+          if (held()) { if (s) hold(s !== stamp()); return; }
           if ((s && s !== stamp()) || now() - last >= every) { last = now(); await swap(); }
         } finally { at = false; }
       };
@@ -1184,27 +1244,48 @@
     // told: a row whose answer was sent just now, with what the Board said. It
     // is busy until its lane is here again, and quiet if that did not come
     const folded = x => !!x.parentElement.closest("details:not([open])");
-    const swap = async told => {
+    // Beside Refresh (src/pages/for-you.js): what the last press gave, or that
+    // there is something new which waits for a form in use
+    const beside = (words, fresh = false) => {
+      const box = cr.querySelector("[data-fresh]");
+      if (!box) return;
+      box.querySelector("[role=status]").textContent = words;
+      box.toggleAttribute("data-new", fresh);
+    };
+    const fields = () => cr.querySelectorAll("textarea, select, input:not([type=hidden], [type=submit], [type=button], [type=file])");
+    // pressed: Refresh was pressed, so a form in use does not hold the page
+    // back. Says true, false when the page did not come, "later" for an answer
+    // on its way
+    const swap = async (told, pressed) => {
       const sure = sends.mark(), stale = () => { const s = cr.querySelector(".crsrc .stale"); if (s) s.hidden = false; };
       try {
         // Not location.href: a ?row= in it would open that row's fold each time
         const r = await fetch(location.pathname + (told ? "?kept" : ""), { credentials: "same-origin", headers: { accept: "text/html", "x-zb-live": "1" } });
         const page = r.ok && new DOMParser().parseFromString(await r.text(), "text/html"), next = page && page.getElementById("cr");
         // An answer can start while the page is read
-        if (!next || [...cr.querySelectorAll(told ? ".busy" : "form:focus-within, .busy")].some(x => !told || !x.closest(`#${CSS.escape(told.row)}`))) return next ? undefined : stale();
+        if (!next) { stale(); return false; }
+        if ([...cr.querySelectorAll(told || pressed ? ".busy" : "form:focus-within, .busy")].some(x => !told || !x.closest(`#${CSS.escape(told.row)}`))) return "later";
         // A step went meanwhile: this page can be from before it. The one that is read after it has it
-        if (!sure()) { if (told) { await sends.idle(); return swap(told); } return; }
+        if (!sure()) { if (told) { await sends.idle(); return swap(told); } return "later"; }
         // After an answer the focus goes to the next row that waits
         const waiting = told ? [...cr.querySelectorAll(".fy:not(.did)")].map(x => x.id) : [], at = told ? waiting.indexOf(told.row) : 0, nextRows = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(0, at)).reverse()];
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg, .fy > summary, .foryou > .fold > summary") : null;
         // For you keeps its open row, a draft's words that were edited and not
         // sent (or an item's number, or a reason to close), the answer picked in
         // place of the suggested one, and a reply's messages as they were left
-        const rows = told ? [told.open && told.row] : [...cr.querySelectorAll(".fy[open]")].map(x => x.id), folds = [...cr.querySelectorAll(".fold[open], .closepick[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy:not([hidden]) :is(textarea, input:not([type]))")].filter(x => x.name !== "message" && x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id])
+        const rows = told ? [told.open && told.row] : [...cr.querySelectorAll(".fy[open]")].map(x => x.id), folds = ZB.keys(cr.querySelectorAll("details:not(.fy)")).filter(([, x]) => x.open).map(([k]) => k), words = [...cr.querySelectorAll(".fy:not([hidden]) :is(textarea, input:not([type]))")].filter(x => x.name !== "message" && x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id])
           .concat([...cr.querySelectorAll(".fy:not([hidden]) .msgs")].filter(g => JSON.stringify(valuesOf(g)) !== g.asked).map(g => [g.id, valuesOf(g), g.closest(".fy").id])), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
         const hadRow = told ? told.row : had && had.matches("summary") ? had.parentNode.id : "";
+        // The other fields: For you's texts, messages and picked answers are above
+        const typed = ZB.keepTyped(fields(), x => !!x.closest(".did, .fy[hidden], .msgs, .opt") || (!!x.id && x.matches(".fy :is(textarea, input:not([type]))")));
+        // The box that is written in stays where it is on the screen
+        const active = document.activeElement, caret = ZB.keepCaret(fields(), active), top = cr.contains(active) ? active.getBoundingClientRect().top : 0;
+        // Refresh and its words stay the same element, so a screen reader hears them
+        const fresh = cr.querySelector("[data-fresh]");
         ZB.keepScroll(content, () => {
           cr.innerHTML = next.innerHTML;
+          const drawn = cr.querySelector("[data-fresh]");
+          if (fresh && drawn) drawn.replaceWith(fresh);
           cr.dataset.stamp = next.dataset.stamp || "";
           cr.dataset.until = next.dataset.until || "";
           ZB.clocks(cr);
@@ -1217,9 +1298,9 @@
         if (places(document) && places(page)) { const now = [...places(page).children]; [...places(document).children].forEach((x, i) => { if (now[i] && x.getAttribute("href") === now[i].getAttribute("href")) x.innerHTML = now[i].innerHTML; }); }
         for (const id of kept.keys()) { const x = document.getElementById(id); if (!x || !x.matches(".did")) kept.delete(id); }
         warnRows();
-        for (const id of folds) { const x = document.getElementById(id); if (x) x.open = true; }
+        for (const [k, x] of ZB.keys(cr.querySelectorAll("details:not(.fy)"))) if (folds.includes(k)) x.open = true;
         for (const id of picked) { const x = document.getElementById(id); if (x) x.checked = true; }
-        holdSays();
+        typed(fields());
         for (const [id, value, from] of words) {
           const x = document.getElementById(id), now = x ? null : document.getElementById(from), form = now && now.querySelector("form.dec");
           if (x && Array.isArray(value)) putMessages(x, value);
@@ -1231,6 +1312,8 @@
             was.append(head, text); form.before(was);
           }
         }
+        // Last, so the button that is held says the answer that is picked
+        holdSays();
         if (told && told.warn) {
           const x = document.getElementById(told.row), p = document.createElement("p");
           if (x) { p.className = "ibres warn"; p.setAttribute("role", "status"); p.textContent = told.warn; x.append(p); }
@@ -1240,7 +1323,12 @@
         const again = told && !told.warn ? (target || cr.querySelector("#fy-answered") || cr).querySelector(":scope > summary") : hadRow ? cr.querySelector(`#${CSS.escape(hadRow)} > summary`) : had && (had.matches(".xpg") ? content() : had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
         // One that was asked for from further down the page is brought into view
         if (again) again.focus({ preventScroll: !(told && told.look) });
-      } catch { stale(); }
+        const box = caret(fields());
+        if (box) scrollBy(0, box.getBoundingClientRect().top - top);
+        // What was said beside Refresh was about the page before this one
+        if (!pressed) beside("");
+        return true;
+      } catch { stale(); return false; }
       finally {
         const x = told && document.getElementById(told.row);
         if (x) for (const b of [x, ...x.querySelectorAll(".busy")]) if (b.classList.contains("busy")) { b.classList.remove("busy"); b.removeAttribute("aria-busy"); if (b === x && !told.warn) { x.classList.add("did"); x.open = false; } }
@@ -1248,8 +1336,11 @@
     };
     const tick = ZB.watcher({
       hidden: () => document.hidden,
-      // Not under a name being typed, and not under an answer on its way
-      busy: () => sends.busy() || !!cr.querySelector("form:focus-within, .busy"),
+      // Not under an answer on its way, nor beside a press of Refresh. Under a
+      // name being typed the stamp is asked, and the page waits
+      busy: () => sends.busy() || !!cr.querySelector(".busy, [data-refresh][aria-busy]"),
+      held: () => !!cr.querySelector("form:focus-within"),
+      hold: fresh => { if (fresh) beside(T("New changes"), true); else if (cr.querySelector("[data-fresh][data-new]")) beside(""); },
       stamp: () => cr.dataset.stamp,
       until: () => Number(cr.dataset.until) || 0,
       ask: async () => {
@@ -1269,6 +1360,37 @@
       reading = false;
     };
     document.addEventListener("zb-reread", e => (e.detail ? swap(e.detail) : again()));
+    // No answer is on its way: those of For you, and a card's
+    const idle = () => new Promise(done => {
+      const look = () => {
+        if (sends.busy()) return sends.idle().then(look);
+        if (!cr.querySelector(".busy")) return done();
+        const seen = new MutationObserver(() => { seen.disconnect(); look(); });
+        seen.observe(cr, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+      };
+      look();
+    });
+    // Refresh reads the page now, also under a form in use and while live
+    // reading is paused: one press is one read
+    let onButton = false;
+    const press = ZB.refresher({
+      wait: idle,
+      read: () => swap(null, true),
+      show: state => {
+        const b = cr.querySelector("[data-refresh]"), reading = state === "reading";
+        if (!b) return;
+        if (reading) onButton = document.activeElement === b;
+        b.disabled = reading;
+        if (reading) b.setAttribute("aria-busy", "true"); else b.removeAttribute("aria-busy");
+        b.textContent = reading ? T("Reading…") : T("Refresh");
+        beside(reading ? "" : state === "done" ? T("Up to date, {time}", { time: ZB.localTime(new Date().toISOString()) }) : T("That did not arrive. Try again."));
+        // A disabled button loses the keyboard's focus: it gets it back
+        if (!reading && onButton && (document.activeElement === document.body || !document.activeElement)) b.focus({ preventScroll: true });
+      },
+    });
+    // A mouse or a finger leaves the caret where it is
+    cr.addEventListener("mousedown", e => { if (e.target.closest("[data-refresh]")) e.preventDefault(); });
+    cr.addEventListener("click", e => { if (e.target.closest("[data-refresh]")) press(); });
     // The tab shows again: at once
     document.addEventListener("visibilitychange", tick);
   }

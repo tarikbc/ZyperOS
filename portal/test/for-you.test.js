@@ -226,7 +226,7 @@ async function everyKind() {
 describe("the lane on the page", () => {
   it("is the first thing on it, with the count and one closed row for each", async () => {
     const { c, id, shared } = await everyKind(), t = await pageOf(c);
-    expect(t).toMatch(/<h1 class="sr">Control Room<\/h1>\s*<section class="foryou" id="for-you" data-undo="10000"><div class="fyh"><h2>For you <span class="cnt some">6<\/span><\/h2><p>Each one waits for your answer. Contributors come first.<\/p>/);
+    expect(t).toMatch(/<h1 class="sr">Control Room<\/h1>\s*<section class="foryou" id="for-you" data-undo="10000"><div class="fyh"><h2>For you <span class="cnt some">6<\/span><\/h2><div class="fresh" data-fresh>.*?<\/div><p>Each one waits for your answer. Contributors come first.<\/p>/);
     expect(t.indexOf('id="for-you"')).toBeLessThan(t.indexOf('class="crtop"'));
     expect(idsOf(t)).toEqual(["pr-955", "alarm-contributors", `close-${shared}`, "session-s1", expect.stringMatching(/^(post|item)-\d+$/), expect.stringMatching(/^(post|item)-\d+$/)]);
     expect(idsOf(t)).toContain(`item-${id}`);
@@ -322,7 +322,7 @@ describe("the lane on the page", () => {
   });
   it("is one short row when nothing waits, and does not say so for a source that gave nothing", async () => {
     const [c, me] = await maint();
-    expect(laneOf(await pageOf(c))).toMatch(/For you <span class="cnt">0<\/span><\/h2><p> <span class="gap">GitHub did not answer yet\.<\/span><\/p><form [^>]*class="showsw"[^>]*>(<button [^>]*>[^<]+<\/button>){2}<\/form><\/div>\s*$/);
+    expect(laneOf(await pageOf(c))).toMatch(/For you <span class="cnt">0<\/span><\/h2><div class="fresh" data-fresh>.*?<\/div><p> <span class="gap">GitHub did not answer yet\.<\/span><\/p><form [^>]*class="showsw"[^>]*>(<button [^>]*>[^<]+<\/button>){2}<\/form><\/div>\s*$/);
     await github([]);
     expect(laneOf(await pageOf(c))).toContain("<p>Nothing waits for you.</p>");
     const { id } = await newMachine(env, me, "My <Mac>");
