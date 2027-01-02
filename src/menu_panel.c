@@ -1273,12 +1273,11 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			if (w > 1.0f) w = 1.0f;
 
 			/* Off the fill a working row is **text-soft** and a placeholder
-			 * one step quieter, and a message is **text-soft** either way;
+			 * one step quieter;
 			 * on the fill every label is **on-accent**, whole (DESIGN.md
 			 * 11.3: the focused row's label and value are on-accent, and the
 			 * mock draws a focused placeholder no quieter). */
-			lc = col_mix(rows[i].live || (vcolors && vcolors[i] == VCOL_MESSAGE)
-			             ? UI_TEXT_SOFT : UI_TEXT_DIM, on, w);
+			lc = col_mix(rows[i].live ? UI_TEXT_SOFT : UI_TEXT_DIM, on, w);
 			sel_w = w;
 		}
 		/* A value is **text-dim** off the fill, or **accent-ink** for an
@@ -1461,17 +1460,20 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		} else if (two_col) {
 			char lbl[192], val[192];
 			/* g_row_icon's square, three quarters of the row, and the row
-			 * drawn after it as if it started there; put back below */
+			 * drawn after it as if it started there; put back below. A
+			 * row it has no picture for starts at the content's edge */
 			int icon_x0 = content_x, icon_w0 = content_w;
 
 			if (g_row_icon) {
 				int isz = row_h * 3 / 4;
 				SDL_Texture *it = g_row_icon(i);
 
-				if (it) SDL_RenderCopy(a->r, it, NULL, &(SDL_Rect){
-					content_x, y + (ROW_H(rows[i]) - isz) / 2, isz, isz });
-				content_x += isz + pad / 2;
-				content_w -= isz + pad / 2;
+				if (it) {
+					SDL_RenderCopy(a->r, it, NULL, &(SDL_Rect){
+						content_x, y + (ROW_H(rows[i]) - isz) / 2, isz, isz });
+					content_x += isz + pad / 2;
+					content_w -= isz + pad / 2;
+				}
 			}
 			/* A picture before the label (MENU_ART_MARK): from the row's
 			 * left, in the box an asked thing's row gives it, and this

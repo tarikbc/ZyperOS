@@ -17,7 +17,8 @@ bool multiplayer_local(app *a, const system_cfg *s, const game_entry *g, mp_loca
  * without one, every other one the same game on both. One menu, one way out.
  * It says by itself what went wrong. The room stays the caller's to close, and
  * its way is moved along until the match is over; `game` is this handheld's
- * own that it hosts, which a guest has none of. */
+ * own: the one that it hosts, and a DS guest's, which each play from their
+ * own save. NULL for a guest's copy. */
 bool multiplayer_wireless(app *a, mp_room *room, const game_entry *game);
 
 /* The match this handheld is in, from its start to its end, NULL for none:
@@ -31,12 +32,20 @@ typedef struct {
 	 * any other and the shelf's as ever: no `sys` and `game` here, and its
 	 * saves, its states and its achievements are the player's own */
 	bool own_saves;
+	/* A DS's own game: its in-game save is the player's, and all else is of
+	 * this match alone, as a state or a cheat would part it from the radio */
+	bool own_battery;
 } match_play;
 const match_play *match_playing(void);
-/* One whose saves and settings are of this match alone */
+/* One whose states, achievements and settings are of this match alone, and its
+ * in-game save too without own_battery */
 bool match_temporary(void);
 /* The cable came into the game that runs, or is out of it */
 void match_linked(bool on, bool own);
+
+/* Two linked Game Boy games have begun: what both players do next is said
+ * once, as it is for a DS match's */
+void multiplayer_link_tip(void);
 
 /* From the game tick while the resident owns the screen. */
 void multiplayer_local_tick(void);

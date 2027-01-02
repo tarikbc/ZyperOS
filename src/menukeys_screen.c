@@ -547,7 +547,7 @@ bool mk_say_into(SDL_Renderer *r)
 
 void mk_card_full(void)
 {
-	hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_MESH_CARD_FULL), false);
+	hometoast_sentences(TOASTART_SD, TOAST_WARNING, T(S_MESH_CARD_FULL), false);
 }
 
 void mk_overlay(SDL_Renderer *r)

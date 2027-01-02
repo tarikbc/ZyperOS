@@ -379,10 +379,12 @@ static void line(mp_session *s, const char *msg)
 		s->stage = s->phone ? MP_SEND : MP_TRANSFER;
 	} else if (!s->phone && s->stage == MP_TRANSFER && !strncmp(msg, "COPIED ", 7)) {
 		if (!size(msg + 7, s->bytes, &s->copied)) { fail(s, MP_FAILED); return; }
-	} else if (!s->host && s->stage == MP_CHECK && s->profile->cable && s->own == MP_COPY && !strncmp(msg, "OWN ", 4)) {
+	} else if (!s->host && s->stage == MP_CHECK && zn_own_saves(s->profile) && s->own == MP_COPY && !strncmp(msg, "OWN ", 4)) {
 		unsigned at;
 		if (!size(msg + 4, 1u << 24, &at)) { fail(s, MP_FAILED); return; }
 		s->own = (int)at;
+	} else if (!s->phone && (s->stage == MP_READY || s->stage == MP_CABLED) && !strcmp(msg, "LEFT")) {
+		s->left = true;
 	} else if (s->stage == MP_READY && s->up && s->link >= 0 && !strcmp(msg, "LINKED")) {
 		s->stage = MP_CABLED;
 	} else if ((s->stage == MP_CHECK || s->stage == MP_TRANSFER || s->stage == MP_START) &&
@@ -460,6 +462,12 @@ bool mp_up(mp_session *s)
 {
 	if (s->stage != MP_READY || !s->profile->cable || s->up) return false;
 	return s->up = tell(s, "UP\n", 3);
+}
+
+bool mp_left(mp_session *s)
+{
+	while (!s->left && hear(s)) {}
+	return s->left;
 }
 
 /* The line that the program named, as it counts them (broker.c's lookup) */

@@ -63,7 +63,9 @@ One Unix sequence packet carries one wireless record. TLS adds a two-byte length
 The radio transport keeps one pending frame in each direction. It uses no per-packet heap allocation.
 An idle sender sends a zero length every five seconds. The core never receives this heartbeat.
 Fifteen seconds without a complete record ends the link.
-Each instance uses temporary saves, generated firmware and a separate virtual MAC address.
+Each player who has the game uses their own save, and the BIOS and firmware files that the game has alone.
+A copy of the host's game has a temporary save and generated firmware. The guest's adapter keeps the two
+[MAC addresses](ds/README.md#one-address-for-two-consoles) apart if they are the same.
 **MENU** opens the in-game menu. A pause on one device can interrupt a time-sensitive game on the other.
 The [six other systems](MULTIPLAYER.md#a-pause) pause both devices together.
 

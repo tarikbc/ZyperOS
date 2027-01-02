@@ -1791,6 +1791,7 @@ static unsigned fit_said[4096];
 static void fit_say(const char *what, const char *head, const char *s)
 {
 	if (fit_away) return;
+	s = private_plain(s);    /* as it is drawn: a name's tag never is */
 	char line[1100], *o;
 	size_t at = 0;
 	unsigned h = 5381;

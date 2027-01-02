@@ -135,18 +135,32 @@ ko = 아직 확인 안 됨
 ru = Ещё не проверялись
 
 [cheevos.unchecked_said]
-note = The message when A is pressed on that row: how the game gets its achievements - its first play with Wi-Fi, or MENU > Downloads' Download (radl.key_download) for every game at once - and that they then work offline. One sentence or two, balanced onto up to four lines.
-en = This game's achievements come the first time you play it with Wi-Fi, or with Download in MENU > Downloads. Then they work offline too.
-zh-Hans = 第一次连接 Wi-Fi 玩这个游戏时会获取它的成就，也可以在 MENU > 下载 中下载。之后离线也能使用。
-es = Los logros de este juego llegan la primera vez que lo juegas con Wi-Fi, o con Descargar en MENU > Descargas. Luego funcionan sin conexión.
-pt-BR = As conquistas deste jogo chegam na primeira vez que você joga com Wi-Fi, ou com Baixar em MENU > Downloads. Depois funcionam offline também.
-fr = Les succès de ce jeu arrivent la première fois que vous y jouez avec le Wi-Fi, ou avec Télécharger dans MENU > Téléchargements. Ils marchent ensuite hors ligne.
-de = Die Erfolge dieses Spiels kommen beim ersten Spielen mit WLAN oder mit Laden unter MENU > Downloads. Danach gehen sie auch offline.
-ja = このゲームの実績は、Wi-Fi に接続して初めて遊んだとき、または MENU > ダウンロード で取得されます。その後はオフラインでも使えます。
-it = Gli obiettivi di questo gioco arrivano la prima volta che ci giochi con il Wi-Fi, o con Scarica in MENU > Download. Poi funzionano anche offline.
-vi = Thành tích của trò chơi này sẽ có khi bạn chơi lần đầu với Wi-Fi, hoặc khi dùng Tải về trong MENU > Tải xuống. Sau đó chúng dùng được cả khi không có mạng.
-ko = Wi-Fi에 연결해 처음 실행하거나 MENU > 다운로드에서 받으면 도전 과제를 오프라인에서도 사용할 수 있습니다.
-ru = Достижения этой игры появятся при первом запуске с Wi-Fi или через «Скачать» в MENU > Загрузки. После этого они работают и без сети.
+note = The toast when A is pressed on that row: how the game gets its achievements, its first play with Wi-Fi or MENU > Downloads (for every game at once). A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, three lines in all in English and four at most in any language. The whole of it is on the achievements page (cheevos.unchecked_page).
+en = Achievements are not here yet. Play once with Wi-Fi, or get them in MENU > Downloads.
+zh-Hans = 成就还没下载。请连接 Wi-Fi 玩一次，或在 MENU > 下载 中下载。
+es = Todavía no están los logros. Juega una vez con Wi-Fi, o descárgalos en MENU > Descargas.
+pt-BR = As conquistas ainda não chegaram. Jogue uma vez com Wi-Fi, ou baixe em MENU > Downloads.
+fr = Les succès ne sont pas encore là. Jouez une fois avec le Wi-Fi, ou prenez-les dans MENU > Téléchargements.
+de = Die Erfolge fehlen noch. Spiele einmal mit WLAN oder lade sie unter MENU > Downloads.
+ja = 実績はまだありません。Wi-Fi に接続して一度遊ぶか、MENU > ダウンロード で取得してください。
+it = Mancano ancora gli obiettivi. Gioca una volta con il Wi-Fi, o scaricali da MENU > Download.
+vi = Chưa có thành tích. Chơi một lần với Wi-Fi, hoặc tải trong MENU > Tải xuống.
+ko = 도전 과제가 아직 없어요. Wi-Fi를 켜고 한 번 실행하거나 MENU > 다운로드에서 받으세요.
+ru = Достижений ещё нет. Сыграйте раз с Wi-Fi или скачайте их в MENU > Загрузки.
+
+[cheevos.unchecked_page]
+note = The page's words in Quick Settings' achievements for such a game: how it gets its achievements - its first play with Wi-Fi, or MENU > Downloads' Download (radl.key_download) for every game at once - and that they then work offline. The short of it, on a toast, is cheevos.unchecked_said.
+en = This game's achievements are not here yet. Play it once with Wi-Fi, or use Download in MENU > Downloads. Then they work offline too.
+zh-Hans = 这个游戏的成就还没下载。请连接 Wi-Fi 玩一次，或在 MENU > 下载 中下载。之后离线也能使用。
+es = Faltan los logros de este juego. Juégalo una vez con Wi-Fi o usa Descargar en MENU > Descargas. Luego funcionan sin conexión.
+pt-BR = Faltam as conquistas deste jogo. Jogue uma vez com Wi-Fi ou use Baixar em MENU > Downloads. Depois elas funcionam offline também.
+fr = Les succès de ce jeu manquent encore. Jouez-y une fois avec le Wi-Fi, ou utilisez Télécharger dans MENU > Téléchargements. Ils marchent ensuite hors ligne.
+de = Die Erfolge dieses Spiels fehlen noch. Spiele es einmal mit WLAN oder nutze Laden unter MENU > Downloads. Danach gehen sie auch offline.
+ja = このゲームの実績はまだありません。Wi-Fi に接続して一度遊ぶか、MENU > ダウンロード で取得してください。その後はオフラインでも使えます。
+it = Mancano gli obiettivi di questo gioco. Giocaci una volta con il Wi-Fi o usa Scarica in MENU > Download. Poi funzionano anche offline.
+vi = Trò chơi này chưa có thành tích. Hãy chơi một lần với Wi-Fi, hoặc dùng Tải về trong MENU > Tải xuống. Sau đó không cần mạng vẫn dùng được.
+ko = 이 게임의 도전 과제가 아직 없어요. Wi-Fi를 켜고 한 번 실행하거나 MENU > 다운로드에서 받으세요. 그러면 오프라인에서도 쓸 수 있어요.
+ru = Достижений этой игры ещё нет. Сыграйте раз с Wi-Fi или нажмите «Скачать» в MENU > Загрузки. Потом они работают и без сети.
 
 [cheevos.not_system]
 note = The game info screen and the in-game menu: the Achievements row's value for a game of a system whose games ZyperOS cannot identify for RetroAchievements (the Sega CD, the Saturn: discs of systems with no reader here). It stays so whatever the network, and A on it does nothing. A value, begun with a capital; it stands for the achievements (plural).

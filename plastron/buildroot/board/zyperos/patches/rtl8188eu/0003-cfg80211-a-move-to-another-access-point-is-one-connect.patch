@@ -1,0 +1,65 @@
+From: ZyperOS
+Subject: [PATCH] cfg80211: a move to another access point is one connect
+
+On a home network with two access points (a router and a repeater, or the two
+of a mesh) a move from one to the other ended in "pre-shared key may be
+incorrect", with cfg80211's warning in __cfg80211_connect_result() before it.
+
+wpa_supplicant moves with one connect that names the access point it leaves.
+The join finds the old link, leaves it (rtw_select_and_join_from_scanned_queue)
+and says so, in the middle of that connect. cfg80211 takes the report once the
+connect has returned and forgets the SSID with the link, so the result that
+follows names a network it cannot find: it warns, holds no link, and refuses
+the new network's keys. A disconnect then does not reach the driver either,
+with no SSID held, and the next connect finds the driver still on the network.
+
+The old link's end also puts a reset of securitypriv in the driver's queue,
+ahead of the join. By then connect has written the next network's security
+there. After the reset rtw_cfg80211_set_encryption() sees no 802.1X and puts no
+key in, with no error.
+
+Neither belongs to a link that a join replaces. The driver's own roaming leaves
+both out already; now so does a join that cfg80211 asked for. The result of
+that connect is what cfg80211 is told: the new link, or the end of the old one
+where the join fails (0002's link_told is still set). The kernel's rtl8723bs
+keeps that report back in the same place (not_indic_disco).
+---
+--- a/ieee80211.h
++++ b/ieee80211.h
+@@ -539,6 +539,7 @@ struct ieee80211_snap_hdr {
+ #define WLAN_REASON_CLASS3_FRAME_FROM_NONASSOC_STA 7
+ #define WLAN_REASON_DISASSOC_STA_HAS_LEFT 8
+ #define WLAN_REASON_STA_REQ_ASSOC_WITHOUT_AUTH 9
++#define WLAN_REASON_NEXT_JOIN 65532 /* a join takes the place of the link */
+ #define WLAN_REASON_ACTIVE_ROAM 65533
+ #define WLAN_REASON_JOIN_WRONG_CHANNEL       65534
+ #define WLAN_REASON_EXPIRATION_CHK 65535
+--- a/mlme_linux.c
++++ b/mlme_linux.c
+@@ -276,6 +276,15 @@ void rtw_os_indicate_disconnect(_adapter *adapter,  u16 reason, u8 locally_gener
+ 
+ 	netif_carrier_off(adapter->pnetdev); /* Do it first for tx broadcast pkt after disconnection issue! */
+ 
++	/*
++	 * The connect that cfg80211 asked for is still open and its result
++	 * replaces the link there; told of an end now, cfg80211 would forget
++	 * the SSID of the network to come. And securitypriv is that
++	 * network's already: a reset would run before the join does.
++	 */
++	if (reason == WLAN_REASON_NEXT_JOIN)
++		return;
++
+ #ifdef CONFIG_IOCTL_CFG80211
+ 	rtw_cfg80211_indicate_disconnect(adapter,  reason, locally_generated);
+ #endif /* CONFIG_IOCTL_CFG80211 */
+--- a/rtw_mlme.c
++++ b/rtw_mlme.c
+@@ -3201,7 +3201,7 @@ candidate_exist:
+ 		RTW_INFO("%s: _FW_LINKED while ask_for_joinbss!!!\n", __func__);
+ 
+ 		rtw_disassoc_cmd(adapter, 0, true);
+-		rtw_indicate_disconnect(adapter, 0, false);
++		rtw_indicate_disconnect(adapter, WLAN_REASON_NEXT_JOIN, false);
+ 		rtw_free_assoc_resources(adapter, 0);
+ 	}
+ 

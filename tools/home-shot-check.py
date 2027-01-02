@@ -100,7 +100,7 @@ for theme,extra in (('light',()),('dark',('--song','Posters'))):
                 f'{theme}: the frame at {ph} changed {box}, outside the focus square'
     assert moved, f'{theme}: no atlas frame changed between 0 and 1200 ms'
     print(f'{theme}: the focus frames looked at',flush=True)
-# The replug message up (src/usbdrive_screen.c, replug_draw_at; DESIGN.md 11.36): over the
+# The replug message up, a toast that stands (src/usbdrive_screen.c, replug_say; DESIGN.md 11.36): over the
 # focused machine, which a focus frame would draw over it (2026-11-10, on the
 # device). A frame with the message is a whole frame, so the part asked for
 # is the whole one, the message on top.

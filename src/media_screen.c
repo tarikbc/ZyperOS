@@ -195,7 +195,7 @@ static void media_read_card(media_view *v)
 		mf_file_settle(v->roms, v->folder, v->stem);
 		/* One of the player's own that has no place here is in Album from now */
 		if (coverkeep_out(P_CARD, v->roms, v->folder, v->stem)) {
-			hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_MEDIA_KEPT), true);
+			hometoast_sentences(TOASTART_CAMERA, TOAST_PLAIN, T(S_MEDIA_KEPT), true);
 			shots_changed();
 		}
 	}
@@ -676,13 +676,31 @@ static void media_snap(media_view *v)
 	snapv_update(v->a->r);
 }
 
+/* The cover of the game named `stem` is as it was: its name leaves no room
+ * for a picture's, or the card did not take it */
+void media_cover_unchanged(const char *stem)
+{
+	if (mf_file_name_fits(stem)) hometoast_sentences(TOASTART_CAMERA, TOAST_FAILED, T(S_MEDIA_UNCHANGED), true);
+	else hometoast_sentences(TOASTART_CAMERA, TOAST_WARNING, T(S_MEDIA_NAME_LONG), true);
+}
+
+void media_no_picture(void)
+{
+	hometoast_sentences(TOASTART_CAMERA, TOAST_WARNING, T(S_MEDIA_NOT_PICTURE), true);
+}
+
+static void media_failed(void)
+{
+	hometoast_sentences(TOASTART_CAMERA, TOAST_FAILED, T(S_MEDIA_FAILED), true);
+}
+
 /* The card did not take it: said, and the page is what is on the card */
 static void media_unchanged(media_view *v)
 {
 	uisound_play(DS_SOUND_DENY);
 	media_read_card(v);
-	result_message(v->a, T(S_MEDIA_ROW), T(mf_card_full() ? S_GAMEMENU_SYSTEM_FULL :
-	                                       mf_file_name_fits(v->stem) ? S_MEDIA_UNCHANGED : S_MEDIA_NAME_LONG));
+	if (mf_card_full()) hometoast_sentences(TOASTART_SD, TOAST_WARNING, T(S_GAMEMENU_SYSTEM_FULL), true);
+	else media_cover_unchanged(v->stem);
 }
 
 /* A on Change Cover's page: the screenshot the cover, or Before put back.
@@ -750,7 +768,7 @@ static void media_pick(media_view *v)
 	}
 	if (st->c[c].full_st == MFT_FAILED) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(v->a, T(S_MEDIA_ROW), T(S_MEDIA_FAILED));
+		media_failed();
 		return;
 	}
 	if (st->c[c].full_st != MFT_HAVE) { uisound_play(DS_SOUND_DENY); return; }
@@ -779,7 +797,7 @@ static void media_row_act(media_view *v)
 	case MR_GET:
 		if (mf_unreachable(st)) {
 			uisound_play(DS_SOUND_DENY);
-			result_message(a, T(S_MEDIA_ROW), MSG_NEEDS_WIFI);
+			say_needs_wifi();
 			break;
 		}
 		if (!mf_get_video()) { uisound_play(DS_SOUND_DENY); break; }
@@ -850,7 +868,7 @@ static void media_run(app *a, int owner, const game_entry *g, bool own)
 				v->changed = true;
 				media_read_card(v);
 			} else {
-				result_message(a, T(S_MEDIA_ROW), T(S_MEDIA_FAILED));
+				media_failed();
 			}
 		}
 		nt = media_tiles(v);
@@ -893,7 +911,7 @@ static void media_run(app *a, int owner, const game_entry *g, bool own)
 				else if (v->pg.rows[v->row].live) media_row_act(v);
 				else {
 					uisound_play(DS_SOUND_DENY);
-					if (mf_unreachable(st)) result_message(a, T(S_MEDIA_ROW), MSG_NEEDS_WIFI);
+					if (mf_unreachable(st)) say_needs_wifi();
 				}
 			}
 		}
@@ -1157,25 +1175,20 @@ void media_shot(app *a)
 		confirm_preview(a, CQ_MEDIA_VIDEO_DELETE, T(S_MEDIA_DELETE_ASK));
 	} else if (!strcmp(name, "kept")) {
 		/* A cover of the player's own that went to Album */
-		hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_MEDIA_KEPT), true);
+		hometoast_sentences(TOASTART_CAMERA, TOAST_PLAIN, T(S_MEDIA_KEPT), true);
 		media_draw(a, &v);      /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 	} else if (!strcmp(name, "failed") || !strcmp(name, "unchanged") || !strcmp(name, "long-name") || !strcmp(name, "not-picture")) {
 		/* A picture or a video that did not come, or a cover that the card
-		 * did not take, as result_message says it */
-		const char *text = T(*name == 'f' ? S_MEDIA_FAILED : *name == 'l' ? S_MEDIA_NAME_LONG : *name == 'n' ? S_MEDIA_NOT_PICTURE : S_MEDIA_UNCHANGED);
-		int w = menu_std_width(a);
-		char lines[3][LB_LINE];
-		menu_row rows[3];
-		int n = 1, i;
+		 * did not take */
+		static char longest[LIB_NAME + 1];
 
-		rows[0] = (menu_row){ text, NULL, false };
-		if (ui_text_width(ui_font(UI_F_MENU), text) > w) {
-			n = ui_balance_lines(ui_font(UI_F_MENU), text, w, 3, lines);
-			ui_fit_drawn(text);    /* drawn in lines */
-			for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
+		if (*name == 'f') media_failed();
+		else if (*name == 'n') media_no_picture();
+		else {
+			if (*name == 'l') memset(longest, 'x', sizeof longest - 1);
+			media_cover_unchanged(longest);
 		}
-		ui_scrim(a->r, 0);
-		menu_draw(a, T(S_MEDIA_ROW), rows, n, -1, n > 1 ? w : 0, MENU_ZYPEROS);
+		media_draw(a, &v);
 	}
 }

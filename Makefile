@@ -866,16 +866,22 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 # cells at every panel's scale, every part inside the slab, the tones told
 # apart, clear of the level bar. Its drawings are design/pixel/color's.
 TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
-             tv camera card cable check sd power s-ok s-no s-warn
+             tv camera card cable check sd power wifi-0 hotspot network globe padlock ssh chip folder clock \
+             record share-screen rumble lights take-turns two-handhelds transfer laptop s-ok s-no s-warn
+# ...and what other pages have already: an app's states, as its page shows them,
+# the things and MP4's own
+TOAST_ART_FILES := $(addprefix color/,$(TOAST_ART)) store/stopped store/torn store/update store/shut store/offline \
+                   things/key things/immich-server things/phone things/album-deleted \
+                   parts/mp4-songs parts/mp4-lyrics parts/mp4-search
 .PHONY: check-toast toast-art
 check-toast: build-native/toast-check
 	@./build-native/toast-check
-	@python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	@python3 design/tools/pixelart.py c --outline $(TOAST_ART_FILES) | \
 	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ | cmp - src/toastart_pixels.h || \
 	  { echo "check-toast: src/toastart_pixels.h is not design/pixel/color's: make toast-art"; exit 1; }
 
 toast-art:
-	python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	python3 design/tools/pixelart.py c --outline $(TOAST_ART_FILES) | \
 	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ > src/toastart_pixels.h
 
 build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastplace.h src/osdbar.h src/design.h FORCE
@@ -2047,16 +2053,6 @@ build-native/listhold-check: tools/listhold-check.c src/keyrepeat.h src/menu.c s
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/listhold-check.c src/menu.c src/tween.c src/uisound.c src/audioout.c \
 	      $(I18N_SRC) -lm
-
-# Result holds and the real input loop, with a fake clock and no SDL.
-# The source guard also keeps all 13 result sites off blocking delays.
-check-messages: build-native/message-check
-	@./build-native/message-check
-	@python3 tools/messages-check.py
-
-build-native/message-check: tools/message-check.c src/message.c src/message.h src/design.h FORCE
-	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/message-check.c src/message.c
 
 # A menu's panel opening and closing (src/menumotion.c): in quick on out
 # from 96% with its scrim, out in exit on in, one panel at a time over a

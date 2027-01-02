@@ -14,6 +14,7 @@
 #include "design.h"
 #include "dlq.h"
 #include "ds/mark.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "immichd.h"
 #include "keyhints.h"
@@ -354,7 +355,7 @@ static void script_need(void)
 static void changed(app *a)
 {
 	fprintf(stderr, "board tests: %s is not the file that was listed\n", g_bt.t.id);
-	result_message(a, g_bt.t.name, T(S_BOARDTEST_CHANGED));
+	hometoast_about(TOASTART_CHIP, TOAST_WARNING, g_bt.t.name, T(S_BOARDTEST_CHANGED), true);
 	g_bt.changed = true;
 	list_start();
 }
@@ -763,12 +764,12 @@ static in_button read_page(app *a, read_build build, bool one)
 }
 
 /* The answers of `j` onto the card, or given up (`keep` false), and the
- * journal gone with that. The panel is up first: both are flushed to the
+ * journal gone with that. A toast says so first: both are flushed to the
  * card, which takes the time it takes. False, and the journal stays, when the
  * card did not take them */
 static bool settle(app *a, const btest_journal *j, bool keep)
 {
-	wait_panel(a, T(S_BOARDTEST_ANSWERS), T(keep ? S_BOARDTEST_KEEPING : S_BOARDTEST_CLEARING));
+	wait_toast(a, TOASTART_CHIP, T(keep ? S_BOARDTEST_KEEPING : S_BOARDTEST_CLEARING));
 	if (keep && !btest_save(&j->t, &j->end, j->a, j->n, !j->ended)) return false;
 	btest_journal_drop();
 	return true;
@@ -881,6 +882,13 @@ static str_id why_not(void)
 	return why == S_COUNT && btest_running() ? S_BOARDTEST_BUSY : why;
 }
 
+/* Why the test on the page does not run: it failed to, or waits for the
+ * player or for something else to end */
+static void not_started(str_id why)
+{
+	hometoast_about(TOASTART_CHIP, why == S_BOARDTEST_NO_START ? TOAST_FAILED : TOAST_WARNING, g_bt.t.name, T(why), true);
+}
+
 static void test_run(app *a)
 {
 	static btest_journal j;
@@ -894,7 +902,7 @@ static void test_run(app *a)
 	if (why == S_COUNT && journal_ask(a, false)) return;
 	if (why == S_COUNT && !btest_ready()) why = S_BOARDTEST_NO_START;
 	if (why != S_COUNT) {
-		result_message(a, g_bt.t.name, T(why));
+		not_started(why);
 		return;
 	}
 	memset(&g_bt.st, 0, sizeof g_bt.st);
@@ -923,12 +931,12 @@ static void test_run(app *a)
 	 * run's then */
 	if (g_bt.pid <= 0 || g_bt.st.state == BTEST_REFUSED || (!g_bt.st.seq && g_bt.exit > 0)) {
 		fprintf(stderr, "board tests: %s did not run: %s\n", g_bt.t.id, g_bt.st.error);
-		result_message(a, g_bt.t.name, T(S_BOARDTEST_NO_START));
+		not_started(S_BOARDTEST_NO_START);
 		return;
 	}
 	/* Gone with no end said: it was killed */
 	if (g_bt.st.state < BTEST_DONE) {
-		if (!journal_ask(a, true)) result_message(a, g_bt.t.name, T(S_BOARDTEST_NO_START));
+		if (!journal_ask(a, true)) not_started(S_BOARDTEST_NO_START);
 		return;
 	}
 	if (!btest_put_back()) g_bt.how = T(S_BOARDTEST_RESTART);
@@ -1085,7 +1093,8 @@ bool boardtest_shot(app *a, const char *state)
 	pose();
 	for (i = 0; i < sizeof no / sizeof *no; i++)
 		if (!strcmp(state, no[i].name)) {
-			result_preview(a, g_bt.t.name, T(no[i].why));
+			menu_shot(a, page_build);
+			not_started(no[i].why);
 			return true;
 		}
 	if (!strcmp(state, "list")) {
@@ -1133,7 +1142,7 @@ bool boardtest_shot(app *a, const char *state)
 		g_bt.nkey = 14;
 		read_draw(a, answers_build, 9);
 	} else if (!strcmp(state, "keeping") || !strcmp(state, "clearing")) {
-		menu_message(a, T(S_BOARDTEST_ANSWERS), (menu_row){ T(state[0] == 'k' ? S_BOARDTEST_KEEPING : S_BOARDTEST_CLEARING), NULL, false }, MENU_ZYPEROS);
+		hometoast_say(TOASTART_CHIP, TOAST_PLAIN, T(state[0] == 'k' ? S_BOARDTEST_KEEPING : S_BOARDTEST_CLEARING), true);
 	} else if (!strcmp(state, "kept") || !strcmp(state, "not-kept")) {
 		g_bt.kept = state[0] == 'k';
 		read_draw(a, kept_build, 0);

@@ -255,10 +255,8 @@ sgdb_try sgdb_try_poll(void)
 
 const char *sgdb_try_said(void)
 {
-	/* One line of the message panel each, at the Pixel 2's 640 wide: 34
-	 * characters at most, so none of them has to scroll (DESIGN.md 11.8). The
-	 * kept one is explained where it is shown: the Status row reads "not
-	 * checked", and the page says the next Box Art run checks it. */
+	/* A toast's title and, but for a key that works, what it means or what to
+	 * do (DESIGN.md 11.8); File Transfer's page has them as sentences */
 	switch (g_said) {
 	case SGDB_TRY_WORKS:   return T(S_SGDB_TRY_WORKS);
 	case SGDB_TRY_KEPT:    return T(S_SGDB_TRY_KEPT);

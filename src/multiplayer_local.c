@@ -1,16 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A fresh match, on this handheld or with another one. The resident owns the
- * screen between RESUME and PAUSED/EXIT. No path from a single-player session
- * is reused. */
+ * screen between RESUME and PAUSED/EXIT. Of a single-player session only the
+ * battery save of a DS's own game is used (own_save). */
 #include "multiplayer_local.h"
+#include "hometoast.h"
+#include "multiplayer_panel.h"
 #include "multiplayer_screen.h"
 #include "aout_route.h"
 #include "bgm.h"
 #include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "dlq.h"
+#include "dsv.h"
 #include "levels.h"
-#include "linkpanel.h"
 #include "linked_screen.h"
 #include "ingame_screen.h"
 #include "launch_screen.h"
@@ -20,6 +22,11 @@
 #include "osdbar.h"
 #include "panel.h"
 #include "platform.h"
+#include "shelfbuild.h"
+#include "stats.h"
+#include "sync_screen.h"
+#include "syncd.h"
+#include "zypernet/launcher/browser.h"
 #include "zypernet/launcher/device.h"
 #include "rmtree.h"
 #include "uisound.h"
@@ -40,19 +47,22 @@ static void clear_input(app *a)
 	memset(&a->in, 0, sizeof a->in);
 }
 
-/* The game owns its own wireless lobby. Wait for the first visible
- * frame and a free overlay. Keep the request here, not in the queue,
- * so stopping behind an alert cannot leak a tip into the next game. */
-static bool radio_tip;
+/* The two players meet in the game: in a DS's own wireless lobby, in a Game
+ * Boy's two-player mode. Wait for the first visible frame and a free overlay.
+ * Keep the request here, not in the queue, so stopping behind an alert cannot
+ * leak a tip into the next game. */
+static enum { TIP_NONE, TIP_RADIO, TIP_LINK } tip;
+
+void multiplayer_link_tip(void) { tip = TIP_LINK; }
 
 void multiplayer_local_tick(void)
 {
-	if (!radio_tip || !g_ctl_game.on || g_ctl_game.paused || g_ctl_game.stopping ||
+	if (!tip || !g_ctl_game.on || g_ctl_game.paused || g_ctl_game.stopping ||
 	    plat_resident_stop_asked() || !plat_resident_has_picture()) return;
 	if (g_nq.n || (int32_t)(plat_now_ms() - g_nq.busy_until) < 0) return;
-	radio_tip = false;
-	notice_queue_art(NQ_SET, 4000, TOASTART_WIFI_3, TOAST_PLAIN,
-	                 T(S_MULTIPLAYER_ROW), T(S_MULTIPLAYER_RADIO_TIP));
+	notice_queue_art(NQ_SET, 4000, tip == TIP_LINK ? TOASTART_LINK : TOASTART_WIFI_3, TOAST_PLAIN,
+	                 T(S_MULTIPLAYER_ROW), T(tip == TIP_LINK ? S_MULTIPLAYER_LINK_TIP : S_MULTIPLAYER_RADIO_TIP));
+	tip = TIP_NONE;
 }
 
 static match_play g_play;
@@ -71,6 +81,7 @@ void match_linked(bool on, bool own)
 		g_play = (match_play){ .sys = -1, .match = GM_MATCH_LINKED, .own_saves = true };
 		g_playing = on;
 	} else if (g_playing) g_play.match = on ? GM_MATCH_LINKED : GM_MATCH_HERE;
+	if (!on) tip = TIP_NONE;
 }
 
 void multiplayer_match_tick(void)
@@ -87,7 +98,8 @@ void multiplayer_match_tick(void)
 static void held_panel(app *a, SDL_Texture *bg, float k)
 {
 	paused_backdrop(a, bg, k);
-	linkpanel_held(a, T(S_MULTIPLAYER_HELD));     /* a match says no name of the other handheld's */
+	/* a match says no name of the other handheld's */
+	multiplayer_panel_held(a, T(S_MULTIPLAYER_HELD), T(S_LINK_HELD_LINE), zn_player_way() == ZN_WAY_CABLE, true);
 #ifdef ZYPEROS_DESK
 	desk_note_focus(T(S_MULTIPLAYER_ROW), -1, T(S_MULTIPLAYER_HELD));
 #endif
@@ -181,19 +193,79 @@ static bool setup(app *a, const system_cfg *s, const game_entry *g, const mp_pro
 	return false;
 }
 
+/* This one's game says that the other one is gone: by its player, or the link */
+static const char *gone(mp_session *pair) { return T(mp_left(pair) ? S_MULTIPLAYER_CLOSED : S_LINK_SAID_LOST); }
+
 /* Why there is no match, or no more: for a message, NULL for none */
-static const char *ended(int result, bool pair)
+static const char *ended(int result, mp_session *pair)
 {
 	if (result == RES_EXIT) {
-		if (plat_resident_crashed()) return T(S_MULTIPLAYER_CONTENT);
+		if (plat_resident_crashed()) return T(S_MULTIPLAYER_SAID_CONTENT);
 		if (!pair) return NULL;
-		return plat_resident_linklost() ? T(S_LINK_LOST) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
+		if (linked_left()) return T(S_MULTIPLAYER_CLOSED);
+		return plat_resident_linklost() ? gone(pair) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
 	}
 	if (result != RES_DEAD) return NULL;
 	const char *code = pair ? plat_resident_error() : "";
 	if (!strcmp(code, "left")) return NULL;
-	return T(!strcmp(code, "linklost") ? S_LINK_LOST : !strcmp(code, "differs") ? S_MULTIPLAYER_CORE
-	                                                                               : S_MULTIPLAYER_CONTENT);
+	if (!strcmp(code, "linklost")) return gone(pair);
+	return T(!strcmp(code, "differs") ? S_MULTIPLAYER_SAID_CORE : S_MULTIPLAYER_SAID_CONTENT);
+}
+
+/* The player's own DS game in a match. Each DS is a whole console, so it plays
+ * from its player's save as it does alone, and what a start does for that save
+ * (launch_on, src/launch_screen.c) is done for this one: a DraStic save taken
+ * over, two saves of Sync's asked about, and Sync still while the game has it. */
+typedef struct {
+	game_entry game;       /* a copy: a question can move the shelves */
+	char tag[CFG_STR], folder[CFG_STR], saves[CFG_STR * 2 + 256];
+	bool held;             /* Sync waits for this game */
+} own_save;
+
+/* False when the match is not to start; the player knows why */
+static bool own_find(app *a, const game_entry *g, const char *tag, own_save *o)
+{
+	char flat[LIB_PATH];
+	int at;
+
+	*o = (own_save){ .game = *g };
+	snprintf(o->tag, sizeof o->tag, "%s", tag);
+	snprintf(flat, sizeof flat, "%s/Saves", P_CARD);
+	dsv_import(flat, o->game.file);
+	if ((at = sys_at_tag(a, tag)) < 0 || !sync_before_entry(a, at, &o->game) || (at = sys_at_tag(a, tag)) < 0) return false;
+	snprintf(o->folder, sizeof o->folder, "%s", game_folder(&a->sys.systems[at], &o->game));
+	sync_entry_dir(a, at, &o->game, o->saves, sizeof o->saves);
+	return true;
+}
+
+/* The match's file under the name of the player's own in `dir`, as that name
+ * is the save's */
+static bool own_link(const own_save *o, const char *dir, const char *rom, char *out, size_t n)
+{
+	const char *slash = strrchr(o->game.file, '/'), *name = slash ? slash + 1 : o->game.file;
+	const char *dot = strrchr(name, '.');
+	const int stem = dot ? (int)(dot - name) : (int)strlen(name);
+	const int k = snprintf(out, n, "%s/%.*s%s", dir, stem, name, strrchr(rom, '.'));
+
+	return k > 0 && (size_t)k < n && !symlink(rom, out);
+}
+
+/* From here on nothing but the game writes its save, until own_over */
+static bool own_hold(app *a, int at, own_save *o)
+{
+	sync_entry_note(a, at, &o->game);
+	o->held = true;
+	sync_game_begin(a);
+	(void)srm_lost_take();
+	return sync_stands(false);      /* a match has no state */
+}
+
+static void own_over(own_save *o)
+{
+	if (!o->held) return;
+	o->held = false;
+	stats_end(NULL, plat_now_ms());
+	syncd_game_end(o->folder);
 }
 
 /* `pair`: with the other handheld of this session, by the DS's radio or with
@@ -203,18 +275,23 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	const mp_session *pair = room ? &room->session : NULL;
 	const mp_profile *p = pair ? pair->profile : mp_system(s->tag);
 	const bool radio = pair && p && p->transport == MP_RADIO, cable = pair && p && p->cable, dual = g_game_dual;
-	char core[1024], rom[LIB_PATH * 2], dir[] = "/tmp/zypernet-local.XXXXXX", keys[1024], map[320], pause[sizeof dir + 16];
+	char core[1024], rom[LIB_PATH * 2], dir[] = "/tmp/zypernet-local.XXXXXX", keys[1600], map[320], pause[sizeof dir + 16];
 	mp_launch run;
 	int rn, cn, sys, lent = -1;
 	bool played = false, stopping = false;
-	const char *error = T(S_MULTIPLAYER_CONTENT);
+	const char *error = T(S_MULTIPLAYER_SAID_CONTENT);
+	bool pad = false;        /* it is that no USB controller is plugged in */
+	const char *about = NULL;        /* the game that did not start, by its name */
+	bool left = false;       /* ...that the other player went: an event, no fault of anything */
 	unsigned waited;
+	const bool own = radio && g;
+	own_save mine = { .held = false };
 
 	const bool n64 = p && !strcmp(p->tag, "N64");
 	if (!p || (!pair && (p->transport == MP_RADIO || !mp_supported(s->tag, g->file))) ||
 	    (mode == MP_TURNS && (p->transport != MP_SHARED || n64)) ||
 	    (mode == MP_PHONE && !plat_guests())) goto failed;
-	if (mode == MP_USB && plat_usb_pad() <= 0) { error = T(S_MULTIPLAYER_USB_NONE); goto failed; }
+	if (mode == MP_USB && plat_usb_pad() <= 0) { error = T(S_MULTIPLAYER_SAID_USB); pad = true; goto failed; }
 	/* A tab or a line break must not introduce another RUN key. */
 	if (pair) {
 		if (!mp_command(pair, P_ROOT, &run)) goto failed;
@@ -229,7 +306,13 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	if (!plat_resident_await(1000, &waited) && !plat_resident_start()) goto failed;
 	/* An older resident ignores unknown RUN fields. Do not start a match
 	 * unless this one explicitly supports temporary save isolation. */
-	if (!plat_resident_temporary() || (pair && !cable && !(radio ? plat_resident_radio() : plat_resident_match()))) { error = T(S_MULTIPLAYER_CORE); goto failed; }
+	if (!plat_resident_temporary() || (pair && !cable && !(radio ? plat_resident_radio() : plat_resident_match()))) { error = T(S_MULTIPLAYER_SAID_CORE); goto failed; }
+	if (own) {
+		if (!plat_resident_battery()) { error = T(S_MULTIPLAYER_SAID_CORE); goto failed; }
+		if (!own_find(a, g, p->tag, &mine)) { error = NULL; goto failed; }
+		g = &mine.game;
+		if (strpbrk(mine.saves, "\t\r\n") || strpbrk(g->file, "\t\r\n")) goto failed;
+	}
 	if (!mkdtemp(dir)) goto failed;
 
 	/* What the menus over it are about: the game's system here, or for one
@@ -238,20 +321,30 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	if (sys < 0) sys = lent = sys_lend(a, p->tag);
 	if (sys < 0) goto done;
 	s = &a->sys.systems[sys];
-	g_play = (match_play){ .sys = sys, .game = g, .match = radio ? GM_MATCH_RADIO : pair ? GM_MATCH_LINKED : GM_MATCH_HERE };
+	g_play = (match_play){ .sys = sys, .game = g, .match = radio ? GM_MATCH_RADIO : pair ? GM_MATCH_LINKED : GM_MATCH_HERE,
+	                       .own_battery = own };
 	g_playing = true;
 	g_game_dual = radio;
 	gm_mem_reset();
 
 	/* No resume, exit state, card frame, achievements, cheats or quick slot.
-	 * Diatom scopes both the cartridge and the core's own saves to dir. */
+	 * Diatom scopes both the cartridge and the core's own saves to dir, but
+	 * for the battery save of the player's own game. */
 	multiplayer_quick_clear();
+	if (own) {
+		char name[sizeof rom];
+
+		if (!own_link(&mine, dir, rom, name, sizeof name)) goto done;
+		rn = snprintf(rom, sizeof rom, "%s", name);
+	}
 	if (radio)
-		snprintf(keys, sizeof keys, "paused=1\ttemporary=1\tscreens=2\tradio=%s\tseat=%d\tsaves=%s",
-		         run.socket, pair->host ? 0 : 1, dir);
+		snprintf(keys, sizeof keys, "paused=1\ttemporary=1\tscreens=2\tradio=%s\tseat=%d\tsaves=%s%s%s",
+		         run.socket, pair->host ? 0 : 1, dir, own ? "\tbattery=" : "", own ? mine.saves : "");
 	else if (pair && !cable)
 		snprintf(keys, sizeof keys, "paused=1\ttemporary=1\tmatch=%s\tsystem=%s\tseat=%d\tsaves=%s",
 		         run.socket, p->system, pair->host ? 0 : 1, dir);
+	else if (cable)          /* loadhold: how long its wait for the other game is before the page that says so */
+		snprintf(keys, sizeof keys, "paused=1\ttemporary=1\tloadhold=%d\tsaves=%s", DS_MS_HOLD_LOAD, dir);
 	else snprintf(keys, sizeof keys, "paused=1\ttemporary=1\tsaves=%s", dir);
 	/* The player's look and buttons, as in any game of the system */
 	game_match_keys(s, g ? g->file : "", keys, sizeof keys, map, sizeof map);
@@ -260,6 +353,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	/* The frame that a pause stops at, for what is drawn over it: in the
 	 * match's own folder, gone with it */
 	snprintf(pause, sizeof pause, "%s/pause.bmp", dir);
+	if (own && !own_hold(a, sys, &mine)) { about = mine.game.title; error = T(S_LAUNCH_COULDNT_START); goto done; }
 	uisound_release();
 	bgm_hold(BGM_HOLD_GAME, true);
 	aout_before_launch();
@@ -304,11 +398,13 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 			if (bg) SDL_DestroyTexture(bg);
 		} else if (!played) {
 			bool go = pair || setup(a, s, g, p, mode, ready);
-			if (!go && mode != MP_PHONE) error = T(mode == MP_USB ? S_MULTIPLAYER_USB_NONE : S_MULTIPLAYER_FAILED);
+			if (!go && mode != MP_PHONE) error = T(mode == MP_USB ? S_MULTIPLAYER_SAID_USB : S_MULTIPLAYER_SAID_FAILED);
+			pad = !go && mode == MP_USB;
 			/* Over before it began: the other handheld is gone */
 			if (!pair || !plat_resident_match_over()) {
 				played = go && !plat_resident_stop_asked() && resume_match();
-				radio_tip = played && radio && !strcmp(p->tag, "NDS");
+				if (played && radio && !strcmp(p->tag, "NDS")) tip = TIP_RADIO;
+				if (played && own) stats_begin(p->tag, g->file, plat_now_ms());
 				stopping = !played;
 				if (stopping && !plat_resident_stop_asked()) gm_quit();
 			}
@@ -319,16 +415,17 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 		else if (!strcmp(why, "quick")) game_sheet(a);
 		else if (!strcmp(why, "lid")) game_lid(a);
 		else if (cable && !strcmp(why, "link")) linked_held(a);
+		else if (cable && !strcmp(why, "linkwait")) linked_waits(a);
 		else if (cable && !strcmp(why, "linklost")) linked_lost(a);
 		else if (pair && !strcmp(why, "link")) held_over_game(a);
 		else game_menu(a);
 		levels_game_paused(false);
 		g_ctl_game.paused = false;
 	}
-	radio_tip = false;
+	tip = TIP_NONE;
+	const char *last = ended(result, room ? &room->session : NULL);
 	if (cable) linked_end(a);
-	const char *last = ended(result, pair != NULL);
-	if (last) error = last;
+	if (last) { error = last; pad = false; left = last == T(S_MULTIPLAYER_CLOSED); }
 	if (!pair) {
 		zn_game_over();
 		zn_browser_stop();
@@ -338,6 +435,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	g_ctl_close_menu = g_menu_closing = false;
 	screen_shader_apply();
 done:
+	own_over(&mine);
 	g_playing = false;
 	g_game_dual = dual;
 	sys_lent_back(a, lent);
@@ -351,7 +449,13 @@ done:
 		return played;
 	}
 failed:
-	if (error && a->running && !want_quit) result_message(a, T(S_MULTIPLAYER_ROW), error);
+	if (!error || !a->running || want_quit) return played;
+	/* Of a match with another handheld it answers no press, so the wait
+	 * for the guest's own Wi-Fi goes before it and not in its place */
+	if (about) hometoast_about(TOASTART_CARD, TOAST_FAILED, about, error, !pair);
+	else
+		hometoast_sentences(pad ? TOASTART_PAD : TOASTART_TWO_HANDHELDS,
+		                    pad ? TOAST_WARNING : left ? TOAST_PLAIN : TOAST_FAILED, error, !pair);
 	return played;
 }
 
@@ -362,8 +466,19 @@ bool multiplayer_local(app *a, const system_cfg *s, const game_entry *g, mp_loca
 
 bool multiplayer_wireless(app *a, mp_room *room, const game_entry *game)
 {
+	const mp_session *s = &room->session;
+	const bool saves = zn_own_saves(s->profile);
+
+	if (!s->host && (!saves || s->own == MP_COPY)) game = NULL;
 	zn_match_way(&room->path);
-	const bool played = match(a, NULL, room->session.host ? game : NULL, MP_WIRELESS, NULL, room);
+	const bool played = match(a, NULL, game, MP_WIRELESS, NULL, room);
 	zn_match_way(NULL);
+	/* As after any game that was played from its save (src/launch_screen.c) */
+	if (game && saves) {
+		const bool lost = srm_lost_take();
+
+		if (played) refresh_recents_shelf(a);
+		if (lost) srm_lost_say();
+	}
 	return played;
 }

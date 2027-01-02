@@ -4,6 +4,7 @@
 
 #include "apphandoff.h"
 #include "appicon.h"
+#include "hometoast.h"
 #include "place.h"
 #include "startearly.h"
 #include "confirmq.h"
@@ -565,6 +566,14 @@ void apps_words_of(app *a, int o, const game_entry *g, apps_words *w)
 
 /* ---- A ------------------------------------------------------------------------ */
 
+/* A dead entry says why (DESIGN.md 1): a broken app what to do, a stopped one
+ * the catalog's own reason where it gave one */
+static void app_unstarted(const char *name, bool broken, const char *why)
+{
+	hometoast_about(broken ? TOASTART_TORN : TOASTART_STOPPED, TOAST_WARNING, name,
+	                broken ? T(S_APPS_BROKEN_WHY) : why[0] ? why : T(S_APPS_STOPPED_WHY), true);
+}
+
 void apps_open(app *a, int o, const game_entry *g)
 {
 	const app_item *it = apps_item(g);
@@ -593,12 +602,9 @@ void apps_open(app *a, int o, const game_entry *g)
 		}
 	}
 	if (!apps_starts(it)) {
-		/* A dead entry says why (DESIGN.md 1): a broken app what to do, a
-		 * stopped one the catalog's own reason where it gave one */
 		uisound_play(DS_SOUND_DENY);
 		fprintf(stderr, "apps: %s not started: %s\n", it->id, it->broken ? "broken" : "stopped");
-		result_message(a, it->name, it->broken ? T(S_APPS_BROKEN_WHY)
-		               : it->state_text[0] ? it->state_text : T(S_APPS_STOPPED_WHY));
+		app_unstarted(it->name, it->broken, it->state_text);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
 		return;
@@ -633,7 +639,8 @@ bool apps_no_say(app *a)
 		if (!strcmp(g_items[i].id, id)) name = g_items[i].name;
 	fprintf(stderr, "app: %s was not started (%s), said\n", id, line);
 	uisound_play(DS_SOUND_DENY);
-	result_message(a, name, text);
+	hometoast_about(!strcmp(line, "newer") ? TOASTART_UPDATE : !strcmp(line, "closed") ? TOASTART_SHUT : TOASTART_TORN,
+	                !strcmp(line, "newer") || !strcmp(line, "closed") ? TOAST_WARNING : TOAST_FAILED, name, text, true);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	return true;
@@ -682,6 +689,7 @@ typedef struct {
 	char size[24];
 	char ask_label[ZYPACK_ASKS + 1][100];   /* a name, and its picture's mark before it */
 	const char *ask_reason[ZYPACK_ASKS + 1];
+	toastart_id ask_art[ZYPACK_ASKS + 1];
 	int nask;
 	int kind[AD_MAX];   /* its rows', the foot's left out */
 	/* What the menu is for: an app of the store's has its page for its
@@ -691,7 +699,6 @@ typedef struct {
 	bool page, on_page, open;
 	bool can_fav, fav, fav_changed;
 	apps_more_did did;
-	char said[192];
 	menu_style st;
 } details_ctx;
 
@@ -719,6 +726,8 @@ static void details_gather(details_ctx *c, const char *id)
 		               !strcmp(what, "rumble") ? T(S_SYSMENU_RUMBLE) : !strcmp(what, "lights") ? T(S_APPS_ASK_LIGHTS)
 		               : !strcmp(what, "card") ? T(S_APPS_ASK_CARD) : T(S_APPS_ASK_INTERNET),
 		               c->ask_label[c->nask], sizeof c->ask_label[0]);
+		c->ask_art[c->nask] = !strcmp(what, "rumble") ? TOASTART_RUMBLE : !strcmp(what, "lights") ? TOASTART_LIGHTS
+		                      : !strcmp(what, "card") ? TOASTART_SD : TOASTART_GLOBE;
 		c->ask_reason[c->nask++] = c->it.asks[i].reason;
 	}
 	if (c->it.folder[0]) {
@@ -772,7 +781,7 @@ static int details_rows(details_ctx *c, menu_row *rows)
 		c->kind[n] = ADK_FACT;
 		rows[n++] = (menu_row){ T(S_APPS_MADE_BY), c->it.by, false };
 		/* A row with a reason is live: under the cursor its words slide
-		 * whole, and A says them on a panel of their own, never cut */
+		 * whole, and A says them in a toast, never cut */
 		for (i = 0; i < c->nask; i++) {
 			c->kind[n] = ADK_ASK;
 			rows[n++] = (menu_row){ c->ask_label[i], c->ask_reason[i], c->ask_reason[i] != NULL };
@@ -805,19 +814,32 @@ static int details_build(void *ctx, menu_row *rows, int max, const char **headin
 	return gi_foot(rows, details_rows(c, rows), c->can_fav);
 }
 
-bool apps_remove_ask(app *a, const char *id, char *said, size_t n)
+bool apps_remove_ask(app *a, const char *id)
 {
-	return apps_remove_ask_over(a, id, said, n, NULL, NULL);
+	return apps_remove_ask_over(a, id, NULL, NULL);
 }
 
-bool apps_remove_ask_over(app *a, const char *id, char *said, size_t n, const menu_style *over, void *ctx)
+static void remove_failed(void)
 {
-	char q[512], name[ZYPACK_TEXT(ZYPACK_NAME_CHARS)], sz[24];
+	hometoast_sentences(TOASTART_TRASH, TOAST_FAILED, T(S_APPS_REMOVE_FAILED), true);
+}
+
+static void removed_say(unsigned long long bytes)
+{
+	char sz[24], said[96];
+
+	sys_menu_bytes(bytes, sz, sizeof sz);
+	snprintf(said, sizeof said, T(S_APPS_REMOVED), sz);
+	hometoast_sentences(TOASTART_TRASH, TOAST_DONE, said, true);
+}
+
+bool apps_remove_ask_over(app *a, const char *id, const menu_style *over, void *ctx)
+{
+	char q[512], name[ZYPACK_TEXT(ZYPACK_NAME_CHARS)];
 	unsigned long long bytes = 0;
 	app_item it;
 	bool yes;
 
-	said[0] = '\0';
 	/* Read again as the question is asked: its name and its card folder
 	 * are the card's now, whatever the shelf showed */
 	if (!apps_read(P_CARD, id, &it)) {
@@ -829,7 +851,7 @@ bool apps_remove_ask_over(app *a, const char *id, char *said, size_t n, const me
 	else cq_text(CQ_APP_REMOVE, q, sizeof q, name);
 	yes = confirm_ask_over(a, it.known && it.folder[0] ? CQ_APP_REMOVE_FOLDER : CQ_APP_REMOVE, q, over, ctx);
 	if (!yes || !a->running) return false;
-	wait_panel(a, T(S_APPS_REMOVE), T(S_APPS_REMOVING));
+	wait_toast_over(a, TOASTART_TRASH, T(S_APPS_REMOVING), over, ctx);
 	/* Its folder under Apps and nothing else: appshelf.h says what refuses */
 	if (!apps_remove(P_CARD, id, &bytes)) {
 		struct stat sb;
@@ -838,15 +860,14 @@ bool apps_remove_ask_over(app *a, const char *id, char *said, size_t n, const me
 		snprintf(dir, sizeof dir, "%s/%s/%s", P_CARD, APPS_DIR, id);
 		fprintf(stderr, "apps: remove %s: not all of it went\n", id);
 		if (lstat(dir, &sb) == 0 || !zypack_id_ok(id)) {
-			snprintf(said, n, "%s", T(S_APPS_REMOVE_FAILED));
+			remove_failed();
 			return false;
 		}
 	}
 	fprintf(stderr, "apps: removed %s, %llu bytes, %d play rows\n", id, bytes, stats_forget(APPS_TAG, id));
 	/* and off the favorites, as a deleted game is (src/gamedel.c) */
 	fav_forget(APPS_TAG, id);
-	sys_menu_bytes(bytes, sz, sizeof sz);
-	snprintf(said, n, T(S_APPS_REMOVED), sz);
+	removed_say(bytes);
 	return true;
 }
 
@@ -876,7 +897,9 @@ static menu_result details_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (key != IN_ACCEPT || sel >= n || !rows[sel].live) return MENU_STAY;
 	if (kind == ADK_ASK) {
-		result_message(a, menu_art_words(rows[sel].label), rows[sel].value);
+		for (int i = 0; i < c->nask; i++)
+			if (rows[sel].label == c->ask_label[i])
+				hometoast_about(c->ask_art[i], TOAST_PLAIN, menu_art_words(c->ask_label[i]), c->ask_reason[i], true);
 	} else if (kind == ADK_DETAILS) {
 		c->did = APPS_MORE_PAGE;
 		return MENU_DONE;
@@ -884,12 +907,10 @@ static menu_result details_key(app *a, void *ctx, in_button key, int sel)
 		c->did = APPS_MORE_OPEN;
 		return MENU_DONE;
 	} else if (kind == ADK_REMOVE) {
-		c->said[0] = '\0';
-		if (apps_remove_ask_over(a, c->it.id, c->said, sizeof c->said, c->st.backdrop ? &c->st : NULL, NULL)) {
+		if (apps_remove_ask_over(a, c->it.id, c->st.backdrop ? &c->st : NULL, NULL)) {
 			c->did = APPS_MORE_REMOVED;
 			return MENU_DONE;
 		}
-		if (c->said[0]) result_message(a, T(S_APPS_REMOVE), c->said);
 	}
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -941,10 +962,8 @@ void apps_more(app *a, int o, const game_entry *g)
 	did = c->did;
 	fav = c->fav_changed;
 	if (did == APPS_MORE_REMOVED) {
-		/* Off the shelf in place, as Delete Game leaves a shelf, and the
-		 * message over what is there now */
+		/* Off the shelf in place, as Delete Game leaves a shelf */
 		refresh_apps_shelf(a);
-		if (c->said[0] && a->running) result_message(a, T(S_APPS_REMOVE), c->said);
 	} else if (fav) {
 		refresh_favorites_shelf(a);
 	}
@@ -952,12 +971,11 @@ void apps_more(app *a, int o, const game_entry *g)
 	if (did == APPS_MORE_PAGE && a->running) store_page_open(a, id, false);
 }
 
-apps_more_did apps_more_over(app *a, const char *id, bool open, const menu_style *over, char *said, size_t n)
+apps_more_did apps_more_over(app *a, const char *id, bool open, const menu_style *over)
 {
 	details_ctx *c = more_new(a, id, ZYPEROS_ACCENT);
 	apps_more_did did;
 
-	if (said && n) said[0] = '\0';
 	if (!c) {
 		uisound_play(DS_SOUND_DENY);
 		return APPS_MORE_NONE;
@@ -968,7 +986,6 @@ apps_more_did apps_more_over(app *a, const char *id, bool open, const menu_style
 	if (over) c->st.backdrop = over->backdrop;
 	menu_run(a, &c->st, details_build, details_key, c);
 	did = c->did;
-	if (said && n) snprintf(said, n, "%s", c->said);
 	/* Favorites is built again under the page, the shelf's cursor kept by
 	 * its tag: the page's own list is the store's and does not move */
 	if (c->fav_changed && did != APPS_MORE_REMOVED) refresh_favorites_shelf(a);
@@ -1037,7 +1054,6 @@ void apps_said_preview(app *a, const char *word)
 {
 	sysview *v = &a->view[a->sys_cursor];
 	const char *name = v->list.count ? sv_game(v, v->cursor)->title : "";
-	char said[192], sz[24];
 
 	/* Stopped App's question, where the image has the store (11.105) */
 	if (!strcmp(word, "stopped-ask")) {
@@ -1045,19 +1061,10 @@ void apps_said_preview(app *a, const char *word)
 		return;
 	}
 	draw_shelf(a);
-	ui_scrim(a->r, 0);
-	if (!strcmp(word, "removing")) {
-		menu_message(a, T(S_APPS_REMOVE), (menu_row){ T(S_APPS_REMOVING), NULL, false },
-		             a->sys.systems[a->sys_cursor].accent);
-	} else if (!strcmp(word, "removed")) {
-		sys_menu_bytes(1800000ull, sz, sizeof sz);
-		snprintf(said, sizeof said, T(S_APPS_REMOVED), sz);
-		result_preview(a, T(S_APPS_REMOVE), said);
-	} else if (!strcmp(word, "failed")) {
-		result_preview(a, T(S_APPS_REMOVE), T(S_APPS_REMOVE_FAILED));
-	} else {
-		result_preview(a, name, T(!strcmp(word, "broken") ? S_APPS_BROKEN_WHY : S_APPS_STOPPED_WHY));
-	}
+	if (!strcmp(word, "removing")) hometoast_wait(TOASTART_TRASH, T(S_APPS_REMOVING));
+	else if (!strcmp(word, "removed")) removed_say(1800000ull);
+	else if (!strcmp(word, "failed")) remove_failed();
+	else app_unstarted(name, !strcmp(word, "broken"), "");
 }
 
 /* ---- the keys ----------------------------------------------------------------- */

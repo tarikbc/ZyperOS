@@ -247,40 +247,40 @@ ru = Без удержания SELECT.
 note = The line under the list on speed.alone for every game where it is slots.auto: on for the systems whose games do not need L2 and R2 (NES, Game Boy Advance), off for the rest (PlayStation).
 en = Auto: on where they are free.
 zh-Hans = 自动：游戏不需要它们时开启。
-es = Auto: sí si el juego no los usa.
-pt-BR = Auto: sim se o jogo não os usa.
-fr = Auto : si le jeu s’en passe.
+es = Auto: sí, si quedan libres.
+pt-BR = Auto: sim se L2/R2 estão livres.
+fr = Auto\u00a0: oui si L2/R2 sont libres.
 de = Auto: an, wenn sie frei sind.
 ja = 自動：ゲームで不要ならオン。
-it = Auto: se il gioco non li usa.
-vi = Tự động: khi game không cần.
+it = Auto: sì, se L2/R2 sono liberi.
+vi = Tự động: bật khi game không cần.
 ko = 자동: 게임이 안 쓰면 켜짐
-ru = Авто: если они не нужны игре.
+ru = Авто: вкл, если игре не нужны.
 
 [speed.alone_on_note]
 note = The line under the list on speed.alone for every game where it is On: L2 and R2 then rewind and fast forward in every game, so the games that play with the two buttons go without them. "them" is L2 and R2. PS1 and N64 are the systems' names on the shelf, the same in every language. Not that the function does not work there.
 en = PS1 and N64 games lose them.
-zh-Hans = PS1、N64 游戏会失去这两键。
-es = Juegos de PS1 y N64 los pierden.
-pt-BR = Jogos de PS1 e N64 os perdem.
-fr = Les jeux PS1 et N64 les perdent.
+zh-Hans = PS1、N64 游戏将用不了这两键。
+es = PS1 y N64 se quedan sin L2 y R2.
+pt-BR = PS1 e N64 ficam sem L2 e R2.
+fr = PS1 et N64 n'ont plus L2 et R2.
 de = PS1- und N64-Spielen fehlen sie.
-ja = PS1・N64はこの2つを失います。
-it = I giochi PS1 e N64 li perdono.
+ja = PS1・N64ではこの2つが使えません。
+it = PS1 e N64 restano senza L2 e R2.
 vi = Trò chơi PS1, N64 mất hai nút.
-ko = PS1·N64는 두 버튼을 잃습니다.
+ko = PS1·N64에선 두 버튼을 못 써요.
 ru = В играх PS1 и N64 их не будет.
 
 [speed.alone_used_note]
 note = The line under the list on speed.alone for a system whose games play with L2 or R2 (PlayStation, Doom): with it on, those buttons do not reach the game.
 en = Games here use these buttons.
 zh-Hans = 这里的游戏会用到这些键。
-es = Los juegos usan estos botones.
-pt-BR = Os jogos usam estes botões.
-fr = Les jeux utilisent ces boutons.
+es = Aquí los juegos usan L2 y R2.
+pt-BR = Os jogos daqui usam L2 e R2.
+fr = Ces jeux utilisent L2 et R2.
 de = Spiele brauchen diese Tasten.
 ja = ゲームが使うボタンです。
-it = I giochi usano questi tasti.
+it = Qui i giochi usano L2 e R2.
 vi = Trò chơi dùng các nút này.
 ko = 게임에서 쓰는 버튼입니다.
 ru = Игры используют эти кнопки.
@@ -552,13 +552,13 @@ ko = 저장이나 표시로
 ru = К сохранению или метке
 
 [speed.g_clip]
-note = Button Guide: X while Rewind is held.
+note = Button Guide: X while Rewind is held; and at the foot of a rewind, beside X, in place of SAVE A CLIP.
 en = Save a Clip
 zh-Hans = 保存片段
 es = Guardar un clip
 pt-BR = Salvar um clipe
 fr = Enregistrer un clip
-de = Clip sichern
+de = Clip speichern
 ja = クリップを保存
 it = Salva una clip
 vi = Lưu đoạn clip
@@ -713,10 +713,10 @@ es = Últimos 30 segundos, en Álbum.
 pt-BR = Últimos 30 segundos, no Álbum.
 fr = 30 dernières secondes, Album.
 de = Letzte 30 Sekunden, im Album.
-ja = 最後の30秒をアルバムへ。
+ja = 直前の30秒をアルバムに保存。
 it = Ultimi 30 secondi, in Album.
 vi = 30 giây cuối, trong Album.
-ko = 마지막 30초를 앨범에.
+ko = 최근 30초를 앨범에 저장.
 ru = Последние 30 секунд, в Альбоме.
 
 [speed.g_undo_note]

@@ -10,6 +10,7 @@
 #include "device/desk.h"
 #include "ds/bottom_menu.h"
 #include "farvid.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "immichd.h"
 #include "immichvid.h"
@@ -182,7 +183,7 @@ static void rename_clip(clip_menu *m)
 	if (keyboard_prompt(m->a, T(S_ALBUM_CLIP_NAME), name, sizeof name) != KB_ACCEPT) return;
 	if (!name_say(m, name)) {
 		fprintf(stderr, "clip: %s could not be named\n", m->path);
-		result_message(m->a, T(S_ALBUM_CLIP_NAME), T(S_ALBUM_CLIP_NOT_SAVED));
+		hometoast_about(TOASTART_RECORD, TOAST_FAILED, T(S_ALBUM_CLIP_NOT_SAVED), T(S_ALBUM_CHECK_CARD), true);
 		return;
 	}
 	album_words(m->st, m->it, m->name, sizeof m->name, m->facts, sizeof m->facts);
@@ -502,6 +503,12 @@ static vplay_side video_of(clip_menu *m, vplay_far *far, int at, bool prev, bool
 	};
 }
 
+/* A clip that does not play, by its name, and why */
+static void clip_unplayed(const char *name, const char *why)
+{
+	hometoast_about(TOASTART_RECORD, TOAST_FAILED, name, why, true);
+}
+
 int clip_open(album_state *st, int at)
 {
 	app *a = st->a;
@@ -545,7 +552,7 @@ int clip_open(album_state *st, int at)
 		redraw_now();
 		if (end == CLIP_END_NOT) {
 			uisound_play(DS_SOUND_DENY);
-			result_message(a, m.name, why);
+			clip_unplayed(m.name, why);
 		}
 		if (end != CLIP_END_PREV && end != CLIP_END_NEXT) break;
 		at = end == CLIP_END_PREV ? prev : next;
@@ -593,5 +600,5 @@ void clip_said_shot(album_state *st, int at, int k)
 
 	if (k < 0 || k >= (int)(sizeof why / sizeof *why)) return;
 	album_words(st, album_at(st, at), name, sizeof name, facts, sizeof facts);
-	result_preview(st->a, name, T(why[k]));
+	clip_unplayed(name, T(why[k]));
 }

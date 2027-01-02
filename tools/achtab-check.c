@@ -70,6 +70,9 @@ int main(void)
 	f.count = 36;
 	f.match = true;
 	ck(at_state_of(&f) == AT_MATCH, "a match has no set, whatever the game's own has");
+	f.own_battery = true;
+	ck(at_state_of(&f) == AT_MATCH_OFF, "nor one from the player's own save, whose progress is not temporary");
+	f.own_battery = false;
 	f.match = false;
 	f.count = 0;
 	/* A cheat on since the game started says so over everything, the list
@@ -87,8 +90,8 @@ int main(void)
 		snprintf(buf, sizeof buf, "state %d: \"%.60s...\"", s, T(at_message((at_state)s)));
 		ck(t == AT_STATES && *T(at_message((at_state)s)), buf);
 	}
-	ck(at_message(AT_UNCHECKED) == S_CHEEVOS_UNCHECKED_SAID,
-	   "never played with a network says what A on the Game tab's row said");
+	ck(at_message(AT_UNCHECKED) == S_CHEEVOS_UNCHECKED_PAGE,
+	   "never played with a network says the whole of what A on the Game tab's row says");
 
 	printf("achtab: the counts line\n");
 	f = none_yet();
@@ -120,6 +123,33 @@ int main(void)
 	c.earned = true;
 	at_row(&c, &row, NULL, val, sizeof val);
 	ck(row.live, "earned before: the same, and a NULL color is no crash");
+
+	printf("achtab: Pop-ups in This Game, the row over the list\n");
+	f = none_yet();
+	f.popups = CHV_POPUPS_ALL;
+	vcol = 99;
+	at_popups_row(&f, &row, &vcol);
+	ck(!strcmp(row.label, "Pop-ups in This Game") && !strcmp(row.value, "All") && row.live && vcol == 0,
+	   "as every game: All, the plain color");
+	f.popups = CHV_POPUPS_UNLOCKS;
+	at_popups_row(&f, &row, &vcol);
+	ck(!strcmp(row.value, "Unlocks Only") && row.live && vcol == 0,
+	   "every game with Progress Pop-ups Off: Unlocks Only, the plain color");
+	f.popups_own = true;
+	at_popups_row(&f, &row, &vcol);
+	ck(!strcmp(row.value, "Unlocks Only") && vcol == AT_VCOL_EARNED,
+	   "Unlocks Only for this one alone, in the color a changed value has");
+	f.popups = CHV_POPUPS_OFF;
+	at_popups_row(&f, &row, &vcol);
+	ck(!strcmp(row.value, "Off") && row.live && vcol == AT_VCOL_EARNED, "Off for this one alone: the same color");
+	f.popups_own = false;
+	at_popups_row(&f, &row, NULL);
+	ck(!strcmp(row.value, "Off") && row.live, "every game Off: Off, and it can still be turned");
+	f.popups = CHV_POPUPS_PROGRESS;
+	at_popups_row(&f, &row, &vcol);
+	ck(!strcmp(row.value, "Progress") && row.live && vcol == 0,
+	   "every game with Achievement Pop-ups alone Off: Progress");
+	ck(AT_FIRST_ROW == 1 && AT_ROWS_MAX == CHV_MAX + AT_FIRST_ROW, "a whole set fits under it");
 
 	if (bad) {
 		printf("\nFAIL: %d\n", bad);

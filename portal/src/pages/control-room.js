@@ -76,7 +76,7 @@ const ACTS = {
 // The steps that move a station to Auto: [words, it works today]
 const STEPS = {
   reports: [[tk("It runs alone today"), true]],
-  triage: [[tk("ZyperBot acts when it is fairly sure too, with Undo"), false], [tk("A session's comment needs no OK from you"), false]],
+  triage: [[tk("ZyperBot accepts when it is fairly sure too, with Undo"), true], [tk("A session's comment needs no OK from you"), false]],
   backlog: [[tk("The top ready bug starts by itself when a build slot is free"), false], [tk("The order is votes and age, the next release first"), false]],
   work: [[tk("A claim starts with its session and ends with it"), false], [tk("A branch's name links its pull request to the item"), false]],
   prs: [[tk("Preflight starts when a pull request leaves draft"), false], [tk("A green preflight puts it in the next train"), false]],

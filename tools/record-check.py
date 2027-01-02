@@ -221,7 +221,7 @@ def pixel2(desk, tmp):
         check(h.leave(), 'MENU, and the game quits')
         check(h.play('VB', 'mednafen_vb'), 'pixel2: a Virtual Boy game runs on the stub core')
         h.chord(HOLD + 0.6)
-        check(said(h, 'said over the game: ZyperOS does not record this system / Screenshots/Virtual Boy'),
+        check(said(h, 'said over the game: ZyperOS does not record this system / It took a screenshot instead.'),
               'held there: the pop-up says that it is not recorded')
         check(until(lambda: len(shots(h.card, '.png')) == 2) and len(shots(h.card, '.mp4')) == 1,
               'and the hold took the screenshot')

@@ -61,7 +61,7 @@ def run(mode):
             f.mkdir(mode=0o700)
         source, local, manifest = d / 'Example.nds', d / 'Renamed.nds', dirs[1] / 'library'
         source.write_bytes(RAW)
-        local.write_bytes(RAW if mode in ('same', 'find', 'untrusted', 'other', 'replace') else RAW[:-1] + b'X')
+        local.write_bytes(RAW if mode in ('same', 'find', 'found-other', 'untrusted', 'other', 'replace') else RAW[:-1] + b'X')
         if mode in ('zip-host', 'zip-guest', 'stored', 'bad-zip', 'zip-random'):
             z = d / 'Copy.zip'
             with zipfile.ZipFile(z, 'w', zipfile.ZIP_STORED if mode == 'stored' else zipfile.ZIP_DEFLATED) as arc:
@@ -91,6 +91,12 @@ def run(mode):
             guest = '-'
         else:
             guest, manifest = local, '-'
+        # The guest's own game is another one, and the host's is in its list
+        if mode == 'found-other':
+            guest, manifest = d / 'Other.nds', dirs[1] / 'library'
+            guest.write_bytes(RAW[:-1] + b'Y')
+            manifest.write_text(f'NDS\t{guest}\nNDS\t{local}\n')
+            manifest.chmod(0o600)
         if mode in ('missing', 'zip-host'): guest = '-'
         with pair(mode, source, guest, dirs, manifest) as (a, b):
             error = {'other': 'incompatible', 'large': 'rom', 'short': 'rom', 'bad-zip': 'rom', 'existing': 'storage',
@@ -103,8 +109,11 @@ def run(mode):
                     expect(b, f'TAKE {len(RAW)}')
                     assert not (dirs[1] / 'game.nds').exists()
                     answer(b, b'N' if mode == 'take-no' else b'Y')
-            for p in (a, b):
-                expect(p, 'ERROR ' + error if error else 'READY')
+            # Whose game the guest plays: its save is that one's, and a copy
+            # of the host's has none. Its own, a line of its list, or the copy
+            own = {'same': 0, 'replace': 0, 'stored': 0, 'zip-guest': 3, 'zip-random': 3, 'find': 3, 'found-other': 2}.get(mode, -1)
+            for p, whose in ((a, 0), (b, own)):
+                expect(p, 'ERROR ' + error if error else f'READY {whose}')
             if not error:
                 target = source.read_bytes() if mode == 'zip-random' else RAW
                 for path in dirs:
@@ -132,7 +141,7 @@ def run(mode):
         assert local.read_bytes() == before[1]
 
 
-for test in ('same', 'different', 'missing', 'find', 'untrusted', 'other', 'large', 'short', 'stored', 'zip-host',
+for test in ('same', 'different', 'missing', 'find', 'found-other', 'untrusted', 'other', 'large', 'short', 'stored', 'zip-host',
              'zip-guest', 'zip-random', 'bad-zip', 'corrupt', 'send-no', 'take-no', 'existing', 'replace'):
     run(test)
 print('zypernet cartridge: ok')

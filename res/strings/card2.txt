@@ -172,67 +172,95 @@ ru.one = Добавлена %d игра со второй карты
 ru.other = Со второй карты добавлено игр: %d
 
 [card2.pop_unread]
-note = A further line of the pop-up when a second card's games join ("9 games joined from the second card", "Second card ready", "Second card back"): %d is how many of the folders the listing reads the card cannot read (a damaged card's), %s their names joined by ", " as the card spells them ("gba, megadrive"), three at most.
-en.one = %d folder on it cannot be read: %s
-en.other = %d folders on it cannot be read: %s
-zh-Hans = 其中有 %d 个文件夹无法读取：%s
-es.one = %d carpeta de la tarjeta no se puede leer: %s
-es.other = %d carpetas de la tarjeta no se pueden leer: %s
-pt-BR.one = %d pasta do cartão não pode ser lida: %s
-pt-BR.other = %d pastas do cartão não podem ser lidas: %s
-fr.one = %d dossier de la carte est illisible : %s
-fr.other = %d dossiers de la carte sont illisibles : %s
-de.one = %d Ordner darauf ist nicht lesbar: %s
-de.other = %d Ordner darauf sind nicht lesbar: %s
-ja = 読み込めないフォルダが %d 個あります：%s
-it.one = %d cartella della scheda non si può leggere: %s
-it.other = %d cartelle della scheda non si possono leggere: %s
-vi = Không đọc được %d thư mục trong thẻ: %s
-ko = 읽을 수 없는 폴더 %d개: %s
-ru.one = Не читается %d папка на ней: %s
-ru.other = Папок на ней не читается: %d — %s
+note = A toast's line under card2.pop_errors, said after the one of the card's games: %d is how many of the folders the listing reads the card cannot read (a damaged card's), %s their names joined by ", " as the card spells them ("gba, megadrive"), three at most.
+en.one = %d folder on it cannot be read: %s.
+en.other = %d folders on it cannot be read: %s.
+zh-Hans = 其中有 %d 个文件夹无法读取：%s。
+es.one = %d carpeta de la tarjeta no se puede leer: %s.
+es.other = %d carpetas de la tarjeta no se pueden leer: %s.
+pt-BR.one = %d pasta do cartão não pode ser lida: %s.
+pt-BR.other = %d pastas do cartão não podem ser lidas: %s.
+fr.one = %d dossier de la carte est illisible : %s.
+fr.other = %d dossiers de la carte sont illisibles : %s.
+de.one = %d Ordner darauf ist nicht lesbar: %s.
+de.other = %d Ordner darauf sind nicht lesbar: %s.
+ja = 読み込めないフォルダが %d 個あります：%s。
+it.one = %d cartella della scheda non si può leggere: %s.
+it.other = %d cartelle della scheda non si possono leggere: %s.
+vi = Không đọc được %d thư mục trong thẻ: %s.
+ko = 읽을 수 없는 폴더 %d개: %s.
+ru.one = Не читается %d папка на ней: %s.
+ru.other = Папок на ней не читается: %d — %s.
 
 [card2.pop_unread_some]
 note = card2.pop_unread when more than three folders cannot be read: %d is how many, always more than three (so the plural in each language), %s the first three's names joined by ", ".
-en = %d folders on it cannot be read, %s among them
-zh-Hans = 其中有 %d 个文件夹无法读取，包括 %s
-es = %d carpetas de la tarjeta no se pueden leer, entre ellas %s
-pt-BR = %d pastas do cartão não podem ser lidas, entre elas %s
-fr = %d dossiers de la carte sont illisibles, dont %s
-de = %d Ordner darauf sind nicht lesbar, darunter %s
-ja = 読み込めないフォルダが %d 個あります（%s など）
-it = %d cartelle della scheda non si possono leggere, tra cui %s
-vi = Không đọc được %d thư mục trong thẻ, có cả %s
-ko = 읽을 수 없는 폴더 %d개 (예: %s)
-ru = Папок на ней не читается: %d, среди них %s
+en = %d folders on it cannot be read, %s among them.
+zh-Hans = 其中有 %d 个文件夹无法读取，包括 %s。
+es = %d carpetas de la tarjeta no se pueden leer, entre ellas %s.
+pt-BR = %d pastas do cartão não podem ser lidas, entre elas %s.
+fr = %d dossiers de la carte sont illisibles, dont %s.
+de = %d Ordner darauf sind nicht lesbar, darunter %s.
+ja = 読み込めないフォルダが %d 個あります（%s など）。
+it = %d cartelle della scheda non si possono leggere, tra cui %s.
+vi = Không đọc được %d thư mục trong thẻ, có cả %s.
+ko = 읽을 수 없는 폴더 %d개 (예: %s).
+ru = Папок на ней не читается: %d, среди них %s.
+
+[card2.pop_errors]
+note = A toast's title over card2.pop_unread: the second card is damaged. No full stop.
+en = The second card has errors
+zh-Hans = 第二存储卡有错误
+es = La segunda tarjeta tiene errores
+pt-BR = O segundo cartão tem erros
+fr = La deuxième carte a des erreurs
+de = Die zweite Karte hat Fehler
+ja = 2枚目のカードにエラーがあります
+it = La seconda scheda ha errori
+vi = Thẻ thứ hai có lỗi
+ko = 두 번째 카드에 오류가 있어요
+ru = На второй карте есть ошибки
 
 [card2.pop_put_in]
 note = The last line of the pop-up for a second card put in while the handheld runs ("9 games joined from the second card", "Second card back", "Not now"), or the pop-up's one line for a card whose games are not used: the slots share their power, and the system card resets when a card touches the second slot. Never said for a card in at the start. "it" is the second card (feminine in es, fr, de, it; masculine cartão in pt-BR); the handheld is "console" in es, pt-BR, fr, it, "Konsole" in de, "本体" in ja, "掌机" in zh-Hans, as hare.txt has them.
 en = Next time, put it in with the handheld off.
 zh-Hans = 下次请在掌机关机时插入。
 es = La próxima vez, ponla con la consola apagada.
-pt-BR = Da próxima vez, coloque-o com o console desligado.
+pt-BR = Da próxima vez, desligue o console antes.
 fr = La prochaine fois, insérez-la avec la console éteinte.
-de = Steck sie nächstes Mal bei ausgeschalteter Konsole ein.
+de = Nächstes Mal vorher ausschalten.
 ja = 次からは本体の電源を切ってから入れてください。
 it = La prossima volta, inseriscila con la console spenta.
 vi = Lần sau, hãy lắp thẻ khi máy đang tắt.
 ko = 다음에는 기기를 끈 상태에서 넣어 주세요.
 ru = В следующий раз вставляйте её при выключенной консоли.
 
+[card2.pop_in]
+note = A toast's title over card2.pop_put_in: the second card was put in and its games are not used. No full stop.
+en = Second card in
+zh-Hans = 第二存储卡已插入
+es = Segunda tarjeta insertada
+pt-BR = Segundo cartão inserido
+fr = Deuxième carte insérée
+de = Zweite Karte eingesteckt
+ja = 2枚目のカードが入りました
+it = Seconda scheda inserita
+vi = Đã lắp thẻ thứ hai
+ko = 두 번째 카드를 넣었어요
+ru = Вторая карта вставлена
+
 [card2.pop_not_now]
-note = A pop-up after Not Now: the second card's games are not on the shelves; MENU > System > Storage (storage.title's word) can add them.
-en = Not now: Storage can add it later
-zh-Hans = 暂不加入：之后可在存储空间中加入
-es = Ahora no: Almacenamiento puede agregarla después
-pt-BR = Agora não: o Armazenamento pode adicioná-lo depois
-fr = Pas maintenant : Stockage peut l'ajouter plus tard
-de = Nicht jetzt: Speicher kann sie später hinzufügen
-ja = 今はしません：あとでストレージから追加できます
-it = Non ora: Archiviazione può aggiungerla dopo
-vi = Để sau: có thể thêm trong Bộ nhớ
-ko = 나중에 저장 공간 메뉴에서 추가할 수 있어요
-ru = Не сейчас: добавить можно позже в «Хранилище»
+note = A toast after Not Now: the second card's games are not on the shelves; MENU > System > Storage (storage.title's word) can add them. \n breaks the title from its line.
+en = Not now\nStorage can add its games later.
+zh-Hans = 暂不加入\n之后可在存储空间中加入。
+es = Ahora no\nAlmacenamiento puede agregarlos luego.
+pt-BR = Agora não\nO Armazenamento pode adicioná-los depois.
+fr = Pas maintenant\nStockage pourra les ajouter plus tard.
+de = Nicht jetzt\nSpeicher kann die Spiele später hinzufügen.
+ja = 今はしません\nあとでストレージから追加できます。
+it = Non ora\nArchiviazione può aggiungerli dopo.
+vi = Để sau\nCó thể thêm trò chơi trong Bộ nhớ.
+ko = 나중에 하기\n저장 공간에서 게임을 추가할 수 있어요.
+ru = Не сейчас\nИгры можно добавить в «Хранилище».
 
 [card2.pop_out]
 note = A pop-up when the second card leaves its slot: its games stay on the shelves, grey.
@@ -262,40 +290,54 @@ vi = Hãy lắp lại thẻ thứ hai vào %s
 ko = 두 번째 카드를 %s에 다시 넣어 주세요
 ru = Вставьте вторую карту обратно в %s
 
+[card2.pop_put_back_why]
+note = The line under card2.pop_put_back in a toast.
+en = This game is on it.
+zh-Hans = 这款游戏在那张卡上。
+es = Este juego está en ella.
+pt-BR = Este jogo está nele.
+fr = Ce jeu est dessus.
+de = Dieses Spiel ist darauf.
+ja = このゲームはそのカードに入っています。
+it = Questo gioco è lì sopra.
+vi = Trò chơi này nằm trên thẻ đó.
+ko = 이 게임은 그 카드에 있어요.
+ru = Эта игра находится на ней.
+
 [card2.pop_back]
-note = A pop-up when a second card whose games are used is in its slot again: its games are on the shelves (no longer grey).
-en = Second card back: its games are in
-zh-Hans = 第二存储卡已插回：其中的游戏已加入
-es = Segunda tarjeta de vuelta: sus juegos están aquí
-pt-BR = Segundo cartão de volta: os jogos dele estão aqui
-fr = Deuxième carte de retour : ses jeux sont là
-de = Zweite Karte zurück: Ihre Spiele sind da
-ja = 2枚目のカードが戻りました：ゲームがあります
-it = Seconda scheda di nuovo dentro: i suoi giochi ci sono
-vi = Thẻ thứ hai đã về: trò chơi đã có lại
-ko = 두 번째 카드가 돌아왔어요: 게임을 사용할 수 있어요
-ru = Вторая карта на месте: её игры добавлены
+note = A toast when a second card whose games are used is in its slot again: its games are on the shelves (no longer grey). \n breaks the title from its line.
+en = Second card back\nIts games are in.
+zh-Hans = 第二存储卡已插回\n其中的游戏已加入。
+es = Segunda tarjeta de vuelta\nSus juegos están aquí.
+pt-BR = Segundo cartão de volta\nOs jogos dele estão aqui.
+fr = Deuxième carte de retour\nSes jeux sont là.
+de = Zweite Karte zurück\nIhre Spiele sind da.
+ja = 2枚目のカードが戻りました\nゲームが使えます。
+it = Seconda scheda di nuovo dentro\nI suoi giochi ci sono.
+vi = Thẻ thứ hai đã về\nTrò chơi đã có lại.
+ko = 두 번째 카드가 돌아왔어요\n게임을 사용할 수 있어요.
+ru = Вторая карта на месте\nЕё игры добавлены.
 
 [card2.pop_ready]
-note = A pop-up a moment after the start, when the second card was in its slot: %d is how many of its games joined the shelves.
-en.one = Second card ready: %d game joined
-en.other = Second card ready: %d games joined
-zh-Hans = 第二存储卡已就绪：加入了 %d 款游戏
-es.one = Segunda tarjeta lista: se agregó %d juego
-es.other = Segunda tarjeta lista: se agregaron %d juegos
-pt-BR.one = Segundo cartão pronto: %d jogo adicionado
-pt-BR.other = Segundo cartão pronto: %d jogos adicionados
-fr.one = Deuxième carte prête : %d jeu ajouté
-fr.other = Deuxième carte prête : %d jeux ajoutés
-de.one = Zweite Karte bereit: %d Spiel hinzugefügt
-de.other = Zweite Karte bereit: %d Spiele hinzugefügt
-ja = 2枚目のカードの準備ができました：%d 本のゲームを追加
-it.one = Seconda scheda pronta: %d gioco aggiunto
-it.other = Seconda scheda pronta: %d giochi aggiunti
-vi = Thẻ thứ hai sẵn sàng: đã thêm %d trò chơi
-ko = 두 번째 카드 준비 완료: 게임 %d개 추가
-ru.one = Вторая карта готова: добавлена %d игра
-ru.other = Вторая карта готова: добавлено игр — %d
+note = A toast a moment after the start, when the second card was in its slot: %d is how many of its games joined the shelves. \n breaks the title from its line.
+en.one = Second card ready\n%d game joined.
+en.other = Second card ready\n%d games joined.
+zh-Hans = 第二存储卡已就绪\n加入了 %d 款游戏。
+es.one = Segunda tarjeta lista\nSe agregó %d juego.
+es.other = Segunda tarjeta lista\nSe agregaron %d juegos.
+pt-BR.one = Segundo cartão pronto\n%d jogo adicionado.
+pt-BR.other = Segundo cartão pronto\n%d jogos adicionados.
+fr.one = Deuxième carte prête\n%d jeu ajouté.
+fr.other = Deuxième carte prête\n%d jeux ajoutés.
+de.one = Zweite Karte bereit\n%d Spiel hinzugefügt.
+de.other = Zweite Karte bereit\n%d Spiele hinzugefügt.
+ja = 2枚目のカードの準備完了\n%d 本のゲームを追加しました。
+it.one = Seconda scheda pronta\n%d gioco aggiunto.
+it.other = Seconda scheda pronta\n%d giochi aggiunti.
+vi = Thẻ thứ hai sẵn sàng\nĐã thêm %d trò chơi.
+ko = 두 번째 카드 준비 완료\n게임 %d개를 추가했어요.
+ru.one = Вторая карта готова\nДобавлена %d игра.
+ru.other = Вторая карта готова\nДобавлено игр: %d.
 
 # ---- a game on the second card -----------------------------------------------
 

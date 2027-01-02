@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Exercise the DSperate callbacks in both directions without a network.
+#include "address.h"
 #include "radio.h"
 #include <cstdio>
 #include <cstdlib>
@@ -247,11 +248,70 @@ static void records() {
   CHECK(!host.attach(p.fd[0], 0));
 }
 
+// Two firmwares with one address, and only the guest's radio knows of it. The
+// one that holds the game keeps it on the air, whichever of the two that is,
+// and the one that joins has another one there. Each game finds its own.
+static void addresses() {
+  static const ds::u8 mac[6] = {0, 9, 0xbf, 0x11, 0x22, 0x33}, joined[6] = {0, 9, 0xbf, 0x5a, 0x4e, 1},
+                      other[6] = {0, 0x16, 0x56, 0x77, 0x88, 0x99}, all[6] = {255, 255, 255, 255, 255, 255},
+                      cmd[6] = {3, 9, 0xbf, 0, 0, 0}, answer[6] = {3, 9, 0xbf, 0, 0, 0x10};
+  ds::u8 f[2048] = {};
+  const auto set = [&](const ds::u8* to, const ds::u8* from, const ds::u8* third) {
+    std::memcpy(f, mp, 44);
+    std::memcpy(f + 16, to, 6); std::memcpy(f + 22, from, 6); std::memcpy(f + 28, third, 6);
+    std::memcpy(f + 36, mp + 36, 8);
+  };
+  const auto got = [&](const ds::u8* d, const ds::u8* to, const ds::u8* from, const ds::u8* third) {
+    return !std::memcmp(d, mp, 16) && !std::memcmp(d + 16, to, 6) && !std::memcmp(d + 22, from, 6) &&
+           !std::memcmp(d + 28, third, 6) && !std::memcmp(d + 34, mp + 34, 10);
+  };
+  for (int holds = 0; holds < 2; holds++) for (const ds::u8* hosts : {mac, other}) {
+    Pair p;
+    ds::net::OwnAddress guest(*p.guest);
+    guest.set(mac);
+    ds::io::MpTransport *radios[2] = {p.host.get(), &guest}, &a = *radios[holds], &b = *radios[!holds];
+    ZyperRadio &rawa = holds ? *p.guest : *p.host, &rawb = holds ? *p.host : *p.guest;
+    const ds::u8 *held = holds ? mac : hosts, *joins = holds ? hosts : mac, *seen = hosts == mac ? joined : joins;
+    parent.client = holds; child.client = !holds;
+    const auto packet = [&](ds::io::MpTransport& from, ZyperRadio& raw, ds::io::MpTransport& to) {
+      CHECK(from.send_packet(f, 44, 5) == 44);
+      raw.pump();
+      CHECK(to.recv_packet(data, &stamp) == 44 && stamp == 5);
+    };
+    set(all, held, held);                 // the beacon, and the answer to it
+    packet(a, rawb, b);
+    CHECK(got(data, all, held, held));
+    set(held, joins, held);
+    packet(b, rawa, a);
+    CHECK(got(data, held, seen, held));
+    set(seen, held, held);
+    packet(a, rawb, b);
+    CHECK(got(data, joins, held, held));
+    set(cmd, held, held);                 // a command, its reply and the ACK
+    CHECK(a.send_cmd(f, 44, 40) == 44);
+    rawb.pump();
+    CHECK(b.recv_host_packet(data, &stamp) == 44 && got(data, cmd, held, held));
+    set(held, joins, answer);
+    CHECK(b.send_reply(f, 44, 42, 15) == 44 && !std::memcmp(f + 22, joins, 6));
+    CHECK(p.over(rawa) && a.recv_replies(slots, 42, 1 << 15) == 1 << 15);
+    CHECK(got(slots + 14 * 1024, held, seen, answer));
+    set(cmd, held, held);
+    CHECK(a.send_ack(f, 44, 43) == 44);
+    rawb.pump();
+    CHECK(b.recv_host_packet(data, &stamp) == 44 && got(data, cmd, held, held));
+    CHECK(a.send_cmd(f, 44, 50) == 44);   // and a reply with no data
+    rawb.pump();
+    CHECK(b.recv_host_packet(data, &stamp) == 44 && !b.send_reply(nullptr, 0, 51, 0));
+    CHECK(p.over(rawa) && !a.recv_replies(slots, 51, 2));
+  }
+}
+
 int main() {
   exchange();
   numbers();
   holds();
   unheard();
   records();
-  std::puts("DS radio: both CMD directions, ACK, one answer each, holds and their ends, invalid records and disconnect passed");
+  addresses();
+  std::puts("DS radio: one address for two, both CMD directions, ACK, one answer each, holds and their ends, invalid records and disconnect passed");
 }

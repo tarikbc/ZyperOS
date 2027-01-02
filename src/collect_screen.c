@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Collections' screens. See src/collect_screen.h. */
 #include "collect_screen.h"
+#include "hometoast.h"
 #include "keyboard.h"
 
 #include "card2_shelf.h"
@@ -48,12 +49,26 @@ void collect_value(const system_cfg *s, const char *file, char *out, size_t n)
 	else if (n) out[0] = '\0';
 }
 
-/* Why a name typed for a collection cannot be one, as a message */
-static const char *name_why(coll_name_err why)
+/* Why a name typed for a collection cannot be one */
+static void name_refused(coll_name_err why)
 {
-	return why == COLL_NAME_LONG ? T(S_COLLECT_NAME_LONG)
-	     : why == COLL_NAME_TAKEN ? T(S_COLLECT_NAME_TAKEN)
-	     : T(S_GAMEMENU_RENAME_INVALID);
+	hometoast_sentences(TOASTART_FOLDER, TOAST_WARNING,
+	              why == COLL_NAME_LONG ? T(S_COLLECT_NAME_LONG)
+	              : why == COLL_NAME_TAKEN ? T(S_COLLECT_NAME_TAKEN)
+	              : T(S_GAMEMENU_RENAME_INVALID), true);
+}
+
+/* A change the card did not take */
+static void unchanged(void)
+{
+	hometoast_sentences(TOASTART_FOLDER, TOAST_FAILED, T(S_COLLECT_FAILED), true);
+}
+
+void collect_said_preview(int k)
+{
+	if (k == 0) name_refused(COLL_NAME_LONG);
+	else if (k == 1) name_refused(COLL_NAME_TAKEN);
+	else if (k == 2) unchanged();
 }
 
 /* The keyboard for a collection's name, `title` over it, on `typed`, again
@@ -71,8 +86,7 @@ static bool ask_name(app *a, const char *title, char *typed, size_t n, int self)
 		if (keyboard_prompt(a, title, typed, (int)n) != KB_ACCEPT || !a->running) return false;
 		if ((why = coll_name_check(typed, self)) == COLL_NAME_OK) return true;
 		fprintf(stderr, "coll: \"%s\" is no name for a collection (%d)\n", typed, (int)why);
-		result_message(a, title, name_why(why));
-		if (!a->running) return false;
+		name_refused(why);
 	}
 }
 
@@ -118,7 +132,7 @@ static menu_result cp_key(app *a, void *ctx, in_button key, int sel)
 		if (!(in ? game_out(sel, c->s, c->file) : coll_add(sel, c->folder, c->file))) {
 			uisound_play(DS_SOUND_DENY);
 			fprintf(stderr, "coll: %s could not take %s/%s\n", coll_name(sel), c->folder, c->file);
-			result_message(a, T(S_COLLECT_ADD), T(S_COLLECT_FAILED));
+			unchanged();
 			return MENU_STAY;
 		}
 		uisound_play(in ? DS_SOUND_BACK : DS_SOUND_REWARD);
@@ -131,7 +145,7 @@ static menu_result cp_key(app *a, void *ctx, in_button key, int sel)
 	if (ask_name(a, T(S_COLLECT_NEW), typed, sizeof typed, -1)) {
 		if ((at = coll_create(typed, c->folder, c->file)) < 0) {
 			fprintf(stderr, "coll: could not make \"%s\"\n", typed);
-			result_message(a, T(S_COLLECT_NEW), T(S_COLLECT_FAILED));
+			unchanged();
 		} else {
 			uisound_play(DS_SOUND_REWARD);
 			fprintf(stderr, "coll: made %s with %s/%s\n", coll_name(at), c->folder, c->file);
@@ -206,7 +220,7 @@ bool collect_rename_screen(app *a)
 	if (!ask_name(a, T(S_GAMEMENU_RENAME), typed, sizeof typed, c)) return false;
 	if ((at = coll_rename(c, typed)) < 0) {
 		fprintf(stderr, "coll: could not rename %s to \"%s\"\n", was, typed);
-		result_message(a, T(S_GAMEMENU_RENAME), T(S_COLLECT_FAILED));
+		unchanged();
 		return false;
 	}
 	fprintf(stderr, "coll: %s is %s\n", was, coll_name(at));
@@ -229,7 +243,7 @@ void collect_remove_game(app *a)
 	snprintf(name, sizeof name, "%s", coll_name(c));
 	if (!game_out(c, &a->sys.systems[o], sv_game(v, v->cursor)->file)) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, T(S_COLLECT_REMOVE), T(S_COLLECT_FAILED));
+		unchanged();
 		return;
 	}
 	fprintf(stderr, "coll: %s/%s out of %s\n", game_folder(&a->sys.systems[o], sv_game(v, v->cursor)),
@@ -251,7 +265,7 @@ bool collect_delete_screen(app *a)
 	if (!confirm_ask(a, CQ_COLLECT_DELETE, q) || !a->running) return false;
 	if (!coll_delete(c)) {
 		fprintf(stderr, "coll: could not delete %s\n", name);
-		result_message(a, T(S_COLLECT_DELETE), T(S_COLLECT_FAILED));
+		unchanged();
 		return false;
 	}
 	fprintf(stderr, "coll: deleted %s\n", name);

@@ -38,16 +38,15 @@ static void at_header(app *a, const SDL_Rect *q)
 }
 
 /* Row `row`'s badge: the achievement's, greyed until earned, or the plain one
- * where the card has none (rb_icon). Every row has one, so nothing moves
- * when a badge lands: the next frame reads the file. */
+ * where the card has none (rb_icon). Every achievement has one, so nothing
+ * moves when a badge lands: the next frame reads the file. */
 static SDL_Texture *at_badge(int row)
 {
 	const cheevo *c;
 
-	if (!g_at || g_at->state != AT_LIST || !g_at_src || row < 0 || row >= g_at->n) return NULL;
-	c = g_at_src(row);
-	return c ? rb_icon(g_at_r, g_shot_badge_set ? g_shot_badge_set : chv_source(), c->badge,
-	                   !(c->earned || c->earned_now), theme()) : NULL;
+	if (!g_at_src || !(c = achtab_pick(g_at, g_at_src, row))) return NULL;
+	return rb_icon(g_at_r, g_shot_badge_set ? g_shot_badge_set : chv_source(), c->badge,
+	               !(c->earned || c->earned_now), theme());
 }
 
 int achtab_rows(app *a, const at_facts *f, at_source at, achtab_bufs *b,
@@ -68,11 +67,14 @@ int achtab_rows(app *a, const at_facts *f, at_source at, achtab_bufs *b,
 		rb_landed();
 		at_counts(f, b->counts, sizeof b->counts);
 		b->mastered = f->pending == 0 && f->earned >= f->count;
-		for (i = 0; i < f->count && n < max && n < CHV_MAX; i++) {
+		at_popups_row(f, &rows[AT_POPUPS_ROW], &b->vcol[AT_POPUPS_ROW]);
+		b->sound[AT_POPUPS_ROW] = MENU_SND_RING;
+		n = AT_FIRST_ROW;
+		for (i = 0; i < f->count && n < max && i < CHV_MAX; i++) {
 			const cheevo *c = at(i);
 
 			if (!c) break;
-			at_row(c, &rows[n], &b->vcol[n], b->vals[n], sizeof b->vals[n]);
+			at_row(c, &rows[n], &b->vcol[n], b->vals[i], sizeof b->vals[i]);
 			b->sound[n] = 0;
 			n++;
 		}
@@ -109,8 +111,8 @@ int achtab_rows(app *a, const at_facts *f, at_source at, achtab_bufs *b,
 
 const cheevo *achtab_pick(const achtab_bufs *b, at_source at, int sel)
 {
-	if (!b || b->state != AT_LIST || !at || sel < 0 || sel >= b->n) return NULL;
-	return at(sel);
+	if (!b || b->state != AT_LIST || !at || sel < AT_FIRST_ROW || sel >= b->n) return NULL;
+	return at(sel - AT_FIRST_ROW);
 }
 
 void achtab_close(void)

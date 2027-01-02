@@ -66,7 +66,8 @@
  * And battery RAM carried in its save states, as Gambatte's are (its state
  * holds the cartridge's RAM): STUBCORE_SAVE=N reports N bytes of SAVE_RAM
  * from load (at most 256), and STUBCORE_SAVE_WRITE=F:V writes V into all of
- * them on frame F, a game saving (see save_ram below; test/savemark.py).
+ * them on frame F, a game saving (see save_ram below; test/savemark.py), and
+ * F:+V adds it, so a save says how often a game went on from it.
  *
  * With STUBCORE_SAVE_OWN=path the core keeps that RAM to itself, as Handy,
  * Beetle NeoPop and PokeMini do: read from the file as a game loads, in every
@@ -210,7 +211,7 @@ static uint8_t  save_val;
 /* STUBCORE_SAVE_APART=1: the states leave the battery RAM out, as some cores'
  * do, and each write adds N to it, so a frame run twice is one save too many
  * (test/rewindsaves.py) */
-static bool     save_apart;
+static bool     save_apart, save_adds;
 /* STUBCORE_SAVE_OWN: the file the core itself keeps the battery RAM in */
 static const char *save_own(void) { return getenv("STUBCORE_SAVE_OWN"); }
 /* STUBCORE_KEEPS and STUBCORE_ASKS: what it writes by itself, where the
@@ -1041,6 +1042,7 @@ bool retro_load_game(const struct retro_game_info *game)
 		}
 		save_at = w && strchr(w, ':') ? strtol(w, NULL, 10) : -1;
 		save_val = w && strchr(w, ':') ? (uint8_t)strtol(strchr(w, ':') + 1, NULL, 10) : 0;
+		save_adds = save_apart || (w && strstr(w, ":+"));
 	}
 	/* Every game starts on its first disc with the lid shut, unless the
 	 * frontend named another of its discs before the load. */
@@ -1629,7 +1631,7 @@ void retro_run(void)
 
 		env(RETRO_ENVIRONMENT_SET_MESSAGE, &m);
 	}
-	if (save_n && save_at >= 0 && (long)frame == save_at) memset(save_ram, save_apart ? save_ram[0] + save_val : save_val, save_n);
+	if (save_n && save_at >= 0 && (long)frame == save_at) memset(save_ram, save_adds ? save_ram[0] + save_val : save_val, save_n);
 	if (rtc_here()) {
 		uint32_t t = (uint32_t)rtc_mem[0] | (uint32_t)rtc_mem[1] << 8 |
 		             (uint32_t)rtc_mem[2] << 16 | (uint32_t)rtc_mem[3] << 24;

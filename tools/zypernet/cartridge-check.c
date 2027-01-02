@@ -69,12 +69,13 @@ int main(int argc, char **argv)
 	uint8_t core[32] = { 1, 2, 3 };
 	if (!strcmp(argv[6], "other")) core[0]++;
 	corrupt = !strcmp(argv[6], "corrupt");
+	int own;
 	const char *error = radio_cartridge(host, argv[3], strcmp(argv[4], "-") ? argv[4] : NULL,
-	                                    strcmp(argv[5], "-") ? argv[5] : NULL, host ? "" : "Example", core, approval, moved);
+	                                    strcmp(argv[5], "-") ? argv[5] : NULL, host ? "" : "Example", core, approval, moved, &own);
 	if (error) printf("ERROR %s\n", error);
 	else if (went != agreed) printf("ERROR %zu of %zu bytes were said\n", went, agreed);
 	else {
-		puts("READY");
+		printf("READY %d\n", own);
 		(void)getchar();
 	}
 	radio_cartridge_close();

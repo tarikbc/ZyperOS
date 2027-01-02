@@ -661,7 +661,7 @@ static bool type_address(pages *p)
 			return true;
 		}
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, NAME, T(imm_url_open(p->typed) ? S_IMMICH_OPEN_NET : S_IMMICH_ADDRESS_BAD));
+		hometoast_sentences(TOASTART_SERVER, TOAST_WARNING, T(imm_url_open(p->typed) ? S_IMMICH_OPEN_NET : S_IMMICH_ADDRESS_BAD), true);
 		if (!a->running || g_menu_closing) return false;
 	}
 }
@@ -724,7 +724,8 @@ static bool way_there(pages *p)
 
 	if (mesh ? immichd_carried(p->url) : !imm_url_plain(p->url) || wifi_name(wifi, sizeof wifi)[0]) return true;
 	uisound_play(DS_SOUND_DENY);
-	result_message(p->a, NAME, T(mesh ? why_not(p->url) : S_MENU_NEEDS_WIFI));
+	if (mesh) hometoast_sentences(TOASTART_PADLOCK, TOAST_WARNING, T(why_not(p->url)), true);
+	else say_needs_wifi();
 	return false;
 }
 
@@ -840,7 +841,7 @@ static bool page_keys(pages *p)
 		if (!ok) return true;
 		if (!online()) {
 			uisound_play(DS_SOUND_DENY);
-			result_message(a, NAME, T(S_PANEL_NEEDS_WIFI));
+			say_needs_wifi();
 			return true;
 		}
 		uisound_play(DS_SOUND_ACCEPT);
@@ -985,7 +986,7 @@ static void page_news(pages *p)
 		p->sel = 1;
 		if (j == IMMICHD_J_STOPPED) return;
 		uisound_play(DS_SOUND_DENY);
-		result_message(p->a, NAME, T(S_IMMICH_NO_ANSWER_DO));
+		hometoast_about(TOASTART_SERVER, TOAST_FAILED, T(S_IMMICH_NO_REPLY), T(S_IMMICH_NO_ANSWER_DO), true);
 	}
 }
 
@@ -1112,7 +1113,7 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	return SET_ROWS;
 }
 
-/* The key taken off the server while the panel says so, then what came of it */
+/* The key taken off the server while a toast says so, then what came of it */
 static void disconnect(app *a)
 {
 	char key[160], said[360];
@@ -1121,17 +1122,17 @@ static void disconnect(app *a)
 	immichd_disconnect();
 	while (immichd_job_now() == IMMICHD_J_WORKING && a->running && !want_quit) {
 		wifi_tell();
-		wait_panel(a, NAME, T(S_IMMICH_DISCONNECTING));
+		wait_toast(a, TOASTART_SERVER, T(S_IMMICH_DISCONNECTING));
 		plat_input_poll(&a->in);
 		levels_keys(&a->in, BOOST_HIDE);
 		ui_frame_rest(50);
 	}
 	if (immichd_job_now() == IMMICHD_J_NO_ANSWER) {
 		snprintf(said, sizeof said, T(S_IMMICH_KEY_LEFT), private_name(key));
-		result_message(a, NAME, said);
+		hometoast_say(TOASTART_KEY, TOAST_WARNING, said, true);
 	} else {
 		uisound_play(DS_SOUND_ACCEPT);
-		hometoast_say(TOASTART_LINK_LOST, TOAST_PLAIN, T(S_IMMICH_DISCONNECTED), true);
+		hometoast_sentences(TOASTART_SERVER, TOAST_PLAIN, T(S_IMMICH_DISCONNECTED), true);
 	}
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -1144,10 +1145,10 @@ static void home_message(app *a)
 	char home[IMMICHD_WIFI_MAX], said[360];
 
 	if (immich_net_question(a)) return;
-	if (immichd_by_mesh()) { result_message(a, NAME, T(S_IMMICH_WHY_MESH)); return; }
+	if (immichd_by_mesh()) { hometoast_sentences(TOASTART_PADLOCK, TOAST_WARNING, T(S_IMMICH_WHY_MESH), true); return; }
 	immichd_home(home, sizeof home);
 	snprintf(said, sizeof said, T(S_IMMICH_WHY_HOME), home[0] ? private_name(home) : "-");
-	result_message(a, NAME, said);
+	hometoast_say(TOASTART_WIFI_0, TOAST_WARNING, said, true);
 }
 
 /* The card waits for the player's yes */
@@ -1172,7 +1173,7 @@ static void gone_open(app *a)
 		return;
 	}
 	snprintf(q, sizeof q, TN(S_IMMICH_GONE_TRASH, trash), trash);
-	result_message(a, NAME, q);
+	hometoast_sentences(TOASTART_TRASH, TOAST_PLAIN, q, true);
 }
 
 /* A on Status: what can be done about it, or why it is so */
@@ -1191,10 +1192,10 @@ static void status_open(app *a)
 		if (confirm_ask(a, ask, q)) immichd_take_card();
 		break;
 	case IMMICHD_SIGN_IN: pages_run(a, P_WAIT); break;
-	case IMMICHD_NOT_TAKEN: result_message(a, NAME, T(S_IMMICH_WHY_NOT_TAKEN)); break;
+	case IMMICHD_NOT_TAKEN: hometoast_sentences(TOASTART_CAMERA, TOAST_FAILED, T(S_IMMICH_WHY_NOT_TAKEN), true); break;
 	case IMMICHD_AWAY:
 	case IMMICHD_OTHER_NET: home_message(a); break;
-	case IMMICHD_NO_SERVER: result_message(a, NAME, T(S_IMMICH_WHY_SERVER)); break;
+	case IMMICHD_NO_SERVER: hometoast_sentences(TOASTART_SERVER, TOAST_FAILED, T(S_IMMICH_WHY_SERVER), true); break;
 	case IMMICHD_GONE: gone_open(a); break;
 	default: uisound_play(DS_SOUND_DENY); break;
 	}
@@ -1215,7 +1216,7 @@ static menu_result set_key(app *a, void *ctx, in_button key, int sel)
 	case ROW_STATUS: status_open(a); break;
 	case ROW_NOW:
 		if (!immichd_backup()) return MENU_STAY;
-		if (!online()) { uisound_play(DS_SOUND_DENY); result_message(a, NAME, T(S_PANEL_NEEDS_WIFI)); break; }
+		if (!online()) { uisound_play(DS_SOUND_DENY); say_needs_wifi(); break; }
 		if (immichd_away()) { uisound_play(DS_SOUND_DENY); home_message(a); break; }
 		/* A card that is not backed up before the player says so: asked here too */
 		if (asks_card()) { status_open(a); break; }
@@ -1241,7 +1242,7 @@ static void row_open(app *a)
 
 	if (!immich_row_live()) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, NAME, T(S_PANEL_NEEDS_WIFI));
+		say_needs_wifi();
 		return;
 	}
 	if (!immichd_on()) {
@@ -1269,19 +1270,31 @@ bool immich_shot(app *a, const char *k)
 {
 	static pages p;
 	static const struct { const char *kind; page_no page; immichd_job why; } PAGE[] = {
-		{ "intro", P_INTRO, 0 }, { "need", P_NEED, 0 }, { "looking", P_FIND, 0 }, { "found", P_FIND, 0 }, { "none-here", P_FIND, 0 }, { "none-here-one", P_FIND, 0 }, { "none-here-many", P_FIND, 0 }, { "keyboard", P_FIND, 0 }, { "signing", P_WAIT, 0 }, { "show", P_SHOW, 0 }, { "show-one", P_SHOW, 0 },
+		{ "intro", P_INTRO, 0 }, { "need", P_NEED, 0 }, { "looking", P_FIND, 0 }, { "found", P_FIND, 0 }, { "none-here", P_FIND, 0 }, { "none-here-one", P_FIND, 0 }, { "none-here-many", P_FIND, 0 }, { "keyboard", P_FIND, 0 }, { "keyboard-address", P_FIND, 0 }, { "signing", P_WAIT, 0 }, { "show", P_SHOW, 0 }, { "show-one", P_SHOW, 0 },
 		{ "pick", P_PICK, 0 }, { "pick-none", P_PICK, 0 }, { "backup", P_BACKUP, 0 }, { "backup-none", P_BACKUP, 0 }, { "connected", P_DONE, 0 }, { "fail-no-answer", P_FAIL, IMMICHD_J_NO_ANSWER },
 		{ "fail-wrong", P_FAIL, IMMICHD_J_WRONG }, { "fail-old", P_FAIL, IMMICHD_J_OLD }, { "fail-lock", P_FAIL, IMMICHD_J_BAD_LOCK },
 		{ "fail-not-immich", P_FAIL, IMMICHD_J_NOT_IMMICH }, { "fail-refused", P_FAIL, IMMICHD_J_REFUSED },
 	};
 
 	if (!strncmp(k, "row-", 4) || !strncmp(k, "tab-", 4)) return false;
-	/* What is said in a message, and in a pop-up */
+	/* What it says, each as its screen does */
 	if (!strncmp(k, "said-", 5)) {
-		static const struct { const char *kind; str_id id; bool pop; } S[] = {
-			{ "address", S_IMMICH_ADDRESS_BAD, false }, { "open-net", S_IMMICH_OPEN_NET, false }, { "mesh", S_IMMICH_WHY_MESH, false }, { "mesh-unknown", S_IMMICH_MESH_UNKNOWN, false }, { "mesh-no-net", S_IMMICH_MESH_NO_NET, false }, { "mesh-waits", S_IMMICH_MESH_WAITS, false }, { "mesh-two", S_IMMICH_MESH_TWO, false }, { "not-taken", S_IMMICH_WHY_NOT_TAKEN, false }, { "no-server", S_IMMICH_WHY_SERVER, false },
-			{ "home", S_IMMICH_WHY_HOME, false }, { "key-left", S_IMMICH_KEY_LEFT, false }, { "not-saved", S_IMMICH_NOT_SAVED, false }, { "disconnecting", S_IMMICH_DISCONNECTING, false },
-			{ "disconnected", S_IMMICH_DISCONNECTED, true }, { "saved", S_IMMICH_SAVED, true },
+		static const struct { const char *kind; toastart_id art; toast_tone tone; str_id id; } S[] = {
+			{ "address", TOASTART_SERVER, TOAST_WARNING, S_IMMICH_ADDRESS_BAD },
+			{ "open-net", TOASTART_SERVER, TOAST_WARNING, S_IMMICH_OPEN_NET },
+			{ "mesh", TOASTART_PADLOCK, TOAST_WARNING, S_IMMICH_WHY_MESH },
+			{ "mesh-unknown", TOASTART_PADLOCK, TOAST_WARNING, S_IMMICH_MESH_UNKNOWN },
+			{ "mesh-no-net", TOASTART_PADLOCK, TOAST_WARNING, S_IMMICH_MESH_NO_NET },
+			{ "mesh-waits", TOASTART_PADLOCK, TOAST_WARNING, S_IMMICH_MESH_WAITS },
+			{ "mesh-two", TOASTART_PADLOCK, TOAST_WARNING, S_IMMICH_MESH_TWO },
+			{ "not-taken", TOASTART_CAMERA, TOAST_FAILED, S_IMMICH_WHY_NOT_TAKEN },
+			{ "no-server", TOASTART_SERVER, TOAST_FAILED, S_IMMICH_WHY_SERVER },
+			{ "home", TOASTART_WIFI_0, TOAST_WARNING, S_IMMICH_WHY_HOME },
+			{ "key-left", TOASTART_KEY, TOAST_WARNING, S_IMMICH_KEY_LEFT },
+			{ "not-saved", TOASTART_CAMERA, TOAST_FAILED, S_IMMICH_NOT_SAVED },
+			{ "disconnecting", TOASTART_SERVER, TOAST_PLAIN, S_IMMICH_DISCONNECTING },
+			{ "disconnected", TOASTART_SERVER, TOAST_PLAIN, S_IMMICH_DISCONNECTED },
+			{ "saved", TOASTART_CAMERA, TOAST_DONE, S_IMMICH_SAVED },
 		};
 
 		for (size_t i = 0; i < sizeof S / sizeof *S; i++) {
@@ -1291,15 +1304,8 @@ bool immich_shot(app *a, const char *k)
 			if (S[i].id == S_IMMICH_WHY_HOME) immichd_home(key, sizeof key);
 			else immichd_key_name(key, sizeof key);
 			snprintf(said, sizeof said, T(S[i].id), private_name(key));
-			if (S[i].pop) hometoast_say(S[i].id == S_IMMICH_DISCONNECTED ? TOASTART_LINK_LOST : TOASTART_CAMERA,
-			                            S[i].id == S_IMMICH_SAVED ? TOAST_DONE : TOAST_PLAIN, said, true);
+			hometoast_sentences(S[i].art, S[i].tone, said, true);
 			draw_shelf(a);
-			if (S[i].pop) {
-				hometoast_shot(a->r);
-			} else {
-				ui_scrim(a->r, 0);
-				result_preview(a, NAME, said);
-			}
 		}
 		return true;
 	}
@@ -1344,6 +1350,10 @@ bool immich_shot(app *a, const char *k)
 			kb_placeholder_next(T(S_IMMICH_NO_LOCK));
 			ui_scrim(a->r, 0);
 			kb_preview(a->r, T(S_PANEL_PASSWORD), "", 0, 2, 4);
+		} else if (!strcmp(k, "keyboard-address")) {
+			kb_placeholder_next("photos.example.com");
+			ui_scrim(a->r, 0);
+			kb_preview(a->r, T(S_IMMICH_ADDRESS), "", 0, 0, 0);
 		}
 		return true;
 	}

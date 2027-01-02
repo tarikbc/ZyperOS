@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "album_read.h"
+#include "hometoast.h"
 #include "meshd.h"
 #include "mesh_screen.h"
 #include "border_page.h"
@@ -169,7 +170,7 @@ static struct {
 	const char *note;      /* the port's line about the cable, or NULL */
 	char        url[160];  /* the address as a code to scan on that page, "" while there is none */
 	bool        page;      /* over Wi-Fi and a phone's tethering: the page with that code (net_page) */
-	bool        phone;     /* ...over the phone's */
+	xs_phone    phone;     /* ...over the phone's */
 	bool        met;       /* a browser has the page, and its PIN is not in yet */
 } g_way;
 
@@ -213,7 +214,7 @@ static void xs_way_header(app *a, const SDL_Rect *q)
  * while Private Network is up, is the address the player's own devices reach
  * from any other network. Keep it below the local name. Without a
  * link, show only what went wrong and no address to open. */
-void xs_way_set(bool cable, bool phone, bool there, const char *name, const char *addr, const char *away, const char *pin)
+void xs_way_set(bool cable, xs_phone phone, bool there, const char *name, const char *addr, const char *away, const char *pin)
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
@@ -235,7 +236,7 @@ void xs_way_set(bool cable, bool phone, bool there, const char *name, const char
 	if (name && name[0])
 		snprintf(g_way.second, sizeof g_way.second, "%s", name);
 	else
-		snprintf(g_way.second, sizeof g_way.second, "%s", phone && g_way.url[0] ? T(S_XFER_PHONE_WHERE) : "");
+		snprintf(g_way.second, sizeof g_way.second, "%s", phone == XS_PHONE && g_way.url[0] ? T(S_XFER_PHONE_WHERE) : "");
 	snprintf(g_way.pin, sizeof g_way.pin, "%s", pin);
 }
 
@@ -289,7 +290,8 @@ static void net_page(app *a, const menu_row *rows, int n)
 		{ T(S_XFER_STEP_ADDRESS), here ? g_way.first : T(S_XFER_WAITING), false },
 		{ g_way.away, g_way.second, true },
 		{ "PIN", g_way.pin, false },
-		{ here ? T(g_way.phone ? S_MESH_STEP_PHONE : S_MESH_STEP_SCAN) : g_way.phone ? "" : T(S_PANEL_NEEDS_WIFI), "", false },
+		{ here ? T(g_way.phone == XS_IPHONE ? S_XFER_IPHONE_NET_TIP : g_way.phone ? S_MESH_STEP_PHONE : S_MESH_STEP_SCAN)
+		       : g_way.phone ? "" : T(S_PANEL_NEEDS_WIFI), "", false },
 		rows[n - 1],
 	};
 
@@ -2039,7 +2041,7 @@ void lib_read_step(app *a, bool drawn)
 			char bios[CFG_STR * 2], said[CFG_STR + 160];
 
 			snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
-			if (bios_fix_all(&a->sys, bios, said, sizeof said) > 0) result_message(a, "Bios", said);
+			if (bios_fix_all(&a->sys, bios, said, sizeof said) > 0) hometoast_sentences(TOASTART_CHIP, TOAST_DONE, said, false);
 			/* and Sync's BIOS group looks at Bios/ before Syncthing scans
 			 * it: a file of a wrong size is never sent (src/syncbios.h) */
 			syncd_bios_look();
@@ -2121,6 +2123,7 @@ static bool xs_open(app *a, int way)
 	g_xs.rescan_due = due;
 	g_xs.cable = cable;
 	g_xs.phone = phone;
+	g_xs.iphone = phone && plat_usb_iphone();
 	g_xs.name = name;
 	g_logs_app = a;
 	/* The hotspot begun and never waited on (hotspot.h): the screen's
@@ -2137,9 +2140,7 @@ static bool xs_open(app *a, int way)
 	 * has its own look, in xs_tick (usblink_transfer_watch). */
 	if (!webway_open(&g_xs.way, HOT_FILES, hot ? WEBWAY_HOTSPOT : cable ? WEBWAY_CABLE
 	                                       : phone ? WEBWAY_PHONE : WEBWAY_WIFI)) {
-		menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
-
-		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
+		hometoast_sentences(TOASTART_HOTSPOT, TOAST_FAILED, T(S_XFER_SAID_HOTSPOT_FAILED), true);
 		return false;
 	}
 	/* A second opener must not reconnect a live stream or a browser guest. */
@@ -2196,12 +2197,9 @@ static bool xs_open(app *a, int way)
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
-		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
-
 		hare_set_folders(NULL, 0);
 		webway_close(&g_xs.way);
-		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
-		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
+		hometoast_about(TOASTART_TRANSFER, TOAST_FAILED, name, T(S_XFER_COULD_NOT_START), true);
 		return false;
 	}
 	/* Every name a phone looks up is the handheld on its own network, so a
@@ -2488,12 +2486,9 @@ static void xs_stop(app *a, bool panels)
 	changed = hare_shelf_changed();
 	if (panels && webway_hot(&g_xs.way)) {
 		/* One that never came up did not start; one that did, stopped */
-		if (g_xs.way.failed) {
-			menu_row row = { T(g_xs.way.came_up ? S_XFER_HOTSPOT_STOPPED : S_XFER_HOTSPOT_FAILED),
-			                 NULL, false };
-
-			timed_message(a, g_xs.name, &row, 1, 0, MENU_ZYPEROS);
-		}
+		if (g_xs.way.failed)
+			hometoast_sentences(TOASTART_HOTSPOT, TOAST_FAILED,
+			                    T(g_xs.way.came_up ? S_XFER_SAID_HOTSPOT_STOPPED : S_XFER_SAID_HOTSPOT_FAILED), false);
 	}
 	xfer_stop(g_xs.cable);
 	g_xs.on = false;
@@ -2669,7 +2664,7 @@ bool xs_make_way(app *a)
 {
 	if (!g_xs.on && share_busy()) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, T(S_SHARE_ROW), share_busy_text());
+		hometoast_sentences(TOASTART_HANDHELD, TOAST_WARNING, share_busy_text(), true);
 		return false;
 	}
 	if (!g_xs.on) return true;
@@ -2742,11 +2737,7 @@ bool xs_before_game(app *a)
 	 * the shelf read again after it if anything arrived */
 	if (c == 2) hare_drop_paused();
 	xs_stop(a, false);
-	if (c == -2) {
-		menu_row row = { T(S_XFER_CLOSED_FOR_GAME), NULL, false };
-
-		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
-	}
+	if (c == -2) hometoast_sentences(TOASTART_TRANSFER, TOAST_PLAIN, T(S_XFER_CLOSED_FOR_GAME), true);
 	return true;
 }
 
@@ -2809,7 +2800,7 @@ void xfer_screen_way(app *a, int way)
 	 * this (src/shelf_draw.c), past xfer_screen, where this was asked. */
 	if (!g_xs.on && share_busy()) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, T(S_SHARE_ROW), share_busy_text());
+		hometoast_sentences(TOASTART_HANDHELD, TOAST_WARNING, share_busy_text(), true);
 		return;
 	}
 	/* Quick Settings over this page has a tile for it: a second one, and
@@ -2911,7 +2902,7 @@ void xfer_screen_way(app *a, int way)
 
 				if (!g_xs.cable && !g_xs.phone && meshd_address(at, sizeof at))
 					snprintf(away, sizeof away, hare_port() == 80 ? "%s" : "%s:%d", at, hare_port());
-				xs_way_set(g_xs.cable, g_xs.phone, !g_xs.link_lost_at, name, g_xs.addr, away, g_xs.pin);
+				xs_way_set(g_xs.cable, g_xs.iphone ? XS_IPHONE : g_xs.phone ? XS_PHONE : XS_NO_PHONE, !g_xs.link_lost_at, name, g_xs.addr, away, g_xs.pin);
 				nrows = xs_way_rows(rows, &g_xs.steps, g_xs.cable || g_xs.phone,
 				                    g_xs.cable && plat_usb_port()->cable_hint
 				                    ? T(plat_usb_port()->cable_hint) : NULL, XS_LEGEND);

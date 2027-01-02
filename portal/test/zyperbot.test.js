@@ -401,8 +401,8 @@ describe("ZyperBot takes accept, merge and close itself; the Triage station list
 });
 
 describe("ZyperBot defers only when it is not sure", () => {
-  it("its rules and its answer: a confidence, and only high runs", () => {
-    expect(SYSTEM).toMatch(/Your step runs at once only when "confidence" is "high"/);
+  it("its rules and its answer: a confidence, and which one runs each step", () => {
+    expect(SYSTEM).toMatch(/An accept runs at once when "confidence" is "high" or "medium"; every other step only when it is "high"/);
     expect(SYSTEM).toMatch(/An item that only touches the same topic is no doubt/);
     expect(SYSTEM).toMatch(/A bug with a clear symptom on a named handheld is an accept, even without logs/);
   });
@@ -425,12 +425,23 @@ describe("ZyperBot defers only when it is not sure", () => {
     }
     expect(await one("SELECT COUNT(*) AS n FROM comments")).toEqual({ n: 0 });
   });
-  it("ZYPERBOT_CONFIDENCE medium lets a medium step run; the confidence is kept", async () => {
+  it("an accept runs at medium too, for it is the step that is easy to take back; the confidence is kept", async () => {
     const t = await tarik();
     const id = await post();
-    await readAll({ ...t.env, ZYPERBOT_CONFIDENCE: "medium" }, ctx, { client: api(answer({ action: "accept", confidence: "medium" })) });
+    await readAll({ ...t.env, ZYPERBOT_CONFIDENCE_ACCEPT: "medium" }, ctx, { client: api(answer({ action: "accept", confidence: "medium" })) });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
     expect(await one("SELECT confidence FROM bot_reviews WHERE request_id = ?", id)).toEqual({ confidence: "medium" });
+  });
+  it("ZYPERBOT_CONFIDENCE_ACCEPT is the accept's own bar, and ZYPERBOT_CONFIDENCE the other steps'", async () => {
+    const t = await tarik();
+    const into = await request({ title: "Black screen after boot", status: "accepted" });
+    const runs = async (set, a) => { const id = await post({ title: "Bar " + Math.random() }); await readAll({ ...t.env, ...set }, ctx, { client: api(answer(a)) }); return (await one("SELECT status FROM requests WHERE id = ?", id)).status; };
+    expect(await runs({ ZYPERBOT_CONFIDENCE_ACCEPT: "high" }, { action: "accept", confidence: "medium" })).toBe("new");
+    expect(await runs({ ZYPERBOT_CONFIDENCE_ACCEPT: "medium" }, { action: "merge", into, confidence: "medium" })).toBe("new");
+    expect(await runs({ ZYPERBOT_CONFIDENCE: "medium" }, { action: "merge", into, confidence: "medium" })).toBe("merged");
+    // Not set, or a word it does not know: as sure as the other steps
+    expect(await runs({ ZYPERBOT_CONFIDENCE_ACCEPT: undefined }, { action: "accept", confidence: "medium" })).toBe("new");
+    expect(await runs({ ZYPERBOT_CONFIDENCE_ACCEPT: "sure" }, { action: "accept", confidence: "medium" })).toBe("new");
   });
   it("the points of its own accept wait for the Undo window, then count; the toy comes then", async () => {
     const t = await tarik();

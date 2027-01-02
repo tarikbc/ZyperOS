@@ -16,6 +16,10 @@ void media_screen(app *a, int owner, const game_entry *g);
  * one the cover, and the cover there was is Before, first, with Put Back.
  * On the card alone: no source is asked. */
 void media_shots_screen(app *a, int owner, const game_entry *g);
+/* Said where a cover is chosen, there and in Album: the cover of the game
+ * named `stem` is as it was, and why; and that a file is no picture */
+void media_cover_unchanged(const char *stem);
+void media_no_picture(void);
 
 /* --media NAME [TILE] and --media-art DIR, for a shot (media_screen.c says
  * what each is); the shot itself */

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "mp4_screen.h"
+#include "hometoast.h"
 #include "mp4home_screen.h"
 #include "mp4browse.h"
 #include "mp4thumb.h"
@@ -626,7 +627,7 @@ static bool open_front(app *a, const menu_style *over, void *ctx, bool shortcut)
 	g_mp4_over_ctx = NULL;
 	/* Nothing MP4 did closes the menu it may have been opened over. */
 	g_menu_closing = false;
-	return g_mp4_gone || g_message_stopped;
+	return g_mp4_gone;
 }
 
 bool mp4_open(app *a, const menu_style *over, void *ctx)
@@ -1177,9 +1178,7 @@ static void album_art(app *a)
 	float k;
 
 	if (!net_online()) {
-		menu_row row = { MSG_NEEDS_WIFI, NULL, false };
-
-		timed_message(a, T(S_MP4_ART_TITLE), &row, 1, 0, ZYPEROS_ACCENT);
+		say_needs_wifi();
 		return;
 	}
 	/* Downloads' music lane is getting the covers behind the screens

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sysmenu_screen.h"
+#include "hometoast.h"
 #include "putdown_page.h"
 #include "immich_screen.h"
 #include "mesh_screen.h"
@@ -146,17 +147,10 @@ static bool usb_power_offered(void)
 
 static bool usb_wait_row(void) { return shot_usb_menu || g_usb_wait != 0; }
 
-/* Automatic's message, as it is chosen: what it does and its one risk, on
- * up to four balanced lines, a line more than result_message's, since the
- * risk is said whole rather than cut */
-int usb_auto_lines(app *a, char lines[4][LB_LINE], menu_row rows[4])
+/* What Automatic does and its one risk, as it is chosen */
+void usb_auto_say(void)
 {
-	int w = menu_std_width(a), i;
-	int n = ui_balance_lines(ui_font(UI_F_MENU), T(S_SYSMENU_USB_AUTO_SAID), w, 4, lines);
-
-	ui_fit_drawn(T(S_SYSMENU_USB_AUTO_SAID));
-	for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
-	return n;
+	hometoast_sentences(TOASTART_CABLE, TOAST_PLAIN, T(S_SYSMENU_USB_AUTO_SAID), true);
 }
 
 /* --cheevos-unchecked, for a shot: the Achievements rows as a game never
@@ -168,25 +162,9 @@ ra_hash_kind g_shot_no_hash;
 
 /* A on an Achievements row that says "not checked yet": how a game gets its
  * set - one play with a network - and that it then works offline */
-void cheevos_unchecked_message(app *a)
+void cheevos_unchecked_say(void)
 {
-	char lines[4][LB_LINE];
-	menu_row rows[4];
-	int w = menu_std_width(a), i;
-	int n = ui_balance_lines(ui_font(UI_F_MENU), T(S_CHEEVOS_UNCHECKED_SAID), w, 4, lines);
-
-	ui_fit_drawn(T(S_CHEEVOS_UNCHECKED_SAID));
-	for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
-	timed_message(a, T(S_SYSMENU_CHEEVOS), rows, n, w, MENU_ZYPEROS);
-}
-
-static void usb_auto_message(app *a)
-{
-	char lines[4][LB_LINE];
-	menu_row rows[4];
-	int n = usb_auto_lines(a, lines, rows);
-
-	timed_message(a, T(S_SYSMENU_USB_ACCESSORIES), rows, n, menu_std_width(a), MENU_ZYPEROS);
+	hometoast_sentences(TOASTART_TROPHY, TOAST_PLAIN, T(S_CHEEVOS_UNCHECKED_SAID), true);
 }
 
 static const char *look_accent_name(void);   /* with the Theme page */
@@ -2906,7 +2884,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
 				if (id == SMM_CONTROLS) { controls_screen_at(a, CTL_MP4); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
-				wait_panel(a, "MP4", T(S_LIBRARY_SCANNING));
+				wait_toast(a, TOASTART_CASSETTE, T(S_LIBRARY_SCANNING));
 				rescan_all(a);
 				return MENU_DONE;
 			}
@@ -3282,7 +3260,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			return MENU_CHANGED;
 		}
 		usb_auto_save(!g_usb_auto);
-		if (g_usb_auto) usb_auto_message(a);
+		if (g_usb_auto) usb_auto_say();
 		return MENU_CHANGED;
 	}
 	/* Stable or Test, so left, right and A all turn it over. Test says
