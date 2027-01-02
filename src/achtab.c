@@ -35,7 +35,7 @@ str_id at_message(at_state s)
 	case AT_NOT_FILE:   return S_ACHTAB_NOT_FILE;
 	case AT_SIGNED_OUT: return S_ACHTAB_SIGNED_OUT;
 	case AT_WAITING:    return S_ACHTAB_WAITING;
-	case AT_UNCHECKED:  return S_CHEEVOS_UNCHECKED_SAID;
+	case AT_UNCHECKED:  return S_CHEEVOS_UNCHECKED_PAGE;
 	case AT_PAUSED:     return S_CHEATS_ACH_WHY;
 	default:            return S_ACHTAB_NONE;
 	}

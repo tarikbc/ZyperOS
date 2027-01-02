@@ -136,6 +136,20 @@ vi = Không thể bắt đầu Chia sẻ màn hình.
 ko = 화면 공유를 시작할 수 없습니다.
 ru = Не удалось начать трансляцию экрана.
 
+[screenshare.said_no_start]
+note = A toast: the picture did not go to the TV. First sentence its title (as screenshare.no_start).
+en = Share Screen could not start. Check that the TV is on the same Wi-Fi.
+zh-Hans = 无法开始共享屏幕。请确认电视在同一 Wi-Fi 上。
+es = No arrancó Compartir pantalla. Revisa que la TV use el mismo Wi-Fi.
+pt-BR = Não deu para compartilhar a tela. Veja se a TV está no mesmo Wi-Fi.
+fr = Partage d'écran impossible. Vérifiez que la TV est sur le même Wi-Fi.
+de = Bildschirm teilen startet nicht. Prüfe, ob der TV im selben WLAN ist.
+ja = 画面の共有を開始できませんでした。テレビが同じ Wi-Fi か確認してください。
+it = Impossibile condividere lo schermo. Controlla che la TV usi lo stesso Wi-Fi.
+vi = Không chia sẻ được màn hình. Hãy kiểm tra TV dùng cùng mạng Wi-Fi.
+ko = 화면 공유를 시작할 수 없습니다. TV가 같은 Wi-Fi에 있는지 확인하세요.
+ru = Трансляция не началась. Проверьте, что телевизор в той же сети Wi-Fi.
+
 [screenshare.news_joined]
 note = A pop-up when a browser starts to watch, with no name; its heading is screenshare.row. Short.
 en = Somebody is watching.
@@ -700,7 +714,7 @@ ru = Идёт запись. Нажмите A ещё раз, чтобы оста�
 note = USB Cable under Share Screen, when the cable is available. One short line.
 en = on this computer
 zh-Hans = 在此电脑上
-es = en este ordenador
+es = en esta computadora
 pt-BR = neste computador
 fr = sur cet ordinateur
 de = auf diesem Computer
@@ -720,7 +734,7 @@ fr = sur le même réseau
 de = im selben Netzwerk
 ja = 同じネットワークで
 it = sulla stessa rete
-vi = trên cùng mạng
+vi = trong cùng mạng
 ko = 같은 네트워크에서
 ru = в той же сети
 
@@ -801,7 +815,7 @@ zh-Hans = 观众可以录屏。
 es = Los espectadores pueden grabar la pantalla.
 pt-BR = Quem assiste pode gravar a tela.
 fr = Ces personnes peuvent enregistrer l’écran.
-de = Sie können den Bildschirm aufnehmen.
+de = Zuschauer können den Bildschirm aufnehmen.
 ja = 視聴者は画面を録画できます。
 it = Chi guarda può registrare lo schermo.
 vi = Người xem có thể ghi lại màn hình.

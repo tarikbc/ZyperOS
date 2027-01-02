@@ -1298,9 +1298,8 @@ void store_page_run(app *a, const char *id, bool update)
 			 * App. An app that is not installed has nothing more, and
 			 * none while it downloads. */
 			if (ap->inst && g.act < STM_ACT_BUSY) {
-				char said[192];
 				const apps_more_did did = apps_more_over(a, P.id, ap->kind == STM_UPDATE && g.act == STM_ACT_UPDATE,
-				                                         page_over(), said, sizeof said);
+				                                         page_over());
 
 				if (!a->running) break;
 				if (did == APPS_MORE_OPEN) {
@@ -1310,7 +1309,6 @@ void store_page_run(app *a, const char *id, bool update)
 					continue;       /* what it could not start said so over the shelf */
 				}
 				if (did == APPS_MORE_REMOVED) store_apps_changed(a);
-				if (said[0] && a->running) result_message(a, T(S_APPS_REMOVE), said);
 				/* Off the card, its page closes: its row says the rest */
 				if (did == APPS_MORE_REMOVED) break;
 				redraw_now();

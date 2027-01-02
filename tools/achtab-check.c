@@ -90,8 +90,8 @@ int main(void)
 		snprintf(buf, sizeof buf, "state %d: \"%.60s...\"", s, T(at_message((at_state)s)));
 		ck(t == AT_STATES && *T(at_message((at_state)s)), buf);
 	}
-	ck(at_message(AT_UNCHECKED) == S_CHEEVOS_UNCHECKED_SAID,
-	   "never played with a network says what A on the Game tab's row said");
+	ck(at_message(AT_UNCHECKED) == S_CHEEVOS_UNCHECKED_PAGE,
+	   "never played with a network says the whole of what A on the Game tab's row says");
 
 	printf("achtab: the counts line\n");
 	f = none_yet();

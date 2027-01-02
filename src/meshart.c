@@ -53,18 +53,11 @@ static SDL_Color color_of(char l, Uint8 alpha)
 	return ui_col(theme()->text, alpha);
 }
 
-void meshart_draw(SDL_Renderer *r, meshart_thing t, const SDL_Rect *box, int cell, Uint8 alpha)
+/* Cell (0, 0) of a thing at (x0, y0), each cell `c` units */
+static void cells(SDL_Renderer *r, const sprite *s, float x0, float y0, float c, Uint8 alpha)
 {
-	const sprite *s = &THINGS[t];
-	float sx = 1.0f, sy = 1.0f, c, x0, y0;
 	int x, y, to;
 
-	/* Every cell the same whole number of the screen's pixels */
-	SDL_RenderGetScale(r, &sx, &sy);
-	if (sx <= 0.0f) sx = 1.0f;
-	c = fmaxf(1.0f, roundf((float)cell * sx)) / sx;
-	x0 = roundf(((float)box->x + ((float)box->w - (float)s->w * c) / 2) * sx) / sx;
-	y0 = roundf(((float)box->y + ((float)box->h - (float)s->h * c) / 2) * sx) / sx;
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	for (y = -1; y <= s->h; y++)
 		for (x = -1; x <= s->w; x = to) {
@@ -79,6 +72,65 @@ void meshart_draw(SDL_Renderer *r, meshart_thing t, const SDL_Rect *box, int cel
 				SDL_RenderFillRectF(r, &(SDL_FRect){ x0 + (float)x * c, y0 + (float)y * c, (float)(to - x) * c, c });
 			}
 		}
+}
+
+/* `w` cells by `h` in the middle of `box`: where the first one is, and how
+ * large each is, the same whole number of the screen's pixels */
+static float stand(SDL_Renderer *r, const SDL_Rect *box, int w, int h, int cell, float *x0, float *y0)
+{
+	float sx = 1.0f, sy = 1.0f, c;
+
+	SDL_RenderGetScale(r, &sx, &sy);
+	if (sx <= 0.0f) sx = 1.0f;
+	c = fmaxf(1.0f, roundf((float)cell * sx)) / sx;
+	*x0 = roundf(((float)box->x + ((float)box->w - (float)w * c) / 2) * sx) / sx;
+	*y0 = roundf(((float)box->y + ((float)box->h - (float)h * c) / 2) * sx) / sx;
+	return c;
+}
+
+void meshart_draw(SDL_Renderer *r, meshart_thing t, const SDL_Rect *box, int cell, Uint8 alpha)
+{
+	const sprite *s = &THINGS[t];
+	float x0, y0;
+	const float c = stand(r, box, s->w, s->h, cell, &x0, &y0);
+
+	cells(r, s, x0, y0, c, alpha);
+}
+
+/* ---- the other handheld, lost ---- */
+
+#define PART(id) { PIXEL_THINGS_##id, PIXEL_THINGS_##id##_W, PIXEL_THINGS_##id##_H }
+/* The plug comes out with a spark and falls back: once, at the page's start */
+static const sprite PLUG[] = { PART(UNPLUGGED), PART(UNPLUGGED_2), PART(UNPLUGGED_3), PART(UNPLUGGED_4), PART(UNPLUGGED_5) };
+enum { PLUG_IN = 200, PLUG_SPARK = 320, PLUG_FALLS = 520, PLUG_REST = 1800, PLUG_TICK = 120 };
+/* The waves that go out of this one, one more each step */
+static const sprite WAVES[] = { PART(UNHEARD), PART(UNHEARD_2), PART(UNHEARD_3) };
+#define WAVE_MS 360
+/* What the other one's screen has now */
+static const sprite NOISE[] = { PART(HANDHELD_LOST), PART(HANDHELD_LOST_2), PART(HANDHELD_LOST_3) };
+#define NOISE_MS 160
+
+static const sprite *plug_at(unsigned ms)
+{
+	if (ms < PLUG_IN) return &PLUG[0];
+	if (ms < PLUG_SPARK) return &PLUG[1];
+	if (ms < PLUG_FALLS) return &PLUG[2];
+	/* and then a small spark at the open port, now and again */
+	return &PLUG[(ms - PLUG_FALLS) % PLUG_REST >= PLUG_REST - PLUG_TICK ? 4 : 3];
+}
+
+void meshart_lost(SDL_Renderer *r, const SDL_Rect *box, int cell, bool cable, unsigned since)
+{
+	const sprite *own = &THINGS[MA_HANDHELD], *way = cable ? plug_at(since) : &WAVES[since / WAVE_MS % 3];
+	const sprite *other = &NOISE[since / NOISE_MS % 3];
+	float x0, y0;
+	/* The way goes from one's outline to the other's */
+	const int from = own->w + 1, to = from + way->w;
+	const float c = stand(r, box, to + other->w, own->h, cell, &x0, &y0);
+
+	cells(r, way, x0 + (float)from * c, y0, c, 255);
+	cells(r, own, x0, y0, c, 255);
+	cells(r, other, x0 + (float)to * c, y0, c, 255);
 }
 
 /* The picture on a page 902 wide, from its left edge to its right one: where

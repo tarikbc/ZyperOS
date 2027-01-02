@@ -1,5 +1,5 @@
-// A reporter who finds it was not a bug takes it down: at once when it is
-// theirs alone, or as an ask a maintainer decides when others share it
+// A reporter who finds it was not a bug takes it down, at once. Those who share it
+// open it again; then, or while somebody works on it, it is an ask a maintainer decides
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request, person, vote } from "./helpers.js";
@@ -8,6 +8,7 @@ import { setStatus } from "../src/db.js";
 beforeEach(wipe);
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const text = async r => (await r).text();
+const works = (id, p) => env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p).run();
 const down = (id, cookie, why = "setup", note = "") => call(`/board/${id}/take-down`, { method: "POST", cookie, form: { why, note } });
 
 describe("taking it down", () => {
@@ -65,13 +66,66 @@ describe("taking it down", () => {
 });
 
 describe("when others share it", () => {
-  it("becomes an ask: those who voted hear it, maintainers see it to review, and decide", async () => {
+  const VOTE = async id => { const [c, p] = await signedIn("vera"); await vote(id, p); return [c, p]; };
+  const again = (id, cookie) => call(`/board/${id}/reopen`, { method: "POST", cookie });
+  it("closes at once too: those who voted hear it, and no maintainer has a row", async () => {
     const [c, p] = await signedIn("sami");
     const id = await request({ status: "accepted", kind: "bug", person_id: p });
-    const v = await person("v"); await vote(id, v);
+    const [vc, v] = await VOTE(id);
+    expect(await text(call(`/board/${id}`, { cookie: c }))).toContain("It closes now. Those who share it hear your reason, and can open it again for 30 days.");
+    await down(id, c, "setup");
+    expect(await one("SELECT status, close_ask, close_reason, taken_down_from FROM requests WHERE id = ?", id))
+      .toEqual({ status: "closed", close_ask: null, close_reason: "The reporter took it down: it was their card, setup or settings", taken_down_from: "accepted" });
+    expect((await one("SELECT text FROM updates WHERE person_id = ?", v)).text)
+      .toBe(`sami, who posted #${id}, took it down: it was their card, setup or settings. If it still happens to you, open it again there.`);
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    expect(await text(call("/board/control-room", { cookie: m }))).not.toContain(`Asks to close #${id}`);
+    expect(await text(call(`/board/${id}`, { cookie: vc }))).toContain("Open it again");
+  });
+  it("an idea's voters are asked if they still want it", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "idea", person_id: p });
+    const [vc, v] = await VOTE(id);
+    await down(id, c, "mind");
+    expect((await one("SELECT text FROM updates WHERE person_id = ?", v)).text)
+      .toBe(`sami, who posted #${id}, took it down: they do not need it now. If you still want it, open it again there.`);
+    expect(await text(call(`/board/${id}`, { cookie: vc }))).toContain("Do you still want it?");
+  });
+  it("one who voted or commented, or a maintainer, opens it again, to the step it left, and the reporter hears it", async () => {
+    const [c, p] = await signedIn("sami");
+    const [vc, v] = await signedIn("vera"), [oc, o] = await signedIn("omar"), [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    for (const [who, cookie] of [["vera", vc], ["omar", oc], ["tarik", m]]) {
+      const id = await request({ status: "accepted", kind: "bug", person_id: p });
+      await vote(id, v);
+      await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, 'same here on V22', 0, 1)").bind(id, o).run();
+      await down(id, c, "works");
+      expect((await again(id, cookie)).status).toBe(303);
+      expect(await one("SELECT status, close_reason, taken_down_from FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", close_reason: null, taken_down_from: null });
+      expect((await one("SELECT text FROM updates WHERE person_id = ? ORDER BY id DESC LIMIT 1", p)).text).toBe(`${who} opened #${id} again: others still have it.`);
+    }
+  });
+  it("nobody else opens it again, and nobody after 30 days", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    const [vc] = await VOTE(id);
+    const [s] = await signedIn("stranger");
+    await down(id, c, "works");
+    expect(await text(call(`/board/${id}`, { cookie: s }))).not.toContain("Open it again");
+    expect((await again(id, s)).status).toBe(403);
+    await env.DB.prepare("UPDATE requests SET updated_at = ? WHERE id = ?").bind(Date.now() - 31 * 86400000, id).run();
+    expect((await again(id, vc)).status).toBe(403);
+    expect((await one("SELECT status FROM requests WHERE id = ?", id)).status).toBe("closed");
+  });
+  it("after one of them opened it again it becomes an ask: a maintainer sees it to review, and decides", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    const [vc, v] = await VOTE(id);
+    await down(id, c, "setup");
+    await again(id, vc);
+    expect(await text(call(`/board/${id}`, { cookie: c }))).toContain("Ask to close it");
     await down(id, c, "setup");
     expect(await one("SELECT status, close_ask FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", close_ask: "setup" });
-    expect((await one("SELECT text FROM updates WHERE person_id = ?", v)).text)
+    expect((await one("SELECT text FROM updates WHERE person_id = ? ORDER BY id DESC LIMIT 1", v)).text)
       .toBe(`sami, who posted #${id}, thinks it was their card, setup or settings. If it still happens to you, say so in a comment.`);
     expect(await text(call(`/board/${id}`))).toContain("The reporter asks to close it");
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
@@ -84,13 +138,36 @@ describe("when others share it", () => {
     await call(`/board/${id}/close-ask`, { method: "POST", cookie: m, form: { decide: "close" } });
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "The reporter says it was their card, setup or settings" });
   });
-  it("a developer's claim or someone else's comment also makes it shared", async () => {
+  it("the ask ends with the item, whoever closes it; an accept leaves it", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "new", kind: "bug", person_id: p });
+    await works(id, await person("o"));
+    await down(id, c, "works");
+    await setStatus(env.DB, id, "accepted", "Accepted");
+    expect((await one("SELECT close_ask FROM requests WHERE id = ?", id)).close_ask).toBe("works");
+    await setStatus(env.DB, id, "closed", "Closed: fine", { close_reason: "fine" });
+    expect(await one("SELECT close_ask, close_ask_note, close_ask_at FROM requests WHERE id = ?", id)).toEqual({ close_ask: null, close_ask_note: null, close_ask_at: null });
+    // One that was closed before this held still has it
+    await env.DB.prepare("UPDATE requests SET close_ask = 'works', close_ask_at = 1 WHERE id = ?").bind(id).run();
+    expect(await text(call(`/board/${id}`))).not.toContain("The reporter asks to close it");
+  });
+  it("closed and opened again in turn, it sends its voters no message each time", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    const [, v] = await VOTE(id);
+    for (let i = 0; i < 4; i++) { await down(id, c, "works"); await again(id, c); }
+    // The close, and the ask that the second one is
+    expect((await one("SELECT COUNT(*) AS n FROM updates WHERE person_id = ?", v)).n).toBe(2);
+    expect(await one("SELECT status, close_ask FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", close_ask: "works" });
+  });
+  it("while somebody works on it, it is an ask: closing would take the work from them, and no Undo gives it back", async () => {
     const [c, p] = await signedIn("sami");
     const id = await request({ status: "progress", kind: "bug", person_id: p });
     const o = await person("o");
-    await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, 'same here on V22', 0, 1)").bind(id, o).run();
+    await works(id, o);
     await down(id, c, "works");
-    expect((await one("SELECT status FROM requests WHERE id = ?", id)).status).toBe("progress");
+    expect(await one("SELECT status, close_ask FROM requests WHERE id = ?", id)).toEqual({ status: "progress", close_ask: "works" });
+    expect((await one("SELECT COUNT(*) AS n FROM claim_people WHERE request_id = ?", id)).n).toBe(1);
   });
 });
 
@@ -100,7 +177,7 @@ describe("where it shows", () => {
     const id = await request({ status: "accepted", kind: "bug", person_id: p, body: "The body text" });
     let t = await text(call(`/board/${id}`, { cookie: c }));
     expect(t.indexOf("Not a bug after all?")).toBeGreaterThan(t.indexOf('id="comments"') > 0 ? t.indexOf('id="comments"') : t.indexOf("Comments"));
-    await vote(id, await person("v"));
+    await works(id, await person("v"));
     await down(id, c, "works");
     t = await text(call(`/board/${id}`));
     expect(t.indexOf("The reporter asks to close it")).toBeLessThan(t.indexOf('<div class="body rich"><p>The body text'));
@@ -121,7 +198,7 @@ describe("abuse", () => {
   it("after a maintainer keeps it open, the same ask waits 7 days", async () => {
     const [c, p] = await signedIn("sami");
     const id = await request({ status: "accepted", kind: "bug", person_id: p });
-    await vote(id, await person("v"));
+    await works(id, await person("v"));
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     await down(id, c, "setup");
     await call(`/board/${id}/close-ask`, { method: "POST", cookie: m, form: { decide: "keep" } });

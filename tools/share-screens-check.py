@@ -757,7 +757,7 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
         check(dw.until(lambda: w.at('Send To', 'asking') or w.proc.poll() is not None) and w.proc.poll() is None,
               'A: it is asked')
         serve.say('no')
-        said(w, lambda d: d == 'Brick 0C11 said Not Now.', 'its Not Now is said')
+        said(w, lambda d: d == 'It said Not Now.', 'its Not Now is said')
         check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
               'then the list again')
         w.press('b')
@@ -790,7 +790,7 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
     try:
         check(app_ends(w, 'refused'), "ZyperOS's own folder after a good one: the end is refused")
         drawn = w.drawn()
-        check(any(d.startswith('Something here cannot') for d in drawn), 'the player reads why')
+        check('One of these cannot be sent' in drawn, 'the player reads why')
         check('Looking for a handheld' not in drawn and not any(d.startswith('Sending from Files: ') for d in drawn),
               'with no Send To page')
         check(not any(d.startswith('One name here') for d in drawn) and 'share: what goes is ' not in w.text(),
@@ -827,9 +827,9 @@ def finds_nobody(binary, tmp, rs, desk, sc, shots):
         check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
               'one comes: it is on the list')
         w.press('a')
-        said(w, lambda d: d.startswith('Brick 0C11 has another'), 'A: it refuses the list, and the page says that its version is another')
+        said(w, lambda d: d.startswith('It has another ZyperOS version'), 'A: it refuses the list, and the page says that its version is another')
         shot(w, shots, 'refused-version')
-        check(not any('did not answer' in d for d in w.drawn()), 'never that it did not answer')
+        check(not any(d.startswith('No answer') for d in w.drawn()), 'never that it did not answer')
         check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
               'then the list again')
     finally:

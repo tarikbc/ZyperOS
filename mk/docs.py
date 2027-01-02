@@ -37,7 +37,8 @@ lead, and the headings under it move up one level.
 
 What Markdown is read: headings, paragraphs, lists (an item can have
 paragraphs and a list of its own), tables, fenced code with a language and an
-optional title="...", commands written four spaces in, pictures, notes
+optional title="...", commands written four spaces in, pictures (two with no
+empty line between them stand side by side, one over the other on a phone), notes
 (a quote that starts with [!NOTE], [!IMPORTANT] or [!WARNING], as GitHub
 has them), and HTML as it is. A button's name in bold (**A**, **MENU**) is
 drawn as the launcher draws a key. Three comments mean something here and
@@ -619,16 +620,18 @@ class Page:
                 out.append(code_block('sh', None, '\n'.join(x[4:] for x in lines[i:j]).rstrip('\n')))
                 i = j
                 continue
-            m = re.match(r'^!\[([^\]]*)\]\((\S+)(?: "([^"]*)")?\)$', line)
-            if m:
+            if PICTURE.match(line):
                 flush()
-                alt, src_, cap = m.groups()
-                rel = ((ROOT / self.file).parent / src_).resolve().relative_to(ROOT).as_posix()
-                self.links.append((rel, ''))
-                fig = f'<figure class="screen"><img src="/docs/img/{esc(picture_name(rel))}" alt="{esc(alt)}" loading="lazy">'
-                self.pictures = getattr(self, 'pictures', []) + [rel]
-                out.append(fig + (f'<figcaption>{self.inline(cap)}</figcaption>' if cap else '') + '</figure>')
-                i += 1
+                figures = []
+                while i < len(lines) and (m := PICTURE.match(lines[i].rstrip())):
+                    alt, src_, cap = m.groups()
+                    rel = ((ROOT / self.file).parent / src_).resolve().relative_to(ROOT).as_posix()
+                    self.links.append((rel, ''))
+                    fig = f'<figure class="screen"><img src="/docs/img/{esc(picture_name(rel))}" alt="{esc(alt)}" loading="lazy">'
+                    self.pictures = getattr(self, 'pictures', []) + [rel]
+                    figures.append(fig + (f'<figcaption>{self.inline(cap)}</figcaption>' if cap else '') + '</figure>')
+                    i += 1
+                out.append('<div class="pair">' + ''.join(figures) + '</div>' if len(figures) == 2 else '\n'.join(figures))
                 continue
             if line.startswith('<') and not line.startswith('<!--') and not para:
                 flush()
@@ -669,6 +672,10 @@ class Made:
 
     def inline(self, text):
         return re.sub(r'`([^`]+)`', r'<code>\1</code>', esc(text, quote=False))
+
+
+# A picture alone on its line: its words, its file and its caption
+PICTURE = re.compile(r'^!\[([^\]]*)\]\((\S+)(?: "([^"]*)")?\)$')
 
 
 def picture_name(rel):

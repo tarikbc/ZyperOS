@@ -20,6 +20,7 @@
 #include "db.h"
 #include "devmode.h"
 #include "devmode_screen.h"
+#include "hometoast.h"
 #include "hotspotuse.h"
 #include "multiplayer_local.h"
 #include "zypernet/launcher/ownradio.h"
@@ -702,8 +703,8 @@ static quick_result ssh_press(app *a, quick_where where)
 	/* What is in the port keeps SSH over USB off: said now, or a computer's
 	 * cable put in its place finds no SSH and no reason */
 	uisound_play(DS_SOUND_ACCEPT);
-	result_message_over(a, T(S_DEVMODE_USB), T(S_DEVMODE_USB_LATER), quick_over(), NULL);
-	return QUICK_PANEL;
+	dev_usb_later_say();
+	return QUICK_DONE;
 }
 
 static void ssh_details(app *a, quick_where where)

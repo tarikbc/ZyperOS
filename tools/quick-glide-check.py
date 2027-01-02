@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # from, to: sideways and down, over small tiles, wide ones and the levels
-WAYS = (("night", "rumble"), ("song", "brightness"), ("brightness", "volume"), ("transfer", "power"))
+WAYS = (("rumble", "lights"), ("song", "brightness"), ("brightness", "volume"), ("transfer", "power"))
 FRAMES = (15, 40)
 
 

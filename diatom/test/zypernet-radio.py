@@ -73,7 +73,17 @@ with tempfile.TemporaryDirectory(prefix='d-radio-') as tmp:
     private.mkdir(mode=0o700)
     save = root / 'game.srm'
     save.write_bytes(b'keep')
-    with resident(root, private) as (p, ask, launcher):
+    clocks = root / 'clocks'
+    clocks.mkdir()
+
+    def top(held):
+        # The desktop port writes here what it asks of the CPU's clock
+        until = time.monotonic() + 4
+        while (now := (clocks / 'cpu_hold').read_text()) != held:
+            assert time.monotonic() < until, f'the CPU held at its top: {now}, not {held}'
+            time.sleep(.01)
+
+    with resident(root, private, DIATOM_POWER_DIR=str(clocks)) as (p, ask, launcher):
         assert '\tradio=1' in ask('', 'READY')
         run = f'RUN\tcore={adapter}\trom={rom}\tscreens=2\ttemporary=1\tsaves={private}'
         launch = run + f'\tradio={sock}'
@@ -100,7 +110,9 @@ with tempfile.TemporaryDirectory(prefix='d-radio-') as tmp:
                         client.send(b'\0')
                         ask('', 'LINKBACK')
                         ask('RESUME', 'RUNNING')
+                    top('1')
                     ask('PAUSE', 'PAUSED')
+                    top('0')
                     assert 'dual=1' in ask('SCREENS', 'SCREENS')
                     for mode in ('single', 'stacked', 'focus'):
                         for swap in (0, 1):
@@ -124,8 +136,11 @@ with tempfile.TemporaryDirectory(prefix='d-radio-') as tmp:
         ask('STOP', 'EXIT\treason=user')
         launcher.sendall(b'QUIT\n')
         assert p.wait(timeout=5) == 0
+    if not cartridge:
+        # What a core says of a match as it ends, once for each of the three
+        assert (root / 'runtime.log').read_text().count('zypernet: DS: the match') == 3, 'the match is not in the log'
     assert save.read_bytes() == b'keep'
-    print('Diatom DS radio: setup, seat, isolation, a hold, stylus, stop and disconnect passed')
+    print('Diatom DS radio: setup, seat, isolation, a hold, the clock of the CPU, stylus, stop and disconnect passed')
 
 
 def own_saves(root):

@@ -14,6 +14,7 @@
 #include "game_menu.h"
 #include "ingame_screen.h"
 #include "multiplayer_local.h"
+#include "multiplayer_screen.h"
 #include "levels.h"
 #include "lights_screen.h"
 #include "lightsdark.h"
@@ -521,13 +522,13 @@ const quick_tile quick_tile_auto_off = {
 /* The paused game's other players, by the in-game menu's rule for its row */
 static gm_players g_players;
 
-/* Over every game, so its place on the sheet is one place. At home and over a
- * port there is no game to play together. */
+/* At home and over every game, so its place on the sheet is one place. At
+ * home it is MENU's Connections > Multiplayer, which joins another handheld's
+ * game. Over a port there is no game to play together. */
 static bool multiplayer_has(app *a, quick_where where)
 {
-	if (where != QUICK_OVER_GAME) return false;
-	g_players = gm_players_here(a);
-	return true;
+	if (where == QUICK_OVER_GAME) g_players = gm_players_here(a);
+	return where != QUICK_OVER_PORT;
 }
 
 static bool multiplayer_none(void) { return !g_players.page; }
@@ -535,10 +536,10 @@ static bool multiplayer_none(void) { return !g_players.page; }
 static void multiplayer_state(app *a, quick_where where, quick_state *out)
 {
 	bool on = false;
-	const char *value = multiplayer_none() ? T(S_MULTIPLAYER_ONE) : gm_players_value(&g_players, &on);
+	const char *value = where != QUICK_OVER_GAME ? T(S_LINK_JOIN)
+	                  : multiplayer_none() ? T(S_MULTIPLAYER_ONE) : gm_players_value(&g_players, &on);
 
 	(void)a;
-	(void)where;
 	out->phase = on ? QUICK_ON : QUICK_OFF;
 	out->line = value ? value : T(S_MENU_OFF_TITLE);
 }
@@ -565,9 +566,14 @@ static int multiplayer_slides(app *a)
 static quick_result multiplayer_press(app *a, quick_where where)
 {
 	void *ctx;
-	const menu_style *over = sheet_over(&ctx);
+	const menu_style *over;
 
-	(void)where;
+	if (where != QUICK_OVER_GAME) {
+		uisound_play(DS_SOUND_ACCEPT);
+		multiplayer_page(a, NULL, NULL);
+		return QUICK_PAGE;
+	}
+	over = sheet_over(&ctx);
 	if (match_playing() || multiplayer_none()) return QUICK_DENIED;
 	uisound_play(DS_SOUND_ACCEPT);
 	return gm_players_sheet(a, &g_players, over, ctx) ? QUICK_PAGE : QUICK_PANEL;
@@ -575,7 +581,7 @@ static quick_result multiplayer_press(app *a, quick_where where)
 
 const quick_tile quick_tile_multiplayer = {
 	.id = QUICK_MULTIPLAYER, .kind = QUICK_KIND_ACTION, .name = S_MULTIPLAYER_ROW, .mark = "pad",
-	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MULTIPLAYER_WAITING, S_MULTIPLAYER_CONNECTED, S_COUNT },
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_LINK_JOIN, S_MULTIPLAYER_WAITING, S_MULTIPLAYER_CONNECTED, S_COUNT },
 	.slides_w = multiplayer_slides,
 	.has = multiplayer_has, .state = multiplayer_state, .press = multiplayer_press,
 };

@@ -12,6 +12,8 @@ command's `press` is never thrown away and would show nothing.
   - On the home: MENU, let go, and MENU again 3 to 70 ms later: Quick Settings
     over the menu each time; MENU once more: the home.
   - With the menu up: MENU, and MENU again as quickly: the sheet and gone.
+  - Multiplayer's tile at home opens the page that joins another handheld's
+    game, and B there is the home.
   - The same in MP4, over its Library.
   - Over a paused game, a Diatom of the check's own on the resident's socket.
     A menu opens on the row it was left on, here Reset, where A loses play
@@ -105,6 +107,22 @@ def walk(w, home, name):
             w.step('b', home)
     check(not lost, f'{name}: from its menu, MENU twice is the sheet and gone' +
           (f' (not at {"; ".join(lost)})' if lost else ''))
+
+
+def joins(w):
+    """Multiplayer's tile at home: the page that joins another handheld's game,
+    with no game behind it, and B is the home again"""
+    w.press('select')
+    ok = dw.until(lambda: w.at(dw.SHEET), 5) and sw.find(w, 'Multiplayer')
+    if not check(ok, 'the home: Quick Settings has Multiplayer'):
+        return
+    w.press('a')
+    ok = dw.until(lambda: w.at('Multiplayer', 'Wireless'), 5)
+    at = w.state()
+    check(ok, 'the home: A on it is the way to another handheld' +
+          ('' if ok else f' (at "{at.get("screen")}", "{at.get("focus")}")'))
+    w.press('b')
+    check(dw.until(lambda: w.at('systems'), 5), 'and B there is the home')
 
 
 def over_a_game(c):
@@ -243,6 +261,7 @@ def main():
         w = r.w
         if check(w.up('systems'), 'the home is up'):
             walk(w, 'systems', 'the home')
+            joins(w)
             if check(w.mp4(sw.LIBRARY), 'MP4 is up'):
                 walk(w, sw.LIBRARY, 'MP4')
     over_a_game(c)

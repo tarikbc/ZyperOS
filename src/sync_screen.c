@@ -17,6 +17,7 @@
 #include "device/profile.h"
 #include "dsbios.h"
 #include "favorites.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "keyhints.h"
 #include "levels.h"
@@ -192,13 +193,13 @@ static const str_id GROUP_NAME[SG_COUNT] = {
 /* A page that needs the engine: up, or starting (the page opens and says
  * Starting until Syncthing answers, never waiting on it); else it says why
  * not, and plays no */
-static bool engine_up(app *a, const char *heading)
+static bool engine_up(void)
 {
 	if (syncd_ready() || syncd_starting()) return true;
 	uisound_play(DS_SOUND_DENY);
-	result_message(a, heading, !syncd_on() ? T(S_SYNC_TURN_ON_FIRST)
-	                         : syncd_run() == SR_NO_NETWORK || syncd_run() == SR_NEEDS_WIFI
-	                         ? T(S_PANEL_NEEDS_WIFI) : sync_row_value());
+	if (!syncd_on()) hometoast_sentences(TOASTART_TAKE_TURNS, TOAST_WARNING, T(S_SYNC_TURN_ON_FIRST), true);
+	else if (syncd_run() == SR_NO_NETWORK || syncd_run() == SR_NEEDS_WIFI) say_needs_wifi();
+	else hometoast_about(TOASTART_TAKE_TURNS, TOAST_WARNING, T(S_SYNC_ROW), sync_row_value(), true);
 	return false;
 }
 
@@ -308,7 +309,7 @@ static void handheld_page(app *a)
 	bool done = false;
 	float k;
 
-	if (!engine_up(a, heading)) return;
+	if (!engine_up()) return;
 	page_flush(a);
 	lv = panel_open();
 	while (!done) {
@@ -643,7 +644,7 @@ static void computer_page(app *a)
 {
 	static found_page pg;
 
-	if (!engine_up(a, T(S_SYNC_ADD_COMPUTER))) return;
+	if (!engine_up()) return;
 	memset(&pg, 0, sizeof pg);
 	pg.cur = -1;
 	syncd_look(true);
@@ -687,7 +688,7 @@ static bool away_page(app *a)
 	int lv;
 	float k;
 
-	if (!engine_up(a, heading)) return false;
+	if (!engine_up()) return false;
 	page_flush(a);
 	lv = panel_open();
 	for (;;) {
@@ -1015,15 +1016,15 @@ static menu_result page_key_fn(app *a, void *ctx, in_button key, int sel)
 	case SP_STATUS: {
 		char why[192];
 
-		if (trouble_text(why, sizeof why)) result_message(a, T(S_SYNC_ROW), why);
+		if (trouble_text(why, sizeof why)) hometoast_about(TOASTART_TAKE_TURNS, TOAST_FAILED, T(S_SYNC_ROW), why, true);
 		break;
 	}
 	case SP_NOW:
 		/* Syncthing running or starting: asked (A while it runs is the same
 		 * job); else why not, as a page that needs it says */
-		if (engine_up(a, T(S_SYNC_SYNC_NOW)) && !syncd_sync_now()) uisound_play(DS_SOUND_DENY);
+		if (engine_up() && !syncd_sync_now()) uisound_play(DS_SOUND_DENY);
 		break;
-	case SP_DEVICES: if (!syncd_on()) { engine_up(a, T(S_SYNC_DEVICES)); break; } devices_screen(a); break;
+	case SP_DEVICES: if (!syncd_on()) { engine_up(); break; } devices_screen(a); break;
 	case SP_WHAT:    what_screen(a); break;
 	default: break;
 	}
@@ -1038,7 +1039,7 @@ void sync_row_open(app *a)
 	 * network will do (my pick: Needs Wi-Fi) */
 	if (!sync_row_live()) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, T(S_SYNC_ROW), T(S_SYNC_NEEDS_NET_WHY));
+		hometoast_sentences(TOASTART_WIFI_0, TOAST_WARNING, T(S_SYNC_NEEDS_NET_WHY), true);
 		return;
 	}
 	memset(&pg, 0, sizeof pg);
@@ -1367,12 +1368,10 @@ typedef struct {
 static two_saves g_two;
 
 /* The game does not start, and why, over its shelf */
-static void say_unstarted(app *a, const char *heading, const char *body)
+static void say_unstarted(toastart_id art, const char *what, const char *why)
 {
 	uisound_play(DS_SOUND_DENY);
-	tick_theme(a);
-	render(a);
-	result_message(a, heading, body);
+	hometoast_about(art, TOAST_FAILED, what, why, true);
 }
 
 bool sync_stands(bool state)
@@ -1387,7 +1386,7 @@ bool sync_stands(bool state)
 bool sync_starts(app *a, const char *title)
 {
 	if (sync_stands(true)) return true;
-	say_unstarted(a, title, T(S_LAUNCH_COULDNT_START));
+	say_unstarted(TOASTART_CARD, title, T(S_LAUNCH_COULDNT_START));
 	return false;
 }
 
@@ -1480,7 +1479,7 @@ bool sync_before_entry(app *a, int owner, const game_entry *ge)
 			    (lacks = syncd_conflict_core_short(folder, stem, base, &pg.c[pg.pick])) > 0) {
 				fprintf(stderr, "sync: %s: %ld MB more are needed for the pick\n", stem, lacks);
 				snprintf(line, sizeof line, T(S_SYNC_CARD_FULL_FREE_NOTE), lacks);
-				say_unstarted(a, T(S_SCRAPER_NO_ROOM), line);
+				say_unstarted(TOASTART_SD, T(S_SCRAPER_NO_ROOM), line);
 				return false;
 			}
 			/* Its save and its auto state together: Continue goes on from
@@ -1528,6 +1527,15 @@ static void shot_menu(app *a, int (*build)(void *, menu_row *, int, const char *
 	shot_menu_w(a, build, ctx, sel, menu_std_width(a));
 }
 
+/* Sync's page, the cursor on row `sel` */
+static void page_shot(app *a, int sel)
+{
+	static sync_page pg;
+
+	memset(&pg, 0, sizeof pg);
+	shot_menu(a, page_build, &pg, sel);
+}
+
 /* A made-up picture for the shots, no game's: a road into hills, and a
  * title's plain ground */
 static SDL_Texture *shot_picture(app *a, int which)
@@ -1573,11 +1581,8 @@ bool sync_shot(app *a, const char *k)
 	if (!strcmp(k, "page") || !strcmp(k, "off") || !strcmp(k, "page-starting") || !strcmp(k, "page-failed") ||
 	    !strcmp(k, "page-card-full") || !strcmp(k, "page-folder-error") || !strcmp(k, "page-up-to-date") ||
 	    !strcmp(k, "page-now") || !strcmp(k, "page-away")) {
-		static sync_page pg;
-
-		memset(&pg, 0, sizeof pg);
 		/* Sync Now's: the cursor on it, as after A */
-		shot_menu(a, page_build, &pg, !strcmp(k, "page-now") ? SP_NOW : 0);
+		page_shot(a, !strcmp(k, "page-now") ? SP_NOW : 0);
 		return true;
 	}
 	if (!strcmp(k, "devices") || !strcmp(k, "devices-up-to-date") || !strcmp(k, "devices-one") ||
@@ -1618,9 +1623,8 @@ bool sync_shot(app *a, const char *k)
 		char why[192] = "";
 
 		trouble_text(why, sizeof why);
-		draw_shelf(a);
-		ui_scrim(a->r, 0);
-		result_preview(a, T(S_SYNC_ROW), why);
+		page_shot(a, SP_STATUS);
+		hometoast_about(TOASTART_TAKE_TURNS, TOAST_FAILED, T(S_SYNC_ROW), why, true);
 		return true;
 	}
 	/* A change Syncthing did not take, after a pick */
@@ -1700,8 +1704,12 @@ bool sync_shot(app *a, const char *k)
 	}
 	if (!strcmp(k, "needs-net") || !strcmp(k, "turn-on")) {
 		draw_shelf(a);
-		ui_scrim(a->r, 0);
-		result_preview(a, T(S_SYNC_ROW), !strcmp(k, "needs-net") ? T(S_SYNC_NEEDS_NET_WHY) : T(S_SYNC_TURN_ON_FIRST));
+		if (!strcmp(k, "needs-net")) {
+			hometoast_sentences(TOASTART_WIFI_0, TOAST_WARNING, T(S_SYNC_NEEDS_NET_WHY), true);
+		} else {
+			page_shot(a, SP_DEVICES);
+			hometoast_sentences(TOASTART_TAKE_TURNS, TOAST_WARNING, T(S_SYNC_TURN_ON_FIRST), true);
+		}
 		return true;
 	}
 	if (!strcmp(k, "handheld-looking") || !strcmp(k, "handheld-list")) {

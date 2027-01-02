@@ -1,0 +1,223 @@
+From: plastron
+Subject: [PATCH] power: supply: rk817: the level follows an empty battery down
+
+An R36S was played until its battery was empty. Its log: at 23% by the
+counter the empty end (9-px2-rk817-wear2-empty.patch) found 3.316 V at rest
+and set 13%. From there the counter went on by itself, to 7%, while the
+battery went to 3.01 V at rest, under its table's 0% (3.165 V). The empty end
+asks for 10 points between the two, so the 7% stayed, over the 2% where
+ZyperOS saves the game and powers off. The supply dipped, and the RK817
+started the handheld again. That start was off for 0 minutes, so it kept the
+7%, the next ones 6%. None said that the battery was empty, and each ended
+the same way 7 to 13 s later, over and over.
+
+So, on a board whose device tree asks for it (zyperos,level-ruled-out):
+
+- After the empty end set the level from the voltage, it follows the voltage
+  down until the next full charge, as it does after a level the voltage
+  ruled out (9-px2-rk817-wear7-ruled-out.patch), with the same mark.
+- With no level set before, it does so from the third update in a row at the
+  table's 0%.
+- A start whose sample puts the battery at the table's 0% at the most begins
+  at 0%, whatever level was kept. At the most: 50 mV for a cell that has not
+  settled and three times the drop of the tree's resistance, as where the
+  voltage rules a level out.
+
+No level is raised. Without that property, as on the Pixel 2, this changes
+no level and no register's value: there the launcher ends a game by the
+battery's voltage itself.
+
+rk817_most_uv and its two limits move up, for the start: they are as they
+were.
+
+Named to sort after 9-px2-rk817-wear9-charge-end.patch in LC_ALL=C order, as
+Buildroot applies them; start-soc-check fails if the order is ever wrong.
+---
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -1116,6 +1116,20 @@ static int rk817_rest_uv(int boot_uv, int boot_ua, int r_uohm)
+ 	return boot_uv - (int)div_s64((s64)boot_ua * r_uohm, 1000000);
+ }
+ 
++/* What a reading may be wrong by: why these (rk817_ruled_out_due) */
++#define RK817_RULED_OUT_SETTLE_UV	50000
++#define RK817_RULED_OUT_DROP		3
++
++/* The most the battery can be at, at rest, by a reading (cur_ua under 0 going out) */
++static int rk817_most_uv(int volt_uv, int cur_ua, int r_uohm)
++{
++	int drop = 0;
++
++	if (cur_ua < 0)
++		drop = rk817_rest_uv(volt_uv, cur_ua, r_uohm) - volt_uv;
++	return volt_uv + RK817_RULED_OUT_SETTLE_UV + drop * RK817_RULED_OUT_DROP;
++}
++
+ /*
+  * Over this current into the battery, a start's sample is not used for the
+  * level, even with its drop taken out: this is a charger's start. The RK817
+@@ -1342,6 +1356,26 @@ static int rk817_start_soc(enum rk817_start_from from, bool keeps_full,
+ 	return kept_soc;
+ }
+ 
++/*
++ * A start on an empty battery, on a board whose level the voltage may rule
++ * out (zyperos,level-ruled-out): the sample puts the battery at the OCV
++ * table's 0% at the most (rk817_most_uv). Its level is 0%, whatever was kept.
++ *
++ * An R36S played flat kept 7% at its last update. Its supply dipped, the
++ * RK817 started it again, off 0 minutes, and the start kept the 7%, then 6%,
++ * with 2.98 V sampled at -90 to -113 mA, 3.00 V at rest, where its table ends
++ * at 3.165 V. So ZyperOS never said that the battery was empty, went on to
++ * the home, and the supply dipped again 7 to 13 s later, over and over. At
++ * 0% off the charger it says so and powers off, and the RK817 stays off.
++ *
++ * With charge going in the reading is over the voltage at rest, so a battery
++ * this says is empty is empty there too, and the level counts up from 0%.
++ */
++static bool rk817_start_empty(int most_soc)
++{
++	return most_soc <= 0;
++}
++
+ static int
+ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 				struct power_supply_battery_info *bat_info)
+@@ -1360,7 +1394,7 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 	int boot_ua, rest_uv, voltage_soc, counter_soc = -1;
+ 	int left_mah = -1, was_fcc, learned = 0, learns, kept_soc;
+ 	enum rk817_start_from from;
+-	bool keeps_full, off_charge;
++	bool keeps_full, off_charge, empty;
+ 	const char *source, *why;
+ 	char counter[16] = "none", kept[16] = "none", wear[96];
+ 	bool first_boot;
+@@ -1472,6 +1506,17 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 	if (!first_boot)
+ 		charger->soc = rk817_start_soc(from, keeps_full, voltage_soc,
+ 					       counter_soc, kept_soc);
++	empty = charger->nv_ruled_out &&
++		rk817_start_empty(power_supply_batinfo_ocv2cap(bat_info,
++				rk817_most_uv(boot_voltage, boot_ua,
++					      bat_info->factory_internal_resistance_uohm),
++				20));
++	if (empty) {
++		/* The voltage's level, not one counted from a full charge */
++		charger->soc = 0;
++		charger->nv_flags &= ~RK817_NV_FULL;
++		charger->nv_flags |= charger->nv_ruled_out;
++	}
+ 
+ 	/*
+ 	 * The full charge, measured at a start from the voltage at rest when
+@@ -1528,7 +1573,10 @@ rk817_read_or_set_full_charge_on_boot(struct rk817_charger *charger,
+ 	if (kept_soc >= 0)
+ 		snprintf(kept, sizeof(kept), "%d%%", (kept_soc + 500) / 1000);
+ 	/* Where the level came from, as rk817_start_soc took it */
+-	if (from == RK817_START_NEW ||
++	if (empty) {
++		source = "the voltage, the battery's end";
++		why = "";
++	} else if (from == RK817_START_NEW ||
+ 	    (from == RK817_START_VOLTAGE && !keeps_full)) {
+ 		source = from_text[from];
+ 		why = "";
+@@ -1852,18 +1900,6 @@ static bool rk817_empty_due(int *run, bool plugged_in, bool held, int rest_uv,
+  */
+ #define RK817_RULED_OUT_SOC		30000
+ #define RK817_RULED_OUT_MOST_SOC	10000
+-#define RK817_RULED_OUT_SETTLE_UV	50000
+-#define RK817_RULED_OUT_DROP		3
+-
+-/* The most the battery can be at, at rest, by a reading (cur_ua under 0 going out) */
+-static int rk817_most_uv(int volt_uv, int cur_ua, int r_uohm)
+-{
+-	int drop = 0;
+-
+-	if (cur_ua < 0)
+-		drop = rk817_rest_uv(volt_uv, cur_ua, r_uohm) - volt_uv;
+-	return volt_uv + RK817_RULED_OUT_SETTLE_UV + drop * RK817_RULED_OUT_DROP;
+-}
+ 
+ /* Whether this update sets that level: `run` as rk817_empty_due keeps its own */
+ static bool rk817_ruled_out_due(int *run, int most_uv, int counter_soc)
+@@ -1886,6 +1922,15 @@ static bool rk817_ruled_out_due(int *run, int most_uv, int counter_soc)
+  * be gone with some percent said, over the 2% where ZyperOS saves the game
+  * and powers off. From the third update in a row under 3.55 V at rest, off
+  * the cable, a level over the voltage's is the voltage's, at each update.
++ *
++ * It follows after the empty end too, which found the same: a counter that
++ * is over the battery's charge goes on being over it. An R36S set from 23%
++ * to 13% there (3.316 V at rest) counted on from it, to 7%, while its battery
++ * went to 3.01 V at rest, and its supply dipped with no game saved: 7 points
++ * over the voltage's 0% are under the empty end's 10.
++ *
++ * And with no level set before, at the OCV table's 0%: three updates there
++ * in a row are the battery's end, and the counter's last points are its error.
+  */
+ static bool rk817_follow_due(int *run, bool plugged_in, bool held, int rest_uv,
+ 			     int counter_soc, int rest_soc)
+@@ -1914,7 +1959,7 @@ static void rk817_empty_cal(struct rk817_charger *charger)
+ {
+ 	int rest_uv, rest_soc, was_soc, was_fcc, left_mah, charge_mah, tmp;
+ 	int learned = 0, learns;
+-	bool empty, ruled_out, follows, marked;
++	bool empty, ruled_out, follows = false, followed;
+ 	u8 bulk_reg[4];
+ 	char wear[80];
+ 
+@@ -1941,10 +1986,13 @@ static void rk817_empty_cal(struct rk817_charger *charger)
+ 						      charger->cur_avg_ua,
+ 						      charger->r_uohm),
+ 					charger->soc);
+-	follows = charger->nv_flags & charger->nv_ruled_out &&
+-		  rk817_follow_due(&charger->follow_run, charger->plugged_in,
+-				   charger->held, rest_uv, charger->soc,
+-				   rest_soc);
++	followed = charger->nv_flags & charger->nv_ruled_out;
++	if (followed || (charger->nv_ruled_out && !rest_soc))
++		follows = rk817_follow_due(&charger->follow_run,
++					   charger->plugged_in, charger->held,
++					   rest_uv, charger->soc, rest_soc);
++	else
++		charger->follow_run = 0;
+ 	if (!empty && !ruled_out && !follows)
+ 		return;
+ 
+@@ -1952,7 +2000,6 @@ static void rk817_empty_cal(struct rk817_charger *charger)
+ 	was_fcc = charger->fcc_mah;
+ 	left_mah = charger->charge_now_uah / 1000;
+ 	learns = rk817_nv_learns(charger, charger->nv_flags);
+-	marked = ruled_out || charger->nv_flags & charger->nv_ruled_out;
+ 	if (charger->nv_flags & RK817_NV_FULL) {
+ 		learned = rk817_learn_fcc(charger->fcc_mah, left_mah, rest_soc,
+ 					  charger->bat_charge_full_design_uah / 1000);
+@@ -1969,9 +2016,12 @@ static void rk817_empty_cal(struct rk817_charger *charger)
+ 	}
+ 	if (ruled_out)
+ 		rest_soc = min(rest_soc, RK817_RULED_OUT_MOST_SOC);
+-	/* The counter counts from the voltage's level now, not from a full charge */
++	/*
++	 * The counter counts from the voltage's level now, not from a full
++	 * charge, and follows it down from here (rk817_follow_due)
++	 */
+ 	charger->nv_flags = learns << RK817_NV_LEARNS_SHIFT |
+-			    (marked ? charger->nv_ruled_out : 0);
++			    charger->nv_ruled_out;
+ 
+ 	/* The counter set to that level, as a start from the voltage sets it */
+ 	charger->soc = rest_soc;
+@@ -1984,10 +2034,11 @@ static void rk817_empty_cal(struct rk817_charger *charger)
+ 	rk817_record_battery_nvram_values(charger);
+ 
+ 	/* A level that follows the voltage says no more: each point would */
+-	if (empty || ruled_out)
++	if (empty || ruled_out || !followed)
+ 		dev_info(charger->dev,
+ 			 "battery %s: %d%% from the counter, set to %d%% from the voltage; at rest %d mV, read %d mV at %d mA; full charge %d mAh, was %d, measures %d; %s\n",
+-			 ruled_out ? "level ruled out by its voltage" : "near empty",
++			 ruled_out ? "level ruled out by its voltage" :
++			 empty ? "near empty" : "at its end",
+ 			 (was_soc + 500) / 1000, (rest_soc + 500) / 1000,
+ 			 rest_uv / 1000, charger->volt_avg_uv / 1000,
+ 			 charger->cur_avg_ua / 1000, charger->fcc_mah, was_fcc,

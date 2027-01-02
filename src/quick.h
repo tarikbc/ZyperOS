@@ -47,8 +47,8 @@
 int quick_word_w(const char *s);
 
 /* Where the sheet is open: what stands under it decides which tiles show
- * (Multiplayer over a game alone) and what some do (the Private Network rests
- * in a game) */
+ * (none of a game's players over a port) and what some do (the Private
+ * Network rests in a game) */
 typedef enum {
 	QUICK_AT_HOME,      /* the home, a shelf, a page of MENU, an app */
 	QUICK_OVER_GAME,    /* a game Diatom runs, paused as the in-game menu pauses it */

@@ -1347,12 +1347,6 @@ static void store_part(sp_page *p, unsigned long long bytes, SDL_Color c, const 
 	snprintf(pt->value, sizeof pt->value, "%s", value ? value : "");
 }
 
-/* A media page's name, its heading and its questions' */
-static const char *store_media_name(int kind)
-{
-	return T(kind == STM_MUSIC ? S_STORAGE_MUSIC : kind == STM_VIDEOS ? S_STORAGE_VIDEOS : S_STORAGE_BOOKS);
-}
-
 /* The second card's tab: what is so when there is nothing to measure, else
  * its numbers as the system card's, its bar of games, art, media and Other */
 static void store_page_second(store_view *v, sp_page *p)
@@ -1624,20 +1618,11 @@ static void store_draw(app *a, store_view *v)
 	v->pg.zyper = store_zyper;
 	v->pg.every = in_held_every(&a->in);
 	sp_draw(a->r, &v->pg, &v->m, anim_now());
-	/* Eject asked, until cardslot answers in its state file: the page
-	 * stands under "Ejecting...", as under a recommendation's "Deleting..." */
-	if (v->ejecting) {
-		menu_row row = { T(S_STORAGE_CARD2_EJECTING), NULL, false };
-
-		ui_scrim(a->r, 0);
-		menu_message(a, T(S_STORAGE_CARD2_EJECT), row, MENU_ZYPEROS);
-	} else if (v->repairing) {
-		/* ...and Repair's, until the card is read again after it */
-		menu_row row = { T(S_STORAGE_CARD2_REPAIRING), NULL, false };
-
-		ui_scrim(a->r, 0);
-		menu_message(a, T(S_STORAGE_CARD2_REPAIR), row, MENU_ZYPEROS);
-	}
+	/* Eject asked, until cardslot answers in its state file: "Ejecting..."
+	 * stands over the page, as a recommendation's "Deleting..." does; and
+	 * Repair's, until the card is read again after it */
+	if (v->ejecting || v->repairing)
+		hometoast_wait(TOASTART_SD, T(v->ejecting ? S_STORAGE_CARD2_EJECTING : S_STORAGE_CARD2_REPAIRING));
 }
 
 static void store_base(app *a, void *ctx)
@@ -1661,13 +1646,25 @@ static void library_moved(store_view *v)
 	store_rows(v);
 }
 
-static void store_said(app *a, const char *heading, unsigned long long bytes, str_id fmt)
+/* What Repair came to: done, or done but for what is still damaged */
+static void repaired_say(long left, int unread)
 {
-	char sz[24], said[96];
+	char said[256];
 
-	sys_menu_bytes(bytes, sz, sizeof sz);
-	snprintf(said, sizeof said, T(fmt), sz);
-	result_message(a, heading, said);
+	if (unread > 0) snprintf(said, sizeof said, TN(S_STORAGE_CARD2_REPAIRED_UNREAD, unread), unread);
+	else snprintf(said, sizeof said, "%s", T(left == 0 ? S_STORAGE_CARD2_REPAIRED : S_STORAGE_CARD2_REPAIRED_SOME));
+	hometoast_sentences(TOASTART_SD, unread > 0 || left ? TOAST_WARNING : TOAST_DONE, said, false);
+}
+
+static void delete_failed(void)
+{
+	hometoast_sentences(TOASTART_TRASH, TOAST_FAILED, T(S_GAMEMENU_DELETE_FAILED), true);
+}
+
+/* What cardslot could not do with the second card */
+static void card2_refused(str_id why)
+{
+	hometoast_sentences(TOASTART_SD, TOAST_FAILED, T(why), false);
 }
 
 /* Eject's or Repair's request to cardslot. A File Transfer just stopped can have
@@ -1764,14 +1761,11 @@ static void store_repair(store_view *v)
  * folders still cannot be read */
 static void store_repaired(store_view *v)
 {
-	char said[256];
-	int n = v->c.unread_n;
+	const int n = v->c.unread_n;
 
 	fprintf(stderr, "storage: repaired (status %d, left %d), %d folders cannot be read\n", v->cs.repaired,
 	        v->cs.left, n);
-	if (n > 0) snprintf(said, sizeof said, TN(S_STORAGE_CARD2_REPAIRED_UNREAD, n), n);
-	else snprintf(said, sizeof said, "%s", T(v->cs.left == 0 ? S_STORAGE_CARD2_REPAIRED : S_STORAGE_CARD2_REPAIRED_SOME));
-	result_message(v->a, T(S_STORAGE_CARD2_REPAIR), said);
+	repaired_say(v->cs.left, n);
 }
 
 /* Repair, asked as Delete Game is, Cancel first: a few damaged files may be
@@ -1838,7 +1832,7 @@ static void store_act_second(store_view *v, sp_row *r)
 		cq_text(CQ_STORE_BOTH, q, sizeof q, v->c.both_games, sz);
 		if (!confirm_ask(a, CQ_STORE_BOTH, q)) break;
 		st2_stop();
-		wait_panel(a, T(S_STORAGE_CARD2_BOTH), T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		wdog_hold("Storage");            /* games' files deleted (wdog.h) */
 		b = st2_delete_both(&v->paths2, &v->cfg, &games);
 		wdog_release();
@@ -1847,7 +1841,7 @@ static void store_act_second(store_view *v, sp_row *r)
 		 * pass: its copies are gone from it (the shelves showed the system
 		 * card's, which stay) */
 		if (games) card2_shelf_reread();
-		store_said(a, T(S_STORAGE_CARD2_BOTH), b, S_GAMEMENU_DELETED);
+		deleted_say(b);
 		store_refresh(v);
 		break;
 	}
@@ -1857,7 +1851,7 @@ static void store_act_second(store_view *v, sp_row *r)
 	case SR_C2_UNREAD:
 		/* Nothing here reads them: deny, and why */
 		uisound_play(DS_SOUND_DENY);
-		hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_STORAGE_CARD2_UNREAD_WHY), true);
+		hometoast_sentences(TOASTART_SD, TOAST_WARNING, T(S_STORAGE_CARD2_UNREAD_WHY), true);
 		break;
 	default:
 		/* The second card's systems and folders are only read here: its
@@ -1884,7 +1878,6 @@ static unsigned long long store_free_delete(app *a, int *kept)
 	snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
 	for (i = 0; i < n; i++) all[i] = *starter_at(i);
 	for (i = 0; i < n; i++) {
-		char said[256];
 		char path[LIB_PATH * 3];
 		int same;
 		bool gone = false, met = false;
@@ -1908,7 +1901,7 @@ static unsigned long long store_free_delete(app *a, int *kept)
 
 					/* the shelves have moved after it: `gl` is not read again */
 					met = true;
-					gone = game_delete_now(a, si, &g, false, said, sizeof said);
+					gone = game_delete_now(a, si, &g, false);
 					break;
 				}
 		}
@@ -1952,12 +1945,12 @@ static void store_act(store_view *v)
 		cq_text(CQ_STORE_UNUSED_ART, q, sizeof q, sz);
 		if (!confirm_ask(a, CQ_STORE_UNUSED_ART, q)) break;
 		st_stop();
-		wait_panel(a, T(S_STORAGE_UNUSED_ART), T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
 		b = st_delete_unused_art(&v->paths, &v->sys, v->games, v->ngames, &files);
 		wdog_release();
 		fprintf(stderr, "storage: unused art: %d files, %llu bytes\n", files, b);
-		store_said(a, T(S_STORAGE_UNUSED_ART), b, S_GAMEMENU_DELETED);
+		deleted_say(b);
 		store_after(v);
 		break;
 	}
@@ -1970,13 +1963,14 @@ static void store_act(store_view *v)
 		cq_text(ask, q, sizeof q, had);
 		if (!confirm_ask(a, ask, q)) break;
 		st_stop();
-		wait_panel(a, T(S_STARTER_ROW), T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		wdog_hold("Storage");            /* many games deleted (wdog.h) */
 		b = store_free_delete(a, &kept);
 		wdog_release();
 		fprintf(stderr, "storage: free games: %d of %d deleted, %llu bytes\n", had - kept, had, b);
-		if (kept) result_message(a, T(S_STARTER_ROW), T(kept == had ? S_GAMEMENU_DELETE_FAILED : S_GAMEMENU_DELETE_PARTLY));
-		else store_said(a, T(S_STARTER_ROW), b, S_GAMEMENU_DELETED);
+		if (kept == had) delete_failed();
+		else if (kept) hometoast_sentences(TOASTART_TRASH, TOAST_WARNING, T(S_GAMEMENU_DELETE_PARTLY), true);
+		else deleted_say(b);
 		store_after(v);
 		break;
 	}
@@ -1989,12 +1983,12 @@ static void store_act(store_view *v)
 		cq_text(CQ_STORE_OLD_STATES, q, sizeof q, v->c.old_state_games, sz);
 		if (!confirm_ask(a, CQ_STORE_OLD_STATES, q)) break;
 		st_stop();
-		wait_panel(a, T(S_STORAGE_OLD_STATES), T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
 		b = st_delete_old_states(&v->paths, &v->sys, v->games, v->ngames, (long)time(NULL), &games);
 		wdog_release();
 		fprintf(stderr, "storage: old states: %d games, %llu bytes\n", games, b);
-		store_said(a, T(S_STORAGE_OLD_STATES), b, S_GAMEMENU_DELETED);
+		deleted_say(b);
 		store_after(v);
 		break;
 	}
@@ -2007,10 +2001,10 @@ static void store_act(store_view *v)
 		cq_text(CQ_STORE_DS_COPIES, q, sizeof q, sz);
 		if (!confirm_ask(a, CQ_STORE_DS_COPIES, q)) break;
 		st_stop();
-		wait_panel(a, T(S_STORAGE_DS_COPIES), T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		b = st_delete_ds_copies(&v->paths, &v->sys, &files);
 		fprintf(stderr, "storage: unpacked DS games: %d copies, %llu bytes\n", files, b);
-		store_said(a, T(S_STORAGE_DS_COPIES), b, S_GAMEMENU_DELETED);
+		deleted_say(b);
 		store_after(v);
 		break;
 	}
@@ -2029,7 +2023,7 @@ static void store_act(store_view *v)
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
 		b = snaps_shelf_bytes(folder, true);
 		wdog_release();
-		store_said(a, T(S_STORAGE_DELETE_SNAPS), b, S_SNAPS_GIVEN_BACK);
+		deleted_say(b);
 		store_after(v);
 		break;
 	}
@@ -2058,7 +2052,7 @@ static void store_act(store_view *v)
 		store_rows(v);
 		break;
 	case SR_APP: {
-		char id[ZYPACK_ID_MAX + 1], said[192];
+		char id[ZYPACK_ID_MAX + 1];
 		int sel = v->pg.sel;
 
 		if (r->index >= v->napp) { uisound_play(DS_SOUND_DENY); break; }
@@ -2067,9 +2061,8 @@ static void store_act(store_view *v)
 		/* Remove App, as the shelf asks it (DESIGN.md 11.105), with the
 		 * walk stopped: it reads each app's folder */
 		st_stop();
-		if (apps_remove_ask(a, id, said, sizeof said)) {
-			/* Off the numbers, the shelf and this list in place, before the
-			 * message is said over them: the row after it under the cursor,
+		if (apps_remove_ask(a, id)) {
+			/* Off the numbers, the shelf and this list in place: the row after it under the cursor,
 			 * or the one before at the end */
 			st_app_removed(id);
 			refresh_apps_shelf(a);
@@ -2080,7 +2073,6 @@ static void store_act(store_view *v)
 			store_rows(v);
 			v->pg.sel = sel < v->nrows ? sel : v->nrows ? v->nrows - 1 : 0;
 		}
-		if (said[0] && a->running) result_message(a, T(S_APPS_REMOVE), said);
 		store_refresh(v);
 		break;
 	}
@@ -2088,7 +2080,6 @@ static void store_act(store_view *v)
 		const st_media *m = r->index < v->nmed ? &v->med[r->index] : NULL;
 		char rel[2 * ST_FOLDER + 2], abs[CFG_STR * 4];
 		int kind = v->media;
-		const char *head = store_media_name(kind);
 		unsigned long long b;
 
 		/* As Delete Game asks, under the page's name: an album is no game */
@@ -2099,7 +2090,7 @@ static void store_act(store_view *v)
 		cq_text(m->folder ? CQ_STORE_MEDIA_FOLDER : CQ_STORE_MEDIA_FILE, q, sizeof q, m->name, sz);
 		if (!confirm_ask(a, m->folder ? CQ_STORE_MEDIA_FOLDER : CQ_STORE_MEDIA_FILE, q)) break;
 		st_stop();
-		wait_panel(a, head, T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		/* MP4 lets go of it first, if it plays or holds it (File Transfer's
 		 * rule), and its shelf is read again after */
 		snprintf(abs, sizeof abs, "%s/%s/%s", P_CARD, st_media_root((st_media_kind)kind), rel);
@@ -2113,9 +2104,9 @@ static void store_act(store_view *v)
 			 * (src/pathmove.h), where another at its path would find it */
 			if (access(abs, F_OK) != 0) pm_removed(&(const char *){ abs }, 1);
 			rescan_all(a);
-			store_said(a, head, b, S_GAMEMENU_DELETED);
+			deleted_say(b);
 		} else {
-			result_message(a, head, T(S_GAMEMENU_DELETE_FAILED));
+			delete_failed();
 		}
 		store_after(v);
 		break;
@@ -2132,27 +2123,25 @@ static void store_act(store_view *v)
 		cq_text(CQ_STORE_ORPHAN_PORT, q, sizeof q, o->title[0] ? o->title : o->folder, sz);
 		if (!confirm_ask(a, CQ_STORE_ORPHAN_PORT, q)) break;
 		st_stop();
-		wait_panel(a, T(S_GAMEMENU_DELETE), T(S_GAMEMENU_DELETING));
+		wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 		wdog_hold("Storage");            /* a whole folder deleted (wdog.h) */
 		b = st_delete_port_folder(&v->paths, &v->sys, v->games, v->ngames, folder);
 		wdog_release();
 		fprintf(stderr, "storage: port folder %s: %llu bytes\n", folder, b);
-		if (b) store_said(a, T(S_GAMEMENU_DELETE), b, S_GAMEMENU_DELETED);
-		else result_message(a, T(S_GAMEMENU_DELETE), T(S_GAMEMENU_DELETE_FAILED));
+		if (b) deleted_say(b);
+		else delete_failed();
 		store_after(v);
 		break;
 	}
 	case SR_GAME: {
 		int sh = store_shelf(a, v->c.sys[v->page].folder);
-		char said[256];
 
 		if (sh < 0 || r->index >= sys_games(&a->view[sh])->count) { uisound_play(DS_SOUND_DENY); break; }
 		uisound_play(DS_SOUND_ACCEPT);
 		/* Nothing may make a plan while the walk makes its own (gamedel.c's
 		 * buffers are its own) */
 		st_stop();
-		game_delete(a, sh, &sys_games(&a->view[sh])->items[r->index], said, sizeof said);
-		if (said[0] && a->running) result_message(a, T(S_GAMEMENU_DELETE), said);
+		game_delete(a, sh, &sys_games(&a->view[sh])->items[r->index]);
 		library_moved(v);
 		break;
 	}
@@ -2234,7 +2223,6 @@ static void store_open(store_view *v, app *a)
  * reaction is its own, when the home comes back (card2_gen). */
 static void store_card_moved(store_view *v)
 {
-	app *a = v->a;
 	bool was_in = v->cs.state == CARD2_MOUNTED;
 	char was_serial[sizeof v->cs.serial];
 
@@ -2246,14 +2234,14 @@ static void store_card_moved(store_view *v)
 	if (v->ejecting) {
 		if (v->cs.state == CARD2_EJECTED) {
 			v->ejecting = false;
-			hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
+			hometoast_sentences(TOASTART_SD, TOAST_DONE, T(S_STORAGE_SAID_EJECTED), false);
 		} else if (v->cs.state != CARD2_MOUNTED) {
 			/* pulled out, or read again, before the answer */
 			v->ejecting = false;
 		} else if (v->cs.seq != v->eject_seq && !strncmp(v->cs.refused, "eject", 5)) {
 			/* refused: said, and the page as it was, the cursor on Eject */
 			v->ejecting = false;
-			result_message(a, T(S_STORAGE_CARD2_EJECT), T(S_STORAGE_CARD2_BUSY));
+			card2_refused(S_STORAGE_CARD2_BUSY);
 			if (v->card == STORE_SECOND) store_refresh(v);
 			return;
 		}
@@ -2276,9 +2264,7 @@ static void store_card_moved(store_view *v)
 		if (v->cs.state == CARD2_MOUNTED && answered && !strncmp(v->cs.refused, "repair", 6)) {
 			/* refused: said, and the page as it was, the cursor on Repair */
 			v->repairing = false;
-			result_message(a, T(S_STORAGE_CARD2_REPAIR),
-			               T(strstr(v->cs.refused, "busy") ? S_STORAGE_CARD2_REPAIR_BUSY
-			                                               : S_STORAGE_CARD2_REPAIR_REFUSED));
+			card2_refused(strstr(v->cs.refused, "busy") ? S_STORAGE_CARD2_REPAIR_BUSY : S_STORAGE_CARD2_REPAIR_REFUSED);
 			if (v->card == STORE_SECOND) store_refresh(v);
 			return;
 		}
@@ -2295,7 +2281,7 @@ static void store_card_moved(store_view *v)
 			 * again after the repair (or the repair could not start):
 			 * said, and its page as it is */
 			v->repairing = false;
-			result_message(a, T(S_STORAGE_CARD2_REPAIR), T(S_STORAGE_CARD2_REPAIR_REFUSED));
+			card2_refused(S_STORAGE_CARD2_REPAIR_REFUSED);
 		} else if (v->cs.state != CARD2_MOUNTED && v->cs.state != CARD2_REPAIRING) {
 			/* pulled out, or not mounted again: its tab says what is so */
 			v->repairing = false;
@@ -2845,12 +2831,21 @@ void storage_shot(app *a)
 			if (!strcmp(name, "card2-pop-joined")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_JOINED), true);
 			else if (!strcmp(name, "card2-pop-pm")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_PM_JOINED), true);
 			else if (!strcmp(name, "card2-pop-pm-off")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_PM_LEFT), true);
-			else if (!strcmp(name, "card2-pop-unread")) hometoast_say(TOASTART_SD, TOAST_WARNING, T(S_STORAGE_CARD2_UNREAD_WHY), true);
+			else if (!strcmp(name, "card2-pop-unread")) hometoast_sentences(TOASTART_SD, TOAST_WARNING, T(S_STORAGE_CARD2_UNREAD_WHY), true);
 			else if (!strcmp(name, "card2-pop-left")) hometoast_say(TOASTART_SD, TOAST_PLAIN, T(S_STORAGE_CARD2_LEFT), true);
-			else hometoast_say(TOASTART_SD, TOAST_DONE, T(S_STORAGE_CARD2_EJECTED), false);
+			else hometoast_sentences(TOASTART_SD, TOAST_DONE, T(S_STORAGE_SAID_EJECTED), false);
 		}
 	}
 	if (!strcmp(name, "full-pop")) mk_card_full();
+	/* What cardslot refused, or what Repair came to */
+	if (v.card == STORE_SECOND) {
+		if (!strcmp(name, "card2-busy")) card2_refused(S_STORAGE_CARD2_BUSY);
+		else if (!strcmp(name, "card2-repair-busy")) card2_refused(S_STORAGE_CARD2_REPAIR_BUSY);
+		else if (!strcmp(name, "card2-repair-refused")) card2_refused(S_STORAGE_CARD2_REPAIR_REFUSED);
+		else if (!strncmp(name, "card2-repaired-unread", 21)) repaired_say(1, v.c.unread_n);
+		else if (!strncmp(name, "card2-repaired", 14)) repaired_say(!strcmp(name, "card2-repaired-some"), 0);
+	}
+	if (!strcmp(name, "done")) deleted_say(1200000000ull);
 	store_draw(a, &v);
 	hometoast_shot(a->r);
 	if (v.card == STORE_SECOND && (!strcmp(name, "card2-both") || !strcmp(name, "card2-both-many"))) {
@@ -2865,28 +2860,6 @@ void storage_shot(app *a)
 		cq_text(CQ_STORE_REPAIR, q, sizeof q);
 		ui_scrim(a->r, 0);
 		confirm_preview(a, CQ_STORE_REPAIR, q);
-	} else if (v.card == STORE_SECOND && (!strcmp(name, "card2-busy") || !strncmp(name, "card2-repaired", 14) ||
-	                                      !strncmp(name, "card2-repair-", 13))) {
-		/* As result_message draws it, when cardslot refused Eject or
-		 * Repair, or Repair's answer: over the page, which is its base
-		 * (store_base_open), on lines where it is wider than the panel */
-		bool eject = !strcmp(name, "card2-busy");
-		char said[256];
-
-		if (!strncmp(name, "card2-repaired-unread", 21))
-			snprintf(said, sizeof said, TN(S_STORAGE_CARD2_REPAIRED_UNREAD, v.c.unread_n), v.c.unread_n);
-		else
-			snprintf(said, sizeof said, "%s",
-			         T(eject                                   ? S_STORAGE_CARD2_BUSY
-			           : !strcmp(name, "card2-repair-busy")    ? S_STORAGE_CARD2_REPAIR_BUSY
-			           : !strcmp(name, "card2-repair-refused") ? S_STORAGE_CARD2_REPAIR_REFUSED
-			           : !strcmp(name, "card2-repaired-some")  ? S_STORAGE_CARD2_REPAIRED_SOME
-			                                                   : S_STORAGE_CARD2_REPAIRED));
-		g_base_page = store_base;
-		g_base_ctx = &v;
-		result_preview(a, T(eject ? S_STORAGE_CARD2_EJECT : S_STORAGE_CARD2_REPAIR), said);
-		g_base_page = NULL;
-		g_base_ctx = NULL;
 	} else if (!strcmp(name, "art") || !strcmp(name, "states") || !strcmp(name, "ds")) {
 		bool art = !strcmp(name, "art"), ds = !strcmp(name, "ds");
 
@@ -2933,17 +2906,6 @@ void storage_shot(app *a)
 		else cq_text(which, q, sizeof q, ap->name);
 		ui_scrim(a->r, 0);
 		confirm_preview(a, which, q);
-	} else if (!strcmp(name, "done")) {
-		char said[96];
-		menu_row row;
-
-		sys_menu_bytes(1200000000ull, sz, sizeof sz);
-		snprintf(said, sizeof said, T(S_GAMEMENU_DELETED), sz);
-		static const unsigned colors[1] = { VCOL_MESSAGE };
-
-		row = (menu_row){ said, NULL, false };
-		ui_scrim(a->r, 0);
-		/* As result_message draws it (timed_message): measured to its line */
-		menu_draw_ex(a, T(S_STORAGE_UNUSED_ART), &row, 1, -1, 0, MENU_ZYPEROS, colors, false, 0);
 	}
 }
+

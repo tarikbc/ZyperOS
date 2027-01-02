@@ -53,8 +53,10 @@ typedef struct {
 } toast_want;
 
 /* Lines at most, both kinds together: the slab is a line taller for each past
- * the second */
-#define TOAST_LINES 6
+ * the second. English's own words keep to TOAST_LINES_EN, so that the longer
+ * languages fit (DESIGN.md 11.8). */
+#define TOAST_LINES 4
+#define TOAST_LINES_EN 3
 
 typedef struct { int x, y, w, h; } toast_rect;
 

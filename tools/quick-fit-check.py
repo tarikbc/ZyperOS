@@ -92,10 +92,10 @@ def lay(device, tmp, red=False, alone=False):
 
 
 def player_2(device, code, every, mine):
-    """Multiplayer's tile: over a game, whoever can play it, and nowhere else"""
-    if ("player-2" in mine) == (every in ("game", "build", "cable-build")):
+    """Multiplayer's tile: at home and over a game, whoever can play it"""
+    if "player-2" in mine:
         return []
-    return ["%s %s %s: Multiplayer's tile is %s" % (device, code, every, "there" if "player-2" in mine else "not there")]
+    return ["%s %s %s: Multiplayer's tile is not there" % (device, code, every)]
 
 
 def foot(device, text):

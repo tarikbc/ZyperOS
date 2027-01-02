@@ -384,12 +384,12 @@ def each_way(tag):
     (ALL / tag / 'root/diatom-leaves').touch()
     got, n, log = start(env, tag, up=True)
     check('a Diatom that is gone before it takes the game, twice: the shelf, which says so',
-          n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
+          n == 0 and 'exit: back' in log and "It could not start" in log, (n, log[-600:]))
     (ALL / tag / 'root/diatom-leaves').unlink()
     (ALL / tag / 'root/diatom').unlink()
     got, n, log = start(env, tag)
     check('no Diatom to start: the shelf, which says so',
-          n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
+          n == 0 and 'exit: back' in log and "It could not start" in log, (n, log[-600:]))
 
 
 def refused_pack(tag):

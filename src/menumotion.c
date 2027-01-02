@@ -47,6 +47,11 @@ int mm_depth(void)
 	return depth;
 }
 
+bool mm_on_base(void)
+{
+	return lv_at[depth].base;
+}
+
 /* The next level up, or 0 when there is no room for one. */
 static int push(unsigned now)
 {

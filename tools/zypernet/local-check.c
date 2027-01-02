@@ -40,7 +40,7 @@
 const char *P_ROOT = "/fake", *P_CARD = "/fake/card";
 static const uint32_t offsets[S_COUNT] = {
 	[S_MULTIPLAYER_PROGRESS] = 5, [S_MULTIPLAYER_RADIO_TIP] = 11, [S_MULTIPLAYER_TEMPORARY] = 15,
-	[S_LINK_LOST] = 25, [S_MULTIPLAYER_SYNC] = 30, [S_MULTIPLAYER_CORE] = 35, [S_MULTIPLAYER_CONTENT] = 40,
+	[S_LINK_SAID_LOST] = 25, [S_MULTIPLAYER_SYNC] = 30, [S_MULTIPLAYER_SAID_CORE] = 35, [S_MULTIPLAYER_SAID_CONTENT] = 40,
 	[S_LAUNCH_COULDNT_START] = 48
 };
 const uint32_t *i18n_off = offsets;
@@ -85,6 +85,7 @@ static struct {
 	 * and what goes wrong with it */
 	enum { NO_SAVE, OWN_SAVE, OLD_RESIDENT, NO_ANSWER, SYNC_RUNS, SAVE_LOST } save;
 	char steps[160];
+	bool about;              /* said under the game's name */
 } t;
 
 #define SAVES "/fake/card/Saves/NDS"
@@ -343,7 +344,8 @@ void plat_input_poll(in_state *in)
 void plat_note_power_pressed(void) { t.power = true; }
 bool plat_run_power_pressed(void) { return t.power; }
 void power_off(app *a) { CHECK(!t.busy && t.end && access(t.dir, F_OK) != 0); t.off = true; }
-bool result_message(app *a, const char *h, const char *body) { t.body = body; t.errors++; return true; }
+void hometoast_sentences(toastart_id art, toast_tone tone, const char *body, bool quiet) { t.body = body; t.errors++; }
+void hometoast_about(toastart_id art, toast_tone tone, const char *about, const char *body, bool quiet) { CHECK(!strcmp(about, "Kart")); t.about = true; t.body = body; t.errors++; }
 bool idle_due(app *a) { return false; }
 void levels_game_paused(bool on) { t.paused = on; }
 int levels_boost(int kind) { return 0; }
@@ -475,18 +477,18 @@ static const pair_case pairs[] = {
 	{ "held, POWER", { START, { RES_PAUSED, "link" }, END }, ".P", NULL, .sent = "PAUSE RESUME STOP", .held = 1 },
 	/* The other one leaves, under each panel: no press is waited for, and
 	 * nothing is said to a Diatom whose game is over */
-	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_LOST },
+	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST },
 	{ "gone under the menu", { START, { RES_PAUSED, "" }, END }, "..o", NULL, .lost = true,
-	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .menus = 3 },
+	  .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST, .menus = 3 },
 	{ "gone while held", { START, { RES_PAUSED, "link" }, END }, "..o", NULL, .lost = true,
-	  .sent = "PAUSE RESUME", .said = S_LINK_LOST, .held = 1 },
+	  .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST, .held = 1 },
 	{ "apart", { START, END }, "", NULL, .differs = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_SYNC },
-	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CONTENT },
+	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_SAID_CONTENT },
 	/* No match came of it */
-	{ "another core", { { RES_DEAD, "" } }, "", "differs", .sent = "PAUSE", .said = S_MULTIPLAYER_CORE },
-	{ "gone before it", { { RES_DEAD, "" } }, "", "linklost", .sent = "PAUSE", .said = S_LINK_LOST },
+	{ "another core", { { RES_DEAD, "" } }, "", "differs", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CORE },
+	{ "gone before it", { { RES_DEAD, "" } }, "", "linklost", .sent = "PAUSE", .said = S_LINK_SAID_LOST },
 	{ "left before it", { { RES_DEAD, "" } }, "", "left", .sent = "PAUSE" },
-	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_CONTENT },
+	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CONTENT },
 };
 
 /* A guest's copy of the host's Game Boy game: what the cable does is in it, and
@@ -500,8 +502,8 @@ static const pair_case copies[] = {
 	{ "MENU, X", { START, { RES_PAUSED, "" }, END }, ".X", NULL, .sent = "PAUSE RESUME STOP", .menus = 2, .opened = "cable" },
 	{ "MENU, POWER", { START, { RES_PAUSED, "" }, END }, ".P", NULL, .sent = "PAUSE RESUME STOP", .menus = 2, .opened = "cable" },
 	{ "MENU+START", { START, { RES_PAUSED, "quit" }, END }, "", NULL, .sent = "PAUSE RESUME STOP", .opened = "cable" },
-	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_CONTENT, .opened = "cable" },
-	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_CONTENT },
+	{ "a crash", { START, END }, "", NULL, .crashed = true, .sent = "PAUSE RESUME", .said = S_MULTIPLAYER_SAID_CONTENT, .opened = "cable" },
+	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CONTENT },
 };
 
 static bool by_phone;
@@ -556,13 +558,13 @@ static void with_another(const pair_case *c, const char *tag, bool host, bool aw
 static void own_save_cases(void)
 {
 	static const struct { int save; bool played; const str_id said; const char *steps; } cases[] = {
-		{ OLD_RESIDENT, false, S_MULTIPLAYER_CORE, "" },
+		{ OLD_RESIDENT, false, S_MULTIPLAYER_SAID_CORE, "" },
 		{ NO_ANSWER, false, 0, "import ask" },
 		{ SYNC_RUNS, false, S_LAUNCH_COULDNT_START, "import ask note hold still played sync" },
 		{ SAVE_LOST, true, 0, "import ask note hold still run play played sync recents lost" },
 	};
 	static app a;
-	static const game_entry own = { .file = "Kart v1.1.zip" };
+	static const game_entry own = { .file = "Kart v1.1.zip", .title = "Kart" };
 
 	a.running = true;
 	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++)
@@ -579,6 +581,8 @@ static void own_save_cases(void)
 			snprintf(a.sys.systems[0].tag, sizeof a.sys.systems[0].tag, "NDS");
 			CHECK(multiplayer_wireless(&a, &room, &own) == cases[i].played && t.run == cases[i].played);
 			CHECK(t.errors == (cases[i].said != 0) && (!cases[i].said || t.body == T(cases[i].said)));
+			/* One sentence says no more than that, so the game's name is over it */
+			CHECK(t.about == (cases[i].said == S_LAUNCH_COULDNT_START));
 			CHECK(!strcmp(t.steps, cases[i].steps) && !match_playing() && !t.busy);
 		}
 }
@@ -658,7 +662,7 @@ int main(void)
 	t.test = NO_SUPPORT;
 	room.session.phone = false;
 	room.session.profile = mp_system("NES");
-	CHECK(!multiplayer_wireless(&a, &room, NULL) && !t.run && t.errors == 1 && t.body == T(S_MULTIPLAYER_CORE));
+	CHECK(!multiplayer_wireless(&a, &room, NULL) && !t.run && t.errors == 1 && t.body == T(S_MULTIPLAYER_SAID_CORE));
 	exercise("NES", MP_PHONE, OK); /* no leftover tip from the DS */
 	puts("zypernet local: ok");
 	return 0;

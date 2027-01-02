@@ -518,6 +518,12 @@ static int artist_of_song(const ms_lib *m, int song)
 	return artist;
 }
 
+/* A playlist's name a file cannot have, or one that is taken */
+static void list_name_bad(void)
+{
+	hometoast_sentences(TOASTART_SONGS, TOAST_WARNING, T(S_MP4_PL_NAME_BAD), true);
+}
+
 /* The details of the song at `path`, over what `under` draws. `now`: the
  * song is the one playing, on Now Playing, so the rows that put it in the
  * queue are left out. How the page under it goes on. */
@@ -548,7 +554,7 @@ static bool new_playlist(app *a, char *out)
 			pl_free(&was);
 			if (!taken) break;
 		}
-		if (!result_message(a, T(S_MP4_PL_NEW), T(S_MP4_PL_NAME_BAD)) && !a->running) return false;
+		list_name_bad();
 	}
 	return pl_write(g_mp4_root, out, &none);
 }
@@ -1649,7 +1655,7 @@ static bool lists_x(app *a, mpage *p, mp4_exit *how)
 			/* The same name: nothing to do. A name a file cannot have, or
 			 * one a playlist has: said, and asked again */
 			if (!strcmp(to, name) || pl_rename(g_mp4_root, name, to)) break;
-			if (!result_message(a, T(S_MP4_PL_RENAME), T(S_MP4_PL_NAME_BAD)) && !a->running) break;
+			list_name_bad();
 		}
 	} else if (x.picked == 1) {
 		cq_text(CQ_PLAYLIST_DELETE, q, sizeof q, name);
@@ -2275,9 +2281,7 @@ static void lyrics_get(app *a)
 	float k;
 
 	if (!net_online()) {
-		menu_row row = { MSG_NEEDS_WIFI, NULL, false };
-
-		timed_message(a, T(S_SYSMENU_MP4_LYRICS), &row, 1, 0, ZYPEROS_ACCENT);
+		say_needs_wifi();
 		return;
 	}
 	/* Downloads' music lane is on behind the screens (src/musicdl.h): its
@@ -2506,7 +2510,7 @@ mp4_exit music_search(app *a)
 			free(songs);
 			uisound_play(DS_SOUND_DENY);
 			snprintf(msg, sizeof msg, T(both ? S_MP4_ALL_SEARCH_NONE : n > 0 ? S_MP4_SEARCH_NONE : S_MP4_VID_SEARCH_NONE), private_name(query));
-			result_message(a, T(S_MP4_SEARCH), msg);
+			hometoast_sentences(TOASTART_SEARCH, TOAST_PLAIN, msg, true);
 			continue;
 		}
 		s.songs = songs;

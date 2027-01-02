@@ -1,6 +1,7 @@
 /* A rewind's picture (src/tapelook.h): its sizes, its speeds, a game's name,
  * and that no strength, size or moment of it reads or writes past a picture
  * (built with the address sanitizer). How it looks is the eye's to judge. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,27 @@ static void name(const char *path, int most, const char *want)
 
 static unsigned g_asked;
 static const tape_word *asked_for(const char *s) { (void)s; g_asked++; return NULL; }
+
+/* The light of a line and of the time bar over a black picture without the
+ * tape's own lines: the least of eight seconds as a part of the most. */
+static double steady(bool bar)
+{
+	static uint32_t px[256 * 224];
+	double least = 1e18, most = 0.0;
+	int ow, oh, n, i;
+
+	tape_begin();
+	for (n = 0; n < 480; n++) {
+		const tape_look l = { .top = bar ? NULL : "REW <<", .bar = bar ? 1.0 : 0.0, .at = .5 };
+		const uint32_t *o = tape_draw(px, 256, 224, 256 * 4, 4, &l, (uint64_t)(100000 + n * 1000 / 60), &ow, &oh);
+		double sum = 0.0;
+
+		for (i = 0; o && i < ow * oh; i++) sum += o[i] >> 8 & 255;
+		least = fmin(least, sum);
+		most = fmax(most, sum);
+	}
+	return most > 0.0 ? least / most : 0.0;
+}
 
 int main(void)
 {
@@ -119,6 +141,8 @@ int main(void)
 		ck(same[1], "and then every pixel is the game's");
 		ck(same[2], "with no tape on it, from the first");
 	}
+	ck(steady(false) > .9, "the words keep their light");
+	ck(steady(true) > .9, "and so does the time bar");
 	tape_free();
 
 	ck(tape_speed(0) == 1.5 && tape_speed(1000) == 1.5, "1.5x for a second");

@@ -891,8 +891,8 @@ replug_state g_replug;
 /* The message up is a phone's, an iPhone's among them */
 static bool replug_phone(void)
 {
-	return g_replug.say == USBPOWER_SAY_PHONE || g_replug.say == USBPOWER_SAY_IPHONE ||
-	       g_replug.say == USBPOWER_SAY_IPHONE_NET;
+	return g_replug.on && (g_replug.say == USBPOWER_SAY_PHONE || g_replug.say == USBPOWER_SAY_IPHONE ||
+	                       g_replug.say == USBPOWER_SAY_IPHONE_NET);
 }
 
 static void said_on(unsigned plug, int say)
@@ -1078,7 +1078,7 @@ void phone_link_follow(void)
 	if (!phonelink_new(last, ifname, ip)) return;
 	fprintf(stderr, "usb: the phone shared its network: %s on %s\n", ip, ifname);
 	ulog_note("phone network");
-	if (g_replug.on && replug_phone())
+	if (replug_phone())
 		replug_off();
 }
 
@@ -1288,102 +1288,28 @@ void power_follow(void)
 	}
 }
 
-/* The message's rows: its words balanced onto up to four lines in `w`;
- * Phone's, longer, at the smaller size (**meta**) when the menu's takes
- * more, onto up to six. *small says which. */
-#define REPLUG_LINES 6
-static int replug_lines(int w, char lines[LB_MAX_LINES][LB_LINE], bool *small)
+/* A plug that waits for the player's hands, on whatever screen is up: a toast
+ * that stands until the plug ends (DESIGN.md 11.36), what to do on it. A
+ * computer whose USB-C port takes the waiting side at every plug, as a phone's
+ * does, never connects by plugging in again (Discord, 2026-11-13), so its
+ * toast names the cable that always does; the other ways to a phone's files
+ * are on USB File Transfer's page (LH_PHONE). */
+void replug_say(void)
 {
-	bool phone = replug_phone();
-	const char *text = T(g_replug.say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_NET_SAID
-	                     : g_replug.say == USBPOWER_SAY_IPHONE ? S_XFER_IPHONE_SAID
-	                     : phone ? S_XFER_PHONE_SAID : S_XFER_REPLUG_COMPUTER);
-	int n;
+	const int say = g_replug.say;
+	const str_id id = say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_NET_SAID
+	                : say == USBPOWER_SAY_IPHONE ? S_XFER_IPHONE_SAID
+	                : say == USBPOWER_SAY_PHONE ? S_XFER_PHONE_SAID : S_XFER_REPLUG_COMPUTER;
 
-	*small = false;
-	ui_fit_drawn(text);    /* drawn in lines, said whole to the host's check */
-	if (!phone) {
-		n = ui_balance_lines(ui_font(UI_F_MENU), text, w, 4, lines);
-	} else {
-		/* Room for all of it first, so the fewest lines it takes are
-		 * known without a cut: four or under stay at the menu's size */
-		n = ui_balance_lines(ui_font(UI_F_MENU), text, w, LB_MAX_LINES, lines);
-		if (n > 4) {
-			*small = true;
-			n = ui_balance_lines(ui_font(UI_F_META), text, w, REPLUG_LINES, lines);
-		}
-	}
-	ui_fit_drawn(text);
-	return n;
+	hometoast_keep(replug_phone() ? TOASTART_PHONE : TOASTART_LAPTOP, TOAST_WARNING,
+	               g_replug.on ? T(id) : NULL);
 }
-
-/* The replug message over whatever screen is up (plat_set_overlay): a slab
- * at the top, under the header, as the song pop-up stands (DESIGN.md 11.22
- * and 11.36): **surface** with the **panel** lift, the laptop mark at its
- * left in **text-soft**, "Computer" in **meta** **text-dim** over the words
- * in **menu** **text** (up to four balanced lines), and under them the cable
- * that always connects in **meta** **text-dim** (up to two), until the plug
- * ends. Phone's message the same, with the phone mark and "Phone", in **menu**
- * up to four lines, else in **meta** up to six, and under it, in place of the
- * cable line, what a phone with no USB tethering does (up to three). */
-#define REPLUG_W    960
-#define REPLUG_TOP  104
-#define REPLUG_TIP_GAP 8
-void replug_draw_at(SDL_Renderer *r)
-{
-	bool phone = replug_phone();
-	/* the smaller line under the words: the cable that always connects a
-	 * computer (up to two lines); for a phone asked to share its network,
-	 * what one with no USB tethering does and that Flash Drive needs an
-	 * adapter, the phone being the device here (up to three); for an iPhone
-	 * asked for its trust, the way to the files in the same few words;
-	 * one that cannot share its network has no smaller line */
-	int tip_id = g_replug.say == USBPOWER_SAY_COMPUTER ? S_XFER_REPLUG_TIP
-	           : g_replug.say == USBPOWER_SAY_PHONE ? S_XFER_PHONE_TIP
-	           : g_replug.say == USBPOWER_SAY_IPHONE_NET ? S_XFER_IPHONE_NET_TIP : -1;
-	char lines[LB_MAX_LINES][LB_LINE], tip[3][LB_LINE];
-	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META), *fb;
-	const int lm = ui_font_line(UI_F_MENU), ls = ui_font_line(UI_F_META);
-	const int mark = 64, padx = 32, pady = 24, tx_off = padx + mark + 28;
-	SDL_Rect slab;
-	bool small;
-	int n, k, y, lb, m = 0;
-
-	n = replug_lines(REPLUG_W - tx_off - padx, lines, &small);
-	fb = small ? fs : fm;
-	lb = small ? ls : lm;
-	/* A computer whose USB-C port takes the waiting side at every plug, as a
-	 * phone's does, never connects by plugging in again (Discord,
-	 * 2026-11-13): the cable that always does, under the words */
-	if (tip_id >= 0) {
-		m = ui_balance_lines(fs, T(tip_id), REPLUG_W - tx_off - padx, phone ? 3 : 2, tip);
-		ui_fit_drawn(T(tip_id));
-	}
-	slab = (SDL_Rect){ (ZYPEROS_SCREEN_W - REPLUG_W) / 2, REPLUG_TOP, REPLUG_W,
-	                   pady + ls + 4 + n * lb + (m ? REPLUG_TIP_GAP + m * ls : 0) + pady };
-	ui_lift(r, &slab, CFG_NO_COLOR, UI_LIFT_PANEL);
-	ui_panel(r, &slab, DS_RADIUS_PANEL);
-	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-	ui_glyph_draw(r, phone ? UI_GLYPH_PHONE : UI_GLYPH_LAPTOP, slab.x + padx + mark / 2, slab.y + slab.h / 2,
-	              mark, UI_TEXT_SOFT);
-	y = slab.y + pady;
-	ui_text(r, fs, T(phone ? S_XFER_TILE_PHONE : S_XFER_TILE_COMPUTER), slab.x + tx_off,
-	        ui_line_y(UI_F_META, y), -1, UI_TEXT_DIM);
-	y += ls + 4;
-	for (k = 0; k < n; k++)
-		ui_text(r, fb, lines[k], slab.x + tx_off, ui_line_y(small ? UI_F_META : UI_F_MENU, y + k * lb), -1,
-		        UI_TEXT);
-	y += n * lb + REPLUG_TIP_GAP;
-	for (k = 0; k < m; k++)
-		ui_text(r, fs, tip[k], slab.x + tx_off, ui_line_y(UI_F_META, y + k * ls), -1, UI_TEXT_DIM);
-}
-
-bool replug_shown(void) { return g_replug.on; }
 
 void replug_overlay(SDL_Renderer *r)
 {
+	(void)r;
 	power_follow();
-	if (g_replug.on) replug_draw_at(r);
+	replug_say();
 }
 
 /* In a game nothing is shown (2026-11-10): the plug is only followed, so a
@@ -1392,4 +1318,5 @@ void replug_overlay(SDL_Renderer *r)
 void replug_game_tick(void)
 {
 	power_follow();
+	hometoast_keep(TOASTART_NONE, TOAST_PLAIN, NULL);
 }

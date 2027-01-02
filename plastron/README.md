@@ -36,7 +36,10 @@ own driver, rtl8188eu, instead (`buildroot/board/zyperos/rootfs-overlay/etc/modp
 rtl8xxxu drives that chip as a client only, and ZyperOS's Wi-Fi File Transfer
 makes the adapter an access point with hostapd when the handheld is on no
 network, for a phone to join by a QR code. Buildroot's rtl8188eu predates
-kernel 7.1; upstream's fix for it is `buildroot/board/zyperos/patches/rtl8188eu`.
+kernel 7.1; upstream's fix for it is 0001 in
+`buildroot/board/zyperos/patches/rtl8188eu`. The patches after it are
+ZyperOS's: what the driver tells cfg80211 of its link
+(`make rtl8188eu-link-check`).
 The kernel exports only the symbols its own modules use
 (`CONFIG_TRIM_UNUSED_KSYMS`), so the ones rtl8188eu takes are kept by name in
 `buildroot/board/px2/linux-ksyms.txt`. The other chips stay on the kernel's own

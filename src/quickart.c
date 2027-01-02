@@ -20,7 +20,7 @@ static const quickart ARTS[] = {
 	ART("record", RECORD),       ART("network", NETWORK),       ART("share-screen", SHARE_SCREEN),
 	ART("share-games", SHARE_GAMES), ART("colors", COLORS),     ART("saver", SAVER),
 	ART("two-handhelds", TWO_HANDHELDS), ART("take-turns", TAKE_TURNS), ART("link", LINK),
-	ART("pad", PAD), ART("hotspot", HOTSPOT),
+	ART("pad", PAD), ART("hotspot", HOTSPOT), ART("play-on", PLAY_ON), ART("quit", QUIT),
 	ART("check", CHECK), ART("link-lost", LINK_LOST), ART("chip", CHIP),
 	ART("switch-on", SWITCH_ON), ART("switch-on-cursor", SWITCH_ON_CURSOR),
 	ART("switch-off", SWITCH_OFF), ART("switch-off-dark", SWITCH_OFF_DARK),

@@ -623,7 +623,7 @@ says what to see. Stop at the first one that fails and send the logs.
    then the other hosts and the SP joins. Both games go on, and a trade or a
    match goes through.
 6. **The link lost.** While linked, turn the other handheld off. After about six
-   seconds the SP says **Link Lost** and asks what next.
+   seconds the SP says **Link lost** and asks what next.
 
 In the logs: the `hotspot:` lines, and for the match the `multiplayer:` lines.
 

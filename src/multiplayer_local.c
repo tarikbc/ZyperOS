@@ -3,6 +3,7 @@
  * screen between RESUME and PAUSED/EXIT. Of a single-player session only the
  * battery save of a DS's own game is used (own_save). */
 #include "multiplayer_local.h"
+#include "hometoast.h"
 #include "multiplayer_screen.h"
 #include "aout_route.h"
 #include "bgm.h"
@@ -190,15 +191,15 @@ static bool setup(app *a, const system_cfg *s, const game_entry *g, const mp_pro
 static const char *ended(int result, bool pair)
 {
 	if (result == RES_EXIT) {
-		if (plat_resident_crashed()) return T(S_MULTIPLAYER_CONTENT);
+		if (plat_resident_crashed()) return T(S_MULTIPLAYER_SAID_CONTENT);
 		if (!pair) return NULL;
-		return plat_resident_linklost() ? T(S_LINK_LOST) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
+		return plat_resident_linklost() ? T(S_LINK_SAID_LOST) : plat_resident_differs() ? T(S_MULTIPLAYER_SYNC) : NULL;
 	}
 	if (result != RES_DEAD) return NULL;
 	const char *code = pair ? plat_resident_error() : "";
 	if (!strcmp(code, "left")) return NULL;
-	return T(!strcmp(code, "linklost") ? S_LINK_LOST : !strcmp(code, "differs") ? S_MULTIPLAYER_CORE
-	                                                                               : S_MULTIPLAYER_CONTENT);
+	return T(!strcmp(code, "linklost") ? S_LINK_SAID_LOST : !strcmp(code, "differs") ? S_MULTIPLAYER_SAID_CORE
+	                                                                               : S_MULTIPLAYER_SAID_CONTENT);
 }
 
 /* The player's own DS game in a match. Each DS is a whole console, so it plays
@@ -268,7 +269,9 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	mp_launch run;
 	int rn, cn, sys, lent = -1;
 	bool played = false, stopping = false;
-	const char *error = T(S_MULTIPLAYER_CONTENT);
+	const char *error = T(S_MULTIPLAYER_SAID_CONTENT);
+	bool pad = false;        /* it is that no USB controller is plugged in */
+	const char *about = NULL;        /* the game that did not start, by its name */
 	unsigned waited;
 	const bool own = radio && g;
 	own_save mine = { .held = false };
@@ -277,7 +280,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	if (!p || (!pair && (p->transport == MP_RADIO || !mp_supported(s->tag, g->file))) ||
 	    (mode == MP_TURNS && (p->transport != MP_SHARED || n64)) ||
 	    (mode == MP_PHONE && !plat_guests())) goto failed;
-	if (mode == MP_USB && plat_usb_pad() <= 0) { error = T(S_MULTIPLAYER_USB_NONE); goto failed; }
+	if (mode == MP_USB && plat_usb_pad() <= 0) { error = T(S_MULTIPLAYER_SAID_USB); pad = true; goto failed; }
 	/* A tab or a line break must not introduce another RUN key. */
 	if (pair) {
 		if (!mp_command(pair, P_ROOT, &run)) goto failed;
@@ -292,9 +295,9 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	if (!plat_resident_await(1000, &waited) && !plat_resident_start()) goto failed;
 	/* An older resident ignores unknown RUN fields. Do not start a match
 	 * unless this one explicitly supports temporary save isolation. */
-	if (!plat_resident_temporary() || (pair && !cable && !(radio ? plat_resident_radio() : plat_resident_match()))) { error = T(S_MULTIPLAYER_CORE); goto failed; }
+	if (!plat_resident_temporary() || (pair && !cable && !(radio ? plat_resident_radio() : plat_resident_match()))) { error = T(S_MULTIPLAYER_SAID_CORE); goto failed; }
 	if (own) {
-		if (!plat_resident_battery()) { error = T(S_MULTIPLAYER_CORE); goto failed; }
+		if (!plat_resident_battery()) { error = T(S_MULTIPLAYER_SAID_CORE); goto failed; }
 		if (!own_find(a, g, p->tag, &mine)) { error = NULL; goto failed; }
 		g = &mine.game;
 		if (strpbrk(mine.saves, "\t\r\n") || strpbrk(g->file, "\t\r\n")) goto failed;
@@ -337,7 +340,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	/* The frame that a pause stops at, for what is drawn over it: in the
 	 * match's own folder, gone with it */
 	snprintf(pause, sizeof pause, "%s/pause.bmp", dir);
-	if (own && !own_hold(a, sys, &mine)) { error = T(S_LAUNCH_COULDNT_START); goto done; }
+	if (own && !own_hold(a, sys, &mine)) { about = mine.game.title; error = T(S_LAUNCH_COULDNT_START); goto done; }
 	uisound_release();
 	bgm_hold(BGM_HOLD_GAME, true);
 	aout_before_launch();
@@ -382,7 +385,8 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 			if (bg) SDL_DestroyTexture(bg);
 		} else if (!played) {
 			bool go = pair || setup(a, s, g, p, mode, ready);
-			if (!go && mode != MP_PHONE) error = T(mode == MP_USB ? S_MULTIPLAYER_USB_NONE : S_MULTIPLAYER_FAILED);
+			if (!go && mode != MP_PHONE) error = T(mode == MP_USB ? S_MULTIPLAYER_SAID_USB : S_MULTIPLAYER_SAID_FAILED);
+			pad = !go && mode == MP_USB;
 			/* Over before it began: the other handheld is gone */
 			if (!pair || !plat_resident_match_over()) {
 				played = go && !plat_resident_stop_asked() && resume_match();
@@ -407,7 +411,7 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 	radio_tip = false;
 	if (cable) linked_end(a);
 	const char *last = ended(result, pair != NULL);
-	if (last) error = last;
+	if (last) { error = last; pad = false; }
 	if (!pair) {
 		zn_game_over();
 		zn_browser_stop();
@@ -431,7 +435,9 @@ done:
 		return played;
 	}
 failed:
-	if (error && a->running && !want_quit) result_message(a, T(S_MULTIPLAYER_ROW), error);
+	if (!error || !a->running || want_quit) return played;
+	if (about) hometoast_about(TOASTART_CARD, TOAST_FAILED, about, error, true);
+	else hometoast_sentences(pad ? TOASTART_PAD : TOASTART_TWO_HANDHELDS, pad ? TOAST_WARNING : TOAST_FAILED, error, true);
 	return played;
 }
 

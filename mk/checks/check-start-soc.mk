@@ -48,4 +48,10 @@ CHECKS += check-start-soc
 #| log's line as the RK817's own charger ends a charge (`9-px2-rk817-wear9-charge-end.patch`'s
 #| `rk817_log_charge_end`): the counter's level before the 100% that comes right after it, the
 #| battery's voltage and current, the charge voltage and each of the chip's four end currents, and
-#| a register that cannot be read said as that, with the level as before
+#| a register that cannot be read said as that, with the level as before; and an empty battery's
+#| level (`9-px2-rk817-wear9-empty-follows.patch`): an R36S's log played again, 23% set to 13% by
+#| the empty end and followed down from there, 7% over the table's 0% set to 0% on the third update
+#| in a row, never on the charger nor without the trees' property, its starts at 2.98 V with 6 and
+#| 7% kept begun at 0% and its others not; and in every tree no start of a usual cell with 10% or
+#| more in it refused, and each game of a counter 3 to 9 points high saved before 3.0 V, with 10%
+#| or less left

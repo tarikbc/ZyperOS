@@ -54,6 +54,10 @@ fix adds one that fails without it, or adds the case to a check that is
 already there (docs/building.md lists them all). If something can only be
 seen on a real handheld, say so in the pull request.
 
+A change that a player sees or hears follows the
+[design values](docs/system/design-values.md). That page has pictures of what
+to do and what not to do.
+
 Run the checks that cover what you change (`make check-<name>`; the Makefile
 lists them), and say in the pull request what you checked on a real handheld
 and what you did not. A pull request is ready to merge once `make preflight`

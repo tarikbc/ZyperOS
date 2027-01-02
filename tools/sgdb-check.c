@@ -251,6 +251,15 @@ static int one_game(const char *stem, const char *dest)
 	return r;
 }
 
+/* A toast's title of a line at 640 wide, and with `more` what it means under it
+ * (DESIGN.md 11.8) */
+static bool toast_words(const char *s, bool more)
+{
+	const char *end = strstr(s, ". ");
+
+	return *s && (end ? (size_t)(end - s) : strlen(s)) <= 34 && (end != NULL) == more;
+}
+
 /* The key's check to its end: 30 s at most on the monotonic clock, though it returns as soon as
  * the check is over. 2000 spins of 1 ms were too few once make check ran four at a time on a
  * loaded Mac (2026-11-24). */
@@ -267,8 +276,7 @@ static sgdb_try settle(void)
 		if ((long)now.tv_sec * 1000 + now.tv_nsec / 1000000 >= until) break;
 		usleep(1000);
 	}
-	/* One line of the message panel at 640 wide: no message may scroll */
-	CHECK(strlen(sgdb_try_said()) <= 34, "\"%s\" is longer than a line", sgdb_try_said());
+	CHECK(toast_words(sgdb_try_said(), t != SGDB_TRY_WORKS), "\"%s\" is no toast's words", sgdb_try_said());
 	return t;
 }
 
@@ -413,7 +421,7 @@ int main(int argc, char **argv)
 
 	printf("  something that is no key is refused before any request:\n");
 	CHECK(sgdb_try_begin("not a key") == SGDB_TRY_BAD, "\"not a key\" was checked");
-	CHECK(strlen(sgdb_try_said()) <= 34, "\"%s\" is longer than a line", sgdb_try_said());
+	CHECK(toast_words(sgdb_try_said(), true), "\"%s\" is no toast's words", sgdb_try_said());
 	CHECK(sgdb_have_key(), "a bad paste cost the key that was kept");
 
 	/* ---- the match ------------------------------------------------------- */

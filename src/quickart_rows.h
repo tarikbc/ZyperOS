@@ -749,6 +749,58 @@ static const char *const PIXEL_COLOR_PAD[] = {
 	"....................",
 };
 
+/* color/play-on: 20 x 20 cells */
+#define PIXEL_COLOR_PLAY_ON_W 20
+#define PIXEL_COLOR_PLAY_ON_H 20
+static const char *const PIXEL_COLOR_PLAY_ON[] = {
+	"....ssssssssssss....",
+	"...sdddddddddddks...",
+	"...sd2222222222ks...",
+	"...sd2ssllssss2ks...",
+	"...sd2sslllsss2ks...",
+	"...sd2ssllllss2ks...",
+	"...sd2ssllllls2ks...",
+	"...sd2ssllllss2ks...",
+	"...sd2sslllsss2ks...",
+	"...sd2ssllssss2ks...",
+	"...sd2222222222ks...",
+	"...sd2212223422ks...",
+	"...sd2111224422ks...",
+	"...sd2212222212ks...",
+	"...sd2222222222ks...",
+	"...sd2222222222ks...",
+	"...sd222dddd222ks...",
+	"...sd2222222222ks...",
+	"...skkkkkkkkkkkks...",
+	"....ssssssssssss....",
+};
+
+/* color/quit: 20 x 20 cells */
+#define PIXEL_COLOR_QUIT_W 20
+#define PIXEL_COLOR_QUIT_H 20
+static const char *const PIXEL_COLOR_QUIT[] = {
+	"....ssssssssssss....",
+	"...sdddddddddddks...",
+	"...sd2222222222ks...",
+	"...sd2ssssssss2ks...",
+	"...sd2ssHssHss2ks...",
+	"...sd2sssHHsss2ks...",
+	"...sd2sssHHsss2ks...",
+	"...sd2ssHssHss2ks...",
+	"...sd2ssssssss2ks...",
+	"...sd2ssssssss2ks...",
+	"...sd2222222222ks...",
+	"...sd2212223422ks...",
+	"...sd2111224422ks...",
+	"...sd2212222212ks...",
+	"...sd2222222222ks...",
+	"...sd2222222222ks...",
+	"...sd222dddd222ks...",
+	"...sd2222222222ks...",
+	"...skkkkkkkkkkkks...",
+	"....ssssssssssss....",
+};
+
 /* color/two-handhelds: 20 x 20 cells */
 #define PIXEL_COLOR_TWO_HANDHELDS_W 20
 #define PIXEL_COLOR_TWO_HANDHELDS_H 20

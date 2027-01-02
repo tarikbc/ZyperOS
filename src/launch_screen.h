@@ -8,6 +8,7 @@
  * src/launch_screen.c. */
 #include "app.h"
 #include "panel.h"
+#include "pico8.h"
 #include "pminstall.h"
 
 /* Left by launch_port for the launcher launch.sh starts after the port, so it
@@ -31,6 +32,8 @@ extern bool g_p8_shot;
 void p8_page_shot(app *a);
 extern int g_p8_said_shot;
 void p8_said_shot(app *a, int k);
+/* What became of a PICO-8 zip copied by hand, in p8_take_message's words */
+void p8_say(p8_take how, const char *said);
 const pm_view *pm_view_read(const system_cfg *s, bool now);
 SDL_Texture *pm_icon_tex(app *a);
 void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *failed,

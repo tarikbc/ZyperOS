@@ -316,7 +316,7 @@ void record_shared(bool over)
 	say(over, TOAST_WARNING, T(S_HOTKEYS_REC_SHARED), T(S_HOTKEYS_REC_SHARED_LINE), NULL);
 }
 
-void record_say_failed(void) { say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), "", NULL); }
+void record_say_failed(void) { say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), T(S_ALBUM_CHECK_CARD), NULL); }
 
 /* In the game's menu: Diatom answers once the file is whole */
 static void stop_paused(void)
@@ -410,7 +410,7 @@ bool record_said(app *a, const char *key, const char *path)
 
 		snprintf(name, sizeof name, "%s", base ? base + 1 : "");
 		if (strlen(name) > SHOT_TAIL_LEN) name[strlen(name) - SHOT_TAIL_LEN] = '\0';
-		say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), name, NULL);
+		say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), *name ? name : T(S_ALBUM_CHECK_CARD), NULL);
 		return true;
 	}
 	return false;

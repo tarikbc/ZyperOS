@@ -2,6 +2,10 @@
 
 Start with the shared rules in `design/`. This guide lists the sources, generators and checks for each part of ZyperOS.
 
+## Start with the values
+
+Speed, ease of use, simplicity, familiarity and attention to the smallest details decide every screen. [Design values](design-values.md) says what each one means, with pictures of what to do and what not to do. Read it before you design or change a screen.
+
 ## Interactive reference
 
 Run `make design-review` to build the [interactive reference](../../design/reference/README.md).

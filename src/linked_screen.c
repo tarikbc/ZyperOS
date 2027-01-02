@@ -4,11 +4,14 @@
 #include "aout_route.h"
 #include "ctl_channel.h"
 #include "game_menu.h"
+#include "hometoast.h"
 #include "ingame_screen.h"
 #include "levels.h"
+#include "keyhints.h"
 #include "linkpanel.h"
 #include "mp4c.h"
 #include "multiplayer_local.h"
+#include "multiplayer_panel.h"
 #include "multiplayer_screen.h"
 #include "panel.h"
 #include "platform.h"
@@ -83,41 +86,48 @@ static void cable_out(app *a)
 
 /* ---- the other one is gone: what next ------------------------------------
  *
- * A list of answers, each with its small line. Link Again is first, the cursor
+ * Multiplayer's page with the two handhelds and what was between them, and two
+ * answers, the selected one's line under them. Link Again is first, the cursor
  * is on it and B is it: the one that loses nothing. Keep Playing goes on alone,
  * as a Game Boy whose cable is pulled, which some games do not survive; a copy
- * of the other one's game is for the match alone and has no such answer. */
+ * of the other one's game is for the match alone, and has Quit there. X is Quit
+ * from either, as in the in-game menu. */
 enum { LOST_AGAIN, LOST_ALONE, LOST_QUIT, LOST_ROWS };
 
-static void lost_show(app *a, const int *ids, int n, int sel)
+#define LOST_SHOWN 2
+
+static void lost_show(app *a, const int ids[LOST_SHOWN], int sel)
 {
-	static const int marks[LOST_ROWS] = { UI_GLYPH_BEACON, UI_GLYPH_PLAY, UI_GLYPH_CANCEL };
+	static const char *const art[LOST_ROWS] = { "two-handhelds", "play-on", "quit" };
 	static const str_id words[LOST_ROWS][2] = {
 		{ S_LINK_AGAIN, S_LINK_AGAIN_LINE }, { S_LINK_ALONE, S_LINK_ALONE_LINE }, { S_GAMEMENU_QUIT, S_LINK_QUIT_LINE }
 	};
-	menu_row rows[LOST_ROWS + 1];
-	int mark[LOST_ROWS];
+	const key_hint keys[] = { { "A", T(S_KEYHINT_CHOOSE) }, { "B", T(S_LINK_AGAIN) }, { "X", T(S_GAMEMENU_QUIT) } };
+	menu_row rows[MP_FIRST + LOST_SHOWN] = {0};
 
-	for (int i = 0; i < n; i++) {
-		rows[i] = (menu_row){ T(words[ids[i]][0]), T(words[ids[i]][1]), true };
-		mark[i] = marks[ids[i]];
-	}
-	rows[n] = MENU_NOTE(list_hints(T(S_LINK_AGAIN)));
-	tiles_show(a, PANEL_LIST, T(S_LINK_LOST_HEADING), rows, n + 1, mark, n, sel);
+	/* No keys while the question takes none yet (ask_settle) */
+	rows[MP_HEAD] = (menu_row){ T(S_LINK_LOST), g_tiles_hints ? keyhints_legend(keys, 3) : "", false };
+	rows[MP_ART].label = g.cable ? "cable" : "wireless";
+	rows[MP_NOTE].label = T(words[ids[sel]][1]);
+	for (int i = 0; i < LOST_SHOWN; i++)
+		rows[MP_FIRST + i] = (menu_row){ T(words[ids[i]][0]), i || !g.cable ? art[ids[i]] : "link", true };
+	panel_show(a, PANEL_MULTIPLAYER, T(S_MULTIPLAYER_ROW), rows, MP_FIRST + LOST_SHOWN, sel, 0,
+	           MP_PAGE_LOST | MP_PAGE_WARN, NULL, false, 0, NULL);
 #ifdef ZYPEROS_DESK
-	desk_note_focus(T(S_LINK_LOST_HEADING), sel, T(words[ids[sel]][0]));
+	desk_note_focus(T(S_LINK_LOST), sel, T(words[ids[sel]][0]));
 #endif
 }
 
 /* One of LOST_; LOST_QUIT for POWER and the launcher's own end too */
 static int lost_ask(app *a, SDL_Texture *bg)
 {
-	const int ids[LOST_ROWS] = { LOST_AGAIN, g.copy ? LOST_QUIT : LOST_ALONE, LOST_QUIT };
-	const int n = g.copy ? 2 : 3, lv = panel_open();
+	const int ids[LOST_SHOWN] = { LOST_AGAIN, g.copy ? LOST_QUIT : LOST_ALONE };
+	const int lv = panel_open();
 	int sel = 0, choice = -1;
 	usbpower_guard guard;
 	float k;
 
+	multiplayer_panel_fresh();
 	clear_input(a);
 	ask_guard_start(a, &guard);     /* it comes by itself: a button held from the game answers nothing */
 	while (choice < 0) {
@@ -134,7 +144,7 @@ static int lost_ask(app *a, SDL_Texture *bg)
 			const in_button b = v < 0 ? IN_UP : v > 0 ? IN_DOWN : h < 0 ? IN_LEFT : IN_RIGHT;
 
 			moved_sound(a, b);
-			sel = (sel + (b == IN_UP || b == IN_LEFT ? -1 : 1) + n) % n;
+			sel = !sel;
 		}
 		if (a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_X]) {
 			uisound_play(DS_SOUND_ACCEPT);
@@ -146,7 +156,7 @@ static int lost_ask(app *a, SDL_Texture *bg)
 		if (choice >= 0 || !panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
 		paused_backdrop(a, bg, k);
-		lost_show(a, ids, n, sel);
+		lost_show(a, ids, sel);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
@@ -224,7 +234,7 @@ void linked_start(app *a, mp_room *room, const char *rom)
 	g.starts = (size_t)snprintf(g.rom, sizeof g.rom, "%s", rom) < sizeof g.rom;
 	zn_match_way(&g_mine.path);
 	if (!g.starts || !ctl_open_path(a, g.rom, g_mine.session.profile->cable))
-		result_message(a, T(S_MULTIPLAYER_ROW), T(S_MULTIPLAYER_CONTENT));
+		hometoast_sentences(TOASTART_TWO_HANDHELDS, TOAST_FAILED, T(S_MULTIPLAYER_SAID_CONTENT), true);
 	linked_end(a);
 }
 
@@ -272,12 +282,17 @@ static void held_show(app *a)
 void linked_shot(app *a, const char *kind, const char *other)
 {
 	const bool copy = !strcmp(kind, "lost-copy");
-	const int ids[LOST_ROWS] = { LOST_AGAIN, copy ? LOST_QUIT : LOST_ALONE, LOST_QUIT };
+
+	g.cable = !strcmp(kind, "lost-cable");
+	const int ids[LOST_SHOWN] = { LOST_AGAIN, copy ? LOST_QUIT : LOST_ALONE };
 
 	snprintf(g.other, sizeof g.other, "%s", other);
 	paused_backdrop(a, NULL, 1.0f);
 	if (!strcmp(kind, "held")) held_show(a);
-	else lost_show(a, ids, copy ? 2 : 3, 0);
+	else {
+		multiplayer_panel_aged(1000);   /* the plug is out */
+		lost_show(a, ids, copy || !strcmp(kind, "lost-alone"));
+	}
 }
 #endif
 

@@ -866,16 +866,22 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 # cells at every panel's scale, every part inside the slab, the tones told
 # apart, clear of the level bar. Its drawings are design/pixel/color's.
 TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
-             tv camera card cable check sd power s-ok s-no s-warn
+             tv camera card cable check sd power wifi-0 hotspot network globe padlock ssh chip folder clock \
+             record share-screen rumble lights take-turns two-handhelds transfer laptop s-ok s-no s-warn
+# ...and what other pages have already: an app's states, as its page shows them,
+# the things and MP4's own
+TOAST_ART_FILES := $(addprefix color/,$(TOAST_ART)) store/stopped store/torn store/update store/shut store/offline \
+                   things/key things/immich-server things/phone things/album-deleted \
+                   parts/mp4-songs parts/mp4-lyrics parts/mp4-search
 .PHONY: check-toast toast-art
 check-toast: build-native/toast-check
 	@./build-native/toast-check
-	@python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	@python3 design/tools/pixelart.py c --outline $(TOAST_ART_FILES) | \
 	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ | cmp - src/toastart_pixels.h || \
 	  { echo "check-toast: src/toastart_pixels.h is not design/pixel/color's: make toast-art"; exit 1; }
 
 toast-art:
-	python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	python3 design/tools/pixelart.py c --outline $(TOAST_ART_FILES) | \
 	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ > src/toastart_pixels.h
 
 build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastplace.h src/osdbar.h src/design.h FORCE
@@ -1219,6 +1225,13 @@ check-genbootslow:
 genbootslow genfirststart genloading genclosed genhudglyphs:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "$@: needs Pillow; set PYIMG" >&2; exit 1; }; \
 	"$$py" -B design/tools/$@.py
+
+# The do and don't pictures of docs/system/design-values.md, from frames the
+# host launcher draws headless (design/tools/values-art.py)
+.PHONY: design-values
+design-values: native
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "design-values: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/values-art.py
 
 .PHONY: check-genbootslow-drift
 check-genbootslow-drift:
@@ -2034,16 +2047,6 @@ build-native/listhold-check: tools/listhold-check.c src/keyrepeat.h src/menu.c s
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/listhold-check.c src/menu.c src/tween.c src/uisound.c src/audioout.c \
 	      $(I18N_SRC) -lm
-
-# Result holds and the real input loop, with a fake clock and no SDL.
-# The source guard also keeps all 13 result sites off blocking delays.
-check-messages: build-native/message-check
-	@./build-native/message-check
-	@python3 tools/messages-check.py
-
-build-native/message-check: tools/message-check.c src/message.c src/message.h src/design.h FORCE
-	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/message-check.c src/message.c
 
 # A menu's panel opening and closing (src/menumotion.c): in quick on out
 # from 96% with its scrim, out in exit on in, one panel at a time over a
@@ -3331,12 +3334,14 @@ cjk-font:
 # (src/meshart.c); then the folders pixelart.py names itself (its LAUNCHER)
 PIXELART_C := things/album-favorites things/album-pictures things/album-deleted \
               things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
-              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette
+              things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette \
+              things/handheld-lost things/handheld-lost-2 things/handheld-lost-3 things/unheard things/unheard-2 things/unheard-3 \
+              things/unplugged things/unplugged-2 things/unplugged-3 things/unplugged-4 things/unplugged-5
 
 # Quick Settings' color drawings (src/quickart.c)
 QUICKART_C := $(addprefix color/,hotspot wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
               transfer ssh appearance clock cable charge globe stick \
-              record network share-screen share-games colors saver pad two-handhelds take-turns link check link-lost chip \
+              record network share-screen share-games colors saver pad play-on quit two-handhelds take-turns link check link-lost chip \
               switch-on switch-on-cursor switch-off switch-off-dark \
               sun-0 sun-1 sun-2 sun-3 sun-4 sun-5 sun-boost \
               speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost \

@@ -436,9 +436,8 @@ def states_walk(dw, start, card, tmp, flags, env):
         """`text` drawn, then away, the menu on its row again. A string is
         said once a run, so each reason is asked for once a menu"""
         ok = dw.until(lambda: shown(w, text) or w.proc.poll() is not None) and w.proc.poll() is None
-        w.press('a')
-        # The menu's focus stays in desk state behind a message. Wait for
-        # its exit, or it consumes the B intended for the menu itself.
+        # Gone before the next: a toast takes no press, but one that comes
+        # after it says itself in its place
         return ok and dw.until(lambda: w.proc.poll() is not None or w.state().get('message') is False)
 
     def shown(w, text):
