@@ -90,6 +90,7 @@ The default single-player cores stay in place. Two Game Boys on two handhelds pl
 On Nintendo DS each console is a whole one, and the radio does not ask for the same memory on both. Each player who has the game plays it from their own in-game save, and the rest is as in every match.
 The launcher gives Diatom the save's folder (`battery=`) and the game under the name that it has on the card, so the file is the one of the game alone. Diatom reads it at the start and writes it as in any game: whole, renamed into place, at most a second after the game wrote.
 Sync stands still from before the match until after it. A guest's copy has no such folder, so nothing of it is read or written.
+The DS has the firmware of the game alone too, and so the same MAC address. A game can tie its save to it, as Pokémon Platinum does. [One address for two consoles](ds/README.md#one-address-for-two-consoles) says how two with the same address meet.
 
 ### Two GBA machines
 

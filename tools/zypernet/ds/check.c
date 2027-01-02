@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Two isolated libretro processes. Let each radio run one frame at a
  * time. Only emulated wireless packets travel on the link. Check the
- * receiving ARM7's own memory before and after both players change keys. */
+ * receiving ARM7's own memory before and after both players change keys.
+ * check ROM interpreter|jit [associate]
+ * check ROM interpreter|jit PARENT FOLDER FOLDER: address.s, with the seat of
+ * the wireless parent and each seat's system folder, whose last twelve
+ * characters are the address in its firmware. */
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -17,12 +21,18 @@ extern bool retro_zypernet_radio_alive(void);
 
 static unsigned seat, tick, pictures, polls, samples;
 static bool interp, associate;
+static unsigned parent;
+static const char *folder[2];   /* address.s */
+static unsigned ticks = 24;
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "DS seat %u tick %u line %d: %s\n", seat, tick, __LINE__, #x); exit(1); } } while (0)
 
 static bool env(unsigned cmd, void *data)
 {
 	CHECK(cmd != RETRO_ENVIRONMENT_SHUTDOWN);
-	CHECK(cmd != RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY && cmd != RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY);
+	if (cmd == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY && folder[seat]) {
+		*(const char **)data = folder[seat];
+		return true;
+	}
 	if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE) {
 		struct retro_variable *v = data;
 		if (!strcmp(v->key, "dsperate_jit")) {
@@ -35,7 +45,7 @@ static bool env(unsigned cmd, void *data)
 }
 
 static void pad_poll(void) { polls++; }
-static unsigned key(void) { return 1 + (seat ^ (!associate && tick >= 12)); }
+static unsigned key(void) { return 1 + ((seat ^ parent) ^ (!associate && tick >= 12)); }
 static int16_t button(unsigned port, unsigned device, unsigned index, unsigned id)
 {
 	return !port && device == RETRO_DEVICE_JOYPAD && !index &&
@@ -51,6 +61,32 @@ static void video(const void *p, unsigned w, unsigned h, size_t pitch)
 {
 	CHECK(w == 256 && h == 384 && pitch == 1024);
 	if (p) pictures++;   /* NULL: this frame still waits for the other console */
+}
+
+static void address(unsigned of, uint8_t mac[6])
+{
+	const char *hex = folder[of] + strlen(folder[of]) - 12;
+	for (int i = 0; i < 6; i++) CHECK(sscanf(hex + 2 * i, "%2hhx", &mac[i]) == 1);
+}
+
+/* Each game finds the address that its firmware has. A game that looks for
+ * others knows the one that holds it by that one's own address. The holder
+ * has another one for whoever joins if both firmwares have the same. */
+static void addresses(const uint8_t *ram, const uint8_t *save)
+{
+	uint8_t own[6], other[6], seen[6];
+
+	address(seat, own);
+	address(!seat, other);
+	memcpy(seen, other, 6);
+	if (seat == parent && !memcmp(own, other, 6)) memcpy(seen + 3, "\x5a\x4e\x01", 3);
+	printf("DS seat %u, which %s: %02x%02x%02x sees %02x%02x%02x, save %u\n", seat, seat == parent ? "holds the game" : "joins",
+	       ram[0x13], ram[0x14], ram[0x15], ram[0x1b], ram[0x1c], ram[0x1d], ram[0x26]);
+	CHECK(!memcmp(ram + 0x10, own, 6));
+	CHECK(!memcmp(ram + 0x18, seen, 6));
+	CHECK(!memcmp(ram + 0x20, seat == parent ? seen : own, 6));
+	CHECK(ram[0x26] == 1 + seat && !memcmp(save, own, 6));
+	CHECK(((const uint32_t *)ram)[1] > 40);
 }
 
 static void console(int link, int control, const char *rom)
@@ -71,13 +107,15 @@ static void console(int link, int control, const char *rom)
 	CHECK(!retro_zypernet_radio(control, seat) && !retro_zypernet_radio(link, 16));
 	CHECK(retro_zypernet_radio(link, seat) && retro_zypernet_radio_alive());
 	CHECK(retro_load_game(&game));
-	CHECK(!retro_serialize_size() && !retro_get_memory_size(RETRO_MEMORY_SAVE_RAM));
+	CHECK(!retro_serialize_size() && retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == (folder[seat] ? 8192 : 0));
+	/* Seat 1 comes with the save that it made alone, and seat 0 with none */
+	if (folder[seat] && seat) address(seat, retro_get_memory_data(RETRO_MEMORY_SAVE_RAM));
 	CHECK(retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) >= 0x10000c);
 	unsigned count = 0;
 	/* The guest of a match runs on its own until the host is gone. It says
 	 * when its radio listens, and the host's first frame comes after that. */
 	const bool guest = associate && seat;
-	for (tick = 0; guest ? retro_zypernet_radio_alive() : tick < 24; tick++) {
+	for (tick = 0; guest ? retro_zypernet_radio_alive() : tick < ticks; tick++) {
 		if (!guest) CHECK(read(control, &c, 1) == 1);
 		while (pictures == tick) retro_run();
 		CHECK(polls > tick && pictures == tick + 1);
@@ -87,16 +125,20 @@ static void console(int link, int control, const char *rom)
 			CHECK(p[1] > count && p[0] == 3 - key());
 			count = p[1];
 		}
+		/* A parent at the guest's seat still sends when the host is gone, so
+		 * its first forty commands are the ones with an answer each. */
+		if (folder[seat] && seat == parent && p[1] <= 40) CHECK(!p[2]);
 		if (!guest || tick == 3) CHECK(write(control, "y", 1) == 1);
 	}
 	if (associate) {
 		/* The parent counted successful replies and missed slots. The other
 		 * console counted received CMD and ACK frames. */
 		const uint32_t *p = (const uint32_t *)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) + 0x40000;
-		CHECK(p[1] > 0 && (seat ? p[2] > 0 : !p[2]));
 		count = p[1];
-		printf("DS seat %u: %u %s, %u %s\n", seat, count, seat ? "commands" : "successful replies",
-		       p[2], seat ? "acknowledgements" : "missed slots");
+		printf("DS seat %u: %u %s, %u %s\n", seat, count, seat != parent ? "commands" : "successful replies",
+		       p[2], seat != parent ? "acknowledgements" : "missed slots");
+		CHECK(p[1] > 0 && (seat != parent ? p[2] > 0 : seat || !p[2]));
+		if (folder[seat]) addresses((const uint8_t *)p, retro_get_memory_data(RETRO_MEMORY_SAVE_RAM));
 	}
 	CHECK(samples && count && read(control, &c, 1) == 1);
 	if (seat) CHECK(!retro_zypernet_radio_alive());
@@ -112,8 +154,14 @@ int main(int argc, char **argv)
 	pid_t pid[2];
 	char c;
 
-	CHECK(argc == 3 || argc == 4);
-	associate = argc == 4;
+	CHECK(argc == 3 || argc == 4 || argc == 6);
+	associate = argc > 3;
+	if (argc == 6) {
+		parent = (unsigned)atoi(argv[3]);
+		folder[0] = argv[4];
+		folder[1] = argv[5];
+		ticks = 60;
+	}
 	interp = !strcmp(argv[2], "interpreter");
 	CHECK(!socketpair(AF_UNIX, SOCK_SEQPACKET, 0, link));
 	for (seat = 0; seat < 2; seat++) {
@@ -132,7 +180,7 @@ int main(int argc, char **argv)
 	close(link[0]);
 	close(link[1]);
 	if (associate) CHECK(read(ctl[1][0], &c, 1) == 1 && c == 'y');
-	for (tick = 0; tick < 24; tick++) {
+	for (tick = 0; tick < ticks; tick++) {
 		for (seat = 0; seat < (associate ? 1 : 2); seat++) {
 			CHECK(write(ctl[seat][0], "x", 1) == 1);
 			CHECK(read(ctl[seat][0], &c, 1) == 1 && c == 'y');
