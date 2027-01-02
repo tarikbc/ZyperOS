@@ -120,6 +120,22 @@ void multiplayer_match_shot(int sys, const game_entry *game, gm_match match)
 }
 #endif
 
+/* A break shows nothing for its first two seconds: ZyperNet says it once it has
+ * heard nothing for 750 ms (carry.c). And a DS's radio has no word for a menu:
+ * with a link that is good, a game that stands for longer than any answer
+ * takes (Diatom's RADIO_AWAY_US) is one whose player has the menu open. */
+enum { AWAY_SHOWS_MS = 1250, STANDS_MS = 1000 };
+
+/* What the page says now, from what it said */
+typedef enum { PAGE_NONE, PAGE_HELD, PAGE_AWAY } held_page;
+static held_page page_now(mp_session *pair, held_page was)
+{
+	if (mp_away(pair)) return mp_since(pair) >= AWAY_SHOWS_MS ? PAGE_AWAY : was;
+	/* A link that is back is the page's end, or the other player has the menu open */
+	if (plat_resident_other_menu()) return PAGE_HELD;
+	return mp_since(pair) >= STANDS_MS && (was == PAGE_NONE || pair->profile->transport == MP_RADIO) ? PAGE_HELD : was;
+}
+
 /* Over the game while the other handheld's menu is open or the link is broken,
  * until the two go on. MENU opens this one's own menu, and from there this
  * player says when it goes on; X is Quit, as in a linked game. Nobody asked
@@ -131,7 +147,7 @@ static held_end held_match(app *a, SDL_Texture *bg, mp_session *pair)
 	const int lv = panel_open();
 	const bool cable = zn_player_way() == ZN_WAY_CABLE;
 	held_end end = HELD_QUIT;
-	bool away = false;
+	held_page page = PAGE_NONE;
 	usbpower_guard guard;
 	float k;
 
@@ -156,15 +172,19 @@ static held_end held_match(app *a, SDL_Texture *bg, mp_session *pair)
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { plat_note_power_pressed(); break; }
 		if (menu) { end = HELD_MENU; break; }
-		if (a->in.pressed[IN_X]) { uisound_play(DS_SOUND_ACCEPT); break; }
+		if (a->in.pressed[IN_X] && page != PAGE_NONE) { uisound_play(DS_SOUND_ACCEPT); break; }
+		const held_page was = page;
+		page = page_now(pair, was);
+		if (page == PAGE_NONE) {
+			/* The game's picture stands, and the way comes again meanwhile */
+			tick_theme(a);
+			ui_frame_rest(8);
+			continue;
+		}
+		if (page != was && page == PAGE_AWAY) multiplayer_panel_fresh();        /* what was between them goes now */
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
-		/* A link that is back is the page's end, or the other player has the menu open */
-		if (away ? !mp_away(pair) && plat_resident_other_menu() : mp_away(pair)) {
-			away = !away;
-			if (away) multiplayer_panel_fresh();    /* what was between them goes now */
-		}
-		held_panel(a, bg, cable, away, mp_away_left(pair), k);
+		held_panel(a, bg, cable, page == PAGE_AWAY, mp_away_left(pair), k);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

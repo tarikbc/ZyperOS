@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 /* The version of what two handhelds say to each other, from the search on */
-#define ZN_WIRE '5'
+#define ZN_WIRE '6'
 
 /* Native broker. Takes ownership of an already connected socket. With
  * `confirm` the TLS channel code is compared on both screens before any game

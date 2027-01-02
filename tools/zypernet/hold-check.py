@@ -46,8 +46,10 @@ GAMES = {
     'SFC': ('snes9x2010_libretro.so', 'game.sfc', bytes(range(256)) * 512),
     'GBA': ('mgba_zypernet_libretro.so', 'game.gba', bytes(range(256)) * 4096),
     'N64': ('parallel_n64_libretro.so', 'game.z64', N64),
+    'NDS': ('dsperate_zypernet_libretro.so', 'game.nds', bytes(range(256)) * 64),
 }
-KINDS = [*GAMES]
+# Its broker's own end at the game has no SOCK_SEQPACKET on macOS
+KINDS = [k for k in GAMES if k != 'NDS' or sys.platform == 'linux']
 MINUTE = 3600
 WEAK_S = 20
 
@@ -127,7 +129,7 @@ class Match:
         for e in self.ends:
             e.says('READY')
         for seat, d in enumerate(self.dirs):
-            self.players.append(Program(PLAY, d / 'play.sock', kind, seat, d / game))
+            self.players.append(Program(PLAY, d / 'play.sock', kind, seat, *([] if kind == 'NDS' else [d / game])))
         for e in self.ends:
             e.says('BACK')          # it began
         self.frame(random.randrange(60, 600))
@@ -454,7 +456,7 @@ def in_air(names):
         print('skipped: a match out of range and on a weak radio, needs Linux network namespaces')
         return
     cases = {f'{k}, out of range for 6 s': (range_, k, 6) for k in KINDS}
-    cases |= {f'{k}, {n} of 100 packets lost': (weak, k, n) for k in ('NES', 'GBA') for n in (1, 5, 20)}
+    cases |= {f'{k}, {n} of 100 packets lost': (weak, k, n) for k in ('NES', 'GBA', 'NDS') for n in (1, 5, 20)}
     failed = 0
     with air.Air() as way:
         for c, (job, *args) in cases.items():
@@ -486,6 +488,8 @@ def main():
             if error:
                 traceback.print_exception(error)
             failed += bool(error)
+    if 'NDS' not in KINDS:
+        print('skipped: a DS match whose link breaks, needs Linux packet sockets')
     sys.exit(failed > 0)
 
 

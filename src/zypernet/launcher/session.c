@@ -388,6 +388,7 @@ static void line(mp_session *s, const char *msg)
 	} else if (!s->phone && (s->stage == MP_READY || s->stage == MP_CABLED) && !strcmp(msg, "BACK")) {
 		s->away = false;
 		s->carried = true;
+		s->back_at = mp_sys.now();
 	} else if (!s->phone && s->carried && (s->stage == MP_READY || s->stage == MP_CABLED) && !strncmp(msg, "AWAY ", 5)) {
 		if (!size(msg + 5, 3600, &s->away_s)) { fail(s, MP_FAILED); return; }
 		s->away = true;
@@ -482,6 +483,8 @@ bool mp_away(mp_session *s)
 	while (hear(s)) {}
 	return s->away;
 }
+
+unsigned mp_since(const mp_session *s) { return mp_sys.now() - (s->away ? s->away_at : s->back_at); }
 
 unsigned mp_away_left(const mp_session *s)
 {

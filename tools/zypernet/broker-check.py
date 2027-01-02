@@ -190,10 +190,10 @@ def strangers(host, number):
     with stranger() as s:
         s.sendall(b'GET / HTTP/1.1\r\n\r\n')
         let_go(s)
-    for word in (b'JUNK' + bytes(89), b'ZNB5' + bytes(89), b'ZNB5\0' + b'x' * 88, b'ZNB5\1' + b'Name' + bytes(84),
-                 b'ZNB6' + bytes(200)):
+    for word in (b'JUNK' + bytes(89), b'ZNB6' + bytes(89), b'ZNB6\0' + b'x' * 88, b'ZNB6\1' + b'Name' + bytes(84),
+                 b'ZNB7' + bytes(200)):
         with context.wrap_socket(stranger()) as s:
-            assert s.recv(200)[:5] == b'ZNB5\1'
+            assert s.recv(200)[:5] == b'ZNB6\1'
             s.sendall(word)
             let_go(s)
     assert line(host, 'VERSION ') == 'VERSION 1'
@@ -273,7 +273,7 @@ def searching(directory, port, *args):
 
 def words(system=0, title=b'', name=GUEST.encode()):
     """What a handheld says of itself once the two have met"""
-    return b'ZNB5' + bytes([system]) + name.ljust(24, b'\0') + title.ljust(64, b'\0')
+    return b'ZNB6' + bytes([system]) + name.ljust(24, b'\0') + title.ljust(64, b'\0')
 
 
 def no_certificate():
@@ -299,14 +299,14 @@ def guest_asks():
                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=5).returncode
         with searching(root, port, '--join', '--peer', '127.0.0.1', '--name', GUEST, '--cores', root) as guest:
             request, addr = sock.recvfrom(256)
-            assert len(request) == 16 and request[:4] == b'ZND5'
-            right = b'ZNH5' + request[4:]
-            for bad in (b'', right[:15], right + b'x', b'ZNH5' + bytes(12), b'ZND5' + request[4:], b'XNH5' + request[4:],
-                        b'ZNH6' + secrets.token_bytes(12)):
+            assert len(request) == 16 and request[:4] == b'ZND6'
+            right = b'ZNH6' + request[4:]
+            for bad in (b'', right[:15], right + b'x', b'ZNH6' + bytes(12), b'ZND6' + request[4:], b'XNH5' + request[4:],
+                        b'ZNH7' + secrets.token_bytes(12)):
                 sock.sendto(bad, addr)
             another.sendto(right, addr)                 # not from where it asked
             assert not select.select([door, guest.stdout], [], [], 0.3)[0]
-            sock.sendto(b'ZNH6' + request[4:], addr)
+            sock.sendto(b'ZNH7' + request[4:], addr)
             assert line(guest, 'VERSION ') == 'VERSION 1'
             assert line(guest, 'VERSION ') == 'VERSION 0'           # that one said no more
             assert sock.recv(256) == request            # and it still asks, with the same words
@@ -339,14 +339,14 @@ def host_answers():
                         '--rom', root / 'private' / (stem + '.zip'), '--core', root / 'not-a-core']
                 with searching(root, number, *args) as waits:
                     to = ('127.0.0.1', number)
-                    for bad in (b'ZND5', b'ZND5' + probe + b'x', b'ZNH5' + probe, b'XXXX' + probe):
+                    for bad in (b'ZND6', b'ZND6' + probe + b'x', b'ZNH6' + probe, b'XXXX' + probe):
                         sock.sendto(bad, to)
-                    sock.sendto(b'ZND5' + probe, to)
-                    assert sock.recv(256) == b'ZNH5' + probe        # the first answer there is, and all of it
+                    sock.sendto(b'ZND6' + probe, to)
+                    assert sock.recv(256) == b'ZNH6' + probe        # the first answer there is, and all of it
                     assert not list(root.iterdir())
                     if seen == HOST and stem == 'file' and label.startswith('My'):
-                        sock.sendto(b'ZND6' + probe, to)
-                        assert sock.recv(256) == b'ZNH5' + probe
+                        sock.sendto(b'ZND7' + probe, to)
+                        assert sock.recv(256) == b'ZNH6' + probe
                         assert line(waits, 'VERSION ') == 'VERSION 1'
                         assert line(waits, 'VERSION ') == 'VERSION 0'
                     quiet(waits)

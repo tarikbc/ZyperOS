@@ -1058,11 +1058,11 @@ static const char *run(void)
 		int local_fd = cable ? -1 : peer_attach(listener);
 		if (cable) error = link_games();
 		else if (local_fd < 0) error = "connection";
-		else if (zn_profiles[system].transport == MP_RADIO) {
-			if (!peer_radio(local_fd, cfg.host ? 0 : 1)) error = "connection";
-		} else {
-			const carry_end end = carry(&(carry_match){ .host = cfg.host, .local = local_fd, .returns = !cfg.relay,
-			                                            .own = cfg.own, .other = cfg.other, .port = cfg.port });
+		else {
+			const carry_end end = carry(&(carry_match){
+				.host = cfg.host, .local = local_fd, .returns = !cfg.relay,
+				.radio = zn_profiles[system].transport == MP_RADIO ? &zn_ds_radio : NULL, .seat = cfg.host ? 0 : 1,
+				.own = cfg.own, .other = cfg.other, .port = cfg.port });
 			left = end == CARRY_LEFT;
 			if (end == CARRY_BROKE) error = "connection";
 		}

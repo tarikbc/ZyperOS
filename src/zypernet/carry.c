@@ -42,7 +42,8 @@ _Static_assert((int)BODY >= (int)ZN_DS_MAX, "a packet of each radio fits a messa
 /* An end with nothing to say says so each PULSE_MS, and one with MISSED of them
  * not heard is away. From then on nothing but a player's last word counts on
  * that connection, and the guest looks whether it can reach the host by a new
- * one, each PULSE_MS too. */
+ * one, each PULSE_MS too. Through a relay there is no other one, so the match
+ * goes on with it as soon as it is heard again. */
 enum { PULSE_MS = 250, MISSED = 3 };
 /* A new connection carries the match once it is steady: each end asks a question
  * each PULSE_MS, and has had STEADY answers in a row, each before its next
@@ -368,7 +369,10 @@ static how receive(void)
 		size_t n;
 		ERR_clear_error();
 		const int got = SSL_read_ex(c.tls, c.in + c.in_used, sizeof c.in - c.in_used, &n);
-		if (got != 1) return failed(SSL_get_error(c.tls, got), &c.in_want);
+		if (got != 1) {
+			r = failed(SSL_get_error(c.tls, got), &c.in_want);
+			return r == LEFT && c.in_used ? WRONG : r;      /* in the middle of a message */
+		}
 		c.in_want = POLLIN;
 		c.in_used += n;
 		c.heard = now_ms();
@@ -405,6 +409,14 @@ static bool deliver(void)
 	return true;
 }
 
+/* All that is here for it, as far as it takes it */
+static how hand_over(void)
+{
+	how r = GOES;
+	while (r == GOES && c.body_end && deliver()) r = message();
+	return r;
+}
+
 static how listen_to_game(void)
 {
 	uint8_t b[BODY];
@@ -421,6 +433,7 @@ static how listen_to_game(void)
 /* ---- the other handheld, found again ------------------------------------- */
 
 static bool alone(void) { return c.fd < 0 || c.mute; }
+static bool silent(long now) { return now - c.heard >= MISSED * PULSE_MS; }
 
 static bool eligible(struct in_addr a)
 {
@@ -690,12 +703,12 @@ static how pass(void)
 		if ((r = broke(send_out(), true)) != GOES) return r;
 		if (c.out_end) break;
 	}
-	if (!alone() && now - c.heard >= MISSED * PULSE_MS) {
+	if (!alone() && c.m.returns && silent(now)) {
 		fprintf(stderr, "zypernet: nothing heard for %ld ms\n", now - c.heard);
 		c.mute = true;
 		c.out_end = 0;
 	}
-	tell(alone() || !c.steady || !c.theirs);
+	tell(alone() || !c.steady || !c.theirs || silent(now));
 	/* This player is gone, and the other one knows it or cannot be told */
 	if (c.ending && (c.ended || alone())) return OVER;
 	if (c.away && now - c.lost_at >= HOLD_S * 1000L) {
@@ -704,7 +717,7 @@ static how pass(void)
 	}
 
 	long due = c.away ? c.lost_at + HOLD_S * 1000L : LONG_MAX;
-	if (!alone() && c.heard + MISSED * PULSE_MS < due) due = c.heard + MISSED * PULSE_MS;
+	if (!alone() && !silent(now) && c.heard + MISSED * PULSE_MS < due) due = c.heard + MISSED * PULSE_MS;
 	if (!alone() && !c.out_end && c.said + PULSE_MS < due) due = c.said + PULSE_MS;
 	if (!alone() && !c.out_end && !c.steady && c.question_at < due) due = c.question_at;
 	if (!c.m.host && alone() && c.asks >= 0 && !c.callers[0].step) {
@@ -731,7 +744,7 @@ static how pass(void)
 
 	if (p[STOP].revents) return OVER;
 	if (p[LINE].revents && (r = launcher()) != GOES) return r;
-	if (p[GAME].revents & POLLOUT) deliver();
+	if ((p[GAME].revents & POLLOUT) && (r = hand_over()) != GOES) return r;
 	if (!c.ending && (p[GAME].revents & ~POLLOUT)) {
 		if (!room()) game_over();       /* it hung up, and no more of it can be kept */
 		else if ((r = listen_to_game()) != GOES) return r;
@@ -740,7 +753,7 @@ static how pass(void)
 	if (c.fd >= 0 && c.fd == p[NET].fd && (held || p[NET].revents)) {
 		if (c.out_end && c.out_want == POLLIN && (r = broke(send_out(), true)) != GOES) return r;
 		if ((r = broke(receive(), false)) != GOES) return r;
-		if (c.body_end) deliver();
+		if ((r = hand_over()) != GOES) return r;
 	}
 	for (int i = 0; i < CALLERS; i++) {
 		caller *w = &c.callers[i];

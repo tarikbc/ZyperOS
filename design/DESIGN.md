@@ -8526,7 +8526,8 @@ over the cable, 2027-01-02: the adapter's plug moved, and the match was over.)*
 Both games stand still at the same frame, picture and sound, and go on from it by
 themselves as soon as the link is steady: each end has had four answers of the
 other one in a row, so a plug that only touches does not start and stop them. Nobody
-presses anything, and no button that was pressed before is lost. For two
+presses anything, and no button that was pressed before is lost. On Nintendo DS each
+console stands at its next word to the other one, and no word is lost. For two
 seconds nothing shows. Then the page comes on both, as for a pause, with the
 picture of the link that is lost (11.72): **Multiplayer** over "Link lost · 1:58"
 in **warning**, the time that the match waits yet; "Connect the two ZyperOS

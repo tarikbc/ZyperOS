@@ -265,7 +265,7 @@ def breaks(kind, direct, who):
         assert kind not in HOLDS or words == ['AWAY 120', ''], words
 
 
-HOLDS = {'NES', 'N64'}
+HOLDS = {'NES', 'N64', 'NDS'}
 CASES = {}
 for kind, direct, name in (('NES', False, 'NES'), ('N64', False, 'N64'), ('NDS', False, 'DS'), ('GB', False, 'two Game Boys, Wireless'),
                            ('GB', True, 'two Game Boys, USB Cable')):

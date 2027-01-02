@@ -59,10 +59,9 @@ Press **B** to cancel. The timer runs only after game verification. Open the loc
 The game handles its own association, host selection and timing.
 
 The two brokers wait for both local Diatom sockets before forwarding packets.
-One Unix sequence packet carries one wireless record. TLS adds a two-byte length.
-The radio transport keeps one pending frame in each direction. It uses no per-packet heap allocation.
-An idle sender sends a zero length every five seconds. The core never receives this heartbeat.
-Fifteen seconds without a complete record ends the link.
+One Unix sequence packet carries one wireless record. Between two handhelds each record has a number and goes through the same connection as the buttons of the other systems.
+A record stays in a ring of 256 KiB until the other side says that it has it. There is no heap allocation for a packet.
+Each side asks a question every 250 ms. A link with no answer holds both consoles and comes back by itself ([a link that breaks](MULTIPLAYER.md#a-link-that-breaks)).
 Each instance uses temporary saves, generated firmware and a separate virtual MAC address.
 **MENU** opens the in-game menu. A pause on one device can interrupt a time-sensitive game on the other.
 The [six other systems](MULTIPLAYER.md#a-pause) pause both devices together.

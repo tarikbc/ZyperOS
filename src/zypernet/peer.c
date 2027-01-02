@@ -12,7 +12,6 @@
 #include "peer.h"
 #include "peer_tls.h"
 #include "heard.h"
-#include "radio.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -34,11 +33,8 @@
 #include <openssl/ssl.h>
 
 enum { SETUP_MS = 120000, CONNECT_MS = 10000, HELLO_MS = 5000, PLAY_MS = 5000 };
-/* The radio's pulse, and how long one that says nothing is taken to be there */
-#ifndef ZN_RADIO_PULSE_MS
-#define ZN_RADIO_PULSE_MS 5000
-#endif
-enum { ALONE_MS = 3 * ZN_RADIO_PULSE_MS };
+/* How long the kernel takes one that says nothing to be there */
+enum { ALONE_MS = 15000 };
 /* This player's last word is on its way for this long at most. The launcher
  * waits for this program to end, and gives it a second. */
 enum { LEAVE_MS = 500 };
@@ -350,7 +346,7 @@ static bool identity(SSL_CTX *ctx)
 
 /* The connection between two handhelds: each message gone at once, no more on
  * its way than a page's bar can be ahead by, and a handheld that went with no
- * word found out, as the radio's three missed pulses do. */
+ * word found out. */
 static bool as_peer(int fd)
 {
 	const int one = 1, sent = 262144, seconds = ALONE_MS / 3000, times = 2;
@@ -543,167 +539,4 @@ bool peer_link(int local, int games)
 	heard there;
 	return native && peer_play() && (local < 0 || setup_fd(local)) &&
 	       heard_begin(&there, sock, now_ms()) && relay(local, &there, games);
-}
-
-/* One message slot per direction. A full slot stops reads from its
- * producer. A slow reader can never cause a drop, reorder or partial
- * datagram. Backpressure on one direction leaves the reverse direction
- * live. A silent radio (an in-game menu or a lobby) still has a live
- * peer. An encrypted zero length keeps an idle relay open and never goes
- * to the core. Three missed intervals end the match, including when a
- * network went away without sending FIN. */
-typedef struct {
-	uint8_t *bytes;
-	size_t at, end;
-	short want;
-	int64_t deadline;
-} radio_slot;
-
-static bool radio_blocked(int error, radio_slot *slot)
-{
-	if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE) return false;
-	slot->want = error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT;
-	if (!slot->deadline && slot->want == POLLOUT) slot->deadline = now_ms() + PLAY_MS;
-	return true;
-}
-
-static bool radio_loop(int local, unsigned seat, const zn_radio_profile *profile, uint8_t *buf)
-{
-	radio_slot tx = { .bytes = buf, .want = POLLOUT };
-	radio_slot rx = { .bytes = buf + profile->max + 3, .end = 2, .want = POLLIN };
-	const unsigned other = 1 - seat;
-	int64_t pulse = now_ms() + ZN_RADIO_PULSE_MS;
-	int64_t expires = pulse + 2 * ZN_RADIO_PULSE_MS;
-	for (;;) {
-		short lib = (!tx.end ? POLLIN : 0) | (rx.at == rx.end ? POLLOUT : 0);
-		short net = (tx.end ? tx.want : 0) | (rx.at < rx.end ? rx.want : 0);
-		struct pollfd p[] = {
-			{ lib ? local : -1, lib, 0 }, { net ? sock : -1, net, 0 }, { STDIN_FILENO, POLLIN, 0 }, { leave[0], POLLIN, 0 }
-		};
-		int64_t end = expires;
-		if (rx.deadline && rx.deadline < end) end = rx.deadline;
-		if (tx.deadline && tx.deadline < end) end = tx.deadline;
-		int64_t now = now_ms();
-		if (end <= now) return false;
-		if (!tx.end && pulse < end) end = pulse;
-		int rest = end > now ? (int)(end - now) : 0;
-		bool buffered = rx.at < rx.end && rx.want == POLLIN && SSL_pending(tls) > 0;
-		int r = poll(p, 4, buffered ? 0 : rest);
-		if (r < 0 && errno == EINTR) continue;
-		if (r < 0 || p[2].revents || p[3].revents) return true;
-		if (p[0].revents & (POLLERR | POLLNVAL)) return true;      /* the game here is gone */
-		if (p[1].revents & (POLLERR | POLLNVAL)) return false;
-		bool fresh = false;
-		if (!tx.end && (p[0].revents & (POLLIN | POLLHUP))) {
-			/* One extra byte makes oversize and truncated local messages
-			 * unambiguously invalid even on hosts without MSG_TRUNC. */
-			ssize_t n = recv(local, tx.bytes + 2, profile->max + 1, 0);
-			if (!n || (n < 0 && errno != EAGAIN && errno != EINTR)) return true;
-			if (n > 0) {
-				if ((size_t)n < profile->min || (size_t)n > profile->max ||
-				    !profile->valid(tx.bytes + 2, (size_t)n, seat, other)) return false;
-				tx.bytes[0] = (uint8_t)(n >> 8);
-				tx.bytes[1] = (uint8_t)n;
-				tx.end = (size_t)n + 2;
-				tx.deadline = now_ms() + PLAY_MS;
-				fresh = true;
-			}
-		}
-		/* Local packets always take precedence. No heartbeat can bypass
-		 * a blocked packet or add to the queue. */
-		if (!tx.end && now_ms() >= pulse) {
-			tx.bytes[0] = tx.bytes[1] = 0;
-			tx.end = 2;
-			tx.deadline = now_ms() + PLAY_MS;
-			fresh = true;
-		}
-		/* Send immediately after recv. When TLS blocks, retry the same
-		 * bytes only when OpenSSL's requested event arrives. */
-		if (tx.end && (fresh || (p[1].revents & (tx.want | POLLHUP)))) {
-			size_t n;
-			ERR_clear_error();
-			int result = SSL_write_ex(tls, tx.bytes + tx.at, tx.end - tx.at, &n);
-			if (result == 1) {
-				tx.at += n;
-				tx.want = POLLOUT;
-				if (tx.at == tx.end) {
-					tx.at = tx.end = 0;
-					tx.deadline = 0;
-					pulse = now_ms() + ZN_RADIO_PULSE_MS;
-				}
-			} else if (!radio_blocked(SSL_get_error(tls, result), &tx)) return false;
-		}
-		bool deliver = false;
-		if (rx.at < rx.end && (buffered || (p[1].revents & (rx.want | POLLHUP)))) {
-			/* Read the length and body in this turn if both are ready.
-			 * SSL can split either or coalesce several packets in one record. */
-			for (int part = 0; part < 2; part++) {
-				size_t n;
-				ERR_clear_error();
-				int result = SSL_read_ex(tls, rx.bytes + rx.at, rx.end - rx.at, &n);
-				if (result != 1) {
-					int error = SSL_get_error(tls, result);
-					if (error == SSL_ERROR_ZERO_RETURN) { left = true; return rx.at == 0; }
-					if (!radio_blocked(error, &rx)) return false;
-					break;
-				}
-				if (!rx.deadline) rx.deadline = now_ms() + PLAY_MS;
-				rx.want = POLLIN;
-				rx.at += n;
-				if (rx.at < rx.end) break;
-				if (rx.end == 2) {
-					size_t len = (size_t)rx.bytes[0] << 8 | rx.bytes[1];
-					if (!len) {
-						rx.at = 0;
-						rx.deadline = 0;
-						expires = now_ms() + 3 * ZN_RADIO_PULSE_MS;
-						break;
-					}
-					if (len < profile->min || len > profile->max) return false;
-					rx.end += len;
-					continue;
-				}
-				if (!profile->valid(rx.bytes + 2, rx.end - 2, other, seat)) return false;
-				expires = now_ms() + 3 * ZN_RADIO_PULSE_MS;
-				deliver = true;
-				break;
-			}
-		}
-		if (rx.at == rx.end && (deliver || (p[0].revents & (POLLOUT | POLLHUP)))) {
-			ssize_t put = send(local, rx.bytes + 2, rx.end - 2, 0);
-			if (put < 0 && (errno == EAGAIN || errno == EINTR)) continue;
-			if (put < 0) return true;
-			if ((size_t)put != rx.end - 2) return false;
-			rx.at = 0;
-			rx.end = 2;
-			rx.deadline = 0;
-		}
-	}
-}
-
-bool peer_radio_profile(int local, unsigned seat, const zn_radio_profile *profile)
-{
-	int kind;
-	socklen_t n = sizeof kind;
-	if (getsockopt(local, SOL_SOCKET, SO_TYPE, &kind, &n)) return false;
-#ifdef __APPLE__
-	/* Darwin's loopback tests use a datagram pair. */
-	if (kind != SOCK_DGRAM) return false;
-#else
-	if (kind != SOCK_SEQPACKET) return false;
-#endif
-	if (!native || !tls || have || !profile || !profile->valid || profile->seats != 2 ||
-	    seat >= profile->seats || !profile->min || profile->min > profile->max ||
-	    profile->max > UINT16_MAX || !setup_fd(local) || !peer_play()) return false;
-	uint8_t *buf = malloc(2 * (profile->max + 3));
-	if (!buf) return false;
-	bool ok = radio_loop(local, seat, profile, buf);
-	free(buf);
-	if (!ok) timeout_ms = 0;
-	return ok;
-}
-
-bool peer_radio(int local_fd, unsigned my_seat)
-{
-	return peer_radio_profile(local_fd, my_seat, &zn_ds_radio);
 }

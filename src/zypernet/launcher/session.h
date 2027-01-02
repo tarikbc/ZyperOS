@@ -84,7 +84,7 @@ typedef struct {
 	 * has begun, the other one cannot be heard (mp_away), and the way as the
 	 * program was last told (mp_tell_way) */
 	bool carried, away;
-	unsigned away_at, away_s;    /* since when, and for how many seconds at most */
+	unsigned away_at, away_s, back_at;  /* since when, for how many seconds at most, and when it was over */
 	char told[40];
 	bool version;       /* one with another version of ZyperNet is near */
 	char door[DOOR_LINE];  /* streamed, on the network: the door, for the next start */
@@ -131,6 +131,8 @@ bool mp_left(mp_session *s);
 bool mp_away(mp_session *s);
 /* The seconds until the match ends if they do not */
 unsigned mp_away_left(const mp_session *s);
+/* How long ago the link broke, in ms, or was good again */
+unsigned mp_since(const mp_session *s);
 /* The way between the two handhelds as it is: this one's address and the other
  * one's ("" for a host that knows none), or NULL while there is no way, as with
  * the cable out. Asked at each pass: the program hears of a change alone. */

@@ -80,7 +80,7 @@ A slow network or a slow console makes the game slow. It does not make the game 
 * Each command with a client in its mask gets exactly one answer.
   The adapter sends an empty one if the DS does not hear the command, looks for the next frame instead, or does not answer before the last slot ends.
 * A hold ends with the record, with the other radio's off, or with the link. It has no time limit.
-  The broker ends a link with no sign of the other side for 15 seconds.
+  Between two handhelds, a link that breaks holds both consoles for up to two minutes. Each record that was on its way comes again ([a link that breaks](../MULTIPLAYER.md#a-link-that-breaks)).
   A browser tells its page nothing about a WebSocket whose network is gone. So the broker sends an empty record after 5 seconds with no other, and the page ends its match after three of those with nothing heard.
 
 An earlier version gave the sender 25 ms and did not hold the client.
