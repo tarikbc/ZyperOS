@@ -706,6 +706,7 @@ test() {\\n | \\tfor n in 1 2 3 4 5; do\\n | \\t\\tstep $n 5 \\"Look at the ligh
 \\t\\tuntil ask light-$n \\"Which color is lit?\\" Red Blue Green \\"Another Color\\" Nothing; do\\n
 \\t\\t\\tline_off LED$n; sleep 1; line_on LED$n\\n | \\t\\tdone\\n | \\t\\tline_off LED$n\\n | \\tdone\\n
 undo() { lines_release; }\\n""",
+    "an address that nobody has, which an empty field shows as an example": "photos.example.com",
     "a time that a shot's clock shows": """
 10:08""",
     "a count or a size": """

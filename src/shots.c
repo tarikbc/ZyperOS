@@ -379,26 +379,26 @@ static void gm_said_preview(app *a, int k)
 
 /* --said NAME: a toast that comes after a failure, or after a press no shot
  * makes, as its screen says it: a title and its line, or (`line` -1) the
- * sentences of one string; `name` in the title's place for one */
+ * sentences of one string; `network`: its title has a network's name */
 const char *shot_said;
 
 static void said_preview(const char *name)
 {
-	static const struct { const char *kind; toastart_id art; toast_tone tone; int id, line; const char *name; } SAID[] = {
-		{ "needs-wifi", TOASTART_WIFI_0, TOAST_WARNING, S_PANEL_SAID_NEEDS_WIFI, -1, NULL },
-		{ "wifi-forget", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_FORGET_FAILED, S_WIFI_FORGET_FAILED_DO, "Casa 5G" },
-		{ "wifi-up", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_DID_NOT_COME_UP, S_WIFI_DID_NOT_COME_UP_DO, NULL },
-		{ "wifi-connect", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_CONNECT_FAILED, S_WIFI_CONNECT_FAILED_DO, "Casa 5G" },
-		{ "scrape-room", TOASTART_SD, TOAST_WARNING, S_SCRAPER_NO_ROOM, S_SCRAPER_NO_ROOM_DO, NULL },
-		{ "port-save", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED, S_PORTSAVE_FAILED_DO, NULL },
-		{ "port-load", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED_LOAD, S_PORTSAVE_FAILED_LOAD_DO, NULL },
-		{ "screen-start", TOASTART_SHARE_SCREEN, TOAST_FAILED, S_SCREENSHARE_SAID_NO_START, -1, NULL },
-		{ "play-network", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_NETWORK, -1, NULL },
-		{ "play-core", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CORE, -1, NULL },
-		{ "play-game", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CONTENT, -1, NULL },
-		{ "play-failed", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_FAILED, -1, NULL },
-		{ "hotspot-failed", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_FAILED, -1, NULL },
-		{ "hotspot-stopped", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_STOPPED, -1, NULL },
+	static const struct { const char *kind; toastart_id art; toast_tone tone; int id, line; bool network; } SAID[] = {
+		{ "needs-wifi", TOASTART_WIFI_0, TOAST_WARNING, S_PANEL_SAID_NEEDS_WIFI, -1, false },
+		{ "wifi-forget", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_FORGET_FAILED, S_WIFI_FORGET_FAILED_DO, true },
+		{ "wifi-up", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_DID_NOT_COME_UP, S_WIFI_DID_NOT_COME_UP_DO, false },
+		{ "wifi-connect", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_CONNECT_FAILED, S_WIFI_CONNECT_FAILED_DO, true },
+		{ "scrape-room", TOASTART_SD, TOAST_WARNING, S_SCRAPER_NO_ROOM, S_SCRAPER_NO_ROOM_DO, false },
+		{ "port-save", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED, S_PORTSAVE_FAILED_DO, false },
+		{ "port-load", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED_LOAD, S_PORTSAVE_FAILED_LOAD_DO, false },
+		{ "screen-start", TOASTART_SHARE_SCREEN, TOAST_FAILED, S_SCREENSHARE_SAID_NO_START, -1, false },
+		{ "play-network", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_NETWORK, -1, false },
+		{ "play-core", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CORE, -1, false },
+		{ "play-game", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CONTENT, -1, false },
+		{ "play-failed", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_FAILED, -1, false },
+		{ "hotspot-failed", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_FAILED, -1, false },
+		{ "hotspot-stopped", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_STOPPED, -1, false },
 	};
 	char said[256];
 
@@ -411,7 +411,7 @@ static void said_preview(const char *name)
 	for (size_t i = 0; i < sizeof SAID / sizeof *SAID; i++) {
 		if (strcmp(name, SAID[i].kind)) continue;
 		if (SAID[i].line < 0) { hometoast_sentences(SAID[i].art, SAID[i].tone, T(SAID[i].id), true); return; }
-		if (SAID[i].name) snprintf(said, sizeof said, T(SAID[i].id), private_name(pose_name(SAID[i].name)));
+		if (SAID[i].network) snprintf(said, sizeof said, T(SAID[i].id), private_name(pose_name("Casa 5G")));
 		else snprintf(said, sizeof said, "%s", T(SAID[i].id));
 		hometoast_about(SAID[i].art, SAID[i].tone, said, T(SAID[i].line), true);
 		return;
