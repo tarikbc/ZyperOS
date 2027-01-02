@@ -128,6 +128,15 @@ BOARDS = {
     'v1p8a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 8 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
                   card=CLASSD_AMP, mah=3124, init=24, mode=MODE_B585, steady=True),
+    # The same print on the board, the same panel on the same lines, from the
+    # same stock tree: a unit whose screen lit with the DSI clock stopping
+    # between lines and the 60 Hz mode, and went dark with v1p8a's link, and
+    # whose speaker plays from the headphone output (Board 468, 1.1.2 and
+    # 1.1.3-rc.2). arkos4clone's tree for it, "clone type2 panel1 amp", has
+    # the same lines and init commands (overlays/README)
+    't2p1a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 8 A', name='R36S-V12 2023-08-18 Type 2 Panel 1 A',
+                  reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
+                  card=AMPLIFIED, mah=3124, amps=0.8, init=24, mode=MODE_B),
     'v2p1': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1', reset=P('gpio3 PD3'),
                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None, red=True,
                  card=SIMPLE, mah=2808, init=24, mode=MODE_B),

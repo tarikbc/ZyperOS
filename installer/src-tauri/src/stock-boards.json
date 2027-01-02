@@ -156,6 +156,21 @@
   },
   {
    "boards": [
+    "t2p1a"
+   ],
+   "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",
+   "volume": "ADC",
+   "reset": "gpio3 PD3 low",
+   "power": "gpio3 PA3 high",
+   "enable": "none",
+   "sticks": "gpio2 PB3 low",
+   "sound": "gpio3 PA7 high, headphone output",
+   "mode": "30000 640,150,50,150 480,20,6,12",
+   "native": true,
+   "jack": null
+  },
+  {
+   "boards": [
     "v2p1"
    ],
    "init": "6a11baebf280a4fbe9ceaa5f1117d104d1a0fd73d7eeac3a85ddb0729f23024b",

@@ -84,6 +84,8 @@ with other timings) has none yet: no stock tree for it under a license
 that lets it be copied.
 
 clone-v1p8a keeps its stock tree's flags and its 58.5 Hz mode (STOCK_LINK there).
+clone-t2p1a, the same panel on another board, has the flags and the 60 Hz mode of
+the other panels: what lit it on 1.1.2 (Board 468).
 
 To make one again:
 
@@ -105,6 +107,7 @@ dArkOSen-R36S's (MIT, (c) djparentx), commit
 
   clone-v1p3a  R36S-V12 2023-08-18 Variant 1 Panel 3 A/rk3326-r36s-linux.dtb
   clone-v1p8a  R36S-V12 2023-08-18 Variant 1 Panel 8 A/rk3326-r36s-linux.dtb
+  clone-t2p1a  the same tree as clone-v1p8a (below)
   clone-v2p1   R36S-V12 2023-08-18 Variant 2 Panel 1/rk3326-r36s-linux.dtb
   clone-v2p1a  R36S-V12 2023-08-18 Variant 2 Panel 1 A/rk3326-r36s-linux.dtb
   clone-v3p3   R36S-V12 2023-08-18 Variant 3 Panel 3/rk3326-r36s-linux.dtb
@@ -114,6 +117,26 @@ dArkOSen-R36S's (MIT, (c) djparentx), commit
 
 The trees of G80C-MB V1.1-20250319 and G80CA-MB V1.2-20250423 (Panel 8 and
 9) and V1.3-20251212 (Panel 8) give the same overlays, apart from the name.
+
+clone-t2p1a is a second board printed R36S-V12 2023-08-18 with Variant 1 Panel
+8 A's panel, on the same lines. arkos4clone names it Clone Type 2 Panel 1 with
+amplifier, and its tree for it is (MIT, the commit below)
+
+  clone type2 panel1 amp/rk3326-r36s-type2-panel1-with-amp-linux.dtb
+                 (94,431 bytes, sha256 60eb81d68e0d63a4f76d7bd432b6b20d40202d
+                 15fb68a8f4a5d027258b63e517)
+
+That tree and Variant 1 Panel 8 A's give the same overlay but for the battery's
+resistance, charge current and curve, and there arkos4clone's numbers are not
+the board's: its trees for the K36, the R36 Pro, the RX6H and every R36S clone
+have one curve and 2000 mA. So clone-t2p1a is made from Variant 1 Panel 8 A's
+tree, under a NAME of its own, which leaves out what r36s-panel.py knows of
+that board alone (STOCK_LINK, SPEAKER_FROM_SPKO). It is clone-v1p8a as 1.1.2
+had it, on which a unit's screen and speaker worked; on 1.1.3-rc.2's
+clone-v1p8a the same unit stayed dark. The owner of a board that takes
+clone-v1p8a's link runs arkos4clone's tree without the amplifier (clone type2
+panel1), which differs from the one above in the codec's three amplifier lines
+alone.
 
 Two more handhelds run on the same clone board, from their own stock trees
 (their vendors', rk3326-evb-lp3-v12-linux.dtb on their stock cards, read as
@@ -205,11 +228,11 @@ from the first start, and the tutorial teaches that.
 Each board's sound card is where its stock kernel plays the speaker (the
 clone tree's dts says why): the card with the amplifier fed from the
 headphone output where the codec names use-ext-amplifier (Variant 1
-Panel 3 A, Variant 2 Panel 1 A, the R36 Pro, the RX6H), the class D
-behind the amplifier line where it names the line alone (Variant 3, the K36,
-the R36 Ultra), the class D
-alone where it names no line (Variant 2 Panel 1, the G80 boards). Variant 1
-Panel 8 A names use-ext-amplifier, but its speaker plays on the class D
+Panel 3 A, Type 2 Panel 1 with the amplifier, Variant 2 Panel 1 A, the
+R36 Pro, the RX6H), the class D behind the amplifier line where it names
+the line alone (Variant 3, the K36, the R36 Ultra), the class D alone where
+it names no line (Variant 2 Panel 1, the G80 boards). Variant 1 Panel 8 A
+names use-ext-amplifier, but its speaker plays on the class D
 (r36s-panel.py's SPEAKER_FROM_SPKO).
 
 A board with no second card slot has its sdio off, unless its stock tree

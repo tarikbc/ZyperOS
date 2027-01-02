@@ -16,7 +16,7 @@
 
 r36s not-sure v12-panel4 v12-panel0 v21 v21-2537 v22 v22-2534 v30 y02 rk3326-d3
 # the R36S's clone boards: the R36S-V12 and EE clones, the G80C-MB and G80CA-MB, the Y3506
-r36s v1p3a v1p8a v2p1 v2p1a v3p3 v3pa g80p8 g80p9 eep1 eep4
+r36s v1p3a v1p8a t2p1a v2p1 v2p1a v3p3 v3pa g80p8 g80p9 eep1 eep4
 r36s ss2551 ss2601 ssp1 ssp2 ssp4 ss2548 ssv06
 r36splus plus-v20
 rgb20s rgb20s

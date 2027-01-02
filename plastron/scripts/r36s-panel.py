@@ -126,7 +126,9 @@ NO_MENU_KEY = ('RX6H',)
 # output a unit's speaker stayed silent with the amplifier line up and the mux
 # on HP, and played on the class D card with the line up and the mux on SPK;
 # another unit was silent on that card too and played on clone-v2p1, the class
-# D alone (both on 1.1.2).
+# D alone (both on 1.1.2). A third unit, with the same print and the same
+# lines, played its speaker from the headphone output (Board 468): it is
+# another board, clone-t2p1a, made from the same stock tree under its own NAME.
 SPEAKER_FROM_SPKO = {
     'R36S-V12 2023-08-18 Variant 1 Panel 8 A': 'the speaker silent on HP, playing on SPKO (two units on 1.1.2)',
 }
@@ -216,6 +218,12 @@ VENDOR_LINK = {
 # 60.0 Hz mode a unit showed every other line darker, smeared colours and the
 # picture off centre; with the tree's other mode (58.5 Hz) it was centred and
 # still smeared; with the stock flags too, sharp and right (Board 212, 1.1.2).
+# Not every unit with this panel takes that link: one lit with the flag above
+# and the 60.0 Hz mode on 1.1.2, and stayed dark with this one (Board 468,
+# 1.1.3-rc.2). With a clock that never stops, mainline's DSI host runs it
+# through the init sequence, where the vendor's has the lane at rest
+# (VENDOR_LINK above): likely what keeps that unit dark, not proven. It has
+# clone-t2p1a, from the same stock tree under its own NAME.
 STOCK_LINK = {
     'R36S-V12 2023-08-18 Variant 1 Panel 8 A': ('origin', 'smeared with the clock stopping between lines'),
 }

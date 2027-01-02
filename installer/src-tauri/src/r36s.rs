@@ -44,10 +44,10 @@ pub const PANELS: [&str; 11] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 27] = [
-    "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "r36prop4",
-    "rx6h", "ultrav1", "ultrav2", "ultrax", "r36maxt1", "r36maxt2", "r36maxt3", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4",
-    "ss2548", "ssv06",
+pub const CLONES: [&str; 28] = [
+    "v1p3a", "v1p8a", "t2p1a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4",
+    "r36prop4", "rx6h", "ultrav1", "ultrav2", "ultrax", "r36maxt1", "r36maxt2", "r36maxt3", "ss2551", "ss2601", "ssp1",
+    "ssp2", "ssp4", "ss2548", "ssv06",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -253,7 +253,7 @@ pub const NOT_SURE: &str = "not-sure";
 /// type3): Type 1's amplifier, Type 2's panel lines and pwm0 backlight, and
 /// Type 3's panel lines with the class D alone. Each boots the clone tree
 /// with its own overlay and the R36Max profile (boot-prelude.cmd).
-pub const BOARDS: [Board; 55] = [
+pub const BOARDS: [Board; 56] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false, handheld: None, parts: None, light: None },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -307,6 +307,11 @@ pub const BOARDS: [Board; 55] = [
     // The clone boards, by dArkOSen-R36S's names for them (boot/dtb/clone/)
     clone("v1p3a", "R36S-V12 Variant 1 · Panel 3 A", false),
     clone("v1p8a", "R36S-V12 Variant 1 · Panel 8 A", false),
+    // The same print and the same panel on another board, by
+    // lcdyk0517/arkos4clone's name for it (clone type2 panel1 amp): its
+    // panel lights with a clock that stops between lines, and its speaker is
+    // on the headphone output
+    clone("t2p1a", "R36S-V12 Type 2 · Panel 1 A", false),
     // Tested by jawblade662
     clone("v2p1", "R36S-V12 Variant 2 · Panel 1", true),
     clone("v2p1a", "R36S-V12 Variant 2 · Panel 1 A", false),
