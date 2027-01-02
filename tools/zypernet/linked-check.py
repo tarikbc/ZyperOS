@@ -10,7 +10,6 @@ Usage: linked-check.py zypernet"""
 import contextlib
 import os
 from pathlib import Path
-import shutil
 import signal
 import socket
 import ssl
@@ -18,7 +17,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+
+sys.path.insert(0, str(Path(__file__).parent))
+import air
 
 BIN = Path(sys.argv[-1]).resolve()
 HERE = '127.0.0.1'
@@ -36,6 +39,13 @@ def port():
                 return number
 
 
+def until(what, seconds=5):
+    end = time.monotonic() + seconds
+    while not (got := what()) and time.monotonic() < end:
+        time.sleep(.005)
+    return got
+
+
 class End:
     """One handheld's launcher: what its program says, and the cable's end that it gets"""
     def __init__(self, folder, *args, space=()):
@@ -44,7 +54,7 @@ class End:
         self.s, theirs = socket.socketpair()
         self.p = subprocess.Popen([*space, BIN, *map(str, args), '--dir', folder], stdin=theirs, stdout=theirs)
         theirs.close()
-        self.buf, self.fd, self.wire = b'', None, None
+        self.buf, self.wire, self.ends = b'', None, 0
         self.says('WAIT')
 
     def line(self, seconds=10):
@@ -55,9 +65,14 @@ class End:
                 return None
             self.buf += data
             for fd in fds:
-                assert self.wire is None, 'a second connection'
+                # The game takes the new end, and the core shuts the one before
+                if self.wire:
+                    with contextlib.suppress(OSError):
+                        self.wire.shutdown(socket.SHUT_RDWR)
+                    self.wire.close()
                 self.wire = socket.socket(fileno=fd)
                 self.wire.settimeout(10)
+                self.ends += 1
         one, self.buf = self.buf.split(b'\n', 1)
         return one.decode()
 
@@ -84,6 +99,16 @@ class End:
         except ConnectionResetError:
             pass
         return time.monotonic()
+
+    def holds(self, seconds=.3):
+        """The game's end of the cable is not over"""
+        self.wire.settimeout(seconds)
+        with contextlib.suppress(TimeoutError):
+            raise AssertionError(('the game was told of an end', self.wire.recv(8)))
+        self.wire.settimeout(10)
+
+    def way(self, own, other):
+        self.s.sendall(f'WAY {own} {other}\n'.encode())
 
     def end(self):
         if self.wire:
@@ -156,7 +181,8 @@ def linked(host, guest, family, hosts='GB'):
     guest.up()
     for e in (host, guest):
         e.says('LINKED')
-        assert e.wire.family == family, e.wire
+        e.says('BACK')
+        assert e.wire.family == family and e.ends == 1, (e.wire, e.ends)
     plays(host, guest)
 
 
@@ -231,10 +257,10 @@ def ends():
     def killed(e):
         e.p.kill()
 
-    def game_lets_go(e):    # Keep Playing, or the game's own end
+    def game_lets_go(e):    # by itself, where its end is ZyperNet's own. On the other way its launcher says it
         e.wire.shutdown(socket.SHUT_RDWR)
     for args, family in WAYS:
-        for leave in (quits, launcher_gone, killed, game_lets_go):
+        for leave in (quits, launcher_gone, killed, *([game_lets_go] if family == socket.AF_UNIX else [])):
             for who in (0, 1):
                 with two(args, ('GB', 'Blue')) as both:
                     met(*both[:2], ('GB', 'Blue'))
@@ -243,10 +269,13 @@ def ends():
                     goes, stays = both[who], both[1 - who]
                     t = time.monotonic()
                     leave(goes)
+                    if leave is killed:     # no word of a player: a link that broke, which the match waits for
+                        stays.says('AWAY 120', 2)
+                        stays.holds()
+                        continue
                     took = stays.over() - t
                     assert took < .5, (leave.__name__, family, took)
-                    word = stays.line()     # a player who left, and one that is only gone
-                    assert word in (('ERROR connection', None) if leave is killed else ('LEFT',)), (leave.__name__, family, word)
+                    stays.says('LEFT')
                     stays.p.wait(timeout=3)
 
 
@@ -271,8 +300,9 @@ class Raw:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
         self.s = context.wrap_socket(socket.create_connection((HERE, number), timeout=10))
-        assert self.get(93)[:4] == b'ZNB4'
-        self.s.sendall(struct.pack('4sB24s64s', b'ZNB4', system, b'Brick 0C11', title))
+        assert self.get(93)[:4] == b'ZNB7'
+        self.s.sendall(struct.pack('4sB24s64s', b'ZNB7', system, b'Brick 0C11', title))
+        self.has = 0
 
     def get(self, n):
         b = b''
@@ -285,6 +315,17 @@ class Raw:
             return self.s.recv(1) == b''
         except (ConnectionResetError, ssl.SSLError):
             return True
+
+    def word(self):
+        """The match's next word, as carry.c has it. An end that says nothing is away, so this one
+        says with each that it has them all"""
+        while True:
+            head = self.get(10)
+            kind, n = head[:1], int.from_bytes(head[2:4], 'big')
+            self.has += kind == b'D'
+            self.s.sendall(struct.pack('>cBHIBB', b'A', 0, 0, self.has, head[1], 1))
+            if kind != b'A':
+                return kind, self.get(n)
 
 
 def strangers(wire_ids):
@@ -308,7 +349,11 @@ def strangers(wire_ids):
             host.up()
             r.s.sendall(b'\1')
             assert r.get(1) == b'\1'
-            offer = r.get(18)
+            assert r.get(1) == b'\1'           # the games have a connection of their own
+            kind, offer = r.word()
+            assert kind == b'D' and len(offer) == 18
+            heard = []
+            threading.Thread(target=lambda: heard.append(r.word()), daemon=True).start()
             door = (HERE, int.from_bytes(offer[:2], 'big'))
             for key in (b'GET / HTTP/1.1\r\n', offer[2:17] + bytes([offer[17] ^ 1]), b''):
                 with socket.create_connection(door, timeout=5) as s:
@@ -317,22 +362,20 @@ def strangers(wire_ids):
                     with contextlib.suppress(ConnectionResetError):
                         assert s.recv(1) == b''
             host.quiet(.1)
+            assert not heard
             with socket.create_connection(door, timeout=5) as s:
                 s.sendall(offer[2:])
-                assert r.get(1) == b'\1'
                 host.says('LINKED')
+                host.says('BACK')
+                assert until(lambda: heard) and heard == [(b'D', b'\1')], heard
                 s.sendall(b'\1\x81')
                 assert host.wire.recv(8) == b'\1\x81'
-                # Nothing is said in the secured one from here on but its end
-                r.s.sendall(b'x')
+                # The guest has no word for the host here
+                r.s.sendall(struct.pack('>cBHIBB', b'D', 0, 1, r.has, 0, 1) + b'x')
                 host.over()
                 host.says('ERROR connection')
         finally:
             host.end()
-
-
-def ip(*args, space=()):
-    subprocess.run([*space, 'ip', *args], check=True)
 
 
 def ready(host, guest, family):
@@ -341,81 +384,53 @@ def ready(host, guest, family):
     linked(host, guest, family)
 
 
-def networks():
-    """In a namespace of its own: this handheld's address, or the other one's network, gone while linked"""
-    own, near = '10.42.1.1', '10.42.1.23'
-    ip('link', 'set', 'lo', 'up')
-    for a in (own + '/24', near + '/25'):       # each with a length of its own: one of the same network goes with the first
-        ip('address', 'add', a, 'dev', 'lo')
+def back(host, guest, family, kept):
+    """Both go on, and by now each game has a cable: the one that it had, or a new one"""
+    for e in (host, guest):
+        if family != socket.AF_UNIX:
+            e.says('LINKED')
+        e.says('BACK')
+    if family == socket.AF_UNIX and kept:
+        assert guest.wire.recv(8) == kept
+    plays(host, guest)
+
+
+def networks(way):
+    """One of the two handhelds has no address for a moment, as with its Wi-Fi off and on"""
     for args, family in WAYS:
-        with two(args, ('GB', 'Blue'), own=own, other=near) as (host, guest, _):
-            ready(host, guest, family)
-            ip('address', 'add', own + '/30', 'dev', 'lo')
-            ip('address', 'del', own + '/24', 'dev', 'lo')      # the host's network is smaller now, and near is outside it
-            t = time.monotonic()
-            assert host.over() - t < 2
-        ip('address', 'add', own + '/24', 'dev', 'lo')
-        ip('address', 'del', own + '/30', 'dev', 'lo')
-        with two(args, ('GB', 'Blue'), own=own, other=near) as (host, guest, _):
-            ready(host, guest, family)
-            ip('address', 'del', near + '/25', 'dev', 'lo')
-            t = time.monotonic()
-            assert guest.over() - t < 2
-        ip('address', 'add', near + '/25', 'dev', 'lo')
+        for space, name, own in zip(way.space, ('wlan0', 'far1'), way.own):
+            with two(args, ('GB', 'Blue'), own=way.own[0], other=way.own[1], space=way.space[1]) as (host, guest, _):
+                ready(host, guest, family)
+                air.ip('address', 'del', own + '/24', 'dev', name, space=space)
+                for e in (host, guest):
+                    e.says('AWAY 120', 2)
+                    e.holds()
+                air.ip('address', 'add', own + '/24', 'broadcast', '+', 'dev', name, space=space)
+                back(host, guest, family, None)
 
 
-def silence():
-    """A radio that is out of range says nothing: 6 s of that is a lost link, with and without bytes on
-    their way, and 3 s of it is not. Two games that say nothing for long are no lost link."""
-    other = subprocess.Popen(['unshare', '-n', 'sleep', '240'])
-    space = ['nsenter', '-t', str(other.pid), '-n']
-    try:
-        end = time.monotonic() + 5
-        while os.readlink(f'/proc/{other.pid}/ns/net') == os.readlink('/proc/self/ns/net'):
-            assert time.monotonic() < end
-            time.sleep(.01)
-        ip('link', 'add', 'wlan0', 'type', 'veth', 'peer', 'name', 'far0')
-        ip('link', 'add', 'air', 'type', 'bridge')
-        ip('link', 'add', 'wlan1', 'type', 'veth', 'peer', 'name', 'far1', 'netns', str(other.pid))
-        # wlan0 - far0 = air = wlan1 - far1: `air` down is out of range, and no
-        # interface of either handheld says so
-        ip('address', 'add', '10.42.9.1/24', 'dev', 'wlan0')
-        for port_ in ('far0', 'wlan1'):
-            ip('link', 'set', port_, 'master', 'air')
-        for name in ('wlan0', 'far0', 'wlan1', 'air'):
-            ip('link', 'set', name, 'up')
-        ip('link', 'set', 'lo', 'up', space=space)
-        ip('address', 'add', '10.42.9.2/24', 'dev', 'far1', space=space)
-        ip('link', 'set', 'far1', 'up', space=space)
-        for args, family in WAYS:
-            for bytes_too in (False, True):
-                with two(args, ('GB', 'Blue'), own='10.42.9.1', other='10.42.9.2', space=space) as (host, guest, _):
-                    ready(host, guest, family)
-                    time.sleep(7.5)         # nothing but the kernels' own word
-                    for e in (host, guest):
-                        e.quiet(.01)
-                    ip('link', 'set', 'air', 'down')
-                    if bytes_too:
-                        host.wire.sendall(b'\1\x81')
-                    time.sleep(3)
-                    for e in (host, guest):
-                        e.quiet(.01)
-                    ip('link', 'set', 'air', 'up')
-                    if bytes_too:
-                        assert guest.wire.recv(8) == b'\1\x81'
-                    time.sleep(2)
-                    plays(host, guest)
-                    ip('link', 'set', 'air', 'down')
-                    t = time.monotonic()
+def silence(way):
+    """A radio that is out of range says nothing. However long that is, with and without bytes on
+    their way, the cable of the two games is not over, and they go on with it after. Two games that
+    say nothing for long are no lost link."""
+    for args, family in WAYS:
+        for bytes_too in (False, True):
+            with two(args, ('GB', 'Blue'), own=way.own[0], other=way.own[1], space=way.space[1]) as (host, guest, _):
+                ready(host, guest, family)
+                time.sleep(7.5)         # nothing but ZyperNet's own word
+                for e in (host, guest):
+                    e.quiet(.01)
+                for seconds in (3, 8):
+                    way.cut()
                     if bytes_too:
                         host.wire.sendall(b'\1\x81')
                     for e in (host, guest):
-                        took = e.over(10) - t
-                        assert 4.5 < took < 7.5, (family, bytes_too, took)
-                    ip('link', 'set', 'air', 'up')
-    finally:
-        other.kill()
-        other.wait()
+                        e.says('AWAY 120', 2)
+                    time.sleep(seconds)
+                    for e in (host, guest):
+                        e.holds(.01)
+                    way.mend()
+                    back(host, guest, family, b'\1\x81' if bytes_too else None)
 
 
 def ids():
@@ -426,18 +441,15 @@ def ids():
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == '--inside':
-        networks()
-        silence()
+    if os.environ.get('ZN_AIR'):
+        with air.Air() as way:
+            networks(way)
+            silence(way)
+        print('two linked Game Boys on a network that goes away: passed')
         sys.exit()
     for case in (editions, same_game, no_game, elsewhere, ends, before):
         case()
     strangers(ids())
     print('two linked Game Boys: whose game each one plays, the cable between them and how it ends: passed')
-    own = next((u for u in (['unshare', '--user', '--map-root-user', '--net'], ['sudo', '-n', 'unshare', '--net'])
-                if shutil.which(u[0]) and not subprocess.run([*u, 'true'], capture_output=True).returncode), None) \
-        if sys.platform == 'linux' and shutil.which('ip') else None
-    if not own:
+    if not air.alone():
         print('skipped: linked Game Boys on changing networks, a Linux network namespace required')
-        sys.exit()
-    sys.exit(subprocess.run([*own, sys.executable, '-B', __file__, '--inside', BIN]).returncode)

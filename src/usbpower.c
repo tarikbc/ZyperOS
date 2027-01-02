@@ -162,6 +162,28 @@ int usbpower_kept_step(usbpower_kept *k, const usb_power *p, bool seen, unsigned
 	return p->known && p->host ? USBPOWER_KEPT_OFF : USBPOWER_KEPT_NOTHING;
 }
 
+int usbpower_match_step(usbpower_match *m, const usb_power *p, bool waits, bool demand, bool seen)
+{
+	const bool host = p->known && p->host && !p->computer;
+
+	if (!waits) {
+		const bool back = m->told && (!demand || (host && !seen));
+
+		*m = (usbpower_match){ .powered = host && seen && (demand || p->plug) };
+		return back ? USBPOWER_MATCH_OFF : USBPOWER_MATCH_NOTHING;
+	}
+	if (!m->powered || (m->told && !demand)) return USBPOWER_MATCH_NOTHING;
+	if (demand) {
+		/* The port is a host until its accessory goes, so one that is none
+		 * is asked for once. A charger or a computer on it is left alone */
+		if (host) m->asked = false;
+		if (!p->known || p->host || p->computer || p->vbus != 0 || m->asked) return USBPOWER_MATCH_NOTHING;
+		m->asked = true;
+	}
+	m->told = true;
+	return USBPOWER_MATCH_ON;
+}
+
 bool usbpower_offer_after(unsigned answers, bool automatic, bool answered, unsigned *count)
 {
 	*count = answers;

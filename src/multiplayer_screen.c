@@ -1530,6 +1530,7 @@ void multiplayer_shot(app *a, const char *kind)
 	handname_make(model, "0C11", other, sizeof other);
 #ifdef ZYPEROS_DESK
 	if (!strcmp(kind, "held")) { multiplayer_held_shot(a); return; }
+	if (!strncmp(kind, "away", 4)) { multiplayer_away_shot(a, !strcmp(kind, "away-cable")); return; }
 	if (!strncmp(kind, "linked-", 7)) { linked_shot(a, kind + 7, other); return; }
 #endif
 	if (!strncmp(kind, "restart", 7) || !strcmp(kind, "fresh")) {

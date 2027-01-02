@@ -870,6 +870,7 @@ extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern int g_throttle_c;
 extern bool g_usb_auto;
+bool usb_auto_now(void);   /* what usbrole is told: the setting, or a match's wait (usb_auto_match) */
 extern bool g_usb_host;
 extern bool g_up_test;
 extern unsigned g_usb_wait;
@@ -917,6 +918,7 @@ void saver_load(void);                 /* both, from the settings */
 void charge_limit_reset(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);
+void usb_auto_match(bool on);   /* Automatic while a match waits for its adapter, whatever the setting is */
 bool up_channel_save(bool test);
 void up_go_back(void);        /* System Update's Roll Back: the program told, and waited for */
 bool shot_time(time_t *t);

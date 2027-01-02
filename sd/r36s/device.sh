@@ -64,7 +64,9 @@ wifi_follow() {
 	done
 	had=
 	while : ; do
-		if [ -d /sys/class/net/wlan0 ]; then
+		if wifi_lent; then
+			:
+		elif [ -d /sys/class/net/wlan0 ]; then
 			if [ -z "$had" ]; then
 				had=1
 				wifi_adapter_on &

@@ -226,6 +226,7 @@ def ends(h, other, shelf):
         said = {line.split('\t')[0] for line in one.sent[one.began:]}
         assert said <= MATCH, (one.name, said - MATCH)
     assert other.state()['focus'] == HELD
+    time.sleep(.6)              # the page came by itself: a button counts half a second later (USBPOWER_TAKES_MS)
     other.tap('x')
     after = lambda: [line for line in h.shown.read_text().splitlines()[at:] if line != '-']
     h.wait(lambda: LEFT in after(), 'word of the end')

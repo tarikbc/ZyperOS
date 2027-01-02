@@ -198,20 +198,6 @@ bool cableid_if_peer(const char *ifname, char *own, size_t on, char *peer, size_
 	return ok;
 }
 
-bool cableid_near(uint32_t own, uint32_t other)
-{
-	struct ifaddrs *all, *p;
-	bool near = false;
-
-	if (!own || !other || getifaddrs(&all) != 0) return false;
-	for (p = all; p && !near; p = p->ifa_next)
-		near = (p->ifa_flags & IFF_UP) && p->ifa_addr && p->ifa_netmask && p->ifa_addr->sa_family == AF_INET &&
-		       ((struct sockaddr_in *)(void *)p->ifa_addr)->sin_addr.s_addr == own &&
-		       !((own ^ other) & ((struct sockaddr_in *)(void *)p->ifa_netmask)->sin_addr.s_addr);
-	freeifaddrs(all);
-	return near;
-}
-
 size_t cableid_udhcpd_conf(const cable_id *id, const char *leases, char *out, size_t n)
 {
 	int len = snprintf(out, n,

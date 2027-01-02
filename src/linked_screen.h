@@ -7,8 +7,9 @@
  * to the other. A guest without the game has a copy of the host's for the match
  * instead (multiplayer_local.c).
  *
- * The games run in step, so a menu on one holds the other one, and a game whose
- * other end is gone is held until the player has said what is next. */
+ * The games run in step, so a menu on one holds the other one. A link that breaks
+ * holds both until it is back, and a game whose other end is gone for good is
+ * held until the player has said what is next. */
 
 #include "app.h"
 #include "zypernet/launcher/ways.h"
@@ -30,13 +31,17 @@ void linked_join(app *a, mp_room *room);
  * to be played. */
 bool linked_copy(app *a, SDL_Texture *bg, mp_room *room, const char *dir);
 
-/* The other one's menu is open, and this game waits for it (PAUSED for=link) */
-void linked_held(app *a);
-/* This game is at a transfer, and the other one's is not in its two-player
- * mode yet (for=linkwait) */
-void linked_waits(app *a);
-/* The other one's game is gone (for=linklost): again, alone, or over */
-void linked_lost(app *a);
+/* Whether a pause, by what Diatom says it is for, is the cable's: the other one's
+ * menu is open (PAUSED for=link); this game is at a transfer and the other one's is
+ * not in its two-player mode yet (for=linkwait); the cable's end in this game is
+ * gone (for=linklost); or linked_tick asked for it */
+bool linked_holds(const char *why);
+/* This game is held until that is over. With the other one gone: again, alone, or
+ * over */
+void linked_hold(app *a, const char *why);
+/* In the game and in each screen over it: a cable's new end goes to the game, and
+ * a game that plays on by itself is held while the link is broken */
+void linked_tick(void);
 
 /* For a shot: "held", "wait", "lost", or "lost-copy", with the other one's name */
 void linked_shot(app *a, const char *kind, const char *other);

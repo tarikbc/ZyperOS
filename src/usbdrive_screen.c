@@ -1250,7 +1250,7 @@ void power_follow(void)
 		if (g_usb_wait != was) redraw_now();
 	}
 	/* usbrole started after the launcher told it, or again: told again */
-	if (p.known && p.automatic != g_usb_auto) plat_usb_power_mode(g_usb_auto);
+	if (p.known && p.automatic != usb_auto_now()) plat_usb_power_mode(usb_auto_now());
 	/* The message stays until the plug ends: unplugged (the pin idle),
 	 * another plug, the computer or the phone connected (power in), or the
 	 * port a host (usbpower_said_ends) */

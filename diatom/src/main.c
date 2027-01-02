@@ -2261,7 +2261,7 @@ static bool menu_sleep(double until)
  * menu. */
 static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_fd)
 {
-	bool link_back = false;
+	bool link_back = false, menu = false;
 
 	rec_pause();
 	diatom_save_pause();
@@ -2322,6 +2322,13 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	while (!g_terminate) {
 		diatom_msg m;
 		diatom_msg_kind k;
+
+		/* Which of the two it waits for, each time that changes: the other
+		 * player's menu, or a link that is broken */
+		if (g_match && g_match_held && !link_back && other_away() && menu != diatom_match_menu()) {
+			menu = !menu;
+			diatom_proto_send("LINKMENU\ton=%d", menu);
+		}
 
 		/* Anything of the other one's ends this wait, and pair_lost takes
 		 * it: watched afresh each time, as it is only ever noted once */
