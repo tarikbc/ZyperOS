@@ -195,6 +195,7 @@ static void split(const char *text, const char *news, const char *detail)
 int main(void)
 {
 	SDL_Surface *px = SDL_CreateRGBSurfaceWithFormat(0, 64, 64, 32, SDL_PIXELFORMAT_ARGB8888);
+	unsigned t0;
 	int i;
 
 	if (!px || !(r = SDL_CreateSoftwareRenderer(px))) { fprintf(stderr, "no software renderer\n"); return 2; }
@@ -234,6 +235,25 @@ int main(void)
 	run(12000);
 	whole("a short one after a long one");
 	wide = 800;
+
+	/* Two said at once, as a damaged second card's are (src/card2_shelf.c): the
+	 * first stands for its whole time with the other behind it, then none is up
+	 * for the gap, then the second has its whole time */
+	say("its games", false);
+	say("it has errors", false);
+	run(300);
+	ck(hometoast_stands() && !strcmp(head, "its games"), "the first of two comes first");
+	t0 = now - 300;
+	while (hometoast_stands() && now - t0 < 20000) run(1);
+	ck(now - t0 >= DS_MS_HOLD_SHORT && !strcmp(head, "its games"), "and stands for its whole time with one behind it");
+	t0 = now;
+	while (!hometoast_stands() && now - t0 < 20000) run(1);
+	ck(now - t0 >= HOMETOAST_GAP_MS && now - t0 < 1000 && !strcmp(head, "it has errors"), "the second comes after it is gone");
+	t0 = now;
+	while (hometoast_on() && now - t0 < 20000) run(1);
+	ck(now - t0 >= DS_MS_HOLD_SHORT - DS_MS_QUICK, "and has its whole time too");
+	run(1000);
+	whole("two said at once");
 
 	/* One pressed over another, where it is */
 	say("plays next", true);
