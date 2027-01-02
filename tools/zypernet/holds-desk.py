@@ -11,7 +11,8 @@ the link is back, with no press, and both games run on. MENU on the page opens
 that player's own menu, and a break under a pause shows on the other one and
 goes again. X leaves the match at any moment. Nobody comes back: after two
 minutes the match is over on both, which say "Link lost", and the saves are as
-they were. On Wireless nothing of either one reaches the other, as out of range.
+they were. On Wireless nothing of either one reaches the other, as out of range, and
+then the guest's Wi-Fi drops the network and has no address until it is back.
 
 Usage: holds-desk.py [CASE...]"""
 from concurrent.futures import ThreadPoolExecutor
@@ -92,6 +93,24 @@ class Air(Wire):
 
     def plug(self, hs):
         pass
+
+
+class Dropped:
+    """The guest's Wi-Fi drops the host's network, as it does some seconds out of range: the
+    system takes its address away, and gives it one when it has joined again"""
+    name = 'Wireless'
+
+    def __init__(self):
+        self.port = self.at = desk['port']()
+
+    def plug(self, hs):
+        self.file = hs[1].air / '.dropped'
+
+    def cut(self):
+        self.file.touch()
+
+    def mend(self):
+        self.file.unlink()
 
 
 def meets(host, guest, way):
@@ -201,6 +220,7 @@ CASES = {
     'USB Cable': (('pixel2', 'r36s'), Cable, (moment, breaks, moment, menus, leaves)),
     'USB Cable, never back': (('r36s', 'brick'), Cable, (never,)),
     'Wireless': (('pixel2', 'brick'), Air, (moment, breaks, menus, leaves)),
+    'Wireless, the guest drops it': (('brick', 'r36s'), Dropped, (breaks, menus, leaves)),
 }
 
 

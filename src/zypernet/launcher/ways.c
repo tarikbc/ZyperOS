@@ -228,8 +228,12 @@ zn_path_state zn_path_tick(zn_path *p, unsigned now)
 bool zn_path_again(zn_path *p, unsigned now)
 {
 	/* The cable's two ends find each other in the ticks, as at first
-	 * (sharecable.h: out, it waits for the next plug) */
-	if (p->state != ZN_PATH_LOST || !p->peer || p->way != ZN_WAY_CABLE) return false;
+	 * (sharecable.h: out, it waits for the next plug). The guest's Wi-Fi stays
+	 * asked for the host's network alone until the join's end, and the system
+	 * takes its address away at a drop and asks for one at the next join
+	 * (wifi-dhcp). The host's own network that went is gone. */
+	if (p->state != ZN_PATH_LOST || !p->peer) return false;
+	if (p->way != ZN_WAY_CABLE && (p->way != ZN_WAY_OWN || p->host)) return false;
 	p->state = ZN_PATH_COMING;
 	p->since = now;
 	return true;

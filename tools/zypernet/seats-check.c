@@ -2083,6 +2083,64 @@ static zn_own air(const char *tag, const char *name, const char *bssid)
 	return o;
 }
 
+/* A guest's Wi-Fi drops the host's network, and the system takes its address
+ * away: it is joined again for as long as the match waits, with the same address
+ * or another one. The host's own network that went is gone. */
+static void held_radio(void)
+{
+	static const char *const again[] = { "10.42.1.20", "10.42.1.21" };
+	static mp_room room;
+	const zn_own net = air("NES", "A 0001", "02:00:00:00:00:01");
+	char want[64];
+	int fd[2];
+
+	for (int i = 0; i < 2; i++) {
+		fresh();
+		memset(&room, 0, sizeof room);
+		CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, fd) && !fcntl(fd[0], F_SETFL, O_NONBLOCK));
+		g_join = 1;
+		g_join_addr = again[0];
+		snprintf(g_net, sizeof g_net, "%s", again[0]);
+		CHECK(zn_path_own(&room.path, &net, false, g_clock) && zn_path_tick(&room.path, g_clock) == ZN_PATH_UP);
+		room.session.stage = MP_READY;
+		room.session.fd = fd[0];
+		room.session.link = -1;
+		zn_match_room(&room);
+		CHECK(write(fd[1], "BACK\n", 5) == 5);
+		zn_tick(g_clock + 10);
+		zn_tick(g_clock + 20);
+		CHECK(told(fd[1], "WAY 10.42.1.20 " ZN_HOTSPOT_ADDR "\n"));
+		g_join = 0;
+		g_join_addr = "";
+		g_net[0] = '\0';
+		zn_tick(g_clock + 1100);
+		CHECK(told(fd[1], "WAY\n") && room.path.state == ZN_PATH_COMING);
+		/* Longer than one join may take, and it is looked for still */
+		for (unsigned ms = 1200; ms < 100000; ms += 100) zn_tick(g_clock + ms);
+		CHECK(told(fd[1], "") && room.path.state == ZN_PATH_COMING);
+		g_join = 1;
+		g_join_addr = again[i];
+		snprintf(g_net, sizeof g_net, "%s", again[i]);
+		for (unsigned ms = 100000; ms < 103000; ms += 100) zn_tick(g_clock + ms);
+		snprintf(want, sizeof want, "WAY %s " ZN_HOTSPOT_ADDR "\n", again[i]);
+		CHECK(told(fd[1], want) && room.path.state == ZN_PATH_UP);
+		zn_match_way(NULL);
+		zn_path_close(&room.path);
+		close(fd[0]);
+		close(fd[1]);
+		/* One join from its start to the match's end */
+		static const char *const all[] = { "join ZyperOS-NES-A 0001 02:00:00:00:00:01", "join_end", NULL };
+		CHECK(log_is(0, all));
+	}
+	fresh();
+	zn_path p = { .way = ZN_WAY_NONE };
+	g_hs = HOTSPOT_UP;
+	CHECK(zn_path_own(&p, &net, true, g_clock) && zn_path_tick(&p, g_clock) == ZN_PATH_UP && !zn_path_again(&p, g_clock));
+	g_hs = HOTSPOT_OFF;
+	CHECK(zn_path_tick(&p, g_clock + 100) == ZN_PATH_LOST && !zn_path_again(&p, g_clock + 100) && p.state == ZN_PATH_LOST);
+	zn_path_close(&p);
+}
+
 /* A row stays while its handheld waits, and the cursor goes with it */
 static void near_list(void)
 {
@@ -2416,6 +2474,7 @@ int main(void)
 	network_joins();
 	network_failures();
 	held_way();
+	held_radio();
 	other_handheld();
 	own_names();
 	near_list();

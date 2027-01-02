@@ -318,6 +318,10 @@ static const char *desk_air(void)
  * (tools/zypernet/reach-check.py) */
 static const char *desk_addr(bool host)
 {
+	char gone[CFG_STR * 2];
+
+	/* A guest that its Wi-Fi dropped (tools/zypernet/holds-desk.py) */
+	if (!host && snprintf(gone, sizeof gone, "%s/.dropped", desk_air()) < (int)sizeof gone && !access(gone, F_OK)) return "";
 	const char *at = getenv(host ? "ZYPEROS_DESK_AIR_HOST" : "ZYPEROS_DESK_AIR_SELF");
 	return at && *at ? at : "127.0.0.1";
 }
@@ -429,8 +433,7 @@ static bool join_start(const zn_own *net)
 static int join_poll(char *addr, size_t n)
 {
 	if (!desk_air()) return ownnet_join_poll(addr, (unsigned)n);
-	snprintf(addr, n, "%s", desk_addr(false));
-	return 1;
+	return snprintf(addr, n, "%s", desk_addr(false)) > 0;
 }
 
 /* The saved networks back, and the radio down again if the first scan found
