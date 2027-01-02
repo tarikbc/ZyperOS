@@ -139,9 +139,14 @@ static bool write_sys(const char *path, const char *value)
 		return false;
 	}
 #endif
-	fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC);
+	fd = open(path, O_WRONLY | O_CLOEXEC);
 	if (fd < 0) return false;
 	ok = bt_write(fd, value, strlen(value));
+#ifdef ZT_HOST
+	/* A file of the check's tree keeps the rest of a longer word. It is cut
+	 * after the write: one of /sys is never empty for who reads it */
+	if (ok && ftruncate(fd, (off_t)strlen(value))) ok = false;
+#endif
 	err = errno;
 	if (close(fd)) return false;
 	errno = err;
