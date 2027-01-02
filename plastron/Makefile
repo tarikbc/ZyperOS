@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check battery-level-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check rtl8188eu-link-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check battery-level-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -748,6 +748,25 @@ battery-level-check:
 			$(BATTERY_LEVEL_BOARD)/battery-level-check.c && \
 		$(BATTERY_LEVEL_OUT)/check
 
+# What the RTL8188EU adapters' driver tells cfg80211 of its link
+# (board/zyperos/rtl8188eu-link-check.c): the driver's own functions as they
+# stand with the package's 0001 (rtl8188eu-link-driver.c), the package's other
+# patches put on them as the image build does, with no line guessed, and what
+# comes out run on this computer against Linux 7.1.2's own
+# (rtl8188eu-link-sme.c). `make rtl8188eu-link-check RTL8188EU_LINK_PATCHES=`
+# is the driver without them. No Docker, no kernel, no adapter. Into out/.
+RTL8188EU_LINK_BOARD := buildroot/board/zyperos
+RTL8188EU_LINK_PATCHES = $(filter-out %/0001-Fix-build-for-kernel-7.1.patch,$(sort $(wildcard $(RTL8188EU_LINK_BOARD)/patches/rtl8188eu/*.patch)))
+RTL8188EU_LINK_OUT := out/rtl8188eu-link-check
+rtl8188eu-link-check:
+	@rm -rf $(RTL8188EU_LINK_OUT) && mkdir -p $(RTL8188EU_LINK_OUT) && \
+		awk -v out=$(RTL8188EU_LINK_OUT)/ '/^\/\* FILE / { f = out $$3; next } f { print > f }' \
+			$(RTL8188EU_LINK_BOARD)/rtl8188eu-link-driver.c && \
+		for p in $(RTL8188EU_LINK_PATCHES); do patch -s -p1 -F0 -d $(RTL8188EU_LINK_OUT) < "$$p" || exit 1; done && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(RTL8188EU_LINK_OUT) -o $(RTL8188EU_LINK_OUT)/check \
+			$(RTL8188EU_LINK_BOARD)/rtl8188eu-link-check.c && \
+		$(RTL8188EU_LINK_OUT)/check
+
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its
 # kernel patch as they stand (rk817_rest_uv and rk817_start_from, with
@@ -764,10 +783,12 @@ battery-level-check:
 # RK817_EXT_OVER_UA, with the launcher's CH_MA_OVER beside it), a charge while
 # off out of the wear6-off-charge patch (rk817_charged_while_off), a level the
 # voltage rules out of the wear7-ruled-out patch (rk817_most_uv,
-# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), the
-# driver's own update with the marks it keeps, put together from all nine
-# (rk817_empty_cal and the rest, scripts/rk817-text.py), and the OCV table, the internal resistance and
-# the charge's end current out of its device tree, with the R36S's and the
+# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), a
+# start on an empty battery out of the wear9-empty-follows patch
+# (rk817_start_empty), the driver's own update with the marks it keeps, put
+# together from all eleven (rk817_empty_cal and the rest,
+# scripts/rk817-text.py), and the OCV table, the internal resistance and the
+# charge's end current out of its device tree, with the R36S's and the
 # clones' battery values out of theirs, every RK3326 tree's table and
 # resistance (one that names no resistance has the R36S's), and which trees ask
 # for the last rule (zyperos,level-ruled-out). No Docker, no kernel, no device.
@@ -801,6 +822,9 @@ RULED_OUT_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear7-ruled-out
 # and what the log says as the RK817's own charger ends a charge
 # (rk817_log_charge_end), right before the level it sets to 100%
 CHARGE_END_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear9-charge-end.patch
+# and the level that follows an empty battery down, with a start on one
+# (rk817_start_empty), which needs all ten before it
+EMPTY_FOLLOWS_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear9-empty-follows.patch
 # with the R36S's battery (its design maximum, resistance and the voltage its
 # own OCV table calls 100%) and the clones' design maximum, out of their trees
 R36S_BATTERY_DTSI := buildroot/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi
@@ -811,7 +835,7 @@ CLONE_ZYPEROS_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-r36s-clone-zype
 G350_ZYPEROS_DTS := buildroot/board/g350/dts/rk3326-batlexp-g350-zyperos.dts
 RK3326_TREES := $(sort $(wildcard $(foreach b,px2 g350 r36s,$(addprefix buildroot/board/$(b)/,dts/*.dts dts/*.dtsi overlays/*.dts))))
 SOC_PATCHES := $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH) $(RULED_OUT_PATCH) \
-	$(CHARGE_END_PATCH)
+	$(CHARGE_END_PATCH) $(EMPTY_FOLLOWS_PATCH)
 SOC_PATCH_ORDER := $(notdir $(SOC_PATCHES))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
@@ -842,6 +866,7 @@ start-soc-check:
 		  for f in 'int rk817_most_uv' 'bool rk817_ruled_out_due' 'bool rk817_follow_due'; do \
 			sed -n "/^+static $$f(/,/^+}/s/^+//p" $(RULED_OUT_PATCH); \
 		  done && \
+		  sed -n '/^+static bool rk817_start_empty(/,/^+}/s/^+//p' $(EMPTY_FOLLOWS_PATCH) && \
 		  sed -n 's/^#define BATT_EMPTY_PCT[[:space:]]/#define ZYPEROS_BATT_EMPTY_PCT /p' \
 			$(ZYPEROS_SRC)/src/status.h; \
 		} > $(START_SOC_OUT)/rule.c && \

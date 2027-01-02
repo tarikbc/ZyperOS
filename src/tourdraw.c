@@ -2455,23 +2455,6 @@ void tour_draw(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *h
 	else lesson(r, t, now, hk);
 }
 
-void tour_message(SDL_Renderer *r, const char *s, float op)
-{
-	const ds_theme *t = theme();
-	const float k = 0.96f + 0.04f * op, w = words_w(UI_F_MENU, s) + 112.0f, h = 108.0f;
-	const float x = TOUR_CW / 2.0f - w * k / 2.0f, y = TOUR_CH / 2.0f - h * k / 2.0f;
-
-	if (op <= 0.0f) return;
-	g_op = 1.0f;
-	g_ox = g_oy = 0.0f;
-	rr(r, 0, 0, TOUR_CW, TOUR_CH, 0, col(rgb(t->ink), t->scrim_menu / 255.0f * op));
-	ui_lift_k(r, &(SDL_Rect){ (int)lroundf(x), (int)lroundf(y), (int)lroundf(w * k),
-	                          (int)lroundf(h * k) }, CFG_NO_COLOR, UI_LIFT_PANEL, op);
-	rr(r, x, y, w * k, h * k, DS_RADIUS_PANEL * k, col(rgb(t->surface), op));
-	ring(r, x, y, w * k, h * k, DS_RADIUS_PANEL * k, DS_FRAME * k, col(rgb(t->edge), op));
-	words(r, UI_F_MENU, s, TOUR_CW / 2.0f, TOUR_CH / 2.0f, 0, t->text_soft, op);
-}
-
 void tour_draw_free(void)
 {
 	if (fetch_tex) SDL_DestroyTexture(fetch_tex);

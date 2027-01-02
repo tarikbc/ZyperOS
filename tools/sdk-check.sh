@@ -528,6 +528,19 @@ for id in list-and-details saves network video; do
 		bad "$id: it does not keep the rule for X (Details), or gives a button a job the rule does not name"
 done
 
+# With no renderer named, as `zyper run` starts an app on a computer: the SDK
+# asks for OpenGL ES 2, and a computer that has none gets the one SDL picks.
+# Homebrew's sdl2 is SDL 2 on top of SDL 3 (sdl2-compat), where a driver that
+# is asked for and not there is no renderer at all.
+id=list-and-details
+fresh $id
+printf '20 quit\n' > "$R/keys"
+env -i PATH="$PATH" HOME="${HOME:-/}" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+	ZY_APP_DIR="sdk/examples/$id" ZY_DATA_DIR="$R/data" ZY_FONTS="$B/fonts" ZY_FACTS=sdk/facts/pixel2.txt \
+	ZY_KEYS="$R/keys" "$B/examples/$id" 2> "$R/err" && ! grep -q 'no renderer' "$R/err" &&
+	ok "$id: with no renderer named, a computer without OpenGL ES 2 gets the one SDL picks" ||
+	bad "$id: no renderer where none was named: $(cat "$R/err")"
+
 # list-and-details: the list's moves, a row with a value, the favorite's
 # mark and its note, Delete's question, the empty list, and what it saves
 id=list-and-details

@@ -162,7 +162,7 @@ def run(desk, tmp, card):
         return log().count('mp4: Cannot play ')
 
     def said(name):
-        return any(t.startswith('Cannot play ') and name in t for t in walk.drawn_lines(log()))
+        return (drew := walk.drawn_lines(log())) and any(name in t for t in drew) and 'ZyperOS cannot play this video.' in drew
 
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)

@@ -4,6 +4,8 @@ A player must not see where ZyperOS ends and your app starts. The library draws 
 
 ## Five principles
 
+These serve the [design values](../../docs/system/design-values.md) of ZyperOS, and your app is a part of it. That page shows each value with pictures of what to do and what not to do.
+
 1. **Every press is answered in the next frame.** Nothing waits in silence.
 2. **One meaning for each color.** The accent is the focus. Red-orange is a warning. A color is never used to decorate.
 3. **Motion says where something came from and where it went.** It is short, and nobody waits for it.

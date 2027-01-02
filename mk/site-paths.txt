@@ -74,6 +74,7 @@ design/brand/*
 design/platforms/*
 design/export/web/*
 design/handhelds/*
+design/illustrations/values/*
 design/illustrations/zyper-side/*
 design/systems/original/animations/*
 res/readme/*

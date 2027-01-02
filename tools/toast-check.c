@@ -52,7 +52,7 @@ int main(void)
 					q.head_w = toast_text_room(&q, s, room);
 					q.body_w = form == 5 || form == 8 ? 0 : 10;
 					if (form == 6) q.bodies = 2;
-					if (form == 7) { q.heads = 2; q.bodies = 4; }
+					if (form == 7) { q.heads = 2; q.bodies = TOAST_LINES - 2; }
 					if (form == 8) q.heads = 2;
 					toast_layout(&q, s, &b);
 					c = b.cell;
@@ -63,7 +63,7 @@ int main(void)
 					CK(b.head_base > 0 && b.head_base < b.slab_h && b.body_base < b.slab_h, "a baseline outside");
 					CK(inside(b.tile, &b) && inside(b.art, &b) && inside(b.sign, &b) && inside(b.pic, &b) && inside(b.strip, &b),
 					   "a part outside the slab, scale %g form %d", s, form);
-					CK(b.lines == (form == 5 ? 1 : form == 6 ? 3 : form == 7 ? 6 : 2), "%d lines, form %d", b.lines, form);
+					CK(b.lines == (form == 5 ? 1 : form == 6 ? 3 : form == 7 ? TOAST_LINES : 2), "%d lines, form %d", b.lines, form);
 					for (x = 1; x < b.lines; x++)
 						CK(b.base[x] - b.base[x - 1] >= (int)(37 * s) && b.base[x] + 8 * s <= b.slab_h,
 						   "line %d on the one before it or off the slab, scale %g form %d", x, s, form);

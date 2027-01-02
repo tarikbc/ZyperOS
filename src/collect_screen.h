@@ -40,5 +40,8 @@ bool collect_delete_screen(app *a);
  * Cancel (--collect-delete) */
 void collect_page_preview(app *a, int sel);
 void collect_delete_preview(app *a);
+/* --collect-said K: what these screens say: 0 a name too long, 1 one another
+ * collection has, 2 a change the card did not take */
+void collect_said_preview(int k);
 
 #endif

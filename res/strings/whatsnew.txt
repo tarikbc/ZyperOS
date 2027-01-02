@@ -17,18 +17,18 @@ ko = 새로운 기능
 ru = Что нового
 
 [whatsnew.player_none]
-note = A message titled MP4, when A on MP4 or Shows in What's New finds nothing on the card to play. Music/ and Videos/ are the card's folders, never translated.
-en = Your card has no songs or videos yet. Put songs in Music/ and videos in Videos/.
+note = When A on MP4 or Shows in What's New finds nothing on the card to play. Music/ and Videos/ are the card's folders, never translated. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = No songs or videos on the card yet. Put songs in Music/ and videos in Videos/.
 zh-Hans = 存储卡里还没有歌曲或视频。请把歌曲放入 Music/，视频放入 Videos/。
-es = Tu tarjeta aún no tiene canciones ni videos. Pon las canciones en Music/ y los videos en Videos/.
-pt-BR = Seu cartão ainda não tem músicas nem vídeos. Coloque músicas em Music/ e vídeos em Videos/.
-fr = Aucune musique ni vidéo sur votre carte. Mettez la musique dans Music/ et les vidéos dans Videos/.
-de = Noch keine Songs oder Videos auf der Karte. Songs gehören in Music/, Videos in Videos/.
+es = Aún no hay canciones ni videos. Pon las canciones en Music/ y los videos en Videos/ de la tarjeta.
+pt-BR = Ainda não há músicas nem vídeos. Coloque músicas em Music/ e vídeos em Videos/ no cartão.
+fr = Pas encore de musique ni de vidéos. Sur la carte, mettez la musique dans Music/ et les vidéos dans Videos/.
+de = Noch keine Songs oder Videos. Auf der Karte gehören Songs in Music/, Videos in Videos/.
 ja = カードに曲や動画がまだありません。曲は Music/ に、動画は Videos/ に入れてください。
-it = Sulla scheda non ci sono ancora brani né video. Metti i brani in Music/ e i video in Videos/.
-vi = Thẻ nhớ chưa có bài hát hay video nào. Chép bài hát vào Music/, video vào Videos/.
+it = Ancora nessun brano né video. Sulla scheda, metti i brani in Music/ e i video in Videos/.
+vi = Thẻ chưa có bài hát hay video. Hãy chép bài hát vào Music/, video vào Videos/.
 ko = 카드에 아직 노래나 영상이 없어요. 노래는 Music/, 영상은 Videos/에 넣으세요.
-ru = На карте пока нет музыки и видео. Поместите музыку в Music/, а видео — в Videos/.
+ru = На карте нет музыки и видео. Поместите музыку в Music/, а видео — в Videos/.
 
 [whatsnew.heading]
 note = That page's heading: %s is the name and the version, ZyperOS 1.1.3. Title size: keep it short.

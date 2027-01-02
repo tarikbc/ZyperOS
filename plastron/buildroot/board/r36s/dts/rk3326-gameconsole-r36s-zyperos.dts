@@ -125,7 +125,9 @@
  * (rk817_charger.c, patches/linux/9-px2-rk817-wear7-ruled-out.patch). The
  * boards of this tree and of the clones' come with batteries nobody can know
  * and charge in two ways, so a wrong level can stay over a start. The Y3506's
- * tree has it from here. Not in the Pixel 2's tree.
+ * tree has it from here. Not in the Pixel 2's tree. With it the level also
+ * follows an empty battery down, and a start on one begins at 0%
+ * (9-px2-rk817-wear9-empty-follows.patch).
  */
 &rk817_charger {
 	zyperos,level-ruled-out;

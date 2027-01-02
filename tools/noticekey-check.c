@@ -84,6 +84,37 @@ static void same_key(SDL_Surface *screen, SDL_Renderer *r, const char *dev, cons
 	}
 }
 
+/* Words of the launcher's own over a game: whole on two lines and three, three
+ * at most, and inside the panel and what Diatom takes. A name is one line, cut. */
+static void lines_of(const char *dev, const char *path)
+{
+	static const struct { const char *body; bool whole; int lines; } L[] = {
+		{ "On", true, 2 },
+		{ "Both players, open two-player mode in the game, and then start it again.", true, 3 },
+		{ "One of them.\nAnd a further fact.\nAnd one more.\nAnd the last.", true, NOTICE_GAME_LINES },
+		{ "Both players, open two-player mode in the game, and then start it again.", false, 2 },
+	};
+
+	for (size_t i = 0; i < sizeof L / sizeof L[0]; i++) {
+		const notice n = { .head = "Multiplayer", .body = L[i].body, .art = TOASTART_PAD, .whole = L[i].whole };
+		const int lines = notice_render(&n, path, 0);
+		unsigned char h[8] = { 0 };
+		FILE *f = fopen(path, "rb");
+		const float u = notice_scale();
+		int w = 0, tall = 0;
+
+		if (f) {
+			if (fread(h, 1, 8, f) == 8) { w = h[4] | h[5] << 8; tall = h[6] | h[7] << 8; }
+			fclose(f);
+		}
+		if (lines != L[i].lines || !w || w > (int)(ZYPEROS_SCREEN_W * u) * 7 / 8 || tall > 256) {
+			printf("noticekey: FAIL: %s, \"%.20s...\": %d lines for %d, %d by %d\n", dev, L[i].body, lines,
+			       L[i].lines, w, tall);
+			fails++;
+		}
+	}
+}
+
 int main(void)
 {
 #define ONE(id) &device_profile_##id,
@@ -142,6 +173,7 @@ int main(void)
 			}
 			i18n_set(0);
 		}
+		lines_of(dev[d]->id, path);
 	}
 	ds_keys_menu_as(IN_NONE);
 	if (ui_button_surface("DPAD", 48, theme()) || ui_button_surface("VOL", 48, theme()) ||

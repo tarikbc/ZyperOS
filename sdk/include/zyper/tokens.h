@@ -210,8 +210,8 @@
 #define ZY_MS_TURN_CURVE           ZY_CURVE_TURN
 #define ZY_MS_FADE_OUT             200   /* the bar, a notice going away */
 #define ZY_MS_FADE_OUT_CURVE       ZY_CURVE_FADE
-#define ZY_MS_HOLD_SHORT           1600  /* a one-line message */
-#define ZY_MS_HOLD_LONG            2200  /* a two-line message */
+#define ZY_MS_HOLD_SHORT           1600  /* a toast of one line */
+#define ZY_MS_HOLD_LONG            2200  /* a toast of two lines */
 #define ZY_MS_SLIDE_HOLD           1400  /* a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee) */
 #define ZY_MS_SLIDE_END            900   /* ...and still at its far end before it slides back */
 

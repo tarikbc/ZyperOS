@@ -420,8 +420,6 @@ void about_screen(app *a)
 		                             a->in.held[IN_L2] && a->in.held[IN_R2],
 		                             plat_now_ms())) {
 			bool on = !devmode_unlocked(db_dev());
-			menu_row said[2] = { { T(on ? S_DEVMODE_IS_ON : S_DEVMODE_IS_OFF), NULL, false },
-			                     { T(S_DEVMODE_WHERE), NULL, false } };
 
 			devmode_set(db_dev(), on);
 			/* off: the port kept for SSH over USB let go, its SSH ends at
@@ -429,7 +427,7 @@ void about_screen(app *a)
 			dev_usb_apply();
 			fprintf(stderr, "devmode: %s\n", on ? "on" : "off");
 			uisound_play(DS_SOUND_ACCEPT);
-			timed_message(a, T(S_SYSMENU_DEVELOPER), said, on ? 2 : 1, 0, MENU_ZYPEROS);
+			dev_mode_say(on);
 			v.refreshed = 0;                  /* the row, at once */
 		}
 		/* Every page with rows, taller than the panel: Up and Down walk

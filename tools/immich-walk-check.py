@@ -605,7 +605,7 @@ def no_network(binary, desk, rs, dw, tmp):
         check(w.press('a') and waits(lambda: kept().get('immich.backup') == '1') and w.to('down', 'Back Up Now', 'Immich'), 'and on again')
         w.afresh()
         w.press('a')
-        check(says('Connect to Wi-Fi'), 'Back Up Now says what it needs')
+        check(says('Not on Wi-Fi'), 'Back Up Now says what it needs')
         # The message goes by itself, and the rows are drawn again
         w.afresh()
         check(says('Photos Here') and w.to('down', 'Disconnect', 'Immich'), 'Disconnect is there')

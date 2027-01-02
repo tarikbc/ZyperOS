@@ -72,12 +72,6 @@ typedef struct {
  * It clears to the ground itself. Nothing for a tour that is over. */
 void tour_draw(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *h);
 
-/* A one-line message, DESIGN.md 11.8, at `op` of the way in: a menu panel
- * holding one row over **scrim.menu**, from 96% of its size and clear, as a
- * panel opens (8.2). For "Show Tutorial is in MENU." after a skip, over the
- * shelf. */
-void tour_message(SDL_Renderer *r, const char *s, float op);
-
 /* A choice shown because the focus rests on it (src/restdemo.h), in the
  * tutorial's screensaver step and in Screensaver Shows' list in MENU
  * (src/saver_choice.c), on the screen's canvas. The ring round the small

@@ -14,6 +14,7 @@ new piece, its context with it. Out come:
 - rk817_full_charges: what each place that sets RK817_NV_FULL, a full charge,
   does to the flags;
 - rk817_start_flags: what a start makes of the flags;
+- rk817_start_at_end: what a start on an empty battery sets;
 - rk817_probe_marks: whether the board's device tree asks for a level the
   voltage rules out;
 - rk817_log_charge_end, whole, and rk817_charge_end: its call with the level's
@@ -112,6 +113,10 @@ def main():
                     last(pieces, r"\tlearns = .*charger->nv_flags.*;", r";", "a start's measures")[:1] +
                     last(pieces, r"\tif \(\(from == RK817_START_VOLTAGE && !keeps_full\)",
                          r"learns << RK817_NV_LEARNS_SHIFT\);", "a start's flags"))
+
+    end = last(pieces, r"\t\t/\* The voltage's level, not one counted from a full charge \*/", r"^\t}",
+               "a start on an empty battery")
+    out += function("static void rk817_start_at_end(struct rk817_charger *charger)", end[:-1])
 
     # The statement that sets it with what it hangs on: all since the comment
     for piece in reversed(pieces):

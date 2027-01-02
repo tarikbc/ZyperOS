@@ -117,17 +117,17 @@ ru = Сбой сохранения игры
 
 [popup.srm_failed_body]
 note = Under popup.srm_failed_head: what to do, the memory card may be full or faulty. Short: the large line, no full stop.
-en = Check the card
-zh-Hans = 请检查存储卡
-es = Revisa la tarjeta
-pt-BR = Verifique o cartão
-fr = Vérifiez la carte
-de = Prüfe die Karte
-ja = カードを確認してください
-it = Controlla la scheda
-vi = Hãy kiểm tra thẻ nhớ
-ko = 카드를 확인하세요
-ru = Проверьте карту
+en = Check the card.
+zh-Hans = 请检查存储卡。
+es = Revisa la tarjeta.
+pt-BR = Verifique o cartão.
+fr = Vérifiez la carte.
+de = Prüfe die Karte.
+ja = カードを確認してください。
+it = Controlla la scheda.
+vi = Hãy kiểm tra thẻ nhớ.
+ko = 카드를 확인하세요.
+ru = Проверьте карту.
 
 [popup.load_failed]
 note = The pop-up when SELECT+L1 could not load the state (made by another version of the emulator), first line; under it the slot. Also over a game as it starts, when the state it was to go on from does not load: under it popup.corestate_body.
@@ -187,17 +187,17 @@ ru = Язык игры изменён
 
 [popup.dslang_body]
 note = Under popup.dslang_head: the game started from the beginning, not where it was left; its in-game saves are kept.
-en = Started fresh
-zh-Hans = 已从头开始
-es = Empezó desde el principio
-pt-BR = Começou do início
-fr = Démarré depuis le début
-de = Von vorn gestartet
-ja = 最初から始めました
-it = Ripartito dall'inizio
-vi = Đã chơi lại từ đầu
-ko = 처음부터 시작했습니다
-ru = Игра запущена с начала
+en = Started fresh.
+zh-Hans = 已从头开始。
+es = Empezó desde el principio.
+pt-BR = Começou do início.
+fr = Démarré depuis le début.
+de = Von vorn gestartet.
+ja = 最初から始めました。
+it = Ripartito dall'inizio.
+vi = Đã chơi lại từ đầu.
+ko = 처음부터 시작했습니다.
+ru = Игра запущена с начала.
 
 [popup.corestate_head]
 note = Over a game as it starts, first line, when its resume point was left by the system's other core (the Core row, sysmenu.core): that core's save state does not load on this one, so the game starts from the beginning (src/corestate.h). Under it popup.corestate_body. The term is the row's own name.
@@ -215,17 +215,17 @@ ru = Ядро изменено
 
 [popup.corestate_body]
 note = Under popup.corestate_head, and under popup.load_failed when a game's resume point does not load: the game started from the beginning, not where it was left; its in-game saves are kept.
-en = Started fresh
-zh-Hans = 已从头开始
-es = Empezó desde el principio
-pt-BR = Começou do início
-fr = Démarré depuis le début
-de = Von vorn gestartet
-ja = 最初から始めました
-it = Ripartito dall'inizio
-vi = Đã chơi lại từ đầu
-ko = 처음부터 시작했습니다
-ru = Игра запущена с начала
+en = Started fresh.
+zh-Hans = 已从头开始。
+es = Empezó desde el principio.
+pt-BR = Começou do início.
+fr = Démarré depuis le début.
+de = Von vorn gestartet.
+ja = 最初から始めました。
+it = Ripartito dall'inizio.
+vi = Đã chơi lại từ đầu.
+ko = 처음부터 시작했습니다.
+ru = Игра запущена с начала.
 
 [popup.bios_head]
 note = Over a Nintendo DS or Game Boy Advance game as it starts, first line, when its resume point was made with other BIOS files than this handheld's Bios folder has (DS BIOS dumps or none; the GBA's official BIOS, gba_bios.bin, taken out since): the core cannot go on from it, so the game starts from its own in-game save (src/dsbios.h, src/gbabios.h). Under it popup.bios_body. When the device that made it is known, popup.bios_head_from says it instead.
@@ -257,17 +257,17 @@ ru = Создано на %s с другим BIOS
 
 [popup.bios_body]
 note = Under popup.bios_head or popup.bios_head_from: the game started from its own in-game save (its battery save), not from where it was left on the other device. Short: the large line.
-en = Started from the game's save
-zh-Hans = 已从游戏存档开始
-es = Empezó desde la partida
-pt-BR = Começou do save do jogo
-fr = Reprise depuis la sauvegarde
-de = Vom Spielstand gestartet
-ja = ゲームのセーブから始めました
-it = Partito dal salvataggio
-vi = Bắt đầu từ bản lưu game
-ko = 게임 저장 데이터로 시작했어요
-ru = Запуск из сохранения игры
+en = Started from the game's save.
+zh-Hans = 已从游戏存档开始。
+es = Empezó desde la partida.
+pt-BR = Começou do save do jogo.
+fr = Reprise depuis la sauvegarde.
+de = Vom Spielstand gestartet.
+ja = ゲームのセーブから始めました。
+it = Partito dal salvataggio.
+vi = Bắt đầu từ bản lưu game.
+ko = 게임 저장 데이터로 시작했어요.
+ru = Запуск из сохранения игры.
 
 [popup.savechanged_head]
 note = Over a game as it starts, first line, when its in-game save (its battery save, the .srm file) is not the one its resume point was made with: a save put in over File Transfer or from a computer, or one from another emulator. The resume point would bring back the old save, so the game starts from the save on the card instead (src/resumesave.h). Under it popup.savechanged_body. Short.
@@ -285,17 +285,17 @@ ru = Сохранение игры изменилось
 
 [popup.savechanged_body]
 note = Under popup.savechanged_head: the game started from its in-game save on the card, not from where it was left. Short: the large line.
-en = Started from the game's save
-zh-Hans = 已从游戏存档开始
-es = Empezó desde la partida
-pt-BR = Começou do save do jogo
-fr = Reprise depuis la sauvegarde
-de = Vom Spielstand gestartet
-ja = ゲームのセーブから始めました
-it = Partito dal salvataggio
-vi = Bắt đầu từ bản lưu game
-ko = 게임 저장 데이터로 시작했어요
-ru = Запуск из сохранения игры
+en = Started from the game's save.
+zh-Hans = 已从游戏存档开始。
+es = Empezó desde la partida.
+pt-BR = Começou do save do jogo.
+fr = Reprise depuis la sauvegarde.
+de = Vom Spielstand gestartet.
+ja = ゲームのセーブから始めました。
+it = Partito dal salvataggio.
+vi = Bắt đầu từ bản lưu game.
+ko = 게임 저장 데이터로 시작했어요.
+ru = Запуск из сохранения игры.
 
 [popup.stick]
 note = The pop-up as R2 turns a PSP game's d-pad into its analog stick or back, first line: the PSP's analog stick. Under it popup.stick_on or popup.stick_off.
@@ -397,17 +397,17 @@ ru = Диск %d · сторона %c
 
 [popup.disk_eject_first]
 note = Under popup.disk_side when L1 is pressed with the disk in the drive: the core turns a disk only while it is out, and R1 takes it out (controls.eject_disk). R1 is the button's name as printed (never translated).
-en = Eject it first with R1
-zh-Hans = 请先用 R1 弹出磁盘
-es = Expúlsalo antes con R1
-pt-BR = Ejete-o antes com R1
-fr = Éjectez-le d'abord avec R1
-de = Wirf sie zuerst mit R1 aus
-ja = 先に R1 で取り出してください
-it = Prima espellilo con R1
-vi = Hãy lấy đĩa ra trước bằng R1
-ko = 먼저 R1으로 꺼내세요
-ru = Сначала извлеките кнопкой R1
+en = Eject it first with R1.
+zh-Hans = 请先用 R1 弹出磁盘。
+es = Expúlsalo antes con R1.
+pt-BR = Ejete-o antes com R1.
+fr = Éjectez-le d'abord avec R1.
+de = Wirf sie zuerst mit R1 aus.
+ja = 先に R1 で取り出してください。
+it = Prima espellilo con R1.
+vi = Hãy lấy đĩa ra trước bằng R1.
+ko = 먼저 R1으로 꺼내세요.
+ru = Сначала извлеките кнопкой R1.
 
 [popup.alone]
 note = Heading of a pop-up over a running game that nobody has touched: the handheld turns off in this many seconds, counted down from 20 to 1. Under it is popup.alone_body. Short, for the pop-up.
@@ -425,14 +425,14 @@ ru = Выключение через %d с
 
 [popup.alone_body]
 note = Under popup.alone: any press keeps the handheld on. The press does nothing in the game. The large line of the pop-up: no longer than the German one, or it is cut.
-en = Press any button to stay on
-zh-Hans = 按任意键保持开机
-es = Presiona un botón para seguir
-pt-BR = Aperte um botão e continue
-fr = Appuyez pour continuer
-de = Taste drücken, um anzulassen
-ja = ボタンを押せば切れません
-it = Premi un tasto e continua
-vi = Nhấn một nút để chơi tiếp
-ko = 아무 버튼이나 누르면 계속 켜져요
-ru = Любая кнопка — не выключать
+en = Press any button to stay on.
+zh-Hans = 按任意键保持开机。
+es = Presiona un botón para seguir.
+pt-BR = Aperte um botão e continue.
+fr = Appuyez pour continuer.
+de = Taste drücken, um anzulassen.
+ja = ボタンを押せば切れません。
+it = Premi un tasto e continua.
+vi = Nhấn một nút để chơi tiếp.
+ko = 아무 버튼이나 누르면 계속 켜져요.
+ru = Любая кнопка — не выключать.

@@ -8,6 +8,9 @@
 #include <string.h>
 
 #include "app.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"
+#endif
 #include "look.h"
 #include "mp4c.h"
 #include "platform.h"
@@ -18,13 +21,17 @@
 #include "ui.h"
 #include "uisound.h"
 
+/* A wait's, which the frame after it ends: longer than any */
+#define WAIT_HOLD_MS 600000u
+#define KEEP_HOLD_MS 0x3fffffffu      /* until it is let go (hometoast_keep) */
+
 /* The key's glyph, a foot hint's */
 #define KEY_SIZE NOTICE_KEY_SIZE
 
 typedef struct {
 	toastart_id art;
 	toast_tone tone;
-	bool gray, square, quiet, whole, secret;
+	bool gray, square, quiet, whole, secret, wait, keep;
 	char head[256], body[512], picture[CFG_STR * 2], key[12], word[48];
 	unsigned hold;
 } item;
@@ -34,6 +41,7 @@ static int g_n;
 static songpop g_life;                 /* the first one's: its times alone, no words */
 static bool g_said;                    /* the first one has come up */
 static bool g_stands;                  /* and was drawn at rest (hometoast_stands) */
+static enum { WAIT_NEW, WAIT_DRAWN, WAIT_OVER } g_wait;   /* a wait's (hometoast_wait): its one frame */
 static Uint32 g_gone_at;               /* when the last one went; 0 none yet */
 
 /* A toast's pixels, for the theme and the words they were made for */
@@ -65,6 +73,30 @@ static void first_gone(void)
 	songpop_hide(&g_life);
 	g_said = g_stands = false;
 	if (g_n > 0) memmove(g_q, g_q + 1, (size_t)--g_n * sizeof *g_q);
+#ifdef ZYPEROS_DESK
+	desk_note_message(NULL);
+#endif
+}
+
+/* `it` at `i`, the ones from there on after it, the oldest waiting dropped for
+ * it when there is no place. At the head, the one up waits its turn again. */
+static void put_in(const item *it, int i)
+{
+	if (i == 0 && g_n) {
+		px_drop();
+		songpop_hide(&g_life);
+		g_said = g_stands = false;
+	}
+	if (g_n == 1 + HOMETOAST_WAIT) {
+		const int old = i == 0 ? 0 : 1;
+
+		memmove(g_q + old, g_q + old + 1, (size_t)(g_n - 1 - old) * sizeof *g_q);
+		g_n--;
+		if (i > old) i--;
+	}
+	memmove(g_q + i + 1, g_q + i, (size_t)(g_n - i) * sizeof *g_q);
+	g_q[i] = *it;
+	g_n++;
 }
 
 bool hometoast_on(void) { return g_n > 0; }
@@ -114,6 +146,8 @@ static unsigned first_hold(void)
 {
 	int lines;
 
+	if (g_q[0].wait) return WAIT_HOLD_MS;
+	if (g_q[0].keep) return KEEP_HOLD_MS;
 	if (g_q[0].hold) return g_q[0].hold;
 	lines = px_make() ? g_first.box.lines : 1;
 	return lines < 2 ? DS_MS_HOLD_SHORT : DS_MS_HOLD_LONG + (unsigned)(lines - 2) * DS_MS_HOLD_LINE;
@@ -140,14 +174,15 @@ void hometoast_show(const notice *n, const char *key, const char *word, unsigned
 				px_drop();
 				g_stands = false;
 			}
-			if (i == 0 && g_said) songpop_show(&g_life, NULL, NULL, first_hold(), plat_now_ms());
+			if (i == 0 && g_said) {
+				songpop_show(&g_life, NULL, NULL, first_hold(), plat_now_ms());
+#ifdef ZYPEROS_DESK
+				desk_note_message(it.head);
+#endif
+			}
 			return;
 		}
-	if (g_n == 1 + HOMETOAST_WAIT) {
-		memmove(g_q + 1, g_q + 2, (HOMETOAST_WAIT - 1) * sizeof *g_q);
-		g_n--;
-	}
-	g_q[g_n++] = it;
+	put_in(&it, g_n && g_q[g_n - 1].keep ? g_n - 1 : g_n);
 }
 
 /* The slab with its words, once, on a texture of the toast's own size in the
@@ -204,6 +239,33 @@ static SDL_FRect stands(const made *m, float rise)
 	return at;
 }
 
+/* How much of `s` is its title, and where what comes after it begins: to a line
+ * break, or to the first sentence's end, its full stop left out, the only
+ * sentence's too. A script that has no spaces has none after its marks either. */
+static size_t sentence(const char *s, const char **next)
+{
+	static const struct { const char *mark; bool stop; } END[] = {
+		{ "\n", true }, { ". ", true }, { "! ", false }, { "? ", false },
+		{ "\u3002", true }, { "\uff01", false }, { "\uff1f", false } };
+
+	for (const char *p = s; *p; p++)
+		for (size_t i = 0; i < sizeof END / sizeof *END; i++) {
+			const size_t n = strlen(END[i].mark), space = END[i].mark[n - 1] == ' ';
+
+			if (strncmp(p, END[i].mark, n) || !p[n]) continue;
+			*next = p + n;
+			return (size_t)(p - s) + (END[i].stop ? 0 : n - space);
+		}
+	*next = s + strlen(s);
+	if (*next - s >= 3 && !strcmp(*next - 3, "...")) return (size_t)(*next - s);
+	for (size_t i = 0; i < sizeof END / sizeof *END; i++) {
+		const size_t n = strcspn(END[i].mark, " ");
+
+		if (END[i].stop && *next - s > (ptrdiff_t)n && !strncmp(*next - n, END[i].mark, n)) return (size_t)(*next - s) - n;
+	}
+	return (size_t)(*next - s);
+}
+
 void hometoast_say(toastart_id art, toast_tone tone, const char *text, bool quiet)
 {
 	const char *nl = strchr(text, '\n');
@@ -212,6 +274,85 @@ void hometoast_say(toastart_id art, toast_tone tone, const char *text, bool quie
 	snprintf(head, sizeof head, "%.*s", nl ? (int)(nl - text) : (int)strlen(text), text);
 	hometoast_show(&(notice){ .head = head, .body = nl ? nl + 1 : NULL, .art = art, .tone = tone,
 	                          .quiet = quiet, .whole = true }, NULL, NULL, 0);
+}
+
+void hometoast_sentences(toastart_id art, toast_tone tone, const char *text, bool quiet)
+{
+	const char *rest;
+	char head[sizeof g_q[0].head];
+	const size_t n = sentence(text, &rest);
+
+	ui_fit_drawn(text);    /* in two parts, said whole to the host's check */
+	snprintf(head, sizeof head, "%.*s", (int)n, text);
+	hometoast_show(&(notice){ .head = head, .body = rest, .art = art, .tone = tone,
+	                          .quiet = quiet, .whole = true }, NULL, NULL, 0);
+}
+
+void hometoast_about(toastart_id art, toast_tone tone, const char *about, const char *text, bool quiet)
+{
+	char body[sizeof g_q[0].body];
+
+	ui_fit_drawn(text);    /* its full stop may be new to it */
+	hometoast_show(&(notice){ .head = about, .body = i18n_sentence(text, body, sizeof body), .art = art, .tone = tone,
+	                          .quiet = quiet, .whole = true }, NULL, NULL, 0);
+}
+
+void hometoast_wait(toastart_id art, const char *text)
+{
+	const char *nl = strchr(text, '\n');
+	item it = { .art = art, .quiet = true, .whole = true, .wait = true };
+
+	snprintf(it.head, sizeof it.head, "%.*s", nl ? (int)(nl - text) : (int)strlen(text), text);
+	snprintf(it.body, sizeof it.body, "%s", nl ? nl + 1 : "");
+	redraw_now();
+	g_wait = WAIT_NEW;
+	if (g_n && g_q[0].quiet) {
+		if (strcmp(g_q[0].head, it.head) || strcmp(g_q[0].body, it.body) || g_q[0].art != it.art) {
+			px_drop();
+			g_stands = false;
+		}
+		g_q[0] = it;
+		if (g_said) songpop_show(&g_life, NULL, NULL, first_hold(), plat_now_ms());
+		return;
+	}
+	put_in(&it, 0);
+}
+
+void hometoast_keep(toastart_id art, toast_tone tone, const char *text)
+{
+	const int i = g_n - 1;
+	const bool has = g_n && g_q[i].keep;
+	item it = { .art = art, .tone = tone, .whole = true, .keep = true };
+	const char *rest;
+	size_t n;
+
+	if (!text) {
+		if (!has) return;
+		if (i || !g_said) {
+			g_n--;
+		} else {
+			g_q[0].keep = false;
+			g_life.changed_at = plat_now_ms() - g_life.hold_ms;
+		}
+		redraw_now();
+		return;
+	}
+	n = sentence(text, &rest);
+	ui_fit_drawn(text);
+	snprintf(it.head, sizeof it.head, "%.*s", (int)n, text);
+	snprintf(it.body, sizeof it.body, "%s", rest);
+	if (!has) {
+		put_in(&it, g_n);
+	} else {
+		if (g_q[i].art == art && g_q[i].tone == tone && !strcmp(g_q[i].head, it.head) &&
+		    !strcmp(g_q[i].body, it.body)) return;
+		g_q[i] = it;
+		if (i == 0) {
+			px_drop();
+			g_stands = false;
+		}
+	}
+	redraw_now();
 }
 
 void toast_sound(const notice *n, bool in_game)
@@ -382,13 +523,24 @@ void hometoast_draw(SDL_Renderer *r)
 
 	if (!g_n) return;
 	if (!g_said) {
-		if (g_gone_at && now - g_gone_at < HOMETOAST_GAP_MS) {
+		if (!g_q[0].wait && g_gone_at && now - g_gone_at < HOMETOAST_GAP_MS) {
 			redraw_at(g_gone_at + HOMETOAST_GAP_MS);
 			return;
 		}
 		songpop_show(&g_life, NULL, NULL, first_hold(), now);
 		g_said = true;
 		toast_sound(&(notice){ .tone = g_q[0].tone, .quiet = g_q[0].quiet }, false);
+#ifdef ZYPEROS_DESK
+		if (!g_q[0].keep) desk_note_message(g_q[0].head);
+#endif
+	}
+	if (g_q[0].wait && g_wait == WAIT_NEW) {
+		/* No frame comes to move it in */
+		g_life.shown_at = now - DS_MS_QUICK;
+		g_wait = WAIT_DRAWN;
+	} else if (g_q[0].wait && g_wait == WAIT_DRAWN) {
+		g_life.changed_at = now - g_life.hold_ms;
+		g_wait = WAIT_OVER;
 	}
 	if (!songpop_at(&g_life, now, &alpha, &rise)) {
 		first_gone();
@@ -421,6 +573,7 @@ bool hometoast_into(SDL_Renderer *r)
 {
 	float k, rise;
 
+	if (g_n && g_q[g_n - 1].keep) g_n--;
 	if (!g_n || g_q[g_n - 1].picture[0]) return false;
 	if (g_n == 1 && g_said && !songpop_at(&g_life, plat_now_ms(), &k, &rise)) return false;
 	while (g_n > 1) first_gone();

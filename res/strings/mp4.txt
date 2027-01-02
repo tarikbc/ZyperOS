@@ -889,7 +889,7 @@ ru = Название плейлиста
 [mp4.pl_name_bad]
 note = A message after a new playlist's name that a file cannot have, or that a playlist has already. Sentences
 en = That name cannot be used. Try another.
-zh-Hans = 无法使用此名称，请换一个。
+zh-Hans = 无法使用此名称。请换一个。
 es = No se puede usar ese nombre. Prueba otro.
 pt-BR = Esse nome não pode ser usado. Tente outro.
 fr = Ce nom ne peut pas être utilisé. Essayez-en un autre.
@@ -1223,18 +1223,18 @@ ko = 검색
 ru = Поиск
 
 [mp4.search_none]
-note = A message when no song matches what was typed in the Library's Search: %s is what was typed
-en = No songs match "%s"
-zh-Hans = 没有与“%s”匹配的歌曲
-es = Ninguna canción coincide con "%s"
-pt-BR = Nenhuma música corresponde a "%s"
-fr = Aucun morceau ne correspond à «\u00a0%s\u00a0»
-de = Kein Titel passt zu „%s“
-ja = 「%s」に一致する曲はありません
-it = Nessun brano corrisponde a "%s"
-vi = Không có bài hát nào khớp "%s"
-ko = "%s"와 일치하는 노래가 없습니다
-ru = Нет песен по запросу «%s»
+note = A toast after a search for songs. %s is what was typed.
+en = No songs found. Nothing matches "%s".
+zh-Hans = 没有找到歌曲。没有与“%s”匹配的内容。
+es = No se encontraron canciones. Nada coincide con "%s".
+pt-BR = Nenhuma música encontrada. Nada corresponde a "%s".
+fr = Aucun morceau trouvé. Rien ne correspond à «\u00a0%s\u00a0».
+de = Keine Titel gefunden. Nichts passt zu „%s“.
+ja = 曲が見つかりません。「%s」に一致するものはありません。
+it = Nessun brano trovato. Nulla corrisponde a "%s".
+vi = Không tìm thấy bài hát. Không có gì khớp "%s".
+ko = 노래를 찾지 못했습니다. "%s"와 일치하는 것이 없습니다.
+ru = Песни не найдены. Нет совпадений с «%s».
 
 [mp4.search_kind]
 note = Under the words typed, beside the songs the Library's Search found, where an album's page names its artist: what the list is. A capital first
@@ -1797,18 +1797,18 @@ ko = 완료
 ru = Завершено
 
 [mp4.vid_failed]
-note = A video would not open, or the card stopped giving it: a pop-up says so, and nothing plays after it. %s is its title
-en = Cannot play %s
-zh-Hans = 无法播放%s
-es = No se puede reproducir %s
-pt-BR = Não é possível reproduzir %s
-fr = Impossible de lire %s
-de = %s kann nicht abgespielt werden
-ja = %sを再生できません
-it = Impossibile riprodurre %s
-vi = Không phát được %s
-ko = 재생할 수 없음: %s
-ru = Не удаётся воспроизвести «%s»
+note = The line under a video's name in a toast: it did not open.
+en = ZyperOS cannot play this video.
+zh-Hans = ZyperOS 无法播放此视频。
+es = ZyperOS no puede reproducir este video.
+pt-BR = O ZyperOS não reproduz este vídeo.
+fr = ZyperOS ne peut pas lire cette vidéo.
+de = ZyperOS kann dieses Video nicht abspielen.
+ja = ZyperOS ではこの動画を再生できません。
+it = ZyperOS non può riprodurre questo video.
+vi = ZyperOS không phát được video này.
+ko = ZyperOS에서 이 동영상을 재생할 수 없습니다.
+ru = ZyperOS не может воспроизвести это видео.
 
 [mp4.subs]
 note = A video's subtitles: the panel's heading, its row in More, and the pill over the controls
@@ -1839,18 +1839,18 @@ ko = 없음
 ru = Нет
 
 [mp4.subs_none_here]
-note = The pill, when Up is pressed on a video with no subtitles
-en = No subtitles for this video
-zh-Hans = 此视频没有字幕
-es = Este video no tiene subtítulos
-pt-BR = Este vídeo não tem legendas
-fr = Pas de sous-titres pour cette vidéo
-de = Keine Untertitel für dieses Video
-ja = この動画に字幕はありません
-it = Nessun sottotitolo per questo video
-vi = Video này không có phụ đề
-ko = 이 동영상에는 자막이 없습니다
-ru = У этого видео нет субтитров
+note = A toast when subtitles are asked for and the video has none. .srt stays as it is.
+en = No subtitles for this video. Put an .srt file with the same name beside it.
+zh-Hans = 此视频没有字幕。请在旁边放一个同名的 .srt 文件。
+es = Este video no tiene subtítulos. Pon junto a él un .srt con el mismo nombre.
+pt-BR = Este vídeo não tem legendas. Coloque ao lado um .srt com o mesmo nome.
+fr = Pas de sous-titres pour cette vidéo. Ajoutez à côté un .srt du même nom.
+de = Keine Untertitel für dieses Video. Lege eine gleichnamige .srt daneben.
+ja = この動画に字幕はありません。同じ名前の .srt ファイルを隣に置いてください。
+it = Nessun sottotitolo per questo video. Mettigli accanto un .srt con lo stesso nome.
+vi = Video này không có phụ đề. Đặt cạnh nó một tệp .srt cùng tên.
+ko = 이 동영상에는 자막이 없습니다. 같은 이름의 .srt 파일을 옆에 넣으세요.
+ru = У этого видео нет субтитров. Положите рядом .srt с тем же именем.
 
 [mp4.subs_beside]
 note = The Subtitles panel, at the right of a language: it is a file beside the video on the card
@@ -2119,32 +2119,32 @@ ko = 시리즈, 영화, 에피소드, 뮤직비디오, 아티스트
 ru = Сериалы, фильмы, серии, клипы и исполнители
 
 [mp4.vid_search_none]
-note = A message when no show, film or episode matches what was typed in the Videos page's Search: %s is what was typed
-en = No videos match "%s"
-zh-Hans = 没有与“%s”匹配的视频
-es = Ningún video coincide con "%s"
-pt-BR = Nenhum vídeo corresponde a "%s"
-fr = Aucune vidéo ne correspond à «\u00a0%s\u00a0»
-de = Kein Video passt zu „%s“
-ja = 「%s」に一致する動画はありません
-it = Nessun video corrisponde a "%s"
-vi = Không có video nào khớp "%s"
-ko = "%s"와 일치하는 동영상이 없습니다
-ru = Нет видео по запросу «%s»
+note = A toast after a search for videos. %s is what was typed.
+en = No videos found. Nothing matches "%s".
+zh-Hans = 没有找到视频。没有与“%s”匹配的内容。
+es = No se encontraron videos. Nada coincide con "%s".
+pt-BR = Nenhum vídeo encontrado. Nada corresponde a "%s".
+fr = Aucune vidéo trouvée. Rien ne correspond à «\u00a0%s\u00a0».
+de = Keine Videos gefunden. Nichts passt zu „%s“.
+ja = 動画が見つかりません。「%s」に一致するものはありません。
+it = Nessun video trovato. Nulla corrisponde a "%s".
+vi = Không tìm thấy video. Không có gì khớp "%s".
+ko = 동영상을 찾지 못했습니다. "%s"와 일치하는 것이 없습니다.
+ru = Видео не найдены. Нет совпадений с «%s».
 
 [mp4.all_search_none]
-note = A message when neither a song nor a video matches what was typed in the Library's Search, on a card with both: %s is what was typed
-en = Nothing matches "%s"
-zh-Hans = 没有与“%s”匹配的内容
-es = Nada coincide con "%s"
-pt-BR = Nada corresponde a "%s"
-fr = Rien ne correspond à «\u00a0%s\u00a0»
-de = Nichts passt zu „%s“
-ja = 「%s」に一致するものはありません
-it = Nulla corrisponde a "%s"
-vi = Không có gì khớp "%s"
-ko = "%s"와 일치하는 항목이 없습니다
-ru = Ничего по запросу «%s»
+note = A toast after a search for songs and videos. %s is what was typed.
+en = Nothing found. No song or video matches "%s".
+zh-Hans = 没有找到内容。没有与“%s”匹配的歌曲或视频。
+es = No se encontró nada. Ni canciones ni videos con "%s".
+pt-BR = Nada encontrado. Nem música nem vídeo com "%s".
+fr = Aucun résultat. Ni morceau ni vidéo pour «\u00a0%s\u00a0».
+de = Nichts gefunden. Kein Titel und kein Video passt zu „%s“.
+ja = 何も見つかりません。「%s」に一致する曲や動画はありません。
+it = Nessun risultato. Nessun brano o video corrisponde a "%s".
+vi = Không tìm thấy gì. Không có bài hát hay video nào khớp "%s".
+ko = 찾은 항목이 없습니다. "%s"와 일치하는 노래나 동영상이 없습니다.
+ru = Ничего не найдено. Ни песен, ни видео по запросу «%s».
 
 [mp4.ep_left]
 note = The end of a row in the player's list of episodes: how much is left of one that is started; %s is a time, "12 min". It starts with a capital where it starts with a word
@@ -2231,18 +2231,18 @@ ko = 자동
 ru = Автоматически
 
 [mp4.folder_error]
-note = The folder setting could not be saved.
-en = Could not save the folder type.
-zh-Hans = 无法保存文件夹类型。
-es = No se pudo guardar el tipo de carpeta.
-pt-BR = Não foi possível salvar o tipo de pasta.
-fr = Impossible d’enregistrer le type de dossier.
-de = Ordnertyp konnte nicht gespeichert werden.
-ja = フォルダーの種類を保存できませんでした。
-it = Impossibile salvare il tipo di cartella.
-vi = Không thể lưu loại thư mục.
-ko = 폴더 유형을 저장할 수 없습니다.
-ru = Не удалось сохранить тип папки.
+note = A toast: the card did not take the type picked for a folder of videos (films, shows).
+en = The folder type was not changed. Check the card and try again.
+zh-Hans = 文件夹类型未更改。请检查存储卡后重试。
+es = No se cambió el tipo de carpeta. Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = O tipo de pasta não foi alterado. Verifique o cartão e tente de novo.
+fr = Type de dossier non modifié. Vérifiez la carte, puis réessayez.
+de = Ordnertyp wurde nicht geändert. Prüfe die Karte und versuche es erneut.
+ja = フォルダーの種類は変わりませんでした。カードを確認して再試行してください。
+it = Il tipo di cartella non è cambiato. Controlla la scheda e riprova.
+vi = Loại thư mục chưa được đổi. Hãy kiểm tra thẻ nhớ rồi thử lại.
+ko = 폴더 유형을 바꾸지 못했습니다. 카드를 확인한 뒤 다시 시도하세요.
+ru = Тип папки не изменён. Проверьте карту и повторите.
 
 [mp4.chapters]
 note = X on the audiobook at MP4 home opens its chapters.
@@ -2357,18 +2357,18 @@ ko = 끝 지정
 ru = Конец
 
 [mp4.part_short]
-note = Said when the end of the section that loops is less than a second after its start
-en = The loop must be at least 1 second long.
-zh-Hans = 循环选段至少要有 1 秒。
-es = El bucle debe durar al menos 1 segundo.
-pt-BR = O trecho deve ter pelo menos 1 segundo.
-fr = Le passage doit durer au moins 1 seconde.
-de = Der Abschnitt muss mindestens 1 Sekunde lang sein.
-ja = 区間は 1 秒以上にしてください。
-it = La sezione deve durare almeno 1 secondo.
-vi = Đoạn lặp phải dài ít nhất 1 giây.
-ko = 구간은 1초 이상이어야 해요.
-ru = Фрагмент должен длиться не меньше 1 секунды.
+note = A toast where the loop's end was set too near its start.
+en = The loop is too short. It must be at least 1 second long.
+zh-Hans = 循环选段太短。至少要有 1 秒。
+es = El bucle es demasiado corto. Debe durar al menos 1 segundo.
+pt-BR = O trecho é curto demais. Deve ter pelo menos 1 segundo.
+fr = Le passage est trop court. Il doit durer au moins 1 seconde.
+de = Der Abschnitt ist zu kurz. Er muss mindestens 1 Sekunde lang sein.
+ja = 区間が短すぎます。1 秒以上にしてください。
+it = La sezione è troppo corta. Deve durare almeno 1 secondo.
+vi = Đoạn lặp quá ngắn. Phải dài ít nhất 1 giây.
+ko = 구간이 너무 짧아요. 1초 이상이어야 해요.
+ru = Фрагмент слишком короткий. Нужно не меньше 1 секунды.
 
 [mp4.hint_clip]
 note = The word by L1/R1 on a game clip's player: the clip before, or the next. As short as it can be; album.tab_clips is the same word for several
@@ -2385,15 +2385,15 @@ ko = 클립
 ru = Клип
 
 [mp4.trim_short]
-note = Said when the end set for Trim is less than a second after its start; as mp4.part_short
-en = The new clip must be at least 1 second long.
-zh-Hans = 新片段至少要有 1 秒。
-es = El clip nuevo debe durar al menos 1 segundo.
-pt-BR = O novo clipe deve ter pelo menos 1 segundo.
-fr = Le nouveau clip doit durer au moins 1 seconde.
-de = Der neue Clip muss mindestens 1 Sekunde lang sein.
-ja = 新しいクリップは 1 秒以上にしてください。
-it = La nuova clip deve durare almeno 1 secondo.
-vi = Clip mới phải dài ít nhất 1 giây.
-ko = 새 클립은 1초 이상이어야 해요.
-ru = Новый клип должен длиться не меньше 1 секунды.
+note = A toast where the new clip's end was set too near its start.
+en = The clip is too short. It must be at least 1 second long.
+zh-Hans = 片段太短。至少要有 1 秒。
+es = El clip es demasiado corto. Debe durar al menos 1 segundo.
+pt-BR = O clipe é curto demais. Deve ter pelo menos 1 segundo.
+fr = Le clip est trop court. Il doit durer au moins 1 seconde.
+de = Der Clip ist zu kurz. Er muss mindestens 1 Sekunde lang sein.
+ja = クリップが短すぎます。1 秒以上にしてください。
+it = La clip è troppo corta. Deve durare almeno 1 secondo.
+vi = Clip quá ngắn. Phải dài ít nhất 1 giây.
+ko = 클립이 너무 짧아요. 1초 이상이어야 해요.
+ru = Клип слишком короткий. Нужно не меньше 1 секунды.

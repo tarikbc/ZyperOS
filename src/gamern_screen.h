@@ -10,8 +10,8 @@
 #include <stddef.h>
 
 /* The keyboard on the game's name, then the rename: true when it was
- * renamed; `said` the message either way, empty for none */
-bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, char *now, size_t nown);
+ * renamed, its file's new name in `now`. A toast says what went wrong */
+bool game_rename(app *a, int owner, const game_entry *g, char *now, size_t nown);
 
 /* A rename the File Transfer page asked for, when one waits (hare.h): done
  * here by the rules of Rename, or refused with a sentence. Called where no

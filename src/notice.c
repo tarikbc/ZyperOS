@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "i18n.h"
 #include "notice.h"
 #include "vidstill_img.h"
 #include "mp4look.h"
@@ -18,7 +19,7 @@
 #include "toastplace.h"
 #include "ui.h"
 
-#define NOTICE_MAX_W 1024        /* Diatom refuses anything wider */
+#define NOTICE_MAX_W 1024        /* Diatom refuses anything wider or taller */
 #define NOTICE_MAX_H 256
 
 /* One pixel of the destination, straight alpha, BGRA byte order - which is
@@ -311,7 +312,7 @@ uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int 
 }
 
 /* `text` into `out`: one line cut to `room`, or with `whole` each of its
- * facts whole, on a line or two. How many lines, `max` at most. */
+ * facts whole, on as many lines as it takes. How many, `max` at most. */
 static int lay_lines(TTF_Font *f, const char *text, int room, bool whole, char (*out)[LB_LINE], int max)
 {
 	const char *at = text;
@@ -330,7 +331,7 @@ static int lay_lines(TTF_Font *f, const char *text, int room, bool whole, char (
 
 		snprintf(fact, sizeof fact, "%.*s", (int)len, at);
 		ui_fit_drawn(fact);
-		n += ui_balance_lines(f, fact, room, max - n < 2 ? max - n : 2, out + n);
+		n += ui_balance_lines(f, fact, room, max - n, out + n);
 		at += len + (end ? 1 : 0);
 	}
 	return n;
@@ -345,14 +346,20 @@ static int lines_w(TTF_Font *f, char (*lines)[LB_LINE], int n)
 	return w;
 }
 
-uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *b)
+static uint8_t *pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *b, int most)
 {
+#ifdef ZYPEROS_DESK
+	/* One that did not work, or warns, has why or what to do under it
+	 * (DESIGN.md 11.8): tools/i18n-shots.py fails on this line */
+	if ((n->tone == TOAST_FAILED || n->tone == TOAST_WARNING) && !(n->body && *n->body))
+		fprintf(stderr, "toast: no description: %s\n", n->head);
+#endif
 	static const toastart_id SIGN[TOAST_TONES] = {
 		[TOAST_DONE] = TOASTART_S_OK, [TOAST_FAILED] = TOASTART_S_NO, [TOAST_WARNING] = TOASTART_S_WARN };
 	TTF_Font *fb = ui_font(UI_F_META), *fh = head_font();
 	const ds_theme *t = theme_at(theme_ix);
 	const float s = notice_scale(), kh = s * notice_head_k();
-	char lines[TOAST_LINES][LB_LINE];
+	char lines[TOAST_LINES][LB_LINE], under[TOAST_LINES - 1][LB_LINE];
 	SDL_Surface *pic = NULL, *zs = NULL;
 	toast_want q = { .tone = n->tone, .value = n->value, .target = n->target };
 	int room, zpad = 0, i;
@@ -373,15 +380,25 @@ uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *wor
 	}
 
 	room = toast_text_room(&q, s, widest(s));
-	q.heads = lay_lines(fh, n->head ? n->head : "", (int)(room / kh), n->whole, lines, 2);
-	q.bodies = lay_lines(fb, n->body ? n->body : "", (int)(room / s), n->whole, lines + q.heads, TOAST_LINES - q.heads);
+	/* The description is never short of a line for a name that takes two: the
+	 * name is cut to one (11.7) */
+	q.bodies = lay_lines(fb, n->body ? n->body : "", (int)(room / s), n->whole, under, most - 1);
+	q.heads = lay_lines(fh, n->head ? n->head : "", (int)(room / kh), n->whole, lines, q.bodies > most - 2 ? 1 : 2);
+	memcpy(lines + q.heads, under, (size_t)q.bodies * sizeof *under);
+#ifdef ZYPEROS_DESK
+	/* Words that English needs more lines for are too long to read on a
+	 * toast, and longer still in another language (11.8). The shots fail on
+	 * this line too. */
+	if (n->whole && i18n_lang() == LANG_EN && q.heads + q.bodies > TOAST_LINES_EN)
+		fprintf(stderr, "toast: %d lines in English, %d at most: %s\n", q.heads + q.bodies, TOAST_LINES_EN, n->head);
+#endif
 	q.head_w = (int)ceilf(lines_w(fh, lines, q.heads) * kh);
 	q.body_w = (int)ceilf(lines_w(fb, lines + q.heads, q.bodies) * s);
 	if (q.head_w > room) q.head_w = room;
 	if (q.body_w > room) q.body_w = room;
 
 	toast_layout(&q, s, b);
-	px = n->whole || b->h <= NOTICE_MAX_H ? malloc((size_t)b->w * b->h * 4) : NULL;
+	px = malloc((size_t)b->w * b->h * 4);
 	if (px) {
 		toast_paint((uint32_t *)(void *)px, b->w, b, &q, t, theme_ix == DS_DARK);
 		if (pic) lay(px, b->w, b->h, pic, b->pic.x, b->pic.y);
@@ -401,7 +418,12 @@ uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *wor
 	return px;
 }
 
-bool notice_render(const notice *n, const char *path, int theme_ix)
+uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *word, toast_box *b)
+{
+	return pixels(n, theme_ix, key_w, word, b, TOAST_LINES);
+}
+
+int notice_render(const notice *n, const char *path, int theme_ix)
 {
 	const float s = notice_scale();
 	SDL_Surface *key = NULL;
@@ -413,14 +435,14 @@ bool notice_render(const notice *n, const char *path, int theme_ix)
 	 * by Diatom, where no mark hides it (src/private.h) */
 	if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {
 		fprintf(stderr, "notice: not drawn, a private name is in it\n");
-		return false;
+		return 0;
 	}
 	/* No renderer here, so the glyph is pixels too, one to one as the rest */
 	if (n->key && s > 0) key = ui_button_surface(n->key, (int)lroundf(NOTICE_KEY_SIZE * s), theme_at(theme_ix));
-	px = notice_pixels(n, theme_ix, key ? (int)ceilf(key->w / s) : 0, NULL, &b);
+	px = pixels(n, theme_ix, key ? (int)ceilf(key->w / s) : 0, NULL, &b, NOTICE_GAME_LINES);
 	if (px && key) lay(px, b.w, b.h, key, b.key_x, b.key_cy - key->h / 2);
 	if (key) SDL_FreeSurface(key);
-	ok = px && file_write(path, px, &b, n->slot);
+	ok = px && b.h <= NOTICE_MAX_H && file_write(path, px, &b, n->slot);
 	free(px);
-	return ok;
+	return ok ? b.lines : 0;
 }

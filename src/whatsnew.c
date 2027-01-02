@@ -6,6 +6,7 @@
 #include "design.h"
 #include "ds/layout.h"
 #include "homesys_screen.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "immich_screen.h"
 #include "linebreak.h"
@@ -55,6 +56,11 @@ typedef struct {
 } news;
 
 /* MP4, for the things that are in it */
+static void player_none(void)
+{
+	hometoast_sentences(TOASTART_CASSETTE, TOAST_WARNING, T(S_WHATSNEW_PLAYER_NONE), true);
+}
+
 static void player_go(app *a)
 {
 	/* A card with nothing to play has no page of MP4's: it says so */
@@ -63,7 +69,7 @@ static void player_go(app *a)
 		return;
 	}
 	uisound_play(DS_SOUND_DENY);
-	result_message(a, "MP4", T(S_WHATSNEW_PLAYER_NONE));
+	player_none();
 }
 
 /* The two pictures most things have: a shelf's own still, whole, and an icon
@@ -314,7 +320,7 @@ static void phonenet_go(app *a)
 	if (sys_menu_to_row(PM_USB) || sys_menu_to_row(PM_WIFI)) return;
 	/* MENU has neither row: what to do, said again */
 	phonenet_say(text, sizeof text);
-	result_message(a, T(S_WHATSNEW_PHONENET), text);
+	hometoast_about(TOASTART_PHONE, TOAST_PLAIN, T(S_WHATSNEW_PHONENET), text, true);
 }
 
 /* guest: a friend's phone as player 2. A row of a game's own menu, so
@@ -526,12 +532,10 @@ bool whatsnew_shot(app *a, const char *key)
 	const int tracks = g_mp4.ntracks;
 	int n, at;
 
-	if (!strcmp(key, "mp4:none")) {
-		result_preview(a, "MP4", T(S_WHATSNEW_PLAYER_NONE));
-		return true;
-	}
+	/* A on a card with no music: the toast, over the page */
+	if (!strcmp(key, "mp4:none")) player_none();
 	/* the row itself as a card with no music has it */
-	if (!strcmp(key, "mp4:empty")) g_mp4.ntracks = 0;
+	if (!strcmp(key, "mp4:empty") || !strcmp(key, "mp4:none")) g_mp4.ntracks = 0;
 	g_all = true;
 	n = news_build(NULL, rows, NEWS_MAX, &heading);
 	news_shown(it);
