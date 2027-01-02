@@ -382,9 +382,8 @@ KNOWN = {
     "hotspot.c:start": "no: it makes the network",
     "hotspot.c:ap_begin": "no: it makes the network",
     "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
-    "sync_screen.c:sync_before_game": "no: a line of the log",
     "wifi.c:wifi_join_temp_poll": "no: the address, handed on to who asked",
-    "sync_screen.c:sync_before_game": "no: a line of the log",
+    "sync_screen.c:sync_before_entry": "no: a line of the log",
     "main.c:main": "no: --wifi-check's lines on a terminal, and a shot's own words",
     "menu_runner.c:wifi_join_any": "no: whether there is a network",
     "report_screen.c:logs_step": "see report_screen.c:report_page",
@@ -421,7 +420,7 @@ FETCHES = {
     "sync_screen.c:page_build": 2,
     "sync_screen.c:device_value": 2,
     "sync_screen.c:conflict_build": 2,
-    "sync_screen.c:sync_before_game": 2,        # the same name twice, in the log
+    "sync_screen.c:sync_before_entry": 2,       # the same name twice, in the log
     "btlook.c:btlook_now": 2,
     "about_screen.c:about_refresh": 2,          # whether there is one, and the row
     "shelf_draw.c:eh_poll": 2,
