@@ -52,9 +52,15 @@ void multiplayer_local_tick(void);
 /* From every screen's (tick_theme): a match that the other handheld ended
  * closes the menus and the pages over it. */
 void multiplayer_match_tick(void);
+/* When a page over a match that stands says something. A break shows nothing for
+ * its first two seconds: ZyperNet says it once it has heard nothing for 750 ms
+ * (carry.c). And a game that stands on a good link for a second, which is longer
+ * than any answer takes (Diatom's RADIO_AWAY_US), stands for the other player. */
+enum { HELD_SHOWS_MS = 1250, HELD_STANDS_MS = 1000 };
 
 #ifdef ZYPEROS_DESK
 void multiplayer_held_shot(app *a);
+void multiplayer_away_shot(app *a, bool cable);
 /* The match that the shot of a menu is over */
 void multiplayer_match_shot(int sys, const game_entry *game, gm_match match);
 #endif

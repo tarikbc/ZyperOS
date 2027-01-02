@@ -396,6 +396,7 @@ def quit_held(host, guest):
     """Quit on the one that waits for the other one's menu"""
     host.tap('menu', 'Game', 'Continue')
     guest.at('Multiplayer', 'The other player paused')
+    time.sleep(.6)              # the page came by itself: a button counts half a second later (USBPOWER_TAKES_MS)
     guest.tap('x')
     told(host)
 
@@ -407,15 +408,17 @@ def power(host, guest):
     told(guest)
 
 
-def silence(host, guest):
-    """The other one is there no more, and nothing says so"""
-    guest.diatom.send_signal(signal.SIGSTOP)
-    told(host, LOST)
-    guest.diatom.send_signal(signal.SIGCONT)
-    told(guest)
+def crash(host, guest):
+    """The other one's ZyperNet is gone, with no word: that one's match is over, and
+    this one waits for it until its player leaves (holds-desk.py has the rest)"""
+    subprocess.run(['pkill', '-KILL', '-P', str(guest.launcher.pid), 'zypernet'], check=True)
+    told(guest, LOST)
+    host.at('Multiplayer', 'Link lost')
+    time.sleep(.6)
+    host.tap('x')
 
 
-ENDS = {'Quit': quit_menu, 'Quit where it waits': quit_held, 'POWER': power, 'the other one gone': silence}
+ENDS = {'Quit': quit_menu, 'Quit where it waits': quit_held, 'POWER': power, 'the other one gone': crash}
 
 
 def one_match(tmp, devices, host_over, guest_over, end, wifi):

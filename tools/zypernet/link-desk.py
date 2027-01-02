@@ -9,10 +9,16 @@ two sizes), or has a copy of the other one's for the match alone. Each game
 writes each byte that the link gives it to its cartridge, so its save says what
 crossed, and tools/gblink-save.c, in front of the core, tells what the game has
 on the cartridge after each frame. Over the air the guest comes through a wire of
-this test, which can be cut with an answer of a transfer on its way.
+this test, which can be cut with an answer of a transfer on its way, and the USB
+cable is a file that both look for.
+
+The link goes and comes back: for a moment, which shows nothing, and for longer,
+with "Link lost" and the time that is left on both, from a game and from under a
+menu. Both games stand and go on with no press. One whose player never comes back
+is asked about after two minutes.
 
 After each end (Quit in the menu, X while the other one's menu is open, POWER,
-Diatom gone, the whole handheld gone, Keep Playing, Link Again) each save on the
+Diatom gone, the whole handheld gone, Keep Playing) each save on the
 card is the game's own to the last byte: no shorter, no older, and what the other
 game sent, each byte once. Then the game is opened from the home as ever: on its
 own core, and from that save. What a match does to the games is read on the page
@@ -74,6 +80,7 @@ class Wire:
         self.asks = socket.socket(type=socket.SOCK_DGRAM)
         self.asks.bind(('127.0.0.1', number))
         self.turn = self.left = None    # the parts that still go through, and the cut after them
+        self.away = False               # nothing of one reaches the other
         self.lost = threading.Event()
         for job in (self.run, self.ask):
             threading.Thread(target=job, daemon=True).start()
@@ -85,6 +92,8 @@ class Wire:
             while True:
                 for s in select.select([self.asks, out], [], [])[0]:
                     data, at = s.recvfrom(2048)
+                    if self.away:
+                        continue
                     if s is self.asks:
                         guest = at
                         out.sendto(data, ('127.0.0.1', self.to))
@@ -94,6 +103,9 @@ class Wire:
     def run(self):
         while True:
             guest, _ = self.door.accept()
+            if self.away:
+                guest.close()
+                continue
             try:
                 host = socket.create_connection(('127.0.0.1', self.to))
             except OSError:
@@ -106,8 +118,8 @@ class Wire:
 
     def carry(self, guest, host):
         """Until one end goes, or the cut"""
-        while True:
-            for s in select.select([guest, host], [], [])[0]:
+        while not self.away:
+            for s in select.select([guest, host], [], [], .05)[0]:
                 try:
                     b = s.recv(65536)
                 except ConnectionError:
@@ -136,6 +148,21 @@ class Wire:
         self.lost.clear()
         self.turn = turn
         assert self.lost.wait(20), 'no transfer to cut'
+
+    def out(self, h):
+        self.away = True
+
+    def back(self, h):
+        self.away = False
+
+
+class Plug:
+    """The USB cable, one file that both launchers look for"""
+    def out(self, h):
+        (h.home.parent / 'cable').unlink()
+
+    def back(self, h):
+        (h.home.parent / 'cable').touch()
 
 
 def choose(h, host, way, line):
@@ -253,12 +280,14 @@ class End(Handheld):
         choose(self, None if over == 'Connections' else self.host, way, line)
 
     def started(self):
-        """Its game started on this page: Starting stays until the game's own picture, and nothing is between them"""
+        """Its game started on this page: Starting stays until the game's own picture, and nothing is between them.
+        A game that starts paused puts its first frame on the panel and then says PAUSED (diatom's start_paused), and
+        the launcher draws that same frame. The window looks for both, so it can have the frame before the word of it"""
         def since():
             shown = self.shown.read_text().splitlines()
             return shown[len(shown) - 1 - shown[::-1].index(STARTING):]
         self.wait(lambda: since()[-1] == '(game)', "the game's picture")
-        assert since() == [STARTING, *([] if self.blank else ['(picture)']), '(game)'], (self.name, since())
+        assert [s for s in since() if s != '(game)'] == [STARTING, *([] if self.blank else ['(picture)'])], (self.name, since())
 
     def asked(self, why=LEFT):
         """The other one's game went: this one is held, and the answer is the
@@ -266,6 +295,24 @@ class End(Handheld):
         (USBPOWER_TAKES_MS). A player who leaves is no lost link"""
         self.at(why, 'Link Again')
         time.sleep(.6)
+
+    def lost(self):
+        """The link is broken: its page comes over the game, with the time that is left, and the game stands"""
+        def there():
+            s = self.state()
+            return s['takes'] and not s['game'] and (s['screen'], s['focus']) == ('Multiplayer', ASKED) and s['front']
+        left = self.wait(there, 'the lost link')
+        assert re.fullmatch(ASKED + r' · [01]:\d\d', left), (self.name, left)
+        at = self.frames()
+        time.sleep(.3)
+        assert self.frames() == at, (self.name, 'its game runs')
+
+    def ends_waiting(self, since):
+        """Two minutes after the break, with no press of anybody"""
+        seconds, self.seconds = self.seconds, 150
+        self.asked(ASKED)
+        self.seconds = seconds
+        assert 118 < time.monotonic() - since < 130, time.monotonic() - since
 
     def answer(self, row, why=LEFT):
         self.asked(why)
@@ -472,21 +519,48 @@ def title_left(host, guest, wire):
     assert host.kept() == guest.kept() == 0
 
 
+def goes_on(hs):
+    """By itself, each from where it was"""
+    for h in hs:
+        h.wait(lambda: h.state()['game'], 'the game again')
+        h.links()
+
+
 def cable_out(host, guest, wire):
-    """The link cut in a transfer, its answer lost, twice, and Link Again. Then X on the one that is held"""
-    for times in (2, 3):
-        wire.cut(host, guest)
-        for h in (host, guest):
-            h.asked(ASKED)
-        for h in (host, guest):
-            h.answer('Link Again', ASKED)
-        linked((host, guest), times)
-        for h in (host, guest):
-            h.links()
-        again = sum(h.emulator().count('a transfer made again, its reply sent again') for h in (host, guest))
-        assert again == times - 1, (again, 'the answer was not lost')
+    """The link gone and back with no press, for a moment in a transfer, for longer, and under a menu. X on the one that is held"""
+    hs, plug = (host, guest), wire if guest.way == 'Wireless' else Plug()
+    for _ in range(2):
+        shown, t = [len(h.shown.read_text().splitlines()) for h in hs], time.monotonic()
+        if plug is wire:
+            wire.cut(host, guest)
+        else:
+            plug.out(host)
+            time.sleep(.4)
+            plug.back(host)
+        goes_on(hs)
+        for h, n in zip(hs, shown):     # a slow computer can take it for a longer one
+            assert not h.shown.read_text().splitlines()[n:] or time.monotonic() - t > 2, (h.name, 'a page for a moment')
+    plug.out(host)
+    for h in hs:
+        h.lost()
+    host.shot('link-lost')
+    assert host.level() == 7, 'a level key that was not heard'
+    time.sleep(4)
+    plug.back(host)
+    goes_on(hs)
+    # The guest's menu is open all the while: no page comes over it, and the host hears of it again
     guest.menu()
     host.at('Multiplayer', words('link.held_line'))
+    plug.out(host)
+    host.lost()
+    guest.at('Game', 'Continue')
+    plug.back(host)
+    host.at('Multiplayer', words('link.held_line'))
+    guest.tap('a')
+    goes_on(hs)
+    guest.menu()
+    host.at('Multiplayer', words('link.held_line'))
+    time.sleep(.6)
     host.tap('x')
     host.shelf()
     good = [host.kept(), None]
@@ -497,12 +571,36 @@ def cable_out(host, guest, wire):
     same(good)
 
 
+def never(host, guest, wire):
+    """Out of range for more than two minutes, and then back: each player is asked, and Link Again on both links them"""
+    hs = host, guest
+    t = time.monotonic()
+    wire.out(host)
+    for h in hs:
+        h.lost()
+    for h in hs:
+        h.ends_waiting(t)
+    wire.back(host)
+    for h in hs:
+        h.answer('Link Again', ASKED)
+    linked(hs, 2)
+    for h in hs:
+        h.links()
+    host.quit()
+    host.shelf()
+    guest.leave()
+    guest.shelf()
+    same([host.kept(), guest.kept()])
+
+
 def crash(host, guest, wire):
-    """The other handheld is gone in the middle of it: its card has a save that its game had"""
+    """The other handheld is gone in the middle of it, and does not come back: its card has a save that its game had"""
     host.links(200)
+    t = time.monotonic()
     guest.crash()
     at = guest.took()
-    host.asked(ASKED)
+    host.lost()
+    host.ends_waiting(t)
     host.answer('Keep Playing', ASKED)
     host.runs(200)
     host.quit()
@@ -564,6 +662,8 @@ CASES = dict(
     waits=(('pixel2', 'r36s'), ('gambatte', 'gambatte'), ('its game', 'its game'), 'title', 'Wireless', title, (OWN, OWN, OWN)),
     left=(('r36s', 'pixel2'), ('gambatte', 'gambatte'), ('the shelf', 'its game'), 'title', 'USB Cable', title_left, (OWN, OWN, None)),
     cut=(('r36s', 'pixel2'), ('mgba', 'mgba'), ('its game', 'the shelf'), 'own', 'Wireless', cable_out, (AGAIN, AGAIN, AGAIN)),
+    cable=(('brick', 'pixel2'), ('gambatte', 'mgba'), ('its game', 'the shelf'), 'own', 'USB Cable', cable_out, (OWN, AGAIN, None)),
+    never=(('pixel2', 'r36s'), ('mgba', 'gambatte'), ('its game', 'the shelf'), 'own', 'Wireless', never, (AGAIN, OWN, OWN)),
     crash=(('pixel2', 'brick'), ('mgba', 'gambatte'), ('the shelf', 'Connections'), 'same', 'USB Cable', crash, (AGAIN, EITHER, None)),
     copy=(('r36s', 'r36s'), ('gambatte', 'mgba'), ('its game', 'Connections'), 'other', 'Wireless', copy_goes, (OWN, EITHER, COPY)),
     power=(('r36s', 'pixel2'), ('gambatte', 'mgba'), ('the shelf', 'its game'), 'own', 'USB Cable', power, (OWN, AGAIN, None)),
@@ -587,6 +687,7 @@ def one_link(tmp, devices, cores, places, has, way, end, lines):
         for i, name in enumerate(('Host', 'Guest')):
             hs.append(End(tmp, devices[i], name, (number, other)[i], cores[i], games[i], sizes[i], wifi=False))
         host, guest = hs
+        host.way = guest.way = way
         guest.title = has == 'title'
         for h in hs:
             if h.game:

@@ -13,7 +13,8 @@
 #include <string.h>
 #include <unistd.h>
 
-/* How the first scan found Wi-Fi, from then to the end: ownnet_left's */
+/* How the first scan found Wi-Fi, from then to the end: ownnet_left's, and
+ * launch.sh leaves the radio alone for it (wifi_lent) */
 #ifndef OWNNET_WAS
 #define OWNNET_WAS "/tmp/zyperos-ownnet"
 #endif

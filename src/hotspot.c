@@ -28,6 +28,7 @@ int         hotspot_phones(void)   { return g_phones; }
 
 #include <errno.h>
 #include <fcntl.h>
+#include <net/if.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -54,7 +55,8 @@ int         hotspot_phones(void)   { return g_phones; }
 #define UDHCPD_CONF  DIR "/udhcpd.conf"
 #define CTRL_DIR  "/var/run/hostapd"     /* hostapd.conf's ctrl_interface */
 #define CTRL_ME   DIR "/ctrl"            /* our end of its control socket */
-#define WAS       DIR "/wifi"            /* whether Wi-Fi comes back at the end: hotspot_left's */
+#define WAS       DIR "/wifi"            /* whether Wi-Fi comes back at the end: hotspot_left's, and
+                                         * launch.sh leaves the radio alone for it (wifi_lent) */
 
 /* hostapd brings the driver up in AP mode in about a second; a driver that
  * cannot is usually refused at once, but one that hangs gets this long. */
@@ -71,6 +73,8 @@ static bool     g_named;             /* the caller's name and password (hotspot_
 static long     g_wifi_off;          /* the supplicant's stop, while it runs */
 static int      g_step;              /* HOTSPOT_STEP_*, while it starts */
 static unsigned g_t0, g_next_ask, g_step_t0;
+static unsigned g_index;             /* the wlan0 that the access point runs on, by the kernel's number; 0 before one */
+static char     g_bssid[32];         /* the first one's address, which is the network's */
 
 static bool write_file(const char *path, const char *text);
 static void was_note(void) { write_file(WAS, g_was_on ? "on\n" : "off\n"); }
@@ -121,6 +125,26 @@ static bool alive(pid_t pid)
 	int st;
 
 	return pid > 0 && waitpid(pid, &st, WNOHANG) == 0;
+}
+
+/* Whether the access point's wlan0 is out, or was: an adapter with a bad
+ * contact, for however short a time, or a chip whose driver began again. The
+ * kernel gives each new one a number that none had before. Neither server says
+ * it. hostapd 2.11 lives on and answers state=ENABLED with nothing in the air
+ * (EVENT_INTERFACE_DISABLED, ap/drv_callbacks.c), and can put its beacon on the
+ * next wlan0 by the name; but that one has no address, and busybox's udhcpd
+ * keeps a socket that is bound to the number that went. */
+static bool adapter_went(void)
+{
+	return if_nametoindex(WLAN) != g_index;
+}
+
+/* Ended, and its number given back */
+static bool ended(pid_t *pid)
+{
+	if (alive(*pid)) return false;
+	*pid = 0;
+	return true;
 }
 
 /* A hostapd or udhcpd left from a launcher that died with the screen open:
@@ -355,6 +379,13 @@ static void radio_step(unsigned now)
 {
 	int on;
 
+	/* Again (hotspot_return): both servers of the wlan0 that went are gone,
+	 * each looked at, and the next one is there */
+	if (g_index) {
+		const bool ap = ended(&g_hostapd), dhcp = ended(&g_udhcpd);
+
+		if (!ap || !dhcp || !if_nametoindex(WLAN)) return;
+	}
 	g_radio = true;
 	on = plat_wifi_radio_on();
 	if (on < 0) give_up("no radio to make the network on");
@@ -395,6 +426,7 @@ static bool start(bool own_dns, const char *ssid, const char *pass)
 		captive_wifi_qr(g_qr, sizeof g_qr, g_ssid, g_pass);
 	}
 	g_phones = -1;
+	g_index = 0;
 	g_t0 = now;
 	g_state = HOTSPOT_STARTING;
 
@@ -409,22 +441,57 @@ static bool start(bool own_dns, const char *ssid, const char *pass)
 	return true;
 }
 
+/* The same network once more, whose adapter went (hotspot.h). The name, the
+ * password and how Wi-Fi was found stay, and no supplicant comes between. What
+ * is waited for is the adapter, in radio_step, so this is once for each time
+ * that it comes: one that is there and does not do it is a failure as at first. */
+bool hotspot_return(void)
+{
+	const unsigned now = now_ms32();
+
+	if (g_state != HOTSPOT_FAILED || !g_index || !adapter_went()) return false;
+	captivedns_close();
+	ctrl_close();
+	/* Not by TERM: hostapd puts an interface back by its name as it ends, and
+	 * that is the next one's by then */
+	if (g_hostapd > 0) kill(g_hostapd, SIGKILL);
+	if (g_udhcpd > 0) kill(g_udhcpd, SIGKILL);
+	g_phones = -1;
+	g_t0 = now;
+	g_state = HOTSPOT_STARTING;
+	step_to(HOTSPOT_STEP_RADIO, now);
+	return true;
+}
+
 /* The radio is on: the name, the password, the configurations, and hostapd */
 static void ap_begin(unsigned now)
 {
 	uint8_t rnd[CAPTIVE_PASS_RANDOM];
-	char mac[32], conf[1024];
+	char mac[32], conf[1024], bssid[sizeof "bssid=\n" + sizeof mac] = "";
+	const unsigned index = if_nametoindex(WLAN);
+	const bool again = g_index != 0;
 	/* -t: each line of its log with the time, so a phone's join can be laid
 	 * beside the moment the code went up */
 	char *ap[] = { (char *)HOSTAPD, (char *)"-t", (char *)HOSTAPD_CONF, NULL };
 	int fd;
 	ssize_t got = 0;
 
+	if (!index) {
+		give_up("the Wi-Fi adapter went away");
+		return;
+	}
+	g_index = index;
 	step_to(HOTSPOT_STEP_AP, now);
+	file_head("/sys/class/net/" WLAN "/address", mac, sizeof mac);
+	mac[strcspn(mac, "\n")] = '\0';
+	/* Who joined asks for the network by its address too (wifi_join_temp). A
+	 * driver that makes up a new one at each plug gets the first one back */
+	if (!again) snprintf(g_bssid, sizeof g_bssid, "%s", mac);
+	else if (strcmp(mac, g_bssid)) snprintf(bssid, sizeof bssid, "bssid=%s\n", g_bssid);
 	/* A new password every time the screen opens, from the kernel's
 	 * generator, which on a handheld that has just booted may still be
 	 * gathering: urandom does not wait, and neither should this. */
-	if (!g_named && getrandom(rnd, sizeof rnd, GRND_NONBLOCK) != (ssize_t)sizeof rnd) {
+	if (!g_named && !again && getrandom(rnd, sizeof rnd, GRND_NONBLOCK) != (ssize_t)sizeof rnd) {
 		fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
 		if (fd >= 0) { got = read(fd, rnd, sizeof rnd); close(fd); }
 		if (got != (ssize_t)sizeof rnd) {
@@ -432,8 +499,7 @@ static void ap_begin(unsigned now)
 			return;
 		}
 	}
-	if (!g_named) {
-		file_head("/sys/class/net/" WLAN "/address", mac, sizeof mac);
+	if (!g_named && !again) {
 		captive_ssid(g_ssid, sizeof g_ssid, mac);
 		captive_password(g_pass, sizeof g_pass, rnd);
 		wipe(rnd, sizeof rnd);
@@ -447,6 +513,7 @@ static void ap_begin(unsigned now)
 	snprintf(conf, sizeof conf,
 	         "interface=" WLAN "\n"
 	         "driver=nl80211\n"
+	         "%s"
 	         "ctrl_interface=" CTRL_DIR "\n"
 	         "ssid=%s\n"
 	         "utf8_ssid=1\n"
@@ -459,7 +526,7 @@ static void ap_begin(unsigned now)
 	         "wpa_key_mgmt=WPA-PSK\n"
 	         "rsn_pairwise=CCMP\n"
 	         "wpa_passphrase=%s\n"
-	         "max_num_sta=8\n", g_ssid, g_pass);
+	         "max_num_sta=8\n", bssid, g_ssid, g_pass);
 	if (!write_file(HOSTAPD_CONF, conf)) {
 		give_up("could not write " HOSTAPD_CONF);
 		return;
@@ -499,6 +566,20 @@ int hotspot_step(unsigned *ms)
 	return g_step;
 }
 
+/* The servers first and the adapter after them: one that ended because its
+ * wlan0 went is not taken for one that stopped by itself */
+static bool still_up(void)
+{
+	const bool ap = ended(&g_hostapd), dhcp = g_state == HOTSPOT_UP && ended(&g_udhcpd);
+
+	if (adapter_went()) give_up("the Wi-Fi adapter went away");
+	/* A successful fork is not proof that the DHCP server ran.
+	 * A failed exec or an early exit leaves clients without an address. */
+	else if (dhcp) fail("udhcpd stopped");
+	else if (ap) fail("hostapd stopped");
+	return g_state != HOTSPOT_FAILED;
+}
+
 hotspot_state hotspot_poll(void)
 {
 	unsigned now = now_ms32();
@@ -514,7 +595,7 @@ hotspot_state hotspot_poll(void)
 			radio_step(now);
 			break;
 		}
-		if (!alive(g_hostapd)) { g_hostapd = 0; fail("hostapd stopped"); break; }
+		if (!still_up()) break;
 		if ((int)(now - g_next_ask) >= 0) {
 			g_next_ask = now + 250;
 			if (ask_status()) { bring_up(); break; }
@@ -522,11 +603,8 @@ hotspot_state hotspot_poll(void)
 		if (now - g_step_t0 > START_MS) fail("not up in time");
 		break;
 	case HOTSPOT_UP:
-		/* A successful fork is not proof that the DHCP server ran.
-		 * A failed exec or an early exit leaves clients without an address. */
-		if (!alive(g_udhcpd)) { g_udhcpd = 0; fail("udhcpd stopped"); break; }
+		if (!still_up()) break;
 		captivedns_poll();
-		if (!alive(g_hostapd)) { g_hostapd = 0; fail("hostapd stopped"); break; }
 		if ((int)(now - g_next_ask) >= 0) {
 			g_next_ask = now + 1000;
 			ask_status();
@@ -589,6 +667,7 @@ void hotspot_stop(void)
 	g_hostapd = g_udhcpd = 0;
 	g_radio = g_named = g_asked = g_was_on = false;
 	g_step = HOTSPOT_STEP_WIFI;
+	g_index = 0;
 	g_state = HOTSPOT_OFF;
 	g_phones = -1;
 	memset(g_pass, 0, sizeof g_pass);
@@ -625,6 +704,7 @@ bool          hotspot_restore_wifi(bool on) { (void)on; return false; }
 bool          hotspot_available(void) { return false; }
 bool          hotspot_start(void)     { return false; }
 bool          hotspot_start_named(const char *ssid, const char *pass) { (void)ssid; (void)pass; return false; }
+bool          hotspot_return(void)    { return false; }
 hotspot_state hotspot_poll(void)      { return g_state; }
 void          hotspot_stop(void)      { g_state = HOTSPOT_OFF; }
 void          hotspot_left(void)      { }

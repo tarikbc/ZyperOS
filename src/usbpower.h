@@ -175,6 +175,28 @@ typedef struct {
 } usbpower_kept;
 int usbpower_kept_step(usbpower_kept *k, const usb_power *p, bool seen, unsigned since_start_ms);
 
+/* And the accessory that a match waits for: the Wi-Fi adapter of a match
+ * between two handhelds, whose plug lost contact at the handheld's own port.
+ * In again it is a new plug, which gets no power before it is answered for, or
+ * on a host_demand port before the player turns it On again, and the game,
+ * held, shows neither. So while the match waits such a port is as on Automatic,
+ * with its 2 s first and every rule of usbrole's (power coming in, a computer
+ * seen pauses it), or asked for again each time that it has gone back to
+ * nothing. Only where an accessory was powered as the match's network came up,
+ * and only until the network is there again or the match is over. A port that
+ * is a host for good (no plug, no demand) needs none of it. The cable's match
+ * has the same right to its plug (cablelink_join_start).
+ * One pass, `waits` whether the match waits for its network, `seen` whether
+ * any device is on the bus: USBPOWER_MATCH_ON to tell usbrole, and _OFF to take
+ * it back. Not waiting, asked only as the network came up and at its end. */
+enum { USBPOWER_MATCH_NOTHING, USBPOWER_MATCH_ON, USBPOWER_MATCH_OFF };
+typedef struct {
+	bool powered;         /* an accessory had the port's power as the network came up */
+	bool told;            /* usbrole was told, and is owed the end of it */
+	bool asked;           /* on demand: told, and the port is no host yet */
+} usbpower_match;
+int usbpower_match_step(usbpower_match *m, const usb_power *p, bool waits, bool demand, bool seen);
+
 /* The same Wi-Fi adapter plugged in day after day was asked about every
  * time (until 2026-11-13, when Zyper learned to remember). So the player's USB
  * Accessory answers are counted, and at the USBPOWER_OFFER_AT-th, while the

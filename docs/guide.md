@@ -2586,9 +2586,10 @@ it, with no replug. USB File Transfer in MENU turns the link on by itself
 too.
 
 An accessory that was powered when you turned the Pixel 2 off is powered again
-at the next start, with no question, and a question that pops up by itself
-ignores a button you were already holding, and any press in its first half
-second, so a press meant for the menu does not answer it.
+at the next start, with no question. So is a Wi-Fi adapter that comes out during
+a match with another handheld, for as long as the match waits. A question that
+pops up by itself ignores a button you were already holding, and any press in
+its first half second, so a press meant for the menu does not answer it.
 
 **MENU > Connections > USB Accessories** sets what happens, as on a phone: **Ask**, the
 default, or **Automatic**, where an accessory gets power two seconds after
@@ -2930,6 +2931,12 @@ Read the new game prompt before you leave your current game.
   Gray rows do not work in a match: Save, Load, Quick Slot, Reset, Cheats and Core Settings are some of them.
   Choose **Continue** to go on, or **Quit** to end the match. On the other handheld, **X** ends it too.
   To leave at once, hold **MENU** and **START** for one second.
+  A match waits when its link breaks, for example when the cable or a Wi-Fi adapter comes out, or you walk too far away.
+  Both games stop at the same moment. After two seconds both handhelds show **Link lost** and the time that is left.
+  Put the cable or the adapter back in, or go near the other handheld again. The game goes on by itself when the link is steady.
+  After two minutes the match ends. **X** ends it sooner.
+  A Game Boy game of your own asks you then what to do next ([Link Cable](#link-cable)).
+  A handheld that is off cannot come back into the match.
 * For Nintendo DS, choose **Two Handhelds** or **Phone or Computer**.
   For a browser, use a trusted Wi-Fi network, a hotspot or a computer on the USB cable.
   Scan the QR code. Alternatively, open the address on the handheld. On Wi-Fi, enter the Game PIN.
@@ -3262,9 +3269,15 @@ one would not go with it, and a trade would break. The two games run in
 step, so while a menu is open on one, the other's game is paused too. It says
 **The other player paused** and goes on when that one's does.
 
-If the other one goes (the cable comes out, it goes out of range or turns
-off, or its game ends), the game here is held, before it reads anything from the
-missing link, with a question. Above it stands **The other player left** when that
+If the link breaks (the cable or a Wi-Fi adapter comes out, or one of you walks
+too far away), both games stop. After two seconds both handhelds show **Link lost**
+and the time that is left. Put the cable or the adapter back in, or go near the
+other handheld again, and both games go on by themselves where they were. **X**
+quits meanwhile.
+
+If the other player ends their game, or the link is not back in two minutes, the
+game here stays held, before it reads anything from the missing link, and asks
+what next. Above the question stands **The other player left** when that
 one ended the game, and else **Link lost**:
 
 - **Link Again** joins the two again. Choose it on both handhelds. The game goes
@@ -3274,9 +3287,8 @@ one ended the game, and else **Link lost**:
   other's next byte stands still, and one that sends gets nothing back.
 - **Quit** ends the game.
 
-On the cable the question comes as the cable comes out. Over the air it comes up
-to six seconds after the other one goes out of range or turns off, and at once
-when its game ends. The game's end stops the link, however it ends, and each
+A handheld that lost its power cannot come back into the link, so the other one
+asks after the two minutes. The game's end stops the link, however it ends, and each
 handheld's Wi-Fi comes back as it was. Nothing is saved to the Wi-Fi list.
 
 ## Sync

@@ -56,8 +56,11 @@ enum scenario { OK, NO_PAD, NO_SUPPORT, SEND_FAIL, CANCEL, POWER, CONTINUE, QUIT
 /* A match with another handheld: what each wait of the launcher's comes back
  * with, the keys of each look at them (one letter: . none, M MENU, B, A, X,
  * P POWER, v DOWN; b and o are no key: after the look before it the other one
- * goes on, or the match is over), and what has to come of it: the lines sent, what is said, how
- * often the menu and the panel that waits were drawn, and what else a pause opened.
+ * goes on, or the match is over; at l and r the link breaks and is back, by the
+ * lines of ZyperNet, at m and n the other one's menu is open and is not, by
+ * Diatom's, and at s a second is over), and what has to come of it: the lines sent, what is said, how
+ * often the menu, the panel that waits and the one of a link that is lost were
+ * drawn, and what else a pause opened.
  * `alone`: no cable comes into a copy of a Game Boy's game. `left`: the other
  * one's ZyperNet said that its player left, before this one's game ended. */
 typedef struct {
@@ -66,7 +69,7 @@ typedef struct {
 	const char *keys, *error;
 	bool crashed, lost, differs, alone, left;
 	const char *sent;
-	int said, menus, held;
+	int said, menus, held, away;
 	const char *opened;
 } pair_case;
 
@@ -76,7 +79,9 @@ static struct {
 	char sent[64];
 	const char *body;
 	toast_tone tone;
-	int helds;
+	int helds, aways, wire;
+	unsigned now, lost_at;
+	bool other_menu;
 	enum scenario test;
 	mp_local_mode mode;
 	int run, pause, resume, stop, waits, end, released, errors, setup;
@@ -121,6 +126,7 @@ void refresh_recents_shelf(app *a) { CHECK(!t.busy && !t.held); step("recents");
 static mp_room room;
 static zn_path *moved;
 void zn_match_way(zn_path *p) { moved = p; }
+void zn_match_room(mp_room *r) { CHECK(r == &room); moved = &r->path; }
 zn_way zn_player_way(void) { return moved->way; }
 
 bool plat_resident_await(unsigned ms, unsigned *waited) { *waited = 0; return true; }
@@ -134,6 +140,7 @@ match_word plat_resident_match_word(void)
 	const char key = t.pair ? t.pair->keys[t.input] : 0;
 	return key == 'o' ? MATCH_OVER : key == 'b' ? MATCH_BACK : MATCH_STANDS;
 }
+bool plat_resident_other_menu(void) { return t.other_menu; }
 bool plat_resident_match_over(void) { return plat_resident_match_word() == MATCH_OVER; }
 
 /* The system's place, and one that is lent a place for the match alone */
@@ -178,6 +185,14 @@ void multiplayer_panel_held(app *a, const char *status, const char *line, bool c
 	CHECK(t.pair && t.paused && there);
 	t.helds++;
 }
+/* Two minutes from the break, as ZyperNet said, and never in its first moment */
+void multiplayer_panel_away(app *a, bool cable, unsigned left)
+{
+	CHECK(t.pair && t.paused && cable == (room.path.way == ZN_WAY_CABLE));
+	CHECK(t.now - t.lost_at >= 2000 && left == 120 - (t.now - t.lost_at) / 1000);
+	t.aways++;
+}
+void multiplayer_panel_fresh(void) { CHECK(t.pair && t.paused); }
 bool plat_resident_radio(void) { return t.test != NO_SUPPORT; }
 bool plat_resident_temporary(void) { return t.test != NO_SUPPORT; }
 void plat_resident_run_keys(const char *keys) { snprintf(t.keys, sizeof t.keys, "%s", keys); }
@@ -342,6 +357,13 @@ void plat_input_poll(in_state *in)
 	if (t.pair) {
 		const char key = t.pair->keys[t.input++];
 		CHECK(key && t.paused);
+		if (key == 's') t.now += 1000;
+		if (key == 'l') {
+			CHECK(write(t.wire, "AWAY 120\n", 9) == 9);
+			t.lost_at = t.now;
+		}
+		if (key == 'r') CHECK(write(t.wire, "BACK\n", 5) == 5);
+		if (key == 'm' || key == 'n') t.other_menu = key == 'm';
 		memset(in, 0, sizeof *in);
 		in->pressed[IN_MENU] = key == 'M';
 		in->pressed[IN_BACK] = key == 'B';
@@ -360,6 +382,9 @@ void power_off(app *a) { CHECK(!t.busy && t.end && access(t.dir, F_OK) != 0); t.
 void hometoast_sentences(toastart_id art, toast_tone tone, const char *body, bool quiet) { t.body = body; t.tone = tone; t.quiet = quiet; t.errors++; }
 void hometoast_about(toastart_id art, toast_tone tone, const char *about, const char *body, bool quiet) { CHECK(!strcmp(about, "Kart")); t.about = true; t.body = body; t.tone = tone; t.quiet = quiet; t.errors++; }
 bool idle_due(app *a) { return false; }
+bool g_tiles_hints = true;
+void ask_guard_start(app *a, usbpower_guard *g) { CHECK(t.pair && t.paused); }
+void ask_settle(app *a, usbpower_guard *g) { g_tiles_hints = false; }
 void levels_game_paused(bool on) { t.paused = on; }
 int levels_boost(int kind) { return 0; }
 bool levels_keys(in_state *in, int where) { CHECK(moved == (t.mode == MP_WIRELESS ? &room.path : NULL)); t.levels++; return false; }
@@ -426,9 +451,9 @@ bool linked_copy(app *a, SDL_Texture *bg, mp_room *r, const char *dir)
 	strcpy(t.opened, "cable");
 	return !t.pair->alone;
 }
-void linked_held(app *a) { opened(a, "held"); }
-void linked_waits(app *a) { opened(a, "waits"); }
-void linked_lost(app *a) { opened(a, "lost"); }
+bool linked_holds(const char *why) { return !strncmp(why, "link", 4); }
+void linked_hold(app *a, const char *why) { opened(a, !why[4] ? "held" : why[4] == 'w' ? "waits" : "lost"); }
+void linked_tick(void) {}
 bool linked_left(void) { return t.pair && t.pair->left && strstr(t.opened, "lost"); }
 void linked_end(app *a) { CHECK(t.pair && t.system->cable && !t.paused); t.unlinked++; }
 static bool by_power;
@@ -491,6 +516,20 @@ static const pair_case pairs[] = {
 	  .sent = "PAUSE RESUME PAUSE STOP", .menus = 2, .held = 1 },
 	{ "held, X", { START, { RES_PAUSED, "link" }, END }, "..X", NULL, .sent = "PAUSE RESUME STOP", .held = 2 },
 	{ "held, POWER", { START, { RES_PAUSED, "link" }, END }, ".P", NULL, .sent = "PAUSE RESUME STOP", .held = 1 },
+	/* The link breaks: that page goes with the game, and never through the other
+	 * one's, unless that player's menu is open */
+	{ "lost, back", { START, { RES_PAUSED, "link" }, END }, "lss.r..b", NULL, .sent = "PAUSE RESUME RESUME", .away = 4 },
+	{ "lost, back with the menu open there", { START, { RES_PAUSED, "link" }, END }, "lss.r.m.n.b", NULL,
+	  .sent = "PAUSE RESUME RESUME", .away = 4, .held = 3 },
+	{ "lost under the other one's menu", { START, { RES_PAUSED, "link" }, END }, "m.lss.r.b", NULL,
+	  .sent = "PAUSE RESUME RESUME", .away = 2, .held = 5 },
+	{ "lost, X", { START, { RES_PAUSED, "link" }, END }, "lss.X", NULL, .sent = "PAUSE RESUME STOP", .away = 2 },
+	{ "lost, MENU, Resume, back", { START, { RES_PAUSED, "link" }, { RES_PAUSED, "link" }, END }, "lss.M.B.r.b", NULL,
+	  .sent = "PAUSE RESUME PAUSE RESUME RESUME", .menus = 2, .away = 4 },
+	{ "lost, and nobody came", { START, { RES_PAUSED, "link" }, END }, "lss..o", NULL, .lost = true,
+	  .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST, .away = 2 },
+	/* Under two seconds: nothing of it shows, and no button is for a page that is not there */
+	{ "lost for a moment", { START, { RES_PAUSED, "link" }, END }, "lXsr.b", NULL, .sent = "PAUSE RESUME RESUME" },
 	/* The other one leaves, under each panel: no press is waited for, and
 	 * nothing is said to a Diatom whose game is over */
 	{ "gone in play", { START, END }, "", NULL, .lost = true, .sent = "PAUSE RESUME", .said = S_LINK_SAID_LOST },
@@ -510,6 +549,14 @@ static const pair_case pairs[] = {
 	{ "the other one left before it", { { RES_DEAD, "" } }, "", "linklost", .left = true, .sent = "PAUSE", .said = S_MULTIPLAYER_CLOSED },
 	{ "left before it", { { RES_DEAD, "" } }, "", "left", .sent = "PAUSE" },
 	{ "a core that does not load", { { RES_DEAD, "" } }, "", "core_load", .sent = "PAUSE", .said = S_MULTIPLAYER_SAID_CONTENT },
+};
+
+/* A DS's radio says no menu: a good link where the other game stands for a second */
+static const pair_case radios[] = {
+	{ "lost, back with the menu open there", { START, { RES_PAUSED, "link" }, END }, "lss.r.s.b", NULL,
+	  .sent = "PAUSE RESUME RESUME", .away = 4, .held = 1 },
+	{ "lost for a moment, the menu open there", { START, { RES_PAUSED, "link" }, END }, "ls.r.s.b", NULL,
+	  .sent = "PAUSE RESUME RESUME", .held = 1 },
 };
 
 /* A guest's copy of the host's Game Boy game: what the cable does is in it, and
@@ -543,12 +590,17 @@ static void with_another_of(const pair_case *c, const char *tag, bool host, bool
 	                               .profile = mp_system(tag), .dir = "/tmp/zn-test", .fd = -1, .link = -1 } };
 	int says[2];
 	CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, says) && !fcntl(says[0], F_SETFL, O_NONBLOCK));
+	CHECK(write(says[1], "BACK\n", 5) == 5);
 	if (c->left) CHECK(write(says[1], "LEFT\n", 5) == 5);
 	room.session.fd = says[0];
 	room.session.known = true;
 	a.running = true;
 	memset(&t, 0, sizeof t);
 	t.pair = c;
+	t.wire = says[1];
+	/* A page's is not said to go on: it has no wait yet (carry.h) */
+	while (!by_phone && !room.session.carried) mp_poll(&room.session);
+	t.now = 5000;                                   /* the two began that long ago */
 	t.system = room.session.profile;
 	t.mode = MP_WIRELESS;
 	t.host = host;
@@ -560,12 +612,12 @@ static void with_another_of(const pair_case *c, const char *tag, bool host, bool
 	snprintf(a.sys.systems[0].tag, sizeof a.sys.systems[0].tag, "%s", tag);
 	const bool played = multiplayer_wireless(&a, &room, &own);
 	const bool ok = played == !(c->error || c->alone) && !strcmp(t.sent, c->sent) && !strcmp(t.opened, c->opened ? c->opened : "") && !c->keys[t.input + (c->keys[t.input] == 'b' || c->keys[t.input] == 'o')] &&
-	                t.menus == c->menus && t.helds == c->held && t.errors == (c->said != 0) && !t.quiet &&
+	                t.menus == c->menus && t.helds == c->held && t.aways == c->away && g_tiles_hints && t.errors == (c->said != 0) && !t.quiet &&
 	                (!c->said || (t.body == T(c->said) &&
 	                              t.tone == (c->said == S_MULTIPLAYER_CLOSED ? TOAST_PLAIN : TOAST_FAILED)));
 	if (!ok)
-		fprintf(stderr, "%s, %s, seat %d: played %d, sent \"%s\", menus %d, held %d, said \"%s\"\n",
-		        c->name, tag, host ? 0 : 1, played, t.sent, t.menus, t.helds, t.body ? t.body : "");
+		fprintf(stderr, "%s, %s, seat %d: played %d, sent \"%s\", menus %d, held %d, away %d, said \"%s\"\n",
+		        c->name, tag, host ? 0 : 1, played, t.sent, t.menus, t.helds, t.aways, t.body ? t.body : "");
 	CHECK(ok);
 	/* Each look at the keys is a look at the levels, and everything that the
 	 * game took is given back */
@@ -620,8 +672,11 @@ static void own_save_cases(void)
 		}
 }
 
+static unsigned now(void) { return t.now; }
+
 int main(void)
 {
+	mp_sys.now = now;
 	static const char *const two[] = { "GBA", "NES", "SFC", "N64" }, *const linked[] = { "GB", "GBC" };
 	for (unsigned i = 0; i < sizeof two / sizeof two[0]; i++)
 		for (unsigned k = 0; k < sizeof pairs / sizeof pairs[0]; k++) {
@@ -633,13 +688,15 @@ int main(void)
 		for (unsigned k = 0; k < sizeof copies / sizeof copies[0]; k++)
 			for (int away = 0; away < 2; away++)
 				with_another(&copies[k], linked[i], false, away);
-	/* A DS stands still for the other one's radio: the same panel */
+	/* A DS stands still for the other one's radio: the same panels */
 	for (unsigned k = 0; k < sizeof pairs / sizeof pairs[0]; k++)
-		if (pairs[k].held) {
+		if (!strchr(pairs[k].keys, 'm')) {
 			with_another(&pairs[k], "NDS", true, false);
 			with_another(&pairs[k], "NDS", false, false);
 			with_another(&pairs[k], "NDS", false, true);
 		}
+	for (unsigned k = 0; k < sizeof radios / sizeof radios[0]; k++)
+		with_another(&radios[k], "NDS", k, false);
 	/* ...and each of them plays from their own save: the game under the page,
 	 * or the one of the card that is the host's. However the match ends, Sync
 	 * has the save back only after it. */

@@ -2793,10 +2793,10 @@ build-native/usbcable-check: tools/usbcable-check.c src/usbcable.c src/usbcable.
 check-usbpower: build-native/usbpower-check
 	@./build-native/usbpower-check
 
-build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h src/atomic.c src/atomic.h FORCE
+build-native/usbpower-check: tools/usbpower-check.c src/usbpower.c src/usbpower.h src/atomic.c src/atomic.h plastron/buildroot/package/usbrole/src/rule.c FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(CHECK_SAN) \
-	      -o $@ tools/usbpower-check.c src/usbpower.c src/atomic.c
+	      -o $@ tools/usbpower-check.c src/usbpower.c src/atomic.c plastron/buildroot/package/usbrole/src/rule.c
 
 # File Transfer's "1 connected" (src/clients.h): browsers, not sockets: one
 # tab with five keep-alive connections is one, two browsers are two.

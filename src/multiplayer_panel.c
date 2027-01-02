@@ -172,7 +172,9 @@ static void stands_still(SDL_Renderer *r, const ds_page_frame *f, const menu_row
 		page_note under = note_fit(note, f->body.w);
 		const int top = start + (end - start - scene - gap - under.height) / 2;
 
-		pair_art(r, way, ZYPEROS_SCREEN_W / 2, top + scene / 2, 31 * DS_GRID, look, now);
+		if (look & MP_PAGE_LOST)
+			meshart_lost(r, &(SDL_Rect){ f->x0, top, f->body.w, scene }, scene / 24, !strcmp(way, "cable"), now - focus.since);
+		else pair_art(r, way, ZYPEROS_SCREEN_W / 2, top + scene / 2, 31 * DS_GRID, look, now);
 		note_draw(r, note, &under, top + scene + gap);
 		return;
 	}
@@ -303,11 +305,32 @@ void multiplayer_panel(app *a, const char *heading, const menu_row *rows, int n,
 void multiplayer_panel_held(app *a, const char *status, const char *line, bool cable, bool there)
 {
 	const key_hint keys[] = { { "X", T(S_GAMEMENU_QUIT) } };
+	const char *hints = g_tiles_hints ? keyhints_legend(keys, 1) : "";     /* none while it takes none (ask_settle) */
 	menu_row rows[MP_FIRST] = {0};
 
-	rows[MP_HEAD] = (menu_row){ status, keyhints_legend(keys, 1), false };
+	rows[MP_HEAD] = (menu_row){ status, hints, false };
 	rows[MP_ART].label = cable ? "cable" : "wifi-3";
 	rows[MP_NOTE].label = line;
 	panel_show(a, PANEL_MULTIPLAYER, T(S_MULTIPLAYER_ROW), rows, MP_FIRST, 0, 0,
 	           MP_PAGE_HELD | MP_PAGE_WAIT | (there ? MP_PAGE_LIVE : 0), NULL, false, 0, NULL);
+}
+
+void multiplayer_lost_line(char *out, size_t n, unsigned left)
+{
+	snprintf(out, n, "%s · %u:%02u", T(S_LINK_LOST), left / 60, left % 60);
+}
+
+void multiplayer_panel_away(app *a, bool cable, unsigned left)
+{
+	const key_hint keys[] = { { "X", T(S_GAMEMENU_QUIT) } };
+	const char *hints = g_tiles_hints ? keyhints_legend(keys, 1) : "";     /* none while it takes none (ask_settle) */
+	menu_row rows[MP_FIRST] = {0};
+	char status[96];
+
+	multiplayer_lost_line(status, sizeof status, left);
+	rows[MP_HEAD] = (menu_row){ status, hints, false };
+	rows[MP_ART].label = cable ? "cable" : "wireless";
+	rows[MP_NOTE] = (menu_row){ T(cable ? S_MULTIPLAYER_CABLE : S_MULTIPLAYER_WAITS), T(S_MULTIPLAYER_LINK_BACK), false };
+	panel_show(a, PANEL_MULTIPLAYER, T(S_MULTIPLAYER_ROW), rows, MP_FIRST, 0, 0,
+	           MP_PAGE_HELD | MP_PAGE_LOST | MP_PAGE_WARN, NULL, false, 0, NULL);
 }

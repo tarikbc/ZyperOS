@@ -971,6 +971,10 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * LINKBACK, and the launcher hands the display back as from its
 		 * menu (RESUMING, RESUME). STOP and QUIT end the game meanwhile;
 		 * SAVE, LOAD and RESET are refused (inside a frame). */
+		/* LINKMENU on=1 after a match's PAUSED for=link: it is the other
+		 * player's own pause that holds this game, and no broken link; on=0
+		 * when that one goes on while the link is broken. Additive, so proto
+		 * stays 14: an older launcher reads past it. */
 		/* PAUSED for=linklost, the Link Cable's other hold (main.c's
 		 * link_hold): the other handheld's game went (the cable out, its
 		 * game ended), and Gambatte asked this one's to be held rather

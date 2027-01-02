@@ -76,11 +76,18 @@ typedef struct {
 	 * (MP_OWN), a line of this session's list (mp_found), or MP_COPY, a copy
 	 * of the host's for this match. Two Game Boys play a game each. From
 	 * MP_CABLED the cable's end is in `link`; Diatom gets a copy, and this one
-	 * stays for mp_end, which ends the cable for both. */
-	bool up;
+	 * stays for mp_end, which ends the cable for both. On a USB cable it is
+	 * another one after each break of the link (mp_linked). */
+	bool up, relinked;
 	int own;
 	char other[32];     /* the other handheld's name, once it is in */
 	bool left;          /* from MP_READY on: its player ended the match, and no link broke (mp_left) */
+	/* From MP_READY on, in a match that holds while its link is broken: it
+	 * has begun, the other one cannot be heard (mp_away), and the way as the
+	 * program was last told (mp_tell_way) */
+	bool carried, away;
+	unsigned away_at, away_s, back_at;  /* since when, for how many seconds at most, and when it was over */
+	char told[40];
 	bool version;       /* one with another version of ZyperNet is near */
 	char door[DOOR_LINE];  /* streamed, on the network: the door, for the next start */
 	char ip[16], url[112], pin[5]; /* never put these in logs */
@@ -121,6 +128,19 @@ bool mp_up(mp_session *s);
  * as its ZyperNet said, and false for a link that broke. Asked once this one's
  * game says that the other one is gone. */
 bool mp_left(mp_session *s);
+/* Whether the link of a match is broken now. The match is held and goes on by
+ * itself when the two meet again. */
+bool mp_away(mp_session *s);
+/* The seconds until the match ends if they do not */
+unsigned mp_away_left(const mp_session *s);
+/* Once for each end of a cable that came: the game is to have it */
+bool mp_linked(mp_session *s);
+/* How long ago the link broke, in ms, or was good again */
+unsigned mp_since(const mp_session *s);
+/* The way between the two handhelds as it is: this one's address and the other
+ * one's ("" for a host that knows none), or NULL while there is no way, as with
+ * the cable out. Asked at each pass: the program hears of a change alone. */
+void mp_tell_way(mp_session *s, const char *self, const char *other);
 /* The player's own game for the match, from this handheld's own list. False
  * for one that is not from there. */
 bool mp_found(const mp_session *s, char *out, size_t n);

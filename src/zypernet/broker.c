@@ -22,6 +22,8 @@
 #include "profiles.h"
 #include "n64.h"
 #include "peer.h"
+#include "peer_tls.h"
+#include "carry.h"
 #include "radio.h"
 #include "door.h"
 #include "ds.h"
@@ -38,7 +40,6 @@
 #include <ifaddrs.h>
 #include <limits.h>
 #include <netinet/in.h>
-#include <netinet/tcp.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -58,7 +59,7 @@
 enum { WAITING = 4, PORT = 56396, SETUP_MS = 120000, FIND_MS = 1000, SEEN_MS = 3500, PROBE = 16, TITLE = 64, NAME = 24, PIECE = 32768 };
 /* Of what two handhelds say to each other, from the search on. Another one is
  * told apart by its digit, in the first four bytes of each packet. */
-#define WIRE '4'
+#define WIRE ZN_WIRE
 #define FOREVER INT64_MAX
 
 static struct {
@@ -208,16 +209,9 @@ static bool approve(bool sending, size_t n, const uint8_t hash[32])
 
 /* The addresses are IPv4 in network order. Discovery is a hint, never
  * authority to disclose a game. Accept only the selected local subnet. */
-static bool local_ip(struct in_addr a)
-{
-	uint32_t ip = ntohl(a.s_addr);
-	return ip >> 24 == 127 || ip >> 24 == 10 || ip >> 20 == 0xac1 ||
-	       ip >> 16 == 0xc0a8 || ip >> 16 == 0xa9fe;
-}
-
 static bool eligible(struct in_addr a)
 {
-	return local_ip(a) && !((a.s_addr ^ cfg.own.s_addr) & cfg.mask.s_addr) &&
+	return peer_local(a) && !((a.s_addr ^ cfg.own.s_addr) & cfg.mask.s_addr) &&
 	       (!cfg.other.s_addr || a.s_addr == cfg.other.s_addr);
 }
 
@@ -226,7 +220,7 @@ static bool network(void)
 	struct ifaddrs *list;
 	/* A browser is held to the same network as the handheld, whatever its
 	 * numbers are (web.c) */
-	if ((!cfg.browser && !local_ip(cfg.own)) || getifaddrs(&list)) return false;
+	if ((!cfg.browser && !peer_local(cfg.own)) || getifaddrs(&list)) return false;
 	for (struct ifaddrs *it = list; it; it = it->ifa_next) {
 		if (!it->ifa_addr || !it->ifa_netmask || it->ifa_addr->sa_family != AF_INET) continue;
 		if (((struct sockaddr_in *)it->ifa_addr)->sin_addr.s_addr != cfg.own.s_addr) continue;
@@ -235,19 +229,6 @@ static bool network(void)
 	}
 	freeifaddrs(list);
 	return cfg.mask.s_addr && (!cfg.other.s_addr || eligible(cfg.other));
-}
-
-static int bound(int type, struct in_addr ip, unsigned port)
-{
-	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr = ip };
-	int fd = socket(AF_INET, type, 0), one = 1;
-	if (fd < 0) return -1;
-	if ((type == SOCK_STREAM && setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one)) ||
-	    fcntl(fd, F_SETFL, O_NONBLOCK) || bind(fd, (struct sockaddr *)&a, sizeof a)) {
-		close(fd);
-		return -1;
-	}
-	return fd;
 }
 
 /* Only the selected address gets TCP. Recheck the channel code even on
@@ -305,8 +286,8 @@ static void display_title(uint8_t out[TITLE])
 
 /* The search. A guest knows the host's address, from the cable or from the
  * host's own network, which it just joined, and not when the host is there. So
- * it asks that address, and no other one, with ZND4 and twelve random bytes,
- * and the host answers ZNH4 and those bytes. Neither has a word of who it is
+ * it asks that address, and no other one, with ZND5 and twelve random bytes,
+ * and the host answers ZNH5 and those bytes. Neither has a word of who it is
  * or what it plays: that is said once they have met, in TLS. */
 static struct {
 	int tcp, udp;
@@ -333,10 +314,10 @@ static bool find_open(void)
 {
 	find.target = (struct sockaddr_in){ .sin_family = AF_INET, .sin_port = htons((uint16_t)cfg.port) };
 	find.target.sin_addr = cfg.other;
-	find.udp = bound(SOCK_DGRAM, cfg.own, cfg.host ? cfg.port : 0);
+	find.udp = peer_bound(SOCK_DGRAM, cfg.own, cfg.host ? cfg.port : 0);
 	if (find.udp < 0) return false;
 	if (cfg.host) {
-		find.tcp = bound(SOCK_STREAM, cfg.own, cfg.port);
+		find.tcp = peer_bound(SOCK_STREAM, cfg.own, cfg.port);
 		return find.tcp >= 0 && !listen(find.tcp, WAITING);
 	}
 	memcpy(find.probe, (char[4]){ 'Z', 'N', 'D', WIRE }, 4);
@@ -357,7 +338,7 @@ static void other_version(bool here)
 /* To this address, and only to it: a connection, or -1 */
 static int reach(struct sockaddr_in *to)
 {
-	int tcp = bound(SOCK_STREAM, cfg.own, 0);
+	int tcp = peer_bound(SOCK_STREAM, cfg.own, 0);
 	if (tcp >= 0 && connect_to(tcp, to, now() + 2 * FIND_MS) < 0) { close(tcp); tcp = -1; }
 	return tcp;
 }
@@ -860,86 +841,35 @@ static bool give(int fd)
 	return sendmsg(STDOUT_FILENO, &m, MSG_NOSIGNAL) == (ssize_t)v.iov_len;
 }
 
-/* Exactly these bytes, as the first ones on `fd`, before `end` */
-static bool opens_with(int fd, const uint8_t *key, size_t n, int64_t end)
+/* The games' own connection, each time that there is another one. Without
+ * O_NONBLOCK: the core waits in its read. */
+static bool give_games(int fd)
 {
-	uint8_t b[32];
-	size_t used = 0;
-	while (used < n) {
-		if (wait_until(fd, POLLIN, -1, end) != 1) return false;
-		const ssize_t k = recv(fd, b + used, n - used, 0);
-		if (k <= 0) return false;
-		used += (size_t)k;
-	}
-	return !CRYPTO_memcmp(b, key, n);
-}
+	const int was = games;
 
-/* On a USB cable the two games have a connection of their own: each transfer
- * between two Game Boys waits for the other one's byte, and through this
- * program and its TLS a byte takes three times as long. It is between the same
- * two addresses as the secured one, and opens with a key that was said there.
- * Over the air the games' bytes stay in the secured one. */
-enum { KEY = 16, THROUGH = -2 };
-
-/* The connection, -1 for none, or THROUGH */
-static int games_host(void)
-{
-	uint8_t offer[2 + KEY] = {0}, in;      /* the port, big-endian, 0 for none */
-	struct sockaddr_in a, other;
-	socklen_t n = sizeof a;
-	int door, fd = -1;
-
-	if (!cfg.direct) return peer_send(offer, sizeof offer) ? THROUGH : -1;
-	door = bound(SOCK_STREAM, cfg.own, 0);
-	if (door < 0) return -1;
-	if (!listen(door, 1) && !getsockname(door, (struct sockaddr *)&a, &n) && RAND_bytes(offer + 2, KEY) == 1 &&
-	    peer_address(&other) && memcpy(offer, &a.sin_port, 2) && peer_send(offer, sizeof offer)) {
-		const int64_t end = now() + 5 * FIND_MS;
-		while (fd < 0 && wait_until(door, POLLIN, -1, end) == 1) {
-			n = sizeof a;
-			fd = accept(door, (struct sockaddr *)&a, &n);
-			if (fd >= 0 && (a.sin_addr.s_addr != other.sin_addr.s_addr || fcntl(fd, F_SETFL, O_NONBLOCK) ||
-			                !opens_with(fd, offer + 2, KEY, end))) { close(fd); fd = -1; }
-		}
-	}
-	close(door);
-	in = 1;
-	if (fd >= 0 && !peer_send(&in, 1)) { close(fd); fd = -1; }
-	return fd;
-}
-
-static int games_join(void)
-{
-	uint8_t offer[2 + KEY], in;
-	struct sockaddr_in a;
-
-	if (!peer_recv(offer, sizeof offer) || !peer_address(&a)) return -1;
-	memcpy(&a.sin_port, offer, 2);
-	if (!a.sin_port) return THROUGH;
-	const int fd = reach(&a);
-	if (fd < 0 || (send(fd, offer + 2, KEY, MSG_NOSIGNAL) == KEY && peer_recv(&in, 1) && in == 1)) return fd;
-	close(fd);
-	return -1;
+	games = fd;
+	const bool ok = !fcntl(fd, F_SETFL, 0) && give(fd);
+	if (was >= 0) close(was);
+	return ok;
 }
 
 /* Two Game Boys and the cable between them. Each launcher says UP once its game
  * is held, on the core that has the link, where it takes the cable. Then each
- * has its end of the cable for the core (mk/patches/gambatte-link.patch), and
- * this program stays and watches the other one, as the core cannot while it
- * waits in its read. */
-static const char *link_games(void)
+ * has its end of the cable for the core (mk/patches/gambatte-link.patch). On a
+ * USB cable the two games have a connection of their own (gamewire.h). Over the
+ * air their bytes go through this program, which has the other end of a local
+ * one. False when the other one is gone. */
+static bool link_games(carry_match *m)
 {
-	const int one = 1;
-	int ends[2] = { -1, -1 };
+	uint8_t direct = cfg.direct;
+	int ends[2];
 
-	if (!launcher_says("UP\n") || !peer_both()) return "connection";
-	int fd = cfg.host ? games_host() : games_join();
-	if (fd == THROUGH) fd = socketpair(AF_UNIX, SOCK_STREAM, 0, ends) ? -1 : ends[1];
-	else if (fd >= 0 && setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one)) return "connection";
-	if (fd < 0) return "connection";
-	games = fd;
-	/* Without O_NONBLOCK: the core waits in its read */
-	return !fcntl(fd, F_SETFL, 0) && give(fd) && peer_link(ends[0], ends[0] < 0 ? fd : -1) ? NULL : "connection";
+	if (!launcher_says("UP\n") || !peer_both() ||
+	    !(cfg.host ? peer_send(&direct, 1) : peer_recv(&direct, 1)) || direct > 1) return false;
+	if (direct) { m->give = give_games; return true; }
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends)) return false;
+	m->local = ends[0];
+	return give_games(ends[1]);
 }
 
 static bool arguments(int argc, char **argv)
@@ -958,7 +888,7 @@ static bool arguments(int argc, char **argv)
 		if (!strcmp(key, "--bind")) {
 			if (inet_pton(AF_INET, v, &cfg.own) != 1) return false;
 		} else if (!strcmp(key, "--peer")) {
-			if (inet_pton(AF_INET, v, &cfg.other) != 1 || !local_ip(cfg.other)) return false;
+			if (inet_pton(AF_INET, v, &cfg.other) != 1 || !peer_local(cfg.other)) return false;
 		} else if (!cfg.browser && !strcmp(key, "--direct") && !strcmp(v, "1")) cfg.direct = true;
 		else if (!strcmp(key, "--relay")) cfg.relay = v;
 		else if (cfg.browser && !strcmp(key, "--web")) cfg.web = v;
@@ -1025,7 +955,7 @@ static const char *browser(void)
 {
 	web_page page = { .own = cfg.own, .mask = cfg.mask, .port = cfg.explicit_port ? (int)cfg.port : -1,
 	                  .root = cfg.web, .lang = cfg.lang, .theme = cfg.theme,
-	                  .hotspot = cfg.hotspot, .local = local_ip(cfg.own) };
+	                  .hotspot = cfg.hotspot, .local = peer_local(cfg.own) };
 	uint8_t digest[32], label[TITLE];
 	ds_game game = { .title = (const char *)label, .sha = digest, .listen_local = listen_local };
 	const char *error;
@@ -1075,18 +1005,21 @@ static const char *run(void)
 	if (!error && !peer_match()) error = "connection";
 	if (!error) {
 		printf("READY %s\n", zn_profiles[system].tag);
-		const bool cable = zn_profiles[system].cable;
-		int local_fd = cable ? -1 : peer_attach(listener);
-		if (cable) error = link_games();
-		else if (local_fd < 0) error = "connection";
-		else if (zn_profiles[system].transport == MP_RADIO) {
-			if (!peer_radio(local_fd, cfg.host ? 0 : 1)) error = "connection";
-		} else if (!peer_relay(local_fd)) error = "connection";
+		carry_match m = {
+			.host = cfg.host, .local = -1, .returns = !cfg.relay,
+			.radio = zn_profiles[system].transport == MP_RADIO ? &zn_ds_radio : NULL, .seat = cfg.host ? 0 : 1,
+			.own = cfg.own, .other = cfg.other, .port = cfg.port };
+		bool left = false;
+		if (zn_profiles[system].cable ? link_games(&m) : (m.local = peer_attach(listener)) >= 0) {
+			const carry_end end = carry(&m);
+			left = end == CARRY_LEFT;
+			if (end == CARRY_BROKE) error = "connection";
+		} else error = "connection";
 		/* Said before the game here has its end, for which the launcher
 		 * then has the reason */
 		peer_close();
-		if (peer_left()) puts("LEFT");
-		if (local_fd >= 0) close(local_fd);
+		if (left || peer_left()) puts("LEFT");
+		if (m.local >= 0) close(m.local);
 	}
 	if (listener >= 0) close(listener);
 	return error;

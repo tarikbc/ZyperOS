@@ -6,6 +6,10 @@ step, for the one that makes the network and for the one that joins it. And
 nothing of it is in wpa_supplicant.conf at any step, so a power-off gives back
 what was there.
 
+And the host's network is there again by itself when its Wi-Fi adapter lost contact
+for a moment in a match: the same name, password and address on the wlan0 that came,
+each server once, and no supplicant on it meanwhile.
+
 The launcher's own code (src/hotspot.c, hotend.c, ownnet.c, wifi.c, wifinow.c) in
 tools/radioback.c, in a mount and a network namespace of this check's own with
 stand-ins where the system has /etc/init.d/wpa_supplicant, wpa_supplicant,
@@ -19,6 +23,7 @@ which are taken instead of the stand-ins: a tap is its wlan0, and it hears no ne
 import fcntl
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
 import socket
@@ -30,6 +35,8 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))     # the stand-ins below run this file from /usr/sbin
 import scratch  # noqa: E402
 
+AP, LENT = Path('/run/ap'), Path('/tmp/zyperos-hotspot/wifi')
+WLAN = Path('/sys/class/net/wlan0')
 CONF, SOCK = Path('/run/wifi/wpa_supplicant.conf'), Path('/var/run/wpa_supplicant/wlan0')
 HOME = '''ctrl_interface=/var/run/wpa_supplicant
 update_config=1
@@ -141,10 +148,26 @@ def cli(words):
             os.unlink(me)
 
 
-def access_point():
-    """hostapd: its control socket says that the network is up, unless it is to fail"""
-    if Path('/run/no-ap').exists():
+def adapter(there):
+    """wlan0 is made, as a driver does for the adapter at each plug: with a number that none
+    had before, and, this one, with a new address. Or it goes."""
+    with open('/dev/net/tun', 'wb', 0) as tap:
+        fcntl.ioctl(tap, 0x400454ca, struct.pack('16sH22x', b'wlan0', 0x1002))      # TUNSETIFF, a tap with no header
+        fcntl.ioctl(tap, 0x400454cb, int(there))                                    # TUNSETPERSIST
+
+
+def address():
+    return (WLAN / 'address').read_text().strip()
+
+
+def access_point(conf):
+    """hostapd: its control socket says that the network is up, unless it is to fail. An adapter
+    that goes ends it no more than the real one, which goes on to answer that all is well"""
+    said = dict(l.split('=', 1) for l in Path(conf).read_text().splitlines())
+    if Path('/run/no-ap').exists() or not WLAN.exists():
         sys.exit('nl80211: Failed to set interface wlan0 into AP mode')
+    with AP.open('a') as f:
+        print(said['ssid'], said['wpa_passphrase'], said.get('bssid', address()), (WLAN / 'ifindex').read_text().strip(), file=f)
     at = Path('/var/run/hostapd/wlan0')
     at.parent.mkdir(exist_ok=True)
     at.unlink(missing_ok=True)
@@ -165,7 +188,7 @@ case $1 in
 start) wpa_cli -p /var/run/wpa_supplicant -i wlan0 ping > /dev/null 2>&1 && exit 0
 	/usr/sbin/wpa_supplicant 8>&- > /dev/null 2>&1 &
 	echo $! > $PID
-	while [ ! -S /var/run/wpa_supplicant/wlan0 ]; do sleep .05; done; echo up > /var/run/wpa_supplicant.lock ;;
+	while [ ! -S /var/run/wpa_supplicant/wlan0 ]; do sleep .05; done; echo up > /var/run/wpa_supplicant.lock; echo >> /run/started ;;
 stop) if [ -f $PID ]; then
 		kill $(cat $PID) 2> /dev/null
 		while kill -0 $(cat $PID) 2> /dev/null; do sleep .05; done
@@ -190,29 +213,36 @@ def set_up(system):
         Path('/usr/sbin', name).write_text(f'#!{sys.executable} -B\nimport runpy, sys\nsys.argv[:1] = ["", "--as", "{name}"]\n'
                                            f'runpy.run_path("{Path(__file__).resolve()}", run_name="__main__")\n')
     if system:
-        with open('/dev/net/tun', 'wb', 0) as tap:
-            fcntl.ioctl(tap, 0x400454ca, struct.pack('16sH22x', b'wlan0', 0x1002))      # TUNSETIFF, a tap with no header
-            fcntl.ioctl(tap, 0x400454cb, 1)                                             # TUNSETPERSIST
         for name, args in ('wpa_cli', '"$@"'), ('wpa_supplicant', f'-i wlan0 -D wired -c {CONF}'):
             Path('/usr/sbin', name).write_text(f'#!/bin/sh\nexec {system}/{name} {args}\n')
     Path('/etc/init.d/wpa_supplicant').write_text(SCRIPT)
     for p in [*Path('/usr/sbin').iterdir(), Path('/etc/init.d/wpa_supplicant')]:
         p.chmod(0o755)
     os.environ['PATH'] += ':/usr/sbin'
+    # This network namespace's own, not the computer's
+    run('mount', '-t', 'sysfs', 'none', '/sys')
+    adapter(True)
 
 
 # ---- the cases -------------------------------------------------------------
 
 class Launcher:
     def __init__(self, *args):
-        self.p = subprocess.Popen([sys.argv[2], *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen([sys.argv[2], *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.said = b''
 
     def says(self, *want):
-        got = self.p.stdout.readline().strip()
-        assert got in want, (got, want)
+        end = time.monotonic() + 30
+        while b'\n' not in self.said:
+            assert select.select([self.p.stdout], [], [], max(0, end - time.monotonic()))[0], ('it says nothing', want)
+            more = os.read(self.p.stdout.fileno(), 256)
+            assert more, ('it has ended', want)
+            self.said += more
+        got, _, self.said = self.said.partition(b'\n')
+        assert got.decode() in want, (got, want)
 
     def go(self):
-        self.p.stdin.write('\n')
+        self.p.stdin.write(b'\n')
         self.p.stdin.flush()
 
     def ends(self):
@@ -290,6 +320,78 @@ def host(fails, dies):
     return run
 
 
+def adapter_moves(how, dies=False):
+    """The host in a match, and its adapter's plug"""
+    def until(want, *why):
+        end = time.monotonic() + 5
+        while not want():
+            assert time.monotonic() < end, why
+            time.sleep(.01)
+
+    def run():
+        for f in AP, Path('/run/no-ap'), Path('/run/started'):
+            f.unlink(missing_ok=True)
+        AP.touch()
+        l, name, runs = Launcher('match', OWN), address(), 0
+
+        def begins():
+            """Once more, as the first time, and on the wlan0 that is there"""
+            nonlocal runs
+            runs += 1
+            until(lambda: AP.read_text().count('\n') == runs, 'hostapd', runs)
+            index = (WLAN / 'ifindex').read_text().strip()
+            got = AP.read_text().splitlines()[-1]
+            assert got == f'{OWN} zyperos-players {name} {index}', (got, name, index)
+
+        def up():
+            begins()
+            l.says('up')
+            until(lambda: servers() == ['hostapd', 'udhcpd'], 'not both servers, once')
+            own = socket.inet_ntoa(fcntl.ioctl(s, 0x8915, struct.pack('16s240x', b'wlan0'))[20:24])     # SIOCGIFADDR
+            assert own == '10.42.1.1', own
+
+        def goes():
+            """Said, and waited for, with the word that keeps launch.sh off the radio"""
+            l.says('failed')
+            l.says('starting')
+            assert LENT.exists()
+
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            l.says('starting')
+            up()
+            if how == 'never':
+                adapter(False)
+                goes()
+            elif how == 'hostapd stops':
+                subprocess.run(['pkill', '-KILL', '-x', 'hostapd'], check=True)
+                l.says('failed')
+            elif how == 'some seconds':
+                adapter(False)
+                goes()
+                until(lambda: not servers(), 'a server of the one that went')
+                time.sleep(2)               # nothing comes of its own while it is out
+                assert not servers() and wifi() is None
+                adapter(True)
+                up()
+            else:
+                for _ in range(3):
+                    adapter(False)
+                    adapter(True)
+                    goes()
+                    if how == 'as it starts again':
+                        begins()
+                        adapter(False)
+                        goes()
+                        adapter(True)
+                    up()
+        assert not Path('/run/started').exists(), 'the supplicant came up beside it'
+        leave(l, dies)
+        assert not LENT.exists()
+        if how == 'never':
+            adapter(True)
+    return run
+
+
 def leave(l, dies):
     if dies:
         l.dies()
@@ -309,6 +411,10 @@ def main():
         good &= case("the host's network does not start", on, host(True, False))
         good &= case("the host's launcher dies with its network up", on, host(False, True))
         good &= case("the host's launcher dies with a network that did not start", on, host(True, True))
+        for how in ('moments', 'some seconds', 'as it starts again', 'never', 'hostapd stops') if not sys.argv[3:] else ():
+            good &= case(f"the host's adapter loses contact: {how}", on, adapter_moves(how))
+        if not sys.argv[3:]:
+            good &= case("the host's launcher dies with its adapter out", on, adapter_moves('never', True))
     sys.exit(not good)
 
 
@@ -316,7 +422,7 @@ if __name__ == '__main__':
     if sys.argv[1] == '--as':
         what, rest = sys.argv[2], sys.argv[3:]
         sys.exit(supplicant() if what == 'wpa_supplicant' else cli(rest) if what == 'wpa_cli' else
-                 access_point() if what == 'hostapd' else time.sleep(600))
+                 access_point(rest[-1]) if what == 'hostapd' else time.sleep(600))
     if sys.argv[1] == '--inside':
         scratch.programs()      # those it starts end with it
         set_up(sys.argv[3] if len(sys.argv) > 3 else None)
