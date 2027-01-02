@@ -97,6 +97,7 @@ widget multiplayer-modes
 page saves system docs/system/saves.md
 page ports system docs/system/ports.md
 page design-values system docs/system/design-values.md
+page communication system docs/system/communication.md
 page design system docs/system/design.md
 page translations system docs/system/translations.md
 

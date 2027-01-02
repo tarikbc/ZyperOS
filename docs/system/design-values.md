@@ -36,16 +36,9 @@ Each picture marked **Do** is a part of a screen that ZyperOS draws. Each pictur
 - **What is wrong:** the question does not say what is lost, and one quick press loses it.
 - **Why it matters:** a save can be forty hours of a game.
 
-### A toast says why, or what to do next
+### A message has the right form
 
-A toast is the small message that comes in over a screen and goes away on its own. For each one, ask: does the player need to know why, or do something next?
-
-- **Yes:** a title and a description. The title says what happened, or names the thing. The description says why, or what to do: "Plug in a USB controller", and under it "Player 2 plays on it."
-- **No:** a title alone. That is work that goes on now ("Deleting..."), or an event that asks nothing of the player ("Added to Favorites").
-
-A toast with the cross (it did not work) or the triangle (do something first) always has a description. The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none.
-
-A toast has three lines at most in English, its title among them, and four in any other language. It says first what to do; the page it is about says the rest. A longer text, a question, and what must be read before the player goes on are pages. Section 11.8 of [DESIGN.md](../../design/DESIGN.md) has the rules for messages.
+A question, a page or a toast: each is for one kind of news. [How ZyperOS talks to the player](communication.md) says which one to use, and how its words are written.
 
 ## Simplicity
 

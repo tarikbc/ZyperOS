@@ -59,11 +59,16 @@ border_kind border_load(const app *a, int sys);
 bool border_choose(app *a, int sys, int d, bool room);
 
 /* Tell the game running what to draw around it: SETBORDER for system
- * `sys`'s kept kind: a frame written to BORDER_FILE first, the player's
- * picture from its made file (border_own_made_for), which is made here only
- * when the picture was put on the card by hand since. Off, or a picture that
- * cannot be read, is black (SETBORDER with nothing). */
+ * `sys`'s kept kind: a frame from its made file border_frame_made_for
+ * falling back to BORDER_FILE, or the player's picture from its made
+ * file border_own_made_for, which is made here only when the picture was
+ * put on the card by hand since. Off, or a picture that cannot be read,
+ * is black: SETBORDER with nothing. */
 void border_send(app *a, int sys);
+
+/* RUN's keys for system `sys`'s border, making its DTOV file first so the
+ * first frame on the panel has it without waiting for SETBORDER behind RUN. */
+void border_run_keys(app *a, int sys, char *keys, size_t n);
 
 /* Where Your Own's picture for `s` is kept at this handheld's surface size
  * (src/border_own.h's made file): with the device's own data, since another
@@ -73,6 +78,13 @@ void border_send(app *a, int sys);
  * NULL for none) and `made` is that. */
 void border_own_made_path(const system_cfg *s, char *out, size_t n);
 bool border_own_made_for(const system_cfg *s, const char *png, const char *ram, char *made, size_t n);
+
+/* Where a handheld's frame for `s` is kept at this handheld's surface size,
+ * and that file made for `kind` and `color` when it is not cached yet. */
+void border_frame_made_path(const system_cfg *s, char *out, size_t n);
+bool border_frame_made_for(const app *a, int sys, border_kind kind, int color,
+                           const char *ram, char *made, size_t n,
+                           int *gx, int *gy, int *gw, int *gh);
 
 /* The player's own picture for `s` at the surface's size, for a list's
  * picture: made once and kept while its file is the same (the list's

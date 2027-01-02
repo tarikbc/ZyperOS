@@ -244,6 +244,9 @@ typedef struct diatom_session {
 	unsigned      seat;
 	bool          no_vulkan;    /* RUN novulkan=1, --no-vulkan: OpenGL ES (diatom_vk_allow) */
 	bool          first_disc;   /* RUN firstdisc=1: started over by the player (lastdisc.h) */
+	/* RUN path= and rect=: applied after the ROM loads so diatom_sgb_active reflects this game */
+	const char   *border_path;
+	const char   *border_rect;
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -1233,6 +1236,20 @@ static void border_from_arg(void)
 	if (g_border_rect_arg) snprintf(m.brect, sizeof m.brect, "%s", g_border_rect_arg);
 	if (!border_set(&m)) fprintf(stderr, "diatom: --border %s: not a picture\n", g_border_arg);
 	else if (g_border_rect_on) apply_display(g_mode, g_filter);
+}
+
+/* Applied once the core has loaded the ROM so diatom_sgb_active knows about this game */
+static void border_from_run(const diatom_session *sn)
+{
+	diatom_msg m;
+
+	if (!sn->border_path || !sn->border_path[0]) return;
+	memset(&m, 0, sizeof m);
+	snprintf(m.path, sizeof m.path, "%s", sn->border_path);
+	if (sn->border_rect && sn->border_rect[0])
+		snprintf(m.brect, sizeof m.brect, "%s", sn->border_rect);
+	if (!border_set(&m))
+		printf("diatom: RUN's border is left out, %s\n", m.path);
 }
 /* How strongly an old screen's filter is drawn, percent: 100 is the filter as
  * it is (diatom_port_strength). Held across games as the filter is, and set
@@ -6877,6 +6894,7 @@ static int run_session_inner(const diatom_session *sn)
 		       g_base_w, g_base_h);
 	}
 	set_strength(sn->strength);
+	border_from_run(sn);
 	apply_display(sn->mode, sn->filter);
 	border_from_arg();
 	if (g_dual) { screens_emit(); stylus_emit(); }
@@ -8971,6 +8989,10 @@ int main(int argc, char **argv)
 				const char *bad = display_read(&m, &sn.mode, &sn.filter, &sn.strength);
 
 				if (bad) printf("diatom: RUN's display is left out, no \"%s\" here\n", bad);
+			}
+			if (m.path[0]) {
+				sn.border_path = m.path;
+				if (m.brect[0]) sn.border_rect = m.brect;
 			}
 			run_session(&sn);   /* its own ERROR/EXIT is the report */
 			load_refused();     /* a return this did not see: nothing, normally */

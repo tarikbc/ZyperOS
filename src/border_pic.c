@@ -189,23 +189,73 @@ int border_color_load(const app *a, int sys)
 	return c >= 0 && c < m->ncolors ? c : 0;
 }
 
+#define BORDER_FRAME_MADE_AS 1
+
+static bool border_frame_place(const app *a, int sys, border_kind kind, const hf_model **mp,
+                               int *w, int *h, int *gx, int *gy, int *gw, int *gh)
+{
+	const hf_model *m = hf_model_for(a->sys.systems[sys].tag);
+	int scale;
+
+	if (!m || (kind != BORDER_HANDHELD && kind != BORDER_WHOLE)) return false;
+	dmode_surface(w, h);
+	if (!hf_place(m, kind == BORDER_WHOLE ? HF_WHOLE : HF_CUT, *w, *h, &scale, gx, gy, gw, gh))
+		return false;
+	if (mp) *mp = m;
+	return true;
+}
+
+static SDL_Surface *border_frame_render(const hf_model *m, int color, int w, int h,
+                                        int gx, int gy, int gw, int gh)
+{
+	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+
+	if (!s) return NULL;
+	/* ARGB8888 on a little-endian CPU is B, G, R, A in memory: hf's BGRA,
+	 * rows packed; pitch w * 4 for 32-bit surfaces SDL makes */
+	if (s->pitch != w * 4) { SDL_FreeSurface(s); return NULL; }
+	hf_render(m, color, w, h, gx, gy, gw, gh, (uint8_t *)s->pixels);
+	return s;
+}
+
 SDL_Surface *border_frame_surface(const app *a, int sys, border_kind kind, int color,
                                   int *gx, int *gy, int *gw, int *gh)
 {
-	const hf_model *m = hf_model_for(a->sys.systems[sys].tag);
-	SDL_Surface *s;
-	int w, h, scale;
+	const hf_model *m;
+	int w, h;
 
-	if (!m || (kind != BORDER_HANDHELD && kind != BORDER_WHOLE)) return NULL;
-	dmode_surface(&w, &h);
-	if (!hf_place(m, kind == BORDER_WHOLE ? HF_WHOLE : HF_CUT, w, h, &scale, gx, gy, gw, gh)) return NULL;
-	s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
-	if (!s) return NULL;
-	/* ARGB8888 on a little-endian CPU is B, G, R, A in memory: hf's BGRA,
-	 * rows packed (pitch w * 4 for 32-bit surfaces SDL makes) */
-	if (s->pitch != w * 4) { SDL_FreeSurface(s); return NULL; }
-	hf_render(m, color, w, h, *gx, *gy, *gw, *gh, (uint8_t *)s->pixels);
-	return s;
+	if (!border_frame_place(a, sys, kind, &m, &w, &h, gx, gy, gw, gh)) return NULL;
+	return border_frame_render(m, color, w, h, *gx, *gy, *gw, *gh);
+}
+
+void border_frame_made_path(const system_cfg *s, char *out, size_t n)
+{
+	snprintf(out, n, "%s/borders/%s-frame.dtov", P_USERDATA, s->tag);
+}
+
+bool border_frame_made_for(const app *a, int sys, border_kind kind, int color,
+                           const char *ram, char *made, size_t n,
+                           int *gx, int *gy, int *gw, int *gh)
+{
+	const system_cfg *s = &a->sys.systems[sys];
+	const hf_model *m;
+	char key[160];
+	SDL_Surface *pic;
+	int w, h;
+	bool ok;
+
+	if (color < 0) color = border_color_load(a, sys);
+	if (!border_frame_place(a, sys, kind, &m, &w, &h, gx, gy, gw, gh)) return false;
+	border_frame_made_path(s, made, n);
+	snprintf(key, sizeof key, "frame:%s:%s:%d.%dx%d.%dx%d+%d+%d.%d",
+	         s->tag, border_id(kind), color, w, h, *gw, *gh, *gx, *gy, BORDER_FRAME_MADE_AS);
+	if (border_own_made_is(made, key)) return true;
+	if (!(pic = border_frame_render(m, color, w, h, *gx, *gy, *gw, *gh))) return false;
+	ok = border_own_made_put(pic, made, key);
+	/* Fall back to RAM when the card refuses writes */
+	if (!ok && ram && border_write_dtov(pic, ram)) ok = snprintf(made, n, "%s", ram) < (int)n;
+	SDL_FreeSurface(pic);
+	return ok;
 }
 
 SDL_Surface *border_frame_cached(const app *a, int sys, border_kind kind, int color, char *key, size_t n,
@@ -231,41 +281,59 @@ SDL_Surface *border_frame_cached(const app *a, int sys, border_kind kind, int co
 	return kept;
 }
 
-void border_send(app *a, int sys)
+static bool border_prepare(app *a, int sys, char *made, size_t made_n, char *rect, size_t rect_n, bool log)
 {
 	const system_cfg *s = &a->sys.systems[sys];
 	border_kind k = border_load(a, sys);
+
+	if (k == BORDER_HANDHELD || k == BORDER_WHOLE) {
+		int gx, gy, gw, gh;
+
+		if (border_frame_made_for(a, sys, k, -1, BORDER_FILE, made, made_n, &gx, &gy, &gw, &gh)) {
+			/* The window with it: the game at the frame's own scale */
+			snprintf(rect, rect_n, "\trect=%dx%d+%d+%d", gw, gh, gx, gy);
+			return true;
+		}
+		if (log) fprintf(stderr, "border: %s: no frame drawn\n", s->name);
+		return false;
+	}
+	if (k == BORDER_OWN) {
+		char png[CFG_STR * 3];
+
+		/* The picture at the surface's size, made when it was chosen: no
+		 * PNG is decoded at a game's start while its file is the same */
+		if (border_own_path(s, png, sizeof png) && border_own_made_for(s, png, BORDER_FILE, made, made_n)) {
+			rect[0] = '\0';
+			return true;
+		}
+		if (log) fprintf(stderr, "border: %s: cannot use %s\n", s->name, png[0] ? png : "(no picture)");
+		return false;
+	}
+	return false;
+}
+
+void border_run_keys(app *a, int sys, char *keys, size_t n)
+{
+	char made[CFG_STR * 3], rect[64];
+	size_t used = strlen(keys);
+
+	if (!border_prepare(a, sys, made, sizeof made, rect, sizeof rect, false)) return;
+	if (used + 6 + strlen(made) + strlen(rect) + 2 <= n)
+		snprintf(keys + used, n - used, "%spath=%s%s", keys[0] ? "\t" : "", made, rect);
+}
+
+void border_send(app *a, int sys)
+{
+	border_kind k = border_load(a, sys);
+	char made[CFG_STR * 3], rect[64];
 
 	if (k == BORDER_BLUR) {
 		plat_resident_line("SETBORDER\tblur=1");
 		return;
 	}
-	if (k == BORDER_HANDHELD || k == BORDER_WHOLE) {
-		int gx, gy, gw, gh;
-		SDL_Surface *pic = border_frame_surface(a, sys, k, border_color_load(a, sys), &gx, &gy, &gw, &gh);
-
-		if (pic) {
-			bool ok = border_write_dtov(pic, BORDER_FILE);
-
-			SDL_FreeSurface(pic);
-			/* The window with it: the game at the frame's own scale */
-			if (ok) {
-				plat_resident_line("SETBORDER\tpath=%s\trect=%dx%d+%d+%d", BORDER_FILE, gw, gh, gx, gy);
-				return;
-			}
-		}
-		fprintf(stderr, "border: %s: no frame drawn\n", s->name);
-	}
-	if (k == BORDER_OWN) {
-		char png[CFG_STR * 3], made[CFG_STR * 3];
-
-		/* The picture at the surface's size, made when it was chosen: no
-		 * PNG is decoded at a game's start while its file is the same */
-		if (border_own_path(s, png, sizeof png) && border_own_made_for(s, png, BORDER_FILE, made, sizeof made)) {
-			plat_resident_line("SETBORDER\tpath=%s", made);
-			return;
-		}
-		fprintf(stderr, "border: %s: cannot use %s\n", s->name, png[0] ? png : "(no picture)");
+	if (border_prepare(a, sys, made, sizeof made, rect, sizeof rect, true)) {
+		plat_resident_line("SETBORDER\tpath=%s%s", made, rect);
+		return;
 	}
 	plat_resident_line("SETBORDER");
 }

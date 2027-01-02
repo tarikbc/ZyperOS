@@ -147,5 +147,6 @@
  "Run it in a language with long words (<code class=\"nb\">ZY_LANG=de</code>). No text is cut.": "Lancez-la dans une langue aux mots longs (<code class=\"nb\">ZY_LANG=de</code>). Aucun texte n’est coupé.",
  "Hold a direction in every list. It goes faster and stops at the end.": "Maintenez une direction dans chaque liste. Elle accélère et s’arrête au bout.",
  "Open the system's menu over it (a script's <code class=\"nb\">pause</code> and <code class=\"nb\">resume</code>) and leave it. It comes back where it was.": "Ouvrez le menu du système par-dessus (les <code class=\"nb\">pause</code> et <code class=\"nb\">resume</code> d’un script), puis quittez-le. Elle revient là où elle était.",
- "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "Lisez chaque légende. X indique Détails, et rien n’est supprimé ni marqué par un bouton à part."
+ "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "Lisez chaque légende. X indique Détails, et rien n’est supprimé ni marqué par un bouton à part.",
+ "These serve the <a href=\"/docs/system/design-values/\">design values</a> of ZyperOS, and your app is a part of it. That page shows each value with pictures of what to do and what not to do.": "Ces règles servent les <a href=\"/docs/system/design-values/\">valeurs de conception</a> de ZyperOS, et votre application en fait partie. La page illustre chaque valeur avec des images de ce qu'il faut faire et ne pas faire."
 }
