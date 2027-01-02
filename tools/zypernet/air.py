@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The air between two devices, for a check on one Linux computer. Each has a
 network namespace of its own, and a bridge between them that goes down is a
-device out of range or without power: no interface of either one says so."""
+device out of range or without power: no interface of either one says so. An
+adapter that is out takes its interface and its address with it, and comes as a
+new one."""
 import os
 import shutil
 import subprocess
@@ -35,17 +37,21 @@ class Air:
         while os.readlink(f'/proc/{self.other.pid}/ns/net') == os.readlink('/proc/self/ns/net'):
             assert time.monotonic() < end
             time.sleep(.01)
-        ip('link', 'add', 'wlan0', 'type', 'veth', 'peer', 'name', 'far0')
         ip('link', 'add', 'air', 'type', 'bridge')
-        ip('link', 'add', 'wlan1', 'type', 'veth', 'peer', 'name', 'far1', 'netns', str(self.other.pid))
-        for name in 'far0', 'wlan1':
-            ip('link', 'set', name, 'master', 'air')
-        for name, own, space in ('wlan0', self.own[0], self.space[0]), ('far1', self.own[1], self.space[1]):
+        ip('link', 'set', 'air', 'up')
+        for i, space in enumerate(self.space):
             ip('link', 'set', 'lo', 'up', space=space)
-            ip('address', 'add', own + '/24', 'broadcast', '+', 'dev', name, space=space)
-            ip('link', 'set', name, 'up', space=space)
-        for name in 'far0', 'wlan1', 'air':
-            ip('link', 'set', name, 'up')
+            self.plug(i)
+
+    def plug(self, i):
+        here, there = ('far0', 'wlan0') if not i else ('wlan1', 'far1')
+        ip('link', 'add', here, 'type', 'veth', 'peer', 'name', there, *(('netns', str(self.other.pid)) if i else ()))
+        ip('link', 'set', here, 'master', 'air', 'up')
+        ip('address', 'add', self.own[i] + '/24', 'broadcast', '+', 'dev', there, space=self.space[i])
+        ip('link', 'set', there, 'up', space=self.space[i])
+
+    def unplug(self, i):
+        ip('link', 'del', 'wlan1' if i else 'wlan0')
 
     def cut(self):
         ip('link', 'set', 'air', 'down')

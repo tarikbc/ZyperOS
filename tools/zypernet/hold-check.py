@@ -309,6 +309,21 @@ def range_(kind, seconds, air):
         m.minute()
 
 
+def adapter(kind, who, seconds, air):
+    """One's Wi-Fi adapter out and in again. Its interface and its address go and come new, and with the
+    host's the network for the other one too: each launcher says what it has"""
+    with match(kind, air) as m:
+        air.unplug(who)
+        for e in m.ends:
+            e.tell('WAY')
+        m.holds()
+        time.sleep(seconds)
+        air.plug(who)
+        m.ends[0].tell(f'WAY {air.own[0]} -')
+        m.ends[1].tell(f'WAY {air.own[1]} {air.own[0]}')
+        m.minute(1)
+
+
 def weak(kind, percent, air):
     """A radio at its edge loses packets and never goes. The match is as slow as
     that makes it, held when nothing comes for a while, and never over; then a
@@ -505,9 +520,11 @@ for how in ('the line', 'a signal'):
 def in_air(names):
     """One after the other: there is one air"""
     if not air.alone():
-        print('skipped: a match out of range and on a weak radio, needs Linux network namespaces')
+        print('skipped: a match out of range, with an adapter out and on a weak radio, needs Linux network namespaces')
         return
     cases = {f'{k}, out of range for 6 s': (range_, k, 6) for k in KINDS}
+    cases |= {f'{k}, the adapter of the {w} out for {n} s': (adapter, k, i, n)
+              for k in KINDS if 'USB' not in k for i, (w, n) in enumerate((('host', .4), ('guest', 6)))}
     cases |= {f'{k}, {n} of 100 packets lost': (weak, k, n) for k in ('NES', 'GBA', 'NDS', 'GB') for n in (1, 5, 20)}
     failed = 0
     with air.Air() as way:

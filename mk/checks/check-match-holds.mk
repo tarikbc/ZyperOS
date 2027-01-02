@@ -10,9 +10,11 @@ CHECKS += check-match-holds
 #| Nobody else takes the other player's place, on either end, while that one is away: one with no word, with
 #| another protocol, a new guest, a wrong proof. Who quits is heard at once with the link there, and can
 #| leave at any moment without it; with nobody back in two minutes the match is over on both. In two network
-#| namespaces of Linux also a radio out of range and one that loses 1, 5 and 20 of a hundred packets.
+#| namespaces of Linux also a radio out of range, one's Wi-Fi adapter out with its interface and its address,
+#| which come new, and a radio that loses 1, 5 and 20 of a hundred packets.
 #| And two launchers in desk mode's dummy window, each with its own Diatom, card and ZyperNet, on USB Cable and
-#| on Wireless (`tools/zypernet/holds-desk.py`), where the guest's Wi-Fi also drops the host's network: a break of a moment shows nothing, a longer one "Link lost" and
+#| on Wireless (`tools/zypernet/holds-desk.py`), where the guest's Wi-Fi also drops the host's network, and the
+#| host's Wi-Fi adapter goes and comes: a break of a moment shows nothing, a longer one "Link lost" and
 #| the time that is left on both, which goes with no press as the link is back; MENU there, a break under the
 #| other player's menu, X, and the end after two minutes, with the saves as they were
 

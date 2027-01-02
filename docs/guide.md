@@ -2930,9 +2930,9 @@ Read the new game prompt before you leave your current game.
   Gray rows do not work in a match: Save, Load, Quick Slot, Reset, Cheats and Core Settings are some of them.
   Choose **Continue** to go on, or **Quit** to end the match. On the other handheld, **X** ends it too.
   To leave at once, hold **MENU** and **START** for one second.
-  A match waits when its link breaks, for example when the cable comes out or you walk too far away.
+  A match waits when its link breaks, for example when the cable or a Wi-Fi adapter comes out, or you walk too far away.
   Both games stop at the same moment. After two seconds both handhelds show **Link lost** and the time that is left.
-  Put the cable back in, or go near the other handheld again. The game goes on by itself when the link is steady.
+  Put the cable or the adapter back in, or go near the other handheld again. The game goes on by itself when the link is steady.
   After two minutes the match ends. **X** ends it sooner.
   A Game Boy game of your own asks you then what to do next ([Link Cable](#link-cable)).
   A handheld that is off cannot come back into the match.
@@ -3265,10 +3265,11 @@ one would not go with it, and a trade would break. The two games run in
 step, so while a menu is open on one, the other's game is paused too. It says
 **The other player paused** and goes on when that one's does.
 
-If the link breaks (the cable comes out, or one of you walks too far away), both
-games stop. After two seconds both handhelds show **Link lost** and the time that
-is left. Put the cable back in, or go near the other handheld again, and both
-games go on by themselves where they were. **X** quits meanwhile.
+If the link breaks (the cable or a Wi-Fi adapter comes out, or one of you walks
+too far away), both games stop. After two seconds both handhelds show **Link lost**
+and the time that is left. Put the cable or the adapter back in, or go near the
+other handheld again, and both games go on by themselves where they were. **X**
+quits meanwhile.
 
 If the other player ends their game, or the link is not back in two minutes, the
 game here stays held, before it reads anything from the missing link, and asks

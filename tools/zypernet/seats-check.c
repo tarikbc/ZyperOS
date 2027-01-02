@@ -30,6 +30,7 @@ static char     g_log[LOG_MAX][320];
 static int      g_nlog;
 static unsigned g_clock = 1000;
 static int      g_hs = HOTSPOT_STARTING;     /* what hotspot_poll says */
+static bool     g_hs_in;                     /* its adapter is in, when it fails */
 static int      g_guests;                    /* the share's bits, -1 for no share */
 static const char *g_answer = "GUEST\ton=1\tbuttons=0x01FD\tplayers=2";
 /* The session's ID, as SETGUEST on=1 had it last, and as ZyperNet was started
@@ -190,6 +191,14 @@ static int      g_airs, g_scan, g_scans, g_join;
 static const char *g_join_addr;
 static bool f_own_start(const zn_own *n)  { say("own_start %s", n->ssid); return g_hotspot_ok; }
 static int  f_own_poll(void)              { return g_hs; }
+/* Its adapter went, or the network failed with it in (g_hs_in) */
+static bool f_own_return(void)
+{
+	if (g_hs_in) return false;
+	say("own_return");
+	g_hs = HOTSPOT_STARTING;
+	return true;
+}
 static void f_own_stop(void)              { say("own_stop"); }
 static bool f_scan_start(void)            { g_scans++; return g_scan != -2; }
 static int  f_scan_poll(void)             { return g_scan; }
@@ -367,7 +376,7 @@ static zn_way_calls WAYS = {
 	.hotspot_start = f_hotspot_start, .hotspot_poll = f_hotspot_poll, .hotspot_stop = f_hotspot_stop,
 	.cable_up = f_cable_up, .cable_down = f_cable_down, .cable_ready = f_cable_ready,
 	.peer_cable = f_peer_cable, .peer_cable_end = f_peer_cable_end,
-	.own_start = f_own_start, .own_poll = f_own_poll, .own_stop = f_own_stop, .own_addr = ZN_HOTSPOT_ADDR,
+	.own_start = f_own_start, .own_poll = f_own_poll, .own_return = f_own_return, .own_stop = f_own_stop, .own_addr = ZN_HOTSPOT_ADDR,
 	.scan_start = f_scan_start, .scan_poll = f_scan_poll, .scan_take = f_scan_take,
 	.join_start = f_join_start, .join_poll = f_join_poll, .join_end = f_join_end,
 	.net_addr = f_net_addr, .net_turning = f_net_turning,
@@ -392,6 +401,7 @@ static void fresh(void)
 	CHECK(g_hot_name == 0);
 	g_nlog = 0;
 	g_hs = HOTSPOT_STARTING;
+	g_hs_in = false;
 	g_guests = 0;
 	g_answer = "GUEST\ton=1\tbuttons=0x01FD\tplayers=2";
 	g_queued = 0;
@@ -2132,13 +2142,51 @@ static void held_radio(void)
 		static const char *const all[] = { "join ZyperOS-NES-A 0001 02:00:00:00:00:01", "join_end", NULL };
 		CHECK(log_is(0, all));
 	}
+}
+
+/* The host's own network, whose Wi-Fi adapter lost contact: the same one again,
+ * however long the adapter is out, and the match is told of both */
+static void held_own(void)
+{
+	static mp_room room;
+	const zn_own net = air("NES", "A 0001", "02:00:00:00:00:01");
+	int fd[2];
+
 	fresh();
-	zn_path p = { .way = ZN_WAY_NONE };
+	memset(&room, 0, sizeof room);
+	CHECK(!socketpair(AF_UNIX, SOCK_STREAM, 0, fd) && !fcntl(fd[0], F_SETFL, O_NONBLOCK));
 	g_hs = HOTSPOT_UP;
-	CHECK(zn_path_own(&p, &net, true, g_clock) && zn_path_tick(&p, g_clock) == ZN_PATH_UP && !zn_path_again(&p, g_clock));
-	g_hs = HOTSPOT_OFF;
-	CHECK(zn_path_tick(&p, g_clock + 100) == ZN_PATH_LOST && !zn_path_again(&p, g_clock + 100) && p.state == ZN_PATH_LOST);
-	zn_path_close(&p);
+	CHECK(zn_path_own(&room.path, &net, true, g_clock) && zn_path_tick(&room.path, g_clock) == ZN_PATH_UP && !zn_path_again(&room.path, g_clock));
+	room.session.stage = MP_READY;
+	room.session.fd = fd[0];
+	room.session.link = -1;
+	zn_match_room(&room);
+	CHECK(write(fd[1], "BACK\n", 5) == 5);
+	zn_tick(g_clock + 10);
+	zn_tick(g_clock + 20);
+	CHECK(told(fd[1], "WAY " ZN_HOTSPOT_ADDR " -\n"));
+	for (unsigned i = 0, at = g_clock; i < 2; i++, at += 120000) {
+		g_hs = HOTSPOT_FAILED;
+		zn_tick(at + 30);
+		CHECK(told(fd[1], "WAY\n") && room.path.state == ZN_PATH_COMING);
+		for (unsigned ms = 40; ms < 110000; ms += 100) zn_tick(at + ms);
+		CHECK(told(fd[1], "") && room.path.state == ZN_PATH_COMING);
+		g_hs = HOTSPOT_UP;
+		zn_tick(at + 110000);
+		zn_tick(at + 110010);
+		CHECK(told(fd[1], "WAY " ZN_HOTSPOT_ADDR " -\n") && room.path.state == ZN_PATH_UP);
+	}
+	/* One that failed with its adapter in has no second try */
+	g_hs = HOTSPOT_FAILED;
+	g_hs_in = true;
+	for (unsigned ms = 0; ms < 1000; ms += 100) zn_tick(g_clock + 240000 + ms);
+	CHECK(told(fd[1], "WAY\n") && room.path.state == ZN_PATH_LOST);
+	zn_match_way(NULL);
+	zn_path_close(&room.path);
+	close(fd[0]);
+	close(fd[1]);
+	static const char *const all[] = { "own_start ZyperOS-NES-A 0001", "own_return", "own_return", "own_stop", NULL };
+	CHECK(log_is(0, all));
 }
 
 /* A row stays while its handheld waits, and the cursor goes with it */
@@ -2475,6 +2523,7 @@ int main(void)
 	network_failures();
 	held_way();
 	held_radio();
+	held_own();
 	other_handheld();
 	own_names();
 	near_list();

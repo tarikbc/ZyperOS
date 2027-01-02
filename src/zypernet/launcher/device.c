@@ -307,6 +307,7 @@ bool zn_own_radio(void)   { return zn_own_network() || own.hears; }
  * are files in a folder, and both ends meet on loopback
  * (tools/zypernet/match-desk.py) */
 static char desk_on[sizeof ((zn_own *)0)->ssid];     /* the one this launcher made or joined */
+static bool desk_returns;      /* ...and it is waited for (own_return) */
 
 static const char *desk_air(void)
 {
@@ -314,27 +315,56 @@ static const char *desk_air(void)
 	return air && *air ? air : NULL;
 }
 
-/* Loopback, or the addresses of two that each have a network namespace
- * (tools/zypernet/reach-check.py) */
-static const char *desk_addr(bool host)
-{
-	char gone[CFG_STR * 2];
-
-	/* A guest that its Wi-Fi dropped (tools/zypernet/holds-desk.py) */
-	if (!host && snprintf(gone, sizeof gone, "%s/.dropped", desk_air()) < (int)sizeof gone && !access(gone, F_OK)) return "";
-	const char *at = getenv(host ? "ZYPEROS_DESK_AIR_HOST" : "ZYPEROS_DESK_AIR_SELF");
-	return at && *at ? at : "127.0.0.1";
-}
-
 static bool desk_file(const char *ssid, char *out, size_t n)
 {
 	return *ssid && snprintf(out, n, "%s/%s", desk_air(), ssid) < (int)n;
 }
 
-static bool desk_there(void)
+static bool desk_has(const char *name)
 {
 	char file[CFG_STR * 2];
-	return desk_file(desk_on, file, sizeof file) && !access(file, F_OK);
+	return desk_file(name, file, sizeof file) && !access(file, F_OK);
+}
+
+static bool desk_there(void) { return desk_has(desk_on); }
+
+/* Loopback, or the addresses of two that each have a network namespace
+ * (tools/zypernet/reach-check.py) */
+static const char *desk_addr(bool host)
+{
+	const char *at = getenv(host ? "ZYPEROS_DESK_AIR_HOST" : "ZYPEROS_DESK_AIR_SELF");
+
+	/* A guest that its Wi-Fi dropped, or with the host's network gone
+	 * (tools/zypernet/holds-desk.py) */
+	if (!host && (desk_has(".dropped") || (own.joins && !desk_there()))) return "";
+	return at && *at ? at : "127.0.0.1";
+}
+
+static bool desk_make(void)
+{
+	char file[CFG_STR * 2];
+	const int fd = desk_file(desk_on, file, sizeof file) ? open(file, O_CREAT | O_WRONLY | O_CLOEXEC, 0600) : -1;
+
+	if (fd >= 0) close(fd);
+	return fd >= 0;
+}
+
+static void desk_unmake(void)
+{
+	char file[CFG_STR * 2];
+	if (desk_file(desk_on, file, sizeof file)) unlink(file);
+}
+
+/* The host's Wi-Fi adapter is out while ".unplugged" is there, and its network
+ * with it. As the hotspot's: FAILED, and STARTING once it is waited for */
+static int desk_poll(void)
+{
+	if (desk_has(".unplugged")) {
+		desk_unmake();
+		return desk_returns ? HOTSPOT_STARTING : HOTSPOT_FAILED;
+	}
+	if (desk_returns) desk_returns = !desk_make();
+	return desk_there() ? HOTSPOT_UP : HOTSPOT_FAILED;
 }
 #else
 static const char *desk_air(void) { return NULL; }
@@ -353,11 +383,8 @@ static bool own_start(const zn_own *net)
 	own.hosts = true;       /* one that failed owes its end too */
 #ifdef ZYPEROS_DESK
 	if (desk_air()) {
-		char file[CFG_STR * 2];
 		snprintf(desk_on, sizeof desk_on, "%s", net->ssid);
-		const int fd = desk_file(desk_on, file, sizeof file) ? open(file, O_CREAT | O_WRONLY | O_CLOEXEC, 0600) : -1;
-		if (fd >= 0) close(fd);
-		return fd >= 0;
+		return desk_make();
 	}
 #endif
 	return hotspot_start_named(net->ssid, ZN_OWN_PASS);
@@ -366,17 +393,25 @@ static bool own_start(const zn_own *net)
 static int own_poll(void)
 {
 #ifdef ZYPEROS_DESK
-	if (desk_air()) return desk_there() ? HOTSPOT_UP : HOTSPOT_FAILED;
+	if (desk_air()) return desk_poll();
 #endif
 	return (int)hotspot_poll();
+}
+
+static bool own_return(void)
+{
+#ifdef ZYPEROS_DESK
+	if (desk_air()) return desk_returns = desk_has(".unplugged");
+#endif
+	return hotspot_return();
 }
 
 static void own_stop(void)
 {
 #ifdef ZYPEROS_DESK
-	char file[CFG_STR * 2];
-	if (desk_air() && desk_file(desk_on, file, sizeof file)) unlink(file);
+	if (desk_air()) desk_unmake();
 	desk_on[0] = '\0';
+	desk_returns = false;
 #endif
 	if (!desk_air()) hotspot_stop();
 	own.hosts = false;
@@ -477,7 +512,7 @@ const char *zn_path_name(const zn_path *p)
 static char g_program[CFG_STR * 2];
 static zn_way_calls g_ways = {
 	hot_start, hot_poll, way_stop, cable_up, way_stop, cable_ready, peer_cable, peer_cable_end,
-	own_start, own_poll, own_stop, scan_start, scan_poll, scan_take, join_start, join_poll, join_end, ZN_HOTSPOT_ADDR,
+	own_start, own_poll, own_return, own_stop, scan_start, scan_poll, scan_take, join_start, join_poll, join_end, ZN_HOTSPOT_ADDR,
 	net_addr, net_turning, name_start, mdns_poll, name_stop, NULL,
 };
 static zn_seat_calls g_seats = {

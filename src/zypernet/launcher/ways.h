@@ -105,9 +105,11 @@ typedef struct {
 	bool (*peer_cable)(zn_path *p, char *self, size_t sn, char *other, size_t on);
 	void (*peer_cable_end)(zn_path *p);
 	/* A network of this handheld's own for the other one: its start, its poll
-	 * (a hotspot_state) and its end, which brings the Wi-Fi back */
+	 * (a hotspot_state), the same one again after its adapter went
+	 * (hotspot_return), and its end, which brings the Wi-Fi back */
 	bool (*own_start)(const zn_own *net);
 	int  (*own_poll)(void);
+	bool (*own_return)(void);
 	void (*own_stop)(void);
 	/* The guest's part: a Wi-Fi scan for such networks, its poll (1 once it
 	 * is over, 0, and below it when it failed) and what it heard; one of them
@@ -152,7 +154,7 @@ zn_path_state zn_path_tick(zn_path *p, unsigned now);
  * until it is back: it comes again, from here on in zn_path_tick, as it came
  * the first time, with the address that it has then. What was begun for it
  * stays begun. False for one that cannot come again: a network of this
- * handheld's own, and every way to a page. */
+ * handheld's own that failed with its adapter in, and every way to a page. */
 bool zn_path_again(zn_path *p, unsigned now);
 /* A guest's Wireless, which has picked nobody yet, asked each pass: the
  * networks of hosts that wait go into the list, a scan every few seconds. `p`
