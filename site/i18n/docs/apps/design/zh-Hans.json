@@ -147,5 +147,6 @@
  "Run it in a language with long words (<code class=\"nb\">ZY_LANG=de</code>). No text is cut.": "用长单词较多的语言运行（<code class=\"nb\">ZY_LANG=de</code>）。没有文字被截断。",
  "Hold a direction in every list. It goes faster and stops at the end.": "在每个列表中按住方向键。它会越移越快，并停在末尾。",
  "Open the system's menu over it (a script's <code class=\"nb\">pause</code> and <code class=\"nb\">resume</code>) and leave it. It comes back where it was.": "在应用之上打开系统菜单（脚本中的 <code class=\"nb\">pause</code> 和 <code class=\"nb\">resume</code>）再离开。它会回到原来的位置。",
- "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "阅读每一处按键提示。X 显示为详情，没有任何东西用单独的按键删除或标记。"
+ "Read every legend. X says Details, and nothing is deleted or marked by a button of its own.": "阅读每一处按键提示。X 显示为详情，没有任何东西用单独的按键删除或标记。",
+ "These serve the <a href=\"/docs/system/design-values/\">design values</a> of ZyperOS, and your app is a part of it. That page shows each value with pictures of what to do and what not to do.": "这些规则服务于 ZyperOS 的<a href=\"/docs/system/design-values/\">设计理念</a>，而你的应用是 ZyperOS 的一部分。该页面用应该怎么做和不应该怎么做的图示展示每一项理念。"
 }
