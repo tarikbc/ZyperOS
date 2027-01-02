@@ -3075,9 +3075,12 @@ check-portkeys-flow:
 # tokens.js and Over The Hare's colors in res/web/app.css (and the play page's
 # in res/web/play/frame.css) are all written by
 # design/tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
-# `make design` writes them; this only compares.
+# `make design` writes them; this only compares. And what the site shows of
+# DESIGN.md has its translations (the files it reads are named for
+# tools/checkdeps.py, so a change to one of them asks for this check).
 check-design:
 	@python3 design/tools/designdef.py --check
+	@python3 mk/design_words.py design/DESIGN.md design/library/README.md design/reference/
 	@python3 -B design/tools/pixelart.py launcher --check $(PIXELART_C)
 	@python3 design/tools/pixelart.py clock | cmp -s - src/clockart.h || \
 		{ echo "check-design: src/clockart.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }

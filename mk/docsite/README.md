@@ -75,6 +75,9 @@ reference uses `design/reference/i18n/<code>/`.
 Keep each English source string as the key. Keep placeholders such as
 `{count}` in the translation. Preserve the leading `[ ] ` on checklist
 items. Never translate code, button identifiers, paths, or route keys.
+A changed line in `design/DESIGN.md` needs its row changed in all ten
+`rules.json` in the same commit: `make check-design` names each one that is
+missing, and the site does not build without it.
 Run `make check-docs-review` after a change. The build reports missing
 records and invalid placeholders.
 
