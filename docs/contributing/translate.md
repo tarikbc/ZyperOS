@@ -41,6 +41,8 @@ Chinese has no plural, so it has one line.
 
 ## Read the rules first
 
+[Write what people say](words-people-say.md) has the first rule: say what a player says in your language, and not the English words one by one.
+
 [res/strings/GLOSSARY.md](../../res/strings/GLOSSARY.md) is short, and every string follows it. It says how each language speaks to the player, which names are never translated (ZyperOS, Diatom, the buttons as printed on the handheld, a system's name), each language's capital letters and punctuation, and the one word each thing has in each language.
 
 One thing has one name everywhere. Change a term in the glossary first, then in every string that uses it.
