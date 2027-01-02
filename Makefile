@@ -867,7 +867,7 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 # apart, clear of the level bar. Its drawings are design/pixel/color's.
 TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
              tv camera card cable check sd power wifi-0 hotspot network globe padlock ssh chip folder clock \
-             record share-screen rumble lights take-turns two-handhelds transfer laptop s-ok s-no s-warn
+             record share-screen rumble lights take-turns two-handhelds transfer laptop battery-unknown download games s-ok s-no s-warn
 # ...and what other pages have already: an app's states, as its page shows them,
 # the things and MP4's own
 TOAST_ART_FILES := $(addprefix color/,$(TOAST_ART)) store/stopped store/torn store/update store/shut store/offline \
@@ -3435,7 +3435,7 @@ build-native/pcmmix-check: tools/pcmmix-check.c src/pcmmix.c src/pcmmix.h FORCE
 # Menu music's rules (src/bgm.h): the tracks, from Menu Music and its folders
 # and ZyperOS's own, the settings, the shuffle, the history L2 goes
 # back along, the gain, the Menu Music screen's rows, a track's name from its
-# tags (src/bgm_tags.h) and Zyper's pop-up that says it (src/songpop.h), and
+# tags (src/bgm_tags.h) and the pop-up that says it (src/songpop.h), and
 # MP4's track in it when L2/R2 move MP4. No SDL and no ALSA.
 check-bgm: build-native/bgm-check
 	@./build-native/bgm-check
@@ -4808,7 +4808,7 @@ check-shelffolders:
 	fi
 	@python3 tools/shelffolders-check.py
 
-# Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
+# The toast while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.77): its life on the design's clocks, its words, and the count a read
 # says as it goes (lib_scan_listing_seen, a folder's games while its
 # directory is read); then four starts of the real launcher in desk mode,

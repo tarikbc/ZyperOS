@@ -125,17 +125,17 @@ void libpop_words(const libpop *p, libpop_show what, char *head, size_t hn, char
 	}
 	if (what != LIBPOP_RESULT) return;
 	if (p->added <= 0 && p->gone <= 0) {
-		snprintf(head, hn, "%s", T(S_LIBRARY_AS_SHOWN));
+		i18n_sentence(T(S_LIBRARY_AS_SHOWN), head, hn);
 		snprintf(body, bn, "%s", T(S_LIBRARY_NO_NEW));
 		return;
 	}
 	/* One fact a line, each whole in every language with a count of
-	 * thousands: the large line the new games, or the games gone when none
-	 * came; the small one the systems that came, else the games gone
-	 * beside new ones, else that the shelves have it now */
+	 * thousands: the title the new games, or the games gone when none
+	 * came; under it the systems that came, else the games gone beside new
+	 * ones, else that the shelves have it now */
 	if (p->added > 0) snprintf(body, bn, TN(S_LIBRARY_NEW_GAMES, p->added), p->added);
 	else snprintf(body, bn, TN(S_LIBRARY_GAMES_GONE, p->gone), p->gone);
 	if (p->systems > 0) snprintf(head, hn, TN(S_LIBRARY_NEW_SYSTEMS, p->systems), p->systems);
 	else if (p->added > 0 && p->gone > 0) snprintf(head, hn, TN(S_LIBRARY_GAMES_GONE, p->gone), p->gone);
-	else snprintf(head, hn, "%s", T(S_LIBRARY_ON_SHELVES));
+	else i18n_sentence(T(S_LIBRARY_AS_SHOWN), head, hn);
 }

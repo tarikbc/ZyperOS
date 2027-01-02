@@ -13,7 +13,7 @@
  * system's volume; ZyperOS Tracks is whether ZyperOS's own play with the
  * card's (src/bgm.h, bgm_scan_all), there only while the card has some of
  * its own, since without them ZyperOS's play whatever it says; Track is
- * Shuffle or one track over and over; Song Pop-up is whether Zyper says
+ * Shuffle or one track over and over; Song Pop-up is whether a toast says
  * each new song's name on the shelf (DESIGN.md 11.22); Playing is what
  * plays, and A on it is the next track. */
 typedef enum {

@@ -2,7 +2,7 @@
  * settings and their labels, the Track row's round of positions, the deck
  * that plays every track once before any twice, the history L2 goes back
  * along, the gain and its ramp, the Menu Music screen's rows, a track's name
- * from its tags or its file (src/bgm_tags.h) and the life of Zyper's pop-up
+ * from its tags or its file (src/bgm_tags.h) and the life of the pop-up
  * that says it (src/songpop.h), and what it says of MP4's track when L2/R2
  * move MP4 from the shelf.
  *
@@ -587,7 +587,7 @@ static void popup(void)
 	const unsigned T = 10000, H = DS_MS_HOLD_LONG;
 	unsigned s;
 
-	printf("Zyper's pop-up:\n");
+	printf("the song pop-up:\n");
 	memset(&p, 0, sizeof p);
 	ck(!songpop_at(&p, T, &a, &r), "nothing until a song");
 	songpop_show(&p, "Batman", "Stage 1", H, T);
@@ -628,7 +628,7 @@ static void mp4_words(const char *title, const char *artist, const char *album,
 /* What the pop-up says of MP4, when L2/R2 on the shelf moves it */
 static void popup_mp4(void)
 {
-	printf("Zyper's pop-up for MP4:\n");
+	printf("the song pop-up for MP4:\n");
 	mp4_words("Hey Jude", "The Beatles", "1", NULL, false, "The Beatles", "Hey Jude",
 	          "music: the artist over the title");
 	mp4_words("Hey Jude", "", "1", NULL, false, "1", "Hey Jude",

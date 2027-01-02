@@ -156,7 +156,7 @@ describe("the page script's watcher", () => {
     s.t = 110000; await s.tick();
     expect(s.swaps).toBe(2);
   });
-  it("asks nothing while the tab is hidden or a name is typed, and swaps once a minute when the stamp does not come", async () => {
+  it("asks nothing while the tab is hidden or an answer is on its way, and swaps once a minute when the stamp does not come", async () => {
     const s = setup({ hidden: true });
     s.t = 5 * MIN;
     await s.tick();

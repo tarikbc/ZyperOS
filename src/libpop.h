@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Zyper's pop-up while a start reads the card again, on the home and the
+/* The toast while a start reads the card again, on the home and the
  * games shelf (DESIGN.md 11.79): its life and its words, the drawing being
  * src/shelf_draw.c's (libpop_draw), on the song pop-up's slab (11.22).
  *
@@ -8,18 +8,17 @@
  * Transfer read it again the same way (lib_read_again, src/xfer_screen.h). A
  * start's read, which nobody asked for, shows nothing while it reads, however
  * long it takes. A read the player asked for (Rescan Folder, closing File
- * Transfer) comes up at once with "Updating the library" in **label** under
- * the games it has found so far in **meta**, the count growing as the card is
- * read.
+ * Transfer) comes up at once with "Updating the library" over the games it
+ * has found so far, the count growing as the card is read.
  *
  * At its end the shelves are built again and the pop-up says what changed, a
- * fact a line: the new games, or the games gone when none came, under the
- * systems that came ("4307 new games" under "4 new systems"), else the games
- * gone beside new ones, else "On the shelves now". It comes in from nothing
+ * fact a line: the new games, or the games gone when none came, over the
+ * systems that came ("4307 new games" over "4 new systems"), else the games
+ * gone beside new ones, else "Your shelves are up to date." It comes in from nothing
  * when it was not up, in place when it was. A read nobody asked for says its
  * end only when games came or went, never "No new games"; a read the player
- * asked for always says its end, "No new games" under "The card is as the
- * shelves show it" when nothing changed. Held **hold-short** from the end,
+ * asked for always says its end, "No new games" over "Your shelves are
+ * up to date." when nothing changed. Held **hold-short** from the end,
  * then out over **fade-out**. A read whose answer is nobody's (the card read
  * again meanwhile: a game deleted) puts the pop-up away over **fade-out**. A
  * read begun while the last one's words are still up takes the slab where it

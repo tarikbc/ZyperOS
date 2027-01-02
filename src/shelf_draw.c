@@ -2639,28 +2639,22 @@ void draw_shelf(app *a)
 
 /* ---------- the song pop-up ------------------------------------------------ */
 
-/* Zyper saying the menu music's new song, on the home and the games shelf
+/* The menu music's new song on a toast, on the home and the games shelf
  * (DESIGN.md 11.22, src/songpop.h; 2026-11-06). The main loop's alone:
  * it is put away when another screen has had the display (SONG_GAP_MS), when
  * the music stops being heard, and it is never drawn over a menu, a game or
  * MP4's screens. With MP4 playing behind the shelf, L2/R2 move MP4 instead, and the
  * pop-up says MP4's track (g_songpop_mp4). */
 songpop  g_songpop;
-zr_rig   g_songpop_zyper;
 static unsigned g_songpop_drawn;       /* when render last drew it */
 static unsigned g_song_seen;           /* bgm_song's seq last looked at */
-/* A new song that came while a bubble of his was up (One Zyper at a time,
- * DESIGN.md 11.22): its seq, whether it was new enough to say when the
+/* A new song that came while a toast was up, or the restart's bubble (one at
+ * a time, DESIGN.md 11.22): its seq, whether it was new enough to say when the
  * shelf first saw it, and the shelf's last pass with it waiting */
 static unsigned g_song_wait_seq, g_song_wait_pass;
 static bool     g_song_waits;
 bool     g_song_popup = true;   /* MENU > Menu Music > Song Pop-up */
-static bool     g_songpop_mp4;         /* the words up are MP4's, not the menu music's */
-/* ...or a note of ZyperOS's own (shelf_note_say): up whatever is heard and
- * whatever Song Pop-up says; g_note_* is one that waits for the next pass */
-static bool     g_songpop_note;
-static char     g_note_head[128], g_note_body[160];
-static bool     g_note_waits;
+bool     g_songpop_mp4;         /* the words up are MP4's, not the menu music's */
 
 /* A new song the shelf first sees this long after it began began under
  * something else - a menu, the tutorial - and is not said late */
@@ -2668,21 +2662,15 @@ static bool     g_note_waits;
 /* The main loop coming round this long after the pop-up's last frame: some
  * other screen had the display meanwhile, and the pop-up went with the shelf */
 #define SONG_GAP_MS   250
-/* Zyper on the toast's tile: as tall as leaves the top of his hop
- * (ZR_REACH) on the screen, the toast TOAST_TOP under its edge */
-#define SONG_ZYPER_H  56.0f
-/* His width on it; with Zyper off (DESIGN.md 3.5) there is no tile */
-static int song_stand_w(void)
-{
-	return look_zyper_off() ? 0 : (int)(SONG_ZYPER_H * ZYPER_W / ZYPER_H + 0.5f);
-}
+/* What is on its tile: a note, or for MP4's track MP4's tape */
+static toastart_id song_art(void) { return g_songpop_mp4 ? TOASTART_CASSETTE : TOASTART_SONGS; }
 
 /* How long it stays after its words change: **hold-long**, a two-line
  * message's, or until a name too long for it has scrolled to its end and
  * rested there, if that is longer */
 unsigned song_hold(const char *head, const char *body)
 {
-	unsigned reach = ui_pingpong_reach(hometoast_over(body, head, song_stand_w()));
+	unsigned reach = ui_pingpong_reach(hometoast_over(body, head, song_art()));
 
 	return reach > DS_MS_HOLD_LONG ? reach : DS_MS_HOLD_LONG;
 }
@@ -2709,18 +2697,15 @@ static void mp4_song_said(unsigned now)
 
 	if (!g_song_popup) return;
 	mp4_song_words(head, sizeof head, body, sizeof body);
-	if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ 0x4d5034u);
 	g_songpop_mp4 = true;
-	g_songpop_note = false;
 	songpop_show(&g_songpop, head, body, song_hold(head, body), now);
-	zr_works(&g_songpop_zyper, now);
 	g_songpop_drawn = now;
 	redraw_now();
 }
 
 /* While MP4's pop-up is up its words follow MP4's: a new track's tags, the
  * next chapter a book reaches, the track after one that ended. Changed in
- * place; no second hop. */
+ * place. */
 static void mp4_song_follow(unsigned now)
 {
 	char head[BGM_TAG_MAX], body[BGM_TAG_MAX];
@@ -2729,13 +2714,6 @@ static void mp4_song_follow(unsigned now)
 	if (!strcmp(head, g_songpop.head) && !strcmp(body, g_songpop.body)) return;
 	songpop_show(&g_songpop, head, body, song_hold(head, body), now);
 	redraw_now();
-}
-
-void shelf_note_say(const char *head, const char *body)
-{
-	snprintf(g_note_head, sizeof g_note_head, "%s", head);
-	snprintf(g_note_body, sizeof g_note_body, "%s", body);
-	g_note_waits = true;
 }
 
 /* Whatever the player says was news since the last look, said: once a pass of
@@ -2747,32 +2725,20 @@ void song_watch(void)
 	bool was = g_songpop.on, heard, waited;
 	bgm_song s;
 
-	if (g_note_waits) {
-		g_note_waits = false;
-		if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ 0x6e6f7465u);
-		g_songpop_mp4 = false;
-		g_songpop_note = true;
-		songpop_show(&g_songpop, g_note_head, g_note_body, song_hold(g_note_head, g_note_body), now);
-		zr_works(&g_songpop_zyper, now);
-		g_songpop_drawn = now;
-		redraw_now();
-		return;
-	}
 	bgm_song_now(&s);
 	if (s.seq == g_song_seen && !was) return;
 	/* MP4's pop-up goes when MP4 is no longer heard: paused by a headset's
 	 * button, or its queue run out */
-	heard = g_songpop_note || (g_songpop_mp4 ? mp4c_heard() : bgm_audible());
-	if (was && (now - g_songpop_drawn > SONG_GAP_MS || !heard || (!g_song_popup && !g_songpop_note)))
+	heard = g_songpop_mp4 ? mp4c_heard() : bgm_audible();
+	if (was && (now - g_songpop_drawn > SONG_GAP_MS || !heard || !g_song_popup))
 		songpop_hide(&g_songpop);
-	if (!g_songpop.on) g_songpop_note = false;
 	if (g_songpop.on && g_songpop_mp4) mp4_song_follow(now);
 	if (s.seq == g_song_seen) return;
-	/* One Zyper at a time: while a bubble of his is up (the last start's
-	 * restart, which waits for a press; Getting hot; news) a new song is
-	 * not said over it. It waits, and is said as he goes if it still plays
-	 * and the shelf kept the display meanwhile. */
-	if (g_heatpop.on) {
+	/* One at a time: while another toast is up (Getting hot; news), or the
+	 * bubble that says the last start's restart, which waits for a press, a
+	 * new song is not said. It waits, and is said as that one goes if it
+	 * still plays and the shelf kept the display meanwhile. */
+	if (g_bootpop.on || hometoast_on()) {
 		if (!g_song_waits || g_song_wait_seq != s.seq) {
 			g_song_wait_seq = s.seq;
 			g_song_waits = now - s.at <= SONG_FRESH_MS;
@@ -2790,38 +2756,32 @@ void song_watch(void)
 	 * a pop-up says what it says, on a card nobody here can look at */
 	fprintf(stderr, "bgm: %s: %s / %s\n", s.file, head, body);
 	if (!g_song_popup || !bgm_audible() || (!waited && now - s.at > SONG_FRESH_MS)) return;
-	if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ s.seq);
 	g_songpop_mp4 = false;
-	g_songpop_note = false;
 	songpop_show(&g_songpop, head, body, song_hold(head, body), now);
-	/* He hops and pants as each song comes; a hop under way runs on */
-	zr_works(&g_songpop_zyper, now);
 	g_songpop_drawn = now;
 	redraw_now();
 }
 
-/* Zyper's toast at `now`, `k` of the way in and `rise` above its place: the
- * song pop-up's and the library's. `news` over `detail`, as on every toast
- * (hometoast_live), and Zyper alive on its tile. A name wider than the room
- * scrolls, `phase` ms into its slide; `own` words, ZyperOS's and never a
- * name, are drawn whole, and one too long overflows the slab, which the
- * host's shots say (check-i18n-shots), as no word of the interface may slide
- * or be cut (DESIGN.md 12). `count` draws the detail's digits each as wide as
- * the widest (ui_text_tabular), for a number that changes while it is up. */
-static void zyper_toast_draw(app *a, const char *news, const char *detail, bool own, bool count,
-                             float k, float rise, zr_rig *rig, unsigned phase, unsigned now)
+/* The toast of the song pop-up and of the library, `k` of the way in and `rise`
+ * above its place: `news` over `detail`, as on every toast (hometoast_live), and
+ * `art` on its tile. A name wider than the room scrolls, `phase` ms into its
+ * slide; `own` words, ZyperOS's and never a name, are drawn whole, and one too
+ * long overflows the slab, which the host's shots say (check-i18n-shots), as no
+ * word of the interface may slide or be cut (DESIGN.md 12). `count` draws the
+ * detail's digits each as wide as the widest (ui_text_tabular), for a number
+ * that changes while it is up. */
+static void live_toast_draw(app *a, toastart_id art, const char *news, const char *detail, bool own, bool count,
+                            float k, float rise, unsigned phase)
 {
 	TTF_Font *f = ui_font(UI_F_META);
 	const SDL_Color ink = ui_fade(ui_col(theme()->text_soft, 255), k);
-	const int stand = song_stand_w();
 	toast_live at;
-	zr_pose p;
 
 	if (!f) return;
 	/* A layer laid on what it covers, a games shelf's heading too, which is
 	 * another layer's to the host's fit check, as under a scrim */
 	ui_fit_frame();
-	if (!hometoast_live(a->r, news, stand, count ? ui_text_tabular_width(f, detail) : ui_text_width(f, detail),
+	if (!hometoast_live(a->r, news, art, count ? ui_text_tabular_width(f, detail) : ui_text_width(f, detail),
 	                    phase, k, rise, &at))
 		return;
 	if (count) {
@@ -2833,45 +2793,34 @@ static void zyper_toast_draw(app *a, const char *news, const char *detail, bool 
 	} else {
 		ui_text_marquee(a->r, f, detail, at.x, at.top, at.w, phase, ink);
 	}
-
-	/* Zyper standing in the tile's middle, his shadow first on Light; his
-	 * hop takes him up over its edge */
-	zr_tick(rig, now);
-	p = zr_pose_at(rig, now);
-	if (stand) {
-		SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
-		zyper_shadow_draw(a->r, at.cx, at.cy, SONG_ZYPER_H, p.tilt, k);
-		draw_zyper_pose(a->r, at.cx, at.cy, SONG_ZYPER_H, &p, 0.0f, (Uint8)(255 * k + 0.5f));
-	}
-	/* Every frame while it is up: Zyper moves the whole time */
+	/* Every frame while it is up: one that stops is one whose screen went
+	 * (SONG_GAP_MS) */
 	redraw_now();
 }
 
-/* The pop-up at `now`: a toast (DESIGN.md 11.7) with Zyper on its tile, the
- * song over where it is from, a name too wide for it scrolling. */
+/* The pop-up at `now`: a toast (DESIGN.md 11.7), the song over where it is
+ * from, a name too wide for it scrolling. */
 void song_popup_draw(app *a, unsigned now)
 {
 	float k, rise;
 
 	/* One at a time at the top: a toast has the place while it is up */
 	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise) || hometoast_on()) return;
-	zyper_toast_draw(a, g_songpop.body, g_songpop.head, false, false, k, rise, &g_songpop_zyper,
-	                 now - g_songpop.changed_at, now);
+	live_toast_draw(a, song_art(), g_songpop.body, g_songpop.head, false, false, k, rise,
+	                now - g_songpop.changed_at);
 	g_songpop_drawn = now;
 }
 
 /* ---------- the library's pop-up (DESIGN.md 11.79, src/libpop.h) ---------- */
 
-/* Zyper saying the start's read of the card again: on the song pop-up's
- * toast and in its place, never over a menu, a game or MP4's screens. One
+/* The start's read of the card again, said on a toast: on the song pop-up's
+ * slab and in its place, never over a menu, a game or MP4's screens. One
  * toast at a time: while the song's is up it has the place, and the
  * library's comes in again once it has gone, as it does after another
- * screen had the display (SONG_GAP_MS). He hops as it comes up and as its
- * end is said, and breathes and blinks between. */
+ * screen had the display (SONG_GAP_MS). */
 libpop   g_libpop;
-static zr_rig   g_libpop_zyper;
 static unsigned g_libpop_drawn;      /* when render last drew it */
-static unsigned g_libpop_serial;     /* g_libpop.serial Zyper last hopped for */
+static unsigned g_libpop_serial;     /* g_libpop.serial last said */
 /* What the frame drew of it, for focus_ok and desk mode's state */
 static bool     g_libpop_up;
 static char     g_libpop_head[128], g_libpop_body[160];
@@ -2881,10 +2830,8 @@ bool libpop_drawn(void)
 	return g_libpop_up;
 }
 
-void libpop_shot(app *a, unsigned up_at, unsigned now)
+void libpop_shot(app *a, unsigned now)
 {
-	zr_init(&g_libpop_zyper, up_at, 1);
-	zr_works(&g_libpop_zyper, up_at);
 	g_libpop_serial = g_libpop.serial;
 	g_libpop_drawn = now;
 	libpop_draw(a, now);
@@ -2908,184 +2855,133 @@ void libpop_draw(app *a, unsigned now)
 	}
 	libpop_words(&g_libpop, what, g_libpop_head, sizeof g_libpop_head, g_libpop_body, sizeof g_libpop_body);
 	if (g_libpop.serial != g_libpop_serial) {
-		if (!g_libpop_drawn) zr_init(&g_libpop_zyper, now, now ^ 0x4c4942u);
-		zr_works(&g_libpop_zyper, now);
 		g_libpop_serial = g_libpop.serial;
 		/* What it said, as drawn: the way to see on a card nobody here can
 		 * look at when it came and what it told the player */
 		fprintf(stderr, "library: said %s / %s, %u ms into the read\n", g_libpop_head, g_libpop_body,
 		        now - g_libpop.began);
 	}
-	zyper_toast_draw(a, g_libpop_body, g_libpop_head, true, what == LIBPOP_READING, k, rise,
-	                 &g_libpop_zyper, now - g_libpop.shown_at, now);
+	live_toast_draw(a, TOASTART_GAMES, g_libpop_body, g_libpop_head, true, what == LIBPOP_READING, k, rise,
+	                now - g_libpop.shown_at);
 	g_libpop_drawn = now;
 	g_libpop_up = true;
 }
 
-/* ---------- "Getting hot" on the home ------------------------------------ */
+/* ---------- the last start's restart on the home ------------------------- */
 
 /* Zyper saying it himself, in his bubble, as in the tutorial (DESIGN.md 10,
- * 11.10 and 11.23; my pick in the battery and heat lab, 2026-11-06, with
- * my note: a thermometer in it too). On the home and the shelves, never
- * over a menu or a game: he comes up from under the bottom edge at the left
- * in **move**, hopping and panting - a dog cools off that way - and his
- * bubble comes in beside him in **quick** as he lands: "I'm getting hot!" in
- * **label** over "Slowing down to cool off." in **meta**, both in **ground**
- * on **text**, the thermometer at their left in **ground** with its mercury
- * in **warning**, a tail toward him. Held **hold-heat**, then the bubble out
- * over **fade-out** and he goes down in **exit**. It takes no press, and
- * goes with the shelf when another screen takes the display. */
-#define HEATPOP_ZYPER_H 220.0f
-#define HEATPOP_ZYPER_X 200.0f    /* his middle */
-#define HEATPOP_ZYPER_Y 632.0f    /* his middle, standing */
-#define HEATPOP_DROP    260.0f    /* how far under that he starts: out of sight */
-#define HEATPOP_BUBBLE_X 334      /* the bubble's left, its tail out of it */
-#define HEATPOP_BUBBLE_Y 452      /* its top */
-#define HEATPOP_PAD_X   30
-#define HEATPOP_PAD_Y   18
-#define HEATPOP_GAP     18        /* the thermometer to the words */
-#define HEATPOP_KEY     DS_HINT_GLYPH_FOCUS   /* the key row's glyph (11.70): X, then its words in meta */
-#define HEATPOP_KEY_GAP DS_HINT_GAP           /* the glyph to its words, and the lines to the row */
-#define HEATPOP_KEY_ROW DS_HINTS_ROW
-#define HEATPOP_LINE1   (g_heatpop.line1[0] ? g_heatpop.line1 : T(S_HEAT_ZYPER))
-#define HEATPOP_LINE2   (g_heatpop.line1[0] ? g_heatpop.line2 : T(S_HEAT_SLOWING))
+ * 11.10 and 11.70). On the home and the shelves, never over a menu or a game:
+ * he comes up from under the bottom edge at the left in **move**, hopping and
+ * panting, and his bubble comes in beside him in **quick** as he lands: what
+ * happened in **label** over the code and where to send the logs in **meta**,
+ * both in **ground** on **text**, a tail toward him, and under them the key
+ * row, X and Report a Bug. It stays until a press; then the bubble goes out
+ * over **fade-out** and he goes down in **exit**. Every other short message of
+ * the home is a toast (11.8). */
+#define BOOTPOP_ZYPER_H 220.0f
+#define BOOTPOP_ZYPER_X 200.0f    /* his middle */
+#define BOOTPOP_ZYPER_Y 632.0f    /* his middle, standing */
+#define BOOTPOP_DROP    260.0f    /* how far under that he starts: out of sight */
+#define BOOTPOP_BUBBLE_X 334      /* the bubble's left, its tail out of it */
+#define BOOTPOP_BUBBLE_Y 452      /* its top */
+#define BOOTPOP_PAD_X   30
+#define BOOTPOP_PAD_Y   18
+#define BOOTPOP_KEY     DS_HINT_GLYPH_FOCUS   /* the key row's glyph: X, then its words in meta */
+#define BOOTPOP_KEY_GAP DS_HINT_GAP           /* the glyph to its words, and the lines to the row */
+#define BOOTPOP_KEY_ROW DS_HINTS_ROW
 
-heatpop_state g_heatpop;
+bootpop_state g_bootpop;
 
-/* Its times, from `at`: up, the bubble in, held, out */
-#define HEATPOP_IN_END   (DS_MS_MOVE + DS_MS_QUICK)
-#define HEATPOP_OUT_AT   (HEATPOP_IN_END + DS_MS_HOLD_HEAT)
-#define HEATPOP_END      (HEATPOP_OUT_AT + (DS_MS_FADE_OUT > DS_MS_EXIT ? DS_MS_FADE_OUT : DS_MS_EXIT))
+/* Its times: from `at`, up and the bubble in; from `away_at`, out */
+#define BOOTPOP_IN_END   (DS_MS_MOVE + DS_MS_QUICK)
+#define BOOTPOP_OUT      (DS_MS_FADE_OUT > DS_MS_EXIT ? DS_MS_FADE_OUT : DS_MS_EXIT)
 
-void heatpop_show(unsigned now)
+/* His "I had to restart!", then what stopped and its code. A crash of ZyperOS
+ * itself has its own two lines, and so has a restart that came over the reset
+ * line: RESET, or a dip of the power. */
+void bootpop_show(const lastboot *lb, unsigned now)
 {
-	g_heatpop.line1[0] = g_heatpop.line2[0] = '\0';
-	g_heatpop.key = g_heatpop.wait = false;
-	g_heatpop.on = true;
-	g_heatpop.at = now;
-	g_heatpop.drawn = now;
-	zr_init(&g_heatpop.rig, now, now ^ 0x4e47u);
-	zr_works(&g_heatpop.rig, now + DS_MS_MOVE);
+	char code[48];
+
+	lastboot_code(lb, code, sizeof code);
+	snprintf(g_bootpop.line1, sizeof g_bootpop.line1, "%s",
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_ZYPER_CRASH :
+	           lastboot_reset_line(lb) && !lb->wifi ? S_LASTBOOT_RESET_ZYPER : S_LASTBOOT_ZYPER));
+	snprintf(g_bootpop.line2, sizeof g_bootpop.line2,
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lb->wifi ? S_LASTBOOT_WIFI :
+	           lastboot_reset_line(lb) ? S_LASTBOOT_RESET : lastboot_froze(lb) ? S_LASTBOOT_FROZE :
+	           S_LASTBOOT_START), code);
+	g_bootpop.on = true;
+	g_bootpop.away = false;
+	g_bootpop.at = now;
+	zr_init(&g_bootpop.rig, now, now ^ 0x4e47u);
+	zr_works(&g_bootpop.rig, now + DS_MS_MOVE);
 	redraw_now();
 }
 
-/* The thermometer as a texture, `h` tall, made again for a theme or a
- * renderer it was not made for */
-static void heatpop_mark(SDL_Renderer *r, int x, int y, int h, Uint8 alpha)
+/* A press while he waits: he goes */
+void bootpop_away(unsigned now)
 {
-	static SDL_Texture  *tex;
-	static SDL_Renderer *tex_for;
-	static int           made = -1, mw, mh;
-	const ds_theme *t = theme();
-
-	if (tex_for != r || made != theme_index() || mh != h) {
-		SDL_Surface *s = notice_heat_mark(h, t->ground, t->warning);
-
-		if (tex) SDL_DestroyTexture(tex);
-		tex = NULL;
-		tex_for = r;
-		made = theme_index();
-		mh = h;
-		if (!s) return;
-		mw = s->w;
-		tex = SDL_CreateTextureFromSurface(r, s);
-		SDL_FreeSurface(s);
-		if (!tex) return;
-		SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
-	}
-	if (!tex) return;
-	SDL_SetTextureAlphaMod(tex, alpha);
-	SDL_RenderCopy(r, tex, NULL, &(SDL_Rect){ x, y, mw, mh });
-}
-
-/* The thermometer's height: the two lines', less a little */
-static int heatpop_mark_h(void)
-{
-	return ui_font_line(UI_F_LABEL) + ui_font_line(UI_F_META) - 8;
-}
-
-/* A press while he waits with his key row up: he goes, from the hold's end
- * (the bubble out over fade-out, Zyper down in exit) */
-void heatpop_away(unsigned now)
-{
-	if (!g_heatpop.on || !g_heatpop.wait) return;
-	g_heatpop.wait = false;
-	g_heatpop.at = now - HEATPOP_OUT_AT;
+	if (!g_bootpop.on || g_bootpop.away) return;
+	g_bootpop.away = true;
+	g_bootpop.away_at = now;
 	redraw_now();
 }
 
-void heatpop_draw(app *a, unsigned now)
+void bootpop_draw(app *a, unsigned now)
 {
 	const ds_theme *t = theme();
 	TTF_Font *f1 = ui_font(UI_F_LABEL), *f2 = ui_font(UI_F_META);
-	unsigned since;
+	const unsigned since = now - g_bootpop.at, gone = g_bootpop.away ? now - g_bootpop.away_at : 0;
 	float up = 1.0f, op = 1.0f, cy;
-	int mh, mw, w1, w2, w, h, x, y;
 	zr_pose p;
 
-	if (!g_heatpop.on) return;
-	since = now - g_heatpop.at;
-	/* With a key he holds until a press, not for hold-heat */
-	if (g_heatpop.wait && since > HEATPOP_IN_END) since = HEATPOP_IN_END;
-	if (since >= HEATPOP_END || !f1 || !f2) { g_heatpop.on = false; return; }
-	/* Up from under the edge, decelerating; down at the end, accelerating */
-	if (since < DS_MS_MOVE) up = ds_out((float)since / DS_MS_MOVE);
-	else if (since >= HEATPOP_OUT_AT)
-		up = since - HEATPOP_OUT_AT >= DS_MS_EXIT ? 0.0f
-		   : 1.0f - ds_in((float)(since - HEATPOP_OUT_AT) / DS_MS_EXIT);
-	/* The bubble in as he lands, out over fade-out */
-	if (since < DS_MS_MOVE) op = 0.0f;
-	else if (since < HEATPOP_IN_END) op = ds_out((float)(since - DS_MS_MOVE) / DS_MS_QUICK);
-	else if (since >= HEATPOP_OUT_AT)
-		op = since - HEATPOP_OUT_AT >= DS_MS_FADE_OUT ? 0.0f
-		   : 1.0f - (float)(since - HEATPOP_OUT_AT) / DS_MS_FADE_OUT;
+	if (!g_bootpop.on) return;
+	if (gone >= BOOTPOP_OUT || !f1 || !f2) { g_bootpop.on = false; return; }
+	/* Up from under the edge, decelerating, the bubble in as he lands; down at
+	 * the end, accelerating, the bubble out over fade-out */
+	if (g_bootpop.away) {
+		up = gone >= DS_MS_EXIT ? 0.0f : 1.0f - ds_in((float)gone / DS_MS_EXIT);
+		op = gone >= DS_MS_FADE_OUT ? 0.0f : 1.0f - (float)gone / DS_MS_FADE_OUT;
+	} else if (since < DS_MS_MOVE) {
+		up = ds_out((float)since / DS_MS_MOVE);
+		op = 0.0f;
+	} else if (since < BOOTPOP_IN_END) {
+		op = ds_out((float)(since - DS_MS_MOVE) / DS_MS_QUICK);
+	}
 
 	SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
-	cy = HEATPOP_ZYPER_Y + HEATPOP_DROP * (1.0f - up);
-	zr_tick(&g_heatpop.rig, now);
-	p = zr_pose_at(&g_heatpop.rig, now);
-	zyper_shadow_draw(a->r, HEATPOP_ZYPER_X, cy, HEATPOP_ZYPER_H, p.tilt, up);
-	draw_zyper_pose(a->r, HEATPOP_ZYPER_X, cy, HEATPOP_ZYPER_H, &p,
+	cy = BOOTPOP_ZYPER_Y + BOOTPOP_DROP * (1.0f - up);
+	zr_tick(&g_bootpop.rig, now);
+	p = zr_pose_at(&g_bootpop.rig, now);
+	zyper_shadow_draw(a->r, BOOTPOP_ZYPER_X, cy, BOOTPOP_ZYPER_H, p.tilt, up);
+	draw_zyper_pose(a->r, BOOTPOP_ZYPER_X, cy, BOOTPOP_ZYPER_H, &p,
 	                0.0f, 255);
 
 	if (op > 0.0f) {
 		SDL_Color ink = ui_fade(ui_col(t->ground, 255), op), slab = ui_fade(ui_col(t->text, 255), op);
 		SDL_Vertex v[3];
-		int i, l1 = ui_font_line(UI_F_LABEL), l2 = ui_font_line(UI_F_META);
-
-		/* News (System Update's) has no thermometer, and its lines are
-		 * balanced in the room right of him, the first onto two, the
-		 * second onto three (the last start's restart says a code and
-		 * where to send the logs), the bubble growing upward from where
-		 * the heat's stands */
+		const int l1 = ui_font_line(UI_F_LABEL), l2 = ui_font_line(UI_F_META);
+		const int room = ZYPEROS_SCREEN_W - 24 - BOOTPOP_BUBBLE_X - 2 * BOOTPOP_PAD_X;
+		const int kh = BOOTPOP_KEY_GAP + BOOTPOP_KEY_ROW;
+		const char *kl = T(S_REPORT_ROW);
 		char a1[2][LB_LINE], a2[3][LB_LINE];
-		int n1 = 1, n2 = 1, k, room = ZYPEROS_SCREEN_W - 24 - HEATPOP_BUBBLE_X - 2 * HEATPOP_PAD_X;
-		/* The key row under the lines: X, then Report a Bug */
-		const char *kl = g_heatpop.key ? T(S_REPORT_ROW) : NULL;
-		int kh = kl ? HEATPOP_KEY_GAP + HEATPOP_KEY_ROW : 0, wk = 0;
+		int n1, n2, i, k, x, y, w, h, kx, ky;
 
-		mh = heatpop_mark_h();
-		mw = g_heatpop.line1[0] ? -HEATPOP_GAP : (mh + 1) / 2;
-		if (g_heatpop.line1[0]) {
-			n1 = ui_balance_lines(f1, HEATPOP_LINE1, room, 2, a1);
-			n2 = ui_balance_lines(f2, HEATPOP_LINE2, room, 3, a2);
-			ui_fit_cut(HEATPOP_LINE1, a1, n1);
-			ui_fit_cut(HEATPOP_LINE2, a2, n2);
-			for (k = 0, w1 = 0; k < n1; k++) if (ui_text_width(f1, a1[k]) > w1) w1 = ui_text_width(f1, a1[k]);
-			for (k = 0, w2 = 0; k < n2; k++) if (ui_text_width(f2, a2[k]) > w2) w2 = ui_text_width(f2, a2[k]);
-		} else {
-			snprintf(a1[0], LB_LINE, "%s", HEATPOP_LINE1);
-			snprintf(a2[0], LB_LINE, "%s", HEATPOP_LINE2);
-			w1 = ui_text_width(f1, a1[0]);
-			w2 = ui_text_width(f2, a2[0]);
-		}
-		if (kl) wk = HEATPOP_KEY + HEATPOP_KEY_GAP + ui_text_width(f2, kl);
-		if (wk > w2) w2 = wk;
-		w = HEATPOP_PAD_X + mw + HEATPOP_GAP + (w1 > w2 ? w1 : w2) + HEATPOP_PAD_X;
-		h = HEATPOP_PAD_Y + n1 * l1 + n2 * l2 + kh + HEATPOP_PAD_Y;
+		/* Balanced in the room right of him, the first onto two lines, the
+		 * second onto three, the bubble growing upward */
+		n1 = ui_balance_lines(f1, g_bootpop.line1, room, 2, a1);
+		n2 = ui_balance_lines(f2, g_bootpop.line2, room, 3, a2);
+		ui_fit_cut(g_bootpop.line1, a1, n1);
+		ui_fit_cut(g_bootpop.line2, a2, n2);
+		w = BOOTPOP_KEY + BOOTPOP_KEY_GAP + ui_text_width(f2, kl);
+		for (k = 0; k < n1; k++) if (ui_text_width(f1, a1[k]) > w) w = ui_text_width(f1, a1[k]);
+		for (k = 0; k < n2; k++) if (ui_text_width(f2, a2[k]) > w) w = ui_text_width(f2, a2[k]);
+		w += 2 * BOOTPOP_PAD_X;
+		h = BOOTPOP_PAD_Y + n1 * l1 + n2 * l2 + kh + BOOTPOP_PAD_Y;
 		/* Sliding up the last few units as it fades in, as the tutorial's */
-		x = HEATPOP_BUBBLE_X;
-		y = HEATPOP_BUBBLE_Y - (n1 - 1) * l1 - (n2 - 1) * l2 - kh + (int)(6.0f * (1.0f - op) + 0.5f);
+		x = BOOTPOP_BUBBLE_X;
+		y = BOOTPOP_BUBBLE_Y - (n1 - 1) * l1 - (n2 - 1) * l2 - kh + (int)(6.0f * (1.0f - op) + 0.5f);
 		ui_round_rect(a->r, &(SDL_Rect){ x, y, w, h }, DS_RADIUS_PANEL, slab);
 		/* The tail, toward his mouth */
 		v[0].position = (SDL_FPoint){ (float)x + 2.0f, (float)(y + h - 58) };
@@ -3093,70 +2989,44 @@ void heatpop_draw(app *a, unsigned now)
 		v[2].position = (SDL_FPoint){ (float)x - 18.0f, (float)(y + h - 30) };
 		for (i = 0; i < 3; i++) { v[i].color = slab; v[i].tex_coord = (SDL_FPoint){ 0, 0 }; }
 		SDL_RenderGeometry(a->r, NULL, v, 3, NULL, 0);
-		if (!g_heatpop.line1[0]) heatpop_mark(a->r, x + HEATPOP_PAD_X, y + (h - mh) / 2, mh, ink.a);
-		if (g_heatpop.line1[0]) {           /* drawn whole, in pieces: said so */
-			ui_fit_drawn(HEATPOP_LINE1);
-			ui_fit_drawn(HEATPOP_LINE2);
-		}
+		ui_fit_drawn(g_bootpop.line1);     /* drawn whole, in pieces: said so */
+		ui_fit_drawn(g_bootpop.line2);
 		for (k = 0; k < n1; k++)
-			ui_text(a->r, f1, a1[k], x + HEATPOP_PAD_X + mw + HEATPOP_GAP,
-			        ui_line_y(UI_F_LABEL, y + HEATPOP_PAD_Y + k * l1), -1, ink);
+			ui_text(a->r, f1, a1[k], x + BOOTPOP_PAD_X, ui_line_y(UI_F_LABEL, y + BOOTPOP_PAD_Y + k * l1), -1, ink);
 		for (k = 0; k < n2; k++)
-			ui_text(a->r, f2, a2[k], x + HEATPOP_PAD_X + mw + HEATPOP_GAP,
-			        ui_line_y(UI_F_META, y + HEATPOP_PAD_Y + n1 * l1 + k * l2), -1, ink);
-		if (kl) {
-			/* The plain glyph reads on the bubble in both themes: raised
-			 * on text, its letter in text */
-			int kx = x + HEATPOP_PAD_X + mw + HEATPOP_GAP;
-			int ky = y + HEATPOP_PAD_Y + n1 * l1 + n2 * l2 + HEATPOP_KEY_GAP;
-
-			ui_button_pressed(a->r, "X", kx + HEATPOP_KEY / 2, ky + HEATPOP_KEY_ROW / 2, HEATPOP_KEY,
-			                  UI_BUTTON_PLAIN, 0.0f, 1.0f, op);
-			ui_text(a->r, f2, kl, kx + HEATPOP_KEY + HEATPOP_KEY_GAP,
-			        ui_line_y(UI_F_META, ky + (HEATPOP_KEY_ROW - l2) / 2), -1, ink);
-		}
+			ui_text(a->r, f2, a2[k], x + BOOTPOP_PAD_X,
+			        ui_line_y(UI_F_META, y + BOOTPOP_PAD_Y + n1 * l1 + k * l2), -1, ink);
+		/* The plain glyph reads on the bubble in both themes: raised on
+		 * text, its letter in text */
+		kx = x + BOOTPOP_PAD_X;
+		ky = y + BOOTPOP_PAD_Y + n1 * l1 + n2 * l2 + BOOTPOP_KEY_GAP;
+		ui_button_pressed(a->r, "X", kx + BOOTPOP_KEY / 2, ky + BOOTPOP_KEY_ROW / 2, BOOTPOP_KEY,
+		                  UI_BUTTON_PLAIN, 0.0f, 1.0f, op);
+		ui_text(a->r, f2, kl, kx + BOOTPOP_KEY + BOOTPOP_KEY_GAP,
+		        ui_line_y(UI_F_META, ky + (BOOTPOP_KEY_ROW - l2) / 2), -1, ink);
 	}
-	g_heatpop.drawn = now;
 	redraw_now();
 }
 
-/* The bubble's two lines for the last start's restart (src/lastboot.h,
- * DESIGN.md 11.70): his "I had to restart!", then what stopped and its code,
- * and under them the key row, X and Report a Bug; he waits for a press. A
- * crash of ZyperOS itself has its own two lines, and so has a restart that
- * came over the reset line: RESET, or a dip of the power. */
-void lastboot_bubble(const lastboot *lb)
+/* One of the home's own messages, at the shelf's pass: a toast with a picture
+ * of what it is about (DESIGN.md 11.8), held `hold_ms`, 0 for as long as there
+ * is to read */
+void shelf_say(toastart_id art, toast_tone tone, const char *head, const char *body, unsigned hold_ms)
 {
-	char code[48];
-
-	lastboot_code(lb, code, sizeof code);
-	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s",
-	         T(lastboot_crashed(lb) ? S_LASTBOOT_ZYPER_CRASH :
-	           lastboot_reset_line(lb) && !lb->wifi ? S_LASTBOOT_RESET_ZYPER : S_LASTBOOT_ZYPER));
-	snprintf(g_heatpop.line2, sizeof g_heatpop.line2,
-	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lb->wifi ? S_LASTBOOT_WIFI :
-	           lastboot_reset_line(lb) ? S_LASTBOOT_RESET : lastboot_froze(lb) ? S_LASTBOOT_FROZE :
-	           S_LASTBOOT_START), code);
-	g_heatpop.key = g_heatpop.wait = true;
+	hometoast_show(&(notice){ .head = head, .body = body, .art = art, .tone = tone, .whole = true },
+	               NULL, NULL, hold_ms);
 }
 
-/* Once a pass of the main loop, beside song_watch: the chip read, and Zyper
- * up when it has passed the trip. Put away when another screen had the
- * display meanwhile, as the song pop-up is; the charger's dark shelf skips
- * the pass, so a warning due then waits for the light, as one due over a
- * menu waits for the shelf. Not the one that waits for a press (the last
- * start's restart, 11.70): he is said once, so a pass that came late, as
- * the first ones of a start can, must not take him before he was seen. A
- * press on the home is what puts him away. */
+/* Once a pass of the main loop, beside song_watch: the chip read, and the toast
+ * up when it has passed the trip. The charger's dark shelf skips the pass, so a
+ * warning due then waits for the light, as one due over a menu waits for the
+ * shelf. */
 void heat_watch(void)
 {
-	unsigned now = plat_now_ms();
-
-	if (g_heatpop.on && !g_heatpop.wait && now - g_heatpop.drawn > SONG_GAP_MS) g_heatpop.on = false;
 	heat_tick();
-	if (g_heatpop.on || !heat_take(&g_heat, now)) return;
+	if (!heat_take(&g_heat, plat_now_ms())) return;
 	heat_said("on the shelf");
-	heatpop_show(now);
+	shelf_say(TOASTART_HOT, TOAST_WARNING, HEAT_HEAD, HEAT_BODY, DS_MS_HOLD_HEAT);
 }
 
 /* L2 and R2 with MP4 heard behind the shelf: what its own L1 and R1 do on Now
@@ -3229,15 +3099,15 @@ void song_keys(app *a)
  * The sprite moves at about 11 frames a second for as long as the home is
  * up, and a whole frame is some 40 draws the GL driver takes 4.4 ms of CPU to
  * run on the Pixel 2: 6% of a core for a machine that waits (2026-11-07).
- * Not while anything that is not redrawn here is on screen: the song or heat
- * pop-up, the volume bar. Nor where the screen does not keep the last
+ * Not while anything that is not redrawn here is on screen: a pop-up, the
+ * restart's bubble, the volume bar. Nor where the screen does not keep the last
  * frame's picture (plat_screen_kept: the Brick draws on its window). A whole
  * frame still comes at least once a second (HEARTBEAT_MS counts whole frames
  * only). */
 bool focus_ok(const app *a)
 {
 	return a->screen == SCREEN_SYSTEMS && a->sys.count > 0 && !no_games(a) &&
-	       !g_songpop.on && !g_libpop_up && !g_heatpop.on && plat_osd_until() == UINT32_MAX &&
+	       !g_songpop.on && !g_libpop_up && !g_bootpop.on && plat_osd_until() == UINT32_MAX &&
 	       /* a toast: a focus frame drew the sprite over it (2026-11-10, on
 	        * the device) */
 	       !hometoast_on() &&
@@ -3293,7 +3163,7 @@ void render(app *a)
 	/* Under the volume bar, which comes first where they meet */
 	song_popup_draw(a, plat_now_ms());
 	libpop_draw(a, plat_now_ms());
-	heatpop_draw(a, plat_now_ms());
+	bootpop_draw(a, plat_now_ms());
 	plat_draw_osd(a->r);
 	/* The tint lands exactly on its target now (see tick_tint), so this is a
 	 * test that ends rather than one that is true forever. */

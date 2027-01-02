@@ -93,20 +93,19 @@ void hometoast_draw(SDL_Renderer *r);
  * MP4's word on a video it cannot carry. One at a time. */
 void hometoast_lay(SDL_Renderer *r, const notice *n, float alpha, int foot);
 
-/* The toast something lives on: the song pop-up's and the library's, whose
- * Zyper hops, whose names slide and whose count runs, which a picture made
- * once cannot do. Draws the slab where a toast stands, `rise` above it, and
- * the news on it; the rest is the caller's, at the places `at` names.
+/* The toast that changes while it is up: the song pop-up's, whose names slide,
+ * and the library's, whose count runs, which a picture made once cannot do.
+ * Draws the slab where a toast stands, `rise` above it, with `art` on its tile
+ * and the news on it; the line under it is the caller's, at the place `at`
+ * names.
  *
- * A news longer than the room slides, `phase` ms into its way. `stand_w` is
- * the empty tile's width in units, 0 for none, `detail_w` the line under the
- * news's. */
+ * A news longer than the room slides, `phase` ms into its way. `detail_w` is
+ * the line under the news's width in units. */
 typedef struct {
 	int x, top;              /* the detail's left and its line's top (ui_text) */
 	int w;                   /* the room it has */
-	float cx, cy;            /* the tile's middle */
 } toast_live;
-bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w, unsigned phase,
+bool hometoast_live(SDL_Renderer *r, const char *news, toastart_id art, int detail_w, unsigned phase,
                     float alpha, float rise, toast_live *at);
 
 /* The toast over the top bar in this frame, for the clock and the battery to
@@ -116,7 +115,7 @@ float hometoast_over_bar(int *x0, int *x1);
 
 /* How far past the room `news` or `detail` runs, for how long a sliding name
  * is held (ui_pingpong_reach) */
-int hometoast_over(const char *news, const char *detail, int stand_w);
+int hometoast_over(const char *news, const char *detail, toastart_id art);
 
 /* For the host's pictures: the first one waiting, at rest or as it is
  * --toast-ms after it came, and it is gone */

@@ -17,22 +17,8 @@ vi = Không rõ mức pin
 ko = 배터리 잔량 알 수 없음
 ru = Заряд батареи неизвестен
 
-[battblind.zyper]
-note = Zyper's bubble on the home and the shelves, first line; Zyper is the dog, speaking. tight: about 550 units at label size.
-en = I can't read the battery.
-zh-Hans = 我读不到电量。
-es = No puedo leer la batería.
-pt-BR = Não consigo ler a bateria.
-fr = Je n'arrive pas à lire la batterie.
-de = Ich sehe den Akkustand nicht.
-ja = バッテリー残量がわかりません。
-it = Non riesco a leggere la batteria.
-vi = Tớ không đọc được mức pin.
-ko = 배터리 잔량을 모르겠어요.
-ru = Я не вижу заряд батареи.
-
 [battblind.line]
-note = Under battblind.head over a game, and under battblind.zyper in Zyper's bubble: save in the game often, as the battery can run out with no warning. tight: the bubble has about 550 units at meta size.
+note = A toast's description, under battblind.head, on the home and over a game: save in the game often, as the battery can run out with no warning.
 en = Save your game often.
 zh-Hans = 请经常保存游戏。
 es = Guarda tu partida a menudo.

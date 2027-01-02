@@ -25,11 +25,12 @@ import runpy
 import shutil
 import sys
 import tempfile
+import time
 
 link = runpy.run_path(str(Path(__file__).with_name('link-desk.py')))
 root, End, words, port, pick, networks, Handheld = (
     link[k] for k in ('root', 'End', 'words', 'port', 'pick', 'networks', 'Handheld'))
-LOST, LEFT, told = (link['match'][k] for k in ('LOST', 'LEFT', 'told'))
+LEFT, told = (link['match'][k] for k in ('LEFT', 'told'))
 ADDS, SIZE = 5, 64
 
 
@@ -51,8 +52,9 @@ class DS(End):
         # Another game of this player's, with its save
         self.rom.with_name('Other.nds').write_bytes(b'other' + bytes(8187))
         self.save.with_name('Other.srm').write_bytes(b'mine' * 16)
+        self.stands = self.home / 'stands'
         return dict(STUBCORE_NAME='DSperate', STUBCORE_SAVE=str(SIZE), STUBCORE_SAVE_WRITE=f'5:+{ADDS}',
-                    STUBCORE_INPUT_LOG=str(self.pads), DIATOM_CORE_LOG='1')
+                    STUBCORE_INPUT_LOG=str(self.pads), STUBCORE_RADIO_STANDS=str(self.stands), DIATOM_CORE_LOG='1')
 
     def frames(self):
         return Handheld.frames(self)
@@ -93,7 +95,10 @@ def power(host, guest):
 def crash(host, guest):
     """the other handheld gone"""
     guest.crash()
-    told(host, LOST)
+    host.stands.touch()     # as a DS does that hears nothing of the other one
+    host.at('Multiplayer', 'Link lost')     # the match waits for it, until its player leaves
+    time.sleep(.6)
+    host.tap('x')
     host.shelf()
     guest.start()
 

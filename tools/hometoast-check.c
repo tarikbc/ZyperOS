@@ -46,7 +46,7 @@ const char *private_plain(const char *s) { return s; }
 float notice_scale(void) { return 1.0f; }
 float notice_head_k(void) { return 1.0f; }
 int notice_head_w(const char *s) { return (int)strlen(s) * 10; }
-int notice_room(int stand_w) { return 800 - stand_w; }
+int notice_room(toastart_id art) { return art ? 740 : 800; }
 
 static uint8_t *slab(toast_box *b)
 {
@@ -69,9 +69,9 @@ uint8_t *notice_pixels(const notice *n, int ix, int key_w, const char *word, toa
 	return slab(b);
 }
 
-uint8_t *notice_slab(const char *head, int stand_w, int head_w, int body_w, int ix, toast_box *b)
+uint8_t *notice_slab(const char *head, toastart_id art, int head_w, int body_w, int ix, toast_box *b)
 {
-	(void)head; (void)stand_w; (void)head_w; (void)body_w; (void)ix;
+	(void)head; (void)art; (void)head_w; (void)body_w; (void)ix;
 	return slab(b);
 }
 
@@ -146,7 +146,7 @@ static void frame(void)
 	if (now < live_till && !hometoast_on()) {
 		toast_live at;
 
-		hometoast_live(r, "A song", 60, 100, 0, 1.0f, 0.0f, &at);
+		hometoast_live(r, "A song", TOASTART_SONGS, 100, 0, 1.0f, 0.0f, &at);
 		redraw_now();
 	}
 	hometoast_draw(r);
@@ -195,6 +195,7 @@ static void split(const char *text, const char *news, const char *detail)
 int main(void)
 {
 	SDL_Surface *px = SDL_CreateRGBSurfaceWithFormat(0, 64, 64, 32, SDL_PIXELFORMAT_ARGB8888);
+	unsigned t0;
 	int i;
 
 	if (!px || !(r = SDL_CreateSoftwareRenderer(px))) { fprintf(stderr, "no software renderer\n"); return 2; }
@@ -234,6 +235,25 @@ int main(void)
 	run(12000);
 	whole("a short one after a long one");
 	wide = 800;
+
+	/* Two said at once, as a damaged second card's are (src/card2_shelf.c): the
+	 * first stands for its whole time with the other behind it, then none is up
+	 * for the gap, then the second has its whole time */
+	say("its games", false);
+	say("it has errors", false);
+	run(300);
+	ck(hometoast_stands() && !strcmp(head, "its games"), "the first of two comes first");
+	t0 = now - 300;
+	while (hometoast_stands() && now - t0 < 20000) run(1);
+	ck(now - t0 >= DS_MS_HOLD_SHORT && !strcmp(head, "its games"), "and stands for its whole time with one behind it");
+	t0 = now;
+	while (!hometoast_stands() && now - t0 < 20000) run(1);
+	ck(now - t0 >= HOMETOAST_GAP_MS && now - t0 < 1000 && !strcmp(head, "it has errors"), "the second comes after it is gone");
+	t0 = now;
+	while (hometoast_on() && now - t0 < 20000) run(1);
+	ck(now - t0 >= DS_MS_HOLD_SHORT - DS_MS_QUICK, "and has its whole time too");
+	run(1000);
+	whole("two said at once");
 
 	/* One pressed over another, where it is */
 	say("plays next", true);

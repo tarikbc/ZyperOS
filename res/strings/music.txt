@@ -59,7 +59,7 @@ ko = 트랙
 ru = Трек
 
 [music.popup]
-note = review: Menu Music's row: whether Zyper says each new song's name on the shelf
+note = review: Menu Music's row: whether a toast says each new song's name on the shelf
 en = Song Pop-up
 zh-Hans = 歌曲提示
 es = Aviso de canción

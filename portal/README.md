@@ -1181,8 +1181,16 @@ its tab shows: a short string that changes when what the page shows can have
 changed (`stamp` in `src/control-room.js`: the count of changes in the Board's
 tables, the newest alarm, each machine's last report; no page is drawn and GitHub
 is not asked). When it is not the
-page's own, the page is read again at once; each minute it is read anyway. What
-comes from elsewhere is told, not waited for:
+page's own, the page is read again at once; each minute it is read anyway.
+
+While a form has the focus the stamp is still asked, and nothing is put in place:
+**Refresh**, at the head of For you, says **New changes** beside it. A press
+reads the page at once through the same path, also under a form in use, and
+keeps what was typed and picked, the added messages, the open rows and the
+caret. An answer on its way is waited for first. While live reading is paused
+for the day's reads, a press still reads: one press is one read.
+
+What comes from elsewhere is told, not waited for:
 
 - **GitHub** tells the webhook of a change (Setup, step 7, has the events). The kept
   read of GitHub is still a minute old at least before a new one, so a burst of

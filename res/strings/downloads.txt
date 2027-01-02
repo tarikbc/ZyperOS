@@ -978,7 +978,7 @@ ko = 다음에는 없는 항목부터 받습니다
 ru = Следующее скачивание начнётся с недостающего
 
 [downloads.done_news]
-note = Zyper's bubble on the shelf, its first line, when a download that went on behind the screens has ended well.
+note = A toast's title on the shelf, when a download that went on behind the screens has ended well.
 en = Downloads done
 zh-Hans = 下载完成
 es = Descargas listas
@@ -992,7 +992,7 @@ ko = 다운로드 완료
 ru = Загрузки завершены
 
 [downloads.n_covers]
-note = Zyper's bubble's second line after a download: covers that came. %d is the count; two such facts with a dot between.
+note = A toast's description after a download, under downloads.done_news: covers that came. %d is the count; two such facts with a dot between.
 en.one = %d cover
 en.other = %d covers
 zh-Hans = %d 个封面
@@ -1013,7 +1013,7 @@ ru.one = Обложек: %d
 ru.other = Обложек: %d
 
 [downloads.n_sets]
-note = Zyper's bubble's second line after a download: achievement sets that came. %d is the count.
+note = A toast's description after a download, under downloads.done_news: achievement sets that came. %d is the count.
 en.one = %d achievement set
 en.other = %d achievement sets
 zh-Hans = %d 个成就集
@@ -1034,7 +1034,7 @@ ru.one = Наборов достижений: %d
 ru.other = Наборов достижений: %d
 
 [downloads.n_videos]
-note = Zyper's bubble's second line after a download: video snaps that came. %d is the count.
+note = A toast's description after a download, under downloads.done_news: video snaps that came. %d is the count.
 en.one = %d video
 en.other = %d videos
 zh-Hans = %d 个视频
@@ -1055,7 +1055,7 @@ ru.one = Видео: %d
 ru.other = Видео: %d
 
 [downloads.n_names]
-note = Zyper's bubble's second line after a download: games whose names and details came. %d is the count.
+note = A toast's description after a download, under downloads.done_news: games whose names and details came. %d is the count.
 en.one = %d name
 en.other = %d names
 zh-Hans = %d 个名称
@@ -1265,7 +1265,7 @@ ko = 치트 삭제
 ru = Удалить читы
 
 [downloads.n_cheats]
-note = Zyper's bubble's second line after a download: games whose cheats came. %d is the count.
+note = A toast's description after a download, under downloads.done_news: games whose cheats came. %d is the count.
 en.one = %d game's cheats
 en.other = %d games' cheats
 zh-Hans = %d 个游戏的金手指

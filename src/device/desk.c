@@ -1464,7 +1464,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		g_trail_lost = false;
 		/* art: the art workers have nothing queued, decoding or waiting to
 		 * be taken (texload_idle), so what a screen asked for is on it;
-		 * songpop: Zyper's pop-up with the menu music's song is up, as the
+		 * songpop: the pop-up with the menu music's song is up, as the
 		 * shelf last drew it (desk_note_songpop). A check
 		 * that compares a shot with a later one waits for art and no
 		 * songpop first: until then the screen still changes by itself;

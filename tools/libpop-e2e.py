@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""check-libpop's walk: Zyper's pop-up while a start reads the card again
+"""check-libpop's walk: the toast while a start reads the card again
 (src/libpop.h, DESIGN.md 11.79), on the real launcher (build-native/zyperos,
 make native) in desk mode's dummy window as the Pixel 2.
 
@@ -16,16 +16,16 @@ from. Four starts on a scratch card:
    1 ms, as a card that reads slowly), with 2996 NES games and 600 SNES games
    copied on since: nothing comes up while the start's read goes on, however
    long it is, and a press on the home moves the cursor meanwhile; at the end
-   it says "3596 new games" under "1 new system", and the home's row makes
+   it says "3596 new games" over "1 new system", and the home's row makes
    room, SNES coming into it; then it goes;
 3. the same card at its own pace, nothing changed: nothing comes up;
 4. one NES game more, at its own pace: nothing while it reads, and at its
-   end "1 new game" under "On the shelves now";
+   end "1 new game" over "Your shelves are up to date.";
 5. MENU > Rescan Folder on the SNES shelf, the card reading slowly again,
    with 400 SNES and 200 Genesis games copied on while the launcher runs:
    the menu closes at once and no "Scanning..." panel is drawn; the pop-up
    comes up at once, the read being asked for, and counts; a press on the
-   shelf moves its cursor meanwhile; at its end "600 new games" under "1 new
+   shelf moves its cursor meanwhile; at its end "600 new games" over "1 new
    system", the shelf there with its new games and the cursor where it was.
 
 What the pop-up said and how far into the read, from the launcher's log
@@ -217,8 +217,8 @@ def fast_changed(binary, card, tmp):
         ok = s.w.up('systems') and dw.until(lambda: any(b == '1 new game' for _, b, _ in s.said()))
         said = s.said()
         check(ok, f'at its end: "1 new game" ({said or "nothing said"})')
-        check(any(h == 'On the shelves now' and b == '1 new game' for h, b, _ in said),
-              '...under "On the shelves now"')
+        check(any(h == 'Your shelves are up to date.' and b == '1 new game' for h, b, _ in said),
+              '...over "Your shelves are up to date."')
         check(not any(b == 'Updating the library' for _, b, _ in said),
               'nothing came up while it read')
     finally:

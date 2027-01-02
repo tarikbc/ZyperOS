@@ -4,9 +4,10 @@
 
 /* The home and the shelves drawn, and what comes with every frame: the theme's
  * and the clock's ticks, the cards and their titles, the focused game's video
- * snap, the empty home, Zyper's song and "Getting hot" pop-ups, the focus
- * frames, the launch's zoom and the send-off. The code is src/shelf_draw.c;
- * the shelf's keys are src/shelf_keys.c. */
+ * snap, the empty home, the song's and the library's toasts and the bubble of
+ * the last start's restart, the focus frames, the launch's zoom and the
+ * send-off. The code is src/shelf_draw.c; the shelf's keys are
+ * src/shelf_keys.c. */
 #include "app.h"
 #include "panel.h"
 #include "emptyhome.h"
@@ -44,20 +45,15 @@ void game_facts_mine(app *a, int owner, const game_entry *g, game_page_state *p)
 /* Zyper in the cheer, posed by the rig at the cheer's clock */
 typedef struct { zr_rig z; unsigned now; } cheer_ctx;
 
+/* The bubble that says the last start's restart (DESIGN.md 11.70): up until a
+ * press */
 typedef struct {
-	bool     on;
+	bool     on, away;
 	unsigned at;       /* when he started up */
-	unsigned drawn;    /* render's last frame of it */
+	unsigned away_at;  /* when a press sent him away */
 	zr_rig   rig;
-	/* Another word of his in the same bubble (System Update's news,
-	 * up_notice_watch; the last start's restart, lastboot_watch): its two
-	 * lines and no thermometer; "" for the heat */
 	char     line1[160], line2[256];
-	/* The last start's restart has a key (DESIGN.md 11.70): a row under
-	 * its lines, X and Report a Bug, and he waits for a press in place of
-	 * hold-heat (heatpop_away, from the home's keys) */
-	bool     key, wait;
-} heatpop_state;
+} bootpop_state;
 
 /* What main.c uses of it; each is described where it is defined */
 extern Uint32 g_focus_at;
@@ -86,8 +82,8 @@ void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card);
 extern int g_eh_shot;
 extern eh_wait g_eh_wait_shot;     /* and of how far it has come */
 extern songpop g_songpop;
-extern zr_rig g_songpop_zyper;
-extern heatpop_state g_heatpop;
+extern bool g_songpop_mp4;     /* its words are MP4's, not the menu music's */
+extern bootpop_state g_bootpop;
 extern unsigned last_tint_ms;
 Uint32 anim_ticks(void);
 bool snap_new_picture(void);
@@ -111,10 +107,6 @@ void add_page_leave(void);
 void empty_watch(app *a, bool empty);
 unsigned song_hold(const char *head, const char *body);
 void song_watch(void);
-/* A note of ZyperOS's own in the song pop-up's slab, two lines, for
- * hold-long, whatever Song Pop-up is set to: shown at the main loop's next
- * pass over a shelf (song_watch). A song that comes takes the slab. */
-void shelf_note_say(const char *head, const char *body);
 void song_popup_draw(app *a, unsigned now);
 /* The library's pop-up (src/libpop.h, DESIGN.md 11.79): its life, which the
  * start's read of the card again moves (lib_read_step); drawn by render,
@@ -122,16 +114,16 @@ void song_popup_draw(app *a, unsigned now);
 extern libpop g_libpop;
 void libpop_draw(app *a, unsigned now);
 bool libpop_drawn(void);
-/* A shot of it (--libpop): Zyper's hop from `up_at`, when it came up, and
- * the frame at `now` as a frame drawn every pass would have it */
-void libpop_shot(app *a, unsigned up_at, unsigned now);
-void heatpop_show(unsigned now);
-void heatpop_draw(app *a, unsigned now);
-/* A press while he waits with his key row (the restart's): he goes */
-void heatpop_away(unsigned now);
-/* Zyper's bubble saying the last start's restart (src/lastboot.h), after
- * heatpop_show */
-void lastboot_bubble(const lastboot *lb);
+/* A shot of it (--libpop): the frame at `now` as a frame drawn every pass
+ * would have it */
+void libpop_shot(app *a, unsigned now);
+/* Zyper's bubble for the last start's restart (src/lastboot.h): up, and gone
+ * at a press */
+void bootpop_show(const lastboot *lb, unsigned now);
+void bootpop_draw(app *a, unsigned now);
+void bootpop_away(unsigned now);
+/* One of the home's own messages on a toast, `hold_ms` 0 for its usual time */
+void shelf_say(toastart_id art, toast_tone tone, const char *head, const char *body, unsigned hold_ms);
 void heat_watch(void);
 void song_keys(app *a);
 bool focus_ok(const app *a);

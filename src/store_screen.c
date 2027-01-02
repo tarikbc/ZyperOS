@@ -28,7 +28,7 @@
 #include "panel.h"
 #include "sheetdoor.h"
 #include "store_art.h"
-#include "shelf_draw.h"    /* g_songpop, g_heatpop */
+#include "shelf_draw.h"    /* g_songpop, g_bootpop */
 #include "store_pic.h"
 #include "sysupdate.h"     /* su_size */
 #include "theme.h"
@@ -281,7 +281,7 @@ bool store_draws(app *a, pace *p, unsigned key)
 	const unsigned now = plat_now_ms();
 	/* Not pace_busy: a cover the home asked for ahead of A waits for the
 	 * shelf to take it, and nothing here does */
-	bool busy = plat_osd_until() != REDRAW_NEVER || g_songpop.on || g_heatpop.on;
+	bool busy = plat_osd_until() != REDRAW_NEVER || g_songpop.on || g_bootpop.on;
 
 	for (int b = 0; b < IN_COUNT && !busy; b++) busy = a->in.pressed[b] || a->in.down[b];
 	power_follow();                    /* as in the menus' loop */

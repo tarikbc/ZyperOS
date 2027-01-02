@@ -217,7 +217,7 @@ static void popup_art(const char *popup, int *art, int *tone)
 		{ "corestate", TOASTART_CASSETTE, TOAST_PLAIN },
 		{ "bios", TOASTART_CASSETTE, TOAST_PLAIN },
 		{ "battsave", TOASTART_BATTERY_LOW, TOAST_WARNING },
-		{ "battblind", TOASTART_BATTERY_LOW, TOAST_WARNING },
+		{ "battblind", TOASTART_BATTERY_UNKNOWN, TOAST_WARNING },
 		{ "multiplayer_radio", TOASTART_WIFI_3, TOAST_PLAIN },
 		{ "multiplayer_link", TOASTART_LINK, TOAST_PLAIN },
 		{ "seat_joined", TOASTART_PAD, TOAST_DONE },
@@ -246,18 +246,21 @@ static void popup_art(const char *popup, int *art, int *tone)
  * (DESIGN.md 11.24); with charging, a charger plugged in at 2.4 s; with off,
  * MS ms into its send-off */
 int shot_lowbatt = -1, shot_lowbatt_kind;
-/* --heatpop MS: Zyper's "Getting hot" on the home, MS ms in (DESIGN.md 11.23) */
+/* --heatpop MS: "Getting hot" on the home, MS ms in, 0 at rest (DESIGN.md 11.23) */
 int shot_heatpop = -1;
 /* --lastboot: the summary the bubble says (src/lastboot.h), ";" for line ends */
 const char *shot_lastboot;
-/* --ranews N: Zyper's bubble saying N achievements earned offline went */
+/* --ranews N: N achievements earned offline went */
 int shot_ranews;
-/* --battblind: his bubble saying that the battery can't be read */
+/* --battblind: the battery can't be read */
 bool shot_battblind;
+/* --dlnews: a download behind the screens has ended */
+bool shot_dlnews;
+/* --gfxnote NAME: port NAME draws with OpenGL again */
+const char *shot_gfxnote;
 /* --cheevos-waiting N: the list's heading with N of its unlocks waiting */
 int shot_cheevos_waiting;
-/* --upnews available|ready|drive|room: his bubble with System Update's news
- * instead (drive: a release ZyperOS Installer put on the card over Flash
+/* --upnews available|ready|drive|room: System Update's news (drive: a release ZyperOS Installer put on the card over Flash
  * Drive) */
 const char *shot_upnews;
 /* --charging MS [hold|unplugged|off|pending|kept|limit|keptfull|soon]: the
@@ -376,26 +379,26 @@ static void gm_said_preview(app *a, int k)
 
 /* --said NAME: a toast that comes after a failure, or after a press no shot
  * makes, as its screen says it: a title and its line, or (`line` -1) the
- * sentences of one string; `name` in the title's place for one */
+ * sentences of one string; `network`: its title has a network's name */
 const char *shot_said;
 
 static void said_preview(const char *name)
 {
-	static const struct { const char *kind; toastart_id art; toast_tone tone; int id, line; const char *name; } SAID[] = {
-		{ "needs-wifi", TOASTART_WIFI_0, TOAST_WARNING, S_PANEL_SAID_NEEDS_WIFI, -1, NULL },
-		{ "wifi-forget", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_FORGET_FAILED, S_WIFI_FORGET_FAILED_DO, "Casa 5G" },
-		{ "wifi-up", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_DID_NOT_COME_UP, S_WIFI_DID_NOT_COME_UP_DO, NULL },
-		{ "wifi-connect", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_CONNECT_FAILED, S_WIFI_CONNECT_FAILED_DO, "Casa 5G" },
-		{ "scrape-room", TOASTART_SD, TOAST_WARNING, S_SCRAPER_NO_ROOM, S_SCRAPER_NO_ROOM_DO, NULL },
-		{ "port-save", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED, S_PORTSAVE_FAILED_DO, NULL },
-		{ "port-load", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED_LOAD, S_PORTSAVE_FAILED_LOAD_DO, NULL },
-		{ "screen-start", TOASTART_SHARE_SCREEN, TOAST_FAILED, S_SCREENSHARE_SAID_NO_START, -1, NULL },
-		{ "play-network", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_NETWORK, -1, NULL },
-		{ "play-core", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CORE, -1, NULL },
-		{ "play-game", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CONTENT, -1, NULL },
-		{ "play-failed", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_FAILED, -1, NULL },
-		{ "hotspot-failed", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_FAILED, -1, NULL },
-		{ "hotspot-stopped", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_STOPPED, -1, NULL },
+	static const struct { const char *kind; toastart_id art; toast_tone tone; int id, line; bool network; } SAID[] = {
+		{ "needs-wifi", TOASTART_WIFI_0, TOAST_WARNING, S_PANEL_SAID_NEEDS_WIFI, -1, false },
+		{ "wifi-forget", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_FORGET_FAILED, S_WIFI_FORGET_FAILED_DO, true },
+		{ "wifi-up", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_DID_NOT_COME_UP, S_WIFI_DID_NOT_COME_UP_DO, false },
+		{ "wifi-connect", TOASTART_WIFI_3, TOAST_FAILED, S_WIFI_CONNECT_FAILED, S_WIFI_CONNECT_FAILED_DO, true },
+		{ "scrape-room", TOASTART_SD, TOAST_WARNING, S_SCRAPER_NO_ROOM, S_SCRAPER_NO_ROOM_DO, false },
+		{ "port-save", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED, S_PORTSAVE_FAILED_DO, false },
+		{ "port-load", TOASTART_FLOPPY, TOAST_FAILED, S_PORTSAVE_FAILED_LOAD, S_PORTSAVE_FAILED_LOAD_DO, false },
+		{ "screen-start", TOASTART_SHARE_SCREEN, TOAST_FAILED, S_SCREENSHARE_SAID_NO_START, -1, false },
+		{ "play-network", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_NETWORK, -1, false },
+		{ "play-core", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CORE, -1, false },
+		{ "play-game", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_CONTENT, -1, false },
+		{ "play-failed", TOASTART_TWO_HANDHELDS, TOAST_FAILED, S_MULTIPLAYER_SAID_FAILED, -1, false },
+		{ "hotspot-failed", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_FAILED, -1, false },
+		{ "hotspot-stopped", TOASTART_HOTSPOT, TOAST_FAILED, S_XFER_SAID_HOTSPOT_STOPPED, -1, false },
 	};
 	char said[256];
 
@@ -408,7 +411,7 @@ static void said_preview(const char *name)
 	for (size_t i = 0; i < sizeof SAID / sizeof *SAID; i++) {
 		if (strcmp(name, SAID[i].kind)) continue;
 		if (SAID[i].line < 0) { hometoast_sentences(SAID[i].art, SAID[i].tone, T(SAID[i].id), true); return; }
-		if (SAID[i].name) snprintf(said, sizeof said, T(SAID[i].id), private_name(pose_name(SAID[i].name)));
+		if (SAID[i].network) snprintf(said, sizeof said, T(SAID[i].id), private_name(pose_name("Casa 5G")));
 		else snprintf(said, sizeof said, "%s", T(SAID[i].id));
 		hometoast_about(SAID[i].art, SAID[i].tone, said, T(SAID[i].line), true);
 		return;
@@ -565,7 +568,7 @@ const char *shot_tapewords;
 const char *shot_clipcontrols[2];
 /* --cheer MS: the cheer for the first games, MS into it, over the home */
 int shot_cheer = -1;
-/* --songpop "HEAD|BODY" [MS]: Zyper's pop-up with a song (DESIGN.md 11.22),
+/* --songpop "HEAD|BODY" [MS]: the pop-up with a song (DESIGN.md 11.22),
  * MS into its life, 1500 by default: in, his hop and pant over, held */
 const char *shot_songpop;
 const char *shot_card2;
@@ -669,7 +672,9 @@ static void shot_portzip_pop(app *a)
 	fprintf(stderr, "--portzip: no pop-up called %s\n", shot_portzip);
 }
 int shot_songpop_ms = 1500;
-/* --libpop found:N|result:NEW,GONE,SYSTEMS|same [MS]: Zyper's pop-up while a
+/* --songpop-mp4: it says MP4's track */
+bool shot_songpop_mp4;
+/* --libpop found:N|result:NEW,GONE,SYSTEMS|same [MS]: the toast while a
  * start reads the card again (DESIGN.md 11.79): the read with N games found
  * so far, MS after it came up; or its end, MS after it, with that many new
  * games, games gone and new systems, or nothing new ("same"), the read's
@@ -3585,10 +3590,9 @@ static void shot_compose_once(app *a)
 
 		snprintf(head, sizeof head, "%.*s", bar ? (int)(bar - shot_songpop) : 0, shot_songpop);
 		snprintf(body, sizeof body, "%s", bar ? bar + 1 : shot_songpop);
-		zr_init(&g_songpop_zyper, T0, 1);
 		if (!head[0]) snprintf(head, sizeof head, "%s", BGM_SONG_HEAD_NONE);
+		g_songpop_mp4 = shot_songpop_mp4;
 		songpop_show(&g_songpop, head, body, song_hold(head, body), T0);
-		zr_works(&g_songpop_zyper, T0);
 		song_popup_draw(a, T0 + (unsigned)shot_songpop_ms);
 	}
 	/* The library's, on a clock of its own as the song's is: a read the
@@ -3602,53 +3606,77 @@ static void shot_compose_once(app *a)
 		if (sscanf(shot_libpop, "found:%d", &found) == 1) {
 			libpop_found(&g_libpop, found);
 			libpop_at(&g_libpop, up, &k, &rise);
-			libpop_shot(a, up, up + (unsigned)shot_libpop_ms);
+			libpop_shot(a, up + (unsigned)shot_libpop_ms);
 		} else if (!strcmp(shot_libpop, "same") ||
 		           sscanf(shot_libpop, "result:%d,%d,%d", &n[0], &n[1], &n[2]) == 3) {
 			libpop_found(&g_libpop, 4454);
 			libpop_at(&g_libpop, up, &k, &rise);
 			libpop_end(&g_libpop, true, n[0], n[1], n[2], end);
-			libpop_shot(a, up, end + (unsigned)shot_libpop_ms);
+			libpop_shot(a, end + (unsigned)shot_libpop_ms);
 		} else {
 			fprintf(stderr, "--libpop: found:N, result:NEW,GONE,SYSTEMS or same, not %s\n", shot_libpop);
 		}
 	}
 	if (shot_card2 && !strncmp(shot_card2, "pop-", 4)) shot_card2_pop(a);
 	if (shot_portzip) shot_portzip_pop(a);
+	/* The home's own messages, as their watches say them */
 	if (shot_heatpop >= 0) {
+		if (shot_heatpop) hometoast_shot_ms = shot_heatpop;
+		shelf_say(TOASTART_HOT, TOAST_WARNING, HEAT_HEAD, HEAT_BODY, DS_MS_HOLD_HEAT);
+		hometoast_shot(a->r);
+	}
+	if (shot_battblind) {
+		shelf_say(TOASTART_BATTERY_UNKNOWN, TOAST_WARNING, T(S_BATTBLIND_HEAD), T(S_BATTBLIND_LINE), DS_MS_HOLD_HEAT);
+		hometoast_shot(a->r);
+	}
+	if (shot_ranews > 0) {
+		char head[96];
+
+		snprintf(head, sizeof head, TN(S_CHEEVOS_SENT, shot_ranews), shot_ranews);
+		hometoast_about(TOASTART_TROPHY, TOAST_DONE, head, T(S_CHEEVOS_SENT_WHERE), false);
+		hometoast_shot(a->r);
+	}
+	if (shot_dlnews) {
+		char body[160], covers[64], sets[64];
+
+		snprintf(covers, sizeof covers, TN(S_DOWNLOADS_N_COVERS, 41), 41);
+		snprintf(sets, sizeof sets, TN(S_DOWNLOADS_N_SETS, 150), 150);
+		snprintf(body, sizeof body, "%s \xc2\xb7 %s", covers, sets);
+		shelf_say(TOASTART_DOWNLOAD, TOAST_DONE, T(S_DOWNLOADS_DONE_NEWS), body, 0);
+		hometoast_shot(a->r);
+	}
+	if (shot_upnews) {
+		/* As tick_update_daily picks it: a release found (over Flash
+		 * Drive, the one on the card), or one ready */
+		const bool room = !strcmp(shot_upnews, "room");
+		const str_id news = !strcmp(shot_upnews, "ready") ? S_UPDATE_NEWS_READY :
+		                    !strcmp(shot_upnews, "drive") ? S_UPDATE_NEWS_DRIVE :
+		                    room ? S_UPDATE_NEWS_ROOM : S_UPDATE_NEWS_AVAILABLE;
+		char head[160];
+
+		snprintf(head, sizeof head, T(news), "1.0.4");
+		shelf_say(room ? TOASTART_CARD : TOASTART_UPDATE, room ? TOAST_WARNING : TOAST_PLAIN, head,
+		          T(S_UPDATE_NEWS_WHERE), DS_MS_HOLD_HEAT);
+		hometoast_shot(a->r);
+	}
+	if (shot_gfxnote) {
+		hometoast_about(TOASTART_CHIP, TOAST_WARNING, shot_gfxnote, T(S_GAMEMENU_GRAPHICS_OPENGL_NOW), false);
+		hometoast_shot(a->r);
+	}
+	/* Zyper's bubble, standing: 3 s after he came up */
+	if (shot_lastboot) {
 		const unsigned T0 = 100000;
+		char text[512], *c;
+		lastboot lb;
 
-		heatpop_show(T0);
-		if (shot_ranews > 0) {
-			snprintf(g_heatpop.line1, sizeof g_heatpop.line1, TN(S_CHEEVOS_SENT, shot_ranews), shot_ranews);
-			snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_CHEEVOS_SENT_WHERE));
-		}
-		if (shot_battblind) {
-			snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s", T(S_BATTBLIND_ZYPER));
-			snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_BATTBLIND_LINE));
-		}
-		if (shot_lastboot) {
-			char text[512], *c;
-			lastboot lb;
-
-			snprintf(text, sizeof text, "%s", shot_lastboot);
-			for (c = text; *c; c++) if (*c == ';') *c = '\n';
-			if (lastboot_parse(text, &lb)) lastboot_bubble(&lb);
-			else fprintf(stderr, "--lastboot: no stage or reason in %s\n", shot_lastboot);
-		}
-		if (shot_upnews) {
-			/* As tick_update_daily picks it: a release found (over
-			 * Flash Drive, the one on the card), or one ready */
-			str_id news = !strcmp(shot_upnews, "ready") ? S_UPDATE_NEWS_READY :
-			              !strcmp(shot_upnews, "drive") ? S_UPDATE_NEWS_DRIVE :
-			              !strcmp(shot_upnews, "room") ? S_UPDATE_NEWS_ROOM : S_UPDATE_NEWS_AVAILABLE;
-
-			snprintf(g_heatpop.line1, sizeof g_heatpop.line1, T(news), "1.0.4");
-			snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_UPDATE_NEWS_WHERE));
-		}
-		zr_init(&g_heatpop.rig, T0, 1);
-		zr_works(&g_heatpop.rig, T0 + DS_MS_MOVE);
-		heatpop_draw(a, T0 + (unsigned)shot_heatpop);
+		snprintf(text, sizeof text, "%s", shot_lastboot);
+		for (c = text; *c; c++) if (*c == ';') *c = '\n';
+		if (lastboot_parse(text, &lb)) {
+			bootpop_show(&lb, T0);
+			zr_init(&g_bootpop.rig, T0, 1);
+			zr_works(&g_bootpop.rig, T0 + DS_MS_MOVE);
+			bootpop_draw(a, T0 + 3000);
+		} else fprintf(stderr, "--lastboot: no stage or reason in %s\n", shot_lastboot);
 	}
 	/* The volume or brightness bar over whatever else was asked for, held
 	 * until it has slid all the way in. */

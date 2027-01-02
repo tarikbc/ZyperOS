@@ -641,7 +641,7 @@ ko = 그래픽
 ru = Графика
 
 [gamemenu.graphics_opengl_now]
-note = The second line of the shelf's pop-up after a port's start with Vulkan showed no picture and ZyperOS put the port back to OpenGL; the first line is the port's name. OpenGL is a product name. Short, one line.
+note = A toast's description on the shelf after a port's start with Vulkan showed no picture and ZyperOS put the port back to OpenGL; the title is the port's name. OpenGL is a product name. Short, one line.
 en = Starts with OpenGL now
 zh-Hans = 现在以 OpenGL 启动
 es = Ahora se inicia con OpenGL
