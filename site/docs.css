@@ -454,6 +454,13 @@ dialog.search::backdrop { background: var(--scrim); }
   .search-legend span:not(.search-count) { display: none; }
   .search-results .where { display: none; }
 }
+/* The smallest phones: a name, or words with no space between them, can be longer than the whole line of a list, so
+   there it may break in running text and in a title too */
+@media (max-width: 374px) {
+  h1, .lead, .prose p, .prose li, .prose h2, .prose h3 { overflow-wrap: anywhere; }
+  h1 { hyphens: auto; }
+  .lead code.nb, .prose code.nb { white-space: normal; overflow-wrap: anywhere; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; }
