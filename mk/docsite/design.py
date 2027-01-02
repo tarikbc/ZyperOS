@@ -55,7 +55,7 @@ def prepare(out, folder):
     # render prose from the current Markdown, including line links.
     lib['rules'] = rules.chapters()
     lib['notes'] = rules.notes()
-    lib['pipeline'] = docs.Page(dict(file='design/library/README.md', kind='home'), {}, {}).body
+    lib['pipeline'] = guide()
     lib['chunkedDownload'] = (dest/'download.json').is_file()
     programs = re.search(r'"theater":(\{.*\})\} \};', (folder/'installer/data.js').read_text())
     return lib, payload(folder, 'tokens.js'), json.loads(programs[1])
@@ -82,27 +82,16 @@ def messages(folder, code):
     return labels, words, load(folder/code/"pipeline.json")
 
 
-def validate(code, lib, tokens, programs, labels, words, pipeline):
-    if code == 'en':
-        return
-    # Require all visible records in every edition. Data keys and C names
-    # stay in English so routes, profiles and source links are interchangeable.
-    needed = {r['title'] for r in lib['rules']}
-    for heading, links in lib['sections']:
-        needed.update(links.values())
+def written(chapters, notes, sections, pipeline, tokens):
+    """{table: the texts it has to translate} of what is written in this
+    repository: design/DESIGN.md, the reference's sections and
+    design/library/README.md. `make check-design` asks for these, so that a
+    change to DESIGN.md says what its translations lack before the site does."""
+    titles = {r['title'] for r in chapters}
+    for heading, links in sections:
+        titles.update(links.values())
         if heading:
-            needed.add(heading)
-    for key in ('assets','animations','components'):
-        for item in lib[key]:
-            needed.update((item['name'], item['group']))
-            if item.get('description') and not item['description'].startswith('UI_GLYPH_'):
-                needed.add(item['description'])
-    for item in lib['controls']:
-        needed.update((item['title'], item['hint'], item['group']))
-    for group, items in programs.items():
-        needed.add(group)
-        needed.update(label for _, label in items)
-
+            titles.add(heading)
     identifiers = set(tokens['themes']['dark']['color'])
     for table in ('space','shape','type','motion','curves','layout'):
         identifiers.update(tokens[table])
@@ -113,15 +102,39 @@ def validate(code, lib, tokens, programs, labels, words, pipeline):
             if key not in identifiers and re.search('[a-zA-Z]', key):
                 yield key
 
-    rules = set(lib['notes'].values())
-    for r in lib['rules']:
-        rules.update(prose(r['html']))
-    for table, original, translated in [('labels', needed, labels), ('rules', rules, words),
-                                        ('pipeline', set(prose(lib['pipeline'])), pipeline)]:
-        missing = original - translated.keys()
+    words = set(notes.values())
+    for r in chapters:
+        words.update(prose(r['html']))
+    return {'labels': titles, 'rules': words, 'pipeline': set(prose(pipeline))}
+
+
+def guide():
+    """design/library/README.md as the reference shows it"""
+    return docs.Page(dict(file='design/library/README.md', kind='home'), {}, {}).body
+
+
+def validate(code, lib, tokens, programs, labels, words, pipeline):
+    if code == 'en':
+        return
+    # Require all visible records in every edition. Data keys and C names
+    # stay in English so routes, profiles and source links are interchangeable.
+    needed = written(lib['rules'], lib['notes'], lib['sections'], lib['pipeline'], tokens)
+    for key in ('assets','animations','components'):
+        for item in lib[key]:
+            needed['labels'].update((item['name'], item['group']))
+            if item.get('description') and not item['description'].startswith('UI_GLYPH_'):
+                needed['labels'].add(item['description'])
+    for item in lib['controls']:
+        needed['labels'].update((item['title'], item['hint'], item['group']))
+    for group, items in programs.items():
+        needed['labels'].add(group)
+        needed['labels'].update(label for _, label in items)
+
+    for table, translated in (('labels', labels), ('rules', words), ('pipeline', pipeline)):
+        missing = needed[table] - translated.keys()
         if missing:
             raise docs.Fault(f'{code}/{table}.json: {len(missing)} missing entries, including {sorted(missing)[0][:100]}')
-    for key in rules:
+    for key in needed['rules']:
         if key.startswith('[ ] ') and not words[key].startswith('[ ] '):
             raise docs.Fault(f'{code}: preserve the checkbox in {key[:80]}')
 
