@@ -12,10 +12,13 @@ CHECKS += check-link-desk
 #| game runs under either, and the level keys work on both pages and on "Link Lost". A game that
 #| clocks while the other one is at its title shows "Waiting", with the level keys, MENU and X
 #| heard and the other game running on, and both go on with every byte as that one listens. It ends by
-#| Quit in the menu, by X on the one that is held, by POWER, by Diatom gone on one, by the whole
-#| handheld gone, and by the connection cut in a transfer whose answer is lost, twice, each time
-#| with Link Again on both; the other one is held, told that the other player left or that the link
-#| is lost, and its Keep Playing and Quit are tried, and a copy ends with no question. After
+#| Quit in the menu, by X on the one that is held, by POWER, by Diatom gone on one, and by the whole
+#| handheld gone; the other one is held, told that the other player left or that the link
+#| is lost, and its Keep Playing and Quit are tried, and a copy ends with no question. The link
+#| breaks on both ways and comes back: for a moment, in a transfer whose answer is lost, which shows
+#| nothing; for longer, with "Link lost" and the time that is left on both, and under an open menu;
+#| both games go on with no press. With nobody back in two minutes each player is asked, and Link
+#| Again on both links them. After
 #| each the save on the card is the game's own to the last byte, with each byte that the other game
 #| sent once and in its order, and nothing else of it touched; the one on the crashed handheld's
 #| card is whole and one that its game had; a guest that played a copy has each file it had and no

@@ -2679,13 +2679,10 @@ static void launch_on_run(app *a, bool *clean_stop)
 					else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
 					/* The lid shut over it: held until it opens */
 					else if (!strcmp(why, "lid")) game_lid(a);
-					/* The other linked handheld's menu: this game is
-					 * held until it goes on (DESIGN.md 11.72) */
-					else if (linked_on() && !strcmp(why, "link")) linked_held(a);
-					/* ...its game not on the link yet: this one waits there */
-					else if (linked_on() && !strcmp(why, "linkwait")) linked_waits(a);
-					/* ...and its game gone: held, and asked what next */
-					else if (linked_on() && !strcmp(why, "linklost")) linked_lost(a);
+					/* The other linked handheld's menu, its game not on
+					 * the link yet, the link broken or that one gone: held
+					 * until it goes on (DESIGN.md 11.72) */
+					else if (linked_holds(why)) linked_hold(a, why);
 					else if (linked_starts(rom)) linked_open(a);
 					else game_menu(a);
 					levels_game_paused(false);

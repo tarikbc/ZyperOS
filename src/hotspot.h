@@ -61,8 +61,16 @@ bool hotspot_restore_wifi(bool on);
  * under WPA2's 8 or over the 15 this file keeps. */
 bool hotspot_start_named(const char *ssid, const char *pass);
 
+/* A network that FAILED because its adapter went away (a plug with a bad
+ * contact, a chip whose driver began again), for a match that waits for it
+ * (src/zypernet/launcher/ways.h): the same one again, name, password and address,
+ * STARTING until an adapter is there and UP as at first. It waits for that one
+ * with no end of its own. False for every other failure: those end it. */
+bool hotspot_return(void);
+
 /* Every frame while the screen is open: moves the start along, answers the
- * DNS questions waiting, and notices hostapd going away. Bounded work. */
+ * DNS questions waiting, and notices hostapd or the adapter going away.
+ * Bounded work. */
 hotspot_state hotspot_poll(void);
 /* Last state, without driving a start or touching the adapter. */
 hotspot_state hotspot_now(void);

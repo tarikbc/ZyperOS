@@ -403,8 +403,7 @@ def pauses():
         b.ask('RESUME', 'RUNNING')
         for s in (a, b):
             s.ran()
-        # A pause longer than the silence that ends a match, and then Quit on
-        # the one that waits
+        # A long one, and then Quit on the one that waits
         a.ask('PAUSE', 'PAUSED')
         b.hear('PAUSED')
         time.sleep(6)
@@ -503,13 +502,28 @@ def home():
 
 
 def silent():
+    """A link with no word on it holds both, for as long as that lasts: when a
+    match is over is the brokers' to say. Each goes on with every pad that was
+    on its way"""
     with match() as (a, b, wire):
+        a.hold('a')
         a.ran()
         wire.silent = [True, True]
-        t0 = time.monotonic()
         for s in (a, b):
-            assert s.hear('EXIT') == 'EXIT\treason=linklost'
-        assert time.monotonic() - t0 > 4
+            assert s.hear('PAUSED') == 'PAUSED\tfor=link'
+        time.sleep(6)
+        for s in (a, b):
+            s.stands()
+            assert not [line for line in s.said if line.startswith(('LINKMENU', 'LINKBACK', 'EXIT'))], s.said
+        a.hold()
+        wire.silent = [False, False]
+        for s in (a, b):
+            s.hear('LINKBACK')
+            s.ask('RESUME', 'RUNNING')
+        for s in (a, b):
+            s.ran()
+        ends(a, b)
+        alike(a, b)
 
 
 def lost(paused):

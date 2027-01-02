@@ -166,6 +166,7 @@ page pull-requests guide CONTRIBUTING.md
 page merge-to-release guide docs/contributing/merge-to-release.md
 group "Other ways to help"
 page translate guide docs/contributing/translate.md
+page words-people-say guide docs/contributing/words-people-say.md
 page test-a-build guide docs/contributing/test-a-build.md
 group "Help"
 page ask guide docs/contributing/ask.md

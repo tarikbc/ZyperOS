@@ -43,6 +43,10 @@ game's own screen (SAVE's preview=, the frame as Diatom has it).
              second, and STOP ends the game within two
           I  the joiner's game ends in the wait: the host's is let go and
              held for the link lost within a second
+          J  the cable pulled while the joiner's menu is open, and each game
+             given a new connection with the menu still open: the host's is
+             held for the menu again (PAUSED for=link within a second), goes
+             on as the menu closes, and no byte is bad
         skips (exit 0, "skipped") with no core built for this computer:
         tools/gblink-core.sh builds it
 
@@ -455,6 +459,33 @@ def check(args):
            (after_s["INT TX"] + after_s["EXT TX"]) > (before_s["INT TX"] + before_s["EXT TX"]) + 20 and
            (after_c["INT TX"] + after_c["EXT TX"]) > (before_c["INT TX"] + before_c["EXT TX"]) + 20,
            "D  and the transfers go on where they were", (before_s, after_s, before_c, after_c))
+
+        # J: the same with the joiner's menu open all the while. Its game
+        # takes the new connection as the menu closes, and the host's knows
+        # of the menu before
+        before_s, _ = srv.look()
+        cli.send("PAUSE")
+        ck(cli.wait("PAUSED", 5) and srv.wait("PAUSED\tfor=link", 3) is not None, "J  the joiner's menu holds the host's game")
+        ck(cables[-1].pull() and srv.wait("LINKBACK", 3) is not None, "J  the cable pulled under it")
+        srv.send("RESUME")
+        ck(srv.wait("PAUSED\tfor=linklost", 3) is not None, "J  and the host's held for the link lost")
+        cables.append(Cable())
+        ok = cli.given(cables[-1].joiner) and srv.given(cables[-1].host)
+        srv.send("RESUME")
+        t = time.time()
+        held = srv.wait("PAUSED\tfor=link", 3)
+        ck(ok and held == "PAUSED\tfor=link" and time.time() - t <= 1.0,
+           "J  a new connection on both, and the host's is held for the menu again within a second", (ok, held))
+        cli.send("RESUME")
+        ck(srv.wait("LINKBACK", 1) is not None, "J  and let go as the menu closes")
+        srv.send("RESUME")
+        time.sleep(3)
+        again = [d.wait("PAUSED", 0.1) for d in sides]
+        after_s, _ = srv.look()
+        after_c, _ = cli.look()
+        ck(not any(again) and after_s and after_c and after_s["BAD"] == 0 and after_c["BAD"] == 0 and
+           (after_s["INT TX"] + after_s["EXT TX"]) > (before_s["INT TX"] + before_s["EXT TX"]) + 20,
+           "J  both go on where they were, no byte bad", (again, before_s, after_s, after_c))
 
         # E: the joiner's game ends; the host's is held, and Keep
         # Playing lets it go on alone (SETLINK on=0, as the launcher says it)

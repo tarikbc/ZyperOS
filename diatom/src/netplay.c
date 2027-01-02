@@ -24,11 +24,14 @@
 #include <time.h>
 #include <unistd.h>
 
-/* How long the other handheld may take to get to the same place, and how long
- * it may say nothing once the match runs: it sends a pad every frame, and a
- * sign of life each BEAT_MS while it runs none. LOOK_MS is a picture's time,
- * after which the frame loop looks at its own keys again. */
-enum { SETUP_MS = 120000, PLAY_MS = 5000, BEAT_MS = 1000, LOOK_MS = 16 };
+/* How long the other handheld may take to get to the same place, and the
+ * broker to take a message once the match runs. The other one sends a pad every
+ * frame, and a sign of life each BEAT_MS while it runs none: with two of those
+ * not heard it is away (AWAY_MS), which ends nothing. The broker keeps what the
+ * two say until each has it (src/zypernet/carry.h), and the match goes on from
+ * the same frame. LOOK_MS is a picture's time, after which the frame loop looks
+ * at its own keys again. */
+enum { SETUP_MS = 120000, PLAY_MS = 5000, BEAT_MS = 1000, AWAY_MS = 2 * BEAT_MS, LOOK_MS = 16 };
 
 static struct {
 	zn_config cfg;
@@ -364,23 +367,24 @@ void diatom_match_offer(void)
 	if (r != ZN_OK) failed(r);
 }
 
-/* Whether more can come: the broker closes its end once the other handheld
- * is gone, and one that lives is never silent for long. After turn(), which
- * has read what there is */
+/* Whether more can come: the broker closes its end once the match is over.
+ * After turn(), which has read what there is */
 static bool there(void)
 {
 	char c;
 	struct pollfd p = { m.fd, POLLIN, 0 };
 	if (poll(&p, 1, 0) > 0 && ((p.revents & (POLLHUP | POLLERR | POLLNVAL)) ||
 	                           recv(m.fd, &c, 1, MSG_PEEK | MSG_DONTWAIT) == 0)) return failed(ZN_IO);
-	return now_ms() - m.heard < PLAY_MS || failed(ZN_IO);
+	return true;
 }
 
 /* Each end says where it stands again and again while it sends no pad, so
- * that a silence is always the link's */
+ * that a silence is always the link's. Not behind more of them than the broker
+ * takes: it has those for the other one, for as long as the link is broken. */
 static bool beat(void)
 {
-	if (now_ms() - m.said < BEAT_MS) return true;
+	struct pollfd p = { m.fd, POLLOUT, 0 };
+	if (now_ms() - m.said < BEAT_MS || poll(&p, 1, 0) <= 0) return true;
 	enum zn_result r = zn_say(m.session, m.paused);
 	return r == ZN_OK || failed(r);
 }
@@ -389,13 +393,14 @@ static diatom_match_turn turn(void)
 {
 	enum zn_result r = zn_turn(m.session);
 	if (r == ZN_OK) return MATCH_RUN;
-	if (r == ZN_WAITING) {
+	if (r == ZN_WAITING && now_ms() - m.heard < AWAY_MS) {
 		if (m.offered && !m.paused && !m.waits_since) m.waits_since = now_us();
 		return MATCH_WAIT;
 	}
-	/* The other player's menu is no wait for the link or the console */
+	/* The other player's menu is no wait for the link or the console, and a
+	 * broken link is the broker's to say */
 	m.waits_since = 0;
-	if (r == ZN_AWAY) return MATCH_AWAY;
+	if (r == ZN_WAITING || r == ZN_AWAY) return MATCH_AWAY;
 	failed(r);
 	return MATCH_OVER;
 }
@@ -439,6 +444,7 @@ bool diatom_match_alive(void)
 }
 
 bool diatom_match_away(void) { return !m.over && turn() == MATCH_AWAY; }
+bool diatom_match_menu(void) { return !m.over && zn_turn(m.session) == ZN_AWAY; }
 int diatom_match_fd(void) { return m.fd; }
 diatom_match_end diatom_match_over(void) { return m.over; }
 

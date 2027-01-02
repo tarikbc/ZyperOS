@@ -66,6 +66,7 @@ typedef struct {
 	bool peer;        /* to another handheld: no page, so no name */
 	char self[48], other[16];   /* `other`: a peer's on the cable, and the host's on its own network */
 	bool host;        /* ZN_WAY_OWN: the network is this handheld's */
+	bool waits;       /* ZN_WAY_OWN: it was up, went, and comes again (zn_path_again) */
 	bool heard, scanning;   /* a scan was begun: the Wi-Fi is owed its end. One runs now. */
 	unsigned scan_at;
 	const char *why;
@@ -105,9 +106,11 @@ typedef struct {
 	bool (*peer_cable)(zn_path *p, char *self, size_t sn, char *other, size_t on);
 	void (*peer_cable_end)(zn_path *p);
 	/* A network of this handheld's own for the other one: its start, its poll
-	 * (a hotspot_state) and its end, which brings the Wi-Fi back */
+	 * (a hotspot_state), the same one again after its adapter went
+	 * (hotspot_return), and its end, which brings the Wi-Fi back */
 	bool (*own_start)(const zn_own *net);
 	int  (*own_poll)(void);
+	bool (*own_return)(void);
 	void (*own_stop)(void);
 	/* The guest's part: a Wi-Fi scan for such networks, its poll (1 once it
 	 * is over, 0, and below it when it failed) and what it heard; one of them
@@ -120,6 +123,10 @@ typedef struct {
 	int  (*join_poll)(char *addr, size_t n);
 	void (*join_end)(void);
 	const char *own_addr;
+	/* Either part's Wi-Fi adapter on a USB port that gives power only when it
+	 * is told to (src/usbpower.h, usbpower_match_step): true at each pass while
+	 * the network is waited for, false once it is up and at its end */
+	void (*own_waits)(bool waits);
 	/* The network's address, never the hotspot's own; false while there is
 	 * none. No fork (asked a few times a second at most). */
 	bool (*net_addr)(char *addr, size_t n);
@@ -148,6 +155,12 @@ bool zn_path_open(zn_path *p, zn_way way, bool peer, unsigned now);
  * one, and a page cannot follow it. A computer's cable pulled out is none: the
  * page comes back by itself when it is in again. */
 zn_path_state zn_path_tick(zn_path *p, unsigned now);
+/* A way to another handheld that was up and went, for a match that is held
+ * until it is back: it comes again, from here on in zn_path_tick, as it came
+ * the first time, with the address that it has then. What was begun for it
+ * stays begun. False for one that cannot come again: a network of this
+ * handheld's own that failed with its adapter in, and every way to a page. */
+bool zn_path_again(zn_path *p, unsigned now);
 /* A guest's Wireless, which has picked nobody yet, asked each pass: the
  * networks of hosts that wait go into the list, a scan every few seconds. `p`
  * is on no way until the pick (zn_path_own), and owes the scan's end. */

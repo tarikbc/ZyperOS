@@ -163,12 +163,6 @@ bool cableid_other_end(const char *addr, const char *mask, char *out, size_t n);
  * a /30. */
 bool cableid_if_peer(const char *ifname, char *own, size_t on, char *peer, size_t pn);
 
-/* Whether `other` is on the network of `own`, as this handheld's interfaces
- * are now: one that is up has `own`, and `other` is inside its mask. `own` for
- * both asks whether the address is here. IPv4, in network order. ZyperNet asks
- * it of the two ends of a match while it goes on (src/zypernet/heard.c). */
-bool cableid_near(uint32_t own, uint32_t other);
-
 /* udhcpd's file for `id`: usb0, the computer's one address, the /30, the
  * lease file `leases`. Its length, 0 when `n` is too small. */
 size_t cableid_udhcpd_conf(const cable_id *id, const char *leases, char *out, size_t n);

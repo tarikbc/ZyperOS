@@ -86,6 +86,7 @@ void match_linked(bool on, bool own)
 
 void multiplayer_match_tick(void)
 {
+	linked_tick();
 	/* Every menu and page over the match goes, at once and at each pass, as
 	 * one that has one of its own over it takes the word back as it opens:
 	 * as px2-open's quit closes them (g_ctl_close_menu), and with nothing
@@ -94,21 +95,29 @@ void multiplayer_match_tick(void)
 		g_ctl_close_menu = g_menu_closing = true;
 }
 
-/* The other handheld's menu is open, and this game waits for it */
-static void held_panel(app *a, SDL_Texture *bg, float k)
+/* This game waits: the other handheld's menu is open, or the link between the
+ * two is broken (`away`), for `left` seconds more at most */
+static void held_panel(app *a, SDL_Texture *bg, bool cable, bool away, unsigned left, float k)
 {
 	paused_backdrop(a, bg, k);
 	/* a match says no name of the other handheld's */
-	multiplayer_panel_held(a, T(S_MULTIPLAYER_HELD), T(S_LINK_HELD_LINE), zn_player_way() == ZN_WAY_CABLE, true);
+	if (away) multiplayer_panel_away(a, cable, left);
+	else multiplayer_panel_held(a, T(S_MULTIPLAYER_HELD), T(S_LINK_HELD_LINE), cable, true);
 #ifdef ZYPEROS_DESK
-	desk_note_focus(T(S_MULTIPLAYER_ROW), -1, T(S_MULTIPLAYER_HELD));
+	desk_note_focus(T(S_MULTIPLAYER_ROW), -1, T(away ? S_LINK_LOST : S_MULTIPLAYER_HELD));
 #endif
 }
 
 #ifdef ZYPEROS_DESK
 void multiplayer_held_shot(app *a)
 {
-	held_panel(a, NULL, 1.0f);
+	held_panel(a, NULL, false, false, 0, 1.0f);
+}
+
+void multiplayer_away_shot(app *a, bool cable)
+{
+	multiplayer_panel_aged(1000);   /* the plug is out */
+	held_panel(a, NULL, cable, true, 105, 1.0f);
 }
 
 void multiplayer_match_shot(int sys, const game_entry *game, gm_match match)
@@ -118,46 +127,82 @@ void multiplayer_match_shot(int sys, const game_entry *game, gm_match match)
 }
 #endif
 
-/* Over the game while the other handheld's menu is open, until that one goes
- * on. MENU opens this one's own menu, and from there this player says when
- * it goes on; X is Quit, as in a linked game. */
+/* A DS's radio has no word for a menu: with a link that is good, a game that
+ * stands for longer than any answer takes (HELD_STANDS_MS) is one whose player
+ * has the menu open. */
+/* What the page says now, from what it said */
+typedef enum { PAGE_NONE, PAGE_HELD, PAGE_AWAY } held_page;
+static held_page page_now(mp_session *pair, held_page was)
+{
+	if (mp_away(pair)) return mp_since(pair) >= HELD_SHOWS_MS ? PAGE_AWAY : was;
+	/* A link that is back is the page's end, or the other player has the menu open */
+	if (plat_resident_other_menu()) return PAGE_HELD;
+	return mp_since(pair) >= HELD_STANDS_MS && (was == PAGE_NONE || pair->profile->transport == MP_RADIO) ? PAGE_HELD : was;
+}
+
+/* Over the game while the other handheld's menu is open or the link is broken,
+ * until the two go on. MENU opens this one's own menu, and from there this
+ * player says when it goes on; X is Quit, as in a linked game. Nobody asked
+ * for the page, so a button that the game had does nothing on it. */
 typedef enum { HELD_ON, HELD_MENU, HELD_QUIT } held_end;
 
-static held_end held_match(app *a, SDL_Texture *bg)
+static held_end held_match(app *a, SDL_Texture *bg, mp_session *pair)
 {
 	const int lv = panel_open();
+	const bool cable = zn_player_way() == ZN_WAY_CABLE;
 	held_end end = HELD_QUIT;
+	held_page page = PAGE_NONE;
+	usbpower_guard guard;
 	float k;
 
 	clear_input(a);
+	ask_guard_start(a, &guard);
 	while (a->running && !want_quit && !plat_resident_stop_asked()) {
 		plat_input_poll(&a->in);
+		/* Neither is an answer to the page, so each counts at once */
+		levels_keys(&a->in, BOOST_HIDE);
+		const bool menu = a->in.pressed[IN_MENU];
+		ask_settle(a, &guard);
 		mp4_poll();
 		ui_sounds_follow();
-		levels_keys(&a->in, BOOST_HIDE);
 		const match_word word = plat_resident_match_word();
 		if (word == MATCH_BACK) { end = HELD_ON; break; }
-		if (word == MATCH_OVER) break;
+		if (word == MATCH_OVER) {
+			/* News for a player who waited with no button: Auto Off's time
+			 * starts there, and does not end with the wait */
+			a->idle.started = false;
+			break;
+		}
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { plat_note_power_pressed(); break; }
-		if (a->in.pressed[IN_MENU]) { end = HELD_MENU; break; }
-		if (a->in.pressed[IN_X]) { uisound_play(DS_SOUND_ACCEPT); break; }
+		if (menu) { end = HELD_MENU; break; }
+		if (a->in.pressed[IN_X] && page != PAGE_NONE) { uisound_play(DS_SOUND_ACCEPT); break; }
+		const held_page was = page;
+		page = page_now(pair, was);
+		if (page == PAGE_NONE) {
+			/* The game's picture stands, and the way comes again meanwhile */
+			tick_theme(a);
+			ui_frame_rest(8);
+			continue;
+		}
+		if (page != was && page == PAGE_AWAY) multiplayer_panel_fresh();        /* what was between them goes now */
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_theme(a);
-		held_panel(a, bg, k);
+		held_panel(a, bg, cable, page == PAGE_AWAY, mp_away_left(pair), k);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
 	}
+	g_tiles_hints = true;
 	panel_close(a, lv, true);
 	clear_input(a);
 	return end;
 }
 
-static void held_over_game(app *a)
+static void held_over_game(app *a, mp_session *pair)
 {
 	SDL_Texture *bg = load_paused(a->r);
-	const held_end end = held_match(a, bg);
+	const held_end end = held_match(a, bg, pair);
 
 	if (end == HELD_ON) game_go_on(a, bg);
 	if (bg) SDL_DestroyTexture(bg);
@@ -414,10 +459,8 @@ static bool match(app *a, const system_cfg *s, const game_entry *g, mp_local_mod
 		else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
 		else if (!strcmp(why, "quick")) game_sheet(a);
 		else if (!strcmp(why, "lid")) game_lid(a);
-		else if (cable && !strcmp(why, "link")) linked_held(a);
-		else if (cable && !strcmp(why, "linkwait")) linked_waits(a);
-		else if (cable && !strcmp(why, "linklost")) linked_lost(a);
-		else if (pair && !strcmp(why, "link")) held_over_game(a);
+		else if (cable && linked_holds(why)) linked_hold(a, why);
+		else if (pair && !strcmp(why, "link")) held_over_game(a, &room->session);
 		else game_menu(a);
 		levels_game_paused(false);
 		g_ctl_game.paused = false;
@@ -470,7 +513,7 @@ bool multiplayer_wireless(app *a, mp_room *room, const game_entry *game)
 	const bool saves = zn_own_saves(s->profile);
 
 	if (!s->host && (!saves || s->own == MP_COPY)) game = NULL;
-	zn_match_way(&room->path);
+	zn_match_room(room);
 	const bool played = match(a, NULL, game, MP_WIRELESS, NULL, room);
 	zn_match_way(NULL);
 	/* As after any game that was played from its save (src/launch_screen.c) */

@@ -622,8 +622,10 @@ says what to see. Stop at the first one that fails and send the logs.
    Handhelds** > **Host** > **Wireless** on the SP, and **Join** on the other;
    then the other hosts and the SP joins. Both games go on, and a trade or a
    match goes through.
-6. **The link lost.** While linked, turn the other handheld off. After about six
-   seconds the SP says **Link lost** and asks what next.
+6. **The link lost.** While linked, take the other handheld out of range. After
+   about two seconds both say **Link lost** and the time that is left. Come back,
+   and both games go on by themselves. Go out of range for more than two minutes,
+   and both ask what next.
 
 In the logs: the `hotspot:` lines, and for the match the `multiplayer:` lines.
 
