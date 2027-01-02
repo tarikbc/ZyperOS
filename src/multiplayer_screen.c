@@ -523,6 +523,13 @@ static void no_match(toast_tone tone, const char *why)
 	hometoast_sentences(TOASTART_TWO_HANDHELDS, tone, why, true);
 }
 
+/* Why there is none after all with a handheld that was there. No press is
+ * answered by it: the wait as the room closes goes before it, not in its place. */
+static void none_after_all(toast_tone tone, const char *why)
+{
+	hometoast_sentences(TOASTART_TWO_HANDHELDS, tone, why, false);
+}
+
 /* A USB controller is wanted, and none is plugged in */
 static void no_usb_pad(void)
 {
@@ -538,7 +545,7 @@ static void room_start(app *a, mp_room *room, const game_entry *game, const char
 	if (!room->session.profile->cable || room->session.own == MP_COPY) multiplayer_wireless(a, room, game);
 	else if (room->session.own == MP_OWN) linked_start(a, room, rom);
 	else if (mp_found(&room->session, found, sizeof found)) linked_start(a, room, found);
-	else no_match(TOAST_FAILED, T(S_MULTIPLAYER_SAID_CONTENT));
+	else none_after_all(TOAST_FAILED, T(S_MULTIPLAYER_SAID_CONTENT));
 }
 
 static void fresh_draw(app *a, SDL_Texture *bg, bool restart, mp_action mode,
@@ -1383,7 +1390,7 @@ void multiplayer_after_game(app *a, bool clean_stop)
 		char rom[LIB_PATH * 3];
 		if (room->session.stage == MP_READY && game_path(s, &next_game.game, rom, sizeof rom))
 			room_start(a, room, &next_game.game, rom);
-		else no_match(TOAST_PLAIN, T(S_MULTIPLAYER_CLOSED));
+		else none_after_all(TOAST_PLAIN, T(S_MULTIPLAYER_CLOSED));
 	} else if (mode == MP_WEB && !way_is_up(&next_game.path))
 		no_match(TOAST_FAILED, T(S_MULTIPLAYER_SAID_FAILED));
 	else open_mode(a, s, &next_game.game, mode, mode == MP_WEB ? &next_game.path : NULL);

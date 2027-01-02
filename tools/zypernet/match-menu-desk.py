@@ -26,6 +26,7 @@ import time
 
 desk = runpy.run_path(str(Path(__file__).with_name('match-desk.py')))
 LEFT, HELD = desk['LEFT'], 'The other player paused'
+WIFI_BACK = '(message)|Bringing the Wi-Fi back...'
 # What a launcher says to Diatom in a match with another handheld. Not here: SAVE,
 # LOAD, RESET, CHEATS, SETOPT and all else that is the game's own or the core's
 MATCH = {'PAUSE', 'RESUMING', 'RESUME', 'SETMAP', 'SETLEVEL', 'SETMUTE', 'SETSPEAKERQUIET', 'SETDISPLAY', 'SETHUD',
@@ -218,8 +219,8 @@ def question(h):
 
 def ends(h, other, shelf):
     """The other one quits: what is over the match here closes, with no key, and
-    the word of it is the next thing on the panel. What both sent until then is
-    what a match may send"""
+    the word of it is the next thing on the panel, on the guest after the one of
+    its own Wi-Fi. What both sent until then is what a match may send"""
     at = len(h.shown.read_text().splitlines())
     for one in (h, other):
         said = {line.split('\t')[0] for line in one.sent[one.began:]}
@@ -227,9 +228,12 @@ def ends(h, other, shelf):
     assert other.state()['focus'] == HELD
     time.sleep(.6)              # the page came by itself: a button counts half a second later (USBPOWER_TAKES_MS)
     other.tap('x')
+    after = lambda: [line for line in h.shown.read_text().splitlines()[at:] if line != '-']
+    h.wait(lambda: LEFT in after(), 'word of the end')
     h.wait(lambda: h.state()['screen'] == shelf and not h.state()['message'], 'the shelf')
-    after = [line for line in h.shown.read_text().splitlines()[at:] if line != '-']
-    assert after[0] == LEFT and after[1].startswith(shelf), (h.name, after)
+    said = after()
+    if said[0] == WIFI_BACK: said = [line for line in said[1:] if not line.startswith(shelf)] + [said[-1]]
+    assert said[0] == LEFT and said[1].startswith(shelf), (h.name, after())
 
 
 def another(tmp):
