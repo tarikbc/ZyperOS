@@ -58,7 +58,7 @@ Its sign says how it went, so the color never says it alone:
 
 The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none.
 
-**It is short.** In English a toast has three lines at most, and its title is one of them. Another language may need a fourth. Over a game or a port it is three in every language, because the game goes on under it. Do not cut a text that is longer: write it shorter, or give it a page.
+**It is short.** In English a toast has three lines at most, and its title is one of them. Another language may need a fourth. It is the same over a game or a port. More cannot be read before the toast goes, so it says first what to do, and the page it is about says the rest.
 
 **Its icon is of the thing**, a card, a battery, a song, and never only of the mood. A new kind of news gets an icon of its own.
 
@@ -68,7 +68,7 @@ The title has no full stop. A description is whole sentences, each with its full
 
 ![Zyper on the home: I had to restart! The last start did not finish. Under it, X is Report a Bug.](../../design/illustrations/communication/zyper-waits.png "He waits for a press, because there is something to do.")
 
-Zyper is the friend who shows a new player around, so he speaks in the tutorial. He also speaks after a restart that nobody asked for. That one is no toast: it waits for a press, and X opens Report a Bug.
+Zyper is the friend who shows a new player around, so he speaks in the tutorial, and when the first games are on the card. He also speaks after a restart that nobody asked for. That one is no toast: it waits for a press, and X opens Report a Bug.
 
 All other short news comes as a toast.
 
