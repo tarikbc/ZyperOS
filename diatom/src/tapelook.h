@@ -46,6 +46,12 @@ typedef struct {
 	/* A small time bar at the foot, never bent by the tape's look: how much of
 	 * it is on (0 none), and the place on it, 0 to 1 */
 	double   bar, at;
+	/* A key at the foot and what it does ("X SAVE A CLIP"), the row under
+	 * `foot`, and how far it has gone, 0 to 1. NULL: none, and `foot` has its
+	 * row. Straight and even whatever the tape does: a key is read while it is
+	 * held, at any speed. */
+	const char *key;
+	double   key_gone;
 } tape_look;
 
 /* A rewind begins: the hold it had on its picture is forgotten */

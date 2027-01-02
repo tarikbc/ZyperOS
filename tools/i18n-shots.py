@@ -499,10 +499,23 @@ EXTRA = {
     # The Achievements tab (1.0.5), in every state it has: the list (with
     # unlocks waiting too), every one earned, and the sentence where a game
     # has no list (src/achtab.h)
-    "achtab-list": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "list"]),
-    "achtab-waiting-send": ("demo", "PS1", ["--gamemenu", "4", "--gm-tab", "3", "--achtab", "list",
+    "achtab-list": ("demo", "PS1", ["--gamemenu", "2", "--gm-tab", "3", "--achtab", "list"]),
+    # Its Pop-ups in This Game: the cursor on it, All as every game; each
+    # other value, a game's own or (Progress) every game's; its list;
+    # and Off over the tab as it opens, on the first achievement
+    "achtab-popups": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list"]),
+    "achtab-popups-unlocks": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                              "--achtab-popups", "unlocks"]),
+    "achtab-popups-progress": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                               "--achtab-popups", "progress"]),
+    "achtab-popups-pick": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                           "--achtab-popups", "unlocks", "--gm-choose",
+                                           "--expect-en", "All|Unlocks Only|Off"]),
+    "achtab-popups-off": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "list",
+                                          "--achtab-popups", "off"]),
+    "achtab-waiting-send": ("demo", "PS1", ["--gamemenu", "5", "--gm-tab", "3", "--achtab", "list",
                                             "--cheevos-waiting", "2"]),
-    "achtab-all": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "all"]),
+    "achtab-all": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "all"]),
     "achtab-not-system": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "not-system"]),
     "achtab-not-file": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "not-file"]),
     "achtab-signed-out": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "signed-out"]),
@@ -2830,7 +2843,7 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 for _kind in ("alone", "saved", "loaded", "save_failed", "srm_failed", "load_failed", "slot_empty", "no_states", "dslang",
               "corestate", "savechanged", "mastered", "bios", "bios_from", "battsave", "battblind", "stick_on", "stick_off", "seat_joined", "seat_left",
               "seat_stopped", "seat_turns", "seat_off", "seat_turns_off", "seat_usb_off",
-              "seat_waiting", "seat_hint", "multiplayer_radio", "shot", "shader", "display", "cheats", "cheats_one"):
+              "seat_waiting", "seat_hint", "multiplayer_radio", "multiplayer_link", "shot", "shader", "display", "cheats", "cheats_one"):
     EXTRA.setdefault("popup-" + _kind, ("demo", "PS1", ["--popup", _kind]))
 # A Famicom Disk System game's disk as L1 and R1 move it (src/diskpopup.h)
 for _kind in ("disk_side", "disk_in", "disk_out", "disk_first"):
@@ -2922,7 +2935,7 @@ for _kind in ("hub hub-n64 hub-n64phone hub-n64pad hub-gb hub-gba hub-gbpad hub-
               "webcable scan manual pinless iphone full crowd long-crowd invite "
               "lobby webready websend fresh restart-phone restart-pad closes own joining "
               "waiting cable rooms joined transfer ready held looking lost link-lost closed content no-own no-wifi no-network version older gb-host gb-join long-waiting long-rooms long-joining long-joined long-linked-held "
-              "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-lost linked-lost-cable linked-lost-alone linked-lost-copy "
+              "gb-wifi gb-usb gb-again-wifi gb-guest gb-rooms gb-joined gb-ready linked-held linked-held-cable linked-wait linked-wait-cable linked-lost linked-lost-cable linked-lost-alone linked-lost-copy linked-left linked-left-cable "
               "playing-turns playing-pad playing-nopad n64-playing n64-returns "
               "core sync no-pad no-usb busy unavailable server internet-pair").split() + \
              [_s + _k for _s in ("ds-", "n64-") for _k in MULTIPLAYER_STEPS]:

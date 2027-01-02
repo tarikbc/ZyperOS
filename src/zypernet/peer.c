@@ -38,9 +38,15 @@ enum { SETUP_MS = 120000, CONNECT_MS = 10000, HELLO_MS = 5000, PLAY_MS = 5000 };
 #define ZN_RADIO_PULSE_MS 5000
 #endif
 enum { ALONE_MS = 3 * ZN_RADIO_PULSE_MS };
+/* This player's last word is on its way for this long at most. The launcher
+ * waits for this program to end, and gives it a second. */
+enum { LEAVE_MS = 500 };
 static int sock = -1, timeout_ms;
 static SSL *tls;
 static bool native;
+static bool left;                     /* the other one said that it leaves */
+static bool shared;                   /* the two games' own connection is over, by either one */
+static int leave[2] = { -1, -1 };     /* from peer_match on: this one is to */
 
 static int64_t now_ms(void)
 {
@@ -51,11 +57,11 @@ static int64_t now_ms(void)
 
 static bool ready(int fd, short events, int64_t end)
 {
-	struct pollfd p[] = { { fd, events, 0 }, { STDIN_FILENO, 0, 0 } };
+	struct pollfd p[] = { { fd, events, 0 }, { STDIN_FILENO, 0, 0 }, { leave[0], POLLIN, 0 } };
 	for (;;) {
-		int64_t left = end - now_ms();
-		if (left <= 0) return false;
-		int n = poll(p, native ? 2 : 1, (int)left);
+		int64_t rest = end - now_ms();
+		if (rest <= 0) return false;
+		int n = poll(p, native ? 3 : 1, (int)rest);
 		if (n < 0 && errno == EINTR) continue;
 		return n == 1 && (p[0].revents & events);
 	}
@@ -242,9 +248,59 @@ bool peer_recv(void *data, size_t len)
 	return kept == len ? tls != NULL : transfer(NULL, (unsigned char *)data + kept, len - kept);
 }
 
+enum receive_result { FAILED, CLOSED, WAIT, DATA };
+static enum receive_result receive(void *buf, size_t len, size_t *n, int64_t end);
+
+static bool soon(short events, int64_t end)
+{
+	for (;;) {
+		struct pollfd p = { sock, events, 0 };
+		const int64_t rest = end - now_ms();
+		const int r = rest > 0 ? poll(&p, 1, (int)rest) : 0;
+		if (r >= 0 || errno != EINTR) return r > 0;
+	}
+}
+
+/* TLS's own word of an end, which nobody else on the network can say, and then
+ * the other one's, which comes once this one is there. What it said before
+ * that was for a game which is over. A link that broke has no answer, and an
+ * answer is no word of a player who left, but where both ends see one
+ * connection end: this one may be first to know what the other one did. */
+static void farewell(void)
+{
+	const int64_t end = now_ms() + LEAVE_MS;
+	unsigned char rest[4096];
+	enum receive_result r = WAIT;
+	size_t n;
+	int said;
+
+	ERR_clear_error();
+	while ((said = SSL_shutdown(tls)) < 0)
+		if (SSL_get_error(tls, said) != SSL_ERROR_WANT_WRITE || !soon(POLLOUT, end)) return;
+	while (r == DATA || (r == WAIT && soon(POLLIN, end))) r = receive(rest, sizeof rest, &n, end);
+	left = left && shared;
+}
+
+bool peer_match(void)
+{
+	return leave[0] >= 0 || (!pipe(leave) && setup_fd(leave[0]) && setup_fd(leave[1]));
+}
+
+bool peer_leave(void)
+{
+	const int was = errno;
+	const bool ok = leave[1] >= 0 && write(leave[1], "", 1) == 1;
+	errno = was;
+	return ok;
+}
+
+int peer_leaving(void) { return leave[0]; }
+bool peer_left(void) { return left; }
+
 void peer_close(void)
 {
-	if (tls && timeout_ms) SSL_shutdown(tls); /* nonblocking, best effort */
+	if (tls && timeout_ms && leave[0] >= 0 && !left) farewell();
+	else if (tls && timeout_ms) SSL_shutdown(tls); /* nonblocking, best effort */
 	SSL_free(tls);
 	if (sock >= 0) close(sock);
 	tls = NULL;
@@ -329,8 +385,6 @@ done:
 
 void peer_setup(void) { timeout_ms = SETUP_MS; }
 
-enum receive_result { FAILED, CLOSED, WAIT, DATA };
-
 /* A TLS read can have a write to finish first. Retry that same read as
  * soon as the socket is writable, before polling for more input. */
 static enum receive_result receive(void *buf, size_t len, size_t *n, int64_t end)
@@ -341,7 +395,7 @@ static enum receive_result receive(void *buf, size_t len, size_t *n, int64_t end
 		if (r == 1) return DATA;
 		int err = SSL_get_error(tls, r);
 		if (err == SSL_ERROR_WANT_READ) return WAIT;
-		if (err == SSL_ERROR_ZERO_RETURN) return CLOSED;
+		if (err == SSL_ERROR_ZERO_RETURN) { left = true; return CLOSED; }
 		if (err != SSL_ERROR_WANT_WRITE || !ready(sock, POLLOUT, end)) break;
 	}
 	timeout_ms = 0;
@@ -366,12 +420,12 @@ static bool wait_local(int local, int64_t end)
 		}
 		if (result != WAIT) break;
 		struct pollfd p[] = { { local, POLLIN, 0 }, { sock, POLLIN, 0 },
-		                      { local == STDIN_FILENO ? -1 : STDIN_FILENO, POLLIN, 0 } };
-		int64_t left = end - now_ms();
-		if (left <= 0) break;
-		int ready_count = poll(p, 3, (int)left);
+		                      { local == STDIN_FILENO ? -1 : STDIN_FILENO, POLLIN, 0 }, { leave[0], POLLIN, 0 } };
+		int64_t rest = end - now_ms();
+		if (rest <= 0) break;
+		int ready_count = poll(p, 4, (int)rest);
 		if (ready_count < 0 && errno == EINTR) continue;
-		if (ready_count <= 0 || p[2].revents || (p[1].revents & (POLLHUP | POLLERR | POLLNVAL))) break;
+		if (ready_count <= 0 || p[2].revents || p[3].revents || (p[1].revents & (POLLHUP | POLLERR | POLLNVAL))) break;
 		if (p[1].revents) continue;
 		if (p[0].revents & POLLIN) return true;
 		break;
@@ -408,29 +462,31 @@ bool peer_address(struct sockaddr_in *out)
 
 /* One local stream, no second network listener or protocol parser. Each write
  * is bounded. A lost launcher closes stdin. `there`, for a link, is asked once
- * a second; without it a quiet peer is for Diatom to judge. */
-static bool relay(int local, heard *there)
+ * a second; without it a quiet peer is for Diatom to judge. `games`: peer_link.
+ * False when the link broke, which has no last word. */
+static bool relay(int local, heard *there, int games)
 {
 	unsigned char buf[8192];
 	int64_t next = now_ms();
 	for (;;) {
-		struct pollfd fds[] = { { local, POLLIN, 0 }, { sock, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 } };
-		int pending = SSL_pending(tls), left = -1;
+		struct pollfd fds[] = { { local, POLLIN, 0 }, { sock, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 },
+		                        { leave[0], POLLIN, 0 }, { games, POLLHUP, 0 } };
+		int pending = SSL_pending(tls), rest = -1;
 		if (there) {
 			const int64_t now = now_ms();
 			if (now >= next) {
-				if (!heard_still(there, sock, now)) return false;
+				if (!heard_still(there, sock, now)) { timeout_ms = 0; return false; }
 				next = now + HEARD_EACH_MS;
 			}
-			left = (int)(next - now);
+			rest = (int)(next - now);
 		}
-		int r = poll(fds, 3, pending ? 0 : left);
+		int r = poll(fds, 5, pending ? 0 : rest);
 		if (r < 0 && errno == EINTR) continue;
-		if (r < 0 || fds[2].revents) return false;
+		shared = r > 0 && fds[4].revents;
+		if (r < 0 || fds[2].revents || fds[3].revents || shared) return true;
 		if (fds[0].revents) {
 			ssize_t n = read(local, buf, sizeof buf);
-			if (n == 0) return true;
-			if (n < 0 && errno != EAGAIN && errno != EINTR) return false;
+			if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) return true;
 			if (n > 0 && !peer_send(buf, (size_t)n)) return false;
 		}
 		if (pending || fds[1].revents) {
@@ -443,7 +499,7 @@ static bool relay(int local, heard *there)
 			for (size_t off = 0; off < n;) {
 				ssize_t sent = write(local, buf + off, n - off);
 				if (sent > 0) off += (size_t)sent;
-				else if (sent == 0 || (errno != EINTR && errno != EAGAIN) || !ready(local, POLLOUT, end)) return false;
+				else if (sent == 0 || (errno != EINTR && errno != EAGAIN) || !ready(local, POLLOUT, end)) return true;
 			}
 		}
 	}
@@ -452,14 +508,14 @@ static bool relay(int local, heard *there)
 /* Missing inputs and frame deadlines are Diatom's; a paused menu can be quiet. */
 bool peer_relay(int local)
 {
-	return native && peer_play() && setup_fd(local) && relay(local, NULL);
+	return native && peer_play() && setup_fd(local) && relay(local, NULL, -1);
 }
 
-bool peer_link(int local)
+bool peer_link(int local, int games)
 {
 	heard there;
 	return native && peer_play() && (local < 0 || setup_fd(local)) &&
-	       heard_begin(&there, sock, now_ms()) && relay(local, &there);
+	       heard_begin(&there, sock, now_ms()) && relay(local, &there, games);
 }
 
 /* One message slot per direction. A full slot stops reads from its
@@ -495,7 +551,7 @@ static bool radio_loop(int local, unsigned seat, const zn_radio_profile *profile
 		short lib = (!tx.end ? POLLIN : 0) | (rx.at == rx.end ? POLLOUT : 0);
 		short net = (tx.end ? tx.want : 0) | (rx.at < rx.end ? rx.want : 0);
 		struct pollfd p[] = {
-			{ lib ? local : -1, lib, 0 }, { net ? sock : -1, net, 0 }, { STDIN_FILENO, POLLIN, 0 }
+			{ lib ? local : -1, lib, 0 }, { net ? sock : -1, net, 0 }, { STDIN_FILENO, POLLIN, 0 }, { leave[0], POLLIN, 0 }
 		};
 		int64_t end = expires;
 		if (rx.deadline && rx.deadline < end) end = rx.deadline;
@@ -503,20 +559,19 @@ static bool radio_loop(int local, unsigned seat, const zn_radio_profile *profile
 		int64_t now = now_ms();
 		if (end <= now) return false;
 		if (!tx.end && pulse < end) end = pulse;
-		int left = end > now ? (int)(end - now) : 0;
+		int rest = end > now ? (int)(end - now) : 0;
 		bool buffered = rx.at < rx.end && rx.want == POLLIN && SSL_pending(tls) > 0;
-		int r = poll(p, 3, buffered ? 0 : left);
+		int r = poll(p, 4, buffered ? 0 : rest);
 		if (r < 0 && errno == EINTR) continue;
-		if (r < 0 || p[2].revents) return false;
-		if (p[0].revents & (POLLERR | POLLNVAL)) return false;
+		if (r < 0 || p[2].revents || p[3].revents) return true;
+		if (p[0].revents & (POLLERR | POLLNVAL)) return true;      /* the game here is gone */
 		if (p[1].revents & (POLLERR | POLLNVAL)) return false;
 		bool fresh = false;
 		if (!tx.end && (p[0].revents & (POLLIN | POLLHUP))) {
 			/* One extra byte makes oversize and truncated local messages
 			 * unambiguously invalid even on hosts without MSG_TRUNC. */
 			ssize_t n = recv(local, tx.bytes + 2, profile->max + 1, 0);
-			if (!n) return true;
-			if (n < 0 && errno != EAGAIN && errno != EINTR) return false;
+			if (!n || (n < 0 && errno != EAGAIN && errno != EINTR)) return true;
 			if (n > 0) {
 				if ((size_t)n < profile->min || (size_t)n > profile->max ||
 				    !profile->valid(tx.bytes + 2, (size_t)n, seat, other)) return false;
@@ -561,7 +616,7 @@ static bool radio_loop(int local, unsigned seat, const zn_radio_profile *profile
 				int result = SSL_read_ex(tls, rx.bytes + rx.at, rx.end - rx.at, &n);
 				if (result != 1) {
 					int error = SSL_get_error(tls, result);
-					if (error == SSL_ERROR_ZERO_RETURN) return rx.at == 0;
+					if (error == SSL_ERROR_ZERO_RETURN) { left = true; return rx.at == 0; }
 					if (!radio_blocked(error, &rx)) return false;
 					break;
 				}
@@ -590,7 +645,8 @@ static bool radio_loop(int local, unsigned seat, const zn_radio_profile *profile
 		if (rx.at == rx.end && (deliver || (p[0].revents & (POLLOUT | POLLHUP)))) {
 			ssize_t put = send(local, rx.bytes + 2, rx.end - 2, 0);
 			if (put < 0 && (errno == EAGAIN || errno == EINTR)) continue;
-			if (put < 0 || (size_t)put != rx.end - 2) return false;
+			if (put < 0) return true;
+			if ((size_t)put != rx.end - 2) return false;
 			rx.at = 0;
 			rx.end = 2;
 			rx.deadline = 0;

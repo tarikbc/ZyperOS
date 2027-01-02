@@ -193,7 +193,7 @@ extern int shot_theme;
 extern int shot_home;
 extern const char *shot_lang;
 extern const char *shot_tapewords;    /* the file of a rewind's words to write, and nothing else */
-extern const char *shot_clipcontrols[2];  /* the file of a clip's controls to write, and nothing else; and the clip's name */
+extern const char *shot_clipcontrols[2];  /* the file of a clip's controls to write, and nothing else; and the clip's name, "" for a game's rewind */
 extern int shot_cheer;
 extern const char *shot_songpop;
 /* --card2 NAME: the second card as a shot shows it (DESIGN.md "A second

@@ -180,7 +180,8 @@ typedef struct {
 
 /* The drawn line for `t`, the same words in English: all of it, but for a
  * number at its end ("TRY 3") or the keys at its start ("SELECT+L2 TO GO
- * BACK"). `with` is the other line of the two, whose words go with it. */
+ * BACK", "X SAVE A CLIP"). `with` is the other line of the two, whose words go
+ * with it. */
 static int runs_of(const char *t, const char *with, int line, bool plain, run *r)
 {
 	const size_t n = strlen(t);
@@ -204,7 +205,7 @@ static int runs_of(const char *t, const char *with, int line, bool plain, run *r
 		r[1] = (run){ sp, (int)strlen(sp), NULL };
 		return 2;
 	}
-	if (!strncmp(t, "SELECT+", 7) && (sp = strchr(t, ' ')) && (m = tapewords_find(sp + 1, strlen(sp + 1), 0, plain))) {
+	if ((!strncmp(t, "SELECT+", 7) || t[1] == ' ') && (sp = strchr(t, ' ')) && (m = tapewords_find(sp + 1, strlen(sp + 1), 0, plain))) {
 		r[0].n = (int)(sp + 1 - t);
 		r[1] = (run){ sp + 1, (int)strlen(sp + 1), m };
 		return 2;
@@ -341,6 +342,21 @@ static void recap_mask(run *r, tape_word *m, uint8_t *alpha)
 	r->m = m;
 }
 
+/* All of a line that are the recorder's letters, so that they can be smaller;
+ * false where there are more of them than `alpha` has room for */
+static bool recap_masks(run *r, int n, tape_word masks[RUNS], uint8_t alpha[RECAP_CHARS * DOTS_PER_LETTER])
+{
+	int used = 0;
+
+	for (int i = 0; i < n; i++) {
+		if (r[i].m || !r[i].n) continue;
+		if (r[i].n > RECAP_CHARS - used) return false;
+		recap_mask(&r[i], &masks[i], alpha + used * DOTS_PER_LETTER);
+		used += r[i].n;
+	}
+	return true;
+}
+
 /* The grain of a row of `n` dots from `x` on: the noise from `at`, `each` dots
  * to one of it */
 static const uint8_t *grain_row(int at, int x, int n, int each)
@@ -377,16 +393,7 @@ static void words(const sheet *S, run *r, int n, bool right, int y, int s, uint6
 	uint8_t alpha[RECAP_CHARS * DOTS_PER_LETTER];
 	tape_word masks[RUNS];
 
-	if (recap && runs_w(r, n, s, cap) > room) {
-		int used = 0;
-
-		for (i = 0; i < n; i++) {
-			if (r[i].m || !r[i].n) continue;
-			if (r[i].n > RECAP_CHARS - used) return;
-			recap_mask(&r[i], &masks[i], alpha + used * DOTS_PER_LETTER);
-			used += r[i].n;
-		}
-	}
+	if (recap && runs_w(r, n, s, cap) > room && !recap_masks(r, n, masks, alpha)) return;
 	for (i = 0; i < n; i++) drawn += r[i].m != NULL;
 	while (drawn && cap > (recap ? .5 : 7.0) && runs_w(r, n, s, cap) > room) cap -= .5;
 	wide = runs_w(r, n, s, cap);
@@ -864,14 +871,33 @@ static inline uint32_t rgb565(uint32_t v)
 	return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
 }
 
-/* The look's three lines */
+/* The look's three lines; the foot's is a row higher where a key has the last */
+#define FOOT_UP 34
+#define ROW_UP  22
 static void said(const sheet *S, const tape_look *l, int s, uint64_t ms)
 {
+	const int foot = S->h - (l->key ? FOOT_UP + ROW_UP : FOOT_UP) * s;
 	run r[RUNS];
 
 	if (l->top && *l->top) words(S, r, runs_of(l->top, l->under, 0, false, r), true, 14 * s, s, ms, l->gone, l->recap, 1);
 	if (l->under && *l->under) words(S, r, runs_of(l->under, l->top, 1, false, r), true, 36 * s, s, ms, l->gone, l->recap, 1);
-	if (l->foot && *l->foot) words(S, r, runs_of(l->foot, NULL, 0, false, r), false, S->h - 34 * s, s, ms, l->foot_gone, l->recap, 1);
+	if (l->foot && *l->foot) words(S, r, runs_of(l->foot, NULL, 0, false, r), false, foot, s, ms, l->foot_gone, l->recap, 1);
+}
+
+/* The key at the foot, in the letters of the player's keys (small): put on the
+ * picture once the tape has bent it, as the time bar is. On a picture too
+ * narrow for it, it is smaller. */
+static void keyed(const sheet *S, const tape_look *l, int s, uint64_t ms)
+{
+	uint8_t alpha[RECAP_CHARS * DOTS_PER_LETTER];
+	tape_word masks[RUNS];
+	run r[RUNS];
+	int n;
+
+	if (!l->key || l->key_gone >= 1.0) return;
+	n = runs_of(l->key, NULL, 0, false, r);
+	if (runs_w(r, n, s, 14.0 * s) > S->w - 28) (void)recap_masks(r, n, masks, alpha);
+	words(S, r, n, false, S->h - FOOT_UP * s, s, ms, l->key_gone, false, 2);
 }
 
 /* `S` as the tape shows it, in `out`; false where `S` is that already */
@@ -924,6 +950,7 @@ const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, c
 	*ow = W;
 	*oh = H;
 	done = taped(&S, T.out, l, ms, 0) ? T.out : T.raw;
+	keyed(&(sheet){ done, W, H, 1 }, l, s, ms);
 	timebar(done, W, H, s, l);
 	return done;
 }

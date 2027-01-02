@@ -2864,7 +2864,8 @@ turns every progress notice off; unlocks and the list's counts stay.
 **Achievement Pop-ups**, the row above it and On as it ships, turns off an
 unlock's notice, mastery's, and the set's own as a game starts or its set
 arrives, with their sounds; what was earned is kept, listed and sent as ever
-(Board #259). Both Off, a game says nothing of its achievements.
+(Board #259). Both Off, a game says nothing of its achievements. One game
+can say otherwise for itself: Pop-ups in This Game (11.46).
 The achievements list (a game's Achievements row) has the badge at the start
 of every row, greyed and faded until earned, and the count where the points
 are while it moves. *(My picks in the achievements lab,
@@ -5986,7 +5987,7 @@ and R1 go round them, and the panel is the same size on every tab:
 | **Game** | Continue, Save, Load, Undo Load (after a load, below), Quick Slot, Disc (a game on more than one disc), Multiplayer (11.43), Core Settings (11.65), Cheats (11.66), Achievements, Reset, Quit |
 | **Display** | Display, Border and Handheld Color (11.59), Shader, Strength (11.50), a DS game's Screens, Swap Screens, Stylus, Screen Colors (a display with a table, 11.42), On-Screen Stats (11.52) |
 | **Controls** | Applies To, D-pad as Stick, Left Stick as D-pad (11.76), Pak, Rumble (11.54), Face Buttons, one row a button, Reset Buttons, Hotkeys (11.45) |
-| **Achievements** | the game's achievements, or the sentence that says why it has none (11.46) |
+| **Achievements** | Pop-ups in This Game and the game's achievements, or the sentence that says why it has none (11.46) |
 
 **Undo Load** (1.0.6). Every load the player makes, Load's slot strip or
 SELECT+L1, first saves the game as it is to `<game>.undo.state` (SLOT_UNDO),
@@ -8522,13 +8523,23 @@ A match on one handheld, with a phone, a USB controller or Take Turns, has the s
 
 **A pause between two handhelds.** On the
 six systems where both handhelds run one game, a pause holds both: no frame
-runs without both players' buttons. The other handheld shows the Link Cable's held panel (11.72):
-**Multiplayer** over "The other player paused", X Quit, with its own levels
+runs without both players' buttons. The other handheld shows this section's page as a linked game does (11.72):
+**Multiplayer** over "The other player paused" and three dots, the two handhelds, both lit, with the way between them and nothing moving on it,
+"This game goes on when that one does." and X Quit, with its own levels
 and its own MENU. It goes away by itself when the other player continues. With both
 menus open, both players continue before the game does. MENU with START held
 leaves at once. A match that ends by the other handheld closes each menu,
 page and question over it at once, Quick Settings too, and says why, in a
-status line over the shelf: "Link lost", or that the two games differ.
+status line over the shelf: "The other player left.", "Link lost", or that the
+two games differ.
+
+**A player who leaves is no lost link.** *(First F-Zero X match over Wireless,
+2027-01-02: the player on the Pixel 2 left, and the R36S said "Link lost".)*
+Whatever ends one side, Quit, POWER, Auto Off, a core that stops, its ZyperNet
+says so in the match's own encrypted connection, and is over only once the word
+is there, half a second at most; the launcher stops the network or the cable
+after that. So "Link lost" is a link that broke, and a handheld that went off
+with no time for a word.
 
 **Devices Connected.** The DS lobby confirms the connection between devices.
 Each player still needs the game’s own local wireless menu.
@@ -9143,6 +9154,20 @@ over the menu (src/achtab.h, src/achtab_screen.h).
   round (11.3). L1 and R1 turn the tabs, so it has no paging of its own.
 - **A** on a row opens the achievement's card, as in the list over the
   shelf. X quits from here too.
+- **Pop-ups in This Game**, the list's first row, with no badge: which notices
+  of an achievement come over this game alone (11.7). **All**; **Unlocks
+  Only**, with no count moving, as Progress Pop-ups Off has it; or **Off**,
+  and no sound either. What is earned is kept, listed and sent as ever. It is
+  an option row (11.3): Left and Right turn it, going round, A opens the
+  three, and each counts at once in the paused game. With nothing chosen it
+  says what the two rows for every game give: All, Unlocks Only with
+  Achievement Pop-ups alone On, Off with neither. With Progress Pop-ups alone
+  On it says Progress, which is no choice here: Left or Right goes to
+  All, and the list ticks nothing, its cursor on All. A choice of the game's
+  own is in **accent-ink** and kept with the game, as its Rumble is; choosing
+  what every game has follows every game again. The cursor starts on the first
+  achievement, this row one Up away. A sentence in the list's place has no
+  such row.
 - **No list**: a sentence where the list would be, **menu** **text-soft**,
   filled across the list's width onto up to six lines, A doing nothing on it:
   each line as far as it goes, to the panel's right margin, as the panel's
@@ -11653,6 +11678,19 @@ FinalBurn Neo, MAME 2003-Plus, blueMSX, Opera, fake-08, and DSperate with a
 GBA game in its second slot), and so may one a player added. A and B say NO
 MARK IN THIS GAME there, as a return could put an older save on the card.
 
+**X is at the foot of a rewind** *(2027-01-02)* with what it does, Save a Clip
+(`speed.g_clip`), from the moment the press is a hold to its end. It is the one
+key that is: it keeps what has been played, and a player who was never told of it
+misses it. It is there where a press saves a clip and nowhere else, as the key and
+the press ask one function (`clip_refused`, diatom/src/main.c). While the press is
+answered (SAVING, CLIP SAVED) it makes room for the answer, and is back after it;
+another key's answer (MARK SET) leaves it there. With VHS Effect on it is the
+recorder's last line, in the letters and at the edge of the lines over it, with the
+game's name one line higher the whole time. The tape does not bend it and it never
+dims, like the time bar. With the effect off it is a clip's row of keys (11.68) with X
+alone in its own place, on the same band without the times and the bar, drawn by
+the same code (src/clipcontrols.c). Last Time On... and a clip have no such line.
+
 **With a Link Cable in** there is no tape and no slow motion, however the link
 was made: the core's `gambatte_gb_link_mode` says so, which the launcher sets
 for each of them. The keys say NOT WITH A LINK CABLE.
@@ -14052,14 +14090,15 @@ way to another handheld, **Multiplayer > Two Handhelds** (11.43), and its note
 says "The Game Boy's Link Cable. Each player keeps their own save." Its pages and
 its keys are every system's. What is this one's own:
 
-- The host's page says "Your own saves. What you trade stays.", or, for a game
-  that runs on mGBA, "Your own saves. The game starts again: save in the game
-  first." The match is on Gambatte.
-- The guest's list says "Your own copy starts from its save. For another
-  edition, open it first." A guest with no copy gets one for the match, which
-  never has a save beside the player's own.
+- The host's page says "You play with your own save. Progress and trades are
+  saved.", or, for a game that runs on mGBA, "You play with your own save. The
+  game restarts, so save in the game first." The match is on Gambatte.
+- The guest's list says "Your copy of the game uses its own save. For another
+  edition, open that one first." A guest with no copy gets one for the match,
+  which never has a save beside the player's own.
 - A lost link asks what next on the same page: **Link lost**, with **Link
-  Again** and **Keep Playing**, and X is **Quit** (below).
+  Again** and **Keep Playing**, and X is **Quit** (below). When the other player
+  left, the page says "The other player left." in its place.
 
 Each handheld is named by its model, the profile's
 `short_name`, and its radio's last two bytes: "Pixel 2 7F2A", "Brick 0C11"
@@ -14120,15 +14159,34 @@ back, and none was ever saved and loaded with Vulkan.
 **In the linked game:**
 
 - **Linked**, the pages close on both and the two games go on at once, with a
-  notice (11.7): **Multiplayer** over "Linked with Pixel 2 0C11".
+  notice (11.7): **Multiplayer** over "Linked with Pixel 2 0C11". After it both
+  say once what to do, as a DS match does: "Both players, open two-player
+  mode in the game.", with the cable's toast drawing. Linked again, the two know.
 - **A menu on one pauses both games.** A menu open on a Pixel 2 used to
   freeze the R36S it was linked with, and then that game reset itself.
   While a menu (or MENU's lock) is open on one handheld, the
   other one's game is paused too, the moment it next waits on the link,
-  and a panel over it says why: **Multiplayer** over "Pixel 2 0C11 paused
-  its game", "This game goes on when that one does.", X Quit. It goes on by
-  itself when the other one's does; the link lost meanwhile holds it for
-  that instead (below).
+  and this section's page says why: **Multiplayer**, "Pixel 2 0C11 paused
+  its game" and three dots under it, "This game goes on when that one does.",
+  X Quit. It goes on by itself when the other one's does; the link lost
+  meanwhile holds it for that instead (below).
+- **A game waits for the other one.** *(Game Boy over Wireless, 4-in-1 Fun Pak,
+  2027-01-02: the R36S's game was at its title, and the Pixel 2 stood still and
+  did not answer MENU.)* A game that clocks a transfer gets its byte when the
+  other one's game listens, which it does in its two-player mode alone. Until
+  then it stands still, with no time limit and no byte made up, and the
+  handheld does not: MENU, POWER, the levels and Quit work, and the game goes
+  on by itself when the other one listens. In a running match that is at once
+  and nothing shows. Longer than **hold-load**, the page comes: **Multiplayer**,
+  "Waiting" and three dots under it, "Open two-player mode on the other
+  handheld too.", X Quit, and MENU opens this one's own menu.
+
+  The three, a wait, a pause and the link lost, are one page
+  (`stands_still`, src/multiplayer_panel.c). A wait and a pause have no rows,
+  so the two handhelds are the lobby's, 8 units a cell with the Wi-Fi's or
+  the cable's drawing between them (11.43), in the middle of the page with their
+  line in **meta** under them. The other one is lit while it paused and faint
+  while it is waited for, and the way between them stands still.
 - **The link lost holds the game.** *(1.1.1-rc.10 on my Pixel 2 and my
   R36S on one cable, 2026-12-04, Sargon Chess on the 4-in-1 Fun Pak. I
   pulled the cable, and the R36S's game stood still; I quit it on the
@@ -14168,6 +14226,10 @@ back, and none was ever saved and loaded with Vulkan.
   The selected one's line stands under the rows, in two lines' room, so
   nothing moves with the cursor.
 
+  The other player who leaves is no lost link (11.43): "The other player left."
+  stands where "Link lost" does, over the same two answers. A copy has no
+  question then: its match is over, and the shelf says it, as after every match.
+
   The cursor starts on Link Again and B gives it (it loses nothing: the
   game stays held until the two link or the question comes back), X is
   Quit (11.28's **X is Quit**), Up and Down move, Left and Right too, and
@@ -14180,7 +14242,7 @@ back, and none was ever saved and loaded with Vulkan.
 - A stop that brings the Wi-Fi back says "Bringing the Wi-Fi back" while it
   does, a second or two, as File Transfer's hotspot says its own.
 
-**The panel** (src/linkpanel.c), which Sync and Share Games have too: 944 wide, a
+**The panel** (src/linkpanel.c), which Sync and Share Games have: 944 wide, a
 line in **title** **text**, two lines in **meta** **text-soft** under it, and three
 dots in **accent-ink** whose brightest goes round every 300 ms, where they fit (a
 long language's two-line heading takes their room). A code is in **title**
@@ -14245,15 +14307,31 @@ mk/patches/gambatte-link.patch makes the link safe to lose and to pause:
   master for its answer, the slave at its next transfer) asks Diatom to
   hold its game (`RETRO_ENVIRONMENT_PRIVATE | 0x5A4C`, with the socket);
   Diatom holds it inside the frame as a menu does (PAUSED for=link; the
-  launcher's panel over it, src/linked_screen.c's `linked_held`) until the
+  launcher's page over it, src/linked_screen.c's `linked_held`) until the
   socket has something to read (GO, or the link's end), says LINKBACK, and
   goes on at the launcher's RESUME. GO goes only on the connection HOLD
   went on. A frontend that cannot hold
   (RetroArch) waits in the read.
-- **No wait of its own.** A read waits for as long as the other one is
-  there: a paused one says HOLD, and one that went is cut by its launcher
-  (above). Its ten-second wait (SO_RCVTIMEO) read the other player's open
-  menu as a cable pulled, and Double Dragon II reset itself (2026-12-03).
+- **No end of its own to a wait.** A transfer waits for as long as the other
+  one is there: a paused one says HOLD, and one that went is cut by its
+  launcher (above). Its ten-second wait (SO_RCVTIMEO) read the other player's
+  open menu as a cable pulled, and Double Dragon II reset itself (2026-12-03).
+- **The wait is the frontend's.** *(2027-01-02.)* The read for an answer was
+  inside `retro_run`, which did not return while the other game was not on
+  the link, so Diatom heard no MENU, no volume and no stop. Now a read is as
+  long as a frame at most: with no answer in it the frame ends at the
+  transfer, the core asks Diatom (`RETRO_ENVIRONMENT_PRIVATE | 0x5A4E`, with
+  the socket) and `retro_run` returns with no picture. The game's clock
+  stands at the transfer, and the next call goes on from there once the
+  socket has something to read, so the game sees one long transfer and not a
+  byte of its memory is another. Diatom looks at the socket every 16 ms,
+  serves what it serves between two frames, and after RUN's `loadhold=` pauses
+  the game as PAUSED for=linkwait (src/linked_screen.c's `linked_waits`);
+  LINKBACK ends that one too. An answer that is there within the frame, as in
+  every transfer of a running match, costs no system call more than before. A
+  request goes once: a state loaded in the wait goes on waiting for the same
+  byte, and the answer to one that a reset left is nobody's. A frontend that
+  refuses the call (RetroArch) waits in the read.
 - **The other one gone holds the game.** The core never gives the game
   0xFF from a partner that went. The end of a connection that had the
   other one (its close, the launcher's cut, an error), read at a transfer

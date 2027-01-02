@@ -79,6 +79,7 @@ typedef struct {
 	bool up;
 	int own;
 	char other[32];     /* the other handheld's name, once it is in */
+	bool left;          /* from MP_READY on: its player ended the match, and no link broke (mp_left) */
 	bool version;       /* one with another version of ZyperNet is near */
 	char door[DOOR_LINE];  /* streamed, on the network: the door, for the next start */
 	char ip[16], url[112], pin[5]; /* never put these in logs */
@@ -115,6 +116,10 @@ void mp_poll(mp_session *s);
 bool mp_accept(mp_session *s);
 /* Two Game Boys at MP_READY: this one's game is here, held, for the cable */
 bool mp_up(mp_session *s);
+/* Why a match has no other side any more: true when that one's player left it,
+ * as its ZyperNet said, and false for a link that broke. Asked once this one's
+ * game says that the other one is gone. */
+bool mp_left(mp_session *s);
 /* The player's own game for the match, from this handheld's own list. False
  * for one that is not from there. */
 bool mp_found(const mp_session *s, char *out, size_t n);

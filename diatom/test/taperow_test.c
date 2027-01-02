@@ -284,7 +284,8 @@ static void pictures(FILE *f)
 		tape_begin();
 		for (int i = 0; i < 80; i++) {
 			const tape_look l = { .k = i % 4 == 3 ? 1 : .7, .worn = i % 30 / 29., .forward = i % 5 == 4, .slow = i % 4 == 3, .still = i % 8 == 7 ? 1000 : 0, .still_y = .5,
-			                      .slow_ms = (uint64_t)i * 25, .top = "REW <<", .under = "-0:17", .foot = "A GAME", .recap = i % 6 == 5, .bar = .5, .at = i / 90. };
+			                      .slow_ms = (uint64_t)i * 25, .top = "REW <<", .under = "-0:17", .foot = "A GAME", .recap = i % 6 == 5, .bar = .5, .at = i / 90.,
+			                      .key = i % 2 ? "X SAVE A CLIP" : NULL, .key_gone = i % 5 / 5. };
 			const uint32_t *o = tape_draw(g_game, SIZE[k][0], SIZE[k][1], (size_t)SIZE[k][0] * 4, 4, &l, 7000 + (uint64_t)i * 37, &ow, &oh);
 
 			sum(f, "in a game", k * 100 + i, o, ow * oh);

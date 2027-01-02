@@ -1968,6 +1968,9 @@ static void game_hand_over(app *a, int o, const system_cfg *s, const char *romfi
 	if (first_disc && strlen(keys) + 13 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sfirstdisc=1",
 		         keys[0] ? "\t" : "");
+	/* The key at a rewind's foot that saves a clip (src/clipcontrols.h): the
+	 * last, as a line with no room for it is a game's all the same */
+	if (!clip) clipcontrols_rewind_key(a->r, keys, sizeof keys);
 	if (keys[0]) plat_resident_run_keys(keys);
 	plat_resident_map(map);
 	/* And one option of this game's own, over its system's: an N64 game's
@@ -2395,6 +2398,10 @@ static void launch_on_run(app *a, bool *clean_stop)
 		first_play = ra_signed_in() && card2io_access(set, R_OK) != 0 && net_online() &&
 		             g_game_no_hash == RA_HASH_OK;
 
+		/* What its achievements may say over it, its own before every
+		 * game's, ahead of the first of them */
+		chv_popups_game(s->tag, romfile);
+
 		if (chv_load(set)) {
 			/* Reconcile with the account BEFORE deciding what to watch.
 			 * Without this the launcher filters against what this device
@@ -2427,7 +2434,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 	/* The pop-ups start with this game; the first is what is earned so far,
 	 * once the game is running (the tick shows it), when the set was here
 	 * before the launch - a first play says it when the set arrives. None
-	 * with Achievement Pop-ups Off */
+	 * with Achievement Pop-ups Off, or this game's own */
 	nq_clear(&g_nq);
 	/* Said as the game starts, ahead of anything else: why it is not where
 	 * it was left */
@@ -2453,7 +2460,7 @@ static void launch_on_run(app *a, bool *clean_stop)
 		it.tone = ds_fresh || core_fresh || bios_fresh ? TOAST_PLAIN : TOAST_WARNING;
 		nq_push(&g_nq, &it);
 	}
-	if (chv_unlock_popups() && (active[0] || (chv_count() > 0 && !first_play))) {
+	if (chv_unlock_said() && (active[0] || (chv_count() > 0 && !first_play))) {
 		nq_item it;
 
 		memset(&it, 0, sizeof it);
@@ -2670,6 +2677,8 @@ static void launch_on_run(app *a, bool *clean_stop)
 					/* The other linked handheld's menu: this game is
 					 * held until it goes on (DESIGN.md 11.72) */
 					else if (linked_on() && !strcmp(why, "link")) linked_held(a);
+					/* ...its game not on the link yet: this one waits there */
+					else if (linked_on() && !strcmp(why, "linkwait")) linked_waits(a);
 					/* ...and its game gone: held, and asked what next */
 					else if (linked_on() && !strcmp(why, "linklost")) linked_lost(a);
 					else if (linked_starts(rom)) linked_open(a);

@@ -100,10 +100,8 @@ r36splus | Super Nintendo in a friend's browser | untried | it is the same as in
 r36h | Super Nintendo in a friend's browser | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H yet // `guests` is on in its profile, and `src/zypernet/launcher/browser.c` has both of the console's cores | board/394 pull/1425
 rgb20s | Super Nintendo in a friend's browser | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RGB20S yet // `guests` is on in its profile, and `src/zypernet/launcher/browser.c` has both of the console's cores | board/394 pull/1425
 r46h | Super Nintendo in a friend's browser | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R46H yet // `guests` is on in its profile, and `src/zypernet/launcher/browser.c` has both of the console's cores | board/394 pull/1425
-pixel2 | Two handhelds in one game | untried | it is built in, and nobody has played a match on a Pixel 2 and another handheld yet
 brick | Two handhelds in one game | untried | it is built in, and nobody has played a match on a Brick and another handheld yet
 smartpro | Two handhelds in one game | untried | it is built in, and nobody has played a match on a Smart Pro and another handheld yet
-r36s | Two handhelds in one game | untried | it is built in, and nobody has played a match on an R36S and another handheld yet
 rg35xxsp | Two handhelds in one game | untried | it is built in, and nobody has played a match on an RG35XX SP and another handheld yet
 g350 | Two handhelds in one game | untried | it is built in, and nobody has played a match on a G350 and another handheld yet
 smartpros | Two handhelds in one game | untried | it is built in, and nobody has played a match on a Smart Pro S and another handheld yet

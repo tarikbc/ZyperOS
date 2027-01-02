@@ -40,6 +40,7 @@ firmware is not in Bios, or that it is damaged; and what the games' own lines we
 - the PSP game gets frameskip=late, and not screens=;
 - the DS game screens=2 and frameskip=late;
 - the Game Boy game no frameskip= at all;
+- every one the X at the foot of its rewind (clipfoot=, src/clipcontrols.h);
 - and every one its shelf's kinds of file (kinds=), which say what a zip's
   .bin is, and its display mode, shader and strength (mode=, filter=,
   strength=), which its first frame has, the same as in the SETDISPLAY behind.
@@ -199,8 +200,13 @@ def start(env, tag, up=False, dies=0, ends='', refuses='', always=False, more=No
     # and again with the game's own lines, as a new one is: the last counts
     given = [ln for i, ln in enumerate(lines[first:last + 1], first)
              if ln.split('\t')[0] != 'PREMAP' and ln not in lines[i + 1:runs[-1]]]
-    # The loading picture's file has the launcher's own pid in its name
-    return [re.sub(r'(zyperos-loading-)\d+', r'\1PID', ln) for ln in given], len(runs), r.stderr
+    # The key of its rewind is in a file that is there, and that nobody reads after this
+    for name in re.findall(r'\tclipfoot=(/tmp/zyperos-rewind-\d+\.dtcf)', '\n'.join(given)):
+        check('the key of its rewind is written', os.path.exists(name), name)
+        with suppress(FileNotFoundError):
+            os.unlink(name)
+    # The loading picture's file, and that one, have the launcher's own pid in their names
+    return [re.sub(r'(zyperos-(?:loading|rewind)-)\d+', r'\1PID', ln) for ln in given], len(runs), r.stderr
 
 
 def damaged(env, name):
@@ -306,6 +312,8 @@ def each_way(tag):
     on_run = [f'{k}={run_keys(usual[tag]).get(k)}' for k in ('mode', 'filter', 'strength')]
     check(f'{tag}: its display mode, shader and strength on RUN, and the same in SETDISPLAY',
           look == ['\t'.join(['SETDISPLAY', *on_run])], (on_run, look))
+    check(f'{tag}: the key that saves a clip, for its rewind',
+          run_keys(usual[tag]).get('clipfoot') == '/tmp/zyperos-rewind-PID.dtcf', run_keys(usual[tag]))
     check(f"{tag}: with the player's buttons",
           any(ln.startswith('SETMAP\t') and 'a:b' in ln for ln in usual[tag]), usual[tag])
     got, n, log = start(env, tag)

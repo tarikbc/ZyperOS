@@ -7,6 +7,7 @@
  * with MENU's side keys and Zyper's answer, the timed and result messages,
  * the on-screen keyboard's prompt, and the Wi-Fi screen. The code is
  * src/menu_runner.c; panel.h declares the runner's types. */
+#include "achtab.h"
 #include "app.h"
 #include "cheats.h"
 #include "panel.h"
@@ -18,8 +19,9 @@
 /* And the Video Snaps page, a row a console (sys_menu_snaps_rows). */
 #define MENU_RUN_ROWS_ (WIFI_MAX_NETS + 8 > SN_ROWS ? WIFI_MAX_NETS + 8 : SN_ROWS)
 
-/* And the Achievements tab, a row an achievement: a set's whole list */
-#define MENU_RUN_ROWS_A (MENU_RUN_ROWS_ > CHV_MAX ? MENU_RUN_ROWS_ : CHV_MAX)
+/* And the Achievements tab, a row an achievement, a set's whole list, under
+ * its pop-ups' row */
+#define MENU_RUN_ROWS_A (MENU_RUN_ROWS_ > AT_ROWS_MAX ? MENU_RUN_ROWS_ : AT_ROWS_MAX)
 
 /* And a game's cheats (src/cheats_screen.c): a row a cheat, a seam and a
  * name a group, Turn All Off and the foot */

@@ -1232,6 +1232,8 @@ for a Scraper run.
 
 In a game, **MENU** has an **Achievements** tab, one **L1** from Game: the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
 
+Over the list, **Pop-ups in This Game** says which pop-ups come over this game alone: **Up** from the first achievement, then **LEFT** and **RIGHT**, or **A** to choose from the three. **All** shows every one. **Unlocks Only** keeps the pop-up of an achievement you unlock and hides the steps on the way ("74 / 100"). **Off** shows none and plays no sound. Everything still counts and is sent. A change counts at once, and the card remembers it for this game; other games stay as they are. Until you choose, the row says what **MENU > Connections > RetroAchievements** has for every game (**Progress** when only **Progress Pop-ups** is on there).
+
 **Which files.** A PlayStation game is identified by its boot program on the disc, as RetroAchievements does, so a `.cue` and `.bin`, an `.iso`, a `.chd`, a `.pbp` (PSone Classics, its first disc) and an `.m3u` (its first disc) of the same game get the same achievements. A PSP game is identified by its `PARAM.SFO` and `EBOOT.BIN`, from an `.iso`, a `.cso` or a `.chd` alike; a PSP `.pbp` (a PSN game) is identified by the whole file, as RetroAchievements does. A Dreamcast game is identified by its `IP.BIN` and the boot program it names, from a `.gdi`, a `.cue`, a `.chd` or a `.cdi` alike. ZyperOS reads only the part of the disc it needs, never the whole image, except a PSP `.pbp`, which it reads once, in the background, the first time you play it with Wi-Fi. A CHD made with zstd (`chdman -c cdzs`) can't be read yet; chdman's usual CHD (`createcd`, `createdvd`) can.
 
 <img src="../res/readme/cheevos-waiting.png" width="400" alt="A game's achievements list, its heading saying '3 / 36 · 2 waiting to send': two achievements earned offline, not sent yet">
@@ -1240,7 +1242,7 @@ In a game, **MENU** has an **Achievements** tab, one **L1** from Game: the game'
 
 <img src="../res/readme/cheevo-notice.png" width="400" alt="The notice over a game when an achievement unlocks: its badge at the left, 'Unlocked · 10 points' over its name, and Zyper at the right">
 
-An unlock shows its badge, its name and its points for a few seconds, with Zyper at the right. To play with none, turn off **MENU > Connections > RetroAchievements > Achievement Pop-ups**: unlocks still count. Each achievement's badge is a small picture (64 pixels) from RetroAchievements, kept on the card beside the game's achievements. It is fetched when the handheld is online and the game is not running, never during a game, so no frame waits on the network. Until a badge is on the card, in the list and in the pop-up a trophy takes its place, and it changes to the badge by itself. A handheld that is never online can get them from a computer: `tools/ra-sets.py` puts each game's achievements and badges on the card.
+An unlock shows its badge, its name and its points for a few seconds, with Zyper at the right. To play with none, turn off **MENU > Connections > RetroAchievements > Achievement Pop-ups**: unlocks still count. For one game, use **Pop-ups in This Game** in its Achievements tab. Each achievement's badge is a small picture (64 pixels) from RetroAchievements, kept on the card beside the game's achievements. It is fetched when the handheld is online and the game is not running, never during a game, so no frame waits on the network. Until a badge is on the card, in the list and in the pop-up a trophy takes its place, and it changes to the badge by itself. A handheld that is never online can get them from a computer: `tools/ra-sets.py` puts each game's achievements and badges on the card.
 
 ### When nobody presses a button
 
@@ -1933,7 +1935,9 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   There are no marks where the emulator keeps the save to itself, as ZyperOS
   cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
   Neo Geo, MSX2, 3DO and PICO-8.
-- **Save a clip:** press X while you hold Rewind. It saves the last 30
+- **Save a clip:** press X while you hold Rewind. X and **Save a Clip** are at
+  the foot of the picture for as long as you hold it, in every game that
+  clips work for. It saves the last 30
   seconds of play, wherever on the tape you are, and
   [Album](#album) plays it. Clips work for NES, SNES, Game Boy, Game Boy
   Color, Game Boy Advance, Genesis, Sega CD, 32X, Master System, Game
@@ -3250,6 +3254,10 @@ for as long as they are linked, so its battery goes down faster. Two R36Ses
 cannot link on a cable. A Smart Pro, a Smart Pro S and an RG35XX SP link by
 **Wireless** alone: their ports are no USB host.
 
+Once linked, both players open the game's own two-player mode. If one is there
+first, its page says **Waiting** until the other one is there too, and then the
+game goes on by itself. **MENU** and **X Quit** work meanwhile.
+
 While two games are linked, neither can rewind or go in slow motion: the other
 one would not go with it, and a trade would break. The two games run in
 step, so while a menu is open on one, the other's game is paused too. It says
@@ -3257,7 +3265,8 @@ step, so while a menu is open on one, the other's game is paused too. It says
 
 If the other one goes (the cable comes out, it goes out of range or turns
 off, or its game ends), the game here is held, before it reads anything from the
-missing link, with a question:
+missing link, with a question. Above it stands **The other player left** when that
+one ended the game, and else **Link lost**:
 
 - **Link Again** joins the two again. Choose it on both handhelds. The game goes
   on where it was. **B** is Link Again.

@@ -26,6 +26,8 @@ static nq_item item(nq_kind k, int id, int ms, const char *body)
 	return it;
 }
 
+static bool a_count(const nq_item *it) { return it->kind == NQ_PROGRESS; }
+
 int main(void)
 {
 	noticeq q;
@@ -94,6 +96,21 @@ int main(void)
 	ck(q.n == NQ_MAX, "and no more");
 	for (i = 0; i < q.n; i++) ck(q.q[i].kind != NQ_PROGRESS, "the count went first");
 	ck(!strcmp(q.q[q.n - 1].body, "late"), "and the late unlock is kept");
+
+	printf("one kind taken out (a game's pop-ups turned Off):\n");
+	nq_clear(&q);
+	it = item(NQ_ALERT, 0, 4000, "hot"); nq_push(&q, &it);
+	nq_next(&q, 0, &got);
+	it = item(NQ_PROGRESS, 7, 2500, "3/10"); nq_push(&q, &it);
+	it = item(NQ_SET, 0, 3000, "joined"); nq_push(&q, &it);
+	it = item(NQ_PROGRESS, 8, 2500, "5/10"); nq_push(&q, &it);
+	it = item(NQ_SET, 0, 3000, "left"); nq_push(&q, &it);
+	nq_drop(&q, a_count);
+	ck(q.n == 2 && !strcmp(q.q[0].body, "joined") && !strcmp(q.q[1].body, "left"),
+	   "the counts are gone, the rest waits in its order");
+	ck(!nq_next(&q, 1000, &got), "and still after the one on screen");
+	nq_drop(&q, a_count);
+	ck(q.n == 2, "none of them waiting: nothing changes");
 
 	printf("something shown past the queue:\n");
 	nq_clear(&q);

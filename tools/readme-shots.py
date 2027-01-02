@@ -295,7 +295,7 @@ SHOTS={
     # ...on its Shader row, Sharp-Shimmerless (SHOT_SETTINGS)
     'gamemenu-shader':('demo','PS1',['--screen','games','--gamemenu','1','--gm-tab','1']),
     # The in-game menu's Achievements tab (1.0.5): the list, with its badges
-    'achtab':('demo','PS1',['--screen','games','--gamemenu','1','--gm-tab','3','--achtab','list',
+    'achtab':('demo','PS1',['--screen','games','--gamemenu','2','--gm-tab','3','--achtab','list',
                             '--cheevos-badge','{card}/Roms/PlayStation/.cheevos/Hagane.set','b#']),
     # The in-game menu's Controls tab (2026-11-13), light: a PlayStation game
     # with Y given Cross, so B gives Square (two Lefts on Y, the swap, both

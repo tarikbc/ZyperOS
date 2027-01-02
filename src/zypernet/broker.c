@@ -97,6 +97,7 @@ static void cleanup(void)
 static void cancel(int sig)
 {
 	(void)sig;
+	if (peer_leave()) return;      /* the other one is told first */
 	cleanup();
 	_exit(0);
 }
@@ -112,14 +113,14 @@ static int64_t now(void)
  * cannot be saved up as approval for the next one. */
 static int wait_until(int fd, short events, int second, int64_t end)
 {
-	struct pollfd p[] = { { fd, events, 0 }, { second, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 } };
+	struct pollfd p[] = { { fd, events, 0 }, { second, POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 }, { peer_leaving(), POLLIN, 0 } };
 	for (;;) {
 		int64_t left = end - now();
 		if (left <= 0) return 0;
-		int n = poll(p, 3, left > INT_MAX ? -1 : (int)left);
+		int n = poll(p, 4, left > INT_MAX ? -1 : (int)left);
 		if (n < 0 && errno == EINTR) continue;
 		if (n <= 0) return n;
-		if (p[2].revents) return -1;
+		if (p[2].revents || p[3].revents) return -1;
 		if (p[0].revents & events) return 1;
 		return p[1].revents & POLLIN ? 2 : -1;
 	}
@@ -934,7 +935,7 @@ static const char *link_games(void)
 	if (fd < 0) return "connection";
 	games = fd;
 	/* Without O_NONBLOCK: the core waits in its read */
-	return !fcntl(fd, F_SETFL, 0) && give(fd) && peer_link(ends[0]) ? NULL : "connection";
+	return !fcntl(fd, F_SETFL, 0) && give(fd) && peer_link(ends[0], ends[0] < 0 ? fd : -1) ? NULL : "connection";
 }
 
 static bool arguments(int argc, char **argv)
@@ -1067,14 +1068,20 @@ static const char *run(void)
 	unsigned system = 0;
 	const char *error = meet(&system);
 	if (!error) error = negotiate(&listener, system);
+	if (!error && !peer_match()) error = "connection";
 	if (!error) {
 		printf("READY %s\n", zn_profiles[system].tag);
-		if (zn_profiles[system].cable) return link_games();
-		int local_fd = peer_attach(listener);
-		if (local_fd < 0) error = "connection";
+		const bool cable = zn_profiles[system].cable;
+		int local_fd = cable ? -1 : peer_attach(listener);
+		if (cable) error = link_games();
+		else if (local_fd < 0) error = "connection";
 		else if (zn_profiles[system].transport == MP_RADIO) {
 			if (!peer_radio(local_fd, cfg.host ? 0 : 1)) error = "connection";
 		} else if (!peer_relay(local_fd)) error = "connection";
+		/* Said before the game here has its end, for which the launcher
+		 * then has the reason */
+		peer_close();
+		if (peer_left()) puts("LEFT");
 		if (local_fd >= 0) close(local_fd);
 	}
 	if (listener >= 0) close(listener);
