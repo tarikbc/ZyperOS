@@ -871,6 +871,20 @@ vi = Xóa bản ghi này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 이 녹화를 지금 카드에서 지울까요? 되돌릴 수 없습니다.
 ru = Удалить эту запись с карты? Это нельзя отменить.
 
+[album.card_low]
+note = A pill over the Immich tab: no more of its pictures are kept on the card. As hotkeys.rec_full, with no full stop.
+en = The card is almost full
+zh-Hans = 存储卡快满了
+es = La tarjeta está casi llena
+pt-BR = O cartão está quase cheio
+fr = La carte est presque pleine
+de = Die Karte ist fast voll
+ja = カードがほぼいっぱいです
+it = La scheda è quasi piena
+vi = Thẻ nhớ sắp đầy
+ko = 카드가 거의 가득 찼습니다
+ru = Карта почти заполнена
+
 [album.mend_full]
 note = The pop-up on the home where a recording cut short waits to be repaired and the card has no room for it, first line; album.mend_wait under it. Short.
 en = The card is full
@@ -898,6 +912,20 @@ it = Serve spazio per un video
 vi = Dọn chỗ để sửa bản ghi
 ko = 공간을 비워야 녹화를 고쳐요
 ru = Записи нужно место
+
+[album.mend_do]
+note = The line under album.mend_full in a toast: a recording that was cut short is made whole again only with free room on the card.
+en = Make room to repair a recording.
+zh-Hans = 请腾出空间以修复录像。
+es = Libera espacio para reparar una grabación.
+pt-BR = Libere espaço para reparar uma gravação.
+fr = Libérez de la place pour réparer une vidéo.
+de = Schaffe Platz zum Reparieren der Aufnahme.
+ja = 録画を修復するには空き容量を作ってください。
+it = Libera spazio per riparare la registrazione.
+vi = Hãy giải phóng chỗ để sửa bản ghi.
+ko = 녹화를 복구하려면 공간을 확보하세요.
+ru = Освободите место, чтобы восстановить запись.
 
 [album.show]
 note = A row of Album's menu and of a picture's: the pictures in sight one after another on the whole screen, from this one, until B. Title Case in English.
@@ -990,7 +1018,7 @@ zh-Hans = 保存这一帧
 es = Guardar este cuadro
 pt-BR = Salvar este quadro
 fr = Enregistrer cette image
-de = Dieses Bild sichern
+de = Dieses Bild speichern
 ja = このコマを保存
 it = Salva questo fotogramma
 vi = Lưu khung hình này
@@ -1049,7 +1077,7 @@ fr = Le jeu de ce clip n'est pas sur cette carte.
 de = Das Spiel dieses Clips ist nicht auf dieser Karte.
 ja = このクリップのゲームはこのカードにありません。
 it = Il gioco di questa clip non è su questa scheda.
-vi = Trò chơi của đoạn này không có trên thẻ này.
+vi = Trò chơi của clip này không có trên thẻ này.
 ko = 이 클립의 게임이 이 카드에 없어요.
 ru = Игры этого клипа нет на этой карте.
 
@@ -1063,7 +1091,7 @@ fr = Ce clip vient d'une autre version de l'émulateur. Il ne peut pas être lu.
 de = Dieser Clip stammt von einer anderen Version des Emulators. Er lässt sich nicht abspielen.
 ja = このクリップは別のバージョンのエミュレーターで作られたため、再生できません。
 it = Questa clip è stata creata con un'altra versione dell'emulatore. Non si può riprodurre.
-vi = Đoạn này được tạo bằng phiên bản giả lập khác nên không phát được.
+vi = Clip này được tạo bằng phiên bản giả lập khác nên không phát được.
 ko = 이 클립은 다른 버전의 에뮬레이터로 만들어져 재생할 수 없어요.
 ru = Этот клип сделан в другой версии эмулятора. Его нельзя воспроизвести.
 
@@ -1077,7 +1105,7 @@ fr = Cet émulateur ne peut pas lire les clips.
 de = Dieser Emulator kann keine Clips abspielen.
 ja = このエミュレーターはクリップを再生できません。
 it = Questo emulatore non può riprodurre le clip.
-vi = Giả lập này không phát được đoạn cắt.
+vi = Giả lập này không phát được clip.
 ko = 이 에뮬레이터는 클립을 재생할 수 없어요.
 ru = Этот эмулятор не воспроизводит клипы.
 
@@ -1091,7 +1119,7 @@ fr = Ce clip est endommagé. Il ne peut pas être lu.
 de = Dieser Clip ist beschädigt. Er lässt sich nicht abspielen.
 ja = このクリップは壊れているため、再生できません。
 it = Questa clip è danneggiata. Non si può riprodurre.
-vi = Đoạn này bị hỏng nên không phát được.
+vi = Clip này bị hỏng nên không phát được.
 ko = 이 클립은 손상되어 재생할 수 없어요.
 ru = Этот клип повреждён. Его нельзя воспроизвести.
 
@@ -1168,7 +1196,7 @@ ru = Название игры
 [album.sort_largest]
 note = A choice of Sort By in Album: the file that takes the most room on the card first.
 en = Largest First
-zh-Hans = 最大在前
+zh-Hans = 从大到小
 es = Primero las más grandes
 pt-BR = Maiores primeiro
 fr = Plus lourdes d'abord
@@ -1176,7 +1204,7 @@ de = Größte zuerst
 ja = サイズの大きい順
 it = Prima le più grandi
 vi = Lớn nhất trước
-ko = 큰 순서
+ko = 큰 용량순
 ru = Сначала большие
 
 [album.hint_sort]
@@ -1224,7 +1252,7 @@ ru = Выбрать
 [album.unselect]
 note = The word by A while several are picked, on one that is picked: it is picked no more. A verb, as short as it can be. tight
 en = Clear
-zh-Hans = 取消
+zh-Hans = 取消选择
 es = Quitar
 pt-BR = Tirar
 fr = Retirer
@@ -1252,7 +1280,7 @@ ru = Выбрать все
 [album.unselect_all]
 note = The word by START when every picture is picked, and a row of the menu then: none is picked any more. tight
 en = Clear All
-zh-Hans = 全部取消
+zh-Hans = 取消全选
 es = Ninguna
 pt-BR = Nenhuma
 fr = Tout retirer
@@ -1409,6 +1437,20 @@ vi = Đã lưu %d ảnh vào Pictures
 ko = %d장을 Pictures에 저장했어요
 ru.one = Сохранено в Pictures: %d
 ru.other = Сохранено в Pictures: %d
+
+[album.others_not_saved]
+note = The line under album.n_saved in a toast when not all of the pictures picked in Immich were saved.
+en = The others were not saved. Save them again.
+zh-Hans = 其余项目未保存。请重新保存。
+es = Las demás no se guardaron. Guárdalas de nuevo.
+pt-BR = As outras não foram salvas. Salve-as de novo.
+fr = Les autres ne sont pas enregistrées. Réessayez.
+de = Die anderen wurden nicht gespeichert. Speichere sie erneut.
+ja = 残りは保存されませんでした。もう一度保存してください。
+it = Le altre non sono state salvate. Salvale di nuovo.
+vi = Các ảnh còn lại chưa được lưu. Hãy lưu lại.
+ko = 나머지는 저장되지 않았어요. 다시 저장하세요.
+ru = Остальные не сохранены. Сохраните их ещё раз.
 
 [album.n_forever_ask]
 note = The question Delete Forever asks for several, wrapped into lines over its two answers (Delete, Cancel). Says it cannot be undone. As album.forever_ask.

@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "autozone.h"
+#include "hometoast.h"
 #include "keyhints.h"
 #include "net.h"
 #include "panel.h"
@@ -150,30 +151,15 @@ bool tick_auto_zone(void)
 }
 
 /* What Auto tells and to whom (the service sees the handheld's public
- * address), said as it is chosen, on up to two balanced lines, as USB
- * Accessories' Automatic says its one risk (usb_auto_lines) */
-int zone_auto_lines(app *a, char lines[2][LB_LINE], menu_row rows[2])
+ * address), as it is chosen */
+void zone_auto_say(void)
 {
-	int w = menu_std_width(a), i;
-	int n = ui_balance_lines(ui_font(UI_F_MENU), T(S_DATETIME_AUTO_NOTE), w, 2, lines);
-
-	ui_fit_drawn(T(S_DATETIME_AUTO_NOTE));
-	for (i = 0; i < n; i++) rows[i] = (menu_row){ lines[i], NULL, false };
-	return n;
-}
-
-static void zone_auto_message(app *a)
-{
-	char lines[2][LB_LINE];
-	menu_row rows[2];
-	int n = zone_auto_lines(a, lines, rows);
-
-	timed_message(a, T(S_CLOCK_TIME_ZONE), rows, n, menu_std_width(a), MENU_ZYPEROS);
+	hometoast_sentences(TOASTART_GLOBE, TOAST_PLAIN, T(S_DATETIME_AUTO_NOTE), true);
 }
 
 /* The page's rows for zone `id` with Auto `autoz`, the zone Auto set last
  * `found`, at `t`: clock_build's, and a shot's (--datetime). What Auto tells
- * the service is said as it is chosen (zone_auto_message), not in a note
+ * the service is said as it is chosen (zone_auto_say), not in a note
  * here: the six rows fill the panel, and a note under them is seen only
  * when the list goes round. */
 int clock_page_rows(clock_ui *c, time_t t, const char *id, bool autoz,
@@ -211,7 +197,7 @@ static void zone_choose(app *a, int choice)
 	/* The zone stays as it is until Auto's first answer, which it asks for
 	 * as soon as there is internet (tick_auto_zone); what that tells the
 	 * service is said now */
-	if (c.auto_chosen) zone_auto_message(a);
+	if (c.auto_chosen) zone_auto_say();
 }
 
 /* The list's rows for zone `id`, Auto `autoz` and what it found: the

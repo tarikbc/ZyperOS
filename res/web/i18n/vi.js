@@ -54,7 +54,7 @@ window.ZYPEROS_STRINGS = {
   "play.ds.checksum": "Hai bản trò chơi không khớp. Hãy xin mã mới.",
   "play.n64.stick": "Cần analog",
   "play.n64.handheld": "Xem trò chơi trên máy cầm tay.",
-  "play.n64.space": "Cách",
+  "play.n64.space": "Space",
   "watch.name": "Chia sẻ màn hình",
   "watch.state.connecting": "Đang kết nối",
   "watch.state.ended": "Đã ngừng chia sẻ",

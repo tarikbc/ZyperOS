@@ -10,7 +10,7 @@
  * text, so the next frame draws the new words and the old ones age out.
  *
  *     ui_text(r, f, T(S_MENU_LANGUAGE), x, y, ...);
- *     snprintf(b, n, TN(S_HOME_GAMES, count), count);   a count: "1 game", "3 games"
+ *     snprintf(b, n, TN(S_SHARE_GAMES_IN, count), count);   a count: "1 game came", "3 games came"
  *
  * A T() string is static: it may be kept, compared by pointer only within one
  * language, and never freed. A format string from T() is checked by
@@ -24,6 +24,7 @@
 #define ZYPEROS_I18N_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "i18n_ids.h"
@@ -59,5 +60,9 @@ const char *lang_name(lang l);
 /* Whether s is one of the table's strings in the language that is on (and
  * not text formatted into a buffer): what the host's overflow log asks */
 bool i18n_owns(const char *s);
+
+/* A line as a sentence: `s` with the language's full stop, where it has no mark
+ * of its own at its end. For a row's words said as a sentence too. */
+const char *i18n_sentence(const char *s, char *out, size_t n);
 
 #endif

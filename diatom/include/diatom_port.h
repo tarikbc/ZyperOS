@@ -866,7 +866,15 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at);
  * spent 7 s of 30 at 1008 or 1200 MHz, 4.3% of the frames undrawn and 57.3
  * fps at the panel, a second at 37; held at the top, 2.0% and 59.6, no
  * second under 58. Its GPU only puts the picture on the panel, so it is left
- * to its governor. */
+ * to its governor.
+ *
+ * Two linked DSes (RUN radio=) are the fourth, the CPU alone too. No frame of
+ * a match is left undrawn, so the rule above does not cover it, and each DS
+ * stands still while the other one works and its answer is on the way: half a
+ * load again, and the slower clock makes the other one wait for longer. Two
+ * cores on a simulated clock, 2027-01-02, with 13 ms of work a frame at the
+ * top and one command a frame: 55.2 fps held and 46.9 under ondemand's rule
+ * with a network of 2 ms each way, 42.4 and 34.8 with 5 ms. */
 void diatom_port_fast_clock(bool cpu, bool gpu);
 
 /* How many frames since the port started were ready in time and still

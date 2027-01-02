@@ -153,7 +153,6 @@
 #include "pickfolder.h"
 #include "menu.h"
 #include "menumotion.h"
-#include "message.h"
 #include "menusnap.h"
 #include "mp4c.h"
 #include "mp4idx.h"
@@ -971,6 +970,7 @@ bool core_offered_at(const system_cfg *s, int i, char *out, int cap)
 /* What the launcher says once the home is up about the zip it took, "" for
  * nothing (my pick, 2026-11-19: the zip as it comes, or its files) */
 char g_p8_said[256];
+static p8_take g_p8_took;
 
 void p8_take_now(void)
 {
@@ -983,6 +983,7 @@ void p8_take_now(void)
 		fprintf(stderr, "pico8: Bios/PICO-8/%s is not the PICO-8 for Raspberry Pi zip\n", zip);
 	else if (t == P8_TAKE_FAILED)
 		fprintf(stderr, "pico8: could not take PICO-8 out of Bios/PICO-8/%s\n", zip);
+	g_p8_took = t;
 	p8_take_message(t, ver, zip, g_p8_said, sizeof g_p8_said);
 }
 
@@ -4466,7 +4467,14 @@ notice notice_of(const nq_item *it)
 	n.zyper = it->kind == NQ_UNLOCK && !look_zyper_off();
 	n.won = it->kind == NQ_UNLOCK;
 	n.gray = it->kind == NQ_PROGRESS;
+	n.whole = it->kind != NQ_UNLOCK && it->kind != NQ_PROGRESS;
 	return n;
+}
+
+/* How long one of `lines` lines stands that two would for `ms` (**hold-line**) */
+static int notice_ms(int lines, int ms)
+{
+	return ms + (lines > 2 ? (lines - 2) * DS_MS_HOLD_LINE : 0);
 }
 
 /* All writes to Diatom's single overlay, including hotkeys and clears.
@@ -4485,6 +4493,7 @@ static void notice_pump(void)
 {
 	nq_item it;
 	notice n;
+	int lines;
 
 	if (!nq_next(&g_nq, plat_now_ms(), &it)) return;
 	/* Diatom puts it up over its game, where no frame is marked
@@ -4492,8 +4501,9 @@ static void notice_pump(void)
 	 * before the capture. */
 	if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);
 	n = notice_of(&it);
-	if (notice_render(&n, NOTICE_FILE, theme_index())) {
-		notice_overlay(it.ms, it.kind == NQ_MULTIPLAYER);
+	if ((lines = notice_render(&n, NOTICE_FILE, theme_index()))) {
+		notice_overlay(notice_ms(lines, it.ms), it.kind == NQ_MULTIPLAYER);
+		nq_hold(&g_nq, plat_now_ms(), notice_ms(lines, it.ms));
 		toast_sound(&n, true);
 	}
 }
@@ -4651,16 +4661,18 @@ static void on_cheevo_progress(int id, const char *text, int value, int target)
  * Past the queue, at once, and the queue waits for it to go. */
 static void popup_show(const notice *n)
 {
-	if (notice_render(n, NOTICE_FILE, theme_index())) {
-		notice_overlay(1500, false);
+	const int lines = notice_render(n, NOTICE_FILE, theme_index()), ms = notice_ms(lines, 1500);
+
+	if (lines) {
+		notice_overlay(ms, false);
 		toast_sound(n, true);
 	}
-	nq_hold(&g_nq, plat_now_ms(), 1500);
+	nq_hold(&g_nq, plat_now_ms(), ms);
 }
 
 static void popup_now(toastart_id art, toast_tone tone, const char *head, const char *body)
 {
-	popup_show(&(notice){ .head = head, .body = body, .art = art, .tone = tone });
+	popup_show(&(notice){ .head = head, .body = body, .art = art, .tone = tone, .whole = true });
 }
 
 void popup_say(toastart_id art, const char *head, const char *body)
@@ -4695,7 +4707,7 @@ static void alone_tick(void)
 	g_alone_said = s;
 	snprintf(head, sizeof head, T(S_POPUP_ALONE), s);
 	popup_show(&(notice){ .head = head, .body = T(S_POPUP_ALONE_BODY), .art = TOASTART_POWER,
-	                      .tone = TOAST_WARNING, .quiet = true });
+	                      .tone = TOAST_WARNING, .quiet = true, .whole = true });
 }
 
 /* Diatom's ALONE: nobody there and Auto Off in `ms`, or 0 as a button says
@@ -4780,7 +4792,7 @@ static void on_hotkey(const char *key, const char *path)
 	if (!strcmp(key, "shot") && path) {
 		/* A hold where the system is not recorded took the screenshot
 		 * instead (src/record.h): the pop-up says that first */
-		if (record_refused()) popup_picture(TOAST_PLAIN, T(S_HOTKEYS_REC_NOT_ON), NULL, path);
+		if (record_refused()) popup_picture(TOAST_PLAIN, T(S_HOTKEYS_REC_NOT_ON), T(S_HOTKEYS_REC_NOT_ON_LINE), path);
 		else popup_picture(TOAST_PLAIN, T(S_HOTKEYS_SHOT_SAVED), NULL, path);
 		/* and Album's group read again once the game ends */
 		clip_saved(path);
@@ -5627,11 +5639,13 @@ void panel_pass_end(app *a, const SDL_Rect *panel, mm_pose pose)
  * A few kilobytes a frame; a list too long to keep is not kept, and that
  * panel is cut rather than faded.
  *
- * Two copies. `g_snap` is the panel on screen. `g_snap_next` is the panel of
+ * Three copies. `g_snap` is the panel on screen. `g_snap_next` is the panel of
  * a screen still waiting for the one on screen to leave, which it draws
  * leaving in its own place: a press on it ends that leave and puts its own
  * panel at rest, and from then on its own is the panel on screen
- * (snap_promote), what the next motion takes off. */
+ * (snap_promote), what the next motion takes off. `g_snap_under` is the one a
+ * deeper panel took the screen from, for a wait that comes before its own
+ * screen draws again (wait_toast). */
 
 static bool panel_is_tiles(int kind)
 {
@@ -5643,8 +5657,9 @@ static bool panel_is_tiles(int kind)
 static const int *g_tile_marks;
 static int g_tile_marks_n;
 
-static menu_snap  g_snaps[2];
+static menu_snap  g_snaps[3];
 menu_snap *g_snap = &g_snaps[0], *g_snap_next = &g_snaps[1];
+static menu_snap *g_snap_under = &g_snaps[2];
 
 /* A panel's arguments into `s`, as the screen on top drew them now: its
  * heading's caption too (menu_draw_caption), or NULL for none */
@@ -5824,6 +5839,12 @@ void panel_show(app *a, int kind, const char *heading,
 		            vcolors, visits_all, loop_at, heading_note);
 		return;
 	}
+	if (g_snap->ok && g_snap->level < mm_depth()) {
+		menu_snap *t = g_snap_under;
+
+		g_snap_under = g_snap;
+		g_snap = t;
+	}
 	snap_record(g_snap, kind, heading, rows, n, sel, fixed_w, accent, vcolors,
 	            visits_all, loop_at, heading_note);
 	if (g_menu_secret) private_mark();
@@ -5910,18 +5931,6 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_header = NULL;
 	g_row_mark = NULL;
 	g_menu_tabs = NULL;
-}
-
-/* A one-line message, DESIGN.md 11.8: a panel holding one row, its text
- * **text-soft** - the message is the panel's content, and a failure is not
- * quieter than a success. The row's `live` is the caller's and is kept, for
- * whether a long message scrolls. */
-void menu_message(app *a, const char *heading, menu_row row,
-                  unsigned accent)
-{
-	static const unsigned msg[1] = { VCOL_MESSAGE };
-
-	menu_draw_ex(a, heading, &row, 1, -1, 0, accent, msg, false, 0);
 }
 
 /* Video snaps come with a lookup for a game whose system has its videos on
@@ -6864,36 +6873,51 @@ bool random_pick(app *a, bool all, int *shelf, int *game)
 
 /* ---------- the WiFi screen ----------------------------------------------- */
 
-/* One frame with a single line on it, drawn before each blocking call.
+/* One frame before each call that holds the loop, with what is being done on a
+ * toast that stands (hometoast_wait).
  *
  * wifi_up can take twenty seconds waiting out the stock service's retry loop,
  * a scan takes several, and an association takes up to twenty more. None of
  * that is asynchronous here, so the loop is not running and input is not read
  * while it happens. Painting the reason first is the difference between a
  * device that is working and a device that has hung: the picture is identical
- * otherwise, and the second reading is the one that gets a power cycle. */
-/* One line on a panel over the shelf, for the moments something is happening
- * and there is nothing yet to show. The heading is a parameter because it was
- * not: this began as the Wi-Fi screen's own and said "Wi-Fi" over every
- * message it was given, so signing in to RetroAchievements and fetching a set
- * both announced themselves as Wi-Fi. */
-void wait_panel(app *a, const char *heading, const char *msg)
+ * otherwise, and the second reading is the one that gets a power cycle.
+ *
+ * The page it was asked from stays under it, at rest: the panel on screen, or,
+ * after a question whose panel is still the last one drawn, the one the
+ * question came over. `over` as confirm_ask_over's, for a page that is no
+ * menu's and no shelf's. */
+void wait_toast_over(app *a, toastart_id art, const char *text, const menu_style *over, void *ctx)
 {
-	menu_row row = { msg, NULL, false };
+	const int lv = mm_depth();
 
-	void *ctx = NULL;
-	const menu_style *over = panel_over(&ctx);
-
+	if (!over) over = panel_over(&ctx);
 	tick_theme(a);
-	if (over) {
+	hometoast_wait(art, text);
+	if (over && over->backdrop) {
 		over->backdrop(a, ctx, 1.0f);
 	} else {
 		draw_shelf(a);
-		ui_scrim(a->r, 0);
+		if (!mm_on_base()) ui_scrim(a->r, 0);
 	}
-	menu_message(a, heading, row, MENU_ZYPEROS);
+	if (!mm_on_base()) {
+		if (!(g_snap->ok && g_snap->level == lv) && g_snap_under->ok && g_snap_under->level == lv) {
+			menu_snap *t = g_snap;
+
+			g_snap = g_snap_under;
+			g_snap_under = t;
+		}
+		if (g_snap->level == lv) snap_draw(a, (mm_pose){ 1.0f, 1.0f });
+	}
+	mm_press(lv);
+	mm_leaving_cut();
 	plat_draw_osd(a->r);
 	plat_present();
+}
+
+void wait_toast(app *a, toastart_id art, const char *text)
+{
+	wait_toast_over(a, art, text, NULL, NULL);
 }
 
 /* MENU CLOSES THE WHOLE MENU, from any depth in it. B is back one level.
@@ -8730,7 +8754,7 @@ static int port_rec_main(const char *folder)
 			snprintf(path, sizeof path, PORT_REC_POPUP, P[i].name, t == DS_LIGHT ? "light" : "dark");
 			snprintf(tmp, sizeof tmp, "%s.tmp", path);
 			if (!notice_render(&(notice){ .head = T(P[i].head), .body = body, .art = TOASTART_CAMERA,
-			                              .tone = P[i].tone, .slot = P[i].slot }, tmp, t) || rename(tmp, path))
+			                              .tone = P[i].tone, .slot = P[i].slot, .whole = P[i].body >= 0 }, tmp, t) || rename(tmp, path))
 				bad++;
 		}
 	db_shutdown();
@@ -12018,11 +12042,10 @@ int main(int argc, char *argv[])
 		 * the shot is the shelf after it (tools/gamedel-shot-check.py) */
 		if (shot_delete_now && a.sys.count > 0 && a.view[a.sys_cursor].list.count > 0) {
 			sysview *v = &a.view[a.sys_cursor];
-			char said[192];
 			bool gone = game_delete_now(&a, shelf_owner(&a, a.sys_cursor, v->cursor),
-			                            sv_game(v, v->cursor), false, said, sizeof said);
+			                            sv_game(v, v->cursor), false);
 
-			fprintf(stderr, "delete: %s. %s\n", gone ? "deleted" : "kept", said);
+			fprintf(stderr, "delete: %s.\n", gone ? "deleted" : "kept");
 		}
 		if (shot_card2) shot_card2_set(&a);
 		if (a.screen == SCREEN_GAMES) prime_window(&a, a.sys_cursor);
@@ -12251,12 +12274,8 @@ int main(int argc, char *argv[])
 		}
 		/* What became of a PICO-8 zip copied by hand, once the home is up */
 		if (g_p8_said[0] && last_render) {
-			char said[sizeof g_p8_said];
-
-			snprintf(said, sizeof said, "%s", g_p8_said);
+			p8_say(g_p8_took, g_p8_said);
 			g_p8_said[0] = 0;
-			result_message(&a, "PICO-8", said);
-			redraw_now();
 		}
 		/* And why the app asked for last did not start */
 		if (last_render && apps_no_say(&a)) redraw_now();

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "gamedel_screen.h"
+#include "hometoast.h"
 #include "syncd.h"
 
 #include "app.h"
@@ -52,12 +53,32 @@ void delete_ask_preview(app *a)
 
 bool game_delete_keeps_saves(void) { return syncd_on(); }
 
+/* A game that stays, and why: it would not go (TOAST_FAILED), or is not to
+ * (TOAST_WARNING) */
+static void stays(toast_tone tone, const char *why)
+{
+	hometoast_sentences(TOASTART_TRASH, tone, why, true);
+}
+
+static void stays_named(str_id why, const char *name)
+{
+	hometoast_about(TOASTART_TRASH, TOAST_WARNING, name, T(why), true);
+}
+
+void deleted_say(unsigned long long bytes)
+{
+	char sz[24], said[96];
+
+	sys_menu_bytes(bytes, sz, sizeof sz);
+	snprintf(said, sizeof said, T(S_GAMEMENU_DELETED), sz);
+	hometoast_sentences(TOASTART_TRASH, TOAST_DONE, said, true);
+}
+
 /* The yes: the plan, held against every other game on the shelves, run, the
  * rows forgotten and the shelf put right in place. True when the game went;
- * `said` is the message either way, empty for none. `wait` draws the frame
- * that says it is happening (not in a shot). */
-bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
-                     char *said, size_t n)
+ * a toast says so either way with `say`, and the one before it that it is
+ * happening (not in a shot, nor for one of many). */
+bool game_delete_now(app *a, int owner, const game_entry *g, bool say)
 {
 	const system_cfg *s = &a->sys.systems[owner];
 	char tag[sizeof s->tag], folder[CFG_STR], core[CFG_STR], exts[CFG_STR], roms[LIB_PATH];
@@ -84,8 +105,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	snprintf(name, sizeof name, "%s", g->name);
 	snprintf(card_saves, sizeof card_saves, "%s/Saves", P_CARD);
 	snprintf(card_states, sizeof card_states, "%s/.zyperos", P_SHARED);
-	said[0] = '\0';
-	if (wait) wait_panel(a, T(S_GAMEMENU_DELETE), T(S_GAMEMENU_DELETING));
+	if (say) wait_toast(a, TOASTART_TRASH, T(S_GAMEMENU_DELETING));
 
 	/* Every other game on the card's own shelves and the systems off the
 	 * home (app.parked) - not Favorites', whose games are on them too, and
@@ -117,18 +137,18 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
 		free(others);
 		free(plan);
-		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_FAILED));
+		if (say) stays(TOAST_FAILED, T(S_GAMEMENU_DELETE_FAILED));
 		return false;
 	}
 	if (!gd_plan_make(&card, &gg, others, no, plan)) {
 		fprintf(stderr, "delete: %s %s refused (%s): %s\n", tag, file,
 		        plan->why == GD_BIOS ? "a BIOS set" : plan->why == GD_OUTSIDE
 		        ? "outside its folders" : "too many paths", plan->bad);
-		if (plan->why == GD_BIOS) snprintf(said, n, T(S_GAMEMENU_DELETE_BIOS), name);
-		else if (plan->why == GD_RUNTIME) snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_RUNTIME));
-		else if (plan->why == GD_PORT_UNKNOWN) snprintf(said, n, T(S_GAMEMENU_DELETE_PORT_UNKNOWN), name);
-		else snprintf(said, n, "%s", plan->why == GD_OUTSIDE ? T(S_GAMEMENU_DELETE_OUTSIDE)
-		                                                     : T(S_GAMEMENU_DELETE_FAILED));
+		if (!say) ;
+		else if (plan->why == GD_BIOS) stays_named(S_GAMEMENU_DELETE_BIOS, name);
+		else if (plan->why == GD_RUNTIME) stays(TOAST_WARNING, T(S_GAMEMENU_DELETE_RUNTIME));
+		else if (plan->why == GD_PORT_UNKNOWN) stays_named(S_GAMEMENU_DELETE_PORT_UNKNOWN, name);
+		else stays(TOAST_FAILED, T(plan->why == GD_OUTSIDE ? S_GAMEMENU_DELETE_OUTSIDE : S_GAMEMENU_DELETE_FAILED));
 		free(others);
 		free(plan);
 		return false;
@@ -150,7 +170,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	        done.failed, plan->kept);
 	free(plan);
 	if (!done.game_gone) {
-		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_FAILED));
+		if (say) stays(TOAST_FAILED, T(S_GAMEMENU_DELETE_FAILED));
 		return false;
 	}
 	fprintf(stderr, "delete: %d library rows\n",
@@ -164,23 +184,17 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	 * out while this one was on it, takes its place: the card is read again
 	 * behind the shelf, as when a game is copied on. Not in a shot, which
 	 * has no loop to put it there. */
-	twice = wait && !on_card2 && card2_game_twice(s, P_ROMS, roms, folder, file);
+	twice = say && !on_card2 && card2_game_twice(s, P_ROMS, roms, folder, file);
 	shelf_drop_game(a, tag, file);
 	if (twice) lib_read_again(a, false);
-	if (done.failed) {
-		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_PARTLY));
-	} else {
-		char sz[24];
-
-		sys_menu_bytes(done.bytes, sz, sizeof sz);
-		snprintf(said, n, T(S_GAMEMENU_DELETED), sz);
-	}
+	if (say && done.failed) stays(TOAST_WARNING, T(S_GAMEMENU_DELETE_PARTLY));
+	else if (say) deleted_say(done.bytes);
 	return true;
 }
 
 /* A on Delete Game: a BIOS set says why it stays; anything else asks first.
  * True when the game went (game_delete_now). */
-bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
+bool game_delete(app *a, int owner, const game_entry *g)
 {
 	char q[LIB_NAME + 512];
 	bool yes;
@@ -188,14 +202,13 @@ bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
 	const system_cfg *s = owner >= 0 && owner < sys_kept(a) ? &a->sys.systems[owner] : NULL;
 	bool port = s && !strcmp(s->core, "port");
 
-	said[0] = '\0';
 	/* Splore's entry is your PICO-8's browser, no file on the card */
 	if (s && !strcmp(s->tag, P8_TAG) && splore_file(g->file)) {
-		snprintf(said, n, "%s", T(S_PICO8_SPLORE_STAYS));
+		stays(TOAST_WARNING, T(S_PICO8_SPLORE_STAYS));
 		return false;
 	}
 	if (gd_is_bios(g->file)) {
-		snprintf(said, n, T(S_GAMEMENU_DELETE_BIOS), g->name);
+		stays_named(S_GAMEMENU_DELETE_BIOS, g->name);
 		return false;
 	}
 	/* A port says why it stays before anything is asked: PortMaster, which
@@ -206,18 +219,21 @@ bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
 		char dir[LIB_PATH * 2], (*f)[PI_NAME] = malloc(PI_ITEMS * sizeof *f);
 		pi_port *ports = malloc(PI_MAX * sizeof *ports);
 		int np, nf = 0;
+		bool kept = false;
 
 		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, g), game_folder(s, g));
 		if (pi_runtime(g->file)) {
-			snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_RUNTIME));
+			stays(TOAST_WARNING, T(S_GAMEMENU_DELETE_RUNTIME));
+			kept = true;
 		} else if (f && ports) {
 			np = pi_scan(dir, ports, PI_MAX);
 			nf = pi_folders(dir, ports, np, g->file, f, PI_ITEMS);
-			if (!nf) snprintf(said, n, T(S_GAMEMENU_DELETE_PORT_UNKNOWN), g->title);
+			if (!nf) stays_named(S_GAMEMENU_DELETE_PORT_UNKNOWN, g->title);
+			kept = !nf;
 		}
 		free(f);
 		free(ports);
-		if (said[0]) return false;
+		if (kept) return false;
 	}
 	/* A port's question says its folders go, its saves in them (DESIGN.md
 	 * 11.31): a port keeps nothing in Saves/. The name stays in the
@@ -237,5 +253,5 @@ bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
 		yes = confirm_ask(a, cq, q);
 	}
 	if (!yes || !a->running) return false;
-	return game_delete_now(a, owner, g, true, said, n);
+	return game_delete_now(a, owner, g, true);
 }

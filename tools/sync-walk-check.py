@@ -121,7 +121,6 @@ def walk(tmp, on, keep):
         w.press('a')
         check(says('Needs Wi-Fi'), 'A on it says Needs Wi-Fi')
         shot('sync-now')
-        w.step('b', 'Sync', 'Sync Now')
         check(w.to('down', 'Devices', 'Sync'), 'Devices is there')
         check(w.leaves('a'), 'A opens it')
         w.step('b', 'Sync', 'Devices')

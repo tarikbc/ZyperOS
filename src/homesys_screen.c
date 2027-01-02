@@ -12,6 +12,7 @@
 #include "collect.h"
 #include "db.h"
 #include "homesys.h"
+#include "hometoast.h"
 #include "menu_panel.h"
 #include "panel.h"
 #include "shelfbuild.h"
@@ -83,7 +84,7 @@ void homesys_screen(app *a)
 	                           .sound = pg.sound },
 	         hs_build, hs_key, &pg);
 	if (!pg.changed) return;
-	wait_panel(a, T(S_SYSMENU_HOME_SYSTEMS), T(S_LIBRARY_SCANNING));
+	wait_toast(a, TOASTART_CARD, T(S_LIBRARY_SCANNING));
 	shelves_reload(a);
 }
 

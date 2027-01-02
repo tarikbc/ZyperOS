@@ -37,6 +37,6 @@ fr = Espace
 de = Leertaste
 ja = スペース
 it = Spazio
-vi = Cách
+vi = Space
 ko = 스페이스
 ru = Пробел

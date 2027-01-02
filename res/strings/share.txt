@@ -63,18 +63,18 @@ ko = 대기 중
 ru = Ожидание
 
 [share.needs_net_why]
-note = What A says on the Share Games row of a handheld with no Wi-Fi radio: what it needs. One sentence.
-en = Share Games needs Wi-Fi: plug in a Wi-Fi adapter.
-zh-Hans = 分享游戏需要 Wi-Fi：请插入 Wi-Fi 适配器。
-es = Compartir juegos requiere Wi-Fi: conecta un adaptador Wi-Fi.
-pt-BR = Compartilhar jogos requer Wi-Fi: conecte um adaptador Wi-Fi.
-fr = Le partage de jeux requiert le Wi-Fi : branchez un adaptateur.
-de = Spiele teilen braucht WLAN: Schließe einen WLAN-Adapter an.
-ja = ゲーム共有には Wi-Fi が必要です：Wi-Fi アダプターを接続してください。
-it = Condividi giochi richiede Wi-Fi: collega un adattatore Wi-Fi.
-vi = Chia sẻ trò chơi cần Wi-Fi: hãy cắm bộ thu Wi-Fi.
-ko = 게임 공유에는 Wi-Fi가 필요해요. Wi-Fi 어댑터를 연결하세요.
-ru = Для обмена играми нужен Wi-Fi: подключите Wi-Fi-адаптер.
+note = A toast on Share Games (the row's name) where the handheld has no Wi-Fi of its own.
+en = Share Games needs Wi-Fi. Plug in a Wi-Fi adapter.
+zh-Hans = 分享游戏需要 Wi-Fi。请插入 Wi-Fi 适配器。
+es = Compartir juegos requiere Wi-Fi. Conecta un adaptador Wi-Fi.
+pt-BR = Compartilhar jogos requer Wi-Fi. Conecte um adaptador Wi-Fi.
+fr = Le partage de jeux requiert le Wi-Fi. Branchez un adaptateur Wi-Fi.
+de = Spiele teilen braucht WLAN. Schließe einen WLAN-Adapter an.
+ja = ゲーム共有には Wi-Fi が必要です。Wi-Fi アダプターを接続してください。
+it = Condividi giochi richiede Wi-Fi. Collega un adattatore Wi-Fi.
+vi = Chia sẻ trò chơi cần Wi-Fi. Hãy cắm bộ thu Wi-Fi.
+ko = 게임 공유엔 Wi-Fi가 필요해요. Wi-Fi 어댑터를 연결하세요.
+ru = Для обмена играми нужен Wi-Fi. Подключите Wi-Fi-адаптер.
 
 [share.send]
 note = The first tile of the Share Games page, and the heading of the pages after it: this handheld sends games. A verb, Title Case, one word.
@@ -210,18 +210,18 @@ ko = 뒤로
 ru = Назад
 
 [share.pick_full]
-note = Said when the player picks more games than one send takes: %d is the most. One sentence.
-en = One send takes %d games at most.
-zh-Hans = 一次最多发送 %d 个游戏。
-es = Cada envío admite %d juegos como máximo.
-pt-BR = Cada envio leva no máximo %d jogos.
-fr = Un envoi prend %d jeux au maximum.
-de = Pro Senden gehen höchstens %d Spiele.
-ja = 一度に送れるのは %d 本までです。
-it = Ogni invio prende al massimo %d giochi.
-vi = Mỗi lần gửi tối đa %d trò chơi.
-ko = 한 번에 최대 %d개까지 보낼 수 있어요.
-ru = За одну отправку можно передать не более %d игр.
+note = A toast while games are picked to send: %d is the most.
+en = Too many games. One send takes %d at most.
+zh-Hans = 游戏太多了。一次最多发送 %d 个。
+es = Demasiados juegos. Cada envío admite %d como máximo.
+pt-BR = Jogos demais. Cada envio leva no máximo %d.
+fr = Trop de jeux. Un envoi en prend %d au maximum.
+de = Zu viele Spiele. Pro Senden gehen höchstens %d.
+ja = ゲームが多すぎます。一度に送れるのは %d 本までです。
+it = Troppi giochi. Ogni invio ne prende al massimo %d.
+vi = Quá nhiều trò chơi. Mỗi lần gửi tối đa %d.
+ko = 게임이 너무 많아요. 한 번에 최대 %d개까지 보낼 수 있어요.
+ru = Слишком много игр. За один раз не более %d.
 
 [share.pick_stop]
 note = The heading of the question B brings on the home while games are picked to send and nothing has gone yet: leaving the picking. The action, in Title Case, never a question.
@@ -280,32 +280,32 @@ ko = 그만
 ru = Прервать
 
 [share.pick_not_this]
-note = Said when the player picks something that cannot be sent and is neither a port nor a game: a folder, what MP4 plays, Splore's entry. One sentence.
-en = This one cannot be sent.
-zh-Hans = 这个无法发送。
-es = Esto no se puede enviar.
-pt-BR = Este não pode ser enviado.
-fr = Celui-ci ne peut pas être envoyé.
-de = Das lässt sich nicht senden.
-ja = これは送れません。
-it = Questo non si può inviare.
-vi = Mục này không gửi được.
-ko = 이건 보낼 수 없어요.
-ru = Этот элемент нельзя отправить.
+note = A toast while games are picked to send, on something that is neither a game nor a port (an app, a video).
+en = This one cannot be sent. Only games and ports can.
+zh-Hans = 这个无法发送。只能发送游戏和移植游戏。
+es = Esto no se puede enviar. Solo se envían juegos y ports.
+pt-BR = Este não pode ser enviado. Só jogos e ports podem.
+fr = Envoi impossible. Jeux et ports seulement.
+de = Das lässt sich nicht senden. Nur Spiele und Ports gehen.
+ja = これは送れません。送れるのはゲームと移植ゲームだけです。
+it = Questo non si può inviare. Si inviano solo giochi e port.
+vi = Mục này không gửi được. Chỉ gửi được trò chơi và port.
+ko = 이건 보낼 수 없어요. 게임과 포트만 보낼 수 있어요.
+ru = Это нельзя отправить. Отправляются только игры и порты.
 
 [share.pick_portmaster]
-note = Said when the player picks PortMaster's own entry on the Ports shelf to send: it is what every port runs on, and never goes to another handheld. One short sentence. PortMaster is a name.
-en = PortMaster stays on its handheld.
-zh-Hans = PortMaster 只留在它自己的掌机上。
-es = PortMaster se queda en su consola.
-pt-BR = O PortMaster fica no próprio portátil.
-fr = PortMaster reste sur sa console.
-de = PortMaster bleibt auf seinem Handheld.
-ja = PortMaster はその本体に残ります。
-it = PortMaster resta sulla sua console.
-vi = PortMaster ở lại trên máy của nó.
-ko = PortMaster는 원래 기기에 남아요.
-ru = PortMaster остаётся на своей консоли.
+note = A toast while games are picked to send, on PortMaster (a program's name) itself.
+en = PortMaster cannot be sent. Install it on the other handheld.
+zh-Hans = PortMaster 无法发送。请在另一台掌机上安装。
+es = PortMaster no se puede enviar. Instálalo en la otra consola.
+pt-BR = O PortMaster não pode ser enviado. Instale-o no outro portátil.
+fr = Impossible d'envoyer PortMaster. Installez-le sur l'autre console.
+de = PortMaster lässt sich nicht senden. Installiere es auf dem anderen Gerät.
+ja = PortMaster は送れません。もう一台の本体にインストールしてください。
+it = PortMaster non si può inviare. Installalo sull'altra console.
+vi = Không gửi được PortMaster. Hãy cài nó trên máy kia.
+ko = PortMaster는 못 보내요. 상대 기기에 설치하세요.
+ru = PortMaster нельзя отправить. Установите его на другой консоли.
 
 [share.pick_port_unknown]
 note = Said when the player picks a port to send and nothing on the card names its folders, so it could not go whole. Two short sentences; the first says what gamemenu.delete_port_unknown says, without the port's name.
@@ -424,13 +424,13 @@ note = On Send To while it looks for a handheld and on the Receive page, both on
 en = Or on a USB-C cable, once SSH over USB is off.
 zh-Hans = 关闭“通过 USB 使用 SSH”后可用 USB-C 线。
 es = O con un cable USB-C, si desactivas SSH por USB.
-pt-BR = Ou num cabo USB-C, com o SSH pelo USB desligado.
+pt-BR = Ou por cabo USB-C, com o SSH pelo USB desligado.
 fr = Ou par câble USB-C, si SSH en USB est désactivé.
 de = Oder per USB-C-Kabel, wenn SSH über USB aus ist.
-ja = 「USB で SSH」オフなら USB-C ケーブルでも。
+ja = 「USB で SSH」がオフなら USB-C ケーブルも使えます。
 it = O con un cavo USB-C, se disattivi SSH via USB.
 vi = Hoặc qua cáp USB-C, khi đã tắt SSH qua USB.
-ko = USB로 SSH 연결을 끄면 USB-C 케이블도 가능.
+ko = USB로 SSH 연결을 끄면 USB-C 케이블도 돼요.
 ru = Или по кабелю USB-C, если выключить SSH по USB.
 
 [share.looking_version]
@@ -651,60 +651,60 @@ ko = %s에서 ‘받기’를 선택하세요.
 ru = На %s: выберите «Принять».
 
 [share.said_not_now]
-note = Said on the sender when the other handheld's player answered Not Now: %s is its name. "Not Now" as the answer is written (share.not_now).
-en = %s said Not Now.
-zh-Hans = %s 选择了“暂不”。
-es = %s respondió «Ahora no».
-pt-BR = %s respondeu “Agora não”.
-fr = %s a répondu « Pas maintenant ».
-de = %s hat „Nicht jetzt“ gewählt.
-ja = %s で「今はしない」が選ばれました。
-it = %s ha risposto «Non ora».
-vi = %s đã chọn “Để sau”.
-ko = %s에서 ‘나중에’를 선택했어요.
-ru = %s: «Не сейчас».
+note = Said on the sender when the other handheld's player answered Not Now. The detail of a toast whose news is the other handheld's name. "Not Now" as the answer is written (share.not_now).
+en = It said Not Now.
+zh-Hans = 对方选择了“暂不”。
+es = Respondió «Ahora no».
+pt-BR = Respondeu “Agora não”.
+fr = Réponse : « Pas maintenant ».
+de = Die Antwort war „Nicht jetzt“.
+ja = 「今はしない」が選ばれました。
+it = Ha risposto «Non ora».
+vi = Máy kia đã chọn “Để sau”.
+ko = 상대가 ‘나중에’를 선택했어요.
+ru = Ответ: «Не сейчас».
 
 [share.no_answer]
-note = Said on the sender when the other handheld stopped answering before the games went: %s is its name. It is off, out of reach, or in a game, where it answers nobody.
-en = %s did not answer. Make sure it is on and not in a game, then try again.
-zh-Hans = %s 没有回应。请确认它已开机且未在游戏中，然后重试。
-es = %s no respondió. Comprueba que esté encendida y sin juego abierto, y reintenta.
-pt-BR = %s não respondeu. Veja se está ligado e fora de um jogo e tente de novo.
-fr = %s n'a pas répondu. Vérifiez que la console est allumée et sans jeu en cours, puis réessayez.
-de = %s antwortet nicht. Ist das Gerät an und in keinem Spiel? Dann versuche es erneut.
-ja = %s が応答しません。電源が入っていてゲーム中でないか確認して、もう一度お試しください。
-it = %s non ha risposto. Controlla che sia accesa e senza giochi aperti, poi riprova.
-vi = %s không phản hồi. Hãy chắc máy đang bật và không trong trò chơi, rồi thử lại.
-ko = %s 응답이 없습니다. 전원이 켜져 있고 게임 중이 아닌지 확인한 뒤 다시 시도하세요.
-ru = %s не отвечает. Убедитесь, что она включена и не в игре, затем попробуйте снова.
+note = Said on the sender when the other handheld stopped answering before the games went: it is off, out of reach, or in a game, where it answers nobody. The detail of a toast whose news is the other handheld's name.
+en = No answer. Make sure it is on and not in a game, then try again.
+zh-Hans = 没有回应。请确认它已开机且未在游戏中，然后重试。
+es = No responde. Comprueba que esté encendida y sin juego abierto, y reintenta.
+pt-BR = Sem resposta. Veja se está ligado e fora de um jogo e tente de novo.
+fr = Pas de réponse. Vérifiez que la console est allumée et sans jeu en cours, puis réessayez.
+de = Keine Antwort. Prüfe, ob das Gerät an und in keinem Spiel ist, und versuche es erneut.
+ja = 応答がありません。電源が入っていてゲーム中でないか確認して、もう一度お試しください。
+it = Nessuna risposta. Controlla che sia accesa e senza giochi aperti, poi riprova.
+vi = Không phản hồi. Hãy chắc máy đang bật và không trong trò chơi, rồi thử lại.
+ko = 응답이 없어요. 전원이 켜져 있고 게임 중이 아닌지 확인한 뒤 다시 시도하세요.
+ru = Нет ответа. Убедитесь, что консоль включена и не в игре, и попробуйте снова.
 
 [share.refused_version]
-note = Said on the sender when the other handheld (%s, its name) answered but does not know what this one sends, or the other way round: the two have different versions of ZyperOS. Two short sentences.
-en = %s has another ZyperOS version. Update both, then try again.
-zh-Hans = %s 的 ZyperOS 版本不同。请将两台都更新后重试。
-es = %s tiene otra versión de ZyperOS. Actualiza las dos y reintenta.
-pt-BR = %s está com outra versão do ZyperOS. Atualize os dois e tente de novo.
-fr = %s a une autre version de ZyperOS. Mettez les deux à jour, puis réessayez.
-de = %s hat eine andere ZyperOS-Version. Aktualisiere beide und versuche es dann erneut.
-ja = %s は ZyperOS のバージョンが違います。両方をアップデートしてから、もう一度お試しください。
-it = %s ha un'altra versione di ZyperOS. Aggiorna entrambe, poi riprova.
-vi = %s dùng phiên bản ZyperOS khác. Hãy cập nhật cả hai máy, rồi thử lại.
-ko = %s 기기의 ZyperOS 버전이 다릅니다. 두 기기를 모두 업데이트한 뒤 다시 시도하세요.
-ru = У %s другая версия ZyperOS. Обновите обе консоли и попробуйте снова.
+note = Said on the sender when the other handheld answered but does not know what this one sends, or the other way round: the two have different versions of ZyperOS. The detail of a toast whose news is the other handheld's name. Two short sentences.
+en = It has another ZyperOS version. Update both, then try again.
+zh-Hans = 对方的 ZyperOS 版本不同。请将两台都更新后重试。
+es = Tiene otra versión de ZyperOS. Actualiza las dos y reintenta.
+pt-BR = Está com outra versão do ZyperOS. Atualize os dois e tente de novo.
+fr = Sa version de ZyperOS est différente. Mettez les deux à jour, puis réessayez.
+de = Dort läuft eine andere ZyperOS-Version. Aktualisiere beide und versuche es erneut.
+ja = ZyperOS のバージョンが違います。両方をアップデートしてから、もう一度お試しください。
+it = Ha un'altra versione di ZyperOS. Aggiorna entrambe, poi riprova.
+vi = Máy kia dùng ZyperOS phiên bản khác. Hãy cập nhật cả hai máy, rồi thử lại.
+ko = ZyperOS 버전이 서로 달라요. 두 기기를 모두 업데이트한 뒤 다시 시도하세요.
+ru = Там другая версия ZyperOS. Обновите обе консоли и попробуйте снова.
 
 [share.busy_there]
-note = Said on the sender when the other handheld (%s, its name) answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. Two short sentences.
-en = %s is busy. Try again in a moment.
-zh-Hans = %s 正忙。请稍后再试。
-es = %s está ocupada. Inténtalo en un momento.
-pt-BR = %s está ocupado. Tente de novo em instantes.
-fr = %s est occupée. Réessayez dans un instant.
-de = %s ist beschäftigt. Versuche es gleich erneut.
-ja = %s は取り込み中です。少し待ってからお試しください。
-it = %s è occupata. Riprova tra poco.
-vi = %s đang bận. Hãy thử lại sau giây lát.
-ko = %s 기기가 사용 중이에요. 잠시 후 다시 시도하세요.
-ru = %s занята. Попробуйте снова чуть позже.
+note = Said on the sender when the other handheld answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. The detail of a toast whose news is the other handheld's name. Two short sentences.
+en = It is busy. Try again in a moment.
+zh-Hans = 对方正忙。请稍后再试。
+es = Está ocupada. Inténtalo en un momento.
+pt-BR = Está ocupado. Tente de novo em instantes.
+fr = La console est occupée. Réessayez dans un instant.
+de = Das Gerät ist beschäftigt. Versuche es gleich erneut.
+ja = 取り込み中です。少し待ってからお試しください。
+it = È occupata. Riprova tra poco.
+vi = Máy kia đang bận. Hãy thử lại sau giây lát.
+ko = 상대 기기가 사용 중이에요. 잠시 후 다시 시도하세요.
+ru = Консоль занята. Попробуйте чуть позже.
 
 [share.waiting_for_games]
 note = The large line of the Receive page while it waits for another handheld to send. No period.
@@ -1694,60 +1694,60 @@ ru.one = %d игра от %s
 ru.other = Игр: %d от %s
 
 [share.wifi_first]
-note = Said when Send or Receive needs a Wi-Fi network and the handheld is on none and cannot make its own. One sentence.
-en = Connect both handhelds to Wi-Fi first.
-zh-Hans = 请先让两台掌机都连接 Wi-Fi。
-es = Conecta ambas consolas al Wi-Fi primero.
-pt-BR = Conecte os dois portáteis ao Wi-Fi primeiro.
-fr = Connectez d'abord les deux consoles au Wi-Fi.
-de = Verbinde zuerst beide Handhelds mit dem WLAN.
-ja = 先に両方の本体を Wi-Fi に接続してください。
-it = Connetti prima entrambe le console al Wi-Fi.
-vi = Hãy kết nối Wi-Fi cho cả hai máy trước.
-ko = 먼저 두 기기를 Wi-Fi에 연결하세요.
-ru = Сначала подключите обе консоли к Wi-Fi.
+note = A toast: games can be sent only with both handhelds on Wi-Fi.
+en = Not on Wi-Fi. Connect both handhelds first.
+zh-Hans = 未连接 Wi-Fi。请先让两台掌机都连接。
+es = Sin conexión Wi-Fi. Conecta primero ambas consolas.
+pt-BR = Sem Wi-Fi. Conecte os dois portáteis primeiro.
+fr = Pas de Wi-Fi. Connectez d'abord les deux consoles.
+de = Nicht im WLAN. Verbinde zuerst beide Handhelds.
+ja = Wi-Fi 未接続です。先に両方の本体を接続してください。
+it = Nessun Wi-Fi. Connetti prima entrambe le console.
+vi = Chưa kết nối Wi-Fi. Hãy kết nối cả hai máy trước.
+ko = Wi-Fi에 연결되지 않았어요. 먼저 두 기기를 모두 연결하세요.
+ru = Нет Wi-Fi. Сначала подключите обе консоли.
 
 [share.busy_transfer]
-note = Said when Share Games is opened while File Transfer is on: one of them at a time. One sentence.
-en = Close File Transfer first.
-zh-Hans = 请先关闭文件传输。
-es = Primero cierra Transferir archivos.
-pt-BR = Primeiro feche Transferir arquivos.
-fr = Fermez d'abord le transfert de fichiers.
-de = Beende zuerst die Dateiübertragung.
-ja = 先にファイル転送を終了してください。
-it = Chiudi prima il trasferimento file.
-vi = Hãy đóng Truyền tệp trước.
-ko = 먼저 파일 전송을 닫으세요.
-ru = Сначала закройте «Передачу файлов».
+note = A toast: File Transfer (the page's name, as MENU has it) is open and uses the same connection.
+en = File Transfer is on. Close it first.
+zh-Hans = 文件传输已开启。请先关闭它。
+es = Transferir archivos está activo. Ciérralo primero.
+pt-BR = Transferir arquivos está ativo. Feche-o primeiro.
+fr = Le transfert de fichiers est actif. Fermez-le d'abord.
+de = Die Dateiübertragung läuft. Beende sie zuerst.
+ja = ファイル転送がオンです。先に終了してください。
+it = Il trasferimento file è attivo. Chiudilo prima.
+vi = Truyền tệp đang bật. Hãy đóng nó trước.
+ko = 파일 전송이 켜져 있어요. 먼저 닫으세요.
+ru = «Передача файлов» включена. Сначала закройте её.
 
 [share.busy_share]
-note = Said when a send is started while games already move. One sentence.
-en = Games are moving already.
-zh-Hans = 已有游戏正在传输。
-es = Ya hay juegos en camino.
-pt-BR = Já há jogos em transferência.
-fr = Des jeux sont déjà en cours d'envoi.
-de = Es werden schon Spiele übertragen.
-ja = すでにゲームを転送中です。
-it = Ci sono già giochi in trasferimento.
-vi = Đang chuyển trò chơi rồi.
-ko = 이미 게임을 전송 중이에요.
-ru = Игры уже передаются.
+note = A toast: games are being sent or received, so another send must wait.
+en = Games are moving already. Wait until they arrive.
+zh-Hans = 已有游戏正在传输。请等它们传完。
+es = Ya hay juegos en camino. Espera a que lleguen.
+pt-BR = Já há jogos em transferência. Espere até chegarem.
+fr = Des jeux sont déjà en route. Attendez qu'ils arrivent.
+de = Es werden schon Spiele übertragen. Warte, bis sie angekommen sind.
+ja = すでにゲームを転送中です。届くまでお待ちください。
+it = Ci sono già giochi in trasferimento. Aspetta che arrivino.
+vi = Đang chuyển trò chơi rồi. Hãy chờ đến khi chuyển xong.
+ko = 이미 게임을 전송 중이에요. 도착할 때까지 기다려 주세요.
+ru = Игры уже передаются. Дождитесь окончания передачи.
 
 [share.busy_share_items]
-note = The same when what already moves is plain files and folders, not games: "files" in the word File Transfer uses (xfer.still_moving). One sentence.
-en = Files are moving already.
-zh-Hans = 已有文件正在传输。
-es = Ya hay archivos en camino.
-pt-BR = Já há arquivos em transferência.
-fr = Des fichiers sont déjà en cours d'envoi.
-de = Es werden schon Dateien übertragen.
-ja = すでにファイルを転送中です。
-it = Ci sono già file in trasferimento.
-vi = Đang chuyển tệp rồi.
-ko = 이미 파일을 전송 중이에요.
-ru = Файлы уже передаются.
+note = As share.busy_share where they are files and folders.
+en = Files are moving already. Wait until they arrive.
+zh-Hans = 已有文件正在传输。请等它们传完。
+es = Ya hay archivos en camino. Espera a que lleguen.
+pt-BR = Já há arquivos em transferência. Espere até chegarem.
+fr = Des fichiers sont déjà en route. Attendez qu'ils arrivent.
+de = Es werden schon Dateien übertragen. Warte, bis sie angekommen sind.
+ja = すでにファイルを転送中です。届くまでお待ちください。
+it = Ci sono già file in trasferimento. Aspetta che arrivino.
+vi = Đang chuyển tệp rồi. Hãy chờ đến khi chuyển xong.
+ko = 이미 파일을 전송 중이에요. 도착할 때까지 기다려 주세요.
+ru = Файлы уже передаются. Дождитесь окончания передачи.
 
 [share.items_size]
 note = How many plain files and folders (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page, where games say "3 games". An item is a file or a folder. No period.
@@ -1946,18 +1946,18 @@ ko = 저장 위치: 여러 폴더
 ru = В несколько папок
 
 [share.no_place]
-note = Said when Send to a Handheld is asked for something that cannot be sent: one of the folders ZyperOS keeps for itself on the card (its programs, its settings, its save states), a hidden file, or something that is no longer there. "ZyperOS's own folders", never "system folders", which could be read as a console's folder of games. One sentence.
-en = Something here cannot be sent: ZyperOS's own folders and hidden files stay.
-zh-Hans = 这里有内容无法发送：ZyperOS 自己的文件夹和隐藏文件会留下。
-es = Algo aquí no se puede enviar: las carpetas propias de ZyperOS y los archivos ocultos se quedan.
-pt-BR = Algo aqui não pode ser enviado: as pastas do próprio ZyperOS e os arquivos ocultos ficam.
-fr = Un élément ne peut pas partir : les dossiers propres à ZyperOS et les fichiers cachés restent.
-de = Etwas hier lässt sich nicht senden: ZyperOS' eigene Ordner und versteckte Dateien bleiben.
-ja = 送れないものがあります：ZyperOS 自身のフォルダと隠しファイルは送れません。
-it = Qualcosa qui non si può inviare: le cartelle proprie di ZyperOS e i file nascosti restano.
-vi = Có thứ không gửi được: thư mục riêng của ZyperOS và tệp ẩn được giữ lại.
+note = Said when Send to a Handheld is asked for something that cannot be sent: one of the folders ZyperOS keeps for itself on the card (its programs, its settings, its save states), a hidden file, or something that is no longer there. "ZyperOS's own folders", never "system folders", which could be read as a console's folder of games. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = One of these cannot be sent. ZyperOS's own folders and hidden files stay.
+zh-Hans = 有一项无法发送。ZyperOS 自己的文件夹和隐藏文件会留下。
+es = Algo de esto no se puede enviar. Las carpetas de ZyperOS y los archivos ocultos se quedan.
+pt-BR = Algo aqui não pode ser enviado. As pastas do ZyperOS e os arquivos ocultos ficam.
+fr = Un élément ne peut pas partir. Les dossiers propres à ZyperOS et les fichiers cachés restent.
+de = Etwas davon lässt sich nicht senden. ZyperOS' eigene Ordner und versteckte Dateien bleiben.
+ja = 送れないものがあります。ZyperOS 自身のフォルダと隠しファイルは送れません。
+it = Qualcosa non si può inviare. Le cartelle di ZyperOS e i file nascosti restano.
+vi = Có mục không gửi được. Thư mục riêng của ZyperOS và tệp ẩn được giữ lại.
 ko = 보낼 수 없는 항목이 있어요. ZyperOS 자체 폴더와 숨김 파일은 남아요.
-ru = Некоторые элементы нельзя отправить: собственные папки ZyperOS и скрытые файлы остаются.
+ru = Что-то из этого не отправить. Папки самой ZyperOS и скрытые файлы остаются.
 
 [share.no_name]
 note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. Two short sentences.
@@ -1988,18 +1988,18 @@ ko = 이름이 같은 항목이 두 개 있어요. 하나씩 보내세요.
 ru = Два элемента имеют одинаковое имя. Отправляйте их по одному.
 
 [share.no_many]
-note = Said when more is picked than one send takes: at most %d items (first) and %d files in them (second). One sentence.
-en = One send takes %d items and %d files at most.
-zh-Hans = 一次最多发送 %d 项、共 %d 个文件。
-es = Cada envío admite %d elementos y %d archivos como máximo.
-pt-BR = Cada envio leva no máximo %d itens e %d arquivos.
-fr = Un envoi prend %d éléments et %d fichiers au maximum.
-de = Pro Senden gehen höchstens %d Elemente und %d Dateien.
-ja = 一度に送れるのは %d 項目、ファイル %d 個までです。
-it = Ogni invio prende al massimo %d elementi e %d file.
-vi = Mỗi lần gửi tối đa %d mục và %d tệp.
-ko = 한 번에 최대 항목 %d개, 파일 %d개까지 보낼 수 있어요.
-ru = За один раз можно отправить не более %d элементов и %d файлов.
+note = A toast: more was picked than one send takes. %d items, then %d files.
+en = Too much for one send. It takes %d items and %d files at most.
+zh-Hans = 一次发送的内容太多。最多 %d 项、共 %d 个文件。
+es = Demasiado para un envío. Admite %d elementos y %d archivos como máximo.
+pt-BR = Demais para um envio. Leva no máximo %d itens e %d arquivos.
+fr = Trop pour un seul envoi. Maximum\u00a0: %d éléments et %d fichiers.
+de = Zu viel für einmal Senden. Höchstens %d Elemente und %d Dateien.
+ja = 一度に送るには多すぎます。%d 項目、ファイル %d 個までです。
+it = Troppo per un solo invio. Al massimo %d elementi e %d file.
+vi = Quá nhiều cho một lần gửi. Tối đa %d mục và %d tệp.
+ko = 한 번에 보내기에는 너무 많아요. 최대 항목 %d개, 파일 %d개예요.
+ru = Слишком много за раз. Не более %d элементов и %d файлов.
 
 [share.no_empty]
 note = Said when the folders picked to send have no file in them. Two short sentences.

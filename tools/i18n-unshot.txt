@@ -336,8 +336,8 @@ starter.row_caption.other  # the caption of starter.row, drawn with the row unde
 tour.lang.hello
 
 # launch: no shot draws it yet
-launch.bios_size  # wrapped onto balanced lines (result_message), so no drawn line is the string
-launch.bios_hides  # wrapped onto balanced lines, as launch.bios_size
+launch.bios_size  # the detail of a toast, in lines, so no drawn line is the string
+launch.bios_hides  # the detail of a toast, as launch.bios_size
 launch.bios_bytes.one  # a piece of launch.bios_size's line
 launch.bios_bytes.other  # a piece of launch.bios_size's line
 launch.bios_fixed  # wrapped onto balanced lines, as launch.bios_size
@@ -469,8 +469,8 @@ scraper.names_n.one
 
 # screenshare: no shot draws it yet
 screenshare.value_watching.one  # one who watches, in MENU's row; its shots have two, which draw .other
-screenshare.needs_net  # a message in lines after A on Share Screen's row (result_message, src/shareview_screen.c), asked live
-screenshare.no_start  # a message in lines, as screenshare.needs_net
+screenshare.needs_net  # a toast after A on Share Screen's row (src/shareview_screen.c), asked live
+screenshare.no_start  # a toast, as screenshare.needs_net
 screenshare.news_joined  # a pop-up over a game or a menu while the screen is shared (op_notice, src/shareview_screen.c), and --popup has no kind for it
 screenshare.news_left  # a pop-up, as screenshare.news_joined
 screenshare.news_stopped  # a pop-up, as screenshare.news_joined

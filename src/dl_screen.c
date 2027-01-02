@@ -12,6 +12,7 @@
 #include "ds/mark.h"
 #include "ds/page.h"
 #include "home.h"
+#include "hometoast.h"
 #include "levels.h"
 #include "macfiles.h"
 #include "media_screen.h"
@@ -2433,7 +2434,7 @@ static bool run_start(dl_view *v, int only)
 	v->not_now = false;
 	if (!c) return false;
 	if (!online()) {
-		result_message(v->a, T(S_DOWNLOADS_HEADING), MSG_NEEDS_WIFI);
+		say_needs_wifi();
 		return false;
 	}
 	dl_plan_of(c, only, &pl);
@@ -2443,7 +2444,7 @@ static bool run_start(dl_view *v, int only)
 	 * something to get */
 	if (!pl.n && !due && !cdue && !(only < 0 && !v->only[0] && mus_todo(NULL) != 0)) return false;
 	if (pl.n && !pl.fits) {
-		result_message(v->a, T(S_DOWNLOADS_HEADING), T(S_SCRAPER_NO_ROOM));
+		hometoast_about(TOASTART_SD, TOAST_WARNING, T(S_SCRAPER_NO_ROOM), T(S_SCRAPER_NO_ROOM_DO), true);
 		return false;
 	}
 	if (!downloads_phone_ok(v->a)) {
@@ -2719,7 +2720,7 @@ static menu_result room_key(app *a, void *ctx, in_button key, int sel)
 
 	if (key != IN_ACCEPT || sel < 0 || sel >= DLK_KINDS) return MENU_STAY;
 	if (sel == DLK_COVERS || sel == DLK_NAMES) {
-		result_message(a, kind_name((dl_kind)sel), sel == DLK_COVERS ? T(S_DOWNLOADS_COVER_WHERE) : T(S_DOWNLOADS_NAMES_STAY));
+		hometoast_sentences(TOASTART_CARD, TOAST_PLAIN, sel == DLK_COVERS ? T(S_DOWNLOADS_COVER_WHERE) : T(S_DOWNLOADS_NAMES_STAY), true);
 		return MENU_STAY;
 	}
 	if (c) dl_sum_of(c, (dl_kind)sel, &s);
@@ -3080,7 +3081,7 @@ static int game_build(void *ctx, menu_row *rows, int max, const char **heading)
 static bool one_can(app *a, game_ctx *x, int k)
 {
 	if (!online()) {
-		result_message(a, x->g->title, MSG_NEEDS_WIFI);
+		say_needs_wifi();
 		return false;
 	}
 	if (dl_live() || x->phase != ONE_IDLE) return false;

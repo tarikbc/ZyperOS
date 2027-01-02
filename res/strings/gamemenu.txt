@@ -175,7 +175,7 @@ ru = Удаление...
 [gamemenu.deleted]
 note = The message after it; %s is the room the card has back ("1.2 GB").
 en = Deleted. %s given back.
-zh-Hans = 已删除，释放了 %s。
+zh-Hans = 已删除。释放了 %s。
 es = Borrado. Se liberaron %s.
 pt-BR = Apagado. %s liberados.
 fr = Supprimé. %s libérés.
@@ -187,18 +187,18 @@ ko = 삭제 완료. %s 확보됨.
 ru = Удалено. Освобождено %s.
 
 [gamemenu.delete_partly]
-note = The message when the game went but some of its other files would not.
-en = Deleted, but some of its files are still on the card.
-zh-Hans = 已删除，但仍有部分文件留在存储卡上。
-es = Borrado, pero algunos de sus archivos siguen en la tarjeta.
-pt-BR = Apagado, mas alguns arquivos dele ainda estão no cartão.
-fr = Supprimé, mais certains de ses fichiers sont encore sur la carte.
-de = Gelöscht, aber einige seiner Dateien sind noch auf der Karte.
-ja = 削除しましたが、一部のファイルがカードに残っています。
-it = Eliminato, ma alcuni suoi file sono ancora sulla scheda.
-vi = Đã xóa, nhưng một số tệp của nó vẫn còn trên thẻ nhớ.
-ko = 삭제했지만 일부 파일이 카드에 남아 있습니다.
-ru = Удалено, но часть файлов осталась на карте.
+note = A toast after a delete that the card did not finish.
+en = Not everything was deleted. Some of its files are still on the card.
+zh-Hans = 未能全部删除。仍有部分文件留在存储卡上。
+es = No se borró todo. Algunos de sus archivos siguen en la tarjeta.
+pt-BR = Nem tudo foi apagado. Alguns arquivos dele ainda estão no cartão.
+fr = Tout n'a pas été supprimé. Certains fichiers sont encore sur la carte.
+de = Nicht alles wurde gelöscht. Einige Dateien sind noch auf der Karte.
+ja = すべては削除できませんでした。一部のファイルがカードに残っています。
+it = Non è stato eliminato tutto. Alcuni suoi file sono ancora sulla scheda.
+vi = Chưa xóa được hết. Một số tệp của nó vẫn còn trên thẻ nhớ.
+ko = 모두 삭제되지는 않았습니다. 일부 파일이 카드에 남아 있습니다.
+ru = Удалено не всё. Часть файлов осталась на карте.
 
 [gamemenu.delete_failed]
 note = The message when the game's own files would not go, so nothing else was touched.
@@ -225,13 +225,13 @@ de = Nichts wurde gelöscht. Eine seiner Dateien liegt außerhalb seiner Ordner.
 ja = 何も削除されませんでした。ファイルの一部がフォルダの外にあります。
 it = Non è stato eliminato nulla. Uno dei suoi file è fuori dalle sue cartelle.
 vi = Chưa xóa gì. Một tệp của nó nằm ngoài các thư mục của nó.
-ko = 파일 일부가 게임 폴더 밖에 있어 삭제하지 않았습니다.
+ko = 아무것도 삭제하지 않았습니다. 파일 하나가 게임 폴더 밖에 있습니다.
 ru = Ничего не удалено. Один из файлов находится вне его папок.
 
 [gamemenu.delete_runtime]
 note = The message for PortMaster on the Ports shelf, which is never deleted: every port runs on it.
 en = PortMaster runs every port. It stays.
-zh-Hans = 所有移植游戏都依赖 PortMaster 运行，将保留。
+zh-Hans = 所有移植游戏都靠 PortMaster 运行。它会保留。
 es = PortMaster hace funcionar todos los ports. Se queda.
 pt-BR = O PortMaster roda todos os ports. Ele fica.
 fr = PortMaster fait tourner tous les portages. Il reste.
@@ -239,36 +239,36 @@ de = PortMaster lässt jeden Port laufen. Es bleibt.
 ja = PortMaster はすべての移植ゲームの動作に必要です。削除しません。
 it = PortMaster fa funzionare tutti i port. Resta.
 vi = PortMaster chạy mọi bản port. Không xóa được.
-ko = PortMaster는 포트 게임 실행에 필요하므로 유지됩니다.
+ko = PortMaster는 모든 포트를 실행합니다. 그래서 삭제하지 않습니다.
 ru = PortMaster запускает каждый порт. Он остаётся.
 
 [gamemenu.delete_port_unknown]
-note = The message for a port whose folders nothing on the card names (no port.json, no GAMEDIR in its script), so it is not deleted; %s is its name.
-en = Nothing says which folders are %s's. It stays.
-zh-Hans = 无法确定哪些文件夹属于 %s，将保留。
-es = Nada indica qué carpetas son de %s. Se queda.
-pt-BR = Nada diz quais pastas são de %s. Ele fica.
-fr = Rien n'indique quels dossiers sont à %s. Il reste.
-de = Nichts sagt, welche Ordner zu %s gehören. Es bleibt.
-ja = どのフォルダーが %s のものか分かりません。削除しません。
-it = Niente dice quali cartelle sono di %s. Resta.
-vi = Không rõ thư mục nào thuộc về %s. Không xóa được.
-ko = %s 폴더를 확인할 수 없어 유지합니다.
-ru = Нигде не сказано, какие папки принадлежат %s. Он остаётся.
+note = For a port whose folders nothing on the card names (no port.json, no GAMEDIR in its script), so it is not deleted. The detail of a toast whose news is the port's name: "its" and "It" are the port.
+en = Nothing says which folders are its own. It stays.
+zh-Hans = 无法确定哪些文件夹属于它。将保留。
+es = Nada indica qué carpetas son suyas. Se queda.
+pt-BR = Nada diz quais pastas são dele. Ele fica.
+fr = Ses dossiers ne sont indiqués nulle part. Il reste.
+de = Seine Ordner sind nirgends angegeben. Es bleibt.
+ja = どのフォルダがこれのものか分かりません。削除しません。
+it = Non si sa quali cartelle siano sue. Resta.
+vi = Không rõ thư mục nào là của nó. Nó được giữ lại.
+ko = 어느 폴더가 이 게임 것인지 알 수 없어요. 그대로 둡니다.
+ru = Неизвестно, какие папки его. Он остаётся.
 
 [gamemenu.delete_bios]
-note = The message for a BIOS set on a shelf (neogeo.zip), which is never deleted; %s is its name ("neogeo").
-en = %s is a BIOS other games need. It stays.
-zh-Hans = %s 是其他游戏需要的 BIOS，将保留。
-es = %s es una BIOS que necesitan otros juegos. Se queda.
-pt-BR = %s é uma BIOS de que outros jogos precisam. Ela fica.
-fr = %s est un BIOS dont d'autres jeux ont besoin. Il reste.
-de = %s ist ein BIOS, das andere Spiele brauchen. Es bleibt.
-ja = %s は他のゲームが必要とする BIOS です。削除しません。
-it = %s è un BIOS che serve ad altri giochi. Resta.
-vi = %s là BIOS mà các trò chơi khác cần. Không xóa được.
-ko = %s BIOS는 다른 게임에 필요하므로 유지합니다.
-ru = %s — это BIOS, нужный другим играм. Он остаётся.
+note = For a BIOS set on a shelf (neogeo.zip), which is never deleted. The detail of a toast whose news is its name ("neogeo").
+en = Other games need this BIOS. It stays.
+zh-Hans = 其他游戏需要这个 BIOS。将保留。
+es = Otros juegos necesitan esta BIOS. Se queda.
+pt-BR = Outros jogos precisam desta BIOS. Ela fica.
+fr = D'autres jeux ont besoin de ce BIOS. Il reste.
+de = Andere Spiele brauchen dieses BIOS. Es bleibt.
+ja = 他のゲームに必要な BIOS です。削除しません。
+it = Questo BIOS serve ad altri giochi. Resta.
+vi = Trò chơi khác cần BIOS này. Nó được giữ lại.
+ko = 다른 게임에 필요한 BIOS예요. 그대로 둡니다.
+ru = Этот BIOS нужен другим играм. Он остаётся.
 
 [gamemenu.rename]
 note = The game info screen's row above Delete Game: a new name for the game's file and everything named after it, typed on the keyboard (DESIGN.md 11.41); on an arcade set or a port, the name shown only. Also the keyboard's title and the heading of its messages. tight: a row label beside no value
@@ -299,32 +299,32 @@ ko = 빈 이름, 처음이나 끝의 점, / \\ : * ? " < > | 문자는 사용할
 ru = "Такое имя нельзя использовать. Имя не может быть пустым, начинаться или заканчиваться точкой или содержать / \\ : * ? "" < > |"
 
 [gamemenu.rename_taken]
-note = The message when another game on the shelf, or one of the files the rename would make, already has the name typed. Nothing was renamed.
-en = Another game or file on the card already has that name.
-zh-Hans = 存储卡上已有同名的游戏或文件。
-es = Otro juego o archivo de la tarjeta ya tiene ese nombre.
-pt-BR = Outro jogo ou arquivo do cartão já tem esse nome.
-fr = Un autre jeu ou fichier de la carte porte déjà ce nom.
-de = Ein anderes Spiel oder eine andere Datei auf der Karte hat schon diesen Namen.
-ja = カードには同じ名前のゲームまたはファイルがすでにあります。
-it = Un altro gioco o file sulla scheda ha già questo nome.
-vi = Trên thẻ nhớ đã có trò chơi hoặc tệp khác mang tên này.
-ko = 카드에 같은 이름의 게임이나 파일이 있습니다.
-ru = Другая игра или файл на карте уже имеет такое имя.
+note = A toast: the name typed for a game is used. First sentence its title.
+en = That name is taken. Another game or file on the card already has it.
+zh-Hans = 这个名称已被使用。存储卡上已有同名的游戏或文件。
+es = Ese nombre ya está en uso. Lo tiene otro juego o archivo de la tarjeta.
+pt-BR = Esse nome já está em uso. Outro jogo ou arquivo do cartão já o tem.
+fr = Ce nom est déjà pris. Un autre jeu ou fichier de la carte le porte.
+de = Der Name ist vergeben. Ein anderes Spiel oder eine Datei hat ihn schon.
+ja = この名前は使われています。カードに同じ名前のゲームかファイルがあります。
+it = Nome già in uso. Lo ha un altro gioco o file sulla scheda.
+vi = Tên này đã được dùng. Trò chơi hoặc tệp khác trên thẻ đang mang tên đó.
+ko = 이미 사용 중인 이름입니다. 카드에 같은 이름의 게임이나 파일이 있습니다.
+ru = Это имя занято. Оно есть у другой игры или файла на карте.
 
 [gamemenu.rename_waits]
-note = The message when Sync still waits for one of the game's files (its save, a save state) from another device, so the game keeps its name. Nothing was renamed. "They" are the files.
-en = Sync is still waiting for this game's files from another device. You can rename the game when they're here.
-zh-Hans = 同步仍在等待另一台设备传来此游戏的文件。文件到了就可以重命名游戏。
-es = La sincronización aún espera archivos de este juego de otro dispositivo. Podrás renombrarlo cuando lleguen.
-pt-BR = A sincronização ainda espera arquivos deste jogo de outro dispositivo. Você pode renomeá-lo quando chegarem.
-fr = La synchronisation attend encore des fichiers de ce jeu d'un autre appareil. Renommez-le quand ils seront là.
-de = Die Synchronisierung wartet noch auf Dateien dieses Spiels von einem anderen Gerät. Sind sie da, kannst du es umbenennen.
-ja = このゲームのファイルが別の端末から届くのを、同期が待っています。届いたら名前を変更できます。
-it = La sincronizzazione aspetta ancora i file di questo gioco da un altro dispositivo. Potrai rinominarlo quando arrivano.
-vi = Đồng bộ vẫn đang chờ tệp của trò chơi này từ thiết bị khác. Bạn có thể đổi tên trò chơi khi tệp đã về.
-ko = 동기화가 다른 기기에서 올 이 게임의 파일을 아직 기다리고 있어요. 파일이 오면 게임 이름을 바꿀 수 있어요.
-ru = Синхронизация ещё ждёт файлы этой игры с другого устройства. Когда они придут, игру можно переименовать.
+note = When Sync still waits for one of the game's files (its save, a save state) from another device, so the game keeps its name. Nothing was renamed. "They" are the files. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = Sync is still getting this game's files. You can rename the game when they are here.
+zh-Hans = 同步仍在接收此游戏的文件。文件到齐后就可以重命名游戏。
+es = Aún llegan archivos de este juego. Podrás renombrarlo cuando la sincronización termine de traerlos.
+pt-BR = Ainda chegam arquivos deste jogo. Você pode renomeá-lo quando a sincronização trouxer todos.
+fr = La synchronisation n'est pas finie. Vous pourrez renommer le jeu quand ses fichiers seront là.
+de = Die Synchronisierung läuft noch. Sind alle Dateien da, kannst du das Spiel umbenennen.
+ja = このゲームのファイルを同期中です。ファイルがそろったら名前を変更できます。
+it = I file del gioco stanno arrivando. Potrai rinominare il gioco quando la sincronizzazione li avrà portati.
+vi = Đồng bộ vẫn đang lấy tệp của trò chơi. Khi tệp về đủ, bạn có thể đổi tên trò chơi.
+ko = 게임 파일을 아직 동기화하고 있어요. 파일이 다 오면 게임 이름을 바꿀 수 있어요.
+ru = Файлы этой игры ещё синхронизируются. Когда они придут, игру можно переименовать.
 
 [gamemenu.rename_failed]
 note = The message when the game's own file would not take its new name, so nothing else was touched.
@@ -355,18 +355,18 @@ ko = 시스템 카드가 가득 찼습니다. 파일을 삭제하고 다시 시�
 ru = Системная карта заполнена. Удалите что-нибудь и попробуйте снова.
 
 [gamemenu.rename_partly]
-note = The message when the game took its new name but some of its other files (saves, states, cover) would not.
-en = Renamed, but some of its files kept the old name.
-zh-Hans = 已重命名，但有部分文件仍是旧名称。
-es = Renombrado, pero algunos de sus archivos conservan el nombre anterior.
-pt-BR = Renomeado, mas alguns arquivos dele ficaram com o nome antigo.
-fr = Renommé, mais certains de ses fichiers ont gardé l'ancien nom.
-de = Umbenannt, aber einige seiner Dateien haben noch den alten Namen.
-ja = 名前を変更しましたが、一部のファイルは古い名前のままです。
-it = Rinominato, ma alcuni suoi file hanno ancora il vecchio nome.
-vi = Đã đổi tên, nhưng một số tệp của nó vẫn giữ tên cũ.
-ko = 이름을 바꿨지만 일부 파일은 이전 이름으로 남았습니다.
-ru = Переименовано, но часть файлов сохранила старое имя.
+note = A toast after a rename that the card did not finish.
+en = Not everything was renamed. Some of its files kept the old name.
+zh-Hans = 未能全部重命名。有部分文件仍是旧名称。
+es = No se renombró todo. Algunos archivos conservan el nombre viejo.
+pt-BR = Nem tudo foi renomeado. Alguns arquivos dele ficaram com o nome antigo.
+fr = Tout n'a pas été renommé. Certains fichiers ont gardé l'ancien nom.
+de = Nicht alles wurde umbenannt. Einige Dateien haben den alten Namen.
+ja = 一部の名前が変わりませんでした。古い名前のままのファイルがあります。
+it = Non è stato rinominato tutto. Alcuni suoi file hanno il vecchio nome.
+vi = Chưa đổi tên được hết. Một số tệp của nó vẫn giữ tên cũ.
+ko = 일부 이름이 바뀌지 않았습니다. 일부 파일은 이전 이름으로 남았습니다.
+ru = Переименовано не всё. Часть файлов сохранила старое имя.
 
 [gamemenu.rename_shown]
 note = The keyboard's title for Rename on a game whose file must keep its name (an arcade set, a Neo Geo set, a port): only the name ZyperOS shows changes (DESIGN.md 11.41). Also the heading of its messages. tight: a panel heading

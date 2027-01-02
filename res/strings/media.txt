@@ -640,18 +640,18 @@ ko = 받지 못했습니다. 다시 시도하세요.
 ru = Не удалось скачать. Попробуйте снова.
 
 [media.kept]
-note = The pop-up when a cover of the player's own had no place left beside its game and went to Album: they find it there, in the album named Pictures (the card's folder, never translated). "Album" as album.name has it. One line of a pop-up.
-en = Your other cover is in Album, under Pictures
-zh-Hans = 你的另一张封面在相册的 Pictures 里
-es = Tu otra portada está en Álbum, en Pictures
-pt-BR = Sua outra capa está no Álbum, em Pictures
-fr = Ton autre jaquette : Album, dans Pictures
-de = Dein anderes Cover: Album, unter Pictures
-ja = もう1枚のカバーはアルバムの Pictures に
-it = L'altra copertina è in Album, in Pictures
-vi = Bìa kia của bạn ở Album, mục Pictures
-ko = 다른 표지는 앨범의 Pictures에 있어요
-ru = Ваша прежняя обложка находится в «Альбоме», в папке Pictures
+note = A toast after a game got another cover: one the player had put there themself was moved to Album (the app's name), in its folder Pictures.
+en = Your other cover was moved. It is in Album, under Pictures.
+zh-Hans = 你的另一张封面已移走。它在相册的 Pictures 里。
+es = Tu otra portada se movió. Está en Álbum, en Pictures.
+pt-BR = Sua outra capa foi movida. Ela está no Álbum, em Pictures.
+fr = Votre autre jaquette a été déplacée. Elle est dans Album, sous Pictures.
+de = Dein anderes Cover wurde verschoben. Es ist in Album, unter Pictures.
+ja = もう 1 枚のカバーを移動しました。アルバムの Pictures にあります。
+it = L'altra copertina è stata spostata. È in Album, in Pictures.
+vi = Bìa kia của bạn đã được chuyển. Nó ở Album, mục Pictures.
+ko = 다른 표지를 옮겼어요. 앨범의 Pictures에 있어요.
+ru = Прежняя обложка перемещена. Она в «Альбоме», в папке Pictures.
 
 [media.unchanged]
 note = The message when Use as Cover or Put Back could not write the game's cover (the card is full, read-only, or failing). Wrapped to the panel.
@@ -682,18 +682,18 @@ ko = 이 게임은 이름이 너무 길어서 표지를 바꿀 수 없어요. �
 ru = Имя игры слишком длинное, чтобы изменить обложку. Сначала переименуйте игру.
 
 [media.not_picture]
-note = The message in Album when Use as Cover is asked for a file in Pictures that is not a picture (a damaged file). The game's cover stays as it is. Wrapped to the panel.
-en = This file is not a picture, so it cannot be a cover.
-zh-Hans = 此文件不是图片，无法用作封面。
-es = Este archivo no es una imagen, así que no puede ser una portada.
-pt-BR = Este arquivo não é uma imagem, então não pode ser uma capa.
-fr = Ce fichier n'est pas une image, il ne peut donc pas servir de jaquette.
-de = Diese Datei ist kein Bild und kann deshalb kein Cover sein.
-ja = このファイルは画像ではないため、カバーにできません。
-it = Questo file non è un'immagine, quindi non può essere una copertina.
-vi = Tệp này không phải là ảnh nên không làm bìa được.
-ko = 이 파일은 이미지가 아니라서 표지로 쓸 수 없어요.
-ru = Этот файл не является изображением и не может быть обложкой.
+note = A toast: the file picked as a cover is no picture.
+en = This file is not a picture. It cannot be a cover.
+zh-Hans = 此文件不是图片。无法用作封面。
+es = Este archivo no es una imagen. No puede ser una portada.
+pt-BR = Este arquivo não é uma imagem. Não pode ser uma capa.
+fr = Ce fichier n'est pas une image. Pas de jaquette possible.
+de = Diese Datei ist kein Bild. Sie kann kein Cover sein.
+ja = このファイルは画像ではありません。カバーにはできません。
+it = Questo file non è un'immagine. Non può essere una copertina.
+vi = Tệp này không phải là ảnh. Không dùng làm bìa được.
+ko = 이 파일은 이미지가 아니에요. 표지로 쓸 수 없어요.
+ru = Этот файл не изображение. Он не может быть обложкой.
 
 [media.vnote_offline]
 note = Where the video's rows would be, when there is no video and no Wi-Fi: why nothing can be downloaded. Wrapped to three lines of about 600 units.

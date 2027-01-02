@@ -429,7 +429,7 @@ int main(void)
 		CHECK(p8_take_zip(card, v, sizeof v, zip, sizeof zip) == P8_TAKE_NOT_RASPI &&
 		      !strcmp(zip, "pico-8_0.2.7_windows.zip"), "the Windows zip is not the Raspberry Pi one");
 		p8_take_message(P8_TAKE_NOT_RASPI, v, zip, said, sizeof said);
-		CHECK(!strcmp(said, "pico-8_0.2.7_windows.zip is not the PICO-8 for Raspberry Pi zip."),
+		CHECK(!strcmp(said, "This is not the right zip. The PICO-8 for Raspberry Pi is needed, not pico-8_0.2.7_windows.zip."),
 		      "and says so by name");
 		unlink(p);
 	}

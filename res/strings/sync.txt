@@ -161,18 +161,18 @@ ko = 식히는 중
 ru = Остывает
 
 [sync.needs_net_why]
-note = The message when A is pressed on Sync's row on a handheld with no network at all (an R36S with no Wi-Fi adapter): what it needs, and that any network will do. tight: a message of two lines.
-en = Sync needs a network: a Wi-Fi adapter, or a phone's USB tethering.
-zh-Hans = 同步需要网络：Wi-Fi 适配器，或手机的 USB 网络共享。
-es = La sincronización necesita una red: un adaptador Wi-Fi o el anclaje USB de un celular.
-pt-BR = A sincronização precisa de uma rede: um adaptador Wi-Fi ou o roteamento USB de um celular.
-fr = La synchronisation a besoin d'un réseau : un adaptateur Wi-Fi ou le partage de connexion USB d'un téléphone.
-de = Die Synchronisierung braucht ein Netz: einen WLAN-Adapter oder die USB-Freigabe eines Handys.
-ja = 同期にはネットワークが必要です：Wi-Fi アダプター、またはスマホの USB テザリング。
-it = La sincronizzazione ha bisogno di una rete: un adattatore Wi-Fi o il tethering USB di un telefono.
-vi = Đồng bộ cần mạng: bộ thu Wi-Fi, hoặc chia sẻ kết nối USB của điện thoại.
+note = When A is pressed on Sync's row on a handheld with no network at all (an R36S with no Wi-Fi adapter): what it needs, and that any network will do. A toast: its first sentence is the news, bold, on one line or two (no more than 60 letters, better 36), the rest the detail under it, so begin with a short sentence.
+en = Sync needs a network. Use a Wi-Fi adapter, or a phone's USB tethering.
+zh-Hans = 同步需要网络。请使用 Wi-Fi 适配器或手机的 USB 网络共享。
+es = La sincronización necesita una red. Usa un adaptador Wi-Fi o la conexión USB compartida de un celular.
+pt-BR = A sincronização precisa de rede. Use um adaptador Wi-Fi ou o tethering USB de um celular.
+fr = La synchronisation exige un réseau. Utilisez un adaptateur Wi-Fi ou le partage de connexion USB d'un téléphone.
+de = Die Synchronisierung braucht ein Netz. Nimm einen WLAN-Adapter oder das USB-Tethering eines Handys.
+ja = 同期にはネットワークが必要です。Wi-Fi アダプタか、スマホの USB テザリングを使ってください。
+it = La sincronizzazione richiede una rete. Usa un adattatore Wi-Fi o il tethering USB di un telefono.
+vi = Đồng bộ cần có mạng. Hãy dùng bộ thu Wi-Fi hoặc chia sẻ kết nối USB của điện thoại.
 ko = 동기화에는 네트워크가 필요해요. Wi-Fi 어댑터나 휴대폰의 USB 테더링을 쓰세요.
-ru = Для синхронизации нужна сеть: Wi-Fi-адаптер или USB-модем телефона.
+ru = Для синхронизации нужна сеть. Подойдёт Wi-Fi-адаптер или USB-модем телефона.
 
 [sync.devices]
 note = A row on Sync's page and the heading of the page it opens: the other handhelds, phones and computers this one syncs with.
@@ -966,18 +966,18 @@ ko = %s을(를) 삭제할까요? 표지와 영상도 함께 삭제돼요. 저장
 ru = Удалить %s? Обложка и видео тоже удалятся. Сохранения и состояния останутся для других ваших устройств.
 
 [sync.turn_on_first]
-note = A message when a row of Sync's page needs Sync on and it is off.
-en = Turn Sync on first.
-zh-Hans = 请先开启同步。
-es = Activa la sincronización primero.
-pt-BR = Ative a sincronização primeiro.
-fr = Activez d'abord la synchronisation.
-de = Schalte zuerst die Synchronisierung ein.
-ja = 先に同期をオンにしてください。
-it = Attiva prima la sincronizzazione.
-vi = Hãy bật Đồng bộ trước.
-ko = 먼저 동기화를 켜세요.
-ru = Сначала включите синхронизацию.
+note = A toast on a row that needs Sync (the feature's name) while it is off.
+en = Sync is off. Turn it on first.
+zh-Hans = 同步已关闭。请先开启。
+es = La sincronización está desactivada. Actívala primero.
+pt-BR = A sincronização está desativada. Ative-a primeiro.
+fr = La synchronisation est désactivée. Activez-la d'abord.
+de = Die Synchronisierung ist aus. Schalte sie zuerst ein.
+ja = 同期はオフです。先にオンにしてください。
+it = La sincronizzazione è disattivata. Attivala prima.
+vi = Đồng bộ đang tắt. Hãy bật trước.
+ko = 동기화가 꺼져 있습니다. 먼저 켜세요.
+ru = Синхронизация выключена. Сначала включите её.
 
 [sync.through]
 note = A device's row value on the Devices page when it came through a computer or server this handheld syncs with (Syncthing's introducer): %s is that computer's name.

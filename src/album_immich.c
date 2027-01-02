@@ -355,7 +355,8 @@ static void save_said(const struct album_immich *im, toast_tone how)
 	char said[160];
 
 	snprintf(said, sizeof said, TN(S_ALBUM_N_SAVED, im->saved), im->saved);
-	hometoast_say(TOASTART_CAMERA, how, said, how == TOAST_DONE);
+	if (how == TOAST_DONE) hometoast_say(TOASTART_CAMERA, how, said, true);
+	else hometoast_about(TOASTART_CAMERA, how, said, T(S_ALBUM_OTHERS_NOT_SAVED), false);
 }
 
 void album_imm_close(album_state *st)
@@ -525,7 +526,7 @@ const char *album_imm_pill(const album_state *st)
 {
 	if (st->tab != ALBUM_TAB_IMMICH) return NULL;
 	/* Why the tiles stay their colors */
-	if (!imp_offline()) return imp_full() ? T(S_HOTKEYS_REC_FULL) : NULL;
+	if (!imp_offline()) return imp_full() ? T(S_ALBUM_CARD_LOW) : NULL;
 	return T(immichd_network() ? S_IMMICH_SILENT : immichd_other_net() ? S_IMMICH_ST_NET : immichd_away() ? immichd_by_mesh() ? S_IMMICH_MESH_ONLY : S_IMMICH_HOME_ONLY : S_IMMICH_SAVED_ONLY);
 }
 
@@ -613,7 +614,7 @@ bool album_imm_save(album_state *st, int i)
 		/* Not here yet: asked for, and the answer is to press again */
 		if (id && !here) imp_want_large(id);
 		uisound_play(DS_SOUND_DENY);
-		result_message(st->a, "Immich", T(S_IMMICH_NOT_SAVED));
+		hometoast_sentences(TOASTART_CAMERA, TOAST_FAILED, T(S_IMMICH_NOT_SAVED), true);
 		return false;
 	}
 	alb_put_in(&st->it, &st->n, &it);
@@ -668,7 +669,7 @@ void album_imm_save_pass(album_state *st)
 		/* No way to the server, or no room on the card */
 		im->nsave = 0;
 		uisound_play(DS_SOUND_DENY);
-		hometoast_say(TOASTART_CAMERA, TOAST_FAILED, T(S_IMMICH_NOT_SAVED), false);
+		hometoast_sentences(TOASTART_CAMERA, TOAST_FAILED, T(S_IMMICH_NOT_SAVED), false);
 		return;
 	}
 	save_said(im, im->saved == im->nsave ? TOAST_DONE : TOAST_WARNING);

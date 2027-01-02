@@ -102,7 +102,8 @@ Diatom's.
   Realtek's driver for the RTL8188EU USB Wi-Fi adapters, which the ZyperOS
   image loads for them in place of the kernel's rtl8xxxu, since it can be an
   access point (ZyperOS's hotspot). Buildroot's package at 2ef2819, with
-  upstream's "Fix build for kernel 7.1" (cca7c28) as a patch. It carries
+  upstream's "Fix build for kernel 7.1" (cca7c28) as a patch and ZyperOS's own
+  after it (`buildroot/board/zyperos/patches/rtl8188eu`). It carries
   Realtek's firmware for the chip, `rtl8188eufw.bin`, which is closed and
   redistributed as Buildroot's package does. **hostapd** (BSD-3-Clause),
   http://w1.fi, runs the access point.

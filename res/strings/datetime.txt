@@ -30,15 +30,15 @@ ko = Wi-Fi 연결 시 시간을 맞춥니다
 ru = При подключении Wi-Fi часы настраиваются сами
 
 [datetime.auto_note]
-note = The message as Time Zone is set to Auto: to find the zone, the handheld asks an internet service (ipwho.is), which sees its public address. One short sentence, on up to two lines
-en = Auto asks an online service where you are
-zh-Hans = 自动模式会在线查询你所在的位置
-es = Automática pregunta en línea dónde estás
-pt-BR = Automático pergunta online onde você está
-fr = Auto demande en ligne où vous êtes
-de = Automatisch fragt online, wo du bist
-ja = 自動は現在地をオンラインで調べます
-it = Automatico chiede online dove ti trovi
-vi = Tự động sẽ hỏi một dịch vụ trực tuyến bạn đang ở đâu
-ko = 자동 설정은 온라인으로 위치를 확인합니다
-ru = В «Авто» консоль спрашивает у онлайн-сервиса, где вы
+note = A toast when Auto is picked for the time zone. Auto is the row's value, as it is on that row.
+en = Auto needs the internet. It asks an online service where you are.
+zh-Hans = 自动模式需要联网。它会向在线服务查询你的位置。
+es = Automático requiere internet. Pregunta en línea dónde estás.
+pt-BR = Automático precisa de internet. Ele pergunta online onde você está.
+fr = Auto nécessite Internet. Un service en ligne indique où vous êtes.
+de = Automatisch braucht Internet. Es fragt online, wo du bist.
+ja = 自動にはインターネットが必要です。現在地をオンラインで調べます。
+it = Automatico richiede Internet. Chiede online dove ti trovi.
+vi = Tự động cần Internet. Nó hỏi một dịch vụ trực tuyến bạn đang ở đâu.
+ko = 자동 설정에는 인터넷이 필요합니다. 온라인 서비스로 위치를 확인합니다.
+ru = «Авто» нужен интернет. Онлайн-сервис определяет, где вы.

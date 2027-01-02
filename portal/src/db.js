@@ -165,11 +165,13 @@ const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", 
 export async function setStatus(db, id, status, eventText, extra = {}, personId = null) {
   // Only a reporter's own take-down keeps the step to open it again; any other change ends it
   if (!("taken_down_from" in extra)) extra = { ...extra, taken_down_from: null };
+  // A reporter's ask to close it ends with the item, whoever closes, merges or ships it
+  const asked = ["new", "accepted", "progress"].includes(status) ? "" : ", close_ask = NULL, close_ask_note = NULL, close_ask_at = NULL";
   const keys = Object.keys(extra);
   for (const k of keys) if (!STATUS_EXTRA.includes(k)) throw new Error("not a request field: " + k);
   const t = now();
   await db.batch([
-    db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")} WHERE id = ?`)
+    db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")}${asked} WHERE id = ?`)
       .bind(status, t, ...keys.map(k => extra[k]), id),
     ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step, via) VALUES (?, ?, ?, ?, ?, ?)").bind(id, eventText, personId, t, status, viaTool())] : []),
   ]);

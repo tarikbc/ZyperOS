@@ -100,15 +100,14 @@ void apps_more(app *a, int o, const game_entry *g);
 /* Details over the store's list or an app's page in it (`over`'s backdrop,
  * src/store_screen.c, src/store_page.c):
  * Favorite, Open with `open` (an update waits, and the version on the card
- * still opens), Remove App. What it did, for the screen to go on from; `said`
- * Remove App's message after, "" for none. */
+ * still opens), Remove App. What it did, for the screen to go on from. */
 typedef enum { APPS_MORE_NONE, APPS_MORE_PAGE, APPS_MORE_OPEN, APPS_MORE_REMOVED } apps_more_did;
-apps_more_did apps_more_over(app *a, const char *id, bool open, const menu_style *over, char *said, size_t n);
-/* Remove App's question and its yes: true when the app went. `said` the
- * message after, "" for none. For Storage's page too. */
-bool apps_remove_ask(app *a, const char *id, char *said, size_t n);
+apps_more_did apps_more_over(app *a, const char *id, bool open, const menu_style *over);
+/* Remove App's question and its yes: true when the app went, and a toast
+ * says so or why not. For Storage's page too. */
+bool apps_remove_ask(app *a, const char *id);
 /* The same over a screen of its own (`over`'s backdrop): an app's page */
-bool apps_remove_ask_over(app *a, const char *id, char *said, size_t n, const menu_style *over, void *ctx);
+bool apps_remove_ask_over(app *a, const char *id, const menu_style *over, void *ctx);
 /* An app opened by its id, from its page in the store (src/store_page.c):
  * the shelf's own A on it, the Apps shelf's cursor put on it first where it
  * is not, so the shelf comes back on it */

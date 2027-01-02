@@ -16,6 +16,7 @@
 #include "capshare.h"
 #include "codepage.h"
 #include "confirmq.h"
+#include "hometoast.h"
 #include "quickart_tex.h"
 #include "ds/tiles.h"
 #ifdef ZYPEROS_DESK
@@ -1488,7 +1489,8 @@ static bool tv_start(app *a, const cast_tv *tv)
 		return true;
 	}
 	uisound_play(DS_SOUND_DENY);
-	result_message(a, T(S_SCREENSHARE_ROW), T(op_net_addr(own, sizeof own) ? S_SCREENSHARE_NO_START : S_SCREENSHARE_WIFI_GONE));
+	if (op_net_addr(own, sizeof own)) hometoast_sentences(TOASTART_SHARE_SCREEN, TOAST_FAILED, T(S_SCREENSHARE_SAID_NO_START), true);
+	else say_needs_wifi();
 	return false;
 }
 
