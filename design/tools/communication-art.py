@@ -26,13 +26,19 @@ FRAMES = {
     'page': ('demo', ['--downloads', '1']),
     'keyboard': ('demo', ['--keyboard']),
     'zyper-waits': ('demo', ['--lastboot', 'stage=L1;reason=W;kernel_time=118.4', '--heatpop', '1500']),
+    'toast-done': ('demo', ['--immich', 'said-saved']),
+    'toast-failed': ('demo', ['--screen', 'games', '--gm-said', '2']),
+    'toast-first': ('demo', ['--screen', 'games', '--said', 'scrape-room']),
+    'toast-plain': ('demo', ['--screen', 'games', '--gm-said', '0']),
 }
 # The one that is values-art.py's too, by its name there
 SAME = {'question': 'delete'}
 
 # The pair that stands side by side and ends after a row: a build with no
-# ScreenScraper key says so in the row under it
-TOP = {'row': 604, 'page': 604}
+# ScreenScraper key says so in the row under it. And the four toasts, each the
+# strip it stands in, over what is under it
+TOAST = 136
+TOP = {'row': 604, 'page': 604, 'toast-done': TOAST, 'toast-failed': TOAST, 'toast-first': TOAST, 'toast-plain': TOAST}
 
 
 def main():

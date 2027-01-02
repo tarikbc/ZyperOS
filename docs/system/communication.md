@@ -56,6 +56,12 @@ Its sign says how it went, so the color never says it alone:
 - **A triangle:** the player has to do something first. It always has a description.
 - **No sign:** other news.
 
+![A toast with a camera and a check: Saved to Pictures.](../../design/illustrations/communication/toast-done.png "It is done, and there is nothing to do next.")
+![A toast with a trash can and a cross: Nothing was deleted. Check the card and try again.](../../design/illustrations/communication/toast-failed.png "It did not work, and the description says what to do.")
+
+![A toast with a card and a triangle: Not enough room on the card. Delete something, then try again.](../../design/illustrations/communication/toast-first.png "The player has to make room first.")
+![A toast with a trash can and no sign: Deleting...](../../design/illustrations/communication/toast-plain.png "Work that goes on now.")
+
 The title has no full stop. A description is whole sentences, each with its full stop, and a value such as "Slot 1" has none.
 
 **It is short.** In English a toast has three lines at most, and its title is one of them. Another language may need a fourth. Over a game or a port it is three in every language, because the game goes on under it. Do not cut a text that is longer: write it shorter, or give it a page.
