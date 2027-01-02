@@ -212,7 +212,14 @@ memory_said() {
 	fi > ${KMSG:-/dev/kmsg}
 }
 
+# Restore system time from rtc1 when rtc0 failed probe or is absent.
+rtc_fallback() {
+	local r0=${RTC_DEV0:-/dev/rtc0} r1=${RTC_DEV1:-/dev/rtc1}
+	[ ! -e "$r0" ] && [ -e "$r1" ] && hwclock -s -u -f "$r1" 2> /dev/null || true
+}
+
 start() {
+	rtc_fallback
 	# The DDR at its top rate and held there, before the card's first work:
 	# the first boot's partition and copy (ZyperOS's, a minute or more), or
 	# the repair after a bad power-off. The DMC driver starts on

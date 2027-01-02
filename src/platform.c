@@ -1483,17 +1483,25 @@ bool plat_clock_set(time_t t)
 		return false;
 	}
 #ifdef __linux__
-	/* The hardware clock keeps UTC, as the kernel reads it back at boot
-	 * (CONFIG_RTC_HCTOSYS). Without this the time set here would last until
+	/* The hardware clock keeps UTC, as the kernel reads it back at boot via
+	 * CONFIG_RTC_HCTOSYS. Without this the time set here would last until
 	 * the next power-off - on the Pixel 2, back to whatever the clock held
-	 * before, 2018 on one never set. */
+	 * before, 2018 on one never set. Fall back to rtc1 when rtc0 is
+	 * absent. */
 	{
+		static const char *const RTCS[] = { "/dev/rtc0", "/dev/rtc1" };
 		struct tm tm;
 		struct rtc_time rt;
-		int fd = open("/dev/rtc0", O_WRONLY | O_CLOEXEC);
+		int fd = -1, err = ENOENT;
 
+		for (size_t i = 0; i < sizeof RTCS / sizeof *RTCS; i++) {
+			fd = open(RTCS[i], O_WRONLY | O_CLOEXEC);
+			if (fd >= 0) break;
+			err = errno;
+			if (err != ENOENT && err != ENODEV) break;
+		}
 		if (fd < 0) {
-			fprintf(stderr, "clock: no hardware clock: %s\n", strerror(errno));
+			fprintf(stderr, "clock: no hardware clock: %s\n", strerror(err));
 			return true;
 		}
 		gmtime_r(&t, &tm);

@@ -13,8 +13,10 @@ esac
 L=/var/run/ntp-sync
 mkdir $L 2> /dev/null || exit 0
 (
+	rtc=/dev/rtc0
+	[ -e "$rtc" ] || rtc=/dev/rtc1
 	for i in 1 2 3 4 5 6; do
-		timeout 20 ntpd -n -q -p pool.ntp.org && hwclock -w -u && break
+		timeout 20 ntpd -n -q -p pool.ntp.org && { [ ! -e "$rtc" ] || hwclock -w -u -f "$rtc"; } && break
 		sleep 5
 	done
 	rmdir $L

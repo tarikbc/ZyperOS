@@ -210,7 +210,7 @@ chmod 755 "$S/bin/"*
 # start_run FLAGS: what one start() leaves
 start_run() {
 	: > "$S/calls"
-	(DATAPART_TEST=1 KMSG=$S/kmsg SPLASH_STAGE=$S/stage ZYBOOT_C1=$S/c1 DMC=$S/dmc MOUNTS=$S/mounts FLAGS=$1 PATH=$S/bin:$T/bin:$PATH
+	(DATAPART_TEST=1 KMSG=$S/kmsg SPLASH_STAGE=$S/stage ZYBOOT_C1=$S/c1 DMC=$S/dmc MOUNTS=$S/mounts RTC_DEV0=$S/no-rtc0 RTC_DEV1=$S/no-rtc1 FLAGS=$1 PATH=$S/bin:$T/bin:$PATH
 	 export S FLAGS
 	 . "$S/datapart"
 	 DATA=$S/data PART=$S/p DISK=$S/sys MOUNT=$S/mnt CHECK_OUT=$S/check-out CARDCHECK=$S/none CHECK_LOG=check.txt CHECK_CPU_MAX=
@@ -231,6 +231,22 @@ echo "$root" > "$S/mounts"
 start_is 0 "rc=0 repairs=0 mounts=1 there=1" "after Flash Drive the card is mounted again"
 echo "$root" > "$S/mounts"
 start_is 2 "rc=0 repairs=1 mounts=1 there=1" "after Flash Drive a card the computer left dirty is repaired, then mounted"
+
+# RTC fallback: only runs hwclock on rtc1 when rtc0 is absent
+printf '#!/bin/sh\necho "hwclock $*" >> "%s/calls"\n' "$S" > "$S/bin/hwclock"
+chmod 755 "$S/bin/hwclock"
+: > "$S/rtc0"
+: > "$S/rtc1"
+: > "$S/calls"
+(DATAPART_TEST=1 RTC_DEV0=$S/rtc0 RTC_DEV1=$S/rtc1 PATH=$S/bin:$PATH
+ . "$S/datapart"; rtc_fallback)
+[ ! -s "$S/calls" ] && ok "px2: rtc0 present: rtc1 fallback skipped" ||
+	bad "px2: rtc0 present: $(cat "$S/calls")"
+: > "$S/calls"
+(DATAPART_TEST=1 RTC_DEV0=$S/missing-rtc0 RTC_DEV1=$S/rtc1 PATH=$S/bin:$PATH
+ . "$S/datapart"; rtc_fallback)
+grep -qxF "hwclock -s -u -f $S/rtc1" "$S/calls" && ok "px2: rtc0 absent: restores from rtc1" ||
+	bad "px2: rtc0 absent: $(cat "$S/calls")"
 
 rm -rf "$T"
 if [ $fails -gt 0 ]; then
