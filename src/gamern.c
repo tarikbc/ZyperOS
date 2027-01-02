@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "gamern.h"
 #include "card2io.h"
+#include "cheevos.h"
 
 #include "db.h"
 #include "dscache.h"
@@ -1447,11 +1448,12 @@ void gr_plan_run(const gr_plan *p, gr_done *d)
 
 /* What a game has by its system and launch path, "<name>.<tag>.<file>" in the
  * library's settings: its Pak, buttons, D-pad as Stick, hotkeys, Rumble, Left
- * Stick as D-pad and cheats (src/hkstore.h, src/rumble.h, src/lstick.h,
- * src/cheats.h). "fav.<tag>\t<file>" and the sessions beside them, and its
- * Core choice in the device's (gr_follow_core) */
+ * Stick as D-pad, cheats and achievements' pop-ups (src/hkstore.h,
+ * src/rumble.h, src/lstick.h, src/cheats.h, src/cheevos.h).
+ * "fav.<tag>\t<file>" and the sessions beside them, and its Core choice in
+ * the device's (gr_follow_core) */
 static const char *const PER_GAME[] = { "pak", "map", "stick", "hotkeys", "hotkeys2", "rumble", "lstick", "rate", "n64timing",
-                                        "cheats", "cheats-asked", "cheats-crash" };
+                                        "cheats", "cheats-asked", "cheats-crash", CHV_UNLOCK_POPUPS_KEY };
 #define PER_GAME_N ((int)(sizeof PER_GAME / sizeof PER_GAME[0]))
 
 /* Whether Sync, sharing `shared`, sends the row `key` to the other devices

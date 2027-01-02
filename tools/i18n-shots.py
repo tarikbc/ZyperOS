@@ -499,10 +499,23 @@ EXTRA = {
     # The Achievements tab (1.0.5), in every state it has: the list (with
     # unlocks waiting too), every one earned, and the sentence where a game
     # has no list (src/achtab.h)
-    "achtab-list": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "list"]),
-    "achtab-waiting-send": ("demo", "PS1", ["--gamemenu", "4", "--gm-tab", "3", "--achtab", "list",
+    "achtab-list": ("demo", "PS1", ["--gamemenu", "2", "--gm-tab", "3", "--achtab", "list"]),
+    # Its Pop-ups in This Game: the cursor on it, All as every game; each
+    # other value, a game's own or (Progress) every game's; its list;
+    # and Off over the tab as it opens, on the first achievement
+    "achtab-popups": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list"]),
+    "achtab-popups-unlocks": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                              "--achtab-popups", "unlocks"]),
+    "achtab-popups-progress": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                               "--achtab-popups", "progress"]),
+    "achtab-popups-pick": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "list",
+                                           "--achtab-popups", "unlocks", "--gm-choose",
+                                           "--expect-en", "All|Unlocks Only|Off"]),
+    "achtab-popups-off": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "list",
+                                          "--achtab-popups", "off"]),
+    "achtab-waiting-send": ("demo", "PS1", ["--gamemenu", "5", "--gm-tab", "3", "--achtab", "list",
                                             "--cheevos-waiting", "2"]),
-    "achtab-all": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "all"]),
+    "achtab-all": ("demo", "PS1", ["--gamemenu", "1", "--gm-tab", "3", "--achtab", "all"]),
     "achtab-not-system": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "not-system"]),
     "achtab-not-file": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "not-file"]),
     "achtab-signed-out": ("demo", "PS1", ["--gamemenu", "0", "--gm-tab", "3", "--achtab", "signed-out"]),

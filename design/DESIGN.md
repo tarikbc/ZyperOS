@@ -2855,7 +2855,8 @@ turns every progress notice off; unlocks and the list's counts stay.
 **Achievement Pop-ups**, the row above it and On as it ships, turns off an
 unlock's notice, mastery's, and the set's own as a game starts or its set
 arrives, with their sounds; what was earned is kept, listed and sent as ever
-(Board #259). Both Off, a game says nothing of its achievements.
+(Board #259). Both Off, a game says nothing of its achievements. One game
+can say otherwise for itself: Pop-ups in This Game (11.46).
 The achievements list (a game's Achievements row) has the badge at the start
 of every row, greyed and faded until earned, and the count where the points
 are while it moves. *(My picks in the achievements lab,
@@ -5957,7 +5958,7 @@ and R1 go round them, and the panel is the same size on every tab:
 | **Game** | Continue, Save, Load, Undo Load (after a load, below), Quick Slot, Disc (a game on more than one disc), Multiplayer (11.43), Core Settings (11.65), Cheats (11.66), Achievements, Reset, Quit |
 | **Display** | Display, Border and Handheld Color (11.59), Shader, Strength (11.50), a DS game's Screens, Swap Screens, Stylus, Screen Colors (a display with a table, 11.42), On-Screen Stats (11.52) |
 | **Controls** | Applies To, D-pad as Stick, Left Stick as D-pad (11.76), Pak, Rumble (11.54), Face Buttons, one row a button, Reset Buttons, Hotkeys (11.45) |
-| **Achievements** | the game's achievements, or the sentence that says why it has none (11.46) |
+| **Achievements** | Pop-ups in This Game and the game's achievements, or the sentence that says why it has none (11.46) |
 
 **Undo Load** (1.0.6). Every load the player makes, Load's slot strip or
 SELECT+L1, first saves the game as it is to `<game>.undo.state` (SLOT_UNDO),
@@ -9124,6 +9125,20 @@ over the menu (src/achtab.h, src/achtab_screen.h).
   round (11.3). L1 and R1 turn the tabs, so it has no paging of its own.
 - **A** on a row opens the achievement's card, as in the list over the
   shelf. X quits from here too.
+- **Pop-ups in This Game**, the list's first row, with no badge: which notices
+  of an achievement come over this game alone (11.7). **All**; **Unlocks
+  Only**, with no count moving, as Progress Pop-ups Off has it; or **Off**,
+  and no sound either. What is earned is kept, listed and sent as ever. It is
+  an option row (11.3): Left and Right turn it, going round, A opens the
+  three, and each counts at once in the paused game. With nothing chosen it
+  says what the two rows for every game give: All, Unlocks Only with
+  Achievement Pop-ups alone On, Off with neither. With Progress Pop-ups alone
+  On it says Progress, which is no choice here: Left or Right goes to
+  All, and the list ticks nothing, its cursor on All. A choice of the game's
+  own is in **accent-ink** and kept with the game, as its Rumble is; choosing
+  what every game has follows every game again. The cursor starts on the first
+  achievement, this row one Up away. A sentence in the list's place has no
+  such row.
 - **No list**: a sentence where the list would be, **menu** **text-soft**,
   filled across the list's width onto up to six lines, A doing nothing on it:
   each line as far as it goes, to the panel's right margin, as the panel's

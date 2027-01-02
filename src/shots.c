@@ -1247,7 +1247,11 @@ static void shot_draw_gamemenu(app *a)
 			asel = menu_step_sel(arows, an, asel, +1);
 			if (!arows[asel].live) asel = menu_step_sel(arows, an, asel, -1);
 		}
-		menu_draw_styled(a, &st, gm_tab_name(tabs.at), arows, an, asel);
+		/* --gm-choose: A on Pop-ups in This Game, its list (gm_at_pick) */
+		if (shot_gm_choose && asel == AT_POPUPS_ROW && an > AT_FIRST_ROW)
+			shot_list_draw(a, arows[asel].label, gm_at_choice(), st.fixed_w, a->tint);
+		else
+			menu_draw_styled(a, &st, gm_tab_name(tabs.at), arows, an, asel);
 		if (bg) SDL_DestroyTexture(bg);
 		return;
 	}

@@ -2,6 +2,7 @@
 /* Delete Game. See gamedel.h for the rules; this is the paths. */
 #include "gamedel.h"
 #include "card2io.h"
+#include "cheevos.h"
 #include "portinfo.h"
 
 #include <dirent.h>
@@ -959,6 +960,9 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	if (db_del(db_lib(), key)) n++;
 	/* And its own Left Stick as D-pad (src/lstick.h) */
 	snprintf(key, sizeof key, "lstick.%s.%s", tag, file);
+	if (db_del(db_lib(), key)) n++;
+	/* And its own Pop-ups in This Game (src/cheevos.h) */
+	snprintf(key, sizeof key, CHV_UNLOCK_POPUPS_KEY ".%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
 	/* And the rate Frame Rate's Auto left it at (src/gamerate.h) */
 	snprintf(key, sizeof key, "rate.%s.%s", tag, file);
