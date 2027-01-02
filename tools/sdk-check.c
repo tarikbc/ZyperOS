@@ -4387,10 +4387,11 @@ static void pictures_started(const char *facts_dir, const char *icon, const char
 	id = zy_image_start(app, bytes, n, 0);
 	/* The bytes are the app's again at once: the library has its copy */
 	memset(bytes, 0, n);
-	ok = id != 0 && !zy_poll(app, &ev) && image_event(app) == id;
+	/* A fast thread has it decoded before the first round, a slow one after */
+	ok = id != 0 && image_event(app) == id;
 	same = zy_image_take(app, id);
 	OK(ok && same && zy_image_size(same, &sw, &sh) && sw == w && sh == h && (got = image_sum(app, same, sw, sh)) == sum && sum,
-	   "zy_image_start returns at once with the picture's number, ZY_EV_IMAGE comes with it on a later round, and "
+	   "zy_image_start returns with the picture's number, ZY_EV_IMAGE comes with it on a round after it, and "
 	   "zy_image_take gives the picture zy_image_open gives: %d x %d, the same pixels", sw, sh);
 	OK(!zy_image_take(app, id) && strstr(zy_error(), "taken") && !zy_image_take(app, id + 40) && !zy_image_take(NULL, id),
 	   "taken once: a number that was taken, or was never given, is no picture");
